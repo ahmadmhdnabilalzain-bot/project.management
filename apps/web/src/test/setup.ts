@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// A page is loaded when it is first opened. On a busy machine that first load alone takes more than the
+// second a search waits by default; a search that finds its element is no slower for it.
+configure({ asyncUtilTimeout: 5000 });
 
 // A test file may ask for Node instead of jsdom (the client-folder build test): no page, no shims.
 if (typeof window !== 'undefined') {

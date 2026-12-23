@@ -94,7 +94,7 @@ documents:
   - id: 'doc-spec-084400'
     kind: 'specification'
     number: '08 44 00'
-    title: 'Section 08 44 00, Curtain walling'
+    title: 'Section 08 44 00, Windows and glazed bays'
     discipline: 'architecture'
     revision: '1'
     status: 'published'
@@ -136,11 +136,761 @@ documents:
     status: 'shared'
     owner_company: 'nsc-sentinel-vision'
     issued_day: -12
+  # The rest of the register, loaded by the showcase loader and not by the module seeds.
+  - id: 'doc-arc-sd-502-a'
+    kind: 'drawing'
+    number: 'ARC-SD-502'
+    title: 'Ceiling grid layout, L5 and L6'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'dom-meadowlark-ceilings'
+    issued_day: -2
+    register_only: true
+    title_ar: 'توزيع شبكة الأسقف المستعارة، L5 و L6'
+    drawing_type: 'shop_drawing'
+    sheet: 'ARC-SD-502-A'
+    system: 'sys-ceilings'
+  - id: 'doc-str-sd-101-c'
+    kind: 'drawing'
+    number: 'STR-SD-101'
+    title: 'Roof plant plinth and parapet reinforcement'
+    discipline: 'structure'
+    revision: 'C'
+    status: 'shared'
+    owner_company: 'gc-ironbark'
+    issued_day: -30
+    register_only: true
+    title_ar: 'تسليح قواعد معدات السطح والدروة'
+    drawing_type: 'shop_drawing'
+    sheet: 'STR-SD-101-C'
+  - id: 'doc-mep-el-001-b'
+    kind: 'drawing'
+    number: 'MEP-EL-001'
+    title: 'Electrical single line diagram'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -286
+    register_only: true
+    title_ar: 'المخطط الأحادي للتغذية الكهربائية'
+    drawing_type: 'ifc'
+    sheet: 'MEP-EL-001-B'
+    system: 'sys-mdb'
+  - id: 'doc-mep-el-002-b'
+    kind: 'drawing'
+    number: 'MEP-EL-002'
+    title: 'Substation and LV room, layout and section'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -278
+    register_only: true
+    title_ar: 'غرفة المحولات ولوحة الجهد المنخفض، مسقط ومقطع'
+    drawing_type: 'ifc'
+    sheet: 'MEP-EL-002-B'
+    system: 'sys-transformers'
+  - id: 'doc-mep-el-003-a'
+    kind: 'drawing'
+    number: 'MEP-EL-003'
+    title: 'Main distribution board, elevation and schedule'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'mep-palmcool'
+    issued_day: -152
+    register_only: true
+    title_ar: 'اللوحة الرئيسية، الواجهة وجدول الأحمال'
+    drawing_type: 'shop_drawing'
+    sheet: 'MEP-EL-003-A'
+    system: 'sys-mdb'
+  - id: 'doc-mep-el-004-a'
+    kind: 'drawing'
+    number: 'MEP-EL-004'
+    title: 'Floor distribution board schedule, L1 to L10'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -245
+    register_only: true
+    title_ar: 'جدول لوحة توزيع الطابق، L2 إلى L10'
+    drawing_type: 'ifc'
+    sheet: 'MEP-EL-004-A'
+    system: 'sys-mdb'
+  - id: 'doc-mep-el-005-a'
+    kind: 'drawing'
+    number: 'MEP-EL-005'
+    title: 'Standby generator and transfer switch'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -252
+    register_only: true
+    title_ar: 'المولد الاحتياطي ومفتاح التحويل'
+    drawing_type: 'ifc'
+    sheet: 'MEP-EL-005-A'
+    system: 'sys-generator'
+  - id: 'doc-mep-el-101-a'
+    kind: 'drawing'
+    number: 'MEP-EL-101'
+    title: 'Lighting layout, typical floor'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -231
+    register_only: true
+    title_ar: 'توزيع الإنارة، الطابق المتكرر'
+    drawing_type: 'ifc'
+    sheet: 'MEP-EL-101-A'
+    system: 'sys-lighting'
+  - id: 'doc-mep-el-102-a'
+    kind: 'drawing'
+    number: 'MEP-EL-102'
+    title: 'Small power layout, typical floor'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -231
+    register_only: true
+    title_ar: 'توزيع المآخذ، الطابق المتكرر'
+    drawing_type: 'ifc'
+    sheet: 'MEP-EL-102-A'
+    system: 'sys-cables'
+  - id: 'doc-mep-el-103-b'
+    kind: 'drawing'
+    number: 'MEP-EL-103'
+    title: 'Cable containment, typical floor'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'shared'
+    owner_company: 'mep-palmcool'
+    issued_day: -20
+    register_only: true
+    title_ar: 'مسارات حوامل الكابلات، الطابق المتكرر'
+    drawing_type: 'shop_drawing'
+    sheet: 'MEP-EL-103-B'
+    system: 'sys-cables'
+  - id: 'doc-mep-el-201-a'
+    kind: 'drawing'
+    number: 'MEP-EL-201'
+    title: 'Earthing and lightning protection'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -210
+    register_only: true
+    title_ar: 'التأريض والحماية من الصواعق'
+    drawing_type: 'ifc'
+    sheet: 'MEP-EL-201-A'
+    system: 'sys-lightning'
+  - id: 'doc-elv-da-301-a'
+    kind: 'drawing'
+    number: 'ELV-DA-301'
+    title: 'Data, intercom and access control'
+    discipline: 'elv'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'nsc-sentinel-vision'
+    issued_day: -122
+    register_only: true
+    title_ar: 'البيانات والاتصال الداخلي والتحكم بالدخول'
+    drawing_type: 'shop_drawing'
+    sheet: 'ELV-DA-301-A'
+    system: 'sys-data'
+  - id: 'doc-elv-fa-301-b'
+    kind: 'drawing'
+    number: 'ELV-FA-301'
+    title: 'Fire alarm riser and layout'
+    discipline: 'elv'
+    revision: 'B'
+    status: 'shared'
+    owner_company: 'dom-emberline-fire'
+    issued_day: -22
+    register_only: true
+    title_ar: 'إنذار الحريق، المخطط الرأسي والتوزيع'
+    drawing_type: 'shop_drawing'
+    sheet: 'ELV-FA-301-B'
+    system: 'sys-fire-alarm'
+  - id: 'doc-mep-pl-001-b'
+    kind: 'drawing'
+    number: 'MEP-PL-001'
+    title: 'Cold and hot water riser diagram'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -287
+    register_only: true
+    title_ar: 'المخطط الرأسي للمياه الباردة والساخنة'
+    drawing_type: 'ifc'
+    sheet: 'MEP-PL-001-B'
+    system: 'sys-water-pumps'
+  - id: 'doc-mep-pl-101-b'
+    kind: 'drawing'
+    number: 'MEP-PL-101'
+    title: 'Typical bathroom, plan and isometric'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'shared'
+    owner_company: 'dom-bluewren-plumbing'
+    issued_day: -6
+    register_only: true
+    title_ar: 'الحمام النموذجي، مسقط ومنظور'
+    drawing_type: 'shop_drawing'
+    sheet: 'MEP-PL-101-B'
+    system: 'sys-sanitary'
+  - id: 'doc-mep-pl-002-a'
+    kind: 'drawing'
+    number: 'MEP-PL-002'
+    title: 'Water pump room and ground tank'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'dom-bluewren-plumbing'
+    issued_day: -252
+    register_only: true
+    title_ar: 'غرفة المضخات والخزان الأرضي'
+    drawing_type: 'shop_drawing'
+    sheet: 'MEP-PL-002-A'
+    system: 'sys-water-pumps'
+  - id: 'doc-mep-pl-003-a'
+    kind: 'drawing'
+    number: 'MEP-PL-003'
+    title: 'Drainage riser diagram'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -273
+    register_only: true
+    title_ar: 'المخطط الرأسي للصرف'
+    drawing_type: 'ifc'
+    sheet: 'MEP-PL-003-A'
+    system: 'sys-drainage'
+  - id: 'doc-mep-pl-201-a'
+    kind: 'drawing'
+    number: 'MEP-PL-201'
+    title: 'Roof drainage'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -252
+    register_only: true
+    title_ar: 'تصريف مياه السطح'
+    drawing_type: 'ifc'
+    sheet: 'MEP-PL-201-A'
+    system: 'sys-drainage'
+  - id: 'doc-mep-ac-101-a'
+    kind: 'drawing'
+    number: 'MEP-AC-101'
+    title: 'Extract and fresh air duct layout'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -238
+    register_only: true
+    title_ar: 'مجاري الشفط والهواء النقي'
+    drawing_type: 'ifc'
+    sheet: 'MEP-AC-101-A'
+    system: 'sys-ductwork'
+  - id: 'doc-mep-ac-001-b'
+    kind: 'drawing'
+    number: 'MEP-AC-001'
+    title: 'Chilled water riser diagram'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -287
+    register_only: true
+    title_ar: 'المخطط الرأسي للمياه المبردة'
+    drawing_type: 'ifc'
+    sheet: 'MEP-AC-001-B'
+    system: 'sys-chilled-water'
+  - id: 'doc-mep-ac-002-b'
+    kind: 'drawing'
+    number: 'MEP-AC-002'
+    title: 'Roof plant layout'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'shared'
+    owner_company: 'mep-palmcool'
+    issued_day: -19
+    register_only: true
+    title_ar: 'توزيع معدات السطح'
+    drawing_type: 'shop_drawing'
+    sheet: 'MEP-AC-002-B'
+    system: 'sys-ahu'
+  - id: 'doc-mep-ac-601-a'
+    kind: 'drawing'
+    number: 'MEP-AC-601'
+    title: 'Schedule of mechanical equipment'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -259
+    register_only: true
+    title_ar: 'جدول المعدات الميكانيكية'
+    drawing_type: 'ifc'
+    sheet: 'MEP-AC-601-A'
+    system: 'sys-ahu'
+  - id: 'doc-mep-ff-101-b'
+    kind: 'drawing'
+    number: 'MEP-FF-101'
+    title: 'Sprinkler layout, typical floor'
+    discipline: 'mep'
+    revision: 'B'
+    status: 'shared'
+    owner_company: 'dom-emberline-fire'
+    issued_day: -15
+    register_only: true
+    title_ar: 'توزيع رشاشات الحريق، الطابق المتكرر'
+    drawing_type: 'shop_drawing'
+    sheet: 'MEP-FF-101-B'
+    system: 'sys-sprinklers'
+  - id: 'doc-mep-ff-001-a'
+    kind: 'drawing'
+    number: 'MEP-FF-001'
+    title: 'Wet riser and sprinkler riser diagram'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'dom-emberline-fire'
+    issued_day: -273
+    register_only: true
+    title_ar: 'المخطط الرأسي لمكافحة الحريق'
+    drawing_type: 'ifc'
+    sheet: 'MEP-FF-001-A'
+    system: 'sys-sprinklers'
+  - id: 'doc-mep-ff-002-a'
+    kind: 'drawing'
+    number: 'MEP-FF-002'
+    title: 'Fire pump room'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'dom-emberline-fire'
+    issued_day: -202
+    register_only: true
+    title_ar: 'غرفة مضخات الحريق'
+    drawing_type: 'shop_drawing'
+    sheet: 'MEP-FF-002-A'
+    system: 'sys-fire-pumps'
+  - id: 'doc-str-fd-101-b'
+    kind: 'drawing'
+    number: 'STR-FD-101'
+    title: 'Foundation and pile plan'
+    discipline: 'structure'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'struct-ridgeline'
+    issued_day: -342
+    register_only: true
+    title_ar: 'مسقط الأساسات والخوازيق'
+    drawing_type: 'ifc'
+    sheet: 'STR-FD-101-B'
+  - id: 'doc-str-co-201-b'
+    kind: 'drawing'
+    number: 'STR-CO-201'
+    title: 'Column schedule'
+    discipline: 'structure'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'struct-ridgeline'
+    issued_day: -387
+    register_only: true
+    title_ar: 'جدول الأعمدة'
+    drawing_type: 'ifc'
+    sheet: 'STR-CO-201-B'
+  - id: 'doc-str-sl-302-a'
+    kind: 'drawing'
+    number: 'STR-SL-302'
+    title: 'Typical floor slab reinforcement'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'struct-ridgeline'
+    issued_day: -345
+    register_only: true
+    title_ar: 'تسليح بلاطة الطابق المتكرر'
+    drawing_type: 'ifc'
+    sheet: 'STR-SL-302-A'
+  - id: 'doc-str-cw-401-a'
+    kind: 'drawing'
+    number: 'STR-CW-401'
+    title: 'Core wall, plan and details'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'struct-ridgeline'
+    issued_day: -373
+    register_only: true
+    title_ar: 'جدران النواة، مسقط وتفاصيل'
+    drawing_type: 'ifc'
+    sheet: 'STR-CW-401-A'
+  - id: 'doc-str-st-402-a'
+    kind: 'drawing'
+    number: 'STR-ST-402'
+    title: 'Staircase, plan and section'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'struct-ridgeline'
+    issued_day: -366
+    register_only: true
+    title_ar: 'الدرج، مسقط ومقطع'
+    drawing_type: 'ifc'
+    sheet: 'STR-ST-402-A'
+  - id: 'doc-arc-el-201-a'
+    kind: 'drawing'
+    number: 'ARC-EL-201'
+    title: 'South elevation'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -219
+    register_only: true
+    title_ar: 'الواجهة الجنوبية'
+    drawing_type: 'ifc'
+    sheet: 'ARC-EL-201-A'
+  - id: 'doc-arc-se-202-a'
+    kind: 'drawing'
+    number: 'ARC-SE-202'
+    title: 'Building section'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -219
+    register_only: true
+    title_ar: 'مقطع المبنى'
+    drawing_type: 'ifc'
+    sheet: 'ARC-SE-202-A'
+  - id: 'doc-arc-fl-220-a'
+    kind: 'drawing'
+    number: 'ARC-FL-220'
+    title: 'Floor finish and tile setting out, typical floor'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -197
+    register_only: true
+    title_ar: 'تشطيبات الأرضيات وتوزيع البلاط'
+    drawing_type: 'ifc'
+    sheet: 'ARC-FL-220-A'
+    system: 'sys-finishes'
+  - id: 'doc-arc-sc-601-a'
+    kind: 'drawing'
+    number: 'ARC-SC-601'
+    title: 'Door and window schedule'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -184
+    register_only: true
+    title_ar: 'جدول الأبواب والنوافذ'
+    drawing_type: 'ifc'
+    sheet: 'ARC-SC-601-A'
+    system: 'sys-doors'
+  - id: 'doc-arc-ls-420-a'
+    kind: 'drawing'
+    number: 'ARC-LS-420'
+    title: 'Lift shaft, plan and section'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -174
+    register_only: true
+    title_ar: 'بئر المصعد، مسقط ومقطع'
+    drawing_type: 'ifc'
+    sheet: 'ARC-LS-420-A'
+    system: 'sys-lifts'
+  - id: 'doc-arc-ga-101-a-old'
+    kind: 'drawing'
+    number: 'ARC-GA-101'
+    title: 'General arrangement, typical floor L2 to L9'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'lead-alder-finch'
+    issued_day: -406
+    superseded_by: 'doc-arc-ga-101'
+    register_only: true
+    title_ar: 'المسقط العام للدور المتكرر من L2 إلى L9'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-arc-ga-101-b-old'
+    kind: 'drawing'
+    number: 'ARC-GA-101'
+    title: 'General arrangement, typical floor L2 to L9'
+    discipline: 'architecture'
+    revision: 'B'
+    status: 'archived'
+    owner_company: 'lead-alder-finch'
+    issued_day: -323
+    superseded_by: 'doc-arc-ga-101'
+    register_only: true
+    title_ar: 'المسقط العام للدور المتكرر من L2 إلى L9'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-arc-rcp-210-a-old'
+    kind: 'drawing'
+    number: 'ARC-RCP-210'
+    title: 'Reflected ceiling plan L7 to L9'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'lead-alder-finch'
+    issued_day: -278
+    superseded_by: 'doc-arc-rcp-210'
+    register_only: true
+    title_ar: 'مسقط السقف المعكوس من L7 إلى L9'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-arc-rcp-210-b-old'
+    kind: 'drawing'
+    number: 'ARC-RCP-210'
+    title: 'Reflected ceiling plan L7 to L9'
+    discipline: 'architecture'
+    revision: 'B'
+    status: 'archived'
+    owner_company: 'lead-alder-finch'
+    issued_day: -208
+    superseded_by: 'doc-arc-rcp-210'
+    register_only: true
+    title_ar: 'مسقط السقف المعكوس من L7 إلى L9'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-str-sl-301-a-old'
+    kind: 'drawing'
+    number: 'STR-SL-301'
+    title: 'Podium slab reinforcement'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'struct-ridgeline'
+    issued_day: -342
+    superseded_by: 'doc-str-301'
+    register_only: true
+    title_ar: 'تسليح بلاطة منصة المواقف'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-elv-cc-301-a-old'
+    kind: 'drawing'
+    number: 'ELV-CC-301'
+    title: 'CCTV layout, L7 to L9 (shop drawing)'
+    discipline: 'elv'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'nsc-sentinel-vision'
+    issued_day: -26
+    superseded_by: 'doc-elv-cctv-301'
+    register_only: true
+    title_ar: 'مخطط كاميرات المراقبة من L7 إلى L9'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-str-sd-101-a-old'
+    kind: 'drawing'
+    number: 'STR-SD-101'
+    title: 'Roof plant plinth and parapet reinforcement'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'gc-ironbark'
+    issued_day: -58
+    superseded_by: 'doc-str-sd-101-c'
+    register_only: true
+    title_ar: 'تسليح قواعد معدات السطح والدروة'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-str-sd-101-b-old'
+    kind: 'drawing'
+    number: 'STR-SD-101'
+    title: 'Roof plant plinth and parapet reinforcement'
+    discipline: 'structure'
+    revision: 'B'
+    status: 'archived'
+    owner_company: 'gc-ironbark'
+    issued_day: -44
+    superseded_by: 'doc-str-sd-101-c'
+    register_only: true
+    title_ar: 'تسليح قواعد معدات السطح والدروة'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-mep-el-001-a-old'
+    kind: 'drawing'
+    number: 'MEP-EL-001'
+    title: 'Electrical single line diagram'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -307
+    superseded_by: 'doc-mep-el-001-b'
+    register_only: true
+    title_ar: 'المخطط الأحادي للتغذية الكهربائية'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-mep-el-002-a-old'
+    kind: 'drawing'
+    number: 'MEP-EL-002'
+    title: 'Substation and LV room, layout and section'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -299
+    superseded_by: 'doc-mep-el-002-b'
+    register_only: true
+    title_ar: 'غرفة المحولات ولوحة الجهد المنخفض، مسقط ومقطع'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-mep-el-103-a-old'
+    kind: 'drawing'
+    number: 'MEP-EL-103'
+    title: 'Cable containment, typical floor'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'mep-palmcool'
+    issued_day: -41
+    superseded_by: 'doc-mep-el-103-b'
+    register_only: true
+    title_ar: 'مسارات حوامل الكابلات، الطابق المتكرر'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-elv-fa-301-a-old'
+    kind: 'drawing'
+    number: 'ELV-FA-301'
+    title: 'Fire alarm riser and layout'
+    discipline: 'elv'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'dom-emberline-fire'
+    issued_day: -43
+    superseded_by: 'doc-elv-fa-301-b'
+    register_only: true
+    title_ar: 'إنذار الحريق، المخطط الرأسي والتوزيع'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-mep-pl-001-a-old'
+    kind: 'drawing'
+    number: 'MEP-PL-001'
+    title: 'Cold and hot water riser diagram'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -308
+    superseded_by: 'doc-mep-pl-001-b'
+    register_only: true
+    title_ar: 'المخطط الرأسي للمياه الباردة والساخنة'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-mep-pl-101-a-old'
+    kind: 'drawing'
+    number: 'MEP-PL-101'
+    title: 'Typical bathroom, plan and isometric'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'dom-bluewren-plumbing'
+    issued_day: -27
+    superseded_by: 'doc-mep-pl-101-b'
+    register_only: true
+    title_ar: 'الحمام النموذجي، مسقط ومنظور'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-mep-ac-001-a-old'
+    kind: 'drawing'
+    number: 'MEP-AC-001'
+    title: 'Chilled water riser diagram'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'mepc-cobalt-grove'
+    issued_day: -308
+    superseded_by: 'doc-mep-ac-001-b'
+    register_only: true
+    title_ar: 'المخطط الرأسي للمياه المبردة'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-mep-ac-002-a-old'
+    kind: 'drawing'
+    number: 'MEP-AC-002'
+    title: 'Roof plant layout'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'mep-palmcool'
+    issued_day: -40
+    superseded_by: 'doc-mep-ac-002-b'
+    register_only: true
+    title_ar: 'توزيع معدات السطح'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-mep-ff-101-a-old'
+    kind: 'drawing'
+    number: 'MEP-FF-101'
+    title: 'Sprinkler layout, typical floor'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'dom-emberline-fire'
+    issued_day: -36
+    superseded_by: 'doc-mep-ff-101-b'
+    register_only: true
+    title_ar: 'توزيع رشاشات الحريق، الطابق المتكرر'
+    drawing_type: 'shop_drawing'
+    sheet: null
+  - id: 'doc-str-fd-101-a-old'
+    kind: 'drawing'
+    number: 'STR-FD-101'
+    title: 'Foundation and pile plan'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'struct-ridgeline'
+    issued_day: -363
+    superseded_by: 'doc-str-fd-101-b'
+    register_only: true
+    title_ar: 'مسقط الأساسات والخوازيق'
+    drawing_type: 'ifc'
+    sheet: null
+  - id: 'doc-str-co-201-a-old'
+    kind: 'drawing'
+    number: 'STR-CO-201'
+    title: 'Column schedule'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'archived'
+    owner_company: 'struct-ridgeline'
+    issued_day: -408
+    superseded_by: 'doc-str-co-201-b'
+    register_only: true
+    title_ar: 'جدول الأعمدة'
+    drawing_type: 'ifc'
+    sheet: null
 submittals:
   - id: 'sub-001'
     number: 'SUB-LH-MS-001'
     kind: 'MS'
     title: 'Facade unit hoisting method statement'
+    title_ar: 'طريقة تنفيذ رفع وحدات الواجهة'
     status: 'draft'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -155,6 +905,7 @@ submittals:
     number: 'SUB-LH-MAS-020'
     kind: 'MAS'
     title: 'Fire-rated cable trays'
+    title_ar: 'حوامل كابلات مقاومة للحريق'
     status: 'submitted'
     review_code: null
     contractor_company: 'mep-palmcool'
@@ -169,6 +920,7 @@ submittals:
     number: 'SUB-LH-SD-009'
     kind: 'shop_drawing'
     title: 'Ceiling grid layout, L5 and L6'
+    title_ar: 'توزيع شبكة السقف المستعار، الطابقان 5 و6'
     status: 'contractor_check'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -183,6 +935,7 @@ submittals:
     number: 'SUB-LH-MAS-019'
     kind: 'MAS'
     title: 'Acoustic plasterboard'
+    title_ar: 'ألواح جبس عازلة للصوت'
     status: 'returned_incomplete'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -200,6 +953,7 @@ submittals:
     number: 'SUB-LH-MAS-017'
     kind: 'MAS'
     title: 'Chilled water pipe insulation'
+    title_ar: 'عزل أنابيب المياه المبردة'
     status: 'in_review'
     review_code: null
     contractor_company: 'mep-palmcool'
@@ -214,6 +968,7 @@ submittals:
     number: 'SUB-LH-MAS-008'
     kind: 'MAS'
     title: 'Apartment door hardware'
+    title_ar: 'إكسسوارات أبواب الشقق'
     status: 'review_a'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -221,6 +976,7 @@ submittals:
     reviewer_company: 'lead-alder-finch'
     submitted_day: -16
     required_on_site_day: 90
+    answered_day: -6
     revision: 1
     comment_actions: []
     resubmission_blocked: false
@@ -228,6 +984,7 @@ submittals:
     number: 'SUB-LH-MAS-016'
     kind: 'MAS'
     title: 'CCTV cameras and network video recorder'
+    title_ar: 'كاميرات المراقبة وجهاز التسجيل الشبكي'
     status: 'review_b'
     review_code: 'B'
     contractor_company: 'mep-palmcool'
@@ -247,7 +1004,8 @@ submittals:
   - id: 'sub-008'
     number: 'SUB-LH-SD-006'
     kind: 'shop_drawing'
-    title: 'Curtain wall brackets'
+    title: 'Glazed bay brackets'
+    title_ar: 'دعامات الواجهة الزجاجية'
     status: 'b_acknowledged'
     review_code: 'B'
     contractor_company: 'gc-ironbark'
@@ -265,6 +1023,7 @@ submittals:
     number: 'SUB-LH-MAS-005'
     kind: 'MAS'
     title: 'Lobby stone cladding sample'
+    title_ar: 'عينة تكسية الردهة بالحجر'
     status: 'developer_approval'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -279,6 +1038,7 @@ submittals:
     number: 'SUB-LH-SD-004'
     kind: 'shop_drawing'
     title: 'Roof plant plinth and parapet reinforcement'
+    title_ar: 'تسليح قواعد معدات السطح والدروة'
     status: 'review_c'
     review_code: 'C'
     contractor_company: 'gc-ironbark'
@@ -296,6 +1056,7 @@ submittals:
     number: 'SUB-LH-MAS-003'
     kind: 'MAS'
     title: 'Alternative waterproofing membrane'
+    title_ar: 'غشاء عزل مائي بديل'
     status: 'review_d'
     review_code: 'D'
     contractor_company: 'gc-ironbark'
@@ -304,12 +1065,17 @@ submittals:
     submitted_day: -45
     required_on_site_day: -20
     revision: 0
-    comment_actions: []
+    comment_actions:
+      - id: 'sca-1101'
+        text: 'The membrane offered is not the approved system and has no test report for immersed use. Submit the specified membrane.'
+        status: 'open'
     resubmission_blocked: false
+    review_comment: 'Rejected: the membrane offered is a single 1.5 mm PVC sheet. The specification asks for two layers of torch-applied SBS, 4 mm each, tested against water pressure below ground, and no such test is given.'
   - id: 'sub-012'
     number: 'SUB-LH-MAS-001'
     kind: 'MAS'
     title: 'Reinforcement steel, grade and origin'
+    title_ar: 'حديد التسليح، الرتبة وبلد المنشأ'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -317,6 +1083,7 @@ submittals:
     reviewer_company: 'sup-keystone'
     submitted_day: -500
     required_on_site_day: -480
+    answered_day: -490
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -324,6 +1091,7 @@ submittals:
     number: 'SUB-LH-MAS-006'
     kind: 'MAS'
     title: 'Apartment door frames, steel'
+    title_ar: 'إطارات أبواب الشقق، فولاذية'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -331,6 +1099,7 @@ submittals:
     reviewer_company: 'lead-alder-finch'
     submitted_day: -18
     required_on_site_day: -3
+    answered_day: -10
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -338,6 +1107,7 @@ submittals:
     number: 'SUB-LH-MAS-007'
     kind: 'MAS'
     title: 'Chilled water pipe DN100'
+    title_ar: 'أنابيب مياه مبردة بقطر 100 مم'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'mep-palmcool'
@@ -345,6 +1115,7 @@ submittals:
     reviewer_company: 'mepc-cobalt-grove'
     submitted_day: -17
     required_on_site_day: -10
+    answered_day: -12
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -352,6 +1123,7 @@ submittals:
     number: 'SUB-LH-MAS-018'
     kind: 'MAS'
     title: 'Acoustic ceiling tiles'
+    title_ar: 'بلاطات أسقف عازلة للصوت'
     status: 'in_review'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -362,12 +1134,17 @@ submittals:
     revision: 0
     comment_actions: []
     resubmission_blocked: false
+  # The planted mistake: revision A of ARC-SD-501 shows an 800 mm hinged door D3 where the door
+  # schedule ARC-SC-601, issued in June, already has a 1000 mm sliding door. The consultant's
+  # comment says so: "D3 is contrary to the door schedule ARC-SC-601 and to the Dubai Building
+  # Code table B.7".
   # The first demo story: the consultant reviews this shop drawing and finds the door of the
   # accessible toilet (apps/api/demo-files/drawings).
   - id: 'sub-016'
     number: 'SUB-LH-SD-008'
     kind: 'shop_drawing'
     title: 'Level 5 toilet core, shop drawing'
+    title_ar: 'رسم تنفيذي لقلب دورات المياه في الطابق 5'
     status: 'in_review'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -378,6 +1155,1253 @@ submittals:
     revision: 0
     comment_actions: []
     resubmission_blocked: false
+  # The rest of the submittals, loaded by the showcase loader and not by the module seeds.
+  - id: 'sub-017'
+    number: 'SUB-LH-MAS-STR-001'
+    kind: 'MAS'
+    title: 'Ready-mix concrete C40/50 mix design'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'struct-ridgeline'
+    submitted_day: -320
+    required_on_site_day: -290
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'تصميم خلطة الخرسانة الجاهزة C40/50'
+    discipline: 'STR'
+    sheet: null
+    answered_day: -311
+    review_comment: 'Approved. Trial mix cube results at 28 days are above target.'
+  - id: 'sub-018'
+    number: 'SUB-LH-MAS-ARC-003'
+    kind: 'MAS'
+    title: 'Concrete blocks, 200 and 100 mm'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -200
+    required_on_site_day: -175
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'طوب خرساني 200 و100 مم'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -185
+    review_comment: 'Approved.'
+  - id: 'sub-019'
+    number: 'SUB-LH-MAS-ARC-005'
+    kind: 'MAS'
+    title: 'Porcelain floor tiles 600 x 600'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -30
+    required_on_site_day: 30
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'بلاط أرضيات بورسلان 600 × 600'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -20
+    review_comment: 'Approved against sample SP-04.'
+  - id: 'sub-020'
+    number: 'SUB-LH-MAS-MEP-002'
+    kind: 'MAS'
+    title: 'PPR water pipes and fittings'
+    status: 'review_a'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -205
+    required_on_site_day: -175
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'مواسير ووصلات مياه PPR'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -190
+    review_comment: 'Approved.'
+  - id: 'sub-021'
+    number: 'SUB-LH-MAS-ARC-006'
+    kind: 'MAS'
+    title: 'Gypsum board partition system'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -12
+    required_on_site_day: 25
+    revision: 0
+    comment_actions:
+      - id: 'sca-2101'
+        text: 'State the acoustic rating of the party wall build-up, 52 dB is required'
+        status: 'open'
+    resubmission_blocked: true
+    register_only: true
+    title_ar: 'نظام قواطع ألواح الجبس'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -8
+    review_comment: 'Approved with comments.'
+  - id: 'sub-022'
+    number: 'SUB-LH-MAS-MEP-003'
+    kind: 'MAS'
+    title: 'Low smoke zero halogen cables'
+    status: 'review_d'
+    review_code: 'D'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -11
+    required_on_site_day: 10
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'كابلات منخفضة الدخان وخالية من الهالوجين'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -7
+    review_comment: 'Rejected: the cable offered is PVC sheathed (BS 6004). The specification requires LSZH sheathing to BS 7211 in all escape routes.'
+  - id: 'sub-023'
+    number: 'SUB-LH-MAS-ARC-007'
+    kind: 'MAS'
+    title: 'Engineered oak flooring'
+    status: 'review_c'
+    review_code: 'C'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -10
+    required_on_site_day: 45
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'أرضيات خشب البلوط الهندسي'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -6
+    review_comment: 'Revise: the veneer is 2 mm, the specification asks for 3 mm, and no moisture content certificate is given.'
+  - id: 'sub-024'
+    number: 'SUB-LH-MAS-MEP-004'
+    kind: 'MAS'
+    title: 'Isolating valves and strainers'
+    status: 'returned_incomplete'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -9
+    required_on_site_day: 30
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'محابس العزل والمصافي'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -5
+    review_comment: 'Returned: the pressure rating certificate and the manufacturer details are missing.'
+  - id: 'sub-025'
+    number: 'SUB-LH-MAS-MEP-005'
+    kind: 'MAS'
+    title: 'Floor distribution boards, form 2'
+    status: 'submitted'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: 0
+    required_on_site_day: 50
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'لوحات التوزيع الفرعية'
+    discipline: 'MEP'
+    sheet: null
+  - id: 'sub-026'
+    number: 'SUB-LH-MAS-ARC-008'
+    kind: 'MAS'
+    title: 'Intumescent paint for steelwork'
+    status: 'draft'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: null
+    required_on_site_day: 70
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'دهان منتفخ مقاوم للحريق للحديد'
+    discipline: 'ARC'
+    sheet: null
+  - id: 'sub-027'
+    number: 'SUB-LH-MAS-ARC-002'
+    kind: 'MAS'
+    title: 'External ceramic rainscreen panels'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -26
+    required_on_site_day: -3
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'ألواح سيراميك للتكسية الخارجية'
+    discipline: 'ARC'
+    sheet: null
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -44
+        answered_day: -34
+        comment: 'Revise: the fire classification report is for a different panel thickness.'
+  - id: 'sub-028'
+    number: 'SUB-LH-MAS-ARC-001'
+    kind: 'MAS'
+    title: 'Bathroom waterproofing system'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -35
+    required_on_site_day: 5
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'نظام عزل الحمامات'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -26
+    review_comment: 'Approved. Flood test each bathroom for 48 hours before tiling.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -53
+        answered_day: -43
+        comment: 'Revise: the membrane data sheet gives no crack bridging value and the upstand height at the shower is not stated.'
+  - id: 'sub-029'
+    number: 'SUB-LH-MAS-MEP-001'
+    kind: 'MAS'
+    title: 'Duct insulation, mineral wool'
+    status: 'b_acknowledged'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -28
+    required_on_site_day: 8
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'عزل مجاري الهواء بالصوف المعدني'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -19
+    review_comment: 'Approved with comments: seal all joints with foil tape.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -46
+        answered_day: -36
+        comment: 'Revise: 25 mm thickness is offered where the specification asks for 40 mm on supply ducts outside the ceiling void.'
+  - id: 'sub-030'
+    number: 'SUB-LH-MAS-ARC-004'
+    kind: 'MAS'
+    title: 'Fire stopping sealants and collars'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -21
+    required_on_site_day: 2
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'مواد إيقاف انتشار الحريق'
+    discipline: 'ARC'
+    sheet: null
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -39
+        answered_day: -29
+        comment: 'Revise: submit tested details for each service penetration type.'
+  - id: 'sub-031'
+    number: 'SUB-LH-SD-STR-001'
+    kind: 'shop_drawing'
+    title: 'Foundation and pile plan'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'struct-ridgeline'
+    submitted_day: -340
+    required_on_site_day: -310
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'مسقط الأساسات والخوازيق'
+    discipline: 'STR'
+    sheet: 'STR-FD-101-B'
+    answered_day: -331
+    review_comment: 'Approved.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -358
+        answered_day: -348
+        comment: 'Revise: the piles under grid C3 are not dimensioned and the cut-off level differs from the column schedule.'
+  - id: 'sub-032'
+    number: 'SUB-LH-SD-MEP-001'
+    kind: 'shop_drawing'
+    title: 'Water pump room and ground tank'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -250
+    required_on_site_day: -200
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'غرفة المضخات والخزان الأرضي'
+    discipline: 'MEP'
+    sheet: 'MEP-PL-002-A'
+    answered_day: -241
+    review_comment: 'Approved.'
+  - id: 'sub-033'
+    number: 'SUB-LH-SD-MEP-002'
+    kind: 'shop_drawing'
+    title: 'Fire pump room'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -200
+    required_on_site_day: -150
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'غرفة مضخات الحريق'
+    discipline: 'MEP'
+    sheet: 'MEP-FF-002-A'
+    answered_day: -191
+    review_comment: 'Approved.'
+  - id: 'sub-034'
+    number: 'SUB-LH-SD-MEP-003'
+    kind: 'shop_drawing'
+    title: 'Main distribution board, elevation and schedule'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -150
+    required_on_site_day: -40
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'اللوحة الرئيسية، الواجهة وجدول الأحمال'
+    discipline: 'MEP'
+    sheet: 'MEP-EL-003-A'
+    answered_day: -141
+    review_comment: 'Approved. Confirm the busbar rating with the utility before manufacture.'
+  - id: 'sub-035'
+    number: 'SUB-LH-SD-MEP-004'
+    kind: 'shop_drawing'
+    title: 'Data, intercom and access control'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'nsc-sentinel-vision'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -120
+    required_on_site_day: 12
+    revision: 0
+    comment_actions:
+      - id: 'sca-3501'
+        text: 'Add the card reader on the B1 lift lobby door'
+        status: 'closed'
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'البيانات والاتصال الداخلي والتحكم بالدخول'
+    discipline: 'MEP'
+    sheet: 'ELV-DA-301-A'
+    answered_day: -111
+    review_comment: 'Approved with comments.'
+  - id: 'sub-036'
+    number: 'SUB-LH-SD-MEP-006'
+    kind: 'shop_drawing'
+    title: 'Fire alarm riser and layout'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -20
+    required_on_site_day: 25
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'إنذار الحريق، المخطط الرأسي والتوزيع'
+    discipline: 'MEP'
+    sheet: 'ELV-FA-301-B'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -38
+        answered_day: -28
+        comment: 'Revise: the sounder level in the bedrooms is not shown.'
+  - id: 'sub-037'
+    number: 'SUB-LH-SD-MEP-007'
+    kind: 'shop_drawing'
+    title: 'Cable containment, typical floor'
+    status: 'review_c'
+    review_code: 'C'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -18
+    required_on_site_day: 14
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'مسارات حوامل الكابلات، الطابق المتكرر'
+    discipline: 'MEP'
+    sheet: 'MEP-EL-103-B'
+    answered_day: -9
+    review_comment: 'Revise: the corridor tray clashes with the chilled water mains at grid 3. Coordinate with MEP-HV-220 and resubmit with a section.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -36
+        answered_day: -26
+        comment: 'Revise: the data and power trays share one route in the corridor without the 200 mm separation.'
+  - id: 'sub-038'
+    number: 'SUB-LH-SD-MEP-008'
+    kind: 'shop_drawing'
+    title: 'Roof plant layout'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -17
+    required_on_site_day: 10
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'توزيع معدات السطح'
+    discipline: 'MEP'
+    sheet: 'MEP-AC-002-B'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -35
+        answered_day: -25
+        comment: 'Revise: show the structural plinths and the access space of each chiller.'
+  - id: 'sub-039'
+    number: 'SUB-LH-SD-MEP-009'
+    kind: 'shop_drawing'
+    title: 'Sprinkler layout, typical floor'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -13
+    required_on_site_day: 9
+    revision: 1
+    comment_actions:
+      - id: 'sca-3901'
+        text: 'Move the two heads of corridor bay 4 clear of the light fittings'
+        status: 'open'
+      - id: 'sca-3902'
+        text: 'Show the drain valve of the floor zone'
+        status: 'closed'
+    resubmission_blocked: true
+    register_only: true
+    title_ar: 'توزيع رشاشات الحريق، الطابق المتكرر'
+    discipline: 'MEP'
+    sheet: 'MEP-FF-101-B'
+    answered_day: -9
+    review_comment: 'Approved with comments.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -31
+        answered_day: -21
+        comment: 'Revise: two bedrooms in each flat have one head over 21 m2; add heads or move them.'
+  - id: 'sub-040'
+    number: 'SUB-LH-SD-MEP-010'
+    kind: 'shop_drawing'
+    title: 'Typical bathroom, plan and isometric'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -4
+    required_on_site_day: 21
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'الحمام النموذجي، مسقط ومنظور'
+    discipline: 'MEP'
+    sheet: 'MEP-PL-101-B'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -22
+        answered_day: -12
+        comment: 'Revise: the floor trap is missing at the shower.'
+  - id: 'sub-041'
+    number: 'SUB-LH-SD-ARC-003'
+    kind: 'shop_drawing'
+    title: 'Glazed bay unit assembly details'
+    status: 'contractor_check'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-glasswing-facade'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -1
+    required_on_site_day: 40
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'تفاصيل تجميع وحدات الواجهة الزجاجية'
+    discipline: 'ARC'
+    sheet: null
+  - id: 'sub-042'
+    number: 'SUB-LH-SD-ARC-005'
+    kind: 'shop_drawing'
+    title: 'Apartment kitchen joinery'
+    status: 'draft'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: null
+    required_on_site_day: 80
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'نجارة مطابخ الشقق'
+    discipline: 'ARC'
+    sheet: null
+  - id: 'sub-043'
+    number: 'SUB-LH-SD-ARC-004'
+    kind: 'shop_drawing'
+    title: 'Lift car and landing door details'
+    status: 'submitted'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'nsc-skyhollow-lifts'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: 0
+    required_on_site_day: 60
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'تفاصيل كابينة المصعد وأبواب الأدوار'
+    discipline: 'ARC'
+    sheet: null
+  - id: 'sub-044'
+    number: 'SUB-LH-SD-ARC-001'
+    kind: 'shop_drawing'
+    title: 'Stair handrails and balustrades'
+    status: 'review_d'
+    review_code: 'D'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -24
+    required_on_site_day: 35
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'درابزين الدرج'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -15
+    review_comment: 'Rejected: the balustrade is 1000 mm high with 150 mm openings. The code requires 1100 mm and openings below 100 mm.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -42
+        answered_day: -32
+        comment: 'Revise: the handrail does not continue across the landing and no fixing detail into the core wall is given.'
+  - id: 'sub-045'
+    number: 'SUB-LH-SD-MEP-005'
+    kind: 'shop_drawing'
+    title: 'Podium drainage and manholes'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -90
+    required_on_site_day: -30
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'صرف منصة المبنى وغرف التفتيش'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -81
+    review_comment: 'Approved.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -108
+        answered_day: -98
+        comment: 'Revise: the invert level of MH2 is higher than the pipe that enters it.'
+  - id: 'sub-046'
+    number: 'SUB-LH-SD-ARC-002'
+    kind: 'shop_drawing'
+    title: 'Roof waterproofing details'
+    status: 'returned_incomplete'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-tidemark-wp'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -5
+    required_on_site_day: 18
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'تفاصيل عزل السطح'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -1
+    review_comment: 'Returned: the upstand and outlet details are not included.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -23
+        answered_day: -13
+        comment: 'Revise: the membrane stops at the parapet coping; take it over the upstand and show the metal flashing.'
+  - id: 'sub-047'
+    number: 'SUB-LH-MS-002'
+    kind: 'MS'
+    title: 'Bored piling method statement'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'sup-keystone'
+    submitted_day: -375
+    required_on_site_day: -350
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'طريقة تنفيذ الخوازيق'
+    discipline: 'STR'
+    sheet: null
+    answered_day: -366
+    review_comment: 'Approved.'
+  - id: 'sub-048'
+    number: 'SUB-LH-MS-003'
+    kind: 'MS'
+    title: 'Basement waterproofing method statement'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-tidemark-wp'
+    reviewer_company: 'sup-keystone'
+    submitted_day: -330
+    required_on_site_day: -300
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'طريقة تنفيذ عزل القبو'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -321
+    review_comment: 'Approved.'
+  - id: 'sub-049'
+    number: 'SUB-LH-MS-004'
+    kind: 'MS'
+    title: 'Concrete pouring and curing'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'sup-keystone'
+    submitted_day: -290
+    required_on_site_day: -260
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'طريقة صب الخرسانة ومعالجتها'
+    discipline: 'STR'
+    sheet: null
+    answered_day: -281
+    review_comment: 'Approved.'
+  - id: 'sub-050'
+    number: 'SUB-LH-MS-005'
+    kind: 'MS'
+    title: 'Blockwork installation'
+    status: 'review_a'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'sup-keystone'
+    submitted_day: -34
+    required_on_site_day: -10
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'طريقة بناء الطوب'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -25
+    review_comment: 'Approved.'
+  - id: 'sub-051'
+    number: 'SUB-LH-MS-006'
+    kind: 'MS'
+    title: 'Glazed bay installation'
+    status: 'review_c'
+    review_code: 'C'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-glasswing-facade'
+    reviewer_company: 'sup-keystone'
+    submitted_day: -16
+    required_on_site_day: 14
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'طريقة تركيب الواجهة الزجاجية'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -7
+    review_comment: 'Revise: the lifting plan does not give the crane capacity at the working radius, and there is no wind speed limit.'
+  - id: 'sub-052'
+    number: 'SUB-LH-MS-007'
+    kind: 'MS'
+    title: 'Chilled water pipe pressure testing'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -12
+    required_on_site_day: 16
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'اختبار ضغط أنابيب المياه المبردة'
+    discipline: 'MEP'
+    sheet: null
+  - id: 'sub-053'
+    number: 'SUB-LH-MS-008'
+    kind: 'MS'
+    title: 'Screed and tiling works'
+    status: 'submitted'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'sup-keystone'
+    submitted_day: -1
+    required_on_site_day: 45
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'أعمال المونة والبلاط'
+    discipline: 'ARC'
+    sheet: null
+  - id: 'sub-054'
+    number: 'SUB-LH-MS-009'
+    kind: 'MS'
+    title: 'Lift installation in the shafts'
+    status: 'draft'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'nsc-skyhollow-lifts'
+    reviewer_company: 'sup-keystone'
+    submitted_day: null
+    required_on_site_day: 75
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'تركيب المصاعد داخل الآبار'
+    discipline: 'ARC'
+    sheet: null
+  - id: 'sub-055'
+    number: 'SUB-LH-RAMS-001'
+    kind: 'RAMS'
+    title: 'Work at height on the facade'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-glasswing-facade'
+    reviewer_company: 'sup-keystone'
+    submitted_day: -25
+    required_on_site_day: -2
+    revision: 0
+    comment_actions:
+      - id: 'sca-5501'
+        text: 'Name the rescue plan and the trained rescuers for the cradle'
+        status: 'open'
+    resubmission_blocked: true
+    register_only: true
+    title_ar: 'العمل على ارتفاع في الواجهة'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -16
+    review_comment: 'Approved with comments.'
+  - id: 'sub-056'
+    number: 'SUB-LH-RAMS-002'
+    kind: 'RAMS'
+    title: 'Hot works in the roof plant area'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -20
+    required_on_site_day: 3
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'الأعمال الساخنة في منطقة معدات السطح'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -11
+    review_comment: 'Approved.'
+  - id: 'sub-057'
+    number: 'SUB-LH-RAMS-003'
+    kind: 'RAMS'
+    title: 'Confined space entry to the water tank'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -9
+    required_on_site_day: 6
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'دخول الأماكن المحصورة في خزان المياه'
+    discipline: 'MEP'
+    sheet: null
+  - id: 'sub-101'
+    number: 'SUB-LH-MEP-005'
+    kind: 'MAS'
+    title: 'Fire alarm and detection system'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -9
+    required_on_site_day: 45
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'نظام إنذار الحريق'
+    discipline: 'MEP'
+    sheet: null
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -62
+        answered_day: -49
+        comment: 'Point smoke detector certificate to EN 54-7 is not attached. A declaration by the maker is not accepted. Battery calculation gives 12 h. The specification asks for 24 h quiescent and 30 min alarm. Submit the civil defence listing for every device offered. Cause and effect matrix is missing.'
+  - id: 'sub-102'
+    number: 'SUB-LH-MEP-002'
+    kind: 'MAS'
+    title: 'Sprinkler heads, valves and riser pipework'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -104
+    required_on_site_day: -30
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'المرشات وصاعد المياه الرطب'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -93
+  - id: 'sub-103'
+    number: 'SUB-LH-MEP-007'
+    kind: 'MAS'
+    title: 'Fire pump set'
+    status: 'review_c'
+    review_code: 'C'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -44
+    required_on_site_day: 30
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'مضخات الحريق'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -29
+    review_comment: 'Duty head of 8.1 bar is below the 9.5 bar calculated for the highest landing valve. Select a larger impeller or pump. Fuel tank gives 4 h. Provide 6 h. Show the test line and flow meter.'
+  - id: 'sub-104'
+    number: 'SUB-LH-MEP-010'
+    kind: 'MAS'
+    title: 'Smoke extract and pressurisation fans'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -27
+    required_on_site_day: 28
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'التحكم بالدخان وتضغيط الدرج'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -12
+    review_comment: 'Confirm the cable type and its fire rating from the panel to each fan.'
+  - id: 'sub-105'
+    number: 'SUB-LH-MEP-001'
+    kind: 'MAS'
+    title: 'Main distribution boards'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-amberfield-boards'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -80
+    required_on_site_day: 18
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'لوحات التوزيع الرئيسية'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -68
+    review_comment: 'Confirm clearance behind the boards on site before delivery.'
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -118
+        answered_day: -101
+        comment: 'Form 3b offered. The specification asks for Form 4. Short circuit rating 36 kA is below the 50 kA fault level study. Obtain the utility approval of the single line diagram before fabrication.'
+  - id: 'sub-106'
+    number: 'SUB-LH-MEP-003'
+    kind: 'MAS'
+    title: 'Cast resin transformer 1000 kVA'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -97
+    required_on_site_day: 12
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'المحولات'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -86
+  - id: 'sub-107'
+    number: 'SUB-LH-MEP-012'
+    kind: 'MAS'
+    title: 'Standby diesel generator'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -21
+    required_on_site_day: 65
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'المولد الاحتياطي'
+    discipline: 'MEP'
+    sheet: null
+  - id: 'sub-108'
+    number: 'SUB-LH-MEP-009'
+    kind: 'MAS'
+    title: 'Apartment and corridor luminaires'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -30
+    required_on_site_day: 50
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'وحدات إنارة الشقق والممرات'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -17
+  - id: 'sub-109'
+    number: 'SUB-LH-MEP-013'
+    kind: 'MAS'
+    title: 'Lightning protection and earthing materials'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-amberfield-boards'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -18
+    required_on_site_day: 20
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'الحماية من الصواعق والتأريض'
+    discipline: 'MEP'
+    sheet: null
+  - id: 'sub-110'
+    number: 'SUB-LH-MEP-014'
+    kind: 'MAS'
+    title: 'Structured cabling system'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'nsc-sentinel-vision'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -16
+    required_on_site_day: 55
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'الكابلات المهيكلة وشبكة البيانات'
+    discipline: 'ELV'
+    sheet: null
+  - id: 'sub-111'
+    number: 'SUB-LH-MEP-011'
+    kind: 'MAS'
+    title: 'Access control and intercom'
+    status: 'review_c'
+    review_code: 'C'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'nsc-sentinel-vision'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -25
+    required_on_site_day: 48
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'التحكم بالدخول'
+    discipline: 'ELV'
+    sheet: null
+    answered_day: -10
+    review_comment: 'Cards without AES encryption are not acceptable. Offer AES 128-bit or better. The maker is not on the approved vendor list and no equal is allowed for this system. Battery backup 2 h offered, 4 h required.'
+  - id: 'sub-112'
+    number: 'SUB-LH-MEP-006'
+    kind: 'MAS'
+    title: 'Fresh air units and fan coil units'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -50
+    required_on_site_day: 24
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'وحدات مناولة الهواء ووحدات المروحة والملف'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -36
+    review_comment: 'Fan coil noise 41 dB in bedrooms. Select the next size at lower speed or add a lined plenum.'
+  - id: 'sub-113'
+    number: 'SUB-LH-MEP-008'
+    kind: 'MAS'
+    title: 'Booster pumps and water tanks'
+    status: 'developer_approval'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -34
+    required_on_site_day: 33
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'خزانات ومضخات تغذية المياه'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -22
+  - id: 'sub-114'
+    number: 'SUB-LH-MEP-004'
+    kind: 'MAS'
+    title: 'Soil, waste and vent pipes and fire collars'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -66
+    required_on_site_day: -4
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'أنابيب الصرف والتهوية'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -55
+  - id: 'sub-115'
+    number: 'SUB-LH-ARC-003'
+    kind: 'MAS'
+    title: 'Wall-hung WC, basins and mixers'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -23
+    required_on_site_day: 58
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'الأدوات الصحية وملحقاتها'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -9
+    review_comment: 'The accessible toilet set with grab rails is not in the package.'
+  - id: 'sub-116'
+    number: 'SUB-LH-ARC-002'
+    kind: 'MAS'
+    title: 'Passenger and firefighter lifts'
+    status: 'review_a'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'nsc-skyhollow-lifts'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -110
+    required_on_site_day: 38
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'مصاعد الركاب والخدمة'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -99
+    superseded_revisions:
+      - revision: 0
+        review_code: 'C'
+        submitted_day: -150
+        answered_day: -133
+        comment: 'Show compliance of the firefighter lift with EN 81-72. Traffic analysis gives 52 s waiting time. 45 s is the limit.'
+  - id: 'sub-117'
+    number: 'SUB-LH-ARC-001'
+    kind: 'MAS'
+    title: 'Window and glazed bay system'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-glasswing-facade'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -176
+    required_on_site_day: -12
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'النوافذ والواجهات الزجاجية'
+    discipline: 'ARC'
+    sheet: null
+    answered_day: -163
+  - id: 'sub-118'
+    number: 'SUB-LH-ARC-004'
+    kind: 'MAS'
+    title: 'Roof and podium waterproofing membrane'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-tidemark-wp'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -12
+    required_on_site_day: 14
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'العزل المائي'
+    discipline: 'ARC'
+    sheet: null
 rfis:
   - id: 'rfi-001'
     number: 'RFI-LH-029'
@@ -391,6 +2415,15 @@ rfis:
     critical_path: true
     cost_impact: false
     time_impact: true
+    discipline: 'mechanical'
+    place: 'L7 corridor, grid B-3 to B-6'
+    place_ar: 'ممر الطابق 7، المحاور B-3 إلى B-6'
+    drawing: 'doc-arc-rcp-210'
+    subject_ar: 'تعارض ارتفاع السقف مع مجرى التكييف، ممر الطابق 7'
+    question: 'The chilled water duct in the L7 corridor runs 120 mm below the ceiling level shown on ARC-RCP-210 revision D. Lower the ceiling, or reroute the duct?'
+    question_ar: 'مجرى التكييف في ممر الطابق 7 ينخفض 120 مم عن منسوب السقف المبين في ARC-RCP-210 المراجعة D. هل يخفض السقف أم يعاد توجيه المجرى؟'
+    answer: null
+    answer_ar: null
   - id: 'rfi-002'
     number: 'RFI-LH-036'
     subject: 'CCTV camera positions in lift lobbies'
@@ -403,6 +2436,15 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'elv'
+    place: 'Lift lobbies, L2 to L9'
+    place_ar: 'ردهات المصاعد، الطوابق 2 إلى 9'
+    drawing: 'doc-elv-cctv-301'
+    subject_ar: 'مواقع كاميرات المراقبة في ردهات المصاعد'
+    question: 'The camera positions on ELV-CC-301 clash with the ceiling light slots in the lift lobbies. Please confirm the positions.'
+    question_ar: 'مواقع الكاميرات في ELV-CC-301 تتعارض مع فتحات الإنارة في ردهات المصاعد. يرجى تأكيد المواقع.'
+    answer: null
+    answer_ar: null
   - id: 'rfi-003'
     number: 'RFI-LH-031'
     subject: 'Fire damper access panel locations'
@@ -415,6 +2457,15 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'fire'
+    place: 'Corridor ceiling voids, L2 to L9'
+    place_ar: 'فراغات أسقف الممرات، الطوابق 2 إلى 9'
+    drawing: 'doc-mep-hvac-220'
+    subject_ar: 'مواقع فتحات الوصول لمخمدات الحريق'
+    question: 'Where should the access panels for the fire dampers sit so that they stay clear of the corridor light fittings?'
+    question_ar: 'أين توضع فتحات الوصول لمخمدات الحريق بحيث لا تتعارض مع وحدات إنارة الممر؟'
+    answer: 'Place one 450 x 450 mm panel 300 mm upstream of each damper, on the corridor side nearest the riser. Mark them on the coordination drawing.'
+    answer_ar: 'توضع فتحة 450 × 450 مم على بعد 300 مم قبل كل مخمد، من جهة الممر الأقرب إلى المنور. تبين على رسم التنسيق.'
   - id: 'rfi-004'
     number: 'RFI-LH-017'
     subject: 'Podium slab penetration sizes'
@@ -427,6 +2478,15 @@ rfis:
     critical_path: false
     cost_impact: true
     time_impact: false
+    discipline: 'structure'
+    place: 'Podium slab, grid C-2 to E-4'
+    place_ar: 'بلاطة المنصة، المحاور C-2 إلى E-4'
+    drawing: 'doc-str-301'
+    subject_ar: 'مقاسات فتحات العبور في بلاطة المنصة'
+    question: 'Sleeve sizes for the drainage penetrations are not dimensioned on STR-SL-301. Please confirm sizes and edge distances.'
+    question_ar: 'مقاسات أكمام فتحات الصرف غير مبينة في STR-SL-301. يرجى تأكيد المقاسات ومسافات الحواف.'
+    answer: 'Use the sleeve schedule in the revised note on STR-SL-301 revision B. Keep 150 mm clear to any tendon or bar group and add trimmer bars.'
+    answer_ar: 'يعتمد جدول الأكمام في الملاحظة المعدلة على STR-SL-301 المراجعة B. تترك مسافة 150 مم عن أي مجموعة حديد وتضاف أسياخ تقوية.'
   - id: 'rfi-005'
     number: 'RFI-LH-037'
     subject: 'Facade bracket embed tolerance'
@@ -439,6 +2499,15 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'facade'
+    place: 'Slab edges, L3 to L10'
+    place_ar: 'حواف البلاطات، الطوابق 3 إلى 10'
+    drawing: 'doc-fac-401'
+    subject_ar: 'تفاوت تثبيت قواعد كتائف الواجهة'
+    question: 'What setting out tolerance applies to the cast-in channels for the glazed bay brackets? Some are 14 mm off line.'
+    question_ar: 'ما هو التفاوت المسموح لمواقع القنوات المدفونة لكتائف الواجهة الزجاجية؟ بعضها منحرف 14 مم.'
+    answer: null
+    answer_ar: null
   - id: 'rfi-006'
     number: 'RFI-LH-033'
     subject: 'Civil defence panel location on L1'
@@ -451,3 +2520,516 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'fire'
+    place: 'L1 main entrance lobby'
+    place_ar: 'ردهة المدخل الرئيسي، الطابق 1'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'موقع لوحة الدفاع المدني في الطابق الأول'
+    question: 'The fire alarm repeater panel location on L1 differs between the architectural and the services drawings. Which is correct?'
+    question_ar: 'موقع لوحة إعادة إنذار الحريق في الطابق الأول يختلف بين الرسومات المعمارية ورسومات الخدمات. أيهما الصحيح؟'
+    answer: 'Use the architectural position beside the reception desk. The services drawing is to be revised at its next issue.'
+    answer_ar: 'يعتمد الموقع المعماري بجانب مكتب الاستقبال. يعدل رسم الخدمات في إصداره التالي.'
+  - id: 'rfi-007'
+    number: 'RFI-LH-011'
+    subject: 'Dewatering discharge point for the basement excavation'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -330
+    response_due_day: -323
+    answered_day: -325
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'civil'
+    place: 'Basement, grid A to B'
+    place_ar: 'القبو، المحاور A إلى B'
+    drawing: 'doc-str-301'
+    subject_ar: 'نقطة تصريف مياه نزح حفر القبو'
+    question: 'The settling tank location on the method drawing falls inside the pile working zone. May it move to the north boundary?'
+    question_ar: 'موقع حوض الترسيب يقع داخل منطقة عمل الخوازيق. هل يمكن نقله إلى الحد الشمالي؟'
+    answer: 'Yes. Move it to the north boundary and keep the outlet and sampling point accessible.'
+    answer_ar: 'نعم. ينقل إلى الحد الشمالي مع إبقاء المخرج ونقطة أخذ العينات متاحين.'
+  - id: 'rfi-008'
+    number: 'RFI-LH-012'
+    subject: 'Pile cap depth under the lift core'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -318
+    response_due_day: -311
+    answered_day: -311
+    critical_path: true
+    cost_impact: true
+    time_impact: true
+    discipline: 'structure'
+    place: 'Core wall, grid C-3'
+    place_ar: 'جدار القلب، المحور C-3'
+    drawing: null
+    subject_ar: 'عمق قبعة الخوازيق تحت قلب المصعد'
+    question: 'The lift pit is 200 mm deeper than the pile cap section allows. Please advise the revised cap level.'
+    question_ar: 'حفرة المصعد أعمق بمقدار 200 مم مما يسمح به مقطع القبعة. يرجى تحديد المنسوب المعدل.'
+    answer: 'Lower the cap soffit by 250 mm and extend the pile anchorage bars as sketched.'
+    answer_ar: 'يخفض أسفل القبعة 250 مم وتمدد أسياخ تثبيت الخوازيق حسب الرسم التوضيحي.'
+  - id: 'rfi-009'
+    number: 'RFI-LH-013'
+    subject: 'Waterproofing termination at the basement wall head'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -300
+    response_due_day: -293
+    answered_day: -294
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Basement walls'
+    place_ar: 'جدران القبو'
+    drawing: null
+    subject_ar: 'نهاية العزل المائي أعلى جدار القبو'
+    question: 'The termination height of the membrane above ground level is not shown. Please confirm.'
+    question_ar: 'ارتفاع نهاية غشاء العزل فوق منسوب الأرض غير مبين. يرجى التأكيد.'
+    answer: 'Terminate 300 mm above finished ground with a termination bar and sealant.'
+    answer_ar: 'ينتهي على ارتفاع 300 مم فوق منسوب الأرض النهائي بشريط تثبيت ومادة سد.'
+  - id: 'rfi-010'
+    number: 'RFI-LH-014'
+    subject: 'Earthing pit positions around the transformer room'
+    status: 'closed'
+    raised_by: 'u-reema'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -285
+    response_due_day: -278
+    answered_day: -277
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'Basement substation room'
+    place_ar: 'غرفة المحولات في القبو'
+    drawing: null
+    subject_ar: 'مواقع حفر التأريض حول غرفة المحول'
+    question: 'Two earthing pits fall under the ramp. Please confirm alternative positions.'
+    question_ar: 'حفرتا تأريض تقعان تحت المنحدر. يرجى تأكيد مواقع بديلة.'
+    answer: 'Move both pits 2 m east, outside the ramp footprint, and record the measured resistance.'
+    answer_ar: 'تنقل الحفرتان مترين شرقا خارج مسقط المنحدر وتسجل المقاومة المقاسة.'
+  - id: 'rfi-011'
+    number: 'RFI-LH-015'
+    subject: 'Car park ramp gradient at the transition'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -262
+    response_due_day: -255
+    answered_day: -254
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Podium car park, L0'
+    place_ar: 'مواقف المنصة، الطابق الأرضي'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'ميل منحدر المواقف عند منطقة الانتقال'
+    question: 'The ramp transition length is shorter than the usual allowance for low vehicles. Please confirm the profile.'
+    question_ar: 'طول انتقال المنحدر أقصر من المعتاد للسيارات المنخفضة. يرجى تأكيد المقطع.'
+    answer: 'Lengthen the transition to 3.6 m at half gradient at both ends.'
+    answer_ar: 'يزاد طول الانتقال إلى 3.6 م بنصف الميل عند الطرفين.'
+  - id: 'rfi-012'
+    number: 'RFI-LH-016'
+    subject: 'Puddle flange positions on the roof water tank'
+    status: 'closed'
+    raised_by: 'u-priya'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -240
+    response_due_day: -233
+    answered_day: -231
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'plumbing'
+    place: 'Water tank room, roof'
+    place_ar: 'غرفة خزان المياه، السطح'
+    drawing: 'doc-str-501'
+    subject_ar: 'مواقع الفلنجات المدفونة في خزان مياه السطح'
+    question: 'Please confirm puddle flange levels before the tank walls are poured.'
+    question_ar: 'يرجى تأكيد مناسيب الفلنجات قبل صب جدران الخزان.'
+    answer: 'Levels confirmed on the marked section. Cast all flanges before the pour and do not core afterwards.'
+    answer_ar: 'المناسيب مؤكدة على المقطع المعلم. تثبت جميع الفلنجات قبل الصب ولا يثقب لاحقا.'
+  - id: 'rfi-013'
+    number: 'RFI-LH-018'
+    subject: 'Congested reinforcement at the transfer beam'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -196
+    response_due_day: -189
+    answered_day: -189
+    critical_path: true
+    cost_impact: true
+    time_impact: false
+    discipline: 'structure'
+    place: 'L1 transfer slab, grid D-4'
+    place_ar: 'بلاطة النقل في الطابق 1، المحور D-4'
+    drawing: 'doc-str-301'
+    subject_ar: 'تزاحم حديد التسليح عند كمرة النقل'
+    question: 'Bar spacing at the transfer beam leaves no room for the vibrator. May bars be bundled?'
+    question_ar: 'تباعد الأسياخ عند كمرة النقل لا يسمح بمرور الهزاز. هل يمكن تجميعها؟'
+    answer: 'Bundle in pairs in the bottom layer only, and use a 10 mm aggregate mix for this pour.'
+    answer_ar: 'تجمع أزواجا في الطبقة السفلية فقط ويستعمل خرسانة بركام 10 مم لهذه الصبة.'
+  - id: 'rfi-014'
+    number: 'RFI-LH-019'
+    subject: 'Busbar riser opening sizes'
+    status: 'closed'
+    raised_by: 'u-tomas'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -180
+    response_due_day: -173
+    answered_day: -172
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'Electrical riser, L1 to L10'
+    place_ar: 'المنور الكهربائي، الطوابق 1 إلى 10'
+    drawing: null
+    subject_ar: 'مقاسات فتحات منور القضبان الناقلة'
+    question: 'The busbar supplier needs 600 x 300 mm openings, the slab drawing shows 450 x 250 mm.'
+    question_ar: 'مورد القضبان الناقلة يحتاج فتحات 600 × 300 مم والرسم يبين 450 × 250 مم.'
+    answer: 'Enlarge to 600 x 300 mm with trimmer bars as detailed. Firestop after installation.'
+    answer_ar: 'توسع الفتحات إلى 600 × 300 مم مع أسياخ تقوية حسب التفصيلة، ثم تعزل ضد الحريق بعد التركيب.'
+  - id: 'rfi-015'
+    number: 'RFI-LH-020'
+    subject: 'Balcony door threshold height'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -161
+    response_due_day: -154
+    answered_day: -153
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Typical apartments, L2 to L9'
+    place_ar: 'الشقق المتكررة، الطوابق 2 إلى 9'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'ارتفاع عتبة باب الشرفة'
+    question: 'The threshold shown gives no step for water. Please confirm the finished levels inside and out.'
+    question_ar: 'العتبة المبينة لا تترك فرقا يمنع دخول الماء. يرجى تأكيد المناسيب النهائية.'
+    answer: 'Keep the balcony 40 mm below the room and add a recessed drain channel at the door.'
+    answer_ar: 'تبقى الشرفة أخفض من الغرفة بمقدار 40 مم مع قناة تصريف غائرة عند الباب.'
+  - id: 'rfi-016'
+    number: 'RFI-LH-021'
+    subject: 'Fresh air duct size in the corridors'
+    status: 'closed'
+    raised_by: 'u-reema'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -143
+    response_due_day: -136
+    answered_day: -134
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'mechanical'
+    place: 'Corridors, L2 to L9'
+    place_ar: 'الممرات، الطوابق 2 إلى 9'
+    drawing: 'doc-mep-hvac-220'
+    subject_ar: 'مقاس مجرى الهواء النقي في الممرات'
+    question: 'The schedule and the layout give different duct sizes. Which applies?'
+    question_ar: 'الجدول والمخطط يعطيان مقاسين مختلفين للمجرى. أيهما المعتمد؟'
+    answer: 'Use the layout size, 400 x 200 mm. The schedule is corrected in the next issue.'
+    answer_ar: 'يعتمد مقاس المخطط 400 × 200 مم، ويصحح الجدول في الإصدار التالي.'
+  - id: 'rfi-017'
+    number: 'RFI-LH-022'
+    subject: 'Glazed bay to blockwork junction'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -120
+    response_due_day: -113
+    answered_day: -108
+    critical_path: false
+    cost_impact: false
+    time_impact: true
+    discipline: 'facade'
+    place: 'North elevation, L3'
+    place_ar: 'الواجهة الشمالية، الطابق 3'
+    drawing: 'doc-fac-401'
+    subject_ar: 'وصلة الواجهة الزجاجية مع جدار الطابوق'
+    question: 'No closure detail is shown where the glazed bay meets the blockwork return.'
+    question_ar: 'لا توجد تفصيلة إغلاق عند التقاء الواجهة الزجاجية بعودة جدار الطابوق.'
+    answer: 'Use the aluminium closer with mineral wool and a fire rated seal as sketched.'
+    answer_ar: 'تستعمل قطعة ألمنيوم مع صوف صخري ومادة سد مقاومة للحريق حسب الرسم.'
+  - id: 'rfi-018'
+    number: 'RFI-LH-023'
+    subject: 'Floor trap position in type A bathrooms'
+    status: 'closed'
+    raised_by: 'u-priya'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -101
+    response_due_day: -94
+    answered_day: -92
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'plumbing'
+    place: 'Bathrooms, type A apartments'
+    place_ar: 'الحمامات، شقق النوع A'
+    drawing: 'doc-arc-sd-501'
+    subject_ar: 'موقع مصيدة الأرضية في حمامات النوع A'
+    question: 'The floor trap falls under the vanity unit. May it move 300 mm towards the shower?'
+    question_ar: 'مصيدة الأرضية تقع أسفل وحدة المغسلة. هل يمكن نقلها 300 مم نحو الدش؟'
+    answer: 'Yes, move it and keep the tile falls towards the trap.'
+    answer_ar: 'نعم، تنقل مع المحافظة على ميول البلاط نحو المصيدة.'
+  - id: 'rfi-019'
+    number: 'RFI-LH-024'
+    subject: 'Additional chiller plinth loads on the roof slab'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -84
+    response_due_day: -77
+    answered_day: -70
+    critical_path: true
+    cost_impact: true
+    time_impact: true
+    discipline: 'structure'
+    place: 'Roof, grid B-2'
+    place_ar: 'السطح، المحور B-2'
+    drawing: 'doc-str-501'
+    subject_ar: 'أحمال إضافية لقاعدة المبرد على بلاطة السطح'
+    question: 'Each selected chiller is 11 percent heavier than the design load. Is the roof slab adequate?'
+    question_ar: 'المبرد المختار أثقل بنسبة 11 بالمئة من حمل التصميم. هل بلاطة السطح كافية؟'
+    answer: 'Adequate with a spreader plinth across two beams. Revised plinth details follow.'
+    answer_ar: 'كافية مع قاعدة موزعة على كمرتين. تفاصيل القاعدة المعدلة تلحق.'
+  - id: 'rfi-020'
+    number: 'RFI-LH-025'
+    subject: 'Stone joint setting out in the lobbies'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -66
+    response_due_day: -59
+    answered_day: -57
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Lift lobbies'
+    place_ar: 'ردهات المصاعد'
+    drawing: null
+    subject_ar: 'توزيع فواصل الحجر في ردهات المصاعد'
+    question: 'The stone module does not fit the lobby width. Where should cut pieces sit?'
+    question_ar: 'وحدة الحجر لا تتناسب مع عرض الردهة. أين توضع القطع المقصوصة؟'
+    answer: 'Centre the joints on the lift doors and take equal cuts at both side walls.'
+    answer_ar: 'توسط الفواصل على أبواب المصاعد وتوزع القطع المقصوصة بالتساوي على الجدارين.'
+  - id: 'rfi-021'
+    number: 'RFI-LH-026'
+    subject: 'Sprinkler heads under the stair flights'
+    status: 'closed'
+    raised_by: 'u-tomas'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -48
+    response_due_day: -41
+    answered_day: -36
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'fire'
+    place: 'Staircases'
+    place_ar: 'السلالم'
+    drawing: null
+    subject_ar: 'رؤوس المرشات أسفل قلبات السلالم'
+    question: 'Are sprinkler heads needed under the lowest flight where the space is used for cleaning stores?'
+    question_ar: 'هل يلزم رأس مرش أسفل القلبة السفلية حيث تستعمل لتخزين أدوات التنظيف؟'
+    answer: 'Yes, add one head and show it on the layout. Submit for approval with the next revision.'
+    answer_ar: 'نعم، يضاف رأس ويبين على المخطط ويقدم للاعتماد مع المراجعة التالية.'
+  - id: 'rfi-022'
+    number: 'RFI-LH-027'
+    subject: 'Parapet starter bar lap length'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -33
+    response_due_day: -26
+    answered_day: -25
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'structure'
+    place: 'Parapet, roof'
+    place_ar: 'السترة العلوية، السطح'
+    drawing: 'doc-str-501'
+    subject_ar: 'طول تراكب أسياخ بداية السترة'
+    question: 'Please confirm the lap length for the parapet starter bars.'
+    question_ar: 'يرجى تأكيد طول تراكب أسياخ بداية السترة.'
+    answer: 'Use 50 bar diameters, staggered between adjacent bars.'
+    answer_ar: 'يعتمد 50 قطرا مع تخالف الوصلات بين الأسياخ المتجاورة.'
+  - id: 'rfi-023'
+    number: 'RFI-LH-028'
+    subject: 'Socket height behind the kitchen counter'
+    status: 'answered'
+    raised_by: 'u-priya'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -24
+    response_due_day: -17
+    answered_day: -18
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'Apartments, L4 to L9'
+    place_ar: 'الشقق، الطوابق 4 إلى 9'
+    drawing: null
+    subject_ar: 'ارتفاع المقابس خلف سطح المطبخ'
+    question: 'The electrical layout does not give socket heights above the kitchen counter.'
+    question_ar: 'مخطط الكهرباء لا يحدد ارتفاع المقابس فوق سطح المطبخ.'
+    answer: '1100 mm to centre above finished floor, 150 mm clear of the sink edge.'
+    answer_ar: '1100 مم إلى المركز فوق منسوب الأرض النهائي مع 150 مم بعيدا عن حافة الحوض.'
+  - id: 'rfi-024'
+    number: 'RFI-LH-030'
+    subject: 'Chilled water pipe support spacing on the roof'
+    status: 'open'
+    raised_by: 'u-dina'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -16
+    response_due_day: -9
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: true
+    discipline: 'mechanical'
+    place: 'Roof plant area'
+    place_ar: 'منطقة معدات السطح'
+    drawing: 'doc-str-501'
+    subject_ar: 'تباعد دعامات أنابيب المياه المبردة على السطح'
+    question: 'The roof slab drawing does not allow drilled anchors at the spacing the pipe supports need. Please advise.'
+    question_ar: 'رسم بلاطة السطح لا يسمح بمثبتات محفورة بالتباعد المطلوب لدعامات الأنابيب. يرجى الإفادة.'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-025'
+    number: 'RFI-LH-032'
+    subject: 'Door frame reveal depth on L8'
+    status: 'answered'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -13
+    response_due_day: -6
+    answered_day: -7
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'L8 apartment doors'
+    place_ar: 'أبواب شقق الطابق 8'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'عمق حلق الباب في الطابق 8'
+    question: 'Blockwork is 200 mm but the frames are made for 150 mm walls. How should the reveal be finished?'
+    question_ar: 'سماكة الطابوق 200 مم بينما الحلوق مصنعة لجدار 150 مم. كيف تشطب الفتحة؟'
+    answer: 'Order 200 mm frames for L8 and above. Do not pack out 150 mm frames.'
+    answer_ar: 'تطلب حلوق 200 مم للطابق 8 وما فوق، ولا تملأ حلوق 150 مم.'
+  - id: 'rfi-026'
+    number: 'RFI-LH-034'
+    subject: 'Cooling load for the main telecom room'
+    status: 'open'
+    raised_by: 'u-tomas'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -10
+    response_due_day: -3
+    answered_day: null
+    critical_path: true
+    cost_impact: false
+    time_impact: true
+    discipline: 'elv'
+    place: 'Main telecom room, L0'
+    place_ar: 'غرفة أنظمة الاتصال الرئيسية، الأرضي'
+    drawing: null
+    subject_ar: 'حمل التبريد لغرفة أنظمة الاتصال الرئيسية'
+    question: 'The rack heat load has grown with the CCTV recorders. Is the split unit still sufficient?'
+    question_ar: 'ازداد الحمل الحراري للخزائن مع مسجلات المراقبة. هل ما زالت وحدة التكييف كافية؟'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-027'
+    number: 'RFI-LH-035'
+    subject: 'Fire rated duct wrap at corridor crossings'
+    status: 'answered'
+    raised_by: 'u-priya'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -7
+    response_due_day: 0
+    answered_day: -2
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'mechanical'
+    place: 'Ceiling voids, L7'
+    place_ar: 'فراغات سقف الطابق 7'
+    drawing: 'doc-mep-hvac-220'
+    subject_ar: 'تغليف مقاوم للحريق للمجاري عند عبور الممرات'
+    question: 'Is the duct wrap required where the duct crosses the escape corridor above the fire rated ceiling?'
+    question_ar: 'هل يلزم تغليف المجرى عند عبوره ممر الهروب فوق السقف المقاوم للحريق؟'
+    answer: 'Yes, wrap the full crossing plus 300 mm each side.'
+    answer_ar: 'نعم، يغلف طول العبور كاملا مع 300 مم من كل جانب.'
+  - id: 'rfi-028'
+    number: 'RFI-LH-038'
+    subject: 'Canopy drainage outlet position'
+    status: 'open'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -2
+    response_due_day: 5
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Entrance canopy'
+    place_ar: 'مظلة المدخل'
+    drawing: null
+    subject_ar: 'موقع مخرج تصريف مظلة المدخل'
+    question: 'The canopy outlet clashes with the signage bracket. Please confirm the side for the downpipe.'
+    question_ar: 'مخرج المظلة يتعارض مع حامل اللوحة. يرجى تحديد جهة أنبوب التصريف.'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-029'
+    number: 'RFI-LH-039'
+    subject: 'Access route for the facade unit delivery'
+    status: 'open'
+    raised_by: 'u-dina'
+    addressed_company: 'sup-keystone'
+    raised_day: -1
+    response_due_day: 6
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'civil'
+    place: 'Site, east boundary'
+    place_ar: 'الموقع، الحد الشرقي'
+    drawing: null
+    subject_ar: 'مسار دخول شاحنة وحدات الواجهة'
+    question: 'May the east gate be used for the long facade unit delivery, with a banksman and a temporary road plate?'
+    question_ar: 'هل يمكن استعمال البوابة الشرقية لشاحنة وحدات الواجهة الطويلة مع مرشد حركة وصفيحة مؤقتة؟'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-030'
+    number: 'RFI-LH-040'
+    subject: 'Working clearance in front of the main LV panel'
+    status: 'open'
+    raised_by: 'u-priya'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: 0
+    response_due_day: 7
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'LV room, basement'
+    place_ar: 'غرفة الجهد المنخفض، القبو'
+    drawing: null
+    subject_ar: 'الخلوص أمام لوحة التوزيع الرئيسية'
+    question: 'The cable tray reduces the clearance in front of the main panel to 900 mm. Please confirm the minimum.'
+    question_ar: 'حامل الكابلات يقلل الخلوص أمام اللوحة إلى 900 مم. يرجى تأكيد الحد الأدنى.'
+    answer: null
+    answer_ar: null
