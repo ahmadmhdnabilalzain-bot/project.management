@@ -335,7 +335,6 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.withdraw',
   'DrawingController.withdrawToWip',
   // As the work package choices: a read under `submittal:create`.
-  'LocationController.list',
   // Work inspections are site records: raising, answering, sending, booking and cancelling.
   'InspectionController.accept',
   'InspectionController.cancel',
@@ -345,6 +344,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.edit',
   'InspectionController.newAttempt',
   'InspectionController.submit',
+  'LocationController.list',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
