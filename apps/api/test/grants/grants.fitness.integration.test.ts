@@ -343,7 +343,7 @@ describe('the grant functions in the definer registry', () => {
       // Whether the event made was granted, or null; never a row of anybody.
       'pm_grants.record_attendance_event(uuid, bigint)': 'boolean',
       // The id of the entry just made for the caller's own company.
-      'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid, uuid)':
+      'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid)':
         'uuid',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
       // A trigger: nobody can call it, so it returns no row to anyone.

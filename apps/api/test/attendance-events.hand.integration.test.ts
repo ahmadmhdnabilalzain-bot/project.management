@@ -228,6 +228,23 @@ describe('typing an entry by hand', () => {
     expect(again.json<AttendanceEvent>().id).toBe(once.json<AttendanceEvent>().id);
   });
 
+  it('keeps no name in the idempotency store, and a replay still answers with it', async () => {
+    const [body, key] = [entry(first.workerId), randomUUID()];
+    const once = await type(first.timekeeper, body, key);
+
+    const stored = await fixture.postgres.adminPool.query<{ row: string }>(
+      `select row_to_json(k)::text as row from idempotency_key k where k.key = $1`,
+      [key],
+    );
+    const again = await type(first.timekeeper, body, key);
+
+    expect(stored.rows).toHaveLength(1);
+    expect(stored.rows[0]?.row).toContain(once.json<AttendanceEvent>().id);
+    expect(stored.rows[0]?.row).not.toContain('Synthetic Person');
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(again.json<AttendanceEvent>().person?.fullName).toBe('Synthetic Person');
+  });
+
   it('refuses a worker another company holds, without saying whether the worker exists', async () => {
     const held = await type(first.timekeeper, entry(second.workerId));
     const unknown = await type(first.timekeeper, entry(randomUUID()));
@@ -241,7 +258,6 @@ describe('typing an entry by hand', () => {
     ['a day before the assignment', { occurredAt: '2019-06-01T08:00:00.000Z' }],
     ['a reason outside the list', { reason: 'because' }],
     ['a correction without the record it corrects', { reason: 'WRONG_RECORD' }],
-    ['a file that is not there', { attachmentId: '00000000-0000-4000-8000-0000000000aa' }],
   ])('refuses %s', async (_case, extra) => {
     const response = await type(first.timekeeper, entry(first.workerId, extra));
 
@@ -265,26 +281,6 @@ describe('typing an entry by hand', () => {
     expect(response.statusCode, response.body).toBe(201);
     expect(response.json<AttendanceEvent>().correctsEventId).toBe(swiped?.id);
     await expect(eventOf(timekeeper, swiped?.id ?? '')).resolves.toEqual(swiped);
-  });
-
-  it('takes a file its typist uploaded, and no file of somebody else', async () => {
-    const attachment = async (uploadedBy: string) => {
-      const id = randomUUID();
-      await run(
-        `insert into attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
-           original_filename, declared_content_type, size_bytes, status, storage_key)
-         values ($1, $2, $3, 'project_person', $4, $5, 'note.pdf', 'application/pdf', 1,
-           'quarantined', $6)`,
-        [id, TENANT_A, PROJECT_A1, randomUUID(), uploadedBy, `${TENANT_A}/${id}`],
-      );
-      return id;
-    };
-    const own = await attachment(first.timekeeper.userId);
-    const others = await attachment(second.timekeeper.userId);
-
-    await expect(typed(first, { attachmentId: own })).resolves.toMatchObject({ attachmentId: own });
-    const response = await type(first.timekeeper, entry(first.workerId, { attachmentId: others }));
-    expect(response.statusCode, response.body).toBe(422);
   });
 
   it('refuses to correct the record of another company', async () => {
@@ -409,6 +405,100 @@ describe('co-signing', () => {
   });
 });
 
+const asCompany = <T>(orgId: string, work: (execute: Execute) => Promise<T>) =>
+  fixture.database.withScope(
+    { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: orgId },
+    (tx) => work((query) => tx.execute(query)),
+  );
+type Execute = (query: ReturnType<typeof sql>) => Promise<unknown>;
+
+const refusedBy = async (work: Promise<unknown>) => {
+  const error = await work.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  const cause = (error as { cause?: { code?: string; constraint?: string } } | undefined)?.cause;
+  return cause?.constraint ?? cause?.code;
+};
+
+describe('corrections of one event', () => {
+  const correction = async (by: Contractor, targetId: string) =>
+    typed(by, { reason: 'WRONG_RECORD', correctsEventId: targetId });
+
+  it.each(['the first', 'the second'])('confirm once, %s correction first', async (order) => {
+    const target = await typed(first);
+    const pair = [await correction(first, target.id), await correction(first, target.id)];
+    const [one, other] = order === 'the first' ? pair : [...pair].reverse();
+
+    const confirmed = await cosign(first.manager, one?.id ?? '', confirm);
+    const refused = await cosign(first.supervisor, other?.id ?? '', confirm);
+
+    expect([confirmed.statusCode, refused.statusCode], refused.body).toEqual([200, 409]);
+  });
+
+  it('does not count a refused correction', async () => {
+    const target = await typed(first);
+    const one = await correction(first, target.id);
+    const other = await correction(first, target.id);
+
+    await cosign(first.manager, one.id, { decision: 'rejected', reason: 'WRONG_TIME' });
+    const confirmed = await cosign(first.manager, other.id, confirm);
+    const rejected = await cosign(first.manager, (await correction(first, target.id)).id, {
+      decision: 'rejected',
+      reason: 'DUPLICATE',
+    });
+
+    expect([confirmed.statusCode, rejected.statusCode]).toEqual([200, 200]);
+  });
+
+  it('lets only one of two co-signatures at once pass', async () => {
+    const target = await typed(first);
+    const one = await correction(first, target.id);
+    const other = await correction(first, target.id);
+    // Two connections of their own: a shared pool could queue the second behind the first.
+    const connect = async () => {
+      const client = await fixture.postgres.adminPool.connect();
+      await client.query('begin');
+      await client.query(
+        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+           set_config('app.party_org_id', $3, true)`,
+        [TENANT_A, PROJECT_A1, first.orgId],
+      );
+      await client.query('set local role pm_app');
+      return client;
+    };
+    const decide = (client: Awaited<ReturnType<typeof connect>>, id: string, userId: string) =>
+      client.query(
+        `insert into attendance_event_decision
+           (id, tenant_id, project_id, event_id, decision, decided_by)
+         values ($1, $2, $3, $4, 'confirmed', $5)`,
+        [randomUUID(), TENANT_A, PROJECT_A1, id, userId],
+      );
+    const [winner, loser] = [await connect(), await connect()];
+    try {
+      await decide(winner, one.id, first.manager.userId);
+      let settled = false;
+      const attempt = decide(loser, other.id, first.supervisor.userId)
+        .then(
+          () => undefined,
+          (error: unknown) => (error as { constraint?: string }).constraint,
+        )
+        .finally(() => (settled = true));
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const settledWhileOpen = settled;
+      await winner.query('commit');
+
+      await expect(attempt).resolves.toBe('attendance_correction_confirmed');
+      expect(settledWhileOpen).toBe(false);
+    } finally {
+      await winner.query('rollback');
+      await loser.query('rollback');
+      winner.release();
+      loser.release();
+    }
+  });
+});
+
 describe('the review queue', () => {
   it('holds the waiting entries of the holder only, oldest first, and pages them', async () => {
     const holder = await contractor();
@@ -428,6 +518,18 @@ describe('the review queue', () => {
     expect([...ids(page), ...ids(next)]).toEqual([one.id, three.id]);
     expect(next.page.nextCursor).toBeNull();
     expect(ids(await read(second.manager, 'review-queue'))).not.toContain(one.id);
+  });
+
+  it('holds no unverified event of a device', async () => {
+    const gate = await activeDevice();
+    await post(gate, [swipe(1, WORKERS.main, { verificationMethod: 'manual' })]);
+    const manager = await person(main, 'project_manager');
+    const fromGate = (await read(manager, 'events?limit=100')).data.filter(
+      (item) => item.deviceId === gate.id,
+    );
+
+    expect(fromGate).toMatchObject([{ verification: 'unverified' }]);
+    expect(ids(await read(manager, 'review-queue?limit=100'))).not.toContain(fromGate[0]?.id);
   });
 
   it('refuses a cursor of another company, of another list, or a changed one', async () => {
@@ -461,28 +563,12 @@ describe('the review queue', () => {
 });
 
 describe('the database, whatever the route says', () => {
-  const asCompany = <T>(orgId: string, work: (execute: Execute) => Promise<T>) =>
-    fixture.database.withScope(
-      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: orgId },
-      (tx) => work((query) => tx.execute(query)),
-    );
-  type Execute = (query: ReturnType<typeof sql>) => Promise<unknown>;
-
   const decide = (orgId: string, eventId: string, userId: string) =>
     asCompany(orgId, (execute) =>
       execute(sql`insert into attendance_event_decision
         (id, tenant_id, project_id, event_id, decision, decided_by)
         values (${randomUUID()}, ${TENANT_A}, ${PROJECT_A1}, ${eventId}, 'confirmed', ${userId})`),
     );
-
-  const refusedBy = async (work: Promise<unknown>) => {
-    const error = await work.then(
-      () => undefined,
-      (thrown: unknown) => thrown,
-    );
-    const cause = (error as { cause?: { code?: string; constraint?: string } } | undefined)?.cause;
-    return cause?.constraint ?? cause?.code;
-  };
 
   it('lets nobody co-sign what they typed', async () => {
     const event = await typed(first);
@@ -517,15 +603,40 @@ describe('the database, whatever the route says', () => {
     }
   });
 
-  it('types through the function for the company in scope and its own workers only', async () => {
-    const call = (orgId: string) =>
-      asCompany(orgId, (execute) =>
-        execute(sql`select pm_grants.record_manual_attendance(${first.workerId}::uuid, now(),
-          'in', 'FORGOT_TO_SWIPE', ${first.timekeeper.userId}::uuid, null, null)`),
-      );
+  const typeAs = (orgId: string, workerId: string, userId: string) =>
+    asCompany(orgId, (execute) =>
+      execute(sql`select pm_grants.record_manual_attendance(${workerId}::uuid, now(),
+        'in', 'FORGOT_TO_SWIPE', ${userId}::uuid, null)`),
+    );
 
-    await expect(refusedBy(call(second.orgId))).resolves.toBe('attendance_hand_worker');
-    await expect(refusedBy(call(first.orgId))).resolves.toBeUndefined();
+  it('types through the function for the company in scope and its own workers only', async () => {
+    const theirs = typeAs(second.orgId, first.workerId, second.timekeeper.userId);
+    await expect(refusedBy(theirs)).resolves.toBe('attendance_hand_worker');
+
+    const own = typeAs(first.orgId, first.workerId, first.timekeeper.userId);
+    await expect(refusedBy(own)).resolves.toBeUndefined();
+  });
+
+  it('types nothing for a suspended company', async () => {
+    const holder = await contractor();
+    await run(`update participants set status = 'suspended' where id = $1`, [holder.participantId]);
+
+    await expect(
+      refusedBy(typeAs(holder.orgId, holder.workerId, holder.timekeeper.userId)),
+    ).resolves.toBe('GR014');
+  });
+
+  it('types in the name of an active member of the holder only', async () => {
+    const holder = await contractor();
+    const outsider = typeAs(holder.orgId, holder.workerId, second.timekeeper.userId);
+    await expect(refusedBy(outsider)).resolves.toBe('attendance_hand_outsider');
+
+    await run(`update memberships set status = 'inactive' where user_id = $1`, [
+      holder.timekeeper.userId,
+    ]);
+    await expect(
+      refusedBy(typeAs(holder.orgId, holder.workerId, holder.timekeeper.userId)),
+    ).resolves.toBe('attendance_hand_outsider');
   });
 
   it('lets the application add no event of a device, nor one already verified', async () => {

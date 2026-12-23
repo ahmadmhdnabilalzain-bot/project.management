@@ -43,7 +43,6 @@ export const recordEntryRequestSchema = z
     reason: z.enum(ENTRY_REASONS),
     /** The event this entry corrects. Required with `WRONG_RECORD`, refused otherwise. */
     correctsEventId: z.uuid().optional(),
-    attachmentId: z.uuid().optional(),
   })
   .refine((entry) => (entry.reason === 'WRONG_RECORD') === (entry.correctsEventId !== undefined), {
     path: ['correctsEventId'],
@@ -75,7 +74,6 @@ export const attendanceEventSchema = z.strictObject({
   unverifiedReason: z.enum(UNVERIFIED_REASONS).nullable(),
   entryReason: z.enum(ENTRY_REASONS).nullable(),
   correctsEventId: z.uuid().nullable(),
-  attachmentId: z.uuid().nullable(),
   decision: z
     .strictObject({
       decision: z.enum(DECISIONS),
@@ -122,7 +120,9 @@ export const recordEntryRoute = defineRoute({
   responses: {
     201: { description: 'Stored, waiting for a second person.', schema: attendanceEventSchema },
     400: problem('VALIDATION_FAILED.'),
-    422: problem('REFERENCE_INVALID (worker, corrected event, file), or the time lies ahead.'),
+    422: problem(
+      'REFERENCE_INVALID (worker, corrected event), or VALIDATION_FAILED: the time lies ahead.',
+    ),
   },
 });
 
@@ -137,7 +137,8 @@ export const cosignEntryRoute = defineRoute({
     400: problem('VALIDATION_FAILED.'),
     403: problem('FORBIDDEN: nobody co-signs what they typed, nor what nobody typed here.'),
     404: problem('No such event granted to your organisation.'),
-    409: problem('CONFLICT: decided already.'),
+    409: problem('CONFLICT: decided already, or the corrected event has a confirmed correction.'),
+    422: problem('VALIDATION_FAILED: not an entry typed by hand.'),
   },
 });
 

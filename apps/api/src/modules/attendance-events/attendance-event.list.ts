@@ -40,7 +40,6 @@ export function toEvent(row: EventRow): AttendanceEvent {
     unverifiedReason: row.unverifiedReason as AttendanceEvent['unverifiedReason'],
     entryReason: row.entryReason as AttendanceEvent['entryReason'],
     correctsEventId: row.correctsEventId,
-    attachmentId: row.attachmentId,
     decision:
       row.decision === null || row.decidedAt === null
         ? null

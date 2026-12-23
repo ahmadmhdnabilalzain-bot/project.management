@@ -75,7 +75,6 @@ export const attendanceEvents = pgTable(
     enteredBy: uuid('entered_by'),
     /** The earlier event of the same worker this entry corrects; that row is never touched. */
     correctsEventId: uuid('corrects_event_id'),
-    attachmentId: uuid('attachment_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -112,7 +111,7 @@ export const attendanceEvents = pgTable(
     ),
     check(
       'attendance_event_hand_entry',
-      sql`case when ${table.deviceId} is null then num_nonnulls(${table.entryReason}, ${table.enteredBy}, ${table.holderOrgId}) = 3 and ${table.verificationMethod} = 'manual' and ${table.assurance} is null else num_nonnulls(${table.entryReason}, ${table.enteredBy}, ${table.correctsEventId}, ${table.attachmentId}) = 0 end`,
+      sql`case when ${table.deviceId} is null then num_nonnulls(${table.entryReason}, ${table.enteredBy}, ${table.holderOrgId}) = 3 and ${table.verificationMethod} = 'manual' and ${table.assurance} is null else num_nonnulls(${table.entryReason}, ${table.enteredBy}, ${table.correctsEventId}) = 0 end`,
     ),
     check('attendance_event_entry_reason_valid', inList(table.entryReason, ENTRY_REASONS)),
     check(
@@ -131,6 +130,9 @@ export const attendanceEvents = pgTable(
       columns: [table.tenantId, table.enteredBy],
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('restrict'),
+    index('attendance_event_corrects_idx')
+      .on(table.tenantId, table.correctsEventId)
+      .where(sql`${table.correctsEventId} is not null`),
     // A company's entries typed by hand, in the order the review queue shows them.
     index('attendance_event_hand_queue_idx')
       .on(table.tenantId, table.projectId, table.holderOrgId, table.receivedAt, table.id)

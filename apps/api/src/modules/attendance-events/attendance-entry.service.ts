@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Database } from '../../platform/database/database.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { attachments } from '../../platform/database/schema/index.js';
 import type {
   AttendanceEvent,
   CosignRequest,
@@ -52,13 +51,12 @@ export class AttendanceEntryService {
     projectId: string,
     input: RecordEntryRequest,
   ): Promise<AttendanceEvent> {
-    await this.requireOwnUpload(tx, caller, projectId, input.attachmentId);
     const id = await refusedAsAttendanceError(async () => {
       // The database takes the company from the scope, and writes the entry and its grant.
       const result = await tx.execute<{ id: string }>(
         sql`select pm_grants.record_manual_attendance(${input.workerId}::uuid, ${input.occurredAt}::timestamptz,
           ${input.direction}::text, ${input.reason}::text, ${caller.userId}::uuid,
-          ${input.correctsEventId ?? null}::uuid, ${input.attachmentId ?? null}::uuid) as id`,
+          ${input.correctsEventId ?? null}::uuid) as id`,
       );
       return result.rows[0]?.id ?? '';
     });
@@ -116,30 +114,6 @@ export class AttendanceEntryService {
       findEventRow(tx, projectId, stored.id),
     );
     return { ...stored, person: current === undefined ? null : toEvent(current).person };
-  }
-
-  /** The file must be one the typist uploaded to this project. */
-  private async requireOwnUpload(
-    tx: TenantTransaction,
-    caller: EntryCaller,
-    projectId: string,
-    attachmentId: string | undefined,
-  ): Promise<void> {
-    if (attachmentId === undefined) return;
-    const [file] = await tx
-      .select({ id: attachments.id })
-      .from(attachments)
-      .where(
-        and(
-          eq(attachments.id, attachmentId),
-          eq(attachments.projectId, projectId),
-          eq(attachments.uploadedBy, caller.userId),
-          inArray(attachments.status, ['quarantined', 'clean']),
-        ),
-      );
-    if (file === undefined) {
-      throw new AttendanceError(ATTENDANCE_ERROR_REASONS.attachmentUnknown);
-    }
   }
 
   private async requireEvent(

@@ -24,7 +24,7 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
   },
   {
     signature:
-      'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid, uuid)',
+      'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid)',
     owner: 'pm_grant_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
     callers: ['pm_app', 'pm_migrator'],

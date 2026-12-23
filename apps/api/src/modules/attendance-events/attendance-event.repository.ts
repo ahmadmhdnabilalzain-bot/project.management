@@ -91,7 +91,6 @@ function eventRows(tx: TenantTransaction) {
       unverifiedReason: attendanceEvents.unverifiedReason,
       entryReason: attendanceEvents.entryReason,
       correctsEventId: attendanceEvents.correctsEventId,
-      attachmentId: attendanceEvents.attachmentId,
       decision: attendanceEventDecisions.decision,
       refusalReason: attendanceEventDecisions.refusalReason,
       decidedAt: attendanceEventDecisions.decidedAt,
