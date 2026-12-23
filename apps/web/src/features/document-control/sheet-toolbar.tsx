@@ -146,7 +146,7 @@ export function SheetToolbar(props: SheetToolbarProps) {
   );
   if (!hasTools) return bar;
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider bg-surface-2 p-1.5">
+    <div className="flex flex-wrap items-center gap-1 border-b border-divider bg-surface-2 px-1 py-1.5">
       {tools}
       {bar}
     </div>

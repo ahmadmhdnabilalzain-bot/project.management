@@ -62,21 +62,28 @@ function Open({
   );
 }
 
-/** Label on one line, the number on one baseline, the note under it: the same in every cell. */
+/**
+ * The name, the number and the note each share a row with the cells beside them, so a name that
+ * takes two lines on a narrow screen moves every number of its row down with it.
+ */
+const SHARED_ROWS = 'row-span-3 grid grid-rows-subgrid';
 function Cell({ figure, isLarge }: { readonly figure: Figure; readonly isLarge: boolean }) {
   const isWaiting = WAITING.includes(figure.id) && figure.value !== '0';
   return (
-    <Open figure={figure} className="group flex h-full flex-col gap-1 py-3 hover:bg-accent-soft">
+    <Open
+      figure={figure}
+      className={cx('group content-start gap-y-1 py-3 hover:bg-accent-soft', SHARED_ROWS)}
+    >
       <span
         className={cx(
-          'truncate font-medium text-ink',
+          'font-medium text-ink',
           isWaiting && 'border-s-4 border-now ps-2',
           isLarge && 'text-base',
         )}
       >
         {figure.label}
       </span>
-      <span className="flex items-baseline gap-x-3">
+      <span className="flex flex-wrap items-baseline gap-x-3">
         <span
           className={cx(
             'font-medium text-ink tabular-nums',
@@ -130,7 +137,7 @@ export function Figures({
       {large.map((figure) => (
         <li
           key={figure.id}
-          className={cx('col-span-12 mb-6 min-w-0 border-t border-ink', largeSpan)}
+          className={cx('col-span-12 mb-6 min-w-0 border-t border-ink', SHARED_ROWS, largeSpan)}
         >
           <Cell figure={figure} isLarge />
         </li>
@@ -140,6 +147,7 @@ export function Figures({
           key={figure.id}
           className={cx(
             'col-span-12 min-w-0 border-t border-divider-strong',
+            SHARED_ROWS,
             spanOf(index, rows.length),
           )}
         >
