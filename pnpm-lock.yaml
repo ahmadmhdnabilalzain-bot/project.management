@@ -422,6 +422,9 @@ importers:
       '@pm/progress':
         specifier: workspace:*
         version: link:../../packages/progress
+      '@pm/spec-compare':
+        specifier: workspace:*
+        version: link:../../packages/spec-compare
       '@tanstack/react-query':
         specifier: 5.108.6
         version: 5.108.6(@types/react@19.3.3)(react@19.3.1)
