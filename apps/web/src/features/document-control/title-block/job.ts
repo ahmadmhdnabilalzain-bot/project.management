@@ -17,6 +17,12 @@ export interface Reading {
   readonly paperMm?: readonly [number, number] | undefined;
 }
 
+/** What the worker sends back: a failure inside it reaches the page only as an answer. */
+export type Answer = Reading | { readonly failed: true };
+
+export const answerFor = (job: ReadJob): Promise<Answer> =>
+  runReadJob(job).catch(() => ({ failed: true }) as const);
+
 export async function runReadJob(job: ReadJob): Promise<Reading> {
   if (job.kind === 'words') {
     return { values: findTitleBlock(job.words), paperMm: job.paperMm };
