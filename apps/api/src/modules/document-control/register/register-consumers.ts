@@ -20,5 +20,5 @@ export function drawingRegisterConsumers(
     audit,
     logger,
   });
-  return [{ ...consumer, lateBound: database } as ConsumerDefinition];
+  return [consumer];
 }

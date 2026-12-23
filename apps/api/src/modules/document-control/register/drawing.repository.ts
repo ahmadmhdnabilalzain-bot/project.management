@@ -295,8 +295,11 @@ export async function holders(
   return rows.map((row) => row.orgId);
 }
 
-/** The company's drawings that have a published revision, after `after` in ID order. */
-export async function publishedDrawingsOf(
+/**
+ * The company's drawings that are published, or out for review and so perhaps being published
+ * right now, after `after` in ID order. The caller locks each one to learn which it is.
+ */
+export async function drawingsToIssueOf(
   tx: TenantTransaction,
   ownerOrgId: string,
   after: string | undefined,
@@ -308,7 +311,13 @@ export async function publishedDrawingsOf(
     .where(
       and(
         eq(drawings.ownerOrgId, ownerOrgId),
-        isNotNull(drawings.currentPublishedRevisionId),
+        or(
+          isNotNull(drawings.currentPublishedRevisionId),
+          // The originator holds every revision of its drawing, so row security hides none.
+          sql`exists (select 1 from drawing_revisions s
+            where s.tenant_id = ${drawings.tenantId} and s.drawing_id = ${drawings.id}
+              and s.container = 'shared')`,
+        ),
         after === undefined ? undefined : gt(drawings.id, after),
       ),
     )
@@ -317,11 +326,8 @@ export async function publishedDrawingsOf(
   return rows.map((row) => row.id);
 }
 
-/** The companies that have a published drawing on the project. */
-export async function originatorsOfPublished(tx: TenantTransaction): Promise<string[]> {
-  const rows = await tx
-    .selectDistinct({ orgId: drawings.ownerOrgId })
-    .from(drawings)
-    .where(isNotNull(drawings.currentPublishedRevisionId));
+/** The companies that have a drawing on the project. */
+export async function drawingOriginators(tx: TenantTransaction): Promise<string[]> {
+  const rows = await tx.selectDistinct({ orgId: drawings.ownerOrgId }).from(drawings);
   return rows.map((row) => row.orgId);
 }

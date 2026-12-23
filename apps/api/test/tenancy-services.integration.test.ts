@@ -325,6 +325,13 @@ describe('tenancy services against the real database', () => {
     expect(await participantsService().remove(contextA, participant.id)).toMatchObject({
       status: 'removed',
     });
+    // Only becoming active is announced: not the suspension, not the removal.
+    const announcements = await adminPool.query(
+      `select 1 from outbox_event
+       where event_type = 'participant.activated.v1' and aggregate_id = $1`,
+      [participant.id],
+    );
+    expect(announcements.rows).toHaveLength(1);
 
     // A removed participant keeps its history and may be re-invited; two live duplicates still fail.
     const reinvite = {
