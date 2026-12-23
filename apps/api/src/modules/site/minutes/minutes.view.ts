@@ -1,12 +1,14 @@
 import type { IssuedMinutesResponse, MinuteItemInput } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { ActionRow, MinutesRepository, MinutesRow } from './minutes.repository.js';
+import { companyOf, toAction } from '../actions/action.view.js';
+import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 
 /** One issued version as the scope of the transaction shows it, with the names it prints. */
 export async function presentMinutes(
   minutes: MinutesRepository,
   tx: TenantTransaction,
   row: MinutesRow,
+  today: string,
 ): Promise<IssuedMinutesResponse> {
   const items = await minutes.items(tx, row.id);
   const attendees = await minutes.attendees(tx, row.id);
@@ -22,23 +24,6 @@ export async function presentMinutes(
     ...attendees.map((attendee) => attendee.organisationId),
     ...[...actions.values()].flatMap((a) => [a.assigneeOrgId, a.checkOrgId]),
   ]);
-  const company = (id: string) => names.get(id) ?? { nameEn: '', nameAr: null };
-  const action = (found: ActionRow) => ({
-    id: found.id,
-    ref: found.ref,
-    meetingId: found.meetingId,
-    textEn: found.textEn,
-    textAr: found.textAr,
-    organisationId: found.assigneeOrgId,
-    organisationName: company(found.assigneeOrgId),
-    personName: found.assigneeName,
-    dueOn: found.dueOn,
-    checkOrganisationId: found.checkOrgId,
-    checkOrganisationName: company(found.checkOrgId),
-    checkOn: found.checkOn,
-    hasCost: found.hasCost,
-    status: found.status as 'open',
-  });
   return {
     id: row.id,
     meetingId: row.meetingId,
@@ -51,7 +36,7 @@ export async function presentMinutes(
     issuedAt: row.issuedAt.toISOString(),
     attendees: attendees.map((attendee) => ({
       organisationId: attendee.organisationId,
-      organisationName: company(attendee.organisationId),
+      organisationName: companyOf(names, attendee.organisationId),
       personName: attendee.personName,
       attendance: attendee.attendance as IssuedMinutesResponse['attendees'][number]['attendance'],
     })),
@@ -67,7 +52,7 @@ export async function presentMinutes(
         contractualFlag: item.contractualFlag,
         visibility: item.visibility as MinuteItemInput['visibility'],
         hasCost: item.hasCost,
-        action: found === undefined ? null : action(found),
+        action: found === undefined ? null : toAction(found, names, today),
       };
     }),
   };

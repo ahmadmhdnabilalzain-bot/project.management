@@ -20,6 +20,11 @@ export type MinuteItemRow = typeof meetingMinuteItems.$inferSelect;
 export type ActionRow = typeof meetingActions.$inferSelect;
 export type MinuteAttendeeRow = typeof meetingMinuteAttendees.$inferSelect;
 
+export type CompanyNames = ReadonlyMap<
+  string,
+  { readonly nameEn: string; readonly nameAr: string | null }
+>;
+
 export interface ProjectCompany {
   readonly organisationId: string;
   readonly partyType: string;
@@ -139,10 +144,7 @@ export class MinutesRepository {
     return new Map(rows.map((row) => [row.id, row.name]));
   }
 
-  async companyNames(
-    tx: TenantTransaction,
-    ids: readonly string[],
-  ): Promise<ReadonlyMap<string, { readonly nameEn: string; readonly nameAr: string | null }>> {
+  async companyNames(tx: TenantTransaction, ids: readonly string[]): Promise<CompanyNames> {
     if (ids.length === 0) return new Map();
     const rows = await tx
       .select({

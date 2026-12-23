@@ -118,3 +118,15 @@ export class NotMinutesIssuerError extends DomainError {
     );
   }
 }
+
+export class ActionStateError extends DomainError {
+  constructor(detail: string) {
+    super(PROBLEM_CODES.actionStateInvalid, 422, detail);
+  }
+}
+
+export class NotActionPartyError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.forbidden, 403, 'Your company or your role does not take this step.');
+  }
+}

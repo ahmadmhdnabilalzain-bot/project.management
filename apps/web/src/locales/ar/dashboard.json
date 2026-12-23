@@ -33,7 +33,9 @@
       "consultantReview": "راجعوا: {{title}}",
       "step": "أنجزوا خطوتكم: {{title}}",
       "resubmitReturned": "عدّلوا وأعيدوا التقديم: {{title}}",
-      "resubmitRejected": "مرفوض، قدّموا إصدارًا جديدًا: {{title}}"
+      "resubmitRejected": "مرفوض، قدّموا إصدارًا جديدًا: {{title}}",
+      "actionDo": "إجراء من اجتماع: {{title}}",
+      "actionCheck": "للتحقق: {{title}}"
     },
     "overdue": "متأخر · {{date}}",
     "dueToday": "تستحق اليوم",

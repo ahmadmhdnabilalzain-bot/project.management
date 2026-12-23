@@ -106,6 +106,8 @@ export const PROBLEM_CODES = {
   actionOwnerInvalid: 'ACTION_OWNER_INVALID',
   /** 422: the draft minutes are not complete enough to be issued. */
   minutesInvalid: 'MINUTES_INVALID',
+  /** 422: the action is not at a stage that allows the step. */
+  actionStateInvalid: 'ACTION_STATE_INVALID',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
   /** 422: the form definition fails the publish checks; `errors[]` names each problem (design forms-builder §2.6). */

@@ -35,7 +35,15 @@ describe('the list of record types without dimensions', () => {
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
-    meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
+    meeting: [
+      'meeting:create',
+      'meeting:edit',
+      'minutes:create',
+      'minutes:issue',
+      'meeting_action:edit',
+      'meeting_action:close',
+      'meeting_action:assign',
+    ],
     weather_entry: ['dsr:edit'],
     site_settings: ['project:edit'],
     responsibility_row: ['responsibility:edit'],
