@@ -32,6 +32,10 @@ export const WORK_KINDS = [
   /** Their own company's record came back: revise it, or it was rejected. */
   'resubmitReturned',
   'resubmitRejected',
+  /** A request for information waits: to be answered, replied to, or closed. */
+  'rfiAnswer',
+  'rfiReply',
+  'rfiClose',
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 

@@ -1,0 +1,194 @@
+-- M02-9a: requests for information (design 02 §2.6, §3.6). Two GRT tables; forward only.
+-- Restore: DROP TABLE "rfi_entries", "rfis"; DROP FUNCTION "rfi_keeps_its_course"(),
+-- "rfi_entry_is_of_the_writer"(). Grants of record type 'rfi' stay and name nothing.
+CREATE TABLE "rfi_entries" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"rfi_id" uuid NOT NULL,
+	"kind" text NOT NULL,
+	"body" text NOT NULL,
+	"lang" text NOT NULL,
+	"org_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid NOT NULL,
+	CONSTRAINT "rfi_entries_kind_valid" CHECK ("rfi_entries"."kind" in ('clarification', 'reply', 'answer')),
+	CONSTRAINT "rfi_entries_lang_valid" CHECK ("rfi_entries"."lang" in ('en', 'ar'))
+);
+--> statement-breakpoint
+ALTER TABLE "rfi_entries" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "rfis" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"row_version" integer DEFAULT 1 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid,
+	"updated_by" uuid,
+	"ref" text,
+	"subject" text NOT NULL,
+	"question" text NOT NULL,
+	"lang" text NOT NULL,
+	"discipline_code" text NOT NULL,
+	"location_node_id" uuid,
+	"addressed_org_id" uuid NOT NULL,
+	"subcontractor_org_id" uuid,
+	"state" text DEFAULT 'draft' NOT NULL,
+	"answer_days" integer NOT NULL,
+	"sent_at" timestamp with time zone,
+	"due_on" date,
+	"clarification_asked_at" timestamp with time zone,
+	"paused_days" integer DEFAULT 0 NOT NULL,
+	"critical_path" boolean DEFAULT false NOT NULL,
+	"blocked_description" text,
+	"blocked_from" date,
+	"cost_impact" boolean,
+	"time_impact" boolean,
+	"answered_at" timestamp with time zone,
+	"closed_at" timestamp with time zone,
+	"void_reason" text,
+	CONSTRAINT "rfis_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "rfis_row_version_positive" CHECK ("rfis"."row_version" >= 1),
+	CONSTRAINT "rfis_state_valid" CHECK ("rfis"."state" in ('draft', 'open', 'clarification_requested', 'answered', 'closed', 'voided')),
+	CONSTRAINT "rfis_lang_valid" CHECK ("rfis"."lang" in ('en', 'ar')),
+	CONSTRAINT "rfis_discipline_code_valid" CHECK ("rfis"."discipline_code" ~ '^[A-Z0-9]{1,10}$'),
+	CONSTRAINT "rfis_answer_days_valid" CHECK ("rfis"."answer_days" >= 1),
+	CONSTRAINT "rfis_paused_days_valid" CHECK ("rfis"."paused_days" >= 0),
+	CONSTRAINT "rfis_other_company" CHECK ("rfis"."addressed_org_id" <> "rfis"."owner_org_id"),
+	CONSTRAINT "rfis_sent_complete" CHECK (("rfis"."state" = 'draft') = ("rfis"."sent_at" is null)
+        and ("rfis"."sent_at" is null) = ("rfis"."ref" is null)
+        and ("rfis"."sent_at" is null) = ("rfis"."due_on" is null)),
+	CONSTRAINT "rfis_critical_path_complete" CHECK (not "rfis"."critical_path"
+        or ("rfis"."blocked_description" is not null and "rfis"."blocked_from" is not null))
+);
+--> statement-breakpoint
+ALTER TABLE "rfis" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "rfi_entries" ADD CONSTRAINT "rfi_entries_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfi_entries" ADD CONSTRAINT "rfi_entries_rfi_fk" FOREIGN KEY ("tenant_id","project_id","rfi_id") REFERENCES "public"."rfis"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfi_entries" ADD CONSTRAINT "rfi_entries_org_fk" FOREIGN KEY ("tenant_id","org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfi_entries" ADD CONSTRAINT "rfi_entries_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_owner_org_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_addressed_org_fk" FOREIGN KEY ("tenant_id","addressed_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_subcontractor_fk" FOREIGN KEY ("tenant_id","subcontractor_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_location_fk" FOREIGN KEY ("tenant_id","project_id","location_node_id") REFERENCES "public"."location_nodes"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "rfis" ADD CONSTRAINT "rfis_updated_by_fk" FOREIGN KEY ("tenant_id","updated_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "rfi_entries_rfi_idx" ON "rfi_entries" USING btree ("tenant_id","rfi_id","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "rfis_ref_uq" ON "rfis" USING btree ("tenant_id","project_id","ref") WHERE "rfis"."ref" is not null;--> statement-breakpoint
+CREATE INDEX "rfis_log_idx" ON "rfis" USING btree ("tenant_id","project_id","created_at","id");--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "rfi_entries" AS PERMISSIVE FOR ALL TO "pm_app" USING ("rfi_entries"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfi_entries"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("rfi_entries"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfi_entries"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "grt_record_grant" ON "rfi_entries" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("rfi_entries"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "rfi_entries"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "rfi_entries"."tenant_id"
+        and "record_party_grant"."project_id" = "rfi_entries"."project_id"
+        and "record_party_grant"."record_type" = 'rfi'
+        and "record_party_grant"."record_id" = "rfi_entries"."rfi_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("rfi_entries"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "rfi_entries"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "rfi_entries"."tenant_id"
+        and "record_party_grant"."project_id" = "rfi_entries"."project_id"
+        and "record_party_grant"."record_type" = 'rfi'
+        and "record_party_grant"."record_id" = "rfi_entries"."rfi_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    ));--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "rfi_entries" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "rfi_entries" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "rfi_entries" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "rfis" AS PERMISSIVE FOR ALL TO "pm_app" USING ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "grt_record_grant" ON "rfis" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "rfis"."tenant_id"
+        and "record_party_grant"."project_id" = "rfis"."project_id"
+        and "record_party_grant"."record_type" = 'rfi'
+        and "record_party_grant"."record_id" = "rfis"."id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "grt_definer_scope" ON "rfis" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "rfis" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "rfis" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "rfis" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+ALTER TABLE "rfis" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+SELECT public.grt_declare_table('rfis'::regclass, 'rfi');--> statement-breakpoint
+ALTER TABLE "rfi_entries" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+SELECT public.grt_declare_child_table('rfi_entries'::regclass, 'rfi', 'rfi_id');--> statement-breakpoint
+CREATE TRIGGER "rfis_bump_row_version" BEFORE UPDATE ON "rfis"
+FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
+-- Both companies hold the record and may write its row, so the database says who may move it on:
+-- the company asked answers and asks back; the company that asks sends, replies, closes and
+-- withdraws. What was sent never changes, and closed or withdrawn is the end.
+CREATE FUNCTION "rfi_keeps_its_course"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_party uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+BEGIN
+	IF TG_OP = 'INSERT' THEN
+		IF NEW.state <> 'draft' OR NEW.owner_org_id IS DISTINCT FROM v_party THEN
+			RAISE EXCEPTION 'a request begins as a draft of the company that asks' USING ERRCODE = 'check_violation';
+		END IF;
+		RETURN NEW;
+	END IF;
+	IF OLD.state IN ('closed', 'voided') THEN
+		RAISE EXCEPTION 'a closed or withdrawn request cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	IF NEW.owner_org_id IS DISTINCT FROM OLD.owner_org_id THEN
+		RAISE EXCEPTION 'a request stays with the company that asks' USING ERRCODE = 'check_violation';
+	END IF;
+	IF OLD.state = 'draft' THEN
+		IF v_party IS DISTINCT FROM OLD.owner_org_id OR NEW.state NOT IN ('draft', 'open') THEN
+			RAISE EXCEPTION 'only its owner changes or sends a draft' USING ERRCODE = 'check_violation';
+		END IF;
+		RETURN NEW;
+	END IF;
+	IF ROW(NEW.ref, NEW.subject, NEW.question, NEW.lang, NEW.discipline_code, NEW.location_node_id,
+			NEW.addressed_org_id, NEW.subcontractor_org_id, NEW.answer_days, NEW.sent_at,
+			NEW.critical_path, NEW.blocked_description, NEW.blocked_from)
+		IS DISTINCT FROM ROW(OLD.ref, OLD.subject, OLD.question, OLD.lang, OLD.discipline_code,
+			OLD.location_node_id, OLD.addressed_org_id, OLD.subcontractor_org_id, OLD.answer_days,
+			OLD.sent_at, OLD.critical_path, OLD.blocked_description, OLD.blocked_from) THEN
+		RAISE EXCEPTION 'what was sent cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	IF NEW.state IS DISTINCT FROM OLD.state THEN
+		IF NOT (CASE
+			WHEN NEW.state IN ('clarification_requested', 'answered')
+				THEN OLD.state = 'open' AND v_party = OLD.addressed_org_id
+			WHEN NEW.state = 'open'
+				THEN OLD.state = 'clarification_requested' AND v_party = OLD.owner_org_id
+			WHEN NEW.state = 'closed'
+				THEN OLD.state = 'answered' AND v_party = OLD.owner_org_id
+			WHEN NEW.state = 'voided'
+				THEN OLD.state IN ('open', 'clarification_requested') AND v_party = OLD.owner_org_id
+			ELSE false
+		END) THEN
+			RAISE EXCEPTION 'a request cannot go from % to % for this company', OLD.state, NEW.state USING ERRCODE = 'check_violation';
+		END IF;
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "rfis_course" BEFORE INSERT OR UPDATE ON "rfis"
+FOR EACH ROW EXECUTE FUNCTION "rfi_keeps_its_course"();--> statement-breakpoint
+CREATE FUNCTION "rfi_entry_is_of_the_writer"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF NEW.org_id IS DISTINCT FROM nullif(current_setting('app.party_org_id', true), '')::uuid THEN
+		RAISE EXCEPTION 'an entry is written in the name of its own company' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "rfi_entries_writer" BEFORE INSERT ON "rfi_entries"
+FOR EACH ROW EXECUTE FUNCTION "rfi_entry_is_of_the_writer"();--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON "rfis" TO "pm_app";--> statement-breakpoint
+GRANT SELECT, INSERT ON "rfi_entries" TO "pm_app";

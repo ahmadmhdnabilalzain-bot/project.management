@@ -3,6 +3,7 @@ import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
+import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
@@ -42,6 +43,7 @@ export {
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
+export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 export { documentGeneratedV1 } from './documents/document-generated.v1.js';
 export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
@@ -77,6 +79,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,
   documentGeneratedV1,
+  rfiChangedV1,
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   participantActivatedV1,
