@@ -172,6 +172,8 @@ export const DETAIL = {
 };
 
 interface Issue {
+  /** A review stamp, as the server draws one on a returned drawing. */
+  readonly stamp?: { readonly code: string; readonly words: string; readonly date: string };
   readonly code: string;
   readonly date: string;
   /** Stamped across the sheet, as the marked copy of a superseded revision is. */
@@ -227,6 +229,19 @@ export async function sheetPdf(browser: Browser, issue: Issue): Promise<Buffer> 
         <text x="775" y="523" font-size="9">REV</text><text x="775" y="550" font-size="16">${issue.code}</text>
         <text x="645" y="361" font-size="9">SCALE 1:50 @ A1</text><text x="735" y="361" font-size="9">${issue.date}</text>
       </g>
+      ${
+        issue.stamp
+          ? `<g transform="translate(405 395)" stroke="#8a5300" fill="#8a5300">
+               <rect width="210" height="108" fill="#fff" fill-opacity="0.92" stroke-width="3"/>
+               <g stroke="none" text-anchor="middle">
+                 <text x="105" y="24" font-size="13">GULF DESIGN</text>
+                 <text x="105" y="62" font-size="34">${issue.stamp.code}</text>
+                 <text x="105" y="84" font-size="12">${issue.stamp.words}</text>
+                 <text x="105" y="100" font-size="9">${issue.stamp.date} · Not an electronic signature</text>
+               </g>
+             </g>`
+          : ''
+      }
       ${
         issue.watermark
           ? `<text x="325" y="330" fill="#b3261e" stroke="none" fill-opacity="0.45" font-size="42" font-weight="bold" text-anchor="middle" transform="rotate(-24 325 330)">${issue.watermark}</text>`

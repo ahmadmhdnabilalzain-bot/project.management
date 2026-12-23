@@ -22,6 +22,7 @@ export { Heading, SECTION_HEADING_LEVEL, type HeadingLevel } from './heading';
 export { IconButton, type IconButtonProps } from './icon-button';
 export {
   AlertIcon,
+  BellIcon,
   CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -47,6 +48,7 @@ export { Skeleton } from './skeleton';
 export { TextArea, type TextAreaProps } from './text-area';
 export { TextField, type TextFieldProps } from './text-field';
 export { useDismissible, type Dismissible } from './use-dismissible';
-export { Wordmark } from './wordmark';
+export { useFocusAfterMore } from './use-focus-after-more';
+export { Lockup, Wordmark } from './wordmark';
 export { PHONE_QUERY, useMediaQuery } from './use-media-query';
 export { Toolbar, type ToolbarProps } from './toolbar';

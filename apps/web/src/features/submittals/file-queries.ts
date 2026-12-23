@@ -136,7 +136,10 @@ function isSpent(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     (error.code === PROBLEM_CODES.uploadContentMismatch ||
-      error.code === PROBLEM_CODES.uploadIncomplete)
+      error.code === PROBLEM_CODES.uploadIncomplete ||
+      error.code === PROBLEM_CODES.attachmentEncrypted ||
+      // The unfinished file was removed from the list meanwhile.
+      error.code === PROBLEM_CODES.notFound)
   );
 }
 
@@ -255,3 +258,13 @@ export function useFileLink(scope: ProjectScope, projectId: string, attachmentId
     },
   });
 }
+
+/**
+ * Whether what depends on the list of files may be shown. A list that was refused or failed, and
+ * has no answer, stays closed while it is asked again: then it holds no error either, and a
+ * component that appeared at that moment would ask once more, and so on without end.
+ */
+export const opensFiles = (files: {
+  readonly data: unknown;
+  readonly errorUpdateCount: number;
+}): boolean => files.data !== undefined || files.errorUpdateCount === 0;
