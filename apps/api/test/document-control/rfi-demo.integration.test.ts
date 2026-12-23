@@ -92,7 +92,6 @@ const stored = async () => {
   return rows;
 };
 
-
 describe('the demo requests for information', () => {
   it('are those of the seed file', () => {
     expect(

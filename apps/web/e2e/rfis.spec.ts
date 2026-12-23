@@ -169,7 +169,9 @@ for (const [party, setup] of Object.entries(PARTIES)) {
   });
 }
 
-test('the developer is offered nothing to do and told nothing of time or cost', async ({ page }) => {
+test('the developer is offered nothing to do and told nothing of time or cost', async ({
+  page,
+}) => {
   await serve(page, PARTIES.developer);
   await page.goto(one);
 

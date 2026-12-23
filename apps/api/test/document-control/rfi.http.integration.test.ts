@@ -207,8 +207,8 @@ describe('a request that is sent', () => {
     });
 
     expect(await read('resident', id)).toMatchObject({
-      ownerOrganisationName: expect.stringMatching(/./),
-      addressedOrganisationName: expect.stringMatching(/./),
+      ownerOrganisationName: expect.stringMatching(/./) as unknown,
+      addressedOrganisationName: expect.stringMatching(/./) as unknown,
       subcontractorOrganisationName: null,
       place: 'L7 corridor, grid B-3',
       drawingRef: 'ARC-RCP-210 D',
