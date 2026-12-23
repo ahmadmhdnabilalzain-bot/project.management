@@ -439,13 +439,17 @@ half an hour after the first.
   L-059. It is corrected. **The owner is asked to paste it only after this correction is on
   `main`.**
 
-**06:42 to 06:50, the leader** (work in the same half hour)
+**06:42 to 06:47, the leader** (work in the same half hour)
 
 - The leader told the owner that the demo data and all tests were read. That was wrong: the lists
   had left out the data of the demo project, the browser tests and the texts of the web app. They
   are being read now. Parts of 180 product files were never shown to an auditor of the first pass;
   they are read again.
 - The corrections to the documents are under way in a pull request of their own.
+- The demo data is read and checked. Its records contradict each other in places. The leader decided
+  how to correct them, told the owner, and gave the repair to a worker, with checks that find such
+  faults by script. The handover meter of the demo will show a lower, honest number.
+- **To tell the owner:** when the corrected brief for the local session is on `main`.
 
 ## Arabic wording that needs a native reader
 

@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 06:50 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 06:47 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -299,20 +299,20 @@ This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069)
 | Product files that were only skimmed | 107 | read, log checked |
 | Documents, parts two and three | 93 | read, log checked. One file was logged but not fully shown; the leader read the missing lines |
 | Documents, part one | 58 | read, log checked |
-| Product files with a gap in the first pass | 180 | to be read when a place is free |
-| Data of the demo project (`docs/design/demo-seed`) | 27 | being read |
+| Product files with a gap in the first pass | 180 | being read |
+| Data of the demo project (`docs/design/demo-seed`) | 27 | read, log checked |
 | Files that no list held: browser tests, web texts, settings, golden files, mock-ups | 175 | being read |
 
-The audit is done when every row says "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to tests, settings and the demo set-up are being built on `claude/fix-tests-and-config` (agent of the leader). The corrections to the documents are being made on `claude/fix-docs-audit`.
+The audit is done when every row says "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to tests, settings and the demo set-up are being built on `claude/fix-tests-and-config` (agent of the leader). The corrections to the documents are being made on `claude/fix-docs-audit`, those to the demo data on `claude/fix-demo-data` (both agents of the leader).
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
 | #355 `claude/fix-review-notifications` | Notices of a review step | built, migration `P-NTFSUB`; in review |
 | #350 `claude/fix-workflow-stuck-steps` | Workflow steps | built, migration `P-REASSIGN`; in review |
-| `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | cloud, `session_01MHFn2pZEweZZjQSvTxUjDV`; being built since 06:01 |
+| #368 `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | built; REVIEW, waits for a reviewer. Session `session_01MHFn2pZEweZZjQSvTxUjDV` |
 | #358 `claude/fix-draft-files` | Files of drafts, attachments | built, migration `P-FILES`; in review |
 | `claude/fix-tests-and-config` | Tests, settings, demo set-up | agent of the leader |
-| `claude/p4-virus-scanner` | P-SCAN, the virus scanner | cloud, `session_01MHFn2rYmiM7zCUCndfmxBQ`, given out at 06:38; check that it started |
+| #369 `claude/p4-virus-scanner` | P-SCAN, the virus scanner | cloud, `session_01MHFn2rYmiM7zCUCndfmxBQ`, being built |
 | #356 `claude/fix-attendance-devices` | Attendance devices | built, migration `P-ATTDEV`; in review |
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | built, migration `P-CAL`; in review |
 | #351 `claude/fix-web-audit` | Web | FIX: an unattended browser must not sign itself in again; agent of the leader |
@@ -366,6 +366,7 @@ Status words:
 | Site checklists, next | a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
 | Contracts, screens | a fresh worker | to do | The seed test named above, then the plan of the contract screens. |
 | Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | to do, a fresh worker | Plan first, when a cloud place is free. |
+| #359, #360, #362 to #367 | Dependabot updates | to do | Look at them together. The Keycloak image is pinned in several places that must stay in step (`scripts/check_image_pins.py`). |
 | Demo host | none | waits for the owner | The recurring jobs need a paid Render worker: ask the owner when the demo needs it. |
 | Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315), #342 (replaces #338), #340, #343, #341 (through the leader's branch), #344, #353 (replaces #346 and #352), #361 (carries #347) | Done. #122, #123, #208 and #210 are closed. |
 
