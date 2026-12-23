@@ -1,11 +1,13 @@
 /** The records of the area agree with each other and with the submittals of file 03. */
 import documents from 'demo-seed:03-documents-submittals-rfis.yaml';
+import operations from 'demo-seed:04-operations.yaml';
+import quality from 'demo-seed:22-provisional-quality.yaml';
 import { describe, expect, it } from 'vitest';
 import { resolveSeed, uaeToday } from '../seed';
 import deliveriesFile from './data/deliveries.yaml';
 import materialsFile from './data/materials.yaml';
 import { deliveriesFileSchema, materialsFileSchema, submittalsFileSchema } from './model';
-import { isApproved, statusOf } from './rules';
+import { isApproved, receivedOf, statusOf } from './rules';
 
 const read = <T>(data: unknown, parse: (value: unknown) => T): T =>
   parse(resolveSeed(data, uaeToday(), String));
@@ -51,6 +53,27 @@ describe('the material records', () => {
     );
 
     expect(wrong).toEqual([]);
+  });
+
+  it('hold no more in stock than was received', () => {
+    const over = stock.filter((line) => line.on_hand > receivedOf(line.material, deliveries));
+    const lines = stock.map((line) => line.material);
+
+    expect(over).toEqual([]);
+    expect(new Set(lines).size).toBe(lines.length);
+  });
+
+  it('link an inspection only where the quality area holds it', () => {
+    const held = new Set(
+      JSON.stringify([operations, quality])
+        .match(/"mir-\d+"/g)
+        ?.map((id) => id.slice(1, -1)),
+    );
+    const missing = deliveries.filter(
+      (d) => d.inspection_record !== null && !held.has(d.inspection_record),
+    );
+
+    expect(missing).toEqual([]);
   });
 
   it('write in Arabic everything that is written in English', () => {

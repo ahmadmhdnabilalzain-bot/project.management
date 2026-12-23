@@ -1,6 +1,7 @@
 import {
   type BadgeTone,
   Figures,
+  RecordLink,
   Register,
   type RegisterColumn,
   ShowcaseHeader,
@@ -67,8 +68,12 @@ export function DeliveryRegister({
           <StatusPill tone={STATE_TONE[deliveryState(d)]}>
             {t(`inspection.${deliveryState(d)}`)}
           </StatusPill>
-          {d.inspection_no !== null && (
-            <bdi className="text-xs text-text-muted">{d.inspection_no}</bdi>
+          {d.inspection_record !== null && (
+            <span className="text-xs">
+              <RecordLink to={`quality-safety/material-inspections/${d.inspection_record}`}>
+                <bdi dir="ltr">{d.inspection_no}</bdi>
+              </RecordLink>
+            </span>
           )}
           {d.remark !== null && (
             <bdi className="min-w-36 max-w-56 text-xs">

@@ -27,6 +27,8 @@ Only the demo build imports this folder. Every file is 800 x 600 WebP. CC0 1.0 m
 | `clay-block.webp`           | <https://polyhaven.com/a/clay_block_wall>          | CC0 1.0 | diffuse map, cropped     |
 | `concrete-fair-faced.webp`  | drawn by us                                        | our own | drawn from noise         |
 | `concrete-finish.webp`      | <https://ambientcg.com/view?id=Concrete034>        | CC0 1.0 | colour map, cropped      |
+| `door-frames.webp`          | drawn by us                                        | our own | 3D model and rendering   |
+| `door-hardware.webp`        | drawn by us                                        | our own | 3D model and rendering   |
 | `downlight-square.webp`     | drawn by us                                        | our own | 3D model and rendering   |
 | `epoxy-floor.webp`          | drawn by us                                        | our own | drawn from noise         |
 | `extinguisher.webp`         | drawn by us                                        | our own | 3D model and rendering   |
@@ -37,6 +39,7 @@ Only the demo build imports this folder. Every file is 800 x 600 WebP. CC0 1.0 m
 | `glass-green.webp`          | drawn by us                                        | our own | 3D model and rendering   |
 | `granite-grey.webp`         | <https://ambientcg.com/view?id=Granite002A>        | CC0 1.0 | colour map, cropped      |
 | `granite-rose.webp`         | <https://ambientcg.com/view?id=Granite005A>        | CC0 1.0 | colour map, cropped      |
+| `gypsum-board.webp`         | drawn by us                                        | our own | 3D model and rendering   |
 | `insulation-board.webp`     | drawn by us                                        | our own | 3D model and rendering   |
 | `led-downlight.webp`        | drawn by us                                        | our own | 3D model and rendering   |
 | `lift.webp`                 | drawn by us                                        | our own | 3D model and rendering   |
@@ -60,12 +63,14 @@ Only the demo build imports this folder. Every file is 800 x 600 WebP. CC0 1.0 m
 | `porcelain-sand.webp`       | <https://ambientcg.com/view?id=Tiles143>           | CC0 1.0 | colour map, cropped      |
 | `rebar.webp`                | drawn by us                                        | our own | 3D model and rendering   |
 | `rubber-floor.webp`         | <https://ambientcg.com/view?id=Rubber004>          | CC0 1.0 | colour map, cropped      |
+| `sealant.webp`              | drawn by us                                        | our own | 3D model and rendering   |
 | `security-light.webp`       | <https://polyhaven.com/a/security_light>           | CC0 1.0 | 3D model, rendered by us |
 | `sprinkler.webp`            | drawn by us                                        | our own | 3D model and rendering   |
 | `stone-blockwork.webp`      | <https://ambientcg.com/view?id=Bricks106A>         | CC0 1.0 | colour map, cropped      |
 | `terrazzo-grey.webp`        | <https://ambientcg.com/view?id=Terrazzo005>        | CC0 1.0 | colour map, cropped      |
 | `terrazzo-warm.webp`        | <https://ambientcg.com/view?id=Terrazzo018>        | CC0 1.0 | colour map, cropped      |
 | `terrazzo-white.webp`       | <https://ambientcg.com/view?id=Terrazzo013>        | CC0 1.0 | colour map, cropped      |
+| `timber-door.webp`          | drawn by us                                        | our own | 3D model and rendering   |
 | `timber-oak.webp`           | <https://ambientcg.com/view?id=WoodFloor051>       | CC0 1.0 | colour map, cropped      |
 | `timber-pine.webp`          | <https://ambientcg.com/view?id=Wood096>            | CC0 1.0 | colour map, cropped      |
 | `timber-walnut.webp`        | drawn by us                                        | our own | drawn from noise         |

@@ -11,6 +11,7 @@ export const CATEGORIES = [
   'facade_roof',
   'services',
   'fire',
+  'doors',
 ] as const;
 
 /** What a material's submittal says about it; without one it is still to be submitted. */
@@ -54,11 +55,15 @@ const materialSchema = z.object({
   submittal: z.string().nullable(),
   note: z.string().nullable(),
   note_ar: z.string().nullable(),
-  properties: z.array(z.object({ label: z.string(), value: z.string() })),
+  properties: z.array(
+    z.object({ label: z.string(), value: z.string(), value_ar: z.string().optional() }),
+  ),
   certificates: z.array(
     z.object({
       title: z.string(),
       number: z.string(),
+      /** The test standard, by number only. */
+      standard: z.string(),
       issued_date: z.string(),
       lab_company: z.string(),
     }),
@@ -93,6 +98,8 @@ const deliverySchema = z.object({
   refused_qty: z.number(),
   inspection: z.enum(INSPECTIONS).nullable(),
   inspection_no: z.string().nullable(),
+  /** The record of that inspection in the quality area. */
+  inspection_record: z.string().nullable(),
   remark: z.string().nullable(),
   remark_ar: z.string().nullable(),
   storage_place: z.string().nullable(),

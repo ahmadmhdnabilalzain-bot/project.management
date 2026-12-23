@@ -88,7 +88,7 @@ export function SamplePage({
           facts={material.properties.map((p) => ({
             // The data names a property in English; the words file has both.
             label: t(`property.${p.label}` as 'property.Size', { defaultValue: p.label }),
-            value: <bdi>{p.value}</bdi>,
+            value: <bdi>{pick(p.value, p.value_ar ?? p.value)}</bdi>,
           }))}
         />
       </Section>
@@ -133,6 +133,9 @@ export function SamplePage({
                   <bdi>{certificate.title}</bdi>
                 </span>
                 <bdi>{certificate.number}</bdi>
+                <bdi dir="ltr" className="text-text-muted">
+                  {certificate.standard}
+                </bdi>
                 <span className="text-text-muted">
                   {t('sample.lab')}: <bdi>{nameOf(certificate.lab_company)}</bdi> ·{' '}
                   {date(certificate.issued_date)}

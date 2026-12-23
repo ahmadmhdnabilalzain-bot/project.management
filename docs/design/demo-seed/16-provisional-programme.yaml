@@ -500,8 +500,8 @@ provisional_programme:
     - id: 'bla-005'
       wbs_code: 'SUP.17'
       work_package: 'wp-superstructure'
-      name: 'Roof plant slab and plinths'
-      name_ar: 'بلاطة معدات السطح وقواعدها'
+      name: 'Secondary concrete: roof plant plinths'
+      name_ar: 'خرسانة ثانوية: قواعد معدات السطح'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 9.89
@@ -517,8 +517,8 @@ provisional_programme:
     - id: 'bla-048'
       wbs_code: 'SUP.18'
       work_package: 'wp-superstructure'
-      name: 'Lift overrun and machine room walls'
-      name_ar: 'غرفة ماكينات المصعد وجدرانها'
+      name: 'Secondary concrete: lift overrun and machine room walls'
+      name_ar: 'خرسانة ثانوية: غرفة ماكينات المصعد وجدرانها'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 4.94
@@ -534,8 +534,8 @@ provisional_programme:
     - id: 'bla-049'
       wbs_code: 'SUP.19'
       work_package: 'wp-superstructure'
-      name: 'Parapet walls and roof upstands'
-      name_ar: 'جدران الدروة وحواف السطح'
+      name: 'Secondary concrete: parapet walls and roof upstands'
+      name_ar: 'خرسانة ثانوية: جدران الدروة وحواف السطح'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 4.94
@@ -551,8 +551,8 @@ provisional_programme:
     - id: 'bla-050'
       wbs_code: 'SUP.20'
       work_package: 'wp-superstructure'
-      name: 'Roof water tank bases'
-      name_ar: 'قواعد خزانات مياه السطح'
+      name: 'Secondary concrete: roof water tank bases'
+      name_ar: 'خرسانة ثانوية: قواعد خزانات مياه السطح'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 3.32

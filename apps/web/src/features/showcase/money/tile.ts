@@ -7,11 +7,11 @@ export const tiles: readonly TileDef[] = [
     page: 'claims',
     sides: ['client'],
     load: async (reader) => {
-      const [{ claimViews }, { readMoney }] = await Promise.all([
+      const [{ claimViews }, { loadMoney }] = await Promise.all([
         import('./access'),
         import('./data'),
       ]);
-      const open = claimViews(reader, readMoney()).filter((claim) => claim.stage !== 'paid');
+      const open = claimViews(reader, await loadMoney(reader)).filter((claim) => claim.stage !== 'paid');
       const late = open.filter((claim) => claim.daysLate > 0);
       const at = (holder: string) => open.filter((claim) => claim.holder === holder).length;
       return {
