@@ -17,8 +17,9 @@ import { FilesCard } from './files-card';
 import { reviewStrip } from './review-steps';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
-import { useSubmittal } from './submittal-queries';
+import { useSubmittal, useWatchCopies } from './submittal-queries';
 import { TurnLine } from './turn-line';
+import { useWorkPackageName } from './work-packages';
 import { SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
 
 const REGISTER_PATH = '/projects/$projectId/document-control/submittals';
@@ -29,6 +30,7 @@ export function SubmittalPage() {
   const { submittalId = '' }: { submittalId?: string } = useParams({ strict: false });
   const user = useSignedInUser();
   const { data, error, refetch } = useSubmittal(user, projectId, submittalId);
+  useWatchCopies(user, projectId, data);
   const { t } = useTranslation('document-control');
 
   if (data) return <Submittal projectId={projectId} submittal={data} />;
@@ -56,6 +58,7 @@ function Submittal({
   const date = (iso: string) => format.date(new Date(iso));
   const title = useSubmittalTitle()(submittal);
   const { discipline } = useDrawingText();
+  const packageName = useWorkPackageName();
   useDocumentTitle(title);
   // Chosen from the list of files, and forgotten with the revision it belongs to.
   const [chosen, setChosen] = useState<{ revisionId: string; fileId: string }>();
@@ -87,6 +90,7 @@ function Submittal({
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
+    [t('submittals.field.wbsNodeId'), submittal.workPackage && packageName(submittal.workPackage)],
     // Who it came from; who has it now is the line at the top of the page.
     [
       t(submittal.state === 'draft' ? 'submittals.preparedBy' : 'submittals.submittedBy'),

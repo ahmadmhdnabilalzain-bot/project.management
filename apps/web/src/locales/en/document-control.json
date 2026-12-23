@@ -225,6 +225,7 @@
       "title": "Title"
     },
     "formError": {
+      "packageGone": "This work package can no longer be chosen. Choose another.",
       "titleNeeded": "Give a title in English or Arabic.",
       "invalid": "This value is not accepted."
     },
@@ -273,7 +274,12 @@
         "deleted": "Deleted"
       },
       "chooseFile": "Choose a file",
-      "noFileChosen": "No file chosen"
+      "noFileChosen": "No file chosen",
+      "copy": {
+        "pending": "Being prepared for review",
+        "ready": "Ready",
+        "refused": "Cannot be prepared for review"
+      }
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -295,12 +301,10 @@
       "theirs": "With {{name}} since {{date}}"
     },
     "workPackage": {
+      "loading": "Loading work packages…",
       "none": "No work package",
-      "whole": "The whole package",
-      "partOf": "Part of {{name}}",
       "current": "The one already chosen",
-      "loadFailed": "The work packages could not be loaded",
-      "refused": "Your role cannot list the work packages. A project manager or site engineer of your company can choose one on this draft."
+      "loadFailed": "The work packages could not be loaded"
     },
     "missing": {
       "file": "File: {{role}}",
@@ -330,6 +334,10 @@
     "unconfirmed": "We could not confirm it",
     "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
     "onlyState": "Showing only: {{states}}",
-    "everyState": "Show every state"
+    "everyState": "Show every state",
+    "submitWaits": {
+      "pending": "A file is still being prepared for review. Submit works once it is ready.",
+      "refused": "A file cannot be prepared for review. Replace it before you submit."
+    }
   }
 }
