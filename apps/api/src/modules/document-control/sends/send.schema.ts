@@ -16,7 +16,10 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { currentPartyOrgId, currentProjectId } from '../../../platform/database/schema/current-scope.js';
+import {
+  currentPartyOrgId,
+  currentProjectId,
+} from '../../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { projects } from '../../../platform/database/schema/projects.js';

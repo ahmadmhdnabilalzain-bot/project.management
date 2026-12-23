@@ -23,7 +23,10 @@ export const sendErrors = {
     new SendError(codes.sendingNotSetUp, 'Sending email is not set up on this installation.'),
   notSubcontractorWork: (message: string) => new SendError(codes.notSubcontractorWork, message),
   addressInUse: () =>
-    new SendError(codes.contactAddressInUse, 'Your company already has a contact with this address.'),
+    new SendError(
+      codes.contactAddressInUse,
+      'Your company already has a contact with this address.',
+    ),
   addressMismatch: () =>
     new SendError(codes.contactAddressMismatch, 'This is not the address that was added.', [
       { path: 'email', message: 'MISMATCH' },
@@ -45,8 +48,7 @@ export const sendErrors = {
     ),
 };
 
-export const hidden = (): DomainError =>
-  new DomainError(PROBLEM_CODES.notFound, 404, 'Not found.');
+export const hidden = (): DomainError => new DomainError(PROBLEM_CODES.notFound, 404, 'Not found.');
 
 export const tooManySends = (): DomainError =>
   new DomainError(PROBLEM_CODES.rateLimited, 429, 'Too many sends in the last hour. Try later.');

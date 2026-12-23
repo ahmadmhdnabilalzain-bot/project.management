@@ -35,6 +35,9 @@ import type {
 import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
+import { ContactAddresses } from '../modules/document-control/sends/contact-address.js';
+import type { DeferredMail } from '../modules/document-control/sends/send.consumer.js';
+import { smtpTransport } from '../platform/email/smtp-transport.js';
 import { GotenbergRenderer } from '../platform/documents/renderer/index.js';
 import { S3ObjectStorage } from '../platform/storage/index.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
@@ -92,6 +95,7 @@ export async function startWorkerProcess(
     buildWorkflowRegistry = workflowRegistry,
     database: deferred,
     documents,
+    mail,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
     readonly companion?: HealthProbes;
@@ -102,6 +106,8 @@ export async function startWorkerProcess(
     readonly database?: { bind(database: Database): void };
     /** Receives the document jobs' storage, when this process has an identity for it. */
     readonly documents?: DeferredDocumentJobs;
+    /** Receives the mail server and the sealing key, when this process has both. */
+    readonly mail?: DeferredMail;
   } = {},
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
@@ -125,6 +131,12 @@ export async function startWorkerProcess(
       { code: 'RENDERER_NOT_CONFIGURED' },
       'No renderer is set: documents are not made and their jobs stay queued',
     );
+  }
+  if (config.mail !== null && config.contactSealing !== null) {
+    mail?.bind({
+      transport: smtpTransport(config.mail),
+      addresses: new ContactAddresses(config.contactSealing),
+    });
   }
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);

@@ -16,7 +16,9 @@ describe('who may send email', () => {
   it('is only the send of documents and the worker that sets it up', () => {
     const importers = files(SOURCE)
       .filter((path) => !path.includes(join('platform', 'email')))
-      .filter((path) => /from '[^']*platform\/email\/|from '\.\.?\/email\//.test(readFileSync(path, 'utf8')))
+      .filter((path) =>
+        /from '[^']*platform\/email\/|from '\.\.?\/email\//.test(readFileSync(path, 'utf8')),
+      )
       .map((path) => relative(SOURCE, path));
 
     expect(importers.sort()).toEqual([

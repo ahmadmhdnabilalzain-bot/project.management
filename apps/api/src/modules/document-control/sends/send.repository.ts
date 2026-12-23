@@ -1,11 +1,14 @@
 import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { memberships } from '../../../platform/database/schema/memberships.js';
+import { projectMembers } from '../../../platform/database/schema/project-members.js';
+import { projects } from '../../../platform/database/schema/projects.js';
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import { users } from '../../../platform/database/schema/users.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { submittalRevisions } from '../submittals/submittal.schema.js';
+import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
 import { subcontractorContacts, submittalSendFiles, submittalSends } from './send.schema.js';
 
 export type ContactRow = typeof subcontractorContacts.$inferSelect;
@@ -71,9 +74,7 @@ export class SendRepository {
     const [row] = await tx
       .select()
       .from(subcontractorContacts)
-      .where(
-        and(eq(subcontractorContacts.projectId, projectId), eq(subcontractorContacts.id, id)),
-      )
+      .where(and(eq(subcontractorContacts.projectId, projectId), eq(subcontractorContacts.id, id)))
       .for('update');
     return row ?? null;
   }
@@ -137,9 +138,11 @@ export class SendRepository {
     const rows = await tx
       .select()
       .from(grtAttachments)
-      .where(and(inArray(grtAttachments.id, [...attachmentIds]), eq(grtAttachments.status, 'clean')));
+      .where(
+        and(inArray(grtAttachments.id, [...attachmentIds]), eq(grtAttachments.status, 'clean')),
+      );
     return rows.flatMap((row) =>
-      row.sha256 === null || row.sizeBytes === null
+      row.sha256 === null
         ? []
         : [
             {
@@ -206,5 +209,57 @@ export class SendRepository {
       .from(submittalSendFiles)
       .where(inArray(submittalSendFiles.sendId, [...sendIds]))
       .orderBy(asc(submittalSendFiles.filename));
+  }
+
+  /** Everything the worker needs to write one message, read in the sender's company. */
+  async outgoing(tx: TenantTransaction, sendId: string) {
+    const [row] = await tx
+      .select({
+        send: submittalSends,
+        contact: subcontractorContacts,
+        senderName: users.displayName,
+        companyName: organisations.legalNameEn,
+        projectName: projects.name,
+        reference: submittals.ref,
+        revisionNo: submittalRevisions.revisionNo,
+        titleEn: submittalRevisions.titleEn,
+        titleAr: submittalRevisions.titleAr,
+      })
+      .from(submittalSends)
+      .innerJoin(subcontractorContacts, eq(subcontractorContacts.id, submittalSends.contactId))
+      .innerJoin(users, eq(users.id, submittalSends.sentBy))
+      .innerJoin(organisations, eq(organisations.id, submittalSends.ownerOrgId))
+      .innerJoin(projects, eq(projects.id, submittalSends.projectId))
+      .innerJoin(submittals, eq(submittals.id, submittalSends.submittalId))
+      .innerJoin(submittalRevisions, eq(submittalRevisions.id, submittalSends.revisionId))
+      .where(eq(submittalSends.id, sendId));
+    return row ?? null;
+  }
+
+  /** Whether the person still works for the company and is still on the project. */
+  async stillSends(
+    tx: TenantTransaction,
+    who: { readonly userId: string; readonly orgId: string; readonly projectId: string },
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .innerJoin(
+        projectMembers,
+        and(
+          eq(projectMembers.userId, memberships.userId),
+          eq(projectMembers.projectId, who.projectId),
+          isNull(projectMembers.deletedAt),
+        ),
+      )
+      .where(
+        and(
+          eq(memberships.userId, who.userId),
+          eq(memberships.organisationId, who.orgId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+        ),
+      );
+    return rows.length > 0;
   }
 }

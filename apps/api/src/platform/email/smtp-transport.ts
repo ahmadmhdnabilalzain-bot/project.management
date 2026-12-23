@@ -40,7 +40,8 @@ export function smtpTransport(server: MailServerConfig): EmailTransport {
           to: [{ name: '', address: message.to }],
           subject: message.subject,
           text: message.text,
-          messageId: message.messageId,
+          // The id of the message at the sender's own domain.
+          messageId: `<${message.messageId}@${server.from.slice(server.from.lastIndexOf('@') + 1)}>`,
           attachments: message.attachments.map((file) => ({
             filename: file.filename,
             contentType: file.contentType,
