@@ -122,7 +122,7 @@ function Messages({
                     {message.at}
                   </bdi>
                 </p>
-                <p dir="auto" className="max-w-prose break-words">
+                <p dir="auto" className="w-fit max-w-prose break-words">
                   {message.body}
                 </p>
                 {message.attachments && (
@@ -182,7 +182,8 @@ function ConversationView({
         aria-label={t('messages')}
         // A scrolling region has to be reachable by keyboard.
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
+        // Reversed, so that it opens at the latest message.
+        className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-5 py-4"
       >
         <Messages data={data} conversation={conversation} />
       </section>
@@ -208,21 +209,21 @@ function Page({ recordId }: PageProps) {
       {conversations.length === 0 ? (
         <p className="text-text-muted">{t('empty')}</p>
       ) : (
-        <div className="grid overflow-hidden rounded-card border border-card-line bg-surface md:h-[calc(100dvh-15rem)] md:min-h-[32rem] md:grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)]">
+        <div className="grid overflow-hidden rounded-card border border-card-line bg-surface lg:h-[calc(100dvh-15rem)] lg:min-h-[32rem] lg:grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)]">
           <nav
             aria-label={t('list.label')}
             className={cx(
-              'min-h-0 overflow-y-auto border-divider md:border-e',
-              opened && 'max-md:hidden',
+              'min-h-0 overflow-y-auto border-divider lg:border-e',
+              opened && 'max-lg:hidden',
             )}
           >
             <ConversationList data={data} conversations={conversations} selected={shown?.id} />
           </nav>
-          <div className={cx('flex min-h-0 min-w-0 flex-col', !opened && 'max-md:hidden')}>
+          <div className={cx('flex min-h-0 min-w-0 flex-col', !opened && 'max-lg:hidden')}>
             {opened && (
               <Link
                 to={showcaseHref(projectId, 'chat/conversations')}
-                className="flex min-h-11 items-center gap-1 border-b border-divider px-4 text-sm text-accent-text md:hidden"
+                className="flex min-h-11 items-center gap-1 border-b border-divider px-4 text-sm text-accent-text lg:hidden"
               >
                 <ChevronIcon className="size-4 shrink-0 -scale-x-100 rtl:scale-x-100" />
                 {t('back')}

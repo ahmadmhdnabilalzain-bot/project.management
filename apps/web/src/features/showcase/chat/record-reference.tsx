@@ -23,7 +23,11 @@ export function RecordReference({ record }: { readonly record: RecordOfChat }) {
   const projectId = useProjectId() ?? '';
   const label = (
     <>
-      {record.number && <bdi dir="ltr">{record.number}</bdi>}
+      {record.number && (
+        <bdi dir="ltr" className="whitespace-nowrap">
+          {record.number}
+        </bdi>
+      )}
       {record.number && ' · '}
       <bdi>{record.title}</bdi>
     </>

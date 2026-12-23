@@ -34,7 +34,7 @@ export function TaskCard({ data, taskId }: { readonly data: ChatData; readonly t
         )}
         <StatusPill tone={tone[state]}>{t(`task.${state}`)}</StatusPill>
       </div>
-      <p dir="auto" className="text-sm">
+      <p dir="auto" className="w-fit text-sm">
         {action.title}
       </p>
       <p className="text-xs text-text-muted">
