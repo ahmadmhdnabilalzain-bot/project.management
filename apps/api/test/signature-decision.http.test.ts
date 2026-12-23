@@ -18,7 +18,11 @@ import {
   WORKFLOW_ASSIGNEE_RESOLVER,
   WORKFLOW_MODULE_REGISTRY,
 } from '../src/modules/platform/workflow/workflow.tokens.js';
-import type { Authentication, StepUpPort } from '../src/modules/signatures/ports.js';
+import type {
+  Authentication,
+  SignableRecordPort,
+  StepUpPort,
+} from '../src/modules/signatures/ports.js';
 import { SignableRecords } from '../src/modules/signatures/services/signable-records.js';
 import { SIGNER_DIRECTORY, SIGNING_STEP_UP } from '../src/modules/signatures/signature.tokens.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -113,6 +117,31 @@ const post = (url: string, rowVersion: number, payload: object, key: string = ra
     payload,
   });
 
+/** Stands in for the submittals' port, so that the engine's test module is what is signed. */
+const testPort: SignableRecordPort = {
+  recordType: 'submittal',
+  load: (_tx, { recordId, stepId, outcome, commentSha256 }) => {
+    const open = records.get(recordId);
+    if (open === undefined) return Promise.resolve(undefined);
+    return Promise.resolve({
+      recordType: 'submittal',
+      recordId,
+      ref: 'SUB-0012',
+      projectId: IDS.projectA1,
+      rowVersion: 1,
+      snapshot: canonicalBytes({ outcome, commentSha256 }),
+      snapshotSchemaVersion: 1,
+      attachments: [],
+      fullyVisible: true,
+      context: { workflowInstanceId: open, stepId, cycle: 1, outcome },
+      intents: ['approve_record', 'reject_record'],
+    });
+  },
+};
+
+/** The instance each record runs on, which the record port names. */
+const records = new Map<string, string>();
+
 beforeAll(async () => {
   postgres = await startWorkflowPostgres();
   await seedWorld(postgres);
@@ -145,6 +174,8 @@ beforeAll(async () => {
     })
     .overrideProvider(KEY_PORT)
     .useValue(gatedKeys)
+    .overrideProvider(SignableRecords)
+    .useValue({ register: () => undefined, find: () => testPort })
     .overrideProvider(SIGNING_STEP_UP)
     .useValue(stepUp)
     .overrideProvider(SIGNER_DIRECTORY)
@@ -176,26 +207,6 @@ beforeAll(async () => {
     });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
-  app.get(SignableRecords, { strict: false }).register({
-    recordType: 'submittal',
-    load: (_tx, { recordId, stepId, outcome, commentSha256 }) => {
-      const open = records.get(recordId);
-      if (open === undefined) return Promise.resolve(undefined);
-      return Promise.resolve({
-        recordType: 'submittal',
-        recordId,
-        ref: 'SUB-0012',
-        projectId: IDS.projectA1,
-        rowVersion: 1,
-        snapshot: canonicalBytes({ outcome, commentSha256 }),
-        snapshotSchemaVersion: 1,
-        attachments: [],
-        fullyVisible: true,
-        context: { workflowInstanceId: open, stepId, cycle: 1, outcome },
-        intents: ['approve_record', 'reject_record'],
-      });
-    },
-  });
 });
 
 afterAll(async () => {
@@ -216,9 +227,6 @@ beforeEach(async () => {
   signedInRecently = true;
   sealGate = undefined;
 });
-
-/** The instance each record runs on, which the record port names. */
-const records = new Map<string, string>();
 
 async function openRecord() {
   const recordId = randomUUID();

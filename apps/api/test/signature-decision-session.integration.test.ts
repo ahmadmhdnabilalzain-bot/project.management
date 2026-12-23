@@ -1,29 +1,24 @@
 /**
  * A step signed through the real session: sign in, ask for a challenge, sign in again, ask once
- * more, decide, and the stored signature verifies. Real application, sessions, decision route and
- * submittal chain. Stand-ins: the identity provider, the uploaded bytes and the record port (the
- * submittals one comes with the canonical copies).
+ * more, decide, and the stored signature verifies. Real application, sessions, decision route,
+ * submittal chain and record port. Stand-ins: the identity provider and the uploaded bytes and
+ * their copies.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import type { SignatureChallengeResponse, SubmittalDetail } from '@pm/contracts';
-import { canonicalBytes } from '@pm/signature-core';
-import { and, desc, eq } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../src/modules/document-control/submittals/domain/review-chain.js';
-import {
-  submittalRevisions,
-  submittals,
-} from '../src/modules/document-control/submittals/submittal.schema.js';
+import { signableSubmittal } from '../src/modules/document-control/submittals/submittal-signable.js';
 import { TemplateRepository } from '../src/modules/platform/workflow/index.js';
 import { verifyStored } from '../src/modules/signatures/domain/verify-stored.js';
-import { SignableRecords } from '../src/modules/signatures/services/signable-records.js';
 import {
   columnKeyFrom,
   loadStoredSignature,
 } from '../src/modules/signatures/signature-verify.repository.js';
-import { SigningModule } from '../src/modules/signatures/signing.module.js';
 import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
+import { requestCanonicalCopy } from '../src/platform/documents/jobs/request-canonical-copy.js';
+import { Outbox } from '../src/platform/events/outbox.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from './grants/grants-fixture.js';
 import {
   Browser,
@@ -33,53 +28,6 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
-
-/** The submittals' own port is a follow-up: this one signs the revision as it stands. */
-@Module({ imports: [SigningModule] })
-class SubmittalSigningStandIn implements OnModuleInit {
-  constructor(@Inject(SignableRecords) private readonly records: SignableRecords) {}
-
-  onModuleInit(): void {
-    this.records.register({
-      recordType: 'submittal',
-      load: async (tx, request) => {
-        const [row] = await tx
-          .select({
-            ref: submittals.ref,
-            projectId: submittalRevisions.projectId,
-            rowVersion: submittalRevisions.rowVersion,
-            instanceId: submittalRevisions.workflowInstanceId,
-            cycle: submittalRevisions.workflowCycle,
-          })
-          .from(submittalRevisions)
-          .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
-          .where(and(eq(submittalRevisions.submittalId, request.recordId)))
-          .orderBy(desc(submittalRevisions.revisionNo))
-          .limit(1);
-        if (row?.ref === null || row === undefined) return undefined;
-        const { outcome, commentSha256 } = request;
-        return {
-          recordType: 'submittal',
-          recordId: request.recordId,
-          ref: row.ref,
-          projectId: row.projectId,
-          rowVersion: row.rowVersion,
-          snapshot: canonicalBytes({ rowVersion: row.rowVersion, outcome, commentSha256 }),
-          snapshotSchemaVersion: 1,
-          attachments: [],
-          fullyVisible: true,
-          context: {
-            workflowInstanceId: row.instanceId,
-            stepId: request.stepId,
-            cycle: row.cycle,
-            outcome,
-          },
-          intents: ['approve_record', 'reject_record'],
-        };
-      },
-    });
-  }
-}
 
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
@@ -158,7 +106,6 @@ beforeAll(async () => {
     },
     undefined,
     fixture.database,
-    [SubmittalSigningStandIn],
   );
   for (const name of Object.keys(PEOPLE) as Person[]) {
     await seat(name);
@@ -239,7 +186,7 @@ const openStep = async (who: Person, id: string) => {
 };
 
 /** A submittal that passed the contractor's check and waits for the consultant. */
-async function waitingForConsultant(): Promise<string> {
+async function waitingForConsultant(): Promise<{ id: string; revisionId: string }> {
   const created = await call('engineer', 'POST', '/submittals', {
     body: {
       kind: 'mas',
@@ -271,7 +218,7 @@ async function waitingForConsultant(): Promise<string> {
     version: open.rowVersion,
   });
   expect(checked.statusCode, checked.body).toBe(200);
-  return id;
+  return { id, revisionId };
 }
 
 /** Follows the step-up redirect through the fake provider, as the browser would. */
@@ -307,6 +254,41 @@ const signatureBody = (challengeId: string) => ({
   },
 });
 
+const COPY_SHA = 'cd'.repeat(32);
+
+/** What the worker leaves behind once it has made the canonical copy of an uploaded PDF. */
+async function makeCopies(revisionId: string): Promise<void> {
+  const { rows } = await run(
+    `select id from grt_attachments where record_id = $1 and origin = 'uploaded'`,
+    [revisionId],
+  );
+  for (const { id: attachmentId } of rows as { id: string }[]) {
+    await fixture.asParty(IDS.contractor, async (tx) => {
+      const { jobId } = await requestCanonicalCopy(tx, new Outbox(), {
+        projectId: IDS.projectA1,
+        recordType: 'submittal_revision',
+        recordId: revisionId,
+        attachmentId,
+        orgId: IDS.contractor,
+        sourceSha256: 'a'.repeat(64),
+      });
+      await tx.execute(sql`select set_config('app.system_writer', 'file_generator', true)`);
+      await tx.execute(sql`
+        insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
+          uploaded_by, uploaded_org_id, origin, status, original_filename, declared_content_type,
+          size_bytes, sha256, storage_key)
+        values (${jobId}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision', ${revisionId},
+          ${users.get('engineer')}, ${IDS.contractor}, 'generated', 'clean', 'copy.pdf',
+          'application/pdf', 10, ${COPY_SHA},
+          ${`t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${jobId}`})`);
+      await tx.execute(sql`update grt_document_jobs set status = 'succeeded',
+        result_attachment_id = ${jobId}, result_sha256 = ${COPY_SHA}, hidden_layers = 0,
+        omitted_marks = 0 where id = ${jobId}`);
+      await tx.execute(sql`select set_config('app.system_writer', '', true)`);
+    });
+  }
+}
+
 const count = async (sql: string, values: unknown[]): Promise<number> => {
   const { rows } = await run(sql, values);
   return (rows[0] as { n: number }).n;
@@ -314,7 +296,7 @@ const count = async (sql: string, values: unknown[]): Promise<number> => {
 
 describe('a consultant signs a review through the real session', () => {
   it('asks for a fresh sign-in, then signs and decides, and the signature verifies', async () => {
-    const id = await waitingForConsultant();
+    const { id, revisionId } = await waitingForConsultant();
     const open = await openStep('resident', id);
     const { rowVersion } = await read('resident', id);
     const ask = () =>
@@ -335,6 +317,9 @@ describe('a consultant signs a review through the real session', () => {
     expect(early.json()).toMatchObject({ code: 'STEP_UP_REQUIRED', params: { acr: 'pm-mfa' } });
 
     await stepUp('resident');
+    // The copies are not made yet: the originals are never signed in their place.
+    expect((await ask()).statusCode).toBe(422);
+    await makeCopies(revisionId);
     const issued = await ask();
     expect(issued.statusCode, issued.body).toBe(201);
     const challenge = issued.json<SignatureChallengeResponse>();
@@ -343,6 +328,7 @@ describe('a consultant signs a review through the real session', () => {
       outcome: 'revise_and_resubmit',
       signer: { nameEn: 'resident' },
     });
+    expect(challenge.files.map((file) => file.sha256)).toEqual([COPY_SHA, COPY_SHA]);
 
     const key = randomUUID();
     const signature = signatureBody(challenge.challengeId);
@@ -379,12 +365,61 @@ describe('a consultant signs a review through the real session', () => {
         organisationId: IDS.consultant,
         columnKey: columnKeyFrom(personKeys, tx),
         requirement: { levelMin: 'basic', acrMin: 'pm-mfa' },
-        attachments: { status: 'ok', value: { blobSha256: {}, currentDocumentVersionIds: [] } },
+        attachments: {
+          status: 'ok',
+          value: {
+            blobSha256: Object.fromEntries(
+              challenge.files.map((file) => [file.documentVersionId, COPY_SHA]),
+            ),
+            currentDocumentVersionIds: challenge.files.map((file) => file.documentVersionId),
+          },
+        },
         anchor: { status: 'ok', value: 'match' },
         rendition: { status: 'ok', value: null },
         verifiedAt: new Date().toISOString(),
       });
     });
     expect(verdict.verdict, JSON.stringify(verdict)).toBe('valid');
+  });
+});
+
+describe('the record port of submittals', () => {
+  const asked = (recordId: string, stepId: string, forUpdate = false) => ({
+    recordId,
+    stepId,
+    forUpdate,
+    outcome: 'approved' as const,
+    commentSha256: null,
+  });
+
+  it('loads nothing for a step of another submittal', async () => {
+    const one = await waitingForConsultant();
+    const other = await waitingForConsultant();
+    const step = await openStep('resident', other.id);
+
+    const found = await fixture.asParty(IDS.consultant, (tx) =>
+      signableSubmittal.load(tx, asked(one.id, step.stepId)),
+    );
+
+    expect(found).toBeUndefined();
+  });
+
+  it('holds the record until the transaction ends', async () => {
+    const { id } = await waitingForConsultant();
+    const step = await openStep('resident', id);
+    const taken = () =>
+      run(`select 1 from submittals where id = $1 for update nowait`, [id]).then(
+        () => 'free',
+        (error: unknown) => (error as { code?: string }).code,
+      );
+
+    const during = await fixture.asParty(IDS.consultant, async (tx) => {
+      await signableSubmittal.load(tx, asked(id, step.stepId, true));
+      return taken();
+    });
+
+    // lock_not_available
+    expect(during).toBe('55P03');
+    expect(await taken()).toBe('free');
   });
 });

@@ -50,9 +50,12 @@ once in a cycle.
 
 A record module injects `SignableRecords` and registers its `SignableRecordPort`. The port puts the
 `outcome` and `commentSha256` it is given into the snapshot and the outcome into `context.outcome`.
-**No module registers one yet**, so every challenge answers `REFERENCE_INVALID` outside tests; the
-submittals port follows the canonical copies of their files. Without browser sessions the step-up
-check is `UNWIRED_STEP_UP`, which refuses every signature.
+Submittals register `signableSubmittal`: it loads by record and step, refuses a step of
+another submittal, holds the submittal row until the commit, and names a PDF by the hash of its
+canonical copy. While a copy is missing the submittal accepts no signature. **No record type asks
+for canonical copies of submittal files yet**, so until it does a submittal with a PDF cannot be
+signed. No default chain requires a signature. Without browser sessions the step-up check is
+`UNWIRED_STEP_UP`, which refuses every signature.
 
 | Refusal                       | Cause                                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------- |

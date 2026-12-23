@@ -15,6 +15,8 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -23,6 +25,7 @@ import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-appro
 import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
+import { signableSubmittal } from './submittals/submittal-signable.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
@@ -43,7 +46,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals up to being sent for review.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, WorkflowModule],
+  imports: [AttachmentsModule, IdempotencyModule, SigningModule, WorkflowModule],
   controllers: [DrawingController, SubmittalController],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
@@ -166,6 +169,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
+    @Inject(SignableRecords) private readonly signable: SignableRecords,
   ) {}
 
   onModuleInit(): void {
@@ -173,6 +177,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
+    this.signable.register(signableSubmittal);
   }
 
   onModuleDestroy(): void {
