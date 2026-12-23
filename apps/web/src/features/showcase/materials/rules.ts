@@ -77,6 +77,15 @@ export function workingDay(date: string, isPast: boolean): string {
   return date;
 }
 
+/** What came in and was kept: everything delivered of a material, less what was refused. */
+export const receivedOf = (
+  materialId: string,
+  deliveries: readonly Pick<Delivery, 'material' | 'delivered_qty' | 'refused_qty'>[],
+): number =>
+  deliveries
+    .filter((d) => d.material === materialId && d.delivered_qty !== null)
+    .reduce((total, d) => total + (d.delivered_qty ?? 0) - d.refused_qty, 0);
+
 /** A delivery not yet received whose day has passed is late. */
 export const deliveryState = ({ inspection, due_day }: Pick<Delivery, 'inspection' | 'due_day'>) =>
   inspection ?? (due_day < 0 ? ('late' as const) : ('expected' as const));

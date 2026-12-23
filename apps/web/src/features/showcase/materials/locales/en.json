@@ -19,7 +19,8 @@
     "structure": "Structure",
     "facade_roof": "Façade and roof",
     "services": "Building services",
-    "fire": "Fire protection"
+    "fire": "Fire protection",
+    "doors": "Doors and ironmongery"
   },
   "status": {
     "approved": "Approved",
@@ -85,7 +86,8 @@
     "item": "Item",
     "quantity": "Quantity",
     "needed": "Needed on site",
-    "delay": "Delay"
+    "delay": "Delay",
+    "issued": "Issued"
   },
   "sample": {
     "properties": "Properties",
@@ -185,7 +187,9 @@
     "Water absorption": "Water absorption",
     "Ways": "Ways",
     "Wear layer": "Wear layer",
-    "Width": "Width"
+    "Width": "Width",
+    "Shelf life": "Shelf life",
+    "Storage": "Storage"
   },
   "unit": {
     "m2": "m²",
