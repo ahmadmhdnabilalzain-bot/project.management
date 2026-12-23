@@ -1,6 +1,7 @@
 # PROVISIONAL: the model belongs to docs/design/emergency-contact-tree.md (U-86), so field names may change.
 # Phone rule for the demo: the three UAE public numbers are real. Every other number is +971 00 000 NNNN, which cannot ring
 # anyone (00 is not a UAE network code). Every person and place below is fictional.
+# The Arabic texts are drafts for a native reader.
 provisional_emergency:
   plan:
     status: 'confirmed'

@@ -1,5 +1,6 @@
 # Meetings, actions, inspections, deliveries, stock, tasks and cross-party blockers.
 # A blocker names the blocked work and the blocking work as collection:id refs.
+# The Arabic texts are drafts for a native reader.
 meetings:
   - id: 'mtg-013'
     number: 'MOM-LH-WPM-013'
