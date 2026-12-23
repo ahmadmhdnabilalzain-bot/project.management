@@ -36,6 +36,7 @@ describe('buildOpenApiDocument', () => {
       '/modules',
       '/openapi.json',
       '/ready',
+      '/v1/projects/{projectId}/signatures/challenges',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
     ]);
   });

@@ -28,10 +28,10 @@ export type ProductModule =
       readonly requires: readonly ModuleRequirement[];
     });
 
-const core = (reason: string): ProductModule => ({
+const core = (reason: string, resources: readonly string[] = []): ProductModule => ({
   kind: 'core',
   reason,
-  resources: [],
+  resources,
   recordTypes: [],
 });
 
@@ -156,7 +156,7 @@ export const PRODUCT_MODULES = {
       'site_weather_entry',
     ],
   },
-  signatures: core('Platform: approvals and stamps are sealed with it.'),
+  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),
   'staff-documents': {
     kind: 'switchable',
     requires: [],

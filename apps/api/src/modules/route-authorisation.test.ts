@@ -65,6 +65,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'SignatureChallengeController.create':
+    'StepDecisionService.assertMaySign: the decision permission of the step, then signature:create.',
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',

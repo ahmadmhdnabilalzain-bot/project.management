@@ -40,6 +40,7 @@ export class WorkflowDecisionController {
       stepId,
       headers: request.headers,
       body,
+      request,
     });
     void reply.status(response.status).headers(response.headers);
     return response.body;

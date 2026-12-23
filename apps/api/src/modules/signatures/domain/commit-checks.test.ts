@@ -30,6 +30,7 @@ const stepUp: Authentication = {
   issuerClass: 'platform',
   sidHash: 's-1',
   eventId: '88888888-8888-4888-8888-888888888888',
+  identity: { issuer: 'https://idp.example.test/realms/pm', subject: 'subject-0001' },
 };
 const now = new Date('2026-12-22T10:00:00.000Z');
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
