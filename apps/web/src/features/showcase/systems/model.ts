@@ -29,6 +29,12 @@ export function roundsOf(system: SpecifiedSystem): readonly Round[] {
     .sort((a, b) => a.revision.submitted_day - b.revision.submitted_day);
 }
 
+/** The round before `index` of the same submittal. Another number is another product. */
+export function earlierOf(rounds: readonly Round[], index: number): Round | undefined {
+  const number = rounds[index]?.submission.number;
+  return rounds.slice(0, index).findLast((round) => round.submission.number === number);
+}
+
 export const comparisonOf = (system: SpecifiedSystem, revision: Revision): Comparison =>
   compareOffer(specificationOf(system), offerOf(revision));
 

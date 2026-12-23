@@ -70,7 +70,12 @@ export type Verdict = 'complies' | 'better' | 'deviates' | 'missing' | 'judge';
 
 /** Why a person must judge. */
 export type JudgeReason =
-  'text_requirement' | 'unit_not_comparable' | 'wrong_value_type' | 'equivalence_claimed';
+  | 'text_requirement'
+  | 'unit_not_comparable'
+  | 'wrong_value_type'
+  | 'equivalence_claimed'
+  | 'qualified'
+  | 'rating_mixed';
 
 export interface ClauseResult {
   readonly requirement: Requirement;

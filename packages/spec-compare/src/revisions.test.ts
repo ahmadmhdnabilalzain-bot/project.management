@@ -44,3 +44,13 @@ describe('revisions', () => {
     });
   });
 });
+
+describe('a clause that is now for a person to judge', () => {
+  it('is_answered_and_never_resolved', () => {
+    const judged = { ...specification, requirements: [requirement('1')] };
+    const before = compareOffer(judged, { values: {} });
+    const after = compareOffer(judged, { values: { '1': { text: 'calculation attached' } } });
+    expect(after.clauses[0]?.verdict).toBe('judge');
+    expect(compareRevisions(before, after)[0]?.change).toBe('answered');
+  });
+});

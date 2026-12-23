@@ -1,7 +1,9 @@
 /** Every system: specified, submitted, result, state, next date and who acts. */
 import type { BadgeTone } from '../../../components/ui/badge';
+import { useMediaQuery } from '../../../components/ui/use-media-query';
 import type { PageProps } from '../define-area';
 import { Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
+import type { RegisterColumn } from '../ui/register';
 import type { Side } from '../party';
 import { useViewer } from '../viewer';
 import { useSystemsData, type SpecifiedSystem } from './data';
@@ -15,7 +17,7 @@ import {
 } from './model';
 import { SystemPage } from './system-page';
 import { SheetPage } from './sheet';
-import { STATE_TONE, useWords } from './words';
+import { NARROW_QUERY, STATE_TONE, useWords } from './words';
 
 interface Row {
   readonly system: SpecifiedSystem;
@@ -93,9 +95,84 @@ function SystemRegister() {
   const { t, number, pick } = words;
   const viewer = useViewer();
   const { systems } = useSystemsData();
+  const isNarrow = useMediaQuery(NARROW_QUERY);
   const rows = systems
     .map((system) => ({ system, standing: standingOf(system) }))
     .sort(byWhatWaits(viewer?.side ?? 'other'));
+
+  const columns: RegisterColumn<Row>[] = [
+    {
+      key: 'system',
+      header: t('col.system'),
+      sortBy: (row) => row.system.section,
+      cell: ({ system }) => (
+        <div className="min-w-36">
+          <RecordLink to={`systems/systems/${system.id}`}>
+            {pick(system.title, system.title_ar)}
+          </RecordLink>
+          <div className="text-xs text-text-muted">
+            <bdi dir="ltr">{system.section}</bdi>
+          </div>
+          <div className="text-xs text-text-muted">
+            {t('clauses', { number: number(system.requirements.length) })}
+            {' · '}
+            {t('makers', { number: number(system.vendor_list.makers.length) })}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'submitted',
+      header: t('col.submitted'),
+      cell: ({ standing }) =>
+        standing.round ? (
+          <div className="min-w-24">
+            <bdi>{standing.round.revision.maker}</bdi>
+            <div className="text-xs text-text-muted">
+              <bdi dir="ltr">
+                {standing.round.submission.number} rev {standing.round.revision.revision}
+              </bdi>
+            </div>
+          </div>
+        ) : (
+          <span className="text-text-muted">{t('noSubmission')}</span>
+        ),
+    },
+    {
+      key: 'result',
+      header: t('col.result'),
+      sortBy: (row) =>
+        (row.standing.comparison?.summary.deviates ?? 0) +
+        (row.standing.comparison?.summary.missing ?? 0),
+      cell: ({ standing }) => <ResultPills standing={standing} />,
+    },
+    {
+      key: 'state',
+      header: t('col.state'),
+      cell: ({ standing }) => (
+        <StatusPill tone={STATE_TONE[standing.state]}>{t(`state.${standing.state}`)}</StatusPill>
+      ),
+    },
+    {
+      key: 'next',
+      header: t('col.actorAndDate'),
+      sortBy: (row) => row.standing.dueDay ?? Number.MAX_SAFE_INTEGER,
+      cell: ({ standing }) => (
+        <div className="min-w-28">
+          <div className="font-medium">{words.actor(standing.actor)}</div>
+          {standing.dueDate !== undefined && standing.dueDay !== undefined && (
+            <div
+              className={
+                standing.lateDays > 0 ? 'text-xs text-critical' : 'text-xs text-text-muted'
+              }
+            >
+              {words.date(standing.dueDate)}, {words.distance(standing.dueDay)}
+            </div>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -137,84 +214,35 @@ function SystemRegister() {
             valueOf: (row) => row.system.discipline,
           },
         ]}
-        columns={[
-          {
-            key: 'system',
-            header: t('col.system'),
-            sortBy: (row) => row.system.section,
-            cell: ({ system }) => (
-              <div className="min-w-36">
-                <RecordLink to={`systems/systems/${system.id}`}>
-                  {pick(system.title, system.title_ar)}
-                </RecordLink>
-                <div className="text-xs text-text-muted">
-                  <bdi dir="ltr">{system.section}</bdi>
-                </div>
-                <div className="text-xs text-text-muted">
-                  {t('clauses', { number: number(system.requirements.length) })}
-                  {' · '}
-                  {t('makers', { number: number(system.vendor_list.makers.length) })}
-                </div>
-              </div>
-            ),
-          },
-          {
-            key: 'submitted',
-            header: t('col.submitted'),
-            cell: ({ standing }) =>
-              standing.round ? (
-                <div className="min-w-24">
-                  <bdi>{standing.round.revision.maker}</bdi>
-                  <div className="text-xs text-text-muted">
-                    <bdi dir="ltr">
-                      {standing.round.submission.number} rev {standing.round.revision.revision}
-                    </bdi>
-                  </div>
-                </div>
-              ) : (
-                <span className="text-text-muted">{t('noSubmission')}</span>
-              ),
-          },
-          {
-            key: 'result',
-            header: t('col.result'),
-            sortBy: (row) =>
-              (row.standing.comparison?.summary.deviates ?? 0) +
-              (row.standing.comparison?.summary.missing ?? 0),
-            cell: ({ standing }) => <ResultPills standing={standing} />,
-          },
-          {
-            key: 'state',
-            header: t('col.state'),
-            cell: ({ standing }) => (
-              <StatusPill tone={STATE_TONE[standing.state]}>
-                {t(`state.${standing.state}`)}
-              </StatusPill>
-            ),
-          },
-          {
-            key: 'next',
-            header: t('col.actorAndDate'),
-            sortBy: (row) => row.standing.dueDay ?? Number.MAX_SAFE_INTEGER,
-            cell: ({ standing }) => (
-              <div className="min-w-28">
-                <div className="font-medium">{words.actor(standing.actor)}</div>
-                {standing.dueDate !== undefined && standing.dueDay !== undefined && (
-                  <div
-                    className={
-                      standing.lateDays > 0 ? 'text-xs text-critical' : 'text-xs text-text-muted'
-                    }
-                  >
-                    {words.date(standing.dueDate)}, {words.distance(standing.dueDay)}
-                  </div>
-                )}
-              </div>
-            ),
-          },
-        ]}
+        columns={isNarrow ? stacked(columns) : columns}
       />
     </div>
   );
+}
+
+/** Three columns for five: what was submitted under the system, the state over who acts. */
+function stacked(columns: readonly RegisterColumn<Row>[]): RegisterColumn<Row>[] {
+  const under = (key: string, other: string, isFirst: boolean): RegisterColumn<Row>[] => {
+    const own = columns.find((column) => column.key === key);
+    const added = columns.find((column) => column.key === other);
+    if (!own || !added) return [];
+    return [
+      {
+        ...own,
+        cell: (row) => (
+          <div className="flex flex-col items-start gap-1">
+            {isFirst ? added.cell(row) : own.cell(row)}
+            {isFirst ? own.cell(row) : added.cell(row)}
+          </div>
+        ),
+      },
+    ];
+  };
+  return [
+    ...under('system', 'submitted', false),
+    ...columns.filter((column) => column.key === 'result'),
+    ...under('next', 'state', true),
+  ];
 }
 
 function ResultPills({ standing }: { readonly standing: Standing }) {
