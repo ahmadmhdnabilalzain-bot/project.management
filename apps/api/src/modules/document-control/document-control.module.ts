@@ -7,6 +7,7 @@ import { RecordGrantService } from '../../platform/grants/record-grant.service.j
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
+import { PartyShortCodes } from '../../platform/numbering/party-short-codes.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RecordFileLinks } from '../attachments/record-file-links.js';
@@ -144,6 +145,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           workflow,
           engine,
           numbering,
+          shortCodes: new PartyShortCodes(),
           audit,
           clock,
           logger,

@@ -28,7 +28,7 @@ export const exprLimitsSchema = z.strictObject({
   maxSteps: positiveInt.default(10_000),
   /** Elements of a list literal or a projection. */
   maxListLength: positiveInt.default(1_000),
-  /** Characters of any string an expression produces. */
+  /** Characters of any string an expression builds; an answer it passes on is not one. */
   maxStringLength: positiveInt.default(1_000),
   /** Hard ceiling on steps over a whole resolve pass (many evaluations). */
   maxPassSteps: positiveInt.default(1_000_000),

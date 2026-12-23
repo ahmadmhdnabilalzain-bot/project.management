@@ -18,6 +18,7 @@
     "test:integration": "vitest run integration",
     "install:first-admin": "tsx src/modules/tenancy/cli/install-first-admin.ts",
     "audit:verify": "tsx src/platform/audit/cli/verify-chain.ts",
+    "calendar": "tsx src/platform/calendar/cli/manage-calendar.ts",
     "keys:canary": "tsx src/platform/crypto/cli/key-canary.ts",
     "keys:escrow-ceremony": "tsx src/platform/crypto/cli/escrow-ceremony.ts",
     "keys:escrow-recover": "tsx src/platform/crypto/cli/escrow-recover.ts",
