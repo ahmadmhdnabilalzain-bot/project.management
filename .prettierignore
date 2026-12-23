@@ -15,6 +15,7 @@ apps/api/drizzle
 .markdownlint-cli2.jsonc
 infra
 scripts
+.story/
 # Written by a test (`toMatchFileSnapshot`), byte for byte.
 apps/web/src/features/showcase/people/data/summary.json
 # Long rows: the seed checker reads one row per line, and Prettier would break them.

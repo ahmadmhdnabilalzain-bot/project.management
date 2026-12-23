@@ -30,7 +30,7 @@ function ActionLine({ action }: { readonly action: Action }) {
     since.push(`${t('nextCheck')}: ${when(action.nextCheckDay)}`);
   }
   return (
-    <div className="flex flex-col gap-1 rounded-control border border-card-line bg-surface-2 px-3 py-2 text-sm">
+    <div className="flex flex-col gap-1 border-t border-divider py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <RecordLink to={`communication/actions/${action.code}`}>{action.code}</RecordLink>{' '}

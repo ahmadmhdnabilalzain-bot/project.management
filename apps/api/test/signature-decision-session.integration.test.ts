@@ -6,6 +6,8 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import type {
+  MarkupLayersResponse,
+  ReviewCommentsResponse,
   SignatureChallengeResponse,
   SubmittalDetail,
   SubmittalSignatureList,
@@ -48,7 +50,8 @@ const daysOn = (days: number): string => {
   const at = new Date(Date.now() + days * 86_400_000);
   return [0, 6].includes(at.getUTCDay()) ? daysOn(days + 1) : at.toISOString().slice(0, 10);
 };
-const DUE = daysOn(9);
+// Never the date the platform would propose (seven days on, past a weekend): one the person named.
+const DUE = daysOn(12);
 const LATER = daysOn(20);
 
 let fixture: GrantsFixture;
@@ -284,6 +287,11 @@ const signatureBody = (challengeId: string) => ({
   },
 });
 
+const CLOUD = {
+  schema: 1,
+  annotations: [{ page: 1, kind: 'cloud', geometry: { rect: [1000, 2000, 5000, 4000] } }],
+};
+
 const COPY_SHA = 'cd'.repeat(32);
 
 /** What the worker leaves behind once it has made the canonical copy of each uploaded PDF. */
@@ -304,9 +312,18 @@ const count = async (sql: string, values: unknown[]): Promise<number> => {
 
 describe('a consultant signs a review through the real session', () => {
   it('asks for a fresh sign-in, then signs and decides, and the signature verifies', async () => {
-    const { id } = await waitingForConsultant();
+    const { id, revisionId } = await waitingForConsultant();
     const open = await openStep('resident', id);
     expect(open.signatureRequired).toBe(true);
+    // The step reached the consultant days ago, so that receipt and answer are two dates.
+    await run(`update grt_workflow_step set opened_at = '2026-01-05T08:00:00Z' where id = $1`, [
+      open.stepId,
+    ]);
+    const { rows: kept } = await run(
+      `select review_due_on::text as due from submittal_revisions where id = $1`,
+      [revisionId],
+    );
+    const reviewDue = (kept[0] as { due: string }).due;
     const unsigned = await call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
       body: { outcome: 'revise_and_resubmit', comment: COMMENT },
       version: open.rowVersion,
@@ -444,6 +461,14 @@ describe('a consultant signs a review through the real session', () => {
       content: { data: { signature?: { signerName: string; reference: string } } };
     }[];
     expect(snapshots.map((row) => row.template)).toContain('review-sheet');
+    // Stamp, sheet and record hold the date the person named, and the sheet the turn's own dates.
+    expect((await read('checker', id)).resubmissionDueOn).toBe(DUE);
+    const dataOf = (template: string) =>
+      snapshots.find((row) => row.template === template)?.content.data;
+    expect(dataOf('review-stamp')).toMatchObject({ resubmitBy: DUE });
+    expect(dataOf('review-sheet')).toMatchObject({
+      review: { resubmitBy: DUE, receivedOn: '2026-01-05', dueOn: reviewDue },
+    });
     for (const { content, evidence_sha256: evidence } of snapshots) {
       expect(content.data.signature).toMatchObject({
         signerName: 'resident',
@@ -471,6 +496,107 @@ describe('a consultant signs a review through the real session', () => {
         },
       ]);
     }
+  });
+
+  it('prints_the_role_that_was_sealed_for_a_seat_with_two_reviewing_roles', async () => {
+    const added = await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'project_director', '{"disciplines": "all", "locations": "all"}'
+         from project_members where user_id = $1
+       returning id`,
+      [users.get('resident')],
+    );
+    try {
+      const { id, revisionId } = await waitingForConsultant();
+      const open = await openStep('resident', id);
+      await stepUp('resident');
+      const asked = { outcome: 'approved_with_comments', comment: COMMENT };
+      const issued = await call('resident', 'POST', '/signatures/challenges', {
+        body: {
+          ...asked,
+          recordType: 'submittal',
+          recordId: id,
+          stepId: open.stepId,
+          intentCode: 'approve_record',
+        },
+        version: (await read('resident', id)).rowVersion,
+      });
+      expect(issued.statusCode, issued.body).toBe(201);
+      const challenge = issued.json<SignatureChallengeResponse>();
+      // The seal takes the first role by name; a document's own order would say resident engineer.
+      expect(challenge.signer.roleKey).toBe('project_director');
+      const decided = await call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+        body: { ...asked, signature: signatureBody(challenge.challengeId) },
+        version: open.rowVersion,
+      });
+      expect(decided.statusCode, decided.body).toBe(200);
+      const { rows } = await run(
+        `select j.template, s.content from grt_document_render_jobs j
+           join grt_document_render_snapshots s on s.job_id = j.id
+          where j.record_id = $1`,
+        [revisionId],
+      );
+      const data = Object.fromEntries(
+        (rows as { template: string; content: { data: object } }[]).map((row) => [
+          row.template,
+          row.content.data,
+        ]),
+      );
+      expect(data['review-stamp']).toMatchObject({ reviewerPosition: 'Project director' });
+      expect(data['review-sheet']).toMatchObject({
+        review: { reviewerPosition: 'Project director' },
+      });
+    } finally {
+      await run(`delete from project_member_roles where id = $1`, [
+        (added.rows[0] as { id: string }).id,
+      ]);
+    }
+  });
+
+  it('seals the marks of the company with a signed decision that names them', async () => {
+    const { id } = await waitingForConsultant();
+    const open = await openStep('resident', id);
+    const [file] = (await read('resident', id)).files;
+    const revision = `/submittals/${id}/revisions/1`;
+    const layers = `${revision}/files/${file?.attachmentId ?? ''}/layers`;
+    const saved = await call('resident', 'PUT', `${layers}/me`, { body: CLOUD });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const shown = await call('resident', 'GET', `${revision}/comments`);
+    const { stepDrafts } = shown.json<ReviewCommentsResponse>();
+    expect(stepDrafts).toMatchObject({ marks: 1, comments: 0 });
+
+    await stepUp('resident');
+    const issued = await call('resident', 'POST', '/signatures/challenges', {
+      body: {
+        recordType: 'submittal',
+        recordId: id,
+        stepId: open.stepId,
+        intentCode: 'return_record',
+        outcome: 'revise_and_resubmit',
+        comment: COMMENT,
+      },
+      version: (await read('resident', id)).rowVersion,
+    });
+    expect(issued.statusCode, issued.body).toBe(201);
+    const { challengeId } = issued.json<SignatureChallengeResponse>();
+    const signed = (reviewDrafts?: object) =>
+      call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+        body: {
+          outcome: 'revise_and_resubmit',
+          comment: COMMENT,
+          signature: signatureBody(challengeId),
+          ...(reviewDrafts ? { reviewDrafts } : {}),
+        },
+        version: open.rowVersion,
+      });
+
+    const unseen = await signed();
+    expect(unseen.statusCode, unseen.body).toBe(409);
+    expect(unseen.json()).toMatchObject({ code: 'REVIEW_DRAFTS_CHANGED' });
+    const decided = await signed(stepDrafts ?? undefined);
+    expect(decided.statusCode, decided.body).toBe(200);
+    const after = await call('resident', 'GET', layers);
+    expect(after.json<MarkupLayersResponse>().data).toMatchObject([{ state: 'sealed' }]);
   });
 
   it('does_not_call_a_signature_valid_once_the_audit_trail_no_longer_holds_it', async () => {

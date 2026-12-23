@@ -76,16 +76,22 @@ export function HeroWaits({
   readonly late: number;
   readonly to: string;
 }) {
+  // What came back has no late date of its own here: another item's lateness would be read as its.
+  const found = isReturned ? { view: 'all', state: 'returned,rejected' } : undefined;
   const { t } = useTranslation('overview');
   const title = isReturned ? 'hero.returned' : count > 0 ? 'hero.waits' : 'hero.none';
   return (
     <Waits title={t(title, { count })} isWaiting={count > 0}>
       {count > 0 && (
         <>
-          <p className="text-text-muted">
-            {late > 0 ? t('figure.lateAmong', { count: late }) : t('figure.noneLate')}
-          </p>
-          <Slab to={to}>{t('hero.see')}</Slab>
+          {!isReturned && (
+            <p className="text-text-muted">
+              {late > 0 ? t('figure.lateAmong', { count: late }) : t('figure.noneLate')}
+            </p>
+          )}
+          <Slab to={to} {...(found && { search: found })}>
+            {t('hero.see')}
+          </Slab>
         </>
       )}
     </Waits>

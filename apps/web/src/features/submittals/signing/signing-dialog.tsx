@@ -1,12 +1,14 @@
 import type { SignatureChallengeResponse } from '@pm/contracts';
 import { SUBMITTAL_FILE_ROLES, type SubmittalFileRole } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
+import { problemTextKey } from '../../../api/problem-text';
 import { Button, Dialog } from '../../../components/ui';
+import { GoingOut } from '../markup/going-out';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { MarkInput } from './mark-input';
 import type { MarkDraft } from './mark';
 import { signerRoleKey } from './signer-role';
-import { SigningError } from './signing-error';
+import { isDraftsChanged, SigningError } from './signing-error';
 
 const isFileRole = (role: string): role is SubmittalFileRole =>
   (SUBMITTAL_FILE_ROLES as readonly string[]).includes(role);
@@ -22,6 +24,7 @@ export function SigningDialog({
   markError,
   onMark,
   isSending,
+  isHeld,
   error,
   onClose,
   onSign,
@@ -33,6 +36,8 @@ export function SigningDialog({
   readonly markError: string | undefined;
   readonly onMark: (mark: MarkDraft) => void;
   readonly isSending: boolean;
+  /** Marks are still on their way, or being read again. */
+  readonly isHeld: boolean;
   readonly error: unknown;
   readonly onClose: () => void;
   /** Absent once this request to sign can no longer be used. */
@@ -60,7 +65,7 @@ export function SigningDialog({
             {t('submittals.sign.back')}
           </Button>
           {onSign ? (
-            <Button isLoading={isSending} onClick={onSign}>
+            <Button isLoading={isSending} disabled={isHeld} onClick={onSign}>
               {t('submittals.sign.confirm')}
             </Button>
           ) : (
@@ -135,8 +140,15 @@ export function SigningDialog({
             {t(signerRoleKey(shown.signer.roleKey))}
           </p>
         </section>
+        <GoingOut />
         <MarkInput mark={mark} error={markError} onChange={onMark} />
-        {error ? <SigningError error={error} /> : null}
+        {isDraftsChanged(error) ? (
+          <p role="alert" className="font-medium text-attention">
+            {t(problemTextKey(error) ?? 'network', { ns: 'errors' })}
+          </p>
+        ) : error ? (
+          <SigningError error={error} />
+        ) : null}
       </div>
     </Dialog>
   );

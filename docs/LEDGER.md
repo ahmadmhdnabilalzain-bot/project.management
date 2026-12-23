@@ -1051,3 +1051,28 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** The look of L-085 as worked out for the PC is the direction for the whole app. It is carried across every area without asking again.
 - **Enforced in:** `docs/design/daylight-gallery.md`; `claude/p4-daylight`.
 - **Status:** active
+
+### L-089 — 2026-12-23 — The trial on Render may start, once everything runs
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the answer to "May I start the trial run on Render this evening?".
+- **Verbatim:**
+
+  > dont worry about my timing of meeting.
+  > you do a trial whenever you want
+  >
+  > just make sure its ready for the trial. so make sure things are running 100% prior trial cause it will be a direct deployment
+
+- **Interpretation:**
+  - The leader may deploy the demo to Render without asking again, inside the 50 USD a month of L-081.
+  - Condition: before the deployment the joined version runs completely on our own machines: the rehearsal of the set-up, the story from sending to the stamped answer, and every area for the developer, the consultant and the contractor. The first deployment is the real one, not an experiment.
+  - The time of the meeting on 24 December is not asked again. The demo is planned to be ready before the morning.
+- **Enforced in:** the gate in `docs/HANDOVER.md`, row #454; `docs/deployment/demo-render-neon.md`.
+- **Status:** active
+
+### L-090 — 2026-12-23 — The cost forecast and the prices of variations are the developer's alone
+
+- **Source:** a worker session, `session_01MHFn2qNgUf643k1c9FGPfc`, 14:08 UTC. The owner chose one of two answers to "May the client's cost consultant see the variation prices and cost forecast?"
+- **Verbatim:** "Keep it developer only"
+- **Interpretation:** The client's own cost consultant sees neither the price of a variation nor the forecast of the final cost. L-086 stands: the client sees the price on its own contracts, consultants only that there is one.
+- **Enforced in:** #466; `docs/design/RULINGS.md` §14; the variations module M13.
+- **Status:** active

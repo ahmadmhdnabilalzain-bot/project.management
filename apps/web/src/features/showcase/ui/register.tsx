@@ -74,6 +74,7 @@ export function Register<Row>({
         <TextField
           type="search"
           label={t('search')}
+          placeholder={t('searchHint')}
           value={query.text}
           onChange={(event) => {
             change({ q: event.target.value });

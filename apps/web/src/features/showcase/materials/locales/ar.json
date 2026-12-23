@@ -47,6 +47,7 @@
     "due_on_site": "الوصول المتوقع"
   },
   "filter": {
+    "searchHint": "الرقم أو الاسم",
     "search": "بحث",
     "category": "الفئة",
     "status": "الحالة",

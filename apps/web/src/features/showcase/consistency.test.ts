@@ -284,7 +284,9 @@ function handoverAgainstAuthority(): string[] {
   return faults;
 }
 
-type Ready = { provisional_handover: { expected_meter: { readiness_bp: number } } };
+interface Ready {
+  provisional_handover: { expected_meter: { readiness_bp: number } };
+}
 
 const KNOWN: readonly string[] = [];
 
