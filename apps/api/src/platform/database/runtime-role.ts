@@ -68,6 +68,10 @@ const RUNTIME_ROLE_QUERY = `
     ) as is_tender_party,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_provisioning_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_provisioning_definer,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_app' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_app_runtime,
     exists (
@@ -96,6 +100,7 @@ interface RuntimeRoleRow {
   is_identity_role: boolean;
   is_roster_definer: boolean;
   is_tender_party: boolean;
+  is_provisioning_definer: boolean;
   is_app_runtime: boolean;
   is_attachment_sweeper: boolean;
   holds_roles_besides_sweeper: boolean;
@@ -122,6 +127,7 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_identity_role, 'is the identity lookup role or a member of it'],
   [(row) => row.is_roster_definer, 'is the roster definer role or a member of it'],
   [(row) => row.is_tender_party, 'is the tender membership role or a member of it'],
+  [(row) => row.is_provisioning_definer, 'is the provisioning definer role or a member of it'],
 ];
 
 /** Only the timer job's own connection may be `pm_timer`. */

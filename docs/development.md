@@ -111,6 +111,7 @@ Every client has its own installation (ledger L-059), so a database holds one ro
 - **Processes check it.** Outside the `local` and `demo` profiles, the API, the relay and the worker ask at startup and every 5 minutes. On a bad answer they refuse to start, or stop with exit code 1. They learn only `none`, `one` or `many`.
 - **More than one tenant, for local work or a demo only:** run `update installation set multiple_tenants_allowed = true` as `pm_migrator`. A demo deployment gets this from `migrate.mjs`, and the integration tests from `applyAllMigrations`.
 - **An existing local database** needs the new role before the migration runs: run `create role pm_installation_definer nologin; grant pm_installation_definer to pm_migrator;` as the Postgres superuser, or recreate the database volume.
+- The first-administrator function needs one more: `create role pm_provisioning_definer nologin; grant pm_provisioning_definer to pm_migrator;`. The command itself: [first administrator](runbooks/first-administrator.md).
 
 | Log code                            | Meaning                                                   | What to do                                                                                                                          |
 | ----------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
