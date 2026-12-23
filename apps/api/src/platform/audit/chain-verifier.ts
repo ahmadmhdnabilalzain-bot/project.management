@@ -1,5 +1,6 @@
 import { and, asc, eq, gt } from 'drizzle-orm';
 import { auditEvents } from '../database/schema/index.js';
+import type { Database } from '../database/database.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import {
   AUDIT_GENESIS_HASH,
@@ -144,6 +145,62 @@ export async function verifyChain(
   return outcome;
 }
 
+/** A verification that was asked to stop before the end of the chain: it proves nothing. */
+export class AuditVerificationInterruptedError extends Error {
+  readonly code = 'AUDIT_VERIFICATION_INTERRUPTED';
+
+  constructor() {
+    super('The audit chain verification was stopped before it reached the head.');
+    this.name = 'AuditVerificationInterruptedError';
+  }
+}
+
+export interface PagedVerifyOptions {
+  readonly pageSize?: number;
+  /** Stops between two pages. */
+  readonly signal?: AbortSignal | undefined;
+  /** Also report the stored hashes of these entries, to compare them with the anchors. */
+  readonly watchSeqs?: ReadonlySet<number> | undefined;
+}
+
+export type PagedVerification = ChainVerification & {
+  /** The hash of each watched entry the chain has. */
+  readonly watchedHashes: ReadonlyMap<number, string>;
+};
+
+/**
+ * Verifies a whole chain with one short tenant transaction per page, so a long chain holds no
+ * snapshot open. Rows are only ever appended, in `seq` order, so pages read at different moments
+ * still join up.
+ */
+export async function verifyChainInPages(
+  database: Pick<Database, 'withTenant'>,
+  tenantIdInput: string,
+  { pageSize = DEFAULT_PAGE_SIZE, signal, watchSeqs }: PagedVerifyOptions = {},
+): Promise<PagedVerification> {
+  const tenantId = tenantIdInput.toLowerCase();
+  const watchedHashes = new Map<number, string>();
+  const outcome = await verifyPages(
+    (afterSeq) => {
+      if (signal?.aborted === true) {
+        throw new AuditVerificationInterruptedError();
+      }
+      return database.withTenant(tenantId, (transaction) =>
+        readPage(transaction, tenantId, afterSeq, pageSize),
+      );
+    },
+    new ChainVerifier(tenantId),
+    0,
+    pageSize,
+    (row) => {
+      if (watchSeqs?.has(row.seq) === true) {
+        watchedHashes.set(row.seq, row.hash);
+      }
+    },
+  );
+  return { ...outcome, watchedHashes };
+}
+
 async function readAndVerify(
   transaction: TenantTransaction,
   tenantId: string,
@@ -164,30 +221,46 @@ async function readAndVerify(
     verifier = new ChainVerifier(tenantId, { nextSeq: fromSeq, prevHash: predecessor.hash });
   }
 
-  return verifyPages(transaction, tenantId, verifier, fromSeq - 1, pageSize);
+  return verifyPages(
+    (afterSeq) => readPage(transaction, tenantId, afterSeq, pageSize),
+    verifier,
+    fromSeq - 1,
+    pageSize,
+  );
+}
+
+async function readPage(
+  transaction: TenantTransaction,
+  tenantId: string,
+  afterSeq: number,
+  pageSize: number,
+): Promise<StoredAuditRow[]> {
+  const page = await transaction
+    .select()
+    .from(auditEvents)
+    .where(and(eq(auditEvents.tenantId, tenantId), gt(auditEvents.seq, afterSeq)))
+    .orderBy(asc(auditEvents.seq))
+    .limit(pageSize);
+  return page.map((row) => ({ ...row, actorType: row.actorType as AuditActorType }));
 }
 
 /** Reads pages after `afterSeq`, checking each row, until the chain ends or breaks. */
 async function verifyPages(
-  transaction: TenantTransaction,
-  tenantId: string,
+  nextPage: (afterSeq: number) => Promise<StoredAuditRow[]>,
   verifier: ChainVerifier,
   startAfterSeq: number,
   pageSize: number,
+  seen?: (row: StoredAuditRow) => void,
 ): Promise<ChainVerification> {
   let afterSeq = startAfterSeq;
   for (;;) {
-    const page = await transaction
-      .select()
-      .from(auditEvents)
-      .where(and(eq(auditEvents.tenantId, tenantId), gt(auditEvents.seq, afterSeq)))
-      .orderBy(asc(auditEvents.seq))
-      .limit(pageSize);
+    const page = await nextPage(afterSeq);
     for (const row of page) {
-      const failure = verifier.accept({ ...row, actorType: row.actorType as AuditActorType });
+      const failure = verifier.accept(row);
       if (failure !== undefined) {
         return { ok: false, ...failure };
       }
+      seen?.(row);
     }
     const last = page.at(-1);
     if (last === undefined || page.length < pageSize) {
