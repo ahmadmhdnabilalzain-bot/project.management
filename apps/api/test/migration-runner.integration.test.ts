@@ -82,6 +82,31 @@ describe('migration runner failure log', () => {
     }
   });
 
+  it.each([
+    [
+      'certificate checks switched off',
+      { DEPLOYMENT_PROFILE: 'production', NODE_TLS_REJECT_UNAUTHORIZED: '0' },
+      'NODE_TLS_REJECT_UNAUTHORIZED must not be 0',
+    ],
+    [
+      'a profile it does not know',
+      { DEPLOYMENT_PROFILE: 'Production' },
+      'DEPLOYMENT_PROFILE must be one of',
+    ],
+  ])('refuses %s before it connects', async (_name, env, cause) => {
+    const runner = prepareRunner(['SELECT 1;']);
+    try {
+      const result = await runner.run(
+        `${postgres.urlFor('pm_migrator')}?sslmode=verify-full`,
+        undefined,
+        env,
+      );
+      expect(failure(result)).toMatchObject({ cause: expect.stringContaining(cause) as unknown });
+    } finally {
+      runner.remove();
+    }
+  });
+
   it('names the missing role, with the SQLSTATE and the server message', async () => {
     const result = await runFailing('CREATE TABLE t (id int);\nGRANT SELECT ON t TO pm_absent;');
     expect(failure(result)).toMatchObject({

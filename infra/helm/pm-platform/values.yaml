@@ -138,7 +138,8 @@ valkey:
   # -- TCP port of Valkey in the URL below (NetworkPolicy egress only).
   port: 6379
   urlSecretRef:
-    # -- Secret holding the Valkey URL (redis:// or rediss://, with password). REQUIRED.
+    # -- Secret holding the Valkey URL (rediss://, with password; redis:// only with
+    # `allowPlaintext`). REQUIRED.
     name: ""
     key: VALKEY_URL
 
@@ -149,7 +150,7 @@ events:
     # -- Id of the active key, stamped on every envelope.
     id: k1
     secretRef:
-      # -- Secret holding the PKCS#8 private key. Goes to the relay only. REQUIRED.
+      # -- Secret holding the PKCS#8 private key. Goes to the relay and the republish Job. REQUIRED.
       name: ""
       key: EVENTS_SIGNING_PRIVATE_KEY
   # -- `keyId:base64SpkiPublicKey`, comma separated: the active key and every one not yet
@@ -165,7 +166,8 @@ session:
   # -- The same opt-out as valkey.allowPlaintext, for the session Valkey.
   valkeyAllowPlaintext: false
   valkeyUrlSecretRef:
-    # -- Secret holding the URL of the session Valkey (redis:// or rediss://). A separate instance
+    # -- Secret holding the URL of the session Valkey (rediss://; redis:// only with
+    # `valkeyAllowPlaintext`). A separate instance
     # from `valkey` (maxmemory-policy noeviction, AOF on); it listens on `valkey.port`. REQUIRED.
     name: ""
     key: SESSION_VALKEY_URL

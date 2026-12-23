@@ -25,6 +25,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 
+// The same names as DEPLOYMENT_PROFILES in apps/api/src/config/app-config.ts.
+const PROFILES = ['local', 'demo', 'production'];
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('./drizzle', import.meta.url));
 const EXPECTED_ROLE = 'pm_migrator';
 const CONNECT_TIMEOUT_MS = 15_000;
@@ -98,6 +100,9 @@ function log(level, message, fields = {}) {
 /** An unset profile is production in the image, which bakes in NODE_ENV=production. */
 function checkTransport(url) {
   const profile = process.env.DEPLOYMENT_PROFILE?.trim() || undefined;
+  if (profile !== undefined && !PROFILES.includes(profile)) {
+    throw new Error(`DEPLOYMENT_PROFILE must be one of ${PROFILES.join(', ')}.`);
+  }
   const isProduction =
     profile === 'production' || (profile === undefined && process.env.NODE_ENV === 'production');
   if (!isProduction) return;

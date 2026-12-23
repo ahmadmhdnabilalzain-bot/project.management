@@ -60,9 +60,9 @@ Create these in the release namespace before installing. The chart only referenc
 | Secret (name is yours) | Keys | Goes to |
 | --- | --- | --- |
 | `database.app.secretRef` | `DATABASE_URL` | API, worker, republish Job |
-| `database.relay.secretRef` | `EVENTS_RELAY_DATABASE_URL` | relay only |
+| `database.relay.secretRef` | `EVENTS_RELAY_DATABASE_URL` | relay, republish Job |
 | `database.timer.secretRef` | `WORKFLOW_TIMER_DATABASE_URL` (login `pm_timer`) | worker only; not needed with `worker.workflowTimers: false` |
-| `events.signingKey.secretRef` | `EVENTS_SIGNING_PRIVATE_KEY` | relay only |
+| `events.signingKey.secretRef` | `EVENTS_SIGNING_PRIVATE_KEY` | relay, republish Job |
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
 | `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper CronJob only |
 | `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
@@ -70,7 +70,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `objectStorage.sweepCredentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | worker, for the orphan sweep |
 | `objectStorage.documentCredentialsSecretRef` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | worker, for the document jobs |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
-| `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
+| `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker, republish Job |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
 | `keyStore.caSecretRef` | `ca.crt` | API and key guard, as a file |
 | `keyStore.sessionTokenSecretRef` | `token` (policy `pm-sessions`) | API, as a file |
