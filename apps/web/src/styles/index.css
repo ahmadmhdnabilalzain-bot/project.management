@@ -224,3 +224,24 @@
     transform: translateX(60%);
   }
 }
+
+/* Paper is white: a page printed from the dark theme takes dark words with it. */
+@media print {
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --color-canvas: white;
+    --color-surface: white;
+    --color-raised: white;
+    --color-on-accent: white;
+    --color-text: black;
+    --color-text-muted: black;
+    --color-text-faint: black;
+    --color-ink: black;
+    --color-accent: black;
+    --color-now-text: black;
+    --color-positive: black;
+    --color-attention: black;
+    --color-critical: black;
+    --color-info: black;
+  }
+}

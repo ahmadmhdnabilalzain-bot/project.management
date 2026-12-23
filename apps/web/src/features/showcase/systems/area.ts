@@ -31,7 +31,7 @@ export const area = defineArea({
   order: 15,
   moduleId: 'document-control',
   icon: ClipboardCheckIcon,
-  title: { en: 'Specified vs submitted', ar: 'المواصفات والمقدَّم' },
+  title: { en: 'Spec vs submitted', ar: 'المواصفات والمقدَّم' },
   pages: [
     {
       slug: 'systems',

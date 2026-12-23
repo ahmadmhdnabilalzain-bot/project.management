@@ -21,7 +21,7 @@ export interface ReviewStep {
 /** A rail above each step: filled as far as the review has come. The words say the same. */
 const TONE: Record<StepState, string> = {
   done: 'border-accent',
-  current: 'border-accent bg-accent-soft font-medium',
+  current: 'border-now bg-now-soft font-medium text-ink',
   waiting: 'border-divider-strong text-text-muted',
 };
 
