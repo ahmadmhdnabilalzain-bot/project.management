@@ -35,6 +35,7 @@ class ImagePinTest(unittest.TestCase):
         self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
         self.write(".github/workflows/ci.yml", f"env:\n  CADDY_IMAGE: {CADDY}\n")
         self.write("infra/renderer/compose.yaml", f"services:\n  renderer:\n    image: {GOTENBERG}\n")
+        self.write("render.yaml", f"services:\n  - runtime: image\n    image:\n      url: {GOTENBERG}\n")
         self.write("infra/key-store/compose.yaml", f"services:\n  key-store:\n    image: {OPENBAO}\n")
         self.write("infra/helm/pm-platform/values.yaml", f"keyStore:\n  deploy:\n    image: {OPENBAO}\nvirusScanner:\n  image: {CLAMAV}\n")
         self.write("apps/api/test/support/openbao.ts", f"const OPENBAO_IMAGE = '{OPENBAO}';\n")

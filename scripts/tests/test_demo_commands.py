@@ -1,0 +1,189 @@
+"""The demo's switch and reset commands, against a stand-in for Render and Neon."""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("demo_commands", ROOT / "scripts" / "demo" / "demo.py")
+demo = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(demo)
+
+
+class Vendor(BaseHTTPRequestHandler):
+    """Both vendors' APIs and the demo's own addresses, with just enough behaviour."""
+
+    suspended: set[str] = set()
+    calls: list[tuple[str, str, object]] = []
+    parent_of_showing = "br-main"
+    neon_name = "pm-demo"
+    computes: dict[str, str] = {}
+
+    def answer(self, body: object, status: int = 200) -> None:
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:  # noqa: N802
+        url = urlsplit(self.path)
+        name = parse_qs(url.query).get("name", [""])[0]
+        ours = [f"srv-{n}" for n in demo.SERVICES], [f"red-{n}" for n in demo.KEY_VALUE]
+        if url.path == "/render/projects":
+            self.answer([{"project": {"id": "prj-1", "name": demo.RENDER_PROJECT}}])
+        elif url.path == "/render/environments":
+            self.answer([{"environment": {"id": "evm-1", "name": "demo", "serviceIds": ours[0],
+                                          "redisIds": ours[1]}}])  # fmt: skip
+        elif url.path == "/neon/projects/p1":
+            self.answer({"project": {"name": self.neon_name}})
+        elif url.path == "/neon/projects/p1/endpoints":
+            self.answer({"endpoints": [{"id": k, "current_state": v} for k, v in self.computes.items()]})
+        elif url.path == "/render/services":
+            state = "suspended" if name in self.suspended else "not_suspended"
+            self.answer([{"service": {"id": f"srv-{name}", "name": name, "suspended": state}}])
+        elif url.path == "/render/key-value":
+            state = "suspended" if name in self.suspended else "available"
+            self.answer([{"keyValue": {"id": f"red-{name}", "name": name, "status": state}}])
+        elif url.path == "/neon/projects/p1/branches":
+            self.answer({"branches": [
+                {"id": "br-main", "name": "main"},
+                {"id": "br-show", "name": "showing", "parent_id": self.parent_of_showing},
+            ]})  # fmt: skip
+        elif url.path == "/neon/projects/p1/branches/br-show":
+            self.answer({"branch": {"current_state": "ready"}})
+        else:
+            self.answer({})
+
+    def do_POST(self) -> None:  # noqa: N802
+        length = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(length)) if length else None
+        self.calls.append(("POST", self.path, body))
+        if "/endpoints/" in self.path:
+            self.computes[self.path.split("/")[-2]] = "idle"
+        self.answer({}, 202)
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+class DemoCommandTest(unittest.TestCase):
+    def setUp(self) -> None:
+        Vendor.suspended = set()
+        Vendor.calls = []
+        Vendor.parent_of_showing = "br-main"
+        Vendor.neon_name = "pm-demo"
+        Vendor.computes = {"ep-main": "active", "ep-showing": "idle"}
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Vendor)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        environment = {
+            "RENDER_API_BASE": f"{base}/render",
+            "NEON_API_BASE": f"{base}/neon",
+            "RENDER_API_KEY": "render-test-value",
+            "NEON_API_KEY": "neon-test-value",
+            "NEON_PROJECT_ID": "p1",
+            "DEMO_WEB_URL": base,
+            "DEMO_AUTH_URL": base,
+            "DEMO_FILES_URL": base,
+            "NO_PROXY": "127.0.0.1",
+        }
+        patch = mock.patch.dict(os.environ, environment)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def run_command(self, command: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = demo.main([command])
+        return code, output.getvalue()
+
+    def posted(self) -> list[str]:
+        return [path for _, path, _ in Vendor.calls]
+
+    def test_off_suspends_every_part_then_lets_the_databases_sleep(self) -> None:
+        code, output = self.run_command("off")
+        self.assertEqual(code, 0, output)
+        parts = len(demo.SERVICES) + len(demo.KEY_VALUE)
+        self.assertEqual(len(self.posted()), parts + 1)
+        self.assertTrue(all(path.endswith("/suspend") for path in self.posted()))
+        self.assertIn("/key-value/", self.posted()[parts - 1])
+        self.assertEqual(self.posted()[-1], "/neon/projects/p1/endpoints/ep-main/suspend")
+        self.assertIn("2 computes idle", output)
+
+    def test_a_service_outside_the_demo_project_is_never_touched(self) -> None:
+        with mock.patch.object(demo, "SERVICES", (*demo.SERVICES, "another-app")):
+            with mock.patch.object(Vendor, "do_GET", self.project_without_another_app()):
+                code, output = self.run_command("off")
+        self.assertEqual(code, 1)
+        self.assertIn("Nothing is touched outside it", output)
+        self.assertEqual(Vendor.calls, [])
+
+    def project_without_another_app(self):
+        answer_as_usual = Vendor.do_GET
+
+        def do_get(handler: Vendor) -> None:
+            if urlsplit(handler.path).path == "/render/environments":
+                environment = {"id": "evm-1", "name": "demo",
+                               "serviceIds": [f"srv-{n}" for n in demo.SERVICES if n != "another-app"],
+                               "redisIds": [f"red-{n}" for n in demo.KEY_VALUE]}  # fmt: skip
+                handler.answer([{"environment": environment}])
+            else:
+                answer_as_usual(handler)
+
+        return do_get
+
+    def test_another_neon_project_is_refused(self) -> None:
+        Vendor.neon_name = "somebody-elses-app"
+        code, output = self.run_command("reset")
+        self.assertEqual(code, 1)
+        self.assertIn("not touched", output)
+        self.assertEqual(Vendor.calls, [])
+
+    def test_on_resumes_only_what_is_off_and_then_checks(self) -> None:
+        Vendor.suspended = {"pm-demo-worker", "pm-demo-valkey"}
+        code, output = self.run_command("on")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(
+            self.posted(),
+            ["/render/key-value/red-pm-demo-valkey/resume", "/render/services/srv-pm-demo-worker/resume"],
+        )
+        self.assertIn("ok   sign-in", output)
+
+    def test_reset_restores_the_showing_branch_from_the_prepared_one(self) -> None:
+        code, output = self.run_command("reset")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(
+            Vendor.calls,
+            [("POST", "/neon/projects/p1/branches/br-show/restore", {"source_branch_id": "br-main"})],
+        )
+
+    def test_reset_leaves_a_branch_of_another_origin_alone(self) -> None:
+        Vendor.parent_of_showing = "br-other"
+        code, output = self.run_command("reset")
+        self.assertEqual(code, 1)
+        self.assertEqual(Vendor.calls, [])
+        self.assertIn("not touched", output)
+
+    def test_a_missing_key_is_named_and_nothing_is_called(self) -> None:
+        del os.environ["RENDER_API_KEY"]
+        code, output = self.run_command("off")
+        self.assertEqual(code, 1)
+        self.assertIn("RENDER_API_KEY", output)
+        self.assertEqual(Vendor.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

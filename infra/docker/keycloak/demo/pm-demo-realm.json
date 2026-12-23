@@ -21,7 +21,6 @@
   "ssoSessionMaxLifespan": 28800,
   "roles": {
     "realm": [
-      { "name": "party-developer", "description": "Demo party type: developer (client or owner)" },
       {
         "name": "party-consultant",
         "description": "Demo party type: consultant (engineer or supervisor)"
@@ -54,18 +53,7 @@
   ],
   "users": [
     {
-      "username": "demo.developer@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Developer",
-      "email": "demo.developer@example.com",
-      "realmRoles": ["party-developer"],
-      "credentials": [
-        { "type": "password", "value": "${DEMO_PASSWORD_DEVELOPER}", "temporary": false }
-      ]
-    },
-    {
+      "id": "70000000-0000-4000-8000-000000000002",
       "username": "demo.consultant@example.com",
       "enabled": true,
       "emailVerified": true,
@@ -78,6 +66,7 @@
       ]
     },
     {
+      "id": "70000000-0000-4000-8000-000000000003",
       "username": "demo.contractor@example.com",
       "enabled": true,
       "emailVerified": true,
@@ -87,6 +76,19 @@
       "realmRoles": ["party-contractor"],
       "credentials": [
         { "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000004",
+      "username": "demo.manager@example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Manager",
+      "email": "demo.manager@example.com",
+      "realmRoles": ["party-contractor"],
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }
       ]
     }
   ]
