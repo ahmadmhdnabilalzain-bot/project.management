@@ -128,7 +128,7 @@ async function openFromBell(page: Page, said: string) {
     .filter({ has: page.getByText('Unread') })
     .first();
   await expect(async () => {
-    await page.goto('/');
+    await page.goto('/my-work');
     await page.getByRole('link', { name: /^Updates, .*unread/ }).click({ timeout: 3_000 });
     await expect(notice).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });

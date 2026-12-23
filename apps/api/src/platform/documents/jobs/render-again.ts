@@ -12,8 +12,16 @@ export const RENDER_AGAIN_CONSUMER = 'documents.render-again';
 
 /** A document that is still being made after this long is late, and may be asked for again. */
 export const RENDER_LATE_AFTER_MS = 5 * 60_000;
-/** The first request and five more. A document that needs more will not be made by another. */
-export const MAX_RENDER_REQUESTS = 6;
+/**
+ * How often one company may ask again after the first request. A document that needs more will not
+ * be made by another. Each company has its own count, so a company that only reads cannot use up
+ * what the company waiting for the document may ask.
+ */
+export const MAX_ASKS_PER_COMPANY = 5;
+
+export function mayStillAsk(asksByOrg: Record<string, number>, orgId: string): boolean {
+  return (asksByOrg[orgId] ?? 0) < MAX_ASKS_PER_COMPANY;
+}
 
 /** A failed job, or one that nobody has finished in time. */
 export function mayBeAskedAgain(
@@ -51,8 +59,14 @@ export async function askForRenderAgain(
 }
 
 /** Puts a job back in the queue and asks for it again; a job that needs neither is left alone. */
-async function restart(tx: TenantTransaction, outbox: Outbox, jobId: string): Promise<void> {
-  const { id, status, leaseUntil, requests, requestedAt } = grtDocumentRenderJobs;
+async function restart(
+  tx: TenantTransaction,
+  outbox: Outbox,
+  jobId: string,
+  askingOrgId: string,
+): Promise<void> {
+  const { id, status, leaseUntil, requests, requestedAt, asksByOrg } = grtDocumentRenderJobs;
+  const asked = sql`coalesce((${asksByOrg} ->> ${askingOrgId}::text)::int, 0)`;
   const late = sql`now() - ${sql.raw(`interval '${String(RENDER_LATE_AFTER_MS)} milliseconds'`)}`;
   const [job] = await tx
     .update(grtDocumentRenderJobs)
@@ -64,12 +78,13 @@ async function restart(tx: TenantTransaction, outbox: Outbox, jobId: string): Pr
       leaseUntil: null,
       expiredLeases: 0,
       requests: sql`${requests} + 1`,
+      asksByOrg: sql`${asksByOrg} || jsonb_build_object(${askingOrgId}::text, ${asked} + 1)`,
       requestedAt: sql`now()`,
     })
     .where(
       and(
         eq(id, jobId),
-        lt(requests, MAX_RENDER_REQUESTS),
+        lt(asked, MAX_ASKS_PER_COMPANY),
         or(
           eq(status, 'failed'),
           and(eq(status, 'queued'), lte(requestedAt, late)),
@@ -110,7 +125,11 @@ export function renderAgainConsumer(outbox: Outbox): ConsumerDefinition {
     prepare: ({ event }) => Promise.resolve({ jobId: payloadOf(event.payload).job_id }),
     effect: () => Promise.resolve(undefined),
     record: async ({ tx, event }) => {
-      await restart(tx, outbox, payloadOf(event.payload).job_id);
+      const { actor } = event.envelope;
+      if (actor.type !== 'organisation' || actor.id === null) {
+        throw new Error('A request to render again names the company that asks.');
+      }
+      await restart(tx, outbox, payloadOf(event.payload).job_id, actor.id);
       await markHandled(tx, RENDER_AGAIN_CONSUMER, event.envelope);
     },
   });
