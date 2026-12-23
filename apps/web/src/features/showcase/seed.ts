@@ -23,20 +23,46 @@ export const asDate = (day: string): Date => new Date(`${day}T12:00:00+04:00`);
 
 const TUESDAY = 2;
 
+const isWeekend = (date: string): boolean => [0, 6].includes(asDate(date).getUTCDay());
+
+/** What has happened moves back to a working day, what is due moves on to one. */
+function rfiDays(record: Readonly<Record<string, unknown>>, today: string): object {
+  const moved = { ...record };
+  for (const [key, step] of [
+    ['raised_day', -1],
+    ['response_due_day', 1],
+    ['answered_day', -1],
+  ] as const) {
+    let day = moved[key];
+    if (typeof day !== 'number') continue;
+    while (isWeekend(dayFrom(today, day))) day += step;
+    moved[key] = day;
+  }
+  return moved;
+}
+
 /**
- * Meetings are numbered by their kind. The weekly one is held on a Tuesday: the last one on or
- * before the day of the data, the next one on or after it. Any other meeting avoids the weekend.
+ * Meetings are numbered by their kind. The weekly one is held every Tuesday: the data's last one
+ * (within the past week) is the last Tuesday before today and its next one the first from today,
+ * with the others whole weeks from them. Any other meeting avoids the weekend. A request for
+ * information is raised, due and answered on a working day.
  */
-function meetingDays(value: object, today: string): object {
-  const { number, held_day: held, scheduled_day: scheduled } = value as Record<string, unknown>;
-  if (typeof number !== 'string' || !number.startsWith('MOM-')) return value;
+function workingDates(value: object, today: string): object {
+  const record = value as Record<string, unknown>;
+  const { number, held_day: held, scheduled_day: scheduled } = record;
+  if (typeof number !== 'string') return value;
+  if (number.startsWith('RFI-')) return rfiDays(record, today);
+  if (!number.startsWith('MOM-')) return value;
   const day = typeof held === 'number' ? held : scheduled;
   if (typeof day !== 'number') return value;
   const weekday = asDate(dayFrom(today, day)).getUTCDay();
   let moved = day;
   if (number.startsWith('MOM-LH-WPM-')) {
-    moved +=
-      typeof held === 'number' ? -((weekday - TUESDAY + 7) % 7) : (TUESDAY - weekday + 7) % 7;
+    const now = asDate(today).getUTCDay();
+    moved =
+      typeof held === 'number'
+        ? -(((now - TUESDAY + 6) % 7) + 1) - 7 * Math.floor((-day - 1) / 7)
+        : ((TUESDAY - now + 7) % 7) + 7 * Math.floor(Math.max(day - 1, 0) / 7);
   } else if (weekday === 0 || weekday === 6) {
     moved += weekday === 0 ? 1 : 2;
   }
@@ -60,7 +86,7 @@ export function resolveSeed(
   if (Array.isArray(value)) return value.map((item) => resolveSeed(item, today, write));
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
-    Object.entries(meetingDays(value, today)).flatMap(([key, item]) => {
+    Object.entries(workingDates(value, today)).flatMap(([key, item]) => {
       const entry = [key, resolveSeed(item, today, write)] as const;
       const name = /^(.*_)?day$/.exec(key);
       if (!name || !Number.isInteger(item)) return [entry];

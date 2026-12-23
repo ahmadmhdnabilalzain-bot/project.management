@@ -4224,7 +4224,7 @@
                       "minItems": 1
                     },
                     "task": {
-                      "$ref": "#/$defs/id"
+                      "$ref": "#/$defs/text"
                     }
                   },
                   "required": ["id", "author", "sent_day", "at", "body"],
@@ -4316,7 +4316,7 @@
                       "minItems": 1
                     },
                     "task": {
-                      "$ref": "#/$defs/id"
+                      "$ref": "#/$defs/text"
                     }
                   },
                   "required": ["id", "author", "sent_day", "at", "body"],

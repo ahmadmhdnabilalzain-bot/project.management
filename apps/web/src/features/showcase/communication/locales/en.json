@@ -27,16 +27,20 @@
     "flagged": "Flagged by {{who}}",
     "new_date": "New date set by {{who}}",
     "done": "Marked done by {{who}}",
-    "accepted": "Accepted by {{who}}"
+    "accepted": "Accepted by {{who}}",
+    "said_female": "Said in the meeting by {{who}}",
+    "not_done_female": "Checked by {{who}}: not done",
+    "flagged_female": "Flagged by {{who}}",
+    "new_date_female": "New date set by {{who}}",
+    "done_female": "Marked done by {{who}}",
+    "accepted_female": "Accepted by {{who}}"
   },
   "saidIn": "Said in",
   "owner": "Responsible",
   "checker": "Checks it",
   "due": "Due",
-  "checkedOn": "Checked on",
-  "checkOn": "To be checked on",
-  "checkedBy": "Checked on {{day}} by {{who}}",
-  "toCheck": "To be checked on {{day}}",
+  "checkedOn": "Last checked",
+  "checkOn": "Check on",
   "number": "Number",
   "action": "Action",
   "status": "Status",
@@ -254,5 +258,26 @@
     "lead_consultant_design_manager": "Design manager of the lead consultant",
     "resident_engineer": "Resident engineer",
     "design_engineer": "Design engineer"
-  }
+  },
+  "byWhen": "By when",
+  "was": "was {{date}}",
+  "checkBy": "{{day}} by {{who}}",
+  "newDate": "New date",
+  "newDateWas": "{{date}}, was {{was}}",
+  "nextCheck": "Next check",
+  "sinceThen": "Since then",
+  "wasFlagged": "Was flagged",
+  "since": {
+    "not_done": "Not done",
+    "flagged": "Flagged",
+    "new_date": "New date",
+    "done": "Done",
+    "accepted": "Accepted",
+    "not_done_female": "Not done",
+    "flagged_female": "Flagged",
+    "new_date_female": "New date",
+    "done_female": "Done",
+    "accepted_female": "Accepted"
+  },
+  "sheetSketch": "A sketch of the sheet"
 }
