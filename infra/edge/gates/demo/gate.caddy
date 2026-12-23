@@ -30,3 +30,10 @@ handle /signed-out* {
 	header Cache-Control "no-store"
 	redir * /api/auth/login?return_to=%2F&fresh=1 303
 }
+
+# Whoever has just chosen a person arrives at `/`, which belongs to no project and so has little
+# to show. The demo has one project (infra/render/demo/seed.sql): its start page is the start.
+handle / {
+	header Cache-Control "no-store"
+	redir * /projects/20000000-0000-4000-8000-000000000001 302
+}

@@ -88,8 +88,14 @@ def check_web() -> None:
     for part in (cookie, "HttpOnly", "Secure", "SameSite=Lax", "Path=/"):
         expect(f"web cookie has {part}", part in set_cookie, True)
 
-    status, _, body = ask(WEB, "/", cookie=cookie)
-    expect("web / with the cookie", (status, body), (200, "the app"))
+    status, headers, _ = ask(WEB, "/", cookie=cookie)
+    expect(
+        "web / leads to the start page of the demo's project",
+        (status, headers.get("location")),
+        (302, "/projects/20000000-0000-4000-8000-000000000001"),
+    )
+    status, _, body = ask(WEB, "/projects/x", cookie=cookie)
+    expect("web page with the cookie", (status, body), (200, "the app"))
     status, _, body = ask(WEB, "/api/ready", cookie=cookie)
     expect("web api with the cookie", (status, body), (200, "behind the gate"))
     expect(

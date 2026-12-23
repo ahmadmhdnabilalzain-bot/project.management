@@ -118,7 +118,7 @@ test('the link, a person, the other side, and a signature, with nothing typed to
   await test.step('the developer enters, on the start page of their own', async () => {
     // The developer is given no submittal of a contractor, so none is looked for here.
     await choose(page, 'client');
-    expect(new URL(page.url()).pathname).toBe('/');
+    expect(new URL(page.url()).pathname).toBe('/projects/20000000-0000-4000-8000-000000000001');
     await expect(page.getByRole('button', { name: 'Switch project' })).toContainText(
       'Larkspur Heights Tower',
     );
