@@ -110,7 +110,7 @@ export function CubesScreen({ recordId }: PageProps) {
         />
         <Facts
           facts={[
-            { label: word('field.floor'), value: record.floor },
+            { label: word('field.floor'), value: words.floor(record.floor) },
             { label: word('field.grade'), value: record.grade },
             {
               label: word('field.required'),

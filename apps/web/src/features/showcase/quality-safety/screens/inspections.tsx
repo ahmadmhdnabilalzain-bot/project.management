@@ -51,7 +51,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
             { label: word('field.company'), value: names.company(record.company) },
             {
               label: word('field.location'),
-              value: `${record.floor}, ${text(record, 'zone')}`,
+              value: words.place(record.floor, text(record, 'zone')),
             },
             { label: word('field.requestedBy'), value: names.person(record.requested_by) },
             { label: word('field.inspector'), value: names.person(record.inspector) },
@@ -218,7 +218,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
             header: word('field.trade'),
             cell: (each) => word(`trade.${each.trade}`),
           },
-          { key: 'floor', header: word('field.floor'), cell: (each) => each.floor },
+          { key: 'floor', header: word('field.floor'), cell: (each) => words.floor(each.floor) },
           {
             key: 'company',
             header: word('field.company'),

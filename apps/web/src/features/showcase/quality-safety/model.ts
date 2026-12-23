@@ -37,8 +37,9 @@ export function contactNameFor(entry: EmergencyContact, viewerId: string): strin
 export const isNcrOpen = (ncr: Pick<Ncr, 'status'>): boolean =>
   ncr.status !== 'closed' && ncr.status !== 'void';
 
+/** Late: its date has passed and the correction is not yet reported done. */
 export const isNcrOverdue = (ncr: Pick<Ncr, 'status' | 'due_day'>): boolean =>
-  isNcrOpen(ncr) && ncr.due_day < 0;
+  ['issued', 'acknowledged', 'responded'].includes(ncr.status) && ncr.due_day < 0;
 
 const MINUTES_A_DAY = 24 * 60;
 

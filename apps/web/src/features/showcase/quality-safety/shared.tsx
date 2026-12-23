@@ -29,6 +29,14 @@ export function useWords() {
     /** A day counted from today, as a date. */
     date: (day: number) => format.date(asDate(dayFrom(uaeToday(), day))),
     number: (value: number) => format.number(value),
+    /** A floor's code; the two that are words are translated. */
+    floor: (value: string) =>
+      value === 'Roof' || value === 'Ground' ? word(`floor.${value}`) : value,
+    /** Floor and place on it, with the comma of the language. */
+    place: (floor: string, zone: string) =>
+      `${floor === 'Roof' || floor === 'Ground' ? word(`floor.${floor}`) : floor}${
+        language.startsWith('ar') ? '، ' : ', '
+      }${zone}`,
   };
 }
 

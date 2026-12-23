@@ -6,6 +6,7 @@ import {
   permitsToday,
   pourState,
   tallySnags,
+  isNcrOverdue,
 } from './model.js';
 import type { ContractParties, NcrCost, Permit, Pour, Snag } from './types.js';
 
@@ -126,5 +127,14 @@ describe('cube results and snags', () => {
       accepted: 0,
     });
     expect(tallySnags(snags, 'trade')).toHaveLength(1);
+  });
+});
+
+describe('a late non-conformity', () => {
+  it('is_one_past_its_date_whose_correction_is_not_reported_done', () => {
+    expect(isNcrOverdue({ status: 'issued', due_day: -1 })).toBe(true);
+    expect(isNcrOverdue({ status: 'issued', due_day: 0 })).toBe(false);
+    expect(isNcrOverdue({ status: 'rectified', due_day: -9 })).toBe(false);
+    expect(isNcrOverdue({ status: 'closed', due_day: -9 })).toBe(false);
   });
 });

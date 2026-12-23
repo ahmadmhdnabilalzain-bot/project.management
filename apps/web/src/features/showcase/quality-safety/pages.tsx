@@ -10,7 +10,8 @@ import { NcrsScreen } from './screens/ncrs';
 import { PermitsScreen } from './screens/permits';
 import { QualityOverviewScreen } from './screens/quality-overview';
 import { SafetyOverviewScreen } from './screens/safety-overview';
-import { IncidentsScreen, ObservationsScreen, TalksScreen } from './screens/safety-registers';
+import { IncidentsScreen } from './screens/incidents';
+import { ObservationsScreen, TalksScreen } from './screens/safety-registers';
 import { SnagsScreen } from './screens/snags';
 
 const worded = (screen: ComponentType<PageProps>) =>

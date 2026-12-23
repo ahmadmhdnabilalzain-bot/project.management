@@ -7,11 +7,11 @@ import { localised } from './text.js';
 import type { Room, Snag } from './types.js';
 
 /** The pin's shape says the state as well as its colour does. */
-function Pin({ snag }: { readonly snag: Snag }) {
-  if (isSnagUnfixed(snag.status)) {
+export function PinMark({ status }: { readonly status: Snag['status'] }) {
+  if (isSnagUnfixed(status)) {
     return <circle r="9" className="fill-critical stroke-surface" strokeWidth="2" />;
   }
-  if (snag.status === 'accepted') {
+  if (status === 'accepted') {
     return <circle r="7" className="fill-surface stroke-positive" strokeWidth="3" />;
   }
   return <path d="M0-11 10 8h-20z" className="fill-attention stroke-surface" strokeWidth="2" />;
@@ -92,7 +92,7 @@ export function FloorPlan({
             )}
             {/* A wider target than the mark, for a finger on a tablet. */}
             <circle r="14" className="fill-transparent" />
-            <Pin snag={snag} />
+            <PinMark status={snag.status} />
           </g>
         ))}
       </svg>

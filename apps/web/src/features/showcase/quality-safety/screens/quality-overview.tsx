@@ -183,7 +183,7 @@ export function QualityOverviewScreen() {
           )}
         </Section>
         <Section title={word('quality.snagsByFloor')}>
-          {tally(word('quality.snagsByFloor'), word('field.floor'), byFloor, (key) => key)}
+          {tally(word('quality.snagsByFloor'), word('field.floor'), byFloor, words.floor)}
         </Section>
       </div>
     </div>
