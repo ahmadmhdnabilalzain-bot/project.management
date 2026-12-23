@@ -73,7 +73,11 @@ export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter)
   const wanted: (SQL | undefined)[] = [
     filter.disciplineCodes === undefined
       ? undefined
-      : inArray(drawings.disciplineCode, [...filter.disciplineCodes]),
+      : // A project writes its codes in any case; `ARC` and `arc` are one discipline.
+        inArray(
+          sql`lower(${drawings.disciplineCode})`,
+          filter.disciplineCodes.map((code) => code.toLowerCase()),
+        ),
     filter.drawingTypes === undefined
       ? undefined
       : inArray(drawings.drawingType, [...filter.drawingTypes]),

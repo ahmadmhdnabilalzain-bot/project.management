@@ -52,7 +52,11 @@ import { RateLimitedError, RateLimiter } from './services/rate-limiter.js';
 import { SessionAccessService } from './services/session-access.service.js';
 import { SessionService } from './services/session.service.js';
 
-const loginQuery = z.object({ return_to: z.string().max(4096).optional() });
+const loginQuery = z.object({
+  return_to: z.string().max(4096).optional(),
+  /** `1`: the provider asks for the password even if it still remembers somebody. */
+  fresh: z.string().max(1).optional(),
+});
 const stepUpQuery = z.object({
   acr: z.enum(ACR_LEVELS),
   return_to: z.string().max(4096).optional(),
@@ -104,6 +108,7 @@ export class AuthController {
           this.flow.start(
             {
               returnTo: query.success ? query.data.return_to : undefined,
+              forceLogin: query.success && query.data.fresh === '1',
               transactionCookieCount: countTransactionCookies(cookies),
               currentSessionId: cookies.get(SESSION_COOKIE),
             },

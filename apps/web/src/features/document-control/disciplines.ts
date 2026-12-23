@@ -1,6 +1,6 @@
 /**
  * The usual discipline codes. A project's codes are free text on the server, so this map only
- * names the ones it knows; the first code of each is what the filter sends.
+ * names the ones it knows; the filter sends every code of the one chosen.
  */
 export const DISCIPLINE_CODES = {
   architecture: ['architecture', 'ar', 'arc', 'arch'],

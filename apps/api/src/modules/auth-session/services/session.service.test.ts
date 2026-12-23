@@ -160,6 +160,25 @@ describe('SessionService', () => {
     nowMs -= 61_000;
   });
 
+  it('leaves the idle timer alone for a request the person did not make', async () => {
+    const { store, service } = build(storeThatNeverExpires);
+    const { id, hash, rec } = await signIn(service);
+    const signedInAt = nowMs;
+
+    nowMs += 1799_000;
+    expect(await service.resolve(id, { isBackground: true })).toMatchObject({
+      kind: 'active',
+      record: { lastSeenAt: rec.lastSeenAt },
+    });
+    nowMs += 1000;
+    expect(await service.resolve(id, { isBackground: true })).toMatchObject({
+      kind: 'expired',
+      limit: 'idle',
+    });
+    expect(await store.get(storeKeys.session(hash))).toBeNull();
+    nowMs = signedInAt;
+  });
+
   it('does not resurrect a session destroyed before a late touch lands', async () => {
     const { store, service } = build();
     const { id, hash, rec } = await signIn(service);
