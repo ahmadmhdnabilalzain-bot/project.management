@@ -24,6 +24,7 @@ export * from './modules/index.js';
 export * from './money-guard/index.js';
 export * from './notifications/index.js';
 export * from './progress/index.js';
+export * from './project-stage/index.js';
 export * from './project-structure/index.js';
 export * from './quality/index.js';
 export * from './signatures/index.js';

@@ -333,6 +333,8 @@
     "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
     "unconfirmed": "We could not confirm it",
     "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
+    "onlyState": "Showing only: {{states}}",
+    "everyState": "Show every state",
     "submitWaits": {
       "pending": "A file is still being prepared for review. Submit works once it is ready.",
       "refused": "A file cannot be prepared for review. Replace it before you submit."
