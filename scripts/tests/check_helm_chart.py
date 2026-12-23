@@ -750,6 +750,11 @@ class DeadLettersJob(unittest.TestCase):
         self.assertIn("EVENTS_RELAY_DATABASE_URL", env)
         self.assertFalse({n for n in env if "SIGNING" in n or n == "DATABASE_MIGRATION_URL"})
 
+    def test_is_told_the_same_opt_outs_from_verified_tls(self) -> None:
+        outs = ("--set", "database.allowPlaintext=true", "--set", "valkey.allowPlaintext=true")
+        env = {e["name"] for e in self.job(*outs)["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertLessEqual({"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"}, env)
+
     def test_may_reach_the_database_and_valkey_only(self) -> None:
         policy = next(
             d
