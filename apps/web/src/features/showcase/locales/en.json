@@ -1,0 +1,20 @@
+{
+  "preview": "Preview",
+  "previewHint": "Example data. Nothing here can be changed yet.",
+  "menu": "Preview areas",
+  "search": "Search",
+  "all": "All",
+  "optionCount": "{{label}} ({{number}})",
+  "shown": "{{shown}} of {{total}}",
+  "noMatch": "Nothing matches these filters",
+  "clear": "Clear filters",
+  "facts": "Details",
+  "timeline": "History",
+  "linked": "Linked records",
+  "pictures": "Pictures",
+  "openPicture": "Open picture: {{caption}}",
+  "previous": "Previous",
+  "next": "Next",
+  "position": "{{position}} of {{total}}",
+  "source": "Source: {{source}}"
+}
