@@ -72,13 +72,13 @@ function ContractRecord({
     <Link
       to={CONTRACT_PATH}
       params={{ projectId, contractId: other.id }}
-      className="inline-flex min-h-6 items-center text-accent-text underline max-md:min-h-11"
+      className="inline-flex min-h-6 items-center text-accent-text max-md:min-h-11"
     >
-      <bdi>{other.reference}</bdi>
+      <bdi className="underline">{other.reference}</bdi>
       <span className="mx-1.5" aria-hidden="true">
         ·
       </span>
-      <bdi>{contractName(other)}</bdi>
+      <bdi className="underline">{contractName(other)}</bdi>
     </Link>
   );
   const details = [

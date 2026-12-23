@@ -2,7 +2,7 @@ import type { ContractValueView } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
-import { Button, Card, ErrorState, Skeleton } from '../../components/ui';
+import { Button, Card, ErrorState } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { useContractValue, useSetValue } from './contract-queries';
@@ -46,7 +46,6 @@ export function ValueCard({ projectId, contractId, canWrite }: ValueCardProps) {
           headingLevel={3}
         />
       ) : null}
-      {!data && !error && <Skeleton />}
       {isNotEntered && <p className="text-text-muted">{t('value.none')}</p>}
       {rows && (
         <dl className="flex flex-col gap-2">
