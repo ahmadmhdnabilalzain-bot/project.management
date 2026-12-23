@@ -53,10 +53,11 @@ A step needs the permission **and** the company's place on the contract.
 - A date on a day off moves to the next working day of the project's calendar.
 - `daysLate` = calendar days from the due date to today in the UAE, while not `paid`. Never stored.
 - A job asks each hour for claims that are due within 7 days, or a day past due, and have no
-  notice for that date. It reads only id, tenant, project, claimant, due date and stage, as
-  `pm_timer`, then acts inside the claimant's own scope. A moved date gives new notices.
-- Notices go to the people with `ipc:view` of every granted company, and name the claim number,
-  the step and the holder.
+  notice for that date. As `pm_timer` it reads only id, tenant, project, claimant, due date and
+  stage, and which notices were sent; then it acts inside the claimant's own scope, or the
+  employer's while the claimant is suspended and may write nothing. A moved date gives new notices.
+- Notices go to the people with `ipc:view`: a step to the company that must act next, the two due
+  notices to every granted company. The title names no record; opening it shows the claim.
 
 ## 4. No amount for anybody else
 
@@ -66,7 +67,7 @@ by construction.
 | Way out | Rule |
 | --- | --- |
 | The shared claim | Setting the amount never writes `payment_claim`: no version, time or flag moves |
-| Audit | The amount's entry has no before and after: the log keeps their hashes, and an amount can be guessed from a hash |
+| Audit | The entry of an amount holds the project and the seat only: the log keeps hashes of values, and an amount can be guessed from a hash. That an amount was entered does show in the log |
 | Idempotency store | The amount is set with `PUT` and a row version, answered `204`: nothing is stored |
 | Events and notices | Ids only. No event is sent for an amount |
 | Errors and logs | A refusal names the field, never the value. The body is not logged |

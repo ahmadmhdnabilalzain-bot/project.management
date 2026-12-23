@@ -506,6 +506,33 @@ describe('two people at one step', () => {
   });
 });
 
+describe('the notices of a step', () => {
+  it('tell the company that must act, and everybody once it is paid', async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(30) });
+    await deliverNotices();
+    expect(await titlesFor(who.certifier, id)).toEqual(['commercial.claim_moved']);
+    expect(await titlesFor(who.representative, id)).toEqual([]);
+
+    // A new date leaves nobody new to act.
+    const { rowVersion } = await read(who.surveyor, id);
+    await call(who.surveyor, 'PUT', `${CLAIMS}/${id}/due-date`, {
+      body: { dueOn: daysOn(40), note: 'Agreed.' },
+      version: rowVersion,
+    });
+    await step(who.certifier, id, { action: 'accept' });
+    await step(who.certifier, id, { action: 'certify' });
+    await step(who.surveyor, id, { action: 'record_payment', paidOn: daysOn(0) });
+    await deliverNotices();
+    expect(await titlesFor(who.representative, id)).toEqual(['commercial.claim_paid']);
+    expect(await titlesFor(who.certifier, id)).toEqual([
+      'commercial.claim_moved',
+      'commercial.claim_paid',
+    ]);
+    expect(await titlesFor(who.rival, id)).toEqual([]);
+  });
+});
+
 describe('a due date', () => {
   it('moves off a day off, and its notices go out once before and once after', async () => {
     // The first Saturday at least three weeks on: the Monday after it is the next working day.

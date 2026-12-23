@@ -38,8 +38,11 @@ function peopleOf(
       const onContract = (await repository.contractsOf(scoped, [claim.contractId])).get(
         claim.contractId,
       );
-      const place = HOLDER_OF[claim.stage as keyof typeof HOLDER_OF];
-      if (audience === 'holder' && place !== null) {
+      if (audience === 'holder') {
+        // A step that the claim has moved past since leaves nobody waiting.
+        const { stage } = event.payload as { readonly stage: keyof typeof HOLDER_OF };
+        const place = claim.stage === stage ? HOLDER_OF[stage] : null;
+        if (place === null) return [];
         if (place === 'contractor') return [claim.ownerOrgId];
         if (place === 'employer') {
           return onContract?.employer ? [onContract.employer.organisationId] : [];
@@ -72,6 +75,33 @@ export function paymentClaimNotifications(
   database: ScopedDatabase,
   logger: Pick<EventLogger, 'warn'>,
 ) {
+  /** A move that leaves somebody to act: not a new due date, and not the payment. */
+  const holders = peopleOf(database, logger, 'holder');
+  const waiting: RecipientResolver = (input) => {
+    const { kind, stage } = paymentClaimSteppedV1.payload.parse(input.event.payload);
+    return kind === 'change_due' || stage === 'paid' ? Promise.resolve([]) : holders(input);
+  };
+  const everybody = peopleOf(database, logger, 'everybody');
+
+  const paid = defineNotificationType({
+    typeKey: 'commercial.claim_paid',
+    class: 'outcome',
+    urgency: 'normal',
+    eventName: paymentClaimSteppedV1.type,
+    params: {},
+    messages: {
+      en: { title: 'A payment claim was recorded as paid' },
+      ar: { title: 'سُجّل سداد مطالبة دفع' },
+    },
+    reason: 'claim_party',
+    recipients: (input) => {
+      const { kind } = paymentClaimSteppedV1.payload.parse(input.event.payload);
+      return kind === 'record_payment' ? everybody(input) : Promise.resolve([]);
+    },
+    content: (event: ConsumedEvent) =>
+      record(paymentClaimSteppedV1.payload.parse(event.payload).claim_id),
+  });
+
   const stepped = defineNotificationType({
     typeKey: 'commercial.claim_moved',
     class: 'assignment',
@@ -83,7 +113,7 @@ export function paymentClaimNotifications(
       ar: { title: 'مطالبة دفع بانتظار شركتكم' },
     },
     reason: 'assignee',
-    recipients: peopleOf(database, logger, 'holder'),
+    recipients: waiting,
     content: (event: ConsumedEvent) =>
       record(paymentClaimSteppedV1.payload.parse(event.payload).claim_id),
   });
@@ -114,6 +144,7 @@ export function paymentClaimNotifications(
 
   return [
     stepped,
+    paid,
     reminder('due_soon', 'commercial.claim_due_soon', {
       en: 'A payment claim falls due soon',
       ar: 'مطالبة دفع يقترب موعد استحقاقها',
