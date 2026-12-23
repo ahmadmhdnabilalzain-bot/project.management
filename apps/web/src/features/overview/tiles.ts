@@ -28,6 +28,7 @@ const TILES: Readonly<Record<Side, readonly string[]>> = {
   ],
   consultant: [
     'waiting',
+    'handover',
     'systems.systems',
     'quality-safety.inspections',
     'communication.checks',
@@ -42,7 +43,7 @@ const TILES: Readonly<Record<Side, readonly string[]>> = {
   contractor: [
     'returned',
     'due',
-    'site.progress',
+    'handover',
     'money.claims',
     'communication.rfis',
     'site.blocked',
@@ -55,6 +56,10 @@ const TILES: Readonly<Record<Side, readonly string[]>> = {
     'drawings',
   ],
 };
+const STANDS_FOR: Readonly<Record<string, string>> = {
+  'site.progress': 'progress',
+  'site.completion': 'handover',
+};
 /** More than this is a wall of numbers, not a front page. */
 const MOST_TILES = 8;
 /** The figures that matter most to each side: they stand large, where they are known. */
@@ -64,12 +69,19 @@ export const EXHIBITS: Readonly<Record<Side, readonly string[]>> = {
   contractor: ['returned', 'due', 'progress'],
 };
 export const chosenTiles = (side: Side, figures: readonly Figure[]): readonly Figure[] => {
-  const large = EXHIBITS[side].flatMap((id) => figures.filter((figure) => figure.id === id));
-  // The product's own progress figure stands for the showcase's where there is one.
-  const hasProgress = figures.some((figure) => figure.id === 'progress');
+  // In the demo, the figures of the site area stand for the product's own, so that the home page
+  // and the programme never give two numbers for one fact.
+  const stand = figures.flatMap((figure) => {
+    const own = STANDS_FOR[figure.id];
+    return own ? [own] : [];
+  });
+  const shown = figures
+    .filter((figure) => !stand.includes(figure.id))
+    .map((figure) => ({ ...figure, id: STANDS_FOR[figure.id] ?? figure.id }));
+  const large = EXHIBITS[side].flatMap((id) => shown.filter((figure) => figure.id === id));
   const rows = TILES[side]
-    .filter((id) => !EXHIBITS[side].includes(id) && !(hasProgress && id === 'site.progress'))
-    .flatMap((id) => figures.filter((figure) => figure.id === id));
+    .filter((id) => !EXHIBITS[side].includes(id))
+    .flatMap((id) => shown.filter((figure) => figure.id === id));
   return [...large, ...rows.slice(0, MOST_TILES)];
 };
 

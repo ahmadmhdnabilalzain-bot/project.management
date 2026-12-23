@@ -1,4 +1,5 @@
 import { seed, type TileDef } from '../define-tile';
+import { dayFrom, uaeToday } from '../seed';
 
 interface Daily {
   readonly provisional_daily_reports: {
@@ -18,6 +19,13 @@ interface Operations {
     readonly needed_by_day: number;
     readonly blocking_company: string;
   }[];
+}
+interface Project {
+  readonly project: {
+    readonly progress_pct: number;
+    readonly planned_pct: number;
+    readonly handover_day: number;
+  };
 }
 interface Parties {
   readonly companies: readonly { readonly id: string; readonly name: string }[];
@@ -48,21 +56,16 @@ export const tiles: readonly TileDef[] = [
       const state = isApproved
         ? { en: 'Approved', ar: 'معتمد' }
         : { en: 'For your approval', ar: 'بانتظار اعتمادكم' };
+      const reported = last.manpower.reduce((total, line) => total + line.count, 0);
       const companies = new Set(last.manpower.map((line) => line.company)).size;
       return {
-        title: { en: 'Workers in the last daily report', ar: 'العمال في آخر تقرير يومي' },
-        value: last.manpower.reduce((total, line) => total + line.count, 0),
-        second: {
-          value: companies,
-          label: { en: 'companies listed', ar: 'شركات مدرجة' },
+        title: { en: 'Workers on site today', ar: 'العمال في الموقع اليوم' },
+        value: gate ?? reported,
+        second: { value: reported, label: { en: 'in the daily report', ar: 'في التقرير اليومي' } },
+        line: {
+          en: `${state.en} · companies listed: ${String(companies)}`,
+          ar: `${state.ar} · الشركات المدرجة: ${String(companies)}`,
         },
-        line:
-          gate === undefined
-            ? state
-            : {
-                en: `${state.en} · gate today: ${String(gate)}`,
-                ar: `${state.ar} · البوابة اليوم: ${String(gate)}`,
-              },
         tone: 'neutral',
       };
     },
@@ -70,31 +73,45 @@ export const tiles: readonly TileDef[] = [
   {
     id: 'progress',
     page: 'programme',
-    sides: ['contractor'],
+    sides: ['client', 'consultant', 'contractor'],
     load: async () => {
-      const data = await seed<{
-        readonly work_packages: readonly {
-          readonly weight: number;
-          readonly planned_pct: number;
-          readonly actual_pct: number;
-        }[];
-      }>(PROJECT);
+      const data = await seed<Project>(PROJECT);
       if (!data) return undefined;
-      const packages = data.work_packages;
-      const weighted = (of: (p: (typeof packages)[number]) => number) =>
-        packages.reduce((total, p) => total + p.weight * of(p), 0) /
-        packages.reduce((total, p) => total + p.weight, 0);
-      const actual = Math.round(weighted((p) => p.actual_pct));
-      const planned = Math.round(weighted((p) => p.planned_pct));
+      const { progress_pct: actual, planned_pct: planned } = data.project;
+      const behind = Math.round((planned - actual) * 10) / 10;
       return {
         title: { en: 'Progress, percent', ar: 'نسبة الإنجاز' },
         value: actual,
         second: { value: planned, label: { en: 'planned', ar: 'المخطط' } },
         line: {
-          en: `Behind the plan by ${String(planned - actual)} points`,
-          ar: `متأخر عن الخطة بمقدار ${String(planned - actual)} نقاط`,
+          en: `Behind the plan by ${String(behind)} points`,
+          ar: `متأخر عن الخطة بمقدار ${String(behind)} نقاط`,
         },
-        tone: actual < planned ? 'danger' : 'neutral',
+        tone: behind > 0 ? 'danger' : 'neutral',
+      };
+    },
+  },
+  {
+    id: 'completion',
+    page: 'programme',
+    sides: ['client', 'consultant', 'contractor'],
+    load: async () => {
+      const data = await seed<Project>(PROJECT);
+      if (!data) return undefined;
+      const days = data.project.handover_day;
+      const date = dayFrom(uaeToday(), days);
+      const written = (locale: string) =>
+        new Intl.DateTimeFormat(locale, {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(`${date}T00:00:00Z`));
+      return {
+        title: { en: 'Days to completion', ar: 'الأيام المتبقية للإنجاز' },
+        value: days,
+        line: { en: written('en-GB'), ar: written('ar-AE-u-nu-latn') },
+        tone: 'neutral',
       };
     },
   },
