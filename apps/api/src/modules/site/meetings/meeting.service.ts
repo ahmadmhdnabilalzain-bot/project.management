@@ -204,11 +204,15 @@ export class MeetingService {
       if (!calendar.isWorkingDay(civilDate(date)) && !acknowledgeNonWorkingDay) {
         throw invalid('body.acknowledgeNonWorkingDay', 'is needed: the day is not a working day');
       }
+      const scheduledAt = siteInstant(date, time);
       return {
         action: 'meeting.rescheduled',
-        notice: 'rescheduled',
+        // The same moment again only accepts a non-working date: nobody's diary changes.
+        ...(scheduledAt.getTime() === meeting.scheduledAt.getTime()
+          ? {}
+          : { notice: 'rescheduled' as const }),
         audit: { after: { reason } },
-        values: { occurrenceDate: date, scheduledAt: siteInstant(date, time), needsMove: false },
+        values: { occurrenceDate: date, scheduledAt, needsMove: false },
       };
     });
   }

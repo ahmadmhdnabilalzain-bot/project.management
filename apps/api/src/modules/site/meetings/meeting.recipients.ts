@@ -1,6 +1,7 @@
 /**
  * Who hears of a meeting (design 03 section 7.4): the invited people, never the one who acted, and
- * for a company with no login the main contractor that keeps it (L-061). Whether each person may
+ * for a company with no login those of the main contractor that keeps it (L-061) who may look after
+ * a meeting, the rule blockers follow. Whether each person may
  * still see the record is asked again by the planner. An event that was overtaken tells nobody.
  */
 import { meetingChangedV1, meetingSeriesEndedV1, meetingSeriesInvitedV1 } from '@pm/contracts';
@@ -8,18 +9,24 @@ import type { ScopedDatabase } from '../../../platform/database/deferred-databas
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ConsumedEvent } from '../../../platform/events/consumers/handler.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
+import { actingMainContractor } from '../../../platform/parties/acting-main-contractor.js';
 import type {
   NotificationRecipient,
   RecipientResolver,
 } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
-import { mayViewMeetings } from './meeting.access.js';
+import { mayLookAfterMeetings, mayViewMeetings } from './meeting.access.js';
 import { MeetingRepository } from './meeting.repository.js';
 
 /** A company, or one person of it. */
 interface Invited {
   readonly organisationId: string;
   readonly userId: string | null;
+}
+
+/** Who to look for, and what their own role must hold to be told. */
+interface Wanted extends Invited {
+  readonly may: typeof mayViewMeetings;
 }
 
 /** The invited, read from the record as the company that acted reads it. Empty when overtaken. */
@@ -52,21 +59,25 @@ function peopleOf(database: ScopedDatabase, logger: Pick<EventLogger, 'warn'>, r
     const keeper =
       keptElsewhere.size === 0
         ? undefined
-        : await repository.actingMainContractor(tx, projectId, found.chairOrgId);
-    const wanted: Invited[] = found.invited.flatMap((invitee) => {
-      if (!keptElsewhere.has(invitee.organisationId)) return [invitee];
-      return keeper === undefined ? [] : [{ organisationId: keeper, userId: null }];
+        : await actingMainContractor(tx, projectId, found.chairOrgId);
+    const wanted: Wanted[] = found.invited.flatMap((invitee) => {
+      if (!keptElsewhere.has(invitee.organisationId)) {
+        return [{ ...invitee, may: mayViewMeetings }];
+      }
+      return keeper == null
+        ? []
+        : [{ organisationId: keeper, userId: null, may: mayLookAfterMeetings }];
     });
     const told = new Map<string, NotificationRecipient>();
     // In turn: the delivery holds one connection.
-    for (const { organisationId, userId } of wanted) {
+    for (const { organisationId, userId, may } of wanted) {
       const users =
         userId === null ? await repository.seatedUsers(tx, projectId, organisationId) : [userId];
       for (const user of users) {
         if (user === actor.id || told.has(user)) continue;
         const seat = await seatOf(tx, { tenantId, userId: user, projectId });
         if (seat?.principal.orgId !== organisationId) continue;
-        if (mayViewMeetings(seat.principal, projectId)) {
+        if (may(seat.principal, projectId)) {
           told.set(user, { userId: user, organisationId });
         }
       }

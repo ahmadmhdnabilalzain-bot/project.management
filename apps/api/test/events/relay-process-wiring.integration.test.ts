@@ -49,6 +49,10 @@ describe('the relay process', () => {
         const left = await fixture.postgres.adminPool.query('select 1 from outbox_event');
         return left.rowCount === 0 || undefined;
       });
+      // The purge opens a tick and the queues are read as it closes.
+      await waitFor('the queues read', () =>
+        Promise.resolve(read.mock.calls.length > 0 || undefined),
+      );
       expect(read).toHaveBeenCalledWith(['runtime.wiring']);
     } finally {
       await relay.stop();

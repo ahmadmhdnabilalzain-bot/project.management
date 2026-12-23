@@ -179,6 +179,62 @@ describe('an invitation to a series', () => {
   });
 });
 
+describe('who may be told and who may read', () => {
+  const noticesOf = async (userId: string): Promise<number> =>
+    (await run('select 1 from notification where recipient_user_id = $1', [userId])).rowCount ?? 0;
+
+  it('writes nothing for a colleague whose role may not view meetings', async () => {
+    const chair = await people.seat(PROJECT);
+    const guest = await people.seat(PROJECT);
+    const foreman = await people.colleague(PROJECT, guest, 'foreman');
+    await series(await signedIn(chair), [{ organisationId: guest.organisationId }]);
+
+    await deliver();
+
+    await expect(noticesOf(guest.userId)).resolves.toBe(1);
+    await expect(noticesOf(foreman.userId)).resolves.toBe(0);
+  });
+
+  it('stops showing a notice once the company no longer holds the record', async () => {
+    const chair = await people.seat(PROJECT);
+    const guest = await people.seat(PROJECT);
+    const meeting = await series(await signedIn(chair), [{ organisationId: guest.organisationId }]);
+    await deliver();
+    expect(await about(guest, [meeting.seriesId])).toHaveLength(1);
+
+    await run('delete from record_party_grant where record_id = $1 and org_id = $2', [
+      meeting.seriesId,
+      guest.organisationId,
+    ]);
+
+    await expect(about(guest, [meeting.seriesId])).resolves.toEqual([]);
+  });
+
+  it('tells a main contractor that keeps a record-only guest, those who may look after it', async () => {
+    const chair = await people.seat(PROJECT);
+    const manager = await people.colleague(PROJECT, chair);
+    const reader = await people.colleague(PROJECT, chair, 'site_engineer');
+    const subcontractor = await people.organisation('Sub');
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status,
+          access_mode)
+       values ($1, $2, $3, $4, 'domestic_subcontractor', 'active', 'record_only')`,
+      [randomUUID(), TENANT, PROJECT, subcontractor],
+    );
+    // Only this project's chair is its main contractor for the choice to be certain.
+    await run(`update participants set created_at = now() - interval '10 years' where id = $1`, [
+      chair.participantId,
+    ]);
+    const meeting = await series(await signedIn(chair), [{ organisationId: subcontractor }]);
+
+    await deliver();
+
+    expect(await about(manager, [meeting.seriesId])).toHaveLength(1);
+    await expect(noticesOf(reader.userId)).resolves.toBe(0);
+    await expect(noticesOf(chair.userId)).resolves.toBe(0);
+  });
+});
+
 describe('a meeting that changes on its own', () => {
   const setUp = async () => {
     const chair = await people.seat(PROJECT);
@@ -209,6 +265,20 @@ describe('a meeting that changes on its own', () => {
     const notices = await about(guest, [meeting.id]);
     expect(kinds(notices)).toEqual(['site.meeting_moved']);
     expect(notices[0]?.record.when).toContain('14:30');
+  });
+
+  it('says nothing when a date is confirmed without moving the meeting', async () => {
+    const { guest, browser, meeting, url } = await setUp();
+    await post(
+      browser,
+      `${url}/reschedule`,
+      { date: meeting.date, time: '10:00', reason: 'Holiday', acknowledgeNonWorkingDay: true },
+      meeting.rowVersion,
+    );
+
+    await deliver();
+
+    expect(kinds(await about(guest, [meeting.id]))).toEqual([]);
   });
 
   it('tells of a cancellation with its reason, and nothing of the meeting that follows', async () => {

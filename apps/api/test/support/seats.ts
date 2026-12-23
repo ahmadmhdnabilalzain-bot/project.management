@@ -92,7 +92,11 @@ export function seatsOn(run: Run, tenantId: string) {
   };
 
   /** Another project manager of the same company, on the same seat of the project. */
-  const colleague = async (projectId: string, of: Person): Promise<Person> => {
+  const colleague = async (
+    projectId: string,
+    of: Person,
+    roleKey = 'project_manager',
+  ): Promise<Person> => {
     const identityId = randomUUID();
     const userId = randomUUID();
     const subject = randomUUID();
@@ -116,8 +120,8 @@ export function seatsOn(run: Run, tenantId: string) {
       [memberId, tenantId, projectId, userId, of.participantId],
     );
     await run(
-      `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
-      [tenantId, memberId],
+      `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, $3)`,
+      [tenantId, memberId, roleKey],
     );
     return { ...of, userId, identityId, subject };
   };

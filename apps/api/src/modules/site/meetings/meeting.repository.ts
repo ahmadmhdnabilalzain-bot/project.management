@@ -325,31 +325,6 @@ export class MeetingRepository {
     return rows.map((row) => row.userId);
   }
 
-  /**
-   * The main contractor that acts for a company with no login (L-061): the chair itself when it is
-   * one, otherwise the project's first.
-   */
-  async actingMainContractor(
-    tx: TenantTransaction,
-    projectId: string,
-    chairOrgId: string,
-  ): Promise<string | undefined> {
-    const rows = await tx
-      .select({ id: participants.organisationId })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.partyType, 'main_contractor'),
-          eq(participants.status, 'active'),
-          eq(participants.accessMode, 'user'),
-          isNull(participants.deletedAt),
-        ),
-      )
-      .orderBy(asc(participants.organisationId));
-    return (rows.find((row) => row.id === chairOrgId) ?? rows[0])?.id;
-  }
-
   /** Which of the companies are recorded on the project without a login, and still take part. */
   async recordOnly(
     tx: TenantTransaction,
