@@ -272,7 +272,7 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
       rule: 'RECORDS_TO_HAND_OVER',
       code: 'RECORDS_TO_HAND_OVER',
       status: HTTP_CONFLICT,
-      message: expect.stringContaining('Suspend it instead') as unknown,
+      message: expect.stringContaining('Suspend it, or leave it suspended') as unknown,
     });
   });
 

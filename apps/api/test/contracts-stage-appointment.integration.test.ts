@@ -188,7 +188,7 @@ describe('ending an appointment', () => {
     await expect(remove(PARTY.subConsultant, USER.mainContractor)).rejects.toMatchObject({
       rule: 'RECORDS_TO_HAND_OVER',
       code: 'RECORDS_TO_HAND_OVER',
-      message: expect.stringContaining('Suspend it instead') as unknown,
+      message: expect.stringContaining('Suspend it, or leave it suspended') as unknown,
       cause: { cause: { code: 'GR015' } },
     });
     const response = await world.app.inject({
@@ -199,7 +199,7 @@ describe('ending an appointment', () => {
     expect(response.json()).toMatchObject({
       code: 'RECORDS_TO_HAND_OVER',
       title: 'Company Alone Responsible for Records',
-      detail: expect.stringContaining('Suspend it instead') as unknown,
+      detail: expect.stringContaining('Suspend it, or leave it suspended') as unknown,
     });
     expect(await statusOf(PARTY.subConsultant)).toBe('active');
   });

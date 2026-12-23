@@ -25,7 +25,8 @@
 -- The company acting for a device is its owner while the owner takes part with a login. For a
 -- record-only or removed owner it is the company that enrolled the device, else the one main
 -- contractor of the project, else nobody: never a choice by ID order (RULINGS section 29). A
--- removed company gets no new grant; a removed holder's worker counts as nobody on the project.
+-- removed company gets no new grant; the worker of a holder that is removed, or only invited,
+-- counts as nobody on the project.
 --
 -- A removed company that is the only originator of an event cannot be taken off the project (0035),
 -- as for every GRT record. Until a hand-over exists, the company is suspended instead.
@@ -87,7 +88,10 @@ CREATE INDEX "attendance_devices_enrolled_by_org_idx" ON "attendance_devices" US
 CREATE FUNCTION "public"."attendance_device_set_enrolling_org"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-	NEW.enrolled_by_org_id := nullif(current_setting('app.party_org_id', true), '')::uuid;
+	-- A restore or a data load runs as another role, with no company bound: it keeps its values.
+	IF current_user = 'pm_app' THEN
+		NEW.enrolled_by_org_id := nullif(current_setting('app.party_org_id', true), '')::uuid;
+	END IF;
 	RETURN NEW;
 END;
 $$;--> statement-breakpoint
@@ -232,7 +236,7 @@ BEGIN
 		EXISTS (
 			SELECT 1 FROM public.participants p
 			WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = w.owner_org_id
-				AND p.status <> 'removed' AND p.deleted_at IS NULL
+				AND p.status IN ('active', 'suspended') AND p.deleted_at IS NULL
 		)
 	INTO v_worker, v_holder, v_employer, v_deployed, v_holder_present
 	FROM public.worker w

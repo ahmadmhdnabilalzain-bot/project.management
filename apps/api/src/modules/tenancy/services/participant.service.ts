@@ -45,7 +45,7 @@ function translateRemovalError(error: unknown): never {
   if (hasSqlState(error, SOLE_ORIGINATOR)) {
     throw new TenancyRuleError(
       TENANCY_RULES.recordsToHandOver,
-      'This company cannot be removed, because it alone is responsible for some records of this project. Suspend it instead.',
+      'This company cannot be removed, because it alone is responsible for some records of this project. Suspend it, or leave it suspended.',
       { cause: error },
     );
   }

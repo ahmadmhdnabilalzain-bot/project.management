@@ -761,6 +761,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Attendance events
 
 - An event with no holder and no acting company is stored without any grant, because attendance is evidence for pay. It is counted in the log and in `pm.attendance.events.ungranted`. No company reads it, and it blocks no removal. The database refuses a later grant on it.
+- A holder that is only invited counts as nobody, like an owner that is only invited. It has accepted nothing yet, and its invitation can still be withdrawn.
 - This is the only table whose rows may lack an originator. Another exception needs a review and an entry in `ORIGINATOR_EXCEPTIONS`.
 - A long list of shared records starts from the caller's own grants, never from the records of the project. Its time must not tell how many rows are hidden.
 - A company that alone is responsible for records is suspended, not removed, until the hand-over of records exists.

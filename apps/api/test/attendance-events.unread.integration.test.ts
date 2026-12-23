@@ -9,6 +9,7 @@ import {
   callersOf,
   company,
   ingestLog,
+  onRoster,
   post,
   startAttendanceScene,
   swipe,
@@ -200,6 +201,23 @@ describe('a gate whose owner is only invited', () => {
   });
 });
 
+describe('a worker whose holder is only invited again', () => {
+  it('counts as nobody, so that the invitation can still be withdrawn', async () => {
+    const holder = await newOwner();
+    const gate = await activeDevice();
+    const worker = 'c0000000-0000-4000-8000-000000000299';
+    await onRoster(worker, holder, holder, null);
+    await set(holder, 'invited');
+
+    await post(gate, [swipe(1, worker)]);
+
+    expect(await stored(gate.id)).toMatchObject([
+      { holder: null, reason: 'WORKER_NOT_DEPLOYED', grants: [`${MAIN}:originator`] },
+    ]);
+    await expect(set(holder, 'removed')).resolves.toBeUndefined();
+  });
+});
+
 describe('the company that enrolled a gate', () => {
   const insert = (orgId: string | undefined, gateId: string) => {
     const id = randomUUID();
@@ -227,6 +245,26 @@ describe('the company that enrolled a gate', () => {
 
     expect(await insert(MAIN, gate.id)).toEqual([{ org: MAIN }]);
     await expect(insert(undefined, gate.id)).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it('survives a restore, which runs as another role with no company bound', async () => {
+    const gate = await activeDevice(...callersOf(SPECIALIST));
+    const id = randomUUID();
+
+    await fixture.adminExec(
+      `insert into attendance_devices (id, tenant_id, project_id, location_id, kind, name,
+         owner_org_id, client_id, enrol_fingerprint, enrolled_by, enrolled_by_org_id)
+       select $1, tenant_id, project_id, location_id, kind, name, owner_org_id, gen_random_uuid(),
+         enrol_fingerprint, enrolled_by, enrolled_by_org_id
+       from attendance_devices where id = $2`,
+      [id, gate.id],
+    );
+    const { rows } = await fixture.postgres.adminPool.query<{ org: string | null }>(
+      `select enrolled_by_org_id as org from attendance_devices where id = $1`,
+      [id],
+    );
+
+    expect(rows).toEqual([{ org: SPECIALIST }]);
   });
 });
 
