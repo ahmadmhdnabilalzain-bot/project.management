@@ -20,7 +20,6 @@ import {
   submittalRevisions,
   submittals,
 } from '../../../platform/database/schema/index.js';
-import type { CivilDate } from '../../../platform/calendar/civil-date.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
 import type { WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
 import { endOfDubaiDay } from './domain/review-due.js';
@@ -38,10 +37,7 @@ function asActive({ suspended: _suspended, ...principal }: Principal): Principal
 }
 
 /** The end of the day in the UAE, written as every due instant of My Work is. */
-const dueInstant = (day: string): string =>
-  endOfDubaiDay(day)
-    .toISOString()
-    .replace('Z', '000Z');
+const dueInstant = (day: string): string => endOfDubaiDay(day).toISOString().replace('Z', '000Z');
 
 /**
  * The part of the order of My Work that a resubmission date decides, over the date itself: the end

@@ -714,3 +714,10 @@ half an hour after the first.
 - Said to the owner: the consultant's answer page has joined and is being checked; the online demo is built and in review before anything is created, because it uses the owner's account and money; the electrical and mechanical drawings are being redrawn after an engineer found mistakes.
 - Promised, UAE time: new pictures about 17:15; safety, site, workers and meetings between 17:30 and 17:50; the set-up of the online demo and the presenter script about 18:00; money and tender about 18:30.
 - Both questions of 12:31 are open.
+
+**12:47 to 13:07** (the look, the online demo, the deadlines)
+
+- Merged: #453, the consultant's answer on the page of a submittal.
+- The owner got the second set of pictures, with the demo tower and a real drawing, and said: "yea much better" (L-088). The look goes across the whole app.
+- Found in the review of the online demo: it cannot touch other services of the owner, but it had no automatic switch-off, although the owner had been told so. The leader schedules the switch-off; a set-up that stopped halfway can be switched off too after the fix. The price is about 4.20 USD a day switched on.
+- Open: at what time is the meeting tomorrow.
