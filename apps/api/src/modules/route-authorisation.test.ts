@@ -301,6 +301,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.share',
   'DrawingController.withdraw',
   'DrawingController.withdrawToWip',
+  // As the work package choices: a read under `submittal:create`.
+  'LocationController.list',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

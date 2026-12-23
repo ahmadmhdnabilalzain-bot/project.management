@@ -179,6 +179,17 @@ export class ProjectSetupService {
     return toProject(await this.requireProject(tx, projectId));
   }
 
+  /** A guest company's administrator learns nothing of a project their company is not on. */
+  async requireSeesProject(actor: PeopleActor, projectId: string): Promise<void> {
+    await this.database.withTenant(actor.tenantId, async (tx) => {
+      await this.requireProject(tx, projectId);
+      if (actor.isHostCompany) return;
+      const page = { after: undefined, limit: 1 };
+      const found = await this.setup.participantsOf(tx, projectId, page, actor.orgId);
+      if (found.length === 0) throw new TenancyNotFoundError('Project');
+    });
+  }
+
   async listParticipations(
     actor: PeopleActor,
     projectId: string,
