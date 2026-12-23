@@ -1,0 +1,79 @@
+# Added to compose.yaml and demo.yaml by `scripts/demo/snapshot.py`: the same stack with a clock
+# that the run moves, so that the records of the demo carry the days of their story. The clock of
+# the machine is never touched: libfaketime reads an offset from one file, in each process.
+#
+# The object store is a stand-in while the clock is moved: MinIO is a static Go program, which
+# libfaketime cannot reach, and it refuses a signature dated weeks ago. Its objects are copied out
+# afterwards and into the demo's MinIO.
+
+x-clock: &clock
+  FAKETIME_TIMESTAMP_FILE: /clock/offset
+  FAKETIME_CACHE_DURATION: "1"
+  FAKETIME_DISABLE_SHM: "1"
+  FAKETIME_DONT_FAKE_MONOTONIC: "1"
+  FAKETIME_FORCE_MONOTONIC_FIX: "0"
+  DONT_FAKE_MONOTONIC: "1"
+
+services:
+  postgres:
+    image: pm-ft-pg
+    environment:
+      <<: *clock
+      LD_PRELOAD: /usr/lib/faketime/libfaketime.so.1
+    volumes:
+      - ${STORY_CLOCK_DIR:?}:/clock:ro
+
+  # Sessions and jobs carry absolute times that the product writes, so both stores move too.
+  valkey: &store
+    image: pm-ft-valkey
+    environment:
+      <<: *clock
+      LD_PRELOAD: /usr/lib/faketime/libfaketime.so.1
+    volumes:
+      - ${STORY_CLOCK_DIR:?}:/clock:ro
+
+  session-valkey:
+    image: pm-ft-valkey
+    environment:
+      <<: *clock
+      LD_PRELOAD: /usr/lib/faketime/libfaketime.so.1
+    volumes: !override
+      - session_data:/data
+      - ${STORY_CLOCK_DIR:?}:/clock:ro
+
+  keycloak:
+    image: pm-ft-kc
+    environment:
+      <<: *clock
+      LD_PRELOAD: /opt/faketime/libfaketime.so.1
+    volumes:
+      - ${STORY_CLOCK_DIR:?}:/clock:ro
+
+  migrate: &node
+    build: !reset null
+    image: pm-ft-api
+    environment:
+      <<: *clock
+      LD_PRELOAD: /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1
+    volumes:
+      - ${STORY_CLOCK_DIR:?}:/clock:ro
+
+  api: *node
+  relay: *node
+  worker: *node
+
+  minio:
+    image: adobe/s3mock@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+    command: !reset []
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: pm-files
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /tmp/s3
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports: !override
+      - "127.0.0.1:9000:9090"
+    volumes: !override []
+    healthcheck: !override
+      test: ["CMD", "true"]
+
+  minio-setup:
+    entrypoint: ["true"]

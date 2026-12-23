@@ -31,6 +31,7 @@ import importlib.util
 import json
 import os
 import re
+import select
 import ssl
 import sys
 import time
@@ -187,6 +188,7 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
             "title_ar": newest.get("title_ar") or ARABIC.get(newest["title"]),
             "who": "consultant" if mine else "contractor",
             "discipline": number.split("-", 1)[0], "publish": publish,
+            "days": [d["issued_day"] for d in revisions][-len(sheets):],
             "type": kind or ("ifc" if publish else "detailed_design"),
         })  # fmt: skip
 
@@ -214,6 +216,8 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
             "discipline": discipline, "sheet": sheet,
             "subcontractor": organisation(subcontractor) if subcontractor in COMPANIES else None,
             "comment": entry.get("review_comment") or entry.get("comment") or COMMENTS.get(ends),
+            "sent": entry.get("submitted_day"), "answered": entry.get("answered_day"),
+            "earlier": entry.get("superseded_revisions") or [],
         })  # fmt: skip
     return drawings, submittals, skipped
 
@@ -223,6 +227,11 @@ def read_plan() -> tuple[list[dict], list[dict], list[str]]:
     seed = reader.parse_yaml(SEED_FILE.read_text(encoding="utf-8"), SEED_FILE.name)
     manifest = json.loads((SHEETS / "manifest.json").read_text(encoding="utf-8"))
     return plan(seed, manifest)
+
+
+def pause(seconds: float) -> None:
+    # Not time.sleep: under libfaketime it answers "invalid argument" (snapshot.py).
+    select.select([], [], [], seconds)
 
 
 class DataError(Exception):
@@ -267,6 +276,8 @@ class Person:
         self.opener = self._opener()
         self.project = ""
         self.signed_in_at = 0.0
+        # The clock was moved: the servers have ended this session.
+        self.stale = False
 
     def _opener(self) -> urllib.request.OpenerDirector:
         return urllib.request.build_opener(
@@ -276,6 +287,18 @@ class Person:
 
     def sign_in(self) -> None:
         """A fresh session: the web's sign-in route, then the identity provider's own form."""
+        for attempt in range(1, TRIES + 1):
+            try:
+                self._sign_in()
+                return
+            except urllib.error.HTTPError as error:
+                if attempt == TRIES or error.code not in (429, 502, 503, 504):
+                    raise
+                wait = error.headers.get("Retry-After", "")
+                pause(min(int(wait), 120) if wait.isdigit() else 5 * attempt)
+
+    def _sign_in(self) -> None:
+        self.stale = False
         self.opener = self._opener()
         key = os.environ.get("DEMO_ACCESS_KEY", "").strip()
         if key:
@@ -313,6 +336,8 @@ class Person:
         if version is not None:
             headers["If-Match"] = f'"{version}"'
         signed_in_again = False
+        if self.stale:
+            self.sign_in()
         for attempt in range(1, TRIES + 1):
             call = urllib.request.Request(self.web + path, data=data, headers=headers, method=method)
             try:
@@ -323,7 +348,7 @@ class Person:
                 text = error.read()
                 if attempt < TRIES and error.code in (429, 502, 503, 504):
                     wait = error.headers.get("Retry-After", "")
-                    time.sleep(min(int(wait), 120) if wait.isdigit() else 5 * attempt)
+                    pause(min(int(wait), 120) if wait.isdigit() else 5 * attempt)
                     continue
                 if error.code == 401 and not signed_in_again and self.signed_in_at:
                     signed_in_again = True
@@ -336,7 +361,7 @@ class Person:
             except (urllib.error.URLError, TimeoutError, ConnectionError):
                 if attempt == TRIES:
                     raise
-                time.sleep(5 * attempt)
+                pause(5 * attempt)
         raise DataError(f"{method} {path}: no answer")
 
     def call(self, method: str, path: str, body: object = None, version: int | None = None):
@@ -349,6 +374,8 @@ class Person:
         return self.call("GET", path)
 
     def api(self, path: str) -> str:
+        if not self.project:
+            self.sign_in()
         return f"/api/v1/projects/{self.project}{path}"
 
     def pages(self, path: str) -> list[dict]:
@@ -388,7 +415,7 @@ def when_copied(action, what: str):
         code = str((answer or {}).get("code", ""))
         if not re.search(r"COPY|SCAN|NOT_READY|FILE", code) or time.monotonic() > deadline:
             raise DataError(f"{what}: {status} {json.dumps(answer)[:500]}")
-        time.sleep(3)
+        pause(3)
 
 
 def nth(records: list[dict], title: str, index: int) -> dict | None:
@@ -462,7 +489,8 @@ def add_submittal(people: dict[str, Person], row: dict, found: dict | None) -> N
     base = contractor.api(f"/submittals/{found['id']}")
     record = contractor.get(base)
     # A record the checker sent back is not sent again: that is where the seed file leaves it.
-    if record["state"] == "draft" and not (ends == "returned" and record["revisionNo"] > 0):
+    if record["state"] == "draft" and not (ends == "returned" and row.get("round", 0) == 0
+                                           and record["revisionNo"] > 0):  # fmt: skip
         have = {f["role"] for f in record["files"]}
         roles = ["primary"] if row["kind"] == "shop_drawing" else ["datasheet", "compliance_statement"]
         for role in roles[:1] if ends == "draft" else roles:
@@ -567,6 +595,127 @@ def add_meeting(people: dict[str, Person], row: tuple) -> None:
         raise DataError(f"series {code}: {status} {json.dumps(answer)[:500]}")
 
 
+# How far back the moved clock starts; anything older in the story is dated just after it.
+HISTORY_DAYS = 75
+
+
+class Clock:
+    """The offset file libfaketime reads, in every process of the snapshot stack and in this one."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.day: int | None = None
+
+    def set(self, day: int) -> None:
+        if day != self.day:
+            # Written whole and moved into place: a reader must never see half an offset.
+            fresh = self.path.with_name("offset.new")
+            fresh.write_text(f"{day}d\n" if day else "+0\n")
+            fresh.replace(self.path)
+            self.day = day
+            pause(2)
+
+
+def history(drawings: list[dict], submittals: list[dict]) -> list[tuple[int, int, str, dict]]:
+    """Every act of the story as (day, order within the day, act, row), in the order of time."""
+
+    def clamp(day: int | None, floor: int = -HISTORY_DAYS) -> int:
+        return max(floor, min(-1, day if day is not None else -1))
+
+    events: list[tuple[int, int, str, dict]] = []
+    for row in drawings:
+        last = -HISTORY_DAYS
+        for index, day in enumerate(row["days"]):
+            last = clamp(day, last)
+            events.append((last, index, "drawing", {**row, "sheets": row["sheets"][: index + 1]}))
+    for number, row in enumerate(submittals):
+        rounds = [*row["earlier"], {"submitted_day": row["sent"], "answered_day": row["answered"]}]
+        last = -HISTORY_DAYS
+        for index, turn in enumerate(rounds):
+            final = index == len(rounds) - 1
+            sent = clamp(turn.get("submitted_day"), last)
+            step = {**row, "key": number, "round": index}
+            events.append((sent, 10 * index + 1, "send", step))
+            answered = turn.get("answered_day")
+            answered = clamp(answered if answered is not None else sent + 7, sent)
+            if not final:
+                events.append((answered, 10 * index + 2, "return",
+                               {**step, "comment": turn.get("comment") or COMMENTS["C"]}))  # fmt: skip
+                last = answered
+            elif row["ends"] in ANSWERS or row["ends"] == "returned":
+                events.append((answered, 10 * index + 2, "answer", step))
+    return sorted(events, key=lambda event: (event[0], event[1]))
+
+
+def act(people: dict[str, Person], act_name: str, row: dict, known: dict) -> None:
+    contractor = people["contractor"]
+    if act_name == "drawing":
+        register = people[row["who"]].pages("/drawings")
+        add_drawing(people, row, nth(register, row["title"], row.get("index", 0)))
+        return
+    found = known.get(row["key"])
+    if act_name == "send":
+        if found is None:
+            before = {r["id"] for r in contractor.pages("/submittals")}
+            add_submittal(people, {**row, "ends": "draft"}, None)
+            found = next(r for r in contractor.pages("/submittals") if r["id"] not in before)
+            known[row["key"]] = found
+        if row["ends"] == "draft" and not row["earlier"]:
+            return
+        base = contractor.api(f"/submittals/{found['id']}")
+        record = contractor.get(base)
+        if row["round"] and record["revisionNo"] < row["round"]:
+            contractor.call("POST", f"{base}/revisions", {}, record["rowVersion"])
+        add_submittal(people, {**row, "ends": "check"}, found)
+        final = row["round"] == len(row["earlier"])
+        if not (final and row["ends"] in ("check", "returned")):
+            decide(people["manager"], found["id"], "approved", None)
+    elif act_name == "return":
+        decide(people["consultant"], found["id"], "revise_and_resubmit", row["comment"], sign=True)
+    elif row["ends"] == "returned":
+        decide(people["manager"], found["id"], "revise_and_resubmit", row["comment"])
+    else:
+        outcome = ANSWERS[row["ends"]]
+        comment = None if row["ends"] == "A" else row["comment"]
+        decide(people["consultant"], found["id"], outcome, comment, sign=True)
+
+
+def load_history(people: dict[str, Person], drawings: list[dict], submittals: list[dict],
+                 clock: Clock) -> list[str]:  # fmt: skip
+    """The same records, each act on its own day. Only on an empty stack with a moved clock."""
+    seen: dict[str, int] = {}
+    for row in drawings:
+        row["index"] = seen[row["title"]] = seen.get(row["title"], -1) + 1
+    events = history(drawings, submittals)
+    for person in people.values():
+        person.stale = True
+    failed: list[str] = []
+    known: dict[int, dict] = {}
+    started = time.monotonic()
+    meetings = list(MEETINGS)
+    for done, (day, _, act_name, row) in enumerate(events, 1):
+        if day != clock.day:
+            clock.set(day)
+            # Days have passed for the servers: every session is over.
+            for person in people.values():
+                person.stale = True
+        while meetings:
+            # The series begin in the first days, as on a project that has been running.
+            row_of_series = meetings.pop(0)
+            add_meeting(people, row_of_series)
+        label = f"{act_name:8} {row['number']}"
+        try:
+            act(people, act_name, row, known)
+        except (DataError, urllib.error.URLError, TimeoutError, ConnectionError, KeyError,
+                StopIteration) as error:  # fmt: skip
+            failed.append(f"day {day} {label}: {error}")
+            label = f"FAILED  {label}"
+        print(f"[{done:3}/{len(events)}] day {day:4} {time.monotonic() - started:5.0f} s  {label}",
+              flush=True)  # fmt: skip
+    clock.set(0)
+    return failed
+
+
 def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
     """Loads what is not there, one line for each record. Returns what failed."""
     failed: list[str] = []
@@ -646,9 +795,13 @@ def main(argv: list[str]) -> int:
             return 0
         web, passwords, context = settings()
         people = {who: Person(web, login, passwords[who], context) for who, login in PEOPLE.items()}
-        for person in people.values():
-            person.sign_in()
-        failed = load(people, drawings, submittals)
+        clock_file = os.environ.get("DEMO_CLOCK_FILE")
+        if clock_file:
+            failed = load_history(people, drawings, submittals, Clock(Path(clock_file)))
+        else:
+            for person in people.values():
+                person.sign_in()
+            failed = load(people, drawings, submittals)
     except (DataError, urllib.error.URLError) as error:
         print(f"demo data: {error}", file=sys.stderr)
         return 1
