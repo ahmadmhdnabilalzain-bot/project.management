@@ -197,6 +197,9 @@ helm rollback pm <revision> -n pm
 - **Do not go back to a release from before the escrow copies once person keys have them** (the
   release that added `CRYPTO_ESCROW_KEY_FILE`). The older code does not remove a key's escrow copy
   or name its holder, so the database refuses its erasures and its new keys. Fix forward.
+- **Do not go back past the release that put a `revision` on the submittal review chain once somebody
+  has submitted on it.** That submit publishes a chain with the `revision` in it, which an older
+  release cannot read, so every submittal there fails. Fix forward.
 - **This chart has never run on a real cluster.** Install it on one, with the key store and the key
   guard, before the first client installation.
 - Each upgrade runs the migration Job first (`pre-upgrade`). If it fails, nothing rolls out and the old version keeps serving.

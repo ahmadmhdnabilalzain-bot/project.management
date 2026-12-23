@@ -4,6 +4,7 @@ import {
   type SignatureChallengeResponse,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
 import { parseIfMatch } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -43,6 +44,8 @@ export interface StepChallengeDependencies {
   readonly challenges: Pick<ChallengeService, 'create'>;
   readonly signing: Pick<DecisionSigning, 'authenticate'>;
   readonly signers: SignerDirectory;
+  /** Its clock is the one the limit's audit events were written by. */
+  readonly audit: Pick<AuditWriter, 'now'>;
 }
 
 /**
@@ -79,7 +82,7 @@ export class StepChallengeCommands {
       });
       const minimumAcr = decidable.definition.signatureMinAcr ?? DEFAULT_SIGNING_ACR;
       const authentication = await this.dependencies.signing.authenticate(request, minimumAcr);
-      const recent = await recentChallenges(tx, actor.userId);
+      const recent = await recentChallenges(tx, actor.userId, () => this.dependencies.audit.now());
       if (recent.made >= CHALLENGES_PER_MINUTE) {
         throw new SigningRateLimitedError(recent.oldestLeavesInSeconds);
       }

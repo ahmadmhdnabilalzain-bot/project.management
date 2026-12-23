@@ -51,7 +51,8 @@ export function chainLockKey(tenantId: string): bigint {
  * stricter level the unique `(tenant_id, seq)` index turns a stale read into an error.
  */
 export class AuditWriter {
-  constructor(private readonly now: () => Date = () => new Date()) {}
+  /** `now` is the clock behind `occurred_at`: a reader that filters on it uses the same one. */
+  constructor(readonly now: () => Date = () => new Date()) {}
 
   async record(transaction: TenantTransaction, input: AuditEventInput): Promise<AuditRecorded> {
     const event = parseAuditEvent(input);

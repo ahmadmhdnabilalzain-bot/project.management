@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { StepDecisionService } from '../platform/workflow/step-decision.service.js';
 import { WorkflowEngineService } from '../platform/workflow/workflow-engine.service.js';
@@ -25,6 +26,7 @@ import { SigningModule } from './signing.module.js';
         DecisionSigning,
         SIGNER_DIRECTORY,
         WorkflowEngineService,
+        AuditWriter,
       ],
       useFactory: (
         database: Database,
@@ -33,6 +35,7 @@ import { SigningModule } from './signing.module.js';
         signing: DecisionSigning,
         signers: SignerDirectory,
         engine: WorkflowEngineService,
+        audit: AuditWriter,
       ) =>
         new StepChallengeCommands({
           database,
@@ -41,6 +44,7 @@ import { SigningModule } from './signing.module.js';
           signing,
           signers,
           engine,
+          audit,
         }),
     },
   ],
