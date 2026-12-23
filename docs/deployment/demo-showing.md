@@ -7,8 +7,8 @@ One page for the person who presents. Setting it up is in
 
 The evening before and after the meeting, someone with the keys follows
 [before and after a meeting](demo-render-neon.md#before-and-after-a-meeting): `demo.py on`,
-`demo.py reset` for a fresh story dated that day, and `demo.py off` afterwards. Between meetings
-the demo is paused and costs under 1 USD a month.
+`demo.py reset` for the prepared state, and `demo.py off` afterwards. Between meetings the demo
+is paused and costs about 2 USD a month.
 
 ## Who signs in
 
