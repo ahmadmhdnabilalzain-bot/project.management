@@ -710,6 +710,38 @@
         "affinity": { "type": "object" }
       }
     },
+    "renderer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "credentialsSecretRef", "resources", "tmpSizeLimit"],
+      "properties": {
+        "image": { "type": "string", "pattern": "@sha256:[0-9a-f]{64}$" },
+        "credentialsSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "usernameKey", "passwordKey"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "usernameKey": { "$ref": "#/$defs/secretKey" },
+            "passwordKey": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "resources": { "$ref": "#/$defs/resources" },
+        "podSecurityContext": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "runAsUser": { "type": "integer", "minimum": 1 },
+            "runAsGroup": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "tmpSizeLimit": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
+        "podAnnotations": { "type": "object", "additionalProperties": { "type": "string" } },
+        "nodeSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "tolerations": { "type": "array", "items": { "type": "object" } },
+        "affinity": { "type": "object" }
+      }
+    },
     "attachmentSweeper": {"type": "object", "additionalProperties": false, "required": ["resources"], "properties": {"schedule": {"type": "string", "minLength": 9}, "pendingMaxAgeSeconds": {"type": "integer", "minimum": 600, "maximum": 2592000}, "batchSize": {"type": "integer", "minimum": 1, "maximum": 1000}, "activeDeadlineSeconds": {"type": "integer", "minimum": 60}, "backoffLimit": {"type": "integer", "minimum": 0, "maximum": 6}, "ttlSecondsAfterFinished": {"type": "integer", "minimum": 0}, "successfulJobsHistoryLimit": {"type": "integer", "minimum": 0}, "failedJobsHistoryLimit": {"type": "integer", "minimum": 0}, "resources": {"$ref": "#/$defs/resources"}, "podAnnotations": {"type": "object", "additionalProperties": {"type": "string"}}, "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}}, "tolerations": {"type": "array", "items": {"type": "object"}}, "affinity": {"type": "object"}}},
     "migration": {
       "type": "object",

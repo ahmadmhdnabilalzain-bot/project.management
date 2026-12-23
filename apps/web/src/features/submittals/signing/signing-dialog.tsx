@@ -2,6 +2,7 @@ import type { SignatureChallengeResponse } from '@pm/contracts';
 import { SUBMITTAL_FILE_ROLES, type SubmittalFileRole } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog } from '../../../components/ui';
+import { useFormatters } from '../../../i18n/use-formatters';
 import { MarkInput } from './mark-input';
 import type { MarkDraft } from './mark';
 import { signerRoleKey } from './signer-role';
@@ -40,6 +41,7 @@ export function SigningDialog({
 }) {
   const { t, i18n } = useTranslation('document-control');
   const isArabic = i18n.resolvedLanguage === 'ar';
+  const format = useFormatters();
   const title =
     shown.title && ((isArabic ? shown.title.ar : null) ?? shown.title.en ?? shown.title.ar);
   // Two files may carry one name: each is then told apart by the start of its fingerprint.
@@ -83,6 +85,13 @@ export function SigningDialog({
             </p>
           )}
           <p className="text-lg font-medium">{outcomeLabel}</p>
+          {shown.resubmissionDueOn !== null && (
+            <p>
+              {t('submittals.review.sendAgainBy', {
+                date: format.date(new Date(shown.resubmissionDueOn)),
+              })}
+            </p>
+          )}
           {shown.comment !== null && (
             <blockquote
               dir="auto"
