@@ -2,7 +2,7 @@ import { DRAWING_CONTAINERS, DRAWING_TYPES } from '@pm/contracts';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, PHONE_QUERY, Select, TextField, useMediaQuery } from '../../components/ui';
-import { DISCIPLINE_CODES, DISCIPLINES } from './disciplines';
+import { DISCIPLINE_CODES, disciplineOf, DISCIPLINES } from './disciplines';
 import { MAX_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
 
 /** Long enough that typing does not send a request per letter. */
@@ -111,8 +111,9 @@ function Selects({
 }: FilterProps & { readonly isInline?: boolean }) {
   const { t } = useTranslation('document-control');
   const shared = { isLabelHidden: isInline, className: isInline ? 'w-44' : '' };
-  const code = filters.disciplineCode;
-  const isListed = DISCIPLINES.some((key) => DISCIPLINE_CODES[key][0] === code);
+  // Any code of a discipline we know shows as that discipline, which is what is asked for.
+  const known = filters.disciplineCode && disciplineOf(filters.disciplineCode);
+  const code = known ? DISCIPLINE_CODES[known][0] : filters.disciplineCode;
 
   return (
     <div className={isInline ? 'contents' : 'flex flex-col gap-3'}>
@@ -127,7 +128,7 @@ function Selects({
             label: t(`discipline.${key}`),
           })),
           // A code from a shared address that the map does not hold stays selected.
-          ...(code !== undefined && !isListed ? [{ value: code, label: code }] : []),
+          ...(code !== undefined && !known ? [{ value: code, label: code }] : []),
         ]}
         onChange={(event) => {
           onChange({ ...filters, disciplineCode: event.target.value });

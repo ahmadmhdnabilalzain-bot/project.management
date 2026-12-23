@@ -633,6 +633,8 @@ And, per this document, `Cache-Control` (section 10.2). `Content-Type` is always
 
 - **There is no CORS.** The web app and the API share one origin, so the API registers **no CORS plugin** and sends **no `Access-Control-Allow-*` headers**, never `Access-Control-Allow-Credentials`. A cross-origin page cannot call it with credentials, and its preflight is never approved. A test asserts this today (`apps/api/test/app.test.ts:243`, "adds no Access-Control-Allow-* headers").
 - **Browser calls** use the session cookie (`__Host-pm_sid`, `HttpOnly`, `Secure`, `SameSite=Strict`) and send the static header `X-PM-CSRF: 1` on every non-safe method. The API checks it with `Origin` and `Sec-Fetch-Site` (`CSRF_REJECTED`, ADR-0011 D4).
+- **A read the person did not make** (a timer, or a network that came back) carries `X-PM-Background: 1`. It is authenticated and authorised like any other and does **not** extend the session's idle window (ADR-0011 D5), so an unattended page is signed out. A client can only shorten its own session with it.
+- **Sign-in with the password again:** `GET /auth/login?fresh=1` asks the identity provider to authenticate the person even if it still remembers a session. The web app uses it after a session ended under an open page.
 - **Mobile and integrations** send `Authorization: Bearer` and are not subject to the CSRF check.
 - **If a cross-origin client is ever needed** (a partner portal), it is a new decision with its own origin allow-list per route class, never a wildcard, and never for cookie-authenticated routes.
 
