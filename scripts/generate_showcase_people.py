@@ -192,6 +192,76 @@ def attendance(rng: random.Random, start_day: int, blocked_from: int | None) -> 
     return "".join(letters)
 
 
+# Position titles and departments of 06 in Arabic, for the organisation chart.
+TITLES_AR = {
+    'Civil and structural inspector': 'مفتش مدني وإنشائي',
+    'Client project manager': 'مدير المشروع لدى المالك',
+    'Client technical engineer': 'المهندس الفني لدى المالك',
+    'Construction manager': 'مدير التنفيذ',
+    'Contracts and legal manager': 'مدير العقود والشؤون القانونية',
+    'Cost controller': 'مراقب التكاليف',
+    'Design manager': 'مدير التصميم',
+    'Development director': 'مدير التطوير',
+    'Document controller': 'مسؤول ضبط الوثائق',
+    'Executive sponsor': 'الراعي التنفيذي',
+    'Finance manager': 'المدير المالي',
+    'Foreman': 'مراقب عمال',
+    'HSE manager': 'مدير الصحة والسلامة والبيئة',
+    'HSE officer': 'مسؤول الصحة والسلامة',
+    'Lead quantity surveyor': 'كبير مسّاحي الكميات',
+    'Lead structural engineer': 'كبير المهندسين الإنشائيين',
+    'MEP QA/QC engineer': 'مهندس ضبط جودة الأعمال الكهروميكانيكية',
+    'MEP design manager': 'مدير التصميم الكهروميكانيكي',
+    'MEP document controller': 'مسؤول وثائق الأعمال الكهروميكانيكية',
+    'MEP inspector': 'مفتش الأعمال الكهروميكانيكية',
+    'MEP project manager': 'مدير مشروع الأعمال الكهروميكانيكية',
+    'MEP site engineer': 'مهندس موقع كهروميكانيك',
+    'MEP timekeeper and HR officer': 'مسؤول الدوام والموارد البشرية (كهروميكانيك)',
+    'PMC project director': 'مدير المشروع لدى استشاري الإدارة',
+    'PMC project manager': 'مدير أعمال استشاري الإدارة',
+    'Planning engineer': 'مهندس التخطيط',
+    'Principal MEP engineer': 'كبير مهندسي الكهروميكانيك',
+    'Principal in charge': 'الشريك المسؤول',
+    'Programme and planning manager': 'مدير البرنامج الزمني والتخطيط',
+    'Project director': 'مدير أول المشروع',
+    'Project manager': 'مدير المشروع',
+    'QA/QC engineer': 'مهندس ضبط الجودة',
+    'Quantity surveyor': 'مسّاح كميات',
+    'Resident MEP engineer': 'المهندس المقيم للأعمال الكهروميكانيكية',
+    'Resident engineer': 'المهندس المقيم',
+    'Senior architect': 'كبير المعماريين',
+    'Site engineer': 'مهندس الموقع',
+    'Storekeeper and timekeeper': 'أمين المخزن ومسؤول الدوام',
+    'Subcontract project manager': 'مدير مشروع المقاول من الباطن',
+    'Surveyor': 'مسّاح',
+}
+DEPARTMENTS_AR = {
+    'Commercial': 'التجاري',
+    'Construction': 'التنفيذ',
+    'Contracts': 'العقود',
+    'Cost and contracts': 'التكاليف والعقود',
+    'Cost control': 'مراقبة التكاليف',
+    'Design': 'التصميم',
+    'Document control': 'ضبط الوثائق',
+    'Executive': 'الإدارة التنفيذية',
+    'Finance': 'المالية',
+    'HSE': 'الصحة والسلامة',
+    'Human resources': 'الموارد البشرية',
+    'MEP design': 'التصميم الكهروميكانيكي',
+    'MEP supervision': 'الإشراف الكهروميكانيكي',
+    'Management': 'الإدارة',
+    'Planning': 'التخطيط',
+    'Project management': 'إدارة المشروع',
+    'Quality': 'الجودة',
+    'Site': 'الموقع',
+    'Site engineering': 'هندسة الموقع',
+    'Stores': 'المخازن',
+    'Structural design': 'التصميم الإنشائي',
+    'Supervision': 'الإشراف',
+    'Technical': 'الفني',
+}
+
+
 def write_views(parts: dict, showcase: dict) -> None:
     data = showcase["provisional_showcase_people"]
     organisation = parts["06-provisional-organisation.yaml"]["provisional_organisation"]
@@ -232,7 +302,8 @@ def write_views(parts: dict, showcase: dict) -> None:
     for position in organisation["positions"]:
         row = staff_rows[position["id"]]
         chart.append({"id": position["id"], "companyId": position["company"], "title": position["title"],
-                      "department": position["department"], "name": position["person"],
+                      "titleAr": TITLES_AR[position["title"]], "department": position["department"],
+                      "departmentAr": DEPARTMENTS_AR[position["department"]], "name": position["person"],
                       "nameAr": row["name_ar"], "reportsTo": position["reports_to"] or ""})
         own.setdefault(position["company"], []).append({
             "id": position["id"], "nationality": row["nationality"], "startDay": row["start_day"],
@@ -245,11 +316,24 @@ def write_views(parts: dict, showcase: dict) -> None:
     for worker in workers:
         registers.setdefault(holder[worker["companyId"]], []).append(worker)
 
+    # Company documents: everyone on the project may read a company's flags (which document, until
+    # when), never its number or file; the number is in the view of the company that holds it.
+    company_documents = documents["company_documents"]
+    flags = [{"companyId": d["company"], "type": d["type"], "day": d["expiry_day"]} for d in company_documents]
+    held_documents = {}
+    for d in company_documents:
+        held_documents.setdefault(holder[d["company"]], []).append(
+            {"id": d["id"], "companyId": d["company"], "type": d["type"], "number": d["number"],
+             "day": d["expiry_day"]})
+
     VIEWS.mkdir(parents=True, exist_ok=True)
     write = lambda name, value: (VIEWS / name).write_text(
         json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     write("facts.json", facts)
     write("chart.json", chart)
+    write("company-flags.json", flags)
+    for company, held in held_documents.items():
+        write(f"company-documents-{company}.json", held)
     for company, staff in own.items():
         write(f"staff-{company}.json", staff)
     for company, held in registers.items():
@@ -301,7 +385,7 @@ def main() -> int:
         "# permit (labour card), medical, insurance, induction_valid, certificate, height (work at height)",
         "# and access (access card) are the expiry days of those documents; a number is 999-<kind>-<id>.",
         "# attendance: one letter for each of the last 30 days, oldest first (P present, L late, A absent,",
-        "# X blocked at the gate, - not yet on the project); the screen shows Sundays as the weekly off.",
+        "# X blocked at the gate, - not yet on the project).",
         "provisional_showcase_people:",
         "  camps:",
     ]

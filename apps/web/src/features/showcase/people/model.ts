@@ -112,7 +112,7 @@ function tradesOf(workers: readonly Worker[]): TradeCount[] {
  * A line is shown only when it holds at least five and either one holder put all of it there or at
  * least five remain without the largest holder's share: a holder could otherwise subtract its own.
  */
-function mayPublish(
+export function mayPublish(
   workers: readonly Worker[],
   companies: readonly CompanyFacts[],
   mainContractorId: string,

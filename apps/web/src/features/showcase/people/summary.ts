@@ -9,6 +9,7 @@ import {
   type DayAttendance,
   documentState,
   isBlockedAtGate,
+  mayPublish,
   publishedCounts,
   type TradeCount,
   type Worker,
@@ -32,6 +33,8 @@ export interface GroupSummary {
   readonly trades: readonly TradeCount[];
   readonly today: DayAttendance;
   readonly blockedAtGate: number;
+  /** Four weeks ago and now; `null` where a number of that week may not be shown. */
+  readonly fourWeeksAgo: number | null;
   readonly categories: Readonly<Record<Category, StateCounts>>;
 }
 
@@ -59,12 +62,17 @@ function categoryCounts(workers: readonly Worker[], kinds: readonly string[]): S
   return counts;
 }
 
+const startedBy = <T extends { readonly startDay: number }>(workers: readonly T[], day: number) =>
+  workers.filter((worker) => worker.startDay <= day);
+
 const summarise = (
   companyId: string | null,
   workers: readonly Worker[],
   trades: readonly TradeCount[],
+  fourWeeksAgo: number | null,
 ): GroupSummary => ({
   companyId,
+  fourWeeksAgo,
   deployed: workers.length,
   trades,
   today: attendanceOn(workers, 0),
@@ -84,15 +92,17 @@ export function buildSummary(
 ): Summary {
   const published = publishedCounts(workers, companies, mainContractorId);
   const shown = new Set(published.companies.map((line) => line.companyId));
-  const groups = published.companies.map((line) =>
-    summarise(
-      line.companyId,
-      workers.filter((worker) => worker.companyId === line.companyId),
-      line.trades,
-    ),
-  );
+  // An earlier week's number is a number like any other: the same rule decides whether it shows.
+  const before = (members: typeof workers) => {
+    const then = startedBy(members, -28);
+    return mayPublish(then, companies, mainContractorId) ? then.length : null;
+  };
+  const groups = published.companies.map((line) => {
+    const members = workers.filter((worker) => worker.companyId === line.companyId);
+    return summarise(line.companyId, members, line.trades, before(members));
+  });
   const small = workers.filter((worker) => !shown.has(worker.companyId));
-  if (published.others !== null) groups.push(summarise(null, small, []));
+  if (published.others !== null) groups.push(summarise(null, small, [], before(small)));
   // Every figure below counts the people of the lines, so none of them gives the rest away.
   const counted = workers.filter(
     (worker) => shown.has(worker.companyId) || published.others !== null,
@@ -104,7 +114,7 @@ export function buildSummary(
     days: Array.from({ length: DAYS }, (_, index) => attendanceOn(counted, index - (DAYS - 1))),
     deployedByWeek: Array.from(
       { length: WEEKS },
-      (_, week) => counted.filter((worker) => worker.startDay <= (week - (WEEKS - 1)) * 7).length,
+      (_, week) => startedBy(counted, (week - (WEEKS - 1)) * 7).length,
     ),
   };
 }

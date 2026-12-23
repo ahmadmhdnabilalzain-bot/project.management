@@ -53,10 +53,24 @@ export interface Seat {
   readonly id: string;
   readonly companyId: string;
   readonly title: string;
+  readonly titleAr: string;
   readonly department: string;
+  readonly departmentAr: string;
   readonly name: string;
   readonly nameAr: string;
   readonly reportsTo: string;
+}
+
+/** What anyone on the project may read about a company's papers: which, and until when. */
+export interface CompanyFlag {
+  readonly companyId: string;
+  readonly type: string;
+  readonly day: number;
+}
+
+export interface CompanyDocument extends CompanyFlag {
+  readonly id: string;
+  readonly number: string;
 }
 
 export interface Facts {
@@ -73,7 +87,12 @@ export interface Facts {
     readonly name: string;
     readonly name_ar: string;
   }[];
-  readonly trades: readonly { readonly name: string; readonly name_ar: string }[];
+  readonly trades: readonly {
+    readonly name: string;
+    readonly name_ar: string;
+    /** The certificate the trade needs, or `none`. */
+    readonly certificate: string;
+  }[];
   readonly plannedByWeek: readonly number[];
 }
 
@@ -82,6 +101,9 @@ export interface PeopleView {
   readonly chart: readonly Seat[];
   readonly summary: Summary;
   readonly ownStaff: readonly StaffMember[];
+  readonly companyFlags: readonly CompanyFlag[];
+  /** With numbers: the viewer's own papers and those it holds for companies without a login. */
+  readonly ownCompanyDocuments: readonly CompanyDocument[];
   /** `null` for a company that holds no worker: it reads counts. */
   readonly register: Register | null;
 }
@@ -100,12 +122,22 @@ async function required<T>(name: string): Promise<T> {
 }
 
 export async function loadPeopleView(companyId: string): Promise<PeopleView> {
-  const [facts, chart, summary, ownStaff, register] = await Promise.all([
+  const [facts, chart, summary, ownStaff, register, companyFlags, own] = await Promise.all([
     required<Facts>('facts'),
     required<readonly Seat[]>('chart'),
     required<Summary>('summary'),
     load<readonly StaffMember[]>(`staff-${companyId}`),
     load<Register>(`register-${companyId}`),
+    required<readonly CompanyFlag[]>('company-flags'),
+    load<readonly CompanyDocument[]>(`company-documents-${companyId}`),
   ]);
-  return { facts, chart, summary, ownStaff: ownStaff ?? [], register };
+  return {
+    facts,
+    chart,
+    summary,
+    ownStaff: ownStaff ?? [],
+    register,
+    companyFlags,
+    ownCompanyDocuments: own ?? [],
+  };
 }

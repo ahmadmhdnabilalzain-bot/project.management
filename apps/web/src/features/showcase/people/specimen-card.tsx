@@ -31,9 +31,19 @@ export const initialsOf = (name: string): string =>
     .map((part) => Array.from(part)[0] ?? '')
     .join(' ');
 
-function Field({ label, value, ltr }: { label: string; value: string; ltr?: boolean }) {
+function Field({
+  label,
+  value,
+  ltr,
+  className,
+}: {
+  label: string;
+  value: string;
+  ltr?: boolean;
+  className?: string;
+}) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-xs text-text-muted">{label}</dt>
       <dd className="text-sm font-medium" dir={ltr === true ? 'ltr' : undefined}>
         {value}
@@ -57,9 +67,7 @@ export function SpecimenCard({ labels, name, number, nationality, expiry }: Spec
           {initialsOf(name)}
         </div>
         <dl className="grid flex-1 grid-cols-2 gap-x-3 gap-y-2">
-          <div className="col-span-2">
-            <Field label={labels.name} value={name} />
-          </div>
+          <Field label={labels.name} value={name} className="col-span-2" />
           <Field label={labels.number} value={number} ltr />
           <Field label={labels.nationality} value={nationality} />
           <Field label={labels.expiry} value={expiry} />

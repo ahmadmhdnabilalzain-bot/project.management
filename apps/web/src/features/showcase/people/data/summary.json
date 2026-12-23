@@ -2,6 +2,7 @@
   "groups": [
     {
       "companyId": "gc-ironbark",
+      "fourWeeksAgo": 55,
       "deployed": 62,
       "trades": [
         {
@@ -61,6 +62,7 @@
     },
     {
       "companyId": "mep-palmcool",
+      "fourWeeksAgo": 27,
       "deployed": 30,
       "trades": [
         {
@@ -108,6 +110,7 @@
     },
     {
       "companyId": "dom-quillon-hvac",
+      "fourWeeksAgo": 12,
       "deployed": 14,
       "trades": [
         {
@@ -151,6 +154,7 @@
     },
     {
       "companyId": "dom-bluewren-plumbing",
+      "fourWeeksAgo": 11,
       "deployed": 13,
       "trades": [
         {
@@ -190,6 +194,7 @@
     },
     {
       "companyId": "dom-glasswing-facade",
+      "fourWeeksAgo": 12,
       "deployed": 13,
       "trades": [
         {
@@ -233,6 +238,7 @@
     },
     {
       "companyId": "dom-emberline-fire",
+      "fourWeeksAgo": 11,
       "deployed": 12,
       "trades": [
         {
@@ -272,6 +278,7 @@
     },
     {
       "companyId": "dom-amberfield-boards",
+      "fourWeeksAgo": 10,
       "deployed": 11,
       "trades": [
         {
@@ -315,6 +322,7 @@
     },
     {
       "companyId": "dom-tidemark-wp",
+      "fourWeeksAgo": 10,
       "deployed": 10,
       "trades": [
         {
@@ -354,6 +362,7 @@
     },
     {
       "companyId": "dom-meadowlark-ceilings",
+      "fourWeeksAgo": 7,
       "deployed": 8,
       "trades": [
         {
@@ -393,6 +402,7 @@
     },
     {
       "companyId": "nsc-skyhollow-lifts",
+      "fourWeeksAgo": 5,
       "deployed": 7,
       "trades": [
         {
