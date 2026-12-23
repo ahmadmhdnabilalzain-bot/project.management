@@ -1,6 +1,6 @@
 import { submittalDetailSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { toAuditSnapshot, toSubmittalDetail } from './submittal.mapper.js';
+import { toAuditSnapshot, toRevisionDetail, toSubmittalDetail } from './submittal.mapper.js';
 import type { Submittal } from './submittal.model.js';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -108,22 +108,28 @@ describe('the files of a submittal in a response', () => {
     copyFailureCode: 'SOURCE_ENCRYPTED',
     uploadedOrgId: OWNER,
   };
-  const shown = (orgId: string) =>
-    toSubmittalDetail(submittal({ files: [file] }), viewer(orgId, false)).files;
+  it.each([
+    ['the record', toSubmittalDetail],
+    ['one of its revisions', toRevisionDetail],
+  ])(
+    'by %s gives the reason of a refusal to the company that uploaded the file alone',
+    (_, map) => {
+      const shown = (orgId: string) =>
+        map(submittal({ files: [file] }), viewer(orgId, false)).files;
 
-  it('gives the reason of a refusal to the company that uploaded the file alone', () => {
-    expect(shown(OWNER)).toEqual([
-      {
-        attachmentId: ID,
-        role: 'datasheet',
-        copyState: 'refused',
-        copyFailureCode: 'SOURCE_ENCRYPTED',
-      },
-    ]);
-    expect(shown(READER)).toEqual([
-      { attachmentId: ID, role: 'datasheet', copyState: 'refused', copyFailureCode: null },
-    ]);
-  });
+      expect(shown(OWNER)).toEqual([
+        {
+          attachmentId: ID,
+          role: 'datasheet',
+          copyState: 'refused',
+          copyFailureCode: 'SOURCE_ENCRYPTED',
+        },
+      ]);
+      expect(shown(READER)).toEqual([
+        { attachmentId: ID, role: 'datasheet', copyState: 'refused', copyFailureCode: null },
+      ]);
+    },
+  );
 
   it('keeps neither the copy state nor the package name in the audit chain', () => {
     const kept = toAuditSnapshot(submittal({ files: [file] }));

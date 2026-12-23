@@ -1,3 +1,4 @@
+import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
@@ -233,9 +234,7 @@ export type SetSubmittalFileRequest = z.infer<typeof setSubmittalFileRequestSche
 /** One submittal with the revisions the caller's company may see, newest first. */
 export const submittalDetailSchema = submittalSchema.extend({
   /** The work package of the revision shown, so that whoever reads the record sees its name. */
-  workPackage: z
-    .object({ code: z.string(), nameEn: z.string(), nameAr: z.string().nullable() })
-    .nullable(),
+  workPackage: namedWorkPackageSchema.nullable(),
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),

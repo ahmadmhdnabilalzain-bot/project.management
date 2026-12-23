@@ -95,10 +95,7 @@ export async function startMigrationServer(): Promise<MigrationServer> {
   };
   const admin = openPool(container.getConnectionUri());
   const open = async (name: string, stopBefore: number | 'all') => {
-    const superuser =
-      name === container.getDatabase()
-        ? admin
-        : openPool(urlFor(name));
+    const superuser = name === container.getDatabase() ? admin : openPool(urlFor(name));
     if (name !== container.getDatabase()) {
       await admin.query(`create database ${name} owner pm_migrator`);
     }

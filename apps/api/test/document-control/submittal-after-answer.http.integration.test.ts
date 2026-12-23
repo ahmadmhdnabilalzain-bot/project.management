@@ -3,9 +3,9 @@
  * withdrawn. Real application, real sessions, real routes; only the identity provider, the uploaded
  * bytes and the copy job are stand-ins.
  */
-import type { SubmittalDetail } from '@pm/contracts';
-import { randomUUID } from 'node:crypto';
+import type { SubmittalDetail, SubmittalRevisionDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedWorkPackage } from '../support/work-package.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
@@ -285,13 +285,11 @@ describe('the copies a submit needs', () => {
 
 describe('the drawing number a shop drawing names', () => {
   it('has to be that of the sheet which answers to this revision', async () => {
-    const trade = randomUUID();
-    await run(
-      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-         sort_order, created_by, updated_by)
-       values ($1, $2, $3, 'project', 'CEIL', 'Ceilings', '/CEIL', 0, 0, $4, $4)`,
-      [trade, IDS.tenantA, IDS.projectA1, userOf('engineer')],
-    );
+    const trade = await seedWorkPackage(run, {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      userId: userOf('engineer'),
+    });
     const id = await create({
       kind: 'shop_drawing',
       specSection: undefined,
@@ -373,26 +371,33 @@ describe('the copy for review of each file, as a response says it', () => {
       ['ready', null],
       ['ready', null],
     ]);
+    const revision = await call(
+      'resident',
+      'GET',
+      `/submittals/${id}/revisions/${seen.revisionId}`,
+    );
+    expect(revision.statusCode, revision.body).toBe(200);
+    for (const file of [...seen.files, ...revision.json<SubmittalRevisionDetail>().files]) {
+      expect(Object.keys(file).sort()).toEqual([
+        'attachmentId',
+        'copyFailureCode',
+        'copyState',
+        'role',
+      ]);
+    }
   });
 });
 
 describe('the work package a submittal names, as a response says it', () => {
   it('carries its code and names to whoever may read the record', async () => {
-    // A project has one root, which an earlier test may have made.
-    await run(
-      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-         sort_order, created_by, updated_by)
-       select $1, $2, $3, 'project', 'CEIL', 'Ceilings', '/CEIL', 0, 0, $4, $4
-        where not exists (select 1 from wbs_nodes where project_id = $3 and parent_id is null)`,
-      [randomUUID(), IDS.tenantA, IDS.projectA1, userOf('engineer')],
-    );
-    const trade = randomUUID();
-    await run(
-      `insert into wbs_nodes (id, tenant_id, project_id, parent_id, node_type, code, name_en,
-         name_ar, path, depth, sort_order, created_by, updated_by)
-       select $1, $2, $3, id, 'package', 'FLR', 'Flooring', 'الأرضيات', path || '/FLR', 1, 0, $4, $4
-         from wbs_nodes where project_id = $3 and parent_id is null`,
-      [trade, IDS.tenantA, IDS.projectA1, userOf('engineer')],
+    const trade = await seedWorkPackage(
+      run,
+      { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') },
+      {
+        code: 'FLR',
+        nameEn: 'Flooring',
+        nameAr: 'الأرضيات',
+      },
     );
     const id = await create({ wbsNodeId: trade });
     await addRequiredFiles(id);
@@ -403,7 +408,12 @@ describe('the work package a submittal names, as a response says it', () => {
       code: 'FLR',
       nameEn: 'Flooring',
       nameAr: 'الأرضيات',
+      parents: [],
     });
     expect((await read('engineer', await create())).workPackage).toBeNull();
+
+    // It stays named after it is archived, though it can no longer be chosen.
+    await run(`update wbs_nodes set deleted_at = now() where id = $1`, [trade]);
+    expect((await read('resident', id)).workPackage).toMatchObject({ code: 'FLR' });
   });
 });
