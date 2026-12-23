@@ -230,7 +230,8 @@ describe('the demo submittals', () => {
       { version: 1, by_a_person: true },
       { version: 2, by_a_person: false },
     ]);
-  });
+    // It enters the whole example through the product, twice.
+  }, 120_000);
 
   it('asks a signature of what is still open and invents none for what was answered', async () => {
     const { rows } = await fixture.postgres.adminPool.query<{ version: number; state: string }>(
