@@ -45,9 +45,9 @@ The server was **faked**: it answered sign-in, the project and the permissions o
 
 ## Fixed by the owners of the areas, seen on `97f49abd`
 
-- 1. The lobby stone waits for the developer everywhere: not in the store, and "In review" for the contractor.
-- 3. Handover and readiness both count 9 of 20 authority requirements.
-- 8. The stages page and the contract give the same handover day (9 October 2027, opened on 23 December).
+- Finding 1: the lobby stone waits for the developer everywhere: not in the store, and "In review" for the contractor.
+- Finding 3: handover and readiness both count 9 of 20 authority requirements.
+- Finding 8: the stages page and the contract give the same handover day (9 October 2027, opened on 23 December).
 
 ## What a developer would still ask
 
