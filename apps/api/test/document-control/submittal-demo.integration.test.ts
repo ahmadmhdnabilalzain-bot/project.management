@@ -200,10 +200,11 @@ describe('the demo submittals', () => {
   it('stand where the seed file puts them, and a second run adds nothing', async () => {
     await seed();
     // The three shop drawings have their sheet; a material submittal has two files and no sheet.
-    expect(attached.filter((file) => file !== null)).toEqual([
+    // The answered submittals are sent first, so the order of the sheets is not the list's.
+    expect(attached.filter((file) => file !== null).sort()).toEqual([
+      'ARC-SD-501-A.pdf',
       'ARC-SD-502-A.pdf',
       'STR-SD-101-C.pdf',
-      'ARC-SD-501-A.pdf',
     ]);
     const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;
     expect(attached.filter((file) => file === null)).toHaveLength(2 * materials);

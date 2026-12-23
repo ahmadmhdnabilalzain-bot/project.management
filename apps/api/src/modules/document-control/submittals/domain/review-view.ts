@@ -76,7 +76,7 @@ export function mayReadResult(
 }
 
 /** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
-function hasEnded(state: SubmittalState, steps: readonly ReviewStepRecord[]): boolean {
+export function hasEnded(state: SubmittalState, steps: readonly ReviewStepRecord[]): boolean {
   if (state !== 'withdrawn') return ENDED.has(state);
   return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }

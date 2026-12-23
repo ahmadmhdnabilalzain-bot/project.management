@@ -2,7 +2,7 @@ import type { SubmittalSignature } from '@pm/contracts';
 import type { Database } from '../../../platform/database/database.js';
 import type { SignatureHistory } from '../../signatures/services/signature-history.js';
 import { DEFAULT_SIGNING_ACR } from '../../signatures/services/decision-signing.js';
-import { isSubmittalOutcome, mayReadResult } from './domain/review-view.js';
+import { isSubmittalOutcome, hasEnded, mayReadResult } from './domain/review-view.js';
 import { notFound } from './submittal.errors.js';
 import type { SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalRepository } from './submittal.repository.js';
@@ -38,7 +38,13 @@ export class SubmittalSignatureService {
       const readable = new Map(
         submittal.revisions.flatMap((revision) =>
           (rounds.get(revision.id) ?? [])
-            .filter((step) => mayReadResult(step, caller.orgId, revision.state))
+            .filter((step) =>
+              mayReadResult(
+                step,
+                caller.orgId,
+                hasEnded(revision.state, rounds.get(revision.id) ?? []),
+              ),
+            )
             .map((step) => [step.stepId, { step, revisionNo: revision.revisionNo }] as const),
         ),
       );

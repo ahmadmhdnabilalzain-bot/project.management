@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
+  definitionHash,
   TemplateRepository,
+  validateDefinition,
   WORKFLOW_RULES,
   WorkflowRuleError,
 } from '../../platform/workflow/index.js';

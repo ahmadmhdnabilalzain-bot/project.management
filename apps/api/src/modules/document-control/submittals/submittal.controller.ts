@@ -181,6 +181,8 @@ export class SubmittalController {
     const target = { id: submittalId, revisionId };
     const found = await this.drafts.getRevision(caller, projectId, access, target);
     return toRevisionDetail(found, { caller, access });
+  }
+
   @Route(listSubmittalSignaturesRoute)
   @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
   async listSignatures(
