@@ -64,7 +64,7 @@ beforeAll(async () => {
     get generalDownload() {
       // The property is optional and read each time, so absent is `undefined` here.
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- absent is `undefined`
-      return (servesItsOwnFiles ? 'refused' : undefined)!;
+      return (servesItsOwnFiles ? ('refused' as const) : undefined)!;
     },
     get canonicalCopy() {
       return wantsCopy;
