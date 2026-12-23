@@ -6,6 +6,7 @@ export const MEETING_SERIES_TYPES = [
   'client_developer',
   'custom',
 ] as const;
+export const MEETING_SERIES_STATUSES = ['active', 'ended'] as const;
 export const MEETING_STATUSES = [
   'scheduled',
   'agenda_issued',

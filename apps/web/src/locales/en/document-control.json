@@ -55,6 +55,7 @@
     "errorTitle": "The drawing could not be loaded",
     "superseded": "Superseded by {{code}}. Do not build from this.",
     "notCurrent": "This revision is not current. Do not build from this.",
+    "void": "This drawing is void. Do not build from it.",
     "openCurrent": "Open {{code}}",
     "download": "Download {{code}}",
     "downloadMarked": "Download watermarked copy",

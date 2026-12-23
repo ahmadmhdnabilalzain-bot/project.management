@@ -28,7 +28,9 @@ type TitledCode =
   | ProblemCode
   | ContractProblemCode
   | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen']
-  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['drawingReferenceMismatch'];
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['drawingReferenceMismatch']
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['submittalCopyNotReady']
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['submittalCopyRefused'];
 
 const TITLES: Readonly<Record<TitledCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
@@ -101,6 +103,8 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch]: 'Drawing Number Mismatch',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady]: 'File Still Being Prepared',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused]: 'File Cannot Be Reviewed',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
   [PROBLEM_CODES.canonicalCopyRestartLimit]: 'Canonical Copy Restart Limit',
   [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',

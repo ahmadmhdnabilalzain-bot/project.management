@@ -645,25 +645,23 @@ Client address (run it from a machine whose public address you know, for example
    your own address in `clientIp`, not `203.0.113.9`.
 
 API and auth-edge probes (run after the deploy; `WEB` is the public app address).
-The authentication module of ADR-0011 is not in this tree yet, so the probes marked
-"after ADR-0011" return 404 until it lands. Reconcile the two auth paths with the ADR
-when it merges: the callback is `/api/auth/callback`, and the session endpoint must be
-the one path the ADR names.
 
 ```bash
 code() { curl -s -o /dev/null -w '%{http_code}\n' "$@"; }
 
-# A. After ADR-0011: an unauthenticated call to a protected route is 401, never 403 or 500
-code WEB/api/v1/projects                                   # 401
+# A. An unauthenticated call to a protected route is 401, never 403 or 500
+code WEB/api/auth/projects                                 # 401
 
 # B. Unknown routes: 404 with a problem+json body and no stack trace
 curl -s -D - WEB/api/no-such-route | grep -iE '^HTTP|^content-type'   # 404, application/problem+json
 curl -s WEB/api/no-such-route | grep -ciE 'stack|node_modules|\.ts:[0-9]'   # 0
 
-# C. After ADR-0011: auth endpoints exist only on the paths the ADR names
-code WEB/api/auth/callback                                 # not 404 (400 without parameters)
-code WEB/api/auth/session                                  # not 404 (401 without a cookie)
-for p in /api/auth /api/auth/ /api/auth/login /api/auth/token /api/auth/admin /api/auth/callback/x /api/auth/session/x; do
+# C. The sign-in routes (ADR-0011)
+curl -s WEB/api/auth/session                               # {"authenticated":false}
+code WEB/api/auth/login                                    # 302, to AUTH
+code WEB/api/auth/callback                                 # 302, to /login-failed (no parameters)
+code -X POST WEB/api/auth/backchannel-logout               # 404: the web edge never forwards it
+for p in /api/auth /api/auth/ /api/auth/token /api/auth/admin /api/auth/callback/x /api/auth/session/x; do
   printf '%s %s\n' "$(code "WEB$p")" "$p"                   # each 404
 done
 ```

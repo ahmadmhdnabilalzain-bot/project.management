@@ -128,6 +128,8 @@ export class AuthFlowService {
       stepUp?: { readonly acr: AcrLevel; readonly session: ActiveSession } | undefined;
       /** The invitation this sign-in accepts. */
       invitation?: InvitationRef | undefined;
+      /** The person types the password, whatever the provider remembers. */
+      forceLogin?: boolean | undefined;
     },
     caller: CallerContext,
   ): Promise<LoginStart> {
@@ -198,7 +200,7 @@ export class AuthFlowService {
         redirectUri: this.redirectUri,
         askAddress: input.invitation !== undefined,
         reauthenticate: input.stepUp === undefined ? undefined : { acr: input.stepUp.acr },
-        forceLogin: input.invitation !== undefined,
+        forceLogin: input.invitation !== undefined || input.forceLogin === true,
       }),
       txCookie: { name: txCookieName(sha256Hex(state)), value: txId },
     };

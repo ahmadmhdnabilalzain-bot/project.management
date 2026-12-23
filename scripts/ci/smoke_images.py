@@ -830,6 +830,8 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     )
 
     migration_env = {
+        # The stack has no TLS, which only the production profile (the image's default) refuses.
+        "DEPLOYMENT_PROFILE": "demo",
         "DATABASE_MIGRATION_URL": f"postgres://pm_migrator:{password['migrator']}@postgres:5432/app",
     }
     migrate = stack.run(

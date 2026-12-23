@@ -4,7 +4,7 @@ import { authTestEnvironment } from './auth-test-environment.js';
 import { loadConfig } from './index.js';
 
 const base = {
-  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
   NODE_ENV: 'test',
   ...TEST_INSTALLATION,
   // The browser-session settings are mandatory outside `local` too (ADR-0011).

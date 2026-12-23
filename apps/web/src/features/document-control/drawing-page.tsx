@@ -17,6 +17,9 @@ import { SheetPanel } from './sheet-panel';
 import { Statement } from './sheet-statement';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
+/** The strip that says not to build from what is on screen. */
+const WARNING =
+  'flex flex-wrap items-center justify-between gap-3 rounded-card border border-critical-line bg-critical-tint p-4 font-medium text-critical';
 
 /** One drawing: whether what you see is current, and its revisions. */
 export function DrawingPage() {
@@ -74,6 +77,7 @@ function Drawing({
           : undefined;
   const title = text.title(drawing);
   useDocumentTitle(title);
+  const isVoid = drawing.status === 'void';
 
   return (
     <>
@@ -86,8 +90,12 @@ function Drawing({
           <p className="flex flex-wrap items-center gap-3">
             <bdi className="text-lg font-semibold">{drawing.ref}</bdi>
             {/* With a revision withheld and none to show, "not published" would be untrue. */}
-            {(revision !== undefined || !drawing.publishedRevisionWithheld) && (
-              <StateBadge revision={revision} currentCode={current?.code} />
+            {isVoid ? (
+              <Badge>{t('register.void')}</Badge>
+            ) : (
+              (revision !== undefined || !drawing.publishedRevisionWithheld) && (
+                <StateBadge revision={revision} currentCode={current?.code} />
+              )
             )}
           </p>
         }
@@ -95,12 +103,23 @@ function Drawing({
           ? {}
           : {
               actions: (
-                <Download projectId={projectId} drawingId={drawing.id} revision={revision} />
+                // What one revision's download said is not said of another.
+                <Download
+                  key={revision.id}
+                  projectId={projectId}
+                  drawingId={drawing.id}
+                  revision={revision}
+                />
               ),
             })}
       />
       {closedMessage && revision && <Note>{closedMessage}</Note>}
-      {revision?.container === 'archived' && (
+      {isVoid && (
+        <div role="alert" className={`mb-4 ${WARNING}`}>
+          <p>{t('drawing.void')}</p>
+        </div>
+      )}
+      {!isVoid && revision?.container === 'archived' && (
         <NotCurrentWarning
           projectId={projectId}
           drawing={drawing}
@@ -177,10 +196,7 @@ function NotCurrentWarning({
   const { t } = useTranslation('document-control');
   const current = drawing.currentRevision;
   return (
-    <div
-      role="alert"
-      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-critical-line bg-critical-tint p-4 font-medium text-critical"
-    >
+    <div role="alert" className={`mb-4 ${WARNING}`}>
       <p>
         {current && revision.archiveReason === 'superseded'
           ? t('drawing.superseded', { code: current.code })

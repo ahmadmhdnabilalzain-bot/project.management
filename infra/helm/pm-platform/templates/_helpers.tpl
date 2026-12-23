@@ -158,3 +158,25 @@ Call with a dict: root, component, constraints. */}}
 {{- $path := printf "files/key-store/%s" .name -}}
 {{- required (printf "%s is missing or empty in this chart" $path) (.root.Files.Get $path) -}}
 {{- end -}}
+
+{{/* The opt-outs from verified TLS, rendered only when switched on. */}}
+{{- define "pm.databaseTransportEnv" -}}
+{{- if (.Values.database).allowPlaintext }}
+- name: DATABASE_ALLOW_PLAINTEXT
+  value: "true"
+{{- end }}
+{{- end -}}
+
+{{- define "pm.valkeyTransportEnv" -}}
+{{- if (.Values.valkey).allowPlaintext }}
+- name: VALKEY_ALLOW_PLAINTEXT
+  value: "true"
+{{- end }}
+{{- end -}}
+
+{{- define "pm.sessionValkeyTransportEnv" -}}
+{{- if (.Values.session).valkeyAllowPlaintext }}
+- name: SESSION_VALKEY_ALLOW_PLAINTEXT
+  value: "true"
+{{- end }}
+{{- end -}}

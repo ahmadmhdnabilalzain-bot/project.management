@@ -8,6 +8,19 @@ import { holdClockDuringEachTest } from './support/hold-clock.js';
 afterEach(closeAuthApps);
 
 describe('auth-session HTTP API', () => {
+  it.each([
+    ['', [null, null]],
+    ['&fresh=1', ['login', '0']],
+  ])('asks the provider for the password only when told to: "%s"', async (query, asked) => {
+    const s = await startAuthApp();
+
+    const login = await new Browser(s).request('GET', `/api/auth/login?return_to=%2F${query}`);
+
+    expect(login.statusCode).toBe(302);
+    const url = new URL(String(login.headers.location));
+    expect([url.searchParams.get('prompt'), url.searchParams.get('max_age')]).toEqual(asked);
+  });
+
   it('signs in end to end and serves the session without ever returning a token', async () => {
     const s = await startAuthApp();
     s.identities.link('sub-http-1', [randomUUID()]);

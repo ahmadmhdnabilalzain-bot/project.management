@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { createApiClient } from './client';
 import { API_CLIENT_ERROR, ApiError } from './errors';
+import { isTransient } from './query-client';
 
 const silentLog = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -235,6 +236,45 @@ describe('createApiClient', () => {
       }),
     );
     expect(JSON.stringify(log.warn.mock.calls)).not.toContain(organisationId);
+  });
+
+  it.each([
+    ['the connection drops', API_CLIENT_ERROR.network, new AbortController()],
+    ['the timeout fires', API_CLIENT_ERROR.timeout, AbortSignal.abort()],
+  ] as const)(
+    'reports_a_body_that_breaks_off_as_a_passing_failure_when_%s',
+    async (_name, code, timeout) => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError('terminated'));
+        },
+      });
+      const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(body));
+      const client = createApiClient({
+        baseUrl: '/api',
+        fetchFn,
+        log: silentLog,
+        timeoutSignal: () => (timeout instanceof AbortController ? timeout.signal : timeout),
+      });
+
+      const failure: unknown = await client.call(livenessRoute).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(ApiError);
+      expect(failure).toMatchObject({ code });
+      expect(isTransient(failure)).toBe(true);
+    },
+  );
+
+  it.each([
+    [true, '1'],
+    [false, null],
+  ] as const)('says_that_a_call_is_in_the_background_only_when_it_is_%s', async (flag, header) => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+
+    await clientWith(fetchFn).call(livenessRoute, { isBackground: flag });
+
+    const [, init] = fetchFn.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('x-pm-background')).toBe(header);
   });
 
   it('times_out_a_call_whose_timeout_signal_fires', async () => {

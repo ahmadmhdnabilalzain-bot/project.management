@@ -56,6 +56,12 @@ p() { kubectl exec -it -n <namespace> "$pod" -- "$@"; }
 An administrator token is never put in a variable or on a command line: `bao login` keeps it in the
 container's memory, and later commands use it from there.
 
+**A client installation of the application on Compose is not supported yet.** The Compose files of
+this repository run the key store (`compose.yaml`) and the key guard (`guard.compose.yaml`); none
+runs the API, the relay or the worker. Where a command below names `<api service>`, it stands for an
+API service that this repository does not provide: run the same command in your API container, or
+use the Kubernetes form.
+
 ## 1. Certificate
 
 TLS is required. Skip this if the client's own authority issues the certificate. It must name

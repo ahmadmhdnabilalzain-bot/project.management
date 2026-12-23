@@ -67,6 +67,9 @@ spec:
               value: {{ .Values.config.trustProxyHops | quote }}
             - name: DATABASE_POOL_MAX
               value: {{ .Values.database.poolMax | quote }}
+            {{- include "pm.databaseTransportEnv" . | nindent 12 }}
+            {{- include "pm.valkeyTransportEnv" . | nindent 12 }}
+            {{- include "pm.sessionValkeyTransportEnv" . | nindent 12 }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -157,26 +160,6 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.session.ipPepperSecretRef.name }}
                   key: {{ .Values.session.ipPepperSecretRef.key }}
-            - name: SMTP_HOST
-              value: {{ .Values.smtp.host | quote }}
-            - name: SMTP_PORT
-              value: {{ .Values.smtp.port | quote }}
-            - name: SMTP_SECURE
-              value: {{ .Values.smtp.secure | quote }}
-            {{- with .Values.smtp.from }}
-            - name: SMTP_FROM
-              value: {{ . | quote }}
-            {{- end }}
-            - name: SMTP_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.smtp.authSecretRef.name }}
-                  key: {{ .Values.smtp.authSecretRef.usernameKey }}
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.smtp.authSecretRef.name }}
-                  key: {{ .Values.smtp.authSecretRef.passwordKey }}
           # Startup gives a slow node up to 60 s before liveness can restart the pod.
           startupProbe:
             httpGet:
