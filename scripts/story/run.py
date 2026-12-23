@@ -160,7 +160,8 @@ def up() -> None:
     # The role script of the development stack gives known passwords: replaced before use.
     psql("".join(f"ALTER ROLE {role} PASSWORD '{values[name]}';\n" for role, name in DATABASE_ROLES.items()))
     compose("run", "--rm", "-T", "migrate")
-    psql((ROOT / "infra/story/seed.sql").read_text(encoding="utf-8"))
+    for seed in ("seed.sql", "contracts-seed.sql"):
+        psql((ROOT / "infra/story" / seed).read_text(encoding="utf-8"))
     compose("up", "-d", "api", "relay", "worker", "web", "tls")
     wait_until_ready()
     print(f"The story stack is up at {WEB} after {time.monotonic() - started:.0f} s.")

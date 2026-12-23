@@ -84,6 +84,70 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000011",
+      "username": "contracts.client",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Huda",
+      "lastName": "Karim",
+      "email": "contracts.client@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000012",
+      "username": "contracts.consultant",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Yusuf",
+      "lastName": "Amin",
+      "email": "contracts.consultant@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000013",
+      "username": "contracts.main",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Lina",
+      "lastName": "Farouk",
+      "email": "contracts.main@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000014",
+      "username": "contracts.second",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karim",
+      "lastName": "Zayed",
+      "email": "contracts.second@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }
