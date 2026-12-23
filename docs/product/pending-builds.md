@@ -16,7 +16,7 @@ Nothing new starts before this is done. One worker for each lane.
 
 | Lane | What | Slices, in order |
 | --- | --- | --- |
-| Room in the web app first | #507: parts of the web app load only when needed; then the rule for the spelling of a discipline | none in the build plan |
+| Small rules first | The rule for the spelling of a discipline | none in the build plan |
 | Meetings | #411, then #500, then #506: minutes, actions, screens | M06-3a, M06-4a, M06-5b |
 | Site | #494 daily report; the screen of who answers for what | M06-6a, M05-4b |
 | Inspections | #495 screens, #501 files, then hold points, demo data and timers | M07-2a |
@@ -381,7 +381,7 @@ On main: M23-4a, M23-4b, M23-6b.
 | DWG to PDF | L-077 | Measured in `docs/design/cad-and-print.md`. Not built in before about 20 real drawings of the owner were tried. They are never committed |
 | Hand-over of the records of a company that leaves | `docs/design/party-hand-over.md` | #348 |
 | One rule for the spelling of a discipline | leader, 23 December | Not started. The spelling never decides access: one key in upper case in `@pm/policy`, every SQL filter compares with `upper(...)`, stored values stay, new records are written in upper case |
-| Parts of the web app that load only when needed | the limit of 200 KB for the first load is nearly reached | #507, begun. Finish it before the next large screen, and never raise the limit |
+| Sheet viewers, charts and example pages keep the page standing when a part does not arrive | `shell/lazy-part.ts` | The overview and the project switcher do it since #507; the others can use the same helper |
 | The assistant and the hints read the regulations | L-078 | #416 brings the reference and its checker |
 | "The service is starting" instead of an endless "Loading" | the walk on the real server | Not started. Start in `apps/web/src/features/auth/session-gate.tsx` |
 | Printing the page of an answered submittal gives an empty box | the walk on the real server | Not started. The saved files print correctly |

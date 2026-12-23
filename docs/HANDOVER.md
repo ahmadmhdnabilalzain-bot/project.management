@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 18:41 UTC. The owner closed the day at 18:21 (L-098): nothing more is deployed, all sub sessions are closed, what was approved is merged, and this page says what is left. The leader was `session_01MHFn2pmJyvNikjPxyrMQCK`. Only the leader still works, on package 2 (see Active work).
+**Last updated:** 2026-12-23, 18:53 UTC. The owner closed the day at 18:21 (L-098): nothing more is deployed, all sub sessions are closed, what was approved is merged, and this page says what is left. The leader was `session_01MHFn2pmJyvNikjPxyrMQCK`. Only the leader still works, on package 2 (see Active work).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-099), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -133,7 +133,7 @@ Every session named in this repository is closed or out of reach. Their work is 
 
 - **Scope.** Release 1 has 174 slices; the counts are in `docs/product/pending-builds.md`. The demo looks much further than the product: about half of its areas are example pages without a database. Whoever sells must know which half.
 - **The two brochures.** They show everything as working (L-094, L-096). Each module they name has to be built before it is sold.
-- **The first load of the web app** is at about 199 of 200 KB. The next large screen needs parts that load only when needed.
+- **The first load of the web app** has a limit of 200 KB that is never raised. Measure the demo build too (`VITE_DEPLOYMENT_PROFILE=demo`): it is about 1.3 KB larger, and only CI built it. Arabic strings load apart since #508 (`i18n/language-loader.ts`).
 - **Review is the bottleneck.** Workers finish faster than reviews clear. Run reviews in parallel, one Sonnet agent per PR.
 - **Company isolation.** Clients are separated by having their own installations (L-059). The companies inside one installation are separated only by RLS, party scope and the fitness tests. Treat any RLS or definer finding as blocking.
 - **Many client copies (L-059).** Each fix must reach every client copy. Copies that drift from the master make upgrades slow and risky. RULINGS §13 sets the rules, and the release and upgrade procedure must exist before the first client copy is made.
@@ -164,7 +164,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 | Step | Lanes, with their slices in order | Done when |
 | --- | --- | --- |
-| 1. Close what is open | Room in the web app first; Meetings (M06-3a, M06-4a, M06-5b); Site (M06-6a, M05-4b); Inspections (M07-2a); Set-up of an installation (P-INSTALL); Documents of people (M11-7b); Drawings; Rules | No pull request is older than the newest merge, and update 1 of the demo is online. |
+| 1. Close what is open | Small rules first; Meetings (M06-3a, M06-4a, M06-5b); Site (M06-6a, M05-4b); Inspections (M07-2a); Set-up of an installation (P-INSTALL); Documents of people (M11-7b); Drawings; Rules | No pull request is older than the newest merge, and update 1 of the demo is online. |
 | 2. Finish the base and show what is already built | Platform (P-ENG2, P-NTF3, P-DOC2); Portals (L61-PORTAL, L61-RECORD); Documents (M02-6a, M02-10a, M02-7a, M02-8a, M02-13b); Stamps (M03-5a, M03-6b); Claims (L62-PAY-b); Programme (M04-4a, M04-5a, M04-6b); People and attendance (M11-3a, M11-5a, M11-8a, M10-3a, M10-6b); Dashboards (M09-3a, M09-4a, M09-5b) | Each of these areas replaces its example page in the demo, or adds a page, and a browser test walks it as three parties. |
 | 3. Quality, authorities, specified against submitted | Forms (M18-3a, M18-4b, M18-5a); Quality (M07-3a, M07-4a, M07-5a, M07-7a, M07-6b, L61-SITE); Site (M06-7a, M06-8b, L61-DELIV); Authorities (M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b); Specified against submitted (L-083) (M23-1a, M23-1b, M23-2a, M23-2b, M23-3a, M23-5a, M23-6a, M23-7a, M23-7b) | A submittal shows by itself where it differs from the specification. An inspection goes from request to result with photos. The deviation of an unlisted maker follows with step 4. |
 | 4. Money, tender, samples, decisions, handover | Variations (M13-1a, M13-2a, M13-3a, M13-4a, M13-5a, M13-6b); Tender (M14-1a, M14-2a, M14-3a, M14-4a, M14-5b); Material samples (M16-1a, M16-2a, M16-3a, M16-4a, M16-5b, M16-6); Client decisions (M17-1a, M17-2a, M17-3a, M17-4a, M17-5b); Handover (M15-1a, M15-2a, M15-3a, M15-4b) | A project can be walked from tender to handover without an example page. |
@@ -175,7 +175,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-The leader joins package 2 and tests it; nobody else works. Package 1 is the pull request that brings this page: #385, #390, #426, #396, #401, #413, #398, #402, #412, #403, #405, #395, #404, #464, #481 and #479, with the first version of #482 and #489. #488 went in before it.
+The leader joins package 2 and tests it; nobody else works. Package 1 is #508, which brings this page: #385, #390, #426, #396, #401, #413, #398, #402, #412, #403, #405, #395, #404, #464, #481, #479 and #507, with the first version of #482 and #489. #488 went in before it.
 
 ### Open pull requests
 
@@ -191,20 +191,19 @@ Read "Handover (closing)" at the top of each. "Draft" names the migration that s
 
 | Order | PR | What it is | State | What is left |
 | --- | --- | --- | --- | --- |
-| 1 | #507 `claude/p4-lazy-parts` | Parts of the web app that load later | Built in part, no review | First, because the first load is nearly at its limit. Rebuild the packages, run the web tests again, measure the size, let the sheet viewers, charts and example pages use the same helper, then a review |
-| 2 | #490 `claude/p4-install-screens` | Set-up screens for companies, projects and roles | Server approved, screens FIX | Points 1 to 5 of its screen review, each with a test (all in its handover): the company dialog that stays stuck, "Send again" only for an administrator's invitation, company names in Arabic on project pages, no part offered that the company already holds, a question before typed text is thrown away |
-| 3 | #495 `claude/p4-inspection-screens` | Screens of inspection requests | FIX, one item | In `raisableDisciplines`: a person without a limit is offered every discipline, also when a colleague is limited to one. Then a second look and the merge of main |
-| 4 | #501 `claude/p4-inspection-files` | Photos and files on an inspection request | Built, no review | A review (its four decisions are in its text), the whole API suite, draft `M07-2b`, clean checks |
-| 5 | #411 `claude/p4-meeting-minutes` | Minutes: draft, items, issue | FIX, two items | The list of companies without a copy goes only to the company that runs the series, in the route and in a restrictive database rule; a test that a person who may view but not create reads no draft. Then draft `M06-3a` |
-| 6 | #500 `claude/p4-meeting-actions` | The life of an action | Approved apart from #411 | After #411: merge main, the whole API suite, draft `M06-4a`. `demo-story` stays red until #411 has its number |
-| 7 | #506 `claude/p4-meeting-minutes-screens` | Screens for minutes and actions | Unfinished, does not type-check | Fill `draft.companies` and `draft.people` in the API, rebuild the contracts, the tests, the walk of the Tuesday example. A company that was not invited has no way to find minutes |
-| 8 | #494 `claude/p4-daily-report` | The daily report | Built in part, no review | Four lint errors in `packages/contracts/src/site/reports.ts` (`message:` to `error:`), the whole API suite, mutation checks, a test through a real session, a security review (new definer function on attendance). Then its second half, amendments first. Draft `M06-6a` |
-| 9 | #503 `claude/p4-staff-document-screens` | Screens of company and staff documents | Built, no review | A review, the browser tests, and what its "Handover (closing)" names |
-| 10 | #505 `claude/p4-import-screens` | Work packages and locations from a file, on screen | Built, no review | The whole API suite, a security review (new routes, a file parser, two new dependencies), a file saved by real Excel, and the dialog fixes of #490 merged in |
-| 11 | #502 `claude/p4-dxf-upload` | A DXF on a drawing or a submittal | Built, no review | A review, the whole API suite and the browser tests, one DXF through a submittal on a real server with the converter on. Open: may the consultant also get the CAD file? Today no |
-| 12 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
-| 13 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | Built, no review | Type check and its session test again, the web tests, a review and a security review, draft `P-NOTES` |
-| 14 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, then its three rulings into RULINGS §33. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
+| 1 | #490 `claude/p4-install-screens` | Set-up screens for companies, projects and roles | Server approved, screens FIX | Points 1 to 5 of its screen review, each with a test (all in its handover): the company dialog that stays stuck, "Send again" only for an administrator's invitation, company names in Arabic on project pages, no part offered that the company already holds, a question before typed text is thrown away |
+| 2 | #495 `claude/p4-inspection-screens` | Screens of inspection requests | FIX, one item | In `raisableDisciplines`: a person without a limit is offered every discipline, also when a colleague is limited to one. Then a second look and the merge of main |
+| 3 | #501 `claude/p4-inspection-files` | Photos and files on an inspection request | Built, no review | A review (its four decisions are in its text), the whole API suite, draft `M07-2b`, clean checks |
+| 4 | #411 `claude/p4-meeting-minutes` | Minutes: draft, items, issue | FIX, two items | The list of companies without a copy goes only to the company that runs the series, in the route and in a restrictive database rule; a test that a person who may view but not create reads no draft. Then draft `M06-3a` |
+| 5 | #500 `claude/p4-meeting-actions` | The life of an action | Approved apart from #411 | After #411: merge main, the whole API suite, draft `M06-4a`. `demo-story` stays red until #411 has its number |
+| 6 | #506 `claude/p4-meeting-minutes-screens` | Screens for minutes and actions | Unfinished, does not type-check | Fill `draft.companies` and `draft.people` in the API, rebuild the contracts, the tests, the walk of the Tuesday example. A company that was not invited has no way to find minutes |
+| 7 | #494 `claude/p4-daily-report` | The daily report | Built in part, no review | Four lint errors in `packages/contracts/src/site/reports.ts` (`message:` to `error:`), the whole API suite, mutation checks, a test through a real session, a security review (new definer function on attendance). Then its second half, amendments first. Draft `M06-6a` |
+| 8 | #503 `claude/p4-staff-document-screens` | Screens of company and staff documents | Built, no review | An independent review of its three new reads (they return names), the whole browser suite, main merged after #423. Scan upload comes later |
+| 9 | #505 `claude/p4-import-screens` | Work packages and locations from a file, on screen | Built, no review | The whole API suite, a security review (new routes, a file parser, two new dependencies), a file saved by real Excel, and the dialog fixes of #490 merged in |
+| 10 | #502 `claude/p4-dxf-upload` | A DXF on a drawing or a submittal | Built, no review | A review, the whole API suite and the browser tests, one DXF through a submittal on a real server with the converter on. Open: may the consultant also get the CAD file? Today no |
+| 11 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
+| 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | Built, no review | Type check and its session test again, the web tests, a review and a security review, draft `P-NOTES` |
+| 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, then its three rulings into RULINGS §33. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
 
 ### Order of the migration numbers
 
