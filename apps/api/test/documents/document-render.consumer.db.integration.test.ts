@@ -25,6 +25,8 @@ import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-k
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { SAMPLE_RECORD_TYPE } from '../grants/sample-grt-table.js';
+import { rendererFor } from '../support/document-samples.js';
+import { type RendererFixture, startRenderer } from '../support/renderer.js';
 import { sqlStateOf } from './sql-state.js';
 
 // The worker's job: make the document a record asked for from its snapshot, and file it there.
@@ -38,7 +40,7 @@ const log = (fields: unknown, message: string) => {
   logged.push(JSON.stringify({ fields, message }));
 };
 const fake = new InMemoryDocumentRenderer();
-let renderer: DocumentRenderer = fake;
+let renderer: Pick<DocumentRenderer, 'render'> = fake;
 let fixture: GrantsFixture;
 
 beforeAll(async () => {
@@ -151,10 +153,9 @@ const filesOf = (recordId: string) =>
   );
 const eventsOf = async (jobId: string) =>
   (
-    await admin(
-      `select event_type from outbox_event where aggregate_id = $1 order by event_type`,
-      [jobId],
-    )
+    await admin(`select event_type from outbox_event where aggregate_id = $1 order by event_type`, [
+      jobId,
+    ])
   ).map((row) => row['event_type']);
 const asParty = (org: string, statement: ReturnType<typeof sql>) =>
   fixture.asParty(org, (tx) => tx.execute(statement));
@@ -218,7 +219,9 @@ describe('the render job', () => {
 
     const [file] = await filesOf(job.recordId);
     const stored = storage.read(String(file?.['storage_key']));
-    const hash = createHash('sha256').update(stored ?? '').digest('hex');
+    const hash = createHash('sha256')
+      .update(stored ?? '')
+      .digest('hex');
     expect(file).toMatchObject({
       id: job.jobId,
       origin: 'generated',
@@ -400,4 +403,33 @@ describe('who reaches a job and its snapshot', () => {
     }
     expect(await seen(IDS.outsider, 'grt_document_render_jobs', recordId)).toBe(0);
   });
+});
+
+describe('the render job on the pinned renderer', () => {
+  let instance: RendererFixture;
+  beforeAll(async () => {
+    // The fixture's migration generator (drizzle-kit, a development tool the worker never loads)
+    // adds an enumerable `Array.prototype.random`, which the PDF reader refuses to run beside.
+    delete (Array.prototype as { random?: unknown }).random;
+    instance = await startRenderer();
+  }, 600_000);
+  afterAll(async () => {
+    renderer = fake;
+    await (instance as RendererFixture | undefined)?.stop();
+  });
+
+  it('stores a PDF/A of a comment as long as a decision allows, with its hash', async () => {
+    renderer = rendererFor(instance);
+    const job = await requested('Attach the slip resistance report. '.repeat(114).trim());
+
+    expect(await deliver(job)).toBe('applied');
+
+    const [file] = await filesOf(job.recordId);
+    const stored = storage.read(String(file?.['storage_key'])) ?? new Uint8Array();
+    expect(Buffer.from(stored.slice(0, 5)).toString()).toBe('%PDF-');
+    expect(await jobOf(job.jobId)).toMatchObject({
+      status: 'succeeded',
+      result_sha256: createHash('sha256').update(stored).digest('hex'),
+    });
+  }, 120_000);
 });

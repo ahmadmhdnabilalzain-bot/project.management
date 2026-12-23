@@ -30,7 +30,12 @@ function within(text: string, max: number): string {
 
 /** One line of at most `max` characters; `undefined` when nothing shows. */
 export function sheetLine(text: string | null | undefined, max: number): string | undefined {
-  const line = within(tidy(text ?? '').replaceAll(/\s+/gu, ' ').trim(), max);
+  const line = within(
+    tidy(text ?? '')
+      .replaceAll(/\s+/gu, ' ')
+      .trim(),
+    max,
+  );
   return line === '' ? undefined : line;
 }
 

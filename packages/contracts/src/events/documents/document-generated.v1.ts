@@ -8,7 +8,10 @@ export const documentGeneratedV1 = defineEventContract({
   payload: z.strictObject({
     job_id: z.uuid().meta({ sensitivity: 'S0' }),
     attachment_id: z.uuid().meta({ sensitivity: 'S0' }),
-    record_type: z.string().regex(/^[a-z][a-z0-9_]{1,62}$/).meta({ sensitivity: 'S0' }),
+    record_type: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{1,62}$/)
+      .meta({ sensitivity: 'S0' }),
     record_id: z.uuid().meta({ sensitivity: 'S0' }),
   }),
 });

@@ -4,9 +4,17 @@
  * real decision route; only the identity provider and the uploaded bytes are stand-ins.
  */
 import { randomUUID } from 'node:crypto';
-import type { SubmittalDetail } from '@pm/contracts';
+import { documentRenderRequestedV1, type SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { documentRenderConsumer } from '../../src/platform/documents/jobs/document-render.consumer.js';
+import { InMemoryDocumentRenderer } from '../../src/platform/documents/renderer/index.js';
+import { systemClock } from '../../src/platform/events/clock.js';
+import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
+import { signEnvelope } from '../../src/platform/events/envelope.js';
+import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
+import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -22,6 +30,8 @@ const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
   resident: { org: IDS.consultant, role: 'resident_engineer' },
+  /** A company of the project that holds no grant on the submittal. */
+  developer: { org: IDS.client, role: 'developer_representative' },
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -218,8 +228,91 @@ describe('a material submittal, from draft to sent back', () => {
       outcomeCode: 'C',
       comment: COMMENT,
     });
+
+    await theReviewSheetIsMadeAndReachesTheContractor(id);
   });
 });
+
+/** The worker's turn: the job the decision asked for, delivered as the relay would. */
+async function renderAsked(): Promise<string> {
+  const { rows } = await run(
+    `select id, requested_org_id from grt_document_render_jobs where status = 'queued'`,
+    [],
+  );
+  expect(rows).toHaveLength(1);
+  const [job] = rows as { id: string; requested_org_id: string }[];
+  if (job === undefined) throw new Error('No sheet was asked for.');
+  const keys = new InMemoryEventKeys();
+  keys.rotateTo('k1');
+  const consumer = documentRenderConsumer({
+    renderer: new InMemoryDocumentRenderer(),
+    storage: new InMemoryObjectStorage(),
+    audit: new AuditWriter(),
+  });
+  const envelope = await signEnvelope(
+    {
+      eventId: randomUUID(),
+      eventType: documentRenderRequestedV1.type,
+      consumer: consumer.name,
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      aggregateType: 'document_job',
+      aggregateId: job.id,
+      aggregateVersion: 1,
+      occurredAt: new Date().toISOString(),
+      correlationId: 'req-story',
+      causationId: null,
+      traceparent: null,
+      tracestate: null,
+      actor: { type: 'organisation', id: job.requested_org_id },
+      rulePackVersion: null,
+      payload: { job_id: job.id, org_id: job.requested_org_id },
+    },
+    keys,
+  );
+  const quiet = () => undefined;
+  await runConsumerDelivery(
+    {
+      database: fixture.database,
+      keys,
+      clock: systemClock,
+      logger: { info: quiet, warn: quiet, error: quiet },
+    },
+    consumer,
+    envelope,
+  );
+  return job.id;
+}
+
+async function theReviewSheetIsMadeAndReachesTheContractor(id: string) {
+  const [preparing] = (await read('engineer', id)).reviewSheets;
+  expect(preparing).toMatchObject({ state: 'preparing', file: null, revisionNo: 1 });
+
+  const fileId = await renderAsked();
+
+  const [sheet] = (await read('engineer', id)).reviewSheets;
+  expect(sheet).toMatchObject({
+    state: 'ready',
+    organisationId: IDS.consultant,
+    file: { attachmentId: fileId },
+  });
+  const download = (who: Person) => call(who, 'GET', `/attachments/${fileId}/download`);
+  for (const who of ['engineer', 'checker', 'resident'] as const) {
+    expect((await download(who)).statusCode, who).toBe(200);
+  }
+  expect((await download('developer')).statusCode).toBe(404);
+  expect((await call('developer', 'GET', `/submittals/${id}`)).statusCode).toBe(404);
+  // The sheet is no file of the draft: nothing lists it as one.
+  expect((await read('engineer', id)).files.map((file) => file.attachmentId)).not.toContain(fileId);
+
+  // While another approval is open the result, and so the sheet, is the reviewer's alone.
+  await run(`update submittal_revisions set state = 'in_review' where submittal_id = $1`, [id]);
+  expect((await read('engineer', id)).reviewSheets).toEqual([]);
+  expect((await download('engineer')).statusCode).toBe(404);
+  expect((await call('engineer', 'GET', `/attachments/${fileId}`)).statusCode).toBe(404);
+  expect((await read('resident', id)).reviewSheets).toHaveLength(1);
+  expect((await download('resident')).statusCode).toBe(200);
+}
 
 describe('a draft in a real session', () => {
   it('is edited, gets and loses a file, and shows in its company register alone', async () => {

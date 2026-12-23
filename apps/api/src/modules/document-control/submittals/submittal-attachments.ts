@@ -4,10 +4,7 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import type { Database } from '../../../platform/database/database.js';
-import {
-  grtDocumentRenderJobs,
-  locationNodes,
-} from '../../../platform/database/schema/index.js';
+import { grtDocumentRenderJobs, locationNodes } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
@@ -112,10 +109,7 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
             submittalReviewSteps,
             eq(submittalReviewSteps.workflowStepId, grtDocumentRenderJobs.causeStepId),
           )
-          .leftJoin(
-            submittalRevisions,
-            eq(submittalRevisions.id, grtDocumentRenderJobs.recordId),
-          )
+          .leftJoin(submittalRevisions, eq(submittalRevisions.id, grtDocumentRenderJobs.recordId))
           .where(eq(grtDocumentRenderJobs.resultAttachmentId, fileId));
         if (sheet === undefined) return true;
         const { stepKey, organisationId, state } = sheet;

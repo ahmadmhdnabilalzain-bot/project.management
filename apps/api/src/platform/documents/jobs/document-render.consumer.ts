@@ -30,7 +30,7 @@ const PDF = 'application/pdf';
 const TEMPLATES: readonly DocumentTemplate[] = [reviewSheetV1];
 
 export interface DocumentRenderDependencies {
-  readonly renderer: DocumentRenderer;
+  readonly renderer: Pick<DocumentRenderer, 'render'>;
   readonly storage: Pick<ObjectStorage, 'put'>;
   readonly audit: Pick<AuditWriter, 'record'>;
 }
@@ -110,10 +110,7 @@ async function render(
       throw error;
     });
   // The job's id names the file, so a run that repeats writes the same object.
-  const storageKey = storedKeyFor(
-    { ...input, protectedFor: input.requestedOrgId },
-    jobId,
-  );
+  const storageKey = storedKeyFor({ ...input, protectedFor: input.requestedOrgId }, jobId);
   await deps.storage.put({ key: storageKey, contentType: PDF, body: rendered.pdf, signal });
   return {
     storageKey,

@@ -105,7 +105,11 @@ export class SubmittalReviewRepository {
   /** The review sheets of these revisions, with the step each reports, by revision. */
   async sheetsOf(
     tx: TenantTransaction,
-    revisions: readonly { readonly id: string; readonly revisionNo: number; readonly state: SubmittalState }[],
+    revisions: readonly {
+      readonly id: string;
+      readonly revisionNo: number;
+      readonly state: SubmittalState;
+    }[],
   ): Promise<Map<string, ReviewSheetRecord[]>> {
     if (revisions.length === 0) return new Map();
     const rows = await tx

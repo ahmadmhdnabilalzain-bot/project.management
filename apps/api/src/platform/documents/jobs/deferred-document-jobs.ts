@@ -11,9 +11,9 @@ export interface DeferredDocumentJobs {
   /** The largest upload that is read into memory. */
   readonly maxSourceBytes: number;
   /** Makes documents, once {@link bindRenderer} has been called. */
-  readonly renderer: DocumentRenderer;
+  readonly renderer: Pick<DocumentRenderer, 'render'>;
   bind(storage: DocumentJobStorage, maxSourceBytes: number): void;
-  bindRenderer(renderer: DocumentRenderer): void;
+  bindRenderer(renderer: Pick<DocumentRenderer, 'render'>): void;
 }
 
 /**
@@ -23,8 +23,8 @@ export interface DeferredDocumentJobs {
  */
 export function deferredDocumentJobs(): DeferredDocumentJobs {
   let bound: { storage: DocumentJobStorage; maxSourceBytes: number } | undefined;
-  let boundRenderer: DocumentRenderer | undefined;
-  const renderer: DocumentRenderer = {
+  let boundRenderer: Pick<DocumentRenderer, 'render'> | undefined;
+  const renderer: Pick<DocumentRenderer, 'render'> = {
     // A rendering that waits for its settings is retried, so the job stays.
     render: async (request) => {
       if (boundRenderer === undefined) {

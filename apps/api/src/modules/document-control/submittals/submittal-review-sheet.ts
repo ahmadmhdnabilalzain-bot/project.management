@@ -122,10 +122,7 @@ async function reviewedFiles(tx: TenantTransaction, revisionId: string) {
     .from(submittalFiles)
     .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
     .where(
-      and(
-        eq(submittalFiles.submittalRevisionId, revisionId),
-        ne(grtAttachments.status, 'deleted'),
-      ),
+      and(eq(submittalFiles.submittalRevisionId, revisionId), ne(grtAttachments.status, 'deleted')),
     )
     .orderBy(asc(submittalFiles.createdAt), asc(submittalFiles.id));
 }
