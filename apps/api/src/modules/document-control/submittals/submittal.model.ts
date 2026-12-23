@@ -1,5 +1,5 @@
 import type { NamedWorkPackage, SubmittalFile } from '@pm/contracts';
-import type { ReviewStepRecord } from './domain/review-view.js';
+import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 
@@ -61,6 +61,8 @@ export interface Submittal {
   readonly contributorIds: readonly string[];
   /** The opened steps of the revision shown. */
   readonly reviewSteps: readonly ReviewStepRecord[];
+  /** The review sheets of every revision the caller may read. Who is told of each is decided later. */
+  readonly reviewSheets: readonly ReviewSheetRecord[];
   readonly createdBy: string | null;
   readonly rowVersion: number;
   readonly createdAt: Date;

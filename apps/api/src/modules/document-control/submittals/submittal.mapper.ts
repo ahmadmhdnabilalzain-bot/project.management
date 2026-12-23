@@ -7,7 +7,7 @@ import {
   type SubmittalRevisionDetail,
   type SubmittalState,
 } from '@pm/contracts';
-import { reviewStepsFor } from './domain/review-view.js';
+import { reviewSheetsFor, reviewStepsFor, stampedFilesFor } from './domain/review-view.js';
 import { actionsFor } from './domain/submittal-actions.js';
 import { workMayProceed } from './domain/submittal-state.js';
 import { positionOf } from './submittal-position.js';
@@ -107,6 +107,8 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
     reviewSteps: reviewOf(submittal, viewer),
     workPackage: submittal.workPackage,
     files: filesFor(submittal, viewer),
+    reviewSheets: reviewSheetsFor(submittal.reviewSheets, viewer.caller.orgId),
+    stampedFiles: stampedFilesFor(submittal.reviewSheets, viewer.caller.orgId),
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
       revisionNo: revision.revisionNo,
@@ -164,6 +166,8 @@ export function toAuditSnapshot(submittal: Submittal) {
     sharedOutside: _shared,
     // Read from the engine, which keeps its own trail; a comment is free text and stays there.
     reviewSteps: _review,
+    // Made later, by the worker, with an audit entry of its own.
+    reviewSheets: _sheets,
     ...stored
   } = submittal;
   return {

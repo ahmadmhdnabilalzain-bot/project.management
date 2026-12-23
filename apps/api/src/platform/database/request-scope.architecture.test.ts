@@ -234,6 +234,11 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as the company of its signed event, which asked for the document in its own act.
+  'platform/documents/jobs/document-render.consumer.ts',
+  // Acts as the company the job was made for, and can only put that job back in the queue, a few
+  // times at most. Whoever asks has shown that they may read the document.
+  'platform/documents/jobs/render-again.ts',
   // Acts as each originating company, whose ID it reads from the drawings, never from the event:
   // only an originator may pass its record on.
   'modules/document-control/register/issue-on-activation.consumer.ts',
@@ -271,6 +276,7 @@ describe('who may bind a request scope', () => {
   it('only reviewed files name the writer of generated files', () => {
     expect(filesMatching(/file_generator/)).toEqual([
       'platform/documents/jobs/canonical-copy.consumer.ts',
+      'platform/documents/jobs/document-render.consumer.ts',
       'platform/grants/grant-roles.ts',
     ]);
   });

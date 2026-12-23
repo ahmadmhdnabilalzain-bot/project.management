@@ -30,6 +30,16 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return this.registry.get(recordType)?.generalDownload !== 'refused';
   }
 
+  async mayReadFile(
+    caller: AttachmentCaller,
+    file: { readonly id: string; readonly recordType: string },
+  ): Promise<boolean> {
+    const ask = this.registry.get(file.recordType)?.mayReadFile;
+    if (ask === undefined) return true;
+    const { tenantId, projectId, principal } = caller;
+    return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
+  }
+
   canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
     return this.allows(caller, 'attachment:add', record, true);
   }
