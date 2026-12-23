@@ -137,5 +137,116 @@
   "refused": "Nothing was changed.",
   "dismiss": "Back",
   "create": "Create series",
-  "choicesError": "The list of companies could not be loaded"
+  "choicesError": "The list of companies could not be loaded",
+  "minutes": {
+    "title": "Minutes",
+    "meeting": "Meeting",
+    "draft": "Draft minutes",
+    "draftHint": "Only your company sees the draft. Write during the meeting, save, and issue once the meeting is closed.",
+    "start": "Start the minutes",
+    "notIssued": "The minutes are not issued yet.",
+    "save": "Save draft",
+    "saved": "Nothing unsaved.",
+    "unsaved": "Changes not saved yet.",
+    "issue": "Issue for comment",
+    "issueConfirm": "What is on screen is saved and issued. Issued minutes cannot be changed. Each action gets its number and appears for the company asked.",
+    "incomplete": "Fill in what is marked before saving.",
+    "add": {
+      "note": "Add a note",
+      "decision": "Add a decision",
+      "action": "Add an action"
+    },
+    "kind": {
+      "note": "Note",
+      "decision": "Decision",
+      "action": "Action"
+    },
+    "kindOf": "Kind of item {{number}}",
+    "itemNumber": "Item {{number}}",
+    "remove": "Remove item {{number}}",
+    "text": "What was said or asked",
+    "side": "Who decided",
+    "sides": {
+      "developer": "the client",
+      "consultant": "the consultant",
+      "contractor": "the contractor",
+      "authority": "the authority"
+    },
+    "decisionBy": "Decision by {{side}}",
+    "contractual": "Contractual",
+    "choose": "Choose",
+    "company": "Company asked",
+    "noLogin": "{{company}} (the main contractor acts for it)",
+    "person": "Person",
+    "anyone": "The company, nobody by name",
+    "dueOn": "Done by",
+    "checkOn": "Day of the check",
+    "checkOnHint": "Leave empty to check on the day it is due.",
+    "checker": "Checked by",
+    "us": "Our company",
+    "restricted": "Only for the companies named below",
+    "tagged": "Named companies",
+    "named": "Named companies only",
+    "items": "Items",
+    "actions": "Actions",
+    "carried": "Still open from earlier meetings",
+    "attendance": "Attendance",
+    "withoutCopy": "No copy",
+    "noCopy": {
+      "suspended": "no copy: suspended",
+      "left": "no copy: left the project",
+      "not_joined": "no copy: has not joined"
+    },
+    "giveCopy": "Give the copy",
+    "open": "Minutes"
+  },
+  "actions": {
+    "title": "Meeting actions",
+    "all": "All meeting actions",
+    "none": "No actions",
+    "closed": "Meeting actions are not open to you",
+    "showAccepted": "Show accepted actions too",
+    "more": "Show more",
+    "overdue": "Late",
+    "flagged": "Flagged as not done",
+    "forCompany": "{{company}}, for {{other}}",
+    "due": "due {{date}}",
+    "checkedBy": "checked by {{company}} on {{date}}",
+    "fromMinutes": "Open the minutes it comes from",
+    "history": "History",
+    "noHistory": "Nothing has happened yet.",
+    "note": "Note",
+    "command": {
+      "reportDone": "Done",
+      "accept": "Accept",
+      "sendBack": "Send back",
+      "flag": "Flag as not done"
+    },
+    "confirm": {
+      "reportDone": "Say what was done. The company that checks it is shown this.",
+      "accept": "The action is closed.",
+      "sendBack": "Say why it is not accepted. It goes back to the company asked.",
+      "flag": "The person asked is told that it is not done."
+    },
+    "event": {
+      "reported_done": "Reported done",
+      "accepted": "Accepted",
+      "sent_back": "Sent back",
+      "flagged": "Flagged as not done"
+    }
+  },
+  "actionStatus": {
+    "open": "Open",
+    "reported_done": "Reported done",
+    "accepted": "Accepted",
+    "sent_back": "Sent back"
+  },
+  "files": {
+    "title": "Files",
+    "none": "No files",
+    "open": "Open",
+    "checking": "Being checked",
+    "add": "Add a file",
+    "sending": "Sending the file"
+  }
 }
