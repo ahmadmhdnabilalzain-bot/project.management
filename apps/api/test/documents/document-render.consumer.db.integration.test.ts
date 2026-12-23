@@ -517,7 +517,7 @@ describe('the render job on the pinned renderer', () => {
     });
   }, 120_000);
 
-  it('stamps the corner of a drawing and leaves the drawing and its source as they were', async () => {
+  it('puts the stamp under a drawing and leaves the drawing and its source as they were', async () => {
     renderer = rendererFor(instance);
     const real = createOverlayCompositor({ entry: await buildCompositor('render-stamp') });
     compositor = real;
@@ -535,20 +535,21 @@ describe('the render job on the pinned renderer', () => {
       const before = await paint(canonical, 1);
       const after = await paint(stamped, 1);
       expect(colourAt(after, 100, 100), `${name}: the drawing`).toBe('black');
-      // The stamp: 250 points wide, 18 from the right and the bottom edge of the sheet.
-      const corner = { left: SHEET.width - 268, right: SHEET.width - 18 };
-      const inked = (picture: Picture) => {
+      // Nothing on the sheet as it was has changed: the stamp is under it.
+      expect(after.height, `${name}: taller`).toBeGreaterThan(before.height);
+      const ink = (picture: Picture, from: number, to: number) => {
         let count = 0;
-        for (let x = corner.left; x < corner.right; x += 1) {
-          for (let y = SHEET.height - 90; y < SHEET.height - 18; y += 1) {
+        for (let y = from; y < to; y += 1) {
+          for (let x = 0; x < picture.width; x += 1) {
             if (colourAt(picture, x, y) !== 'white') count += 1;
           }
         }
         return count;
       };
-      expect(inked(before), `${name}: blank before`).toBe(0);
-      expect(inked(after), `${name}: the stamp`).toBeGreaterThan(500);
-      expect(colourAt(after, 60, SHEET.height - 60), `${name}: beside it`).toBe('white');
+      expect(ink(after, 0, before.height - 1), `${name}: on the sheet`).toBe(
+        ink(before, 0, before.height - 1),
+      );
+      expect(ink(after, before.height, after.height), `${name}: in the strip`).toBeGreaterThan(500);
     }
   }, 180_000);
 });

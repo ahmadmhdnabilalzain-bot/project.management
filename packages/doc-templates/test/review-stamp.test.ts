@@ -33,12 +33,14 @@ const textOf = (patch?: Partial<ReviewStampData>, locale?: ComposeRequest['local
   pageText(compose(patch, locale).indexHtml);
 
 describe('the review stamp', () => {
-  it('is a transparent page the size of the sheet it lies on', () => {
+  it('is a transparent page as wide as the sheet and taller by the strip for the stamp', () => {
     const bundle = compose({ page: { widthPt: 3370, heightPt: 2384 } });
+    const strip = bundle.stripHeightPt ?? 0;
 
     expect(bundle.overlay).toBe(true);
     expect(bundle.archivalProfile).toBe('plain');
-    expect(bundle.indexHtml).toContain('size:3370pt 2384pt');
+    expect(strip).toBeGreaterThan(100);
+    expect(bundle.indexHtml).toContain(`size:3370pt ${2384 + strip}pt`);
     expect(bundle.indexHtml).toContain('background:transparent');
   });
 
@@ -102,10 +104,17 @@ describe('the review stamp', () => {
     expect(() => compose({ sourceSha256: 'abc' })).toThrow(TemplateInputError);
   });
 
+  it('asks for a taller strip when the names are long', () => {
+    const long = compose({ organisation: 'Consultants '.repeat(13).trim() });
+
+    expect(long.stripHeightPt).toBeGreaterThan(compose().stripHeightPt ?? 0);
+  });
+
   it('grows with the sheet and never past its width', () => {
     expect(stampScale(595, 842)).toBe(1);
     expect(stampScale(2384, 3370)).toBeCloseTo(2, 1);
     expect(stampScale(14_400, 14_400)).toBe(2.4);
-    expect(stampScale(200, 800)).toBeLessThan(1);
+    // A narrow sheet: the stamp is drawn smaller to fit across it.
+    expect(stampScale(420, 595)).toBeLessThan(1);
   });
 });

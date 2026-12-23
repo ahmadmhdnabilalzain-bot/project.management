@@ -197,9 +197,19 @@ async function drawOn(
   }
   const page = { widthPt: sheet.width, heightPt: sheet.height };
   const data = { ...(input.data as Record<string, unknown>), page };
-  const overlay = await render(deps, input, compose(input, data), signal);
+  const bundle = compose(input, data);
+  const overlay = await render(deps, input, bundle, signal);
+  const { stripHeightPt } = bundle;
   const pdf = await deps.compositor
-    .compose({ canonical: bytes, overlay: overlay.pdf, pageNumbers: [1] }, signal)
+    .compose(
+      {
+        canonical: bytes,
+        overlay: overlay.pdf,
+        pageNumbers: [1],
+        ...(stripHeightPt === undefined ? {} : { stripHeight: stripHeightPt }),
+      },
+      signal,
+    )
     .catch(refused);
   return { pdf, pageCount: frames.length };
 }

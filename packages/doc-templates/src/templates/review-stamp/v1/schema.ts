@@ -9,7 +9,7 @@ const A4 = { widthPt: 595, heightPt: 842 };
 const side = z.number().min(72).max(14_400);
 
 export const reviewStampSchema = z.strictObject({
-  /** The sheet as the reader sees it, so that the stamp lies on its corner at a readable size. */
+  /** The sheet as the reader sees it: the stamp goes under it at a readable size. */
   page: z.strictObject({ widthPt: side, heightPt: side }).default(A4),
   outcome: z.enum(REVIEW_CODES),
   organisation: line(160),
@@ -18,7 +18,8 @@ export const reviewStampSchema = z.strictObject({
   reviewedOn: calendarDate,
   /** Time of day in the Emirates, `HH:MM`. */
   reviewedAt: z.iso.time({ precision: -1 }),
-  reference: token(40),
+  // A number pattern of a project can give 160 characters.
+  reference: token(160),
   revision: token(12),
   /** SHA-256 of the copy this stamp is drawn on: the sheet that was reviewed. */
   sourceSha256: z.string().regex(/^[0-9a-f]{64}$/),
