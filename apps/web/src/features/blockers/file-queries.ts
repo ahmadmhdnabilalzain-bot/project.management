@@ -97,9 +97,8 @@ export function useUpload(scope: ProjectScope, projectId: string, blockerId: str
     },
     onSettled: async () => {
       setSent(undefined);
-      await queries.invalidateQueries({
-        queryKey: [...blockersKey(scope, projectId), 'files', blockerId],
-      });
+      // The blocker too: it says which company added each file.
+      await queries.invalidateQueries({ queryKey: blockersKey(scope, projectId) });
     },
   });
   return { ...upload, sent };

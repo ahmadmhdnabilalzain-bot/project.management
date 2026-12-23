@@ -128,6 +128,8 @@ export function blocker(changes: Partial<BlockerDetail> = {}): BlockerDetail {
       },
     ],
     actions: ['acknowledge', 'resolve', 'redate'],
+    files: [],
+    companies: [],
     ...changes,
   };
 }

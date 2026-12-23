@@ -1,4 +1,4 @@
-import type { AttachmentResponse } from '@pm/contracts';
+import type { AttachmentResponse, BlockerDetail, BlockerDirectory } from '@pm/contracts';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,10 +10,12 @@ import {
   Skeleton,
   type BadgeTone,
 } from '../../components/ui';
+import { useFormatters } from '../../i18n/use-formatters';
 import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
 import { saveFile } from '../document-control/file-access';
 import { useDownload, useFiles, useUpload } from './file-queries';
+import { useNames } from './names';
 import { BLOCKER_PERMISSIONS } from './permissions';
 
 const TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
@@ -26,20 +28,32 @@ const TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
   deleted: 'neutral',
 };
 
-/** Photos and files of what holds the work up. */
+/** Photos and files of what holds the work up, each with who added it and when. */
 export function FilesCard({
   projectId,
-  blockerId,
+  blocker,
+  directory,
 }: {
   readonly projectId: string;
-  readonly blockerId: string;
+  readonly blocker: BlockerDetail;
+  readonly directory: BlockerDirectory | undefined;
 }) {
   const { t } = useTranslation('blockers');
+  const format = useFormatters();
+  const names = useNames(directory);
+  const blockerId = blocker.id;
+  const isShut = blocker.status === 'closed' || blocker.status === 'cancelled';
+  const addedBy = new Map(blocker.files.map((one) => [one.attachmentId, one.byOrgId]));
   const user = useSignedInUser();
   const can = useCan();
   const files = useFiles(user, projectId, blockerId);
   const download = useDownload(projectId);
   const mayAdd = can(BLOCKER_PERMISSIONS.attach) && can(BLOCKER_PERMISSIONS.create);
+
+  const companyOf = (attachmentId: string) => {
+    const id = addedBy.get(attachmentId);
+    return id ? `${names.company(id)} · ` : '';
+  };
 
   return (
     <Card title={t('files.title')}>
@@ -60,7 +74,11 @@ export function FilesCard({
             {files.data.map((file) => (
               <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 break-all">
-                  <bdi>{file.filename}</bdi>
+                  <bdi className="block">{file.filename}</bdi>
+                  <span className="block text-xs text-text-muted">
+                    <bdi>{companyOf(file.id)}</bdi>
+                    {format.date(new Date(file.createdAt))}
+                  </span>
                 </span>
                 <span className="flex items-center gap-3">
                   <Badge tone={TONE[file.status]}>{t(`files.status.${file.status}`)}</Badge>
@@ -84,7 +102,8 @@ export function FilesCard({
         {download.error && (
           <ErrorState title={t('files.downloadFailed')} error={download.error} headingLevel={3} />
         )}
-        {mayAdd && <UploadForm projectId={projectId} blockerId={blockerId} />}
+        {mayAdd && isShut && <p className="text-sm text-text-muted">{t('files.closed')}</p>}
+        {mayAdd && !isShut && <UploadForm projectId={projectId} blockerId={blockerId} />}
       </div>
     </Card>
   );

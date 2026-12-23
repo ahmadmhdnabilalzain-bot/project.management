@@ -94,13 +94,18 @@ function record(n: number, changes: Partial<BlockerDetail> = {}): BlockerDetail 
         blockingOrgAfter: null,
       },
     ],
+    files: [],
+    companies: [],
     actions: ['acknowledge', 'resolve', 'redate', 'escalate', 'edit'],
     ...changes,
   };
 }
 
 const RECORDS = [
-  record(1),
+  record(1, {
+    expectedClearDate: '2026-12-20',
+    files: [{ attachmentId: id('0a001'), byOrgId: MEP }],
+  }),
   record(2, {
     titleEn: 'Stone samples not yet approved',
     titleAr: 'عينات الحجر لم تعتمد بعد',
