@@ -61,8 +61,28 @@ describe('drawing register', () => {
     });
   });
 
+  it('asks_for_every_code_a_project_may_use_for_the_discipline_chosen', async () => {
+    const { drawings } = await open();
+    await userEvent.selectOptions(await screen.findByLabelText('Discipline'), 'Architecture');
+    await waitFor(() => {
+      expect(sentQuery(drawings)).toMatchObject({
+        'filter[disciplineCode]': 'architecture,ar,arc,arch',
+      });
+    });
+  });
+
+  it.each([
+    ['ARC', 'architecture,ar,arc,arch'],
+    ['str', 'structure,st,str'],
+    ['ZZ', 'ZZ'],
+  ])('sends_the_address_code_%s_as_%s', async (code, sent) => {
+    const { drawings } = await open({}, `${PATH}?disciplineCode=${code}`);
+    await screen.findByRole('link', { name: 'MT-AR-L05-202' });
+    expect(sentQuery(drawings)).toMatchObject({ 'filter[disciplineCode]': sent });
+  });
+
   it('applies_a_select_at_once_and_the_search_after_a_pause', async () => {
-    const { router } = await open();
+    const { router, drawings } = await open();
     await userEvent.selectOptions(await screen.findByLabelText('Discipline'), 'Structure');
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ disciplineCode: 'structure' });
@@ -70,6 +90,9 @@ describe('drawing register', () => {
     await userEvent.type(screen.getByLabelText('Search number or title'), 'slab');
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ disciplineCode: 'structure', q: 'slab' });
+    });
+    await waitFor(() => {
+      expect(sentQuery(drawings)).toMatchObject({ 'filter[disciplineCode]': 'structure,st,str' });
     });
   });
 

@@ -5,19 +5,37 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { AuthScreen } from './auth-screen';
 import { loginUrl, useAuthPlatform } from './platform';
 import { clearSignInMark } from './redirect-guard';
+import { sanitizeReturnTo } from './return-to';
 
-/** Where signing out lands. It never signs in by itself: that would undo the sign-out. */
+/**
+ * Where signing out, and a session that ended under an open page, lands. It never signs in by
+ * itself: that would undo the sign-out.
+ */
 export function SignedOutPage() {
   const { t } = useTranslation('auth');
   const { apiBasePath, assign, storage } = useAuthPlatform();
   const search = useRouterState({ select: (state) => state.location.searchStr });
   const params = new URLSearchParams(search);
   useDocumentTitle(t('signedOut.title'));
+  const reason = params.get('reason');
+  // Whoever picks up the device types the password; the way back is checked like any other.
+  const hasExpired = reason === 'expired';
+  const signIn = hasExpired
+    ? loginUrl(apiBasePath, sanitizeReturnTo(params.get('return_to')), { isFresh: true })
+    : loginUrl(apiBasePath, '/');
 
   return (
     <AuthScreen>
       <h1 className="text-2xl">{t('signedOut.title')}</h1>
-      <p>{t(params.get('reason') === 'revoked' ? 'signedOut.revoked' : 'signedOut.body')}</p>
+      <p>
+        {t(
+          hasExpired
+            ? 'signedOut.expired'
+            : reason === 'revoked'
+              ? 'signedOut.revoked'
+              : 'signedOut.body',
+        )}
+      </p>
       {params.get('idp') === 'failed' && (
         <p
           role="alert"
@@ -30,7 +48,7 @@ export function SignedOutPage() {
         className="self-start"
         onClick={() => {
           clearSignInMark(storage);
-          assign(loginUrl(apiBasePath, '/'));
+          assign(signIn);
         }}
       >
         {t('signedOut.action')}
