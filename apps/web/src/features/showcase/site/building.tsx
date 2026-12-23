@@ -1,9 +1,9 @@
-/** The building today: the drawn tower, its floors as a list, and the work of the chosen floor. */
+/** The building today: the picture of the tower, its floors as a list, and the work of the chosen floor. */
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Card } from '../../../components/ui/card';
 import { cx } from '../../../components/ui/class-names';
 import { RecordLink, StatusPill } from '../ui';
-import { BuildingDrawing } from './building-drawing';
+import { BuildingPicture } from './building-picture';
 import { floorStates, STAGES, type FloorState, type Level, type Stage } from './model/building';
 import type { Site } from './page';
 import { STATE_TONE, stateOf } from './state';
@@ -40,7 +40,7 @@ function FloorList({
 }) {
   const { t } = site;
   const list = useRef<HTMLUListElement>(null);
-  // Top of the building first, as in the drawing.
+  // Top of the building first, as in the picture.
   const rows = [...floors].reverse();
   const move = (event: KeyboardEvent, index: number) => {
     const to =
@@ -134,7 +134,7 @@ export function Building({ site }: { readonly site: Site }) {
       <div className="flex flex-col gap-4">
         <p className="text-sm text-text-muted">{t('building.help')}</p>
         <div className="grid items-center gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
-          <BuildingDrawing floors={floors} selected={selected} onSelect={setChosen} />
+          <BuildingPicture floors={floors} selected={selected} onSelect={setChosen} />
           <FloorList site={site} floors={floors} selected={selected} onSelect={setChosen} />
         </div>
         <ul aria-label={t('building.legend')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

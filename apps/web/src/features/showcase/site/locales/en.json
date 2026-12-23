@@ -324,7 +324,7 @@
   },
   "building": {
     "title": "The building at {{date}}",
-    "help": "Each floor is coloured by the furthest stage that is at least half done there, from the programme. Choose a floor to see its work.",
+    "help": "Choose a floor on the picture or in the list to see its work. The list shows the furthest stage that is at least half done on each floor, from the programme.",
     "floors": "Floors",
     "legend": "Legend",
     "work": "Work on this floor: {{floor}}",
