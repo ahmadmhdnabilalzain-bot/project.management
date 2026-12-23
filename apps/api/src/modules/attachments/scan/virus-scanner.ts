@@ -8,7 +8,9 @@
 export type ScanVerdict =
   | { readonly outcome: 'clean' }
   /** `signature` names the detection for the audit log; it never reaches an API client. */
-  | { readonly outcome: 'infected'; readonly signature: string };
+  | { readonly outcome: 'infected'; readonly signature: string }
+  /** The content is locked with a password, so nothing can say what it holds: it is refused. */
+  | { readonly outcome: 'encrypted' };
 
 export interface ScanInput {
   /** Object key of the quarantined (server-owned) copy. */
@@ -17,7 +19,12 @@ export interface ScanInput {
 }
 
 /** Reasons that say nothing about the file: the scanner or the storage could not be used. */
-const OUTAGE_REASONS: ReadonlySet<string> = new Set(['no_scanner_configured', 'read_failed']);
+const OUTAGE_REASONS: ReadonlySet<string> = new Set([
+  'no_scanner_configured',
+  'read_failed',
+  'scanner_unreachable',
+  'scanner_stalled',
+]);
 
 /** The scanner could not reach a verdict. The file stays unserved and may be scanned again. */
 export class ScanFailedError extends Error {
@@ -41,4 +48,12 @@ export abstract class VirusScanner {
   abstract readonly engine: string;
   /** Resolves with a verdict, or rejects with {@link ScanFailedError}. Never resolves "clean" by default. */
   abstract scan(input: ScanInput): Promise<ScanVerdict>;
+
+  /**
+   * Whether the engine answers now, and from when its signatures are (`null` when it does not
+   * say). Rejects with {@link ScanFailedError} when it cannot be reached.
+   */
+  health(): Promise<{ readonly signaturesAt: Date | null }> {
+    return Promise.resolve({ signaturesAt: null });
+  }
 }

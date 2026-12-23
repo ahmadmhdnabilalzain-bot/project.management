@@ -187,7 +187,7 @@ Sizing check (**UNVERIFIED**, to measure in the demo build): 150 sandboxes at ro
 | --- | --- |
 | Companies | 27, all fictional, covering every **R1 party type** of the catalogue and the full party set of the G+10 reference project (L-045): the developer, the PMC, the cost consultant (PQS), the main consultant (architecture) with a structural design sub-consultant, an MEP consultant (appointed directly by the owner) and a supervision consultant, the main contractor and the MEP contractor (both appointed directly by the developer), and subcontractors by system: fire, CCTV and security (nominated), HVAC, plumbing, electrical boards, lifts (nominated), facade, waterproofing and ceilings. A testing lab and three authorities are record-only, and five suppliers (record) supply the deliveries. |
 | Personas | 22 across the 9 login companies, 2 to 4 per company (the checker enforces it). Roles come from spec 01 section 3.4.2. Three role ids are marked proposed in the checker because spec 01 has no template yet: `cost_consultant_lead`, `cost_consultant_qs`, `design_engineer`. |
-| Documents | 8 drawings (one superseded revision, for the QR currency story), 3 specifications and 3 other documents. Files are generated placeholder PDFs marked DEMO. |
+| Documents | 9 drawings (one superseded revision, for the QR currency story), 3 specifications and 3 other documents. The drawings are example A1 sheets marked DEMO (`apps/api/demo-files/drawings`); the other files are placeholder PDFs. |
 | Submittals | 12, **one in every state** of the spec 02 section 5.3 lifecycle (draft, submitted, contractor check, returned incomplete, in review, A, B, B acknowledged, developer approval, C, D, closed). |
 | RFIs | 6: open (one overdue on the critical path), answered and closed. |
 | Meetings | 3 weekly meetings (two held with issued minutes, one booked), 7 actions (open, overdue and closed). |
@@ -238,7 +238,7 @@ Every commercial row carries a `contract_id`. The dataset's contracts have exact
 
 | L-041 item | Where the dataset shows it | Widgets (PARTIES.md section 3) |
 | --- | --- | --- |
-| Drawings, specifications and documents | `documents`: 8 drawings (including superseded ARC-RCP-210 revision C and the current revision D), 3 specifications, 3 documents | W27, W21 |
+| Drawings, specifications and documents | `documents`: 9 drawings (including superseded ARC-RCP-210 revision C and the current revision D), 3 specifications, 3 documents | W27, W21 |
 | Tasks | `tasks`: 15 items across 13 personas, with overdue ones; `submittals` and `rfis` "ball in court" | W01, W02, W32 |
 | Progress against plan and pending items | `work_packages` (54.5% against 60.9%), `milestones` (one slipping), `submittals` and `rfis` open items, `actions` overdue | W03, W04, W05, W06, W22 |
 | Material deliveries and site inventory | `deliveries` (6), `inspections` (`mir-301` to `mir-303`), `site_stock` and `site_stock_ledger` (quantities only; priced stock stays in spec 06, R3) | W07 for the delivery inspections, W39 and W46 for deliveries and stock |

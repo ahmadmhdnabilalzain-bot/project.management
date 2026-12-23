@@ -299,13 +299,13 @@ describe('the tick role', () => {
     const { state } = await submit(SLA);
     await postgres.adminPool.query(
       `insert into workflow_timer (id, tenant_id, project_id, instance_id, step_id, kind, level, fire_at, status, party_org_id, participant_id)
-       values ($1, $2, $3, $4, $5, 'breach', 0, now() + interval '1 day', 'pending', $6, $7)`,
+       values ($1, $2, $3, $4, $5, 'breach', 9, now() + interval '1 day', 'pending', $6, $7)`,
       [
         future,
         tenant,
         IDS.projectA1,
         state.id,
-        randomUUID(),
+        stepAt(state, 0).id,
         IDS.orgContractor,
         IDS.participantContractor,
       ],
