@@ -15,6 +15,9 @@ import { MeetingCommands } from './meetings/meeting.commands.js';
 import { NumberingService, PartyShortCodes } from '../../platform/numbering/index.js';
 import { MeetingController } from './meetings/meeting.controller.js';
 import { MeetingGenerator } from './meetings/meeting-generator.js';
+import { MeetingScreenController } from './meetings/meeting-screen.controller.js';
+import { MeetingScreenRepository } from './meetings/meeting-screen.repository.js';
+import { MeetingScreenService } from './meetings/meeting-screen.service.js';
 import { MeetingSeriesService } from './meetings/meeting-series.service.js';
 import { MeetingRepository } from './meetings/meeting.repository.js';
 import { MeetingService } from './meetings/meeting.service.js';
@@ -33,13 +36,39 @@ import { WeatherService } from './weather/weather.service.js';
  */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [SiteController, MeetingController, MyMeetingsController],
+  controllers: [
+    SiteController,
+    MeetingController,
+    MeetingScreenController,
+    MyMeetingsController,
+  ],
   providers: [
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
     { provide: WeatherRepository, useFactory: () => new WeatherRepository() },
     { provide: WeatherEntryRepository, useFactory: () => new WeatherEntryRepository() },
     { provide: MeetingRepository, useFactory: () => new MeetingRepository() },
     { provide: MyMeetingsRepository, useFactory: () => new MyMeetingsRepository() },
+    { provide: MeetingScreenRepository, useFactory: () => new MeetingScreenRepository() },
+    {
+      provide: MeetingScreenService,
+      inject: [
+        Database,
+        MeetingService,
+        MeetingRepository,
+        MeetingScreenRepository,
+        SiteSettingsRepository,
+        CalendarService,
+      ],
+      useFactory: (
+        database: Database,
+        meetings: MeetingService,
+        records: MeetingRepository,
+        screens: MeetingScreenRepository,
+        settings: SiteSettingsRepository,
+        calendar: CalendarService,
+      ): MeetingScreenService =>
+        new MeetingScreenService(database, meetings, records, screens, settings, calendar),
+    },
     {
       provide: MyMeetingsService,
       inject: [Database, MyMeetingsRepository],
