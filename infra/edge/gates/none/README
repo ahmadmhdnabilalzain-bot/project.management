@@ -1,0 +1,1 @@
+No gate: the default for every build but the demo's (apps/web/Dockerfile, EDGE_GATE).

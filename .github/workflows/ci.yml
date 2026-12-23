@@ -526,6 +526,9 @@ jobs:
             -e PORT=10000 -e KEYCLOAK_UPSTREAM=keycloak.invalid:8080 \
             -v "${PWD}/infra/edge/Caddyfile.auth:/etc/caddy/Caddyfile:ro" \
             "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Check the demo's private link
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 scripts/ci/check_demo_gate.py
       - name: Check the image-scan exceptions
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 scripts/ci/check_trivyignore.py

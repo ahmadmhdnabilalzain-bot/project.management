@@ -1,0 +1,113 @@
+"""The demo's one-click entry puts passwords into a login page. It must stay in the demo.
+
+These are the checks that keep its theme and its passwords out of a production image, chart or
+realm file, and keep the demo's people harmless (L-080).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+THEME = "mubinflow-demo"
+THEME_DIR = ROOT / "infra/render/demo/theme" / THEME / "login"
+REALM = ROOT / "infra/docker/keycloak/demo/pm-demo-realm.json"
+# Where the demo is allowed to be spoken of.
+DEMO_PLACES = ("infra/render/", "infra/docker/keycloak/demo/", "scripts/", "docs/")
+
+
+def tracked() -> list[str]:
+    listed = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
+    )
+    # A link to a folder is listed too; its files are listed where they are.
+    return [path for path in listed.stdout.splitlines() if (ROOT / path).is_file()]
+
+
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8", errors="ignore")
+
+
+def properties() -> dict[str, str]:
+    lines = (THEME_DIR / "theme.properties").read_text(encoding="utf-8").splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+
+
+def service(name: str) -> str:
+    """The block of one service in the blueprint."""
+    blocks = re.split(r"\n        - type: ", read("render.yaml"))
+    [found] = [block for block in blocks if re.search(rf"\n          name: {name}\n", block)]
+    return found
+
+
+class ThemeStaysInTheDemoTest(unittest.TestCase):
+    def test_no_file_outside_the_demo_names_the_theme(self) -> None:
+        outside = [
+            path
+            for path in tracked()
+            if not path.startswith(DEMO_PLACES) and THEME in read(path)
+        ]
+        self.assertEqual(outside, [])
+
+    def test_only_the_demo_image_of_keycloak_takes_the_theme(self) -> None:
+        dockerfiles = [path for path in tracked() if path.endswith("Dockerfile")]
+        takers = [path for path in dockerfiles if "infra/render/demo" in read(path)]
+        self.assertEqual(takers, ["infra/render/keycloak/Dockerfile"])
+
+    def test_only_the_demo_blueprint_closes_the_web_app_behind_a_key(self) -> None:
+        setters = [
+            path
+            for path in tracked()
+            if "EDGE_GATE" in read(path)
+            and not path.startswith(("docs/", "scripts/", "infra/edge/gates/"))
+        ]
+        self.assertEqual(sorted(setters), ["apps/web/Dockerfile", "render.yaml"])
+        self.assertIn("\nARG EDGE_GATE=none\n", read("apps/web/Dockerfile"))
+
+
+class PasswordsTest(unittest.TestCase):
+    def test_no_password_is_written_in_the_theme_or_the_realm(self) -> None:
+        passwords = {k: v for k, v in properties().items() if k.startswith("demoPassword.")}
+        for key, value in passwords.items():
+            self.assertRegex(value, r"^\$\{env\.DEMO_PASSWORD_[A-Z]+:\}$", key)
+        for user in json.loads(REALM.read_text())["users"]:
+            for credential in user["credentials"]:
+                self.assertRegex(credential["value"], r"^\$\{DEMO_PASSWORD_[A-Z]+\}$")
+
+    def test_each_card_is_a_person_of_the_realm_with_that_persons_password(self) -> None:
+        values = properties()
+        realm = {
+            user["email"]: user["credentials"][0]["value"]
+            for user in json.loads(REALM.read_text())["users"]
+        }
+        cards = values["demoPeople"].split(",")
+        self.assertEqual(len(cards), len(realm))
+        for who in cards:
+            variable = values[f"demoPassword.{who}"].removeprefix("${env.").removesuffix(":}")
+            self.assertEqual(realm[values[f"demoEmail.{who}"]], f"${{{variable}}}", who)
+
+    def test_the_people_are_invented_and_none_is_an_administrator(self) -> None:
+        for user in json.loads(REALM.read_text())["users"]:
+            self.assertTrue(user["email"].endswith(".example.com"), user["email"])
+            self.assertEqual(user["username"], user["email"])
+            self.assertEqual(set(user) & {"clientRoles", "groups"}, set())
+            self.assertTrue(all(role.startswith("party-") for role in user["realmRoles"]))
+
+    def test_each_deployment_generates_the_passwords_and_is_given_its_own_key(self) -> None:
+        keycloak = service("pm-demo-keycloak")
+        for user in json.loads(REALM.read_text())["users"]:
+            variable = user["credentials"][0]["value"].strip("${}")
+            self.assertRegex(keycloak, rf"key: {variable}\n\s+generateValue: true", variable)
+        for edge in ("pm-demo-web", "pm-demo-auth"):
+            self.assertRegex(service(edge), r"key: DEMO_ACCESS_KEY\n\s+sync: false", edge)
+
+    def test_wrong_passwords_still_lock_an_account(self) -> None:
+        self.assertIs(json.loads(REALM.read_text())["bruteForceProtected"], True)
+
+
+if __name__ == "__main__":
+    unittest.main()

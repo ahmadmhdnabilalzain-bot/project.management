@@ -6,10 +6,12 @@
     python3 scripts/demo/demo.py check    # web, API, sign-in and file store answer
     python3 scripts/demo/demo.py reset    # the data of the prepared state again, between two showings
     python3 scripts/demo/demo.py off      # pause every part and let both databases sleep
+    python3 scripts/demo/demo.py key      # a new private link; the old one stops working
 
 Keys come from the environment, never from the command line (docs/deployment/demo-render-neon.md,
-"Before and after a meeting"): RENDER_API_KEY for status, on and off; NEON_API_KEY and
-NEON_PROJECT_ID for off and reset. DEMO_WEB_URL, DEMO_AUTH_URL and DEMO_FILES_URL replace the default
+"Before and after a meeting"): RENDER_API_KEY for status, on, off and key; NEON_API_KEY and
+NEON_PROJECT_ID for off and reset; DEMO_ACCESS_KEY, the key of the private link, for check to see
+the web app and its API (on and reset end with a check). DEMO_WEB_URL, DEMO_AUTH_URL and DEMO_FILES_URL replace the default
 addresses when Render gave a service another name.
 
 Other apps may live in the same accounts. Every command names the demo's own Render project and
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import subprocess
 import sys
 import time
@@ -50,12 +53,15 @@ SERVICES = (
     "pm-demo-web",
     "pm-demo-auth",
 )
+# The two public edges, which must hold the same key of the private link.
+EDGES = ("pm-demo-auth", "pm-demo-web")
 # The Neon branch the services use, and the branch that holds the prepared state.
 SHOWING_BRANCH = "showing"
 PREPARED_BRANCH = "main"
 
+WEB_URL = "https://pm-demo-web.onrender.com"
 CHECKS = (
-    ("web and API", "DEMO_WEB_URL", "https://pm-demo-web.onrender.com", "/api/ready"),
+    ("web and API", "DEMO_WEB_URL", WEB_URL, "/api/ready"),
     ("sign-in", "DEMO_AUTH_URL", "https://pm-demo-auth.onrender.com",
      "/realms/pm-demo/.well-known/openid-configuration"),
     ("file store", "DEMO_FILES_URL", "https://pm-demo-files.onrender.com", "/minio/health/live"),
@@ -214,9 +220,10 @@ def sleep_databases() -> None:
     print(f"ok   the database sleeps ({len(endpoints)} computes idle)")
 
 
-def answers(url: str) -> bool:
+def answers(url: str, headers: dict[str, str]) -> bool:
     try:
-        with urllib.request.urlopen(url, timeout=15) as answer:  # noqa: S310 (operator's address)
+        call = urllib.request.Request(url, headers=headers)  # noqa: S310 (operator's address)
+        with urllib.request.urlopen(call, timeout=15) as answer:  # noqa: S310
             return answer.status == 200
     except (urllib.error.URLError, ConnectionError, TimeoutError):
         return False
@@ -224,9 +231,17 @@ def answers(url: str) -> bool:
 
 def check() -> None:
     deadline = time.monotonic() + CHECK_SECONDS
+    key = os.environ.get("DEMO_ACCESS_KEY", "").strip()
     for label, variable, default, path in CHECKS:
+        headers = {}
+        if variable == "DEMO_WEB_URL":
+            if key:
+                headers = {"Cookie": f"pm_demo_key={key}"}
+            else:
+                # Without the key everything but this answers 404.
+                label, path = "web (API not checked: set DEMO_ACCESS_KEY)", "/healthz"
         url = os.environ.get(variable, default).rstrip("/") + path
-        while not answers(url):
+        while not answers(url, headers):
             if time.monotonic() > deadline:
                 raise DemoError(f"{label} does not answer: {url}")
             time.sleep(PAUSE_SECONDS)
@@ -286,7 +301,31 @@ def reset() -> None:
     print("Sign out and in again in every browser.")
 
 
-COMMANDS = {"status": status, "on": switch_on, "off": switch_off, "check": check, "reset": reset}
+def new_key() -> None:
+    """A new key on both edges, which are then deployed again, and the link to hand out."""
+    render = Render()
+    # Both are found before either is changed.
+    edges = [(name, render.find(name)["id"]) for name in EDGES]
+    key = secrets.token_urlsafe(32)
+    for _, service_id in edges:
+        url = f"{render.base}/services/{service_id}/env-vars/DEMO_ACCESS_KEY"
+        request("PUT", url, render.key, {"value": key})
+    for name, service_id in edges:
+        request("POST", f"{render.base}/services/{service_id}/deploys", render.key, {})
+        print(f"deploying {name}")
+    web = os.environ.get("DEMO_WEB_URL", WEB_URL).rstrip("/")
+    print(f"The new link, once both are live: {web}/?key={key}")
+    print("Whoever holds it can enter the demo as any of its people.")
+
+
+COMMANDS = {
+    "status": status,
+    "on": switch_on,
+    "off": switch_off,
+    "check": check,
+    "reset": reset,
+    "key": new_key,
+}
 
 
 def main(argv: list[str]) -> int:
