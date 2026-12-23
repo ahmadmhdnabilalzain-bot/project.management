@@ -435,4 +435,3 @@ The worker hands to the mail server what a person sends to a subcontractor
 - A send that stays waiting with "mail server unavailable" is in the dead-letter queue of the
   consumer `documents.send` after its last retry: replay it once the server answers.
 - The Helm chart and the compose files do not set these variables yet.
-
