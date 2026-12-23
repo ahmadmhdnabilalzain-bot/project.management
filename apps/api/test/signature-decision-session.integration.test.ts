@@ -574,6 +574,7 @@ describe('a consultant signs a review through the real session', () => {
         intentCode: 'return_record',
         outcome: 'revise_and_resubmit',
         comment: COMMENT,
+        resubmissionDueOn: DUE,
       },
       version: (await read('resident', id)).rowVersion,
     });
@@ -584,6 +585,7 @@ describe('a consultant signs a review through the real session', () => {
         body: {
           outcome: 'revise_and_resubmit',
           comment: COMMENT,
+          resubmissionDueOn: DUE,
           signature: signatureBody(challengeId),
           ...(reviewDrafts ? { reviewDrafts } : {}),
         },

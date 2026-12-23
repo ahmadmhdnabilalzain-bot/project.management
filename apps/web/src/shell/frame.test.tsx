@@ -257,7 +257,7 @@ describe.each([
   { language: 'ar', dir: 'rtl' },
 ] as const)('the app frame in $language ($dir)', ({ language, dir }) => {
   it('lays_out_the_top_bar_side_navigation_and_page_header_in_the_right_direction', async () => {
-    await renderApp({ language });
+    await renderApp({ path: '/my-work', language });
     await screen.findByRole('heading', { level: 1 });
 
     expect(document.documentElement.dir).toBe(dir);
@@ -275,19 +275,19 @@ describe.each([
   });
 
   it('uses_only_logical_direction_classes_so_the_frame_mirrors', async () => {
-    await renderApp({ language });
+    await renderApp({ path: '/my-work', language });
     await screen.findByRole('heading', { level: 1 });
     expect(physicalDirectionClasses(document.body)).toEqual([]);
   });
 
   it('shows_the_empty_my_work_inbox_on_home', async () => {
-    await renderApp({ language });
+    await renderApp({ path: '/my-work', language });
     const title = language === 'en' ? 'No updates yet' : 'لا توجد مستجدات بعد';
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
   });
 
   it('has_no_serious_axe_violations_with_the_menus_open', async () => {
-    await renderApp({ language, projects: [] });
+    await renderApp({ path: '/my-work', language, projects: [] });
     await screen.findByRole('heading', { level: 1 });
     await userEvent.click(
       screen.getByRole('button', { name: language === 'en' ? 'Switch project' : 'تبديل المشروع' }),
@@ -298,7 +298,7 @@ describe.each([
   });
 
   it('keeps_the_side_navigation_toggle_working', async () => {
-    await renderApp({ language });
+    await renderApp({ path: '/my-work', language });
     await screen.findByRole('heading', { level: 1 });
     const toggle = screen
       .getAllByRole('button', { expanded: true })

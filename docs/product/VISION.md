@@ -78,7 +78,8 @@ designed for phones.
 
 ## Non-goals for now
 
-- Replacing a full corporate general ledger in R1–R3. Project-level cost and commercial control are native, and GL posting goes to the customer's ERP. Whether to build a native GL is an R4 decision.
+- A company general ledger before R4. It is part of the product (L-091) and arrives in R4; until then cost and
+  commercial control per project are native and journals can be exported.
 - Unit sales to buyers, property rentals, residents and facility management (L-042, L-049).
 - The year after handover: defects liability period, final account, last retention release and bond return. Decided per customer (L-049).
 - Design authoring (CAD/BIM modelling). We view, mark up, link and extract; we don't author models.

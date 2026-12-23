@@ -103,7 +103,7 @@ function Variations({ recordId }: PageProps) {
   if (record) return <VariationDetail variation={record} />;
 
   const extended = contractViews(viewer, data).filter(
-    (c) => c.kind === 'main_contract' && c.daysApproved > 0,
+    (c) => c.kind === 'main_contract' && c.daysAsked > 0,
   );
   const showsMoney = variations.some((v) => v.money);
   const approved = variations.filter((v) => v.status === 'approved');
@@ -126,7 +126,7 @@ function Variations({ recordId }: PageProps) {
             label: t('variationStatus.under_assessment'),
             value: format.number(assessing.length),
           },
-          { label: t('daysAdded'), value: sum(approved.map((v) => v.days_assessed ?? 0)) },
+          { label: t('daysAsked'), value: sum(approved.map((v) => v.days_assessed ?? 0)) },
           ...(showsMoney
             ? [
                 {
@@ -151,9 +151,8 @@ function Variations({ recordId }: PageProps) {
             <span key={c.id} className="block">
               {t('extension', {
                 company: companyName(c.company),
-                days: format.number(c.daysApproved),
-                from: format.date(c.end),
-                to: format.date(c.newEnd),
+                days: format.number(c.daysAsked),
+                date: format.date(c.end),
               })}
             </span>
           ))}

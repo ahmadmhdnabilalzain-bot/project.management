@@ -1076,3 +1076,19 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** The client's own cost consultant sees neither the price of a variation nor the forecast of the final cost. L-086 stands: the client sees the price on its own contracts, consultants only that there is one.
 - **Enforced in:** #466; `docs/design/RULINGS.md` §14; the variations module M13.
 - **Status:** active
+
+### L-091 — 2026-12-23 — No other tool for any party, and some clients own their main contractor
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`. The owner's answer to a comparison with CMiC, Odoo, Zoho FSM and Fieldwire, in which the leader had advised to connect to the client's accounting software instead of building accounting.
+- **Verbatim:**
+
+  > the client or consultant or contractor shouldnt require any tool apart from our app. its true we sell to clients or consultants. but some clients actually own the main contractor and its a sub company for them
+
+- **Interpretation:**
+  - L-016 holds for every party, not only for the site. The advice to leave accounting to other software is withdrawn: company accounting (general ledger, payables, receivables, bank, statements) is part of the product. It answers the open decision of release 4 in `docs/product/modules/07-finance-and-tax.md`.
+  - Connections to other systems stay, for clients who want to keep what they have. They are never a condition for using the product.
+  - What the law puts elsewhere stays there: filing with the tax authority, the accredited provider of electronic invoices, the banks, the portals of the authorities. The product prepares and follows these steps.
+  - The buyer is still a developer or a consultant (L-084). A developer may own the main contractor, so the contractor's side has to be as complete as the others: labour, payroll, purchasing, plant, cost.
+  - Whether a client that owns its contractor sees the contractor's money is a business question, asked on 23 December. Until it is answered L-055 and L-062 hold for every client.
+- **Enforced in:** `docs/product/VISION.md`; `docs/product/modules/07-finance-and-tax.md` §2; in progress: a design for companies of one group.
+- **Status:** active
