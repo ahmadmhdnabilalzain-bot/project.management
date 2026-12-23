@@ -13,15 +13,20 @@ export const readReference: ResourceResolver = (request) => {
 };
 
 /**
- * Writing the alert defaults: NO owning organisation, so every role limited to its own
- * organisation is refused (404). A guest `organisation_admin` holds `compliance_settings:edit`
- * for their own organisation's settings; it must never reach the tenant's.
+ * Writing the alert defaults: they belong to the installation, so only the host's `tenant_admin`
+ * is given an owning organisation; everyone else is refused (404). `organisation_admin` holds
+ * `compliance_settings:edit` for their own organisation's settings, and must never reach these,
+ * in a guest company or in the host's.
  *
  * The matrix and the types use `readReference` for writes too: only `tenant_admin` holds their
- * `edit` permission (pinned by `reference-permissions.test.ts`), so everyone else gets 403.
+ * `edit` permission (pinned by `reference-permissions.test.ts`). A refused write there answers 403
+ * to whoever may read the list and 404 to everyone else (`@CompanyRoute({ visibleTo })`).
  */
 export const writeTenantSettings: ResourceResolver = (request) => {
   const principal = getRequestPrincipal(request);
   if (principal === undefined) return undefined;
-  return { tenantId: principal.tenantId };
+  // `tenant_admin` is a host-only role: `companyRolesFor` drops it for a guest company.
+  const { company } = request;
+  const host = company?.roles.includes('tenant_admin') === true;
+  return { tenantId: principal.tenantId, ...(host ? { ownerOrgId: company.orgId } : {}) };
 };

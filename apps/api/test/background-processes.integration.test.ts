@@ -93,6 +93,12 @@ async function start(
       DEPLOYMENT_PROFILE: 'demo',
       // No store here: the job's own tests are elsewhere.
       ATTACHMENT_ORPHAN_SWEEP: 'off',
+      // The document jobs need their identity to start; nothing listens at this store.
+      S3_ENDPOINT: 'http://127.0.0.1:1',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'none',
+      S3_DOCUMENT_ACCESS_KEY_ID: 'none',
+      S3_DOCUMENT_SECRET_ACCESS_KEY: 'process-test-storage',
       DATABASE_URL: demoUrl('pm_app'),
       EVENTS_RELAY_DATABASE_URL: demoUrl('pm_relay'),
       EVENTS_RELAY_POLL_INTERVAL_MS: '50',

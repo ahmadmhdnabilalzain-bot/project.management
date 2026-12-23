@@ -27,6 +27,8 @@ export type PrincipalRequest = FastifyRequest & {
   principal?: RequestPrincipal;
   /** The caller's company roles, on a company route only. */
   company?: CompanySeat;
+  /** The caller's project seats, one principal each, on a reference read only. */
+  referenceSeats?: readonly Principal[];
   /** The caller's scope for `withScope`, set together with `principal`. */
   scope?: RequestScope;
   actor?: AuthorisedActor;

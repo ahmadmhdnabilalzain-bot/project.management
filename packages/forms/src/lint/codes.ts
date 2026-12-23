@@ -50,6 +50,7 @@ export const LINT_CODES = {
   // Rule 10: commercial scope.
   moneyUnit: 'FORM_MONEY_UNIT',
   moneyNamedField: 'FORM_MONEY_NAMED_FIELD',
+  contractScopeUnavailable: 'FORM_CONTRACT_SCOPE_UNAVAILABLE',
   // Field consistency beyond the listed rules.
   requiredConflict: 'FORM_REQUIRED_CONFLICT',
   unitUnknown: 'FORM_UNIT_UNKNOWN',

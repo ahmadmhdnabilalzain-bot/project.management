@@ -120,6 +120,20 @@ A job missing from `jobs` in the `worker started` line has a `job not scheduled`
   own bucket, or set `off`.
 - Its storage identity (`infra/storage/sweep-policy.json`) may list and delete, never read or write.
 
+## The canonical copy of an uploaded PDF
+
+The worker makes it (consumer `documents.canonical-copy`) while the `document-control` module is on.
+
+- It needs its own storage identity, `S3_DOCUMENT_ACCESS_KEY_ID` and
+  `S3_DOCUMENT_SECRET_ACCESS_KEY` (Helm: `objectStorage.documentCredentialsSecretRef`), with
+  `infra/storage/document-policy.json`: it reads stored files and writes new ones under `stored/`,
+  and lists and deletes nothing. Outside `local` the worker does not start without it.
+- One file at a time per worker. Its child process may take 768 MiB, and `/tmp` holds the file and
+  its copy.
+- A job's state and refusal code are in `grt_document_jobs`. A file that stays `queued` after its
+  deliveries ran out is in the dead-letter queue; fix the cause, then replay it.
+- Switching `document-control` off leaves queued jobs as they are.
+
 ### What the worker does not run, and why
 
 The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which reads pending uploads of
