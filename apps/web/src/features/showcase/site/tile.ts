@@ -59,8 +59,8 @@ export const tiles: readonly TileDef[] = [
           gate === undefined
             ? state
             : {
-                en: `${state.en} · gate count today, all companies: ${String(gate)}`,
-                ar: `${state.ar} · عدّ البوابة اليوم لكل الشركات: ${String(gate)}`,
+                en: `${state.en} · gate today: ${String(gate)}`,
+                ar: `${state.ar} · البوابة اليوم: ${String(gate)}`,
               },
         tone: 'neutral',
       };
