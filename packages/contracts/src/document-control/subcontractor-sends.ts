@@ -205,7 +205,8 @@ export const createSendRoute = defineRoute({
   operationId: 'sendSubmittalToSubcontractor',
   method: 'post',
   path: SENDS,
-  summary: 'Email the documents of an answered revision to a subcontractor. Needs `Idempotency-Key`.',
+  summary:
+    'Email the documents of an answered revision to a subcontractor. Needs `Idempotency-Key`.',
   tags,
   responses: {
     202: { description: 'Recorded; the worker hands it to the mail server', schema: sendSchema },
