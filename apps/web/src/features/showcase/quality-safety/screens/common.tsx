@@ -1,9 +1,7 @@
 /** A record's page that is not there, and the head every record page shares. */
 import type { ReactNode } from 'react';
 import { EmptyState } from '../../../../components/ui/empty-state';
-import { useProjectId } from '../../../../shell/use-project-id';
 import { RecordLink, ShowcaseHeader } from '../../ui';
-import { showcaseHref } from '../../ui/record-link';
 import { useWords } from '../shared';
 
 export function RecordHeader({
@@ -19,14 +17,10 @@ export function RecordHeader({
   readonly reference: string;
   readonly pills?: ReactNode;
 }) {
-  const projectId = useProjectId() ?? '';
   return (
     <ShowcaseHeader
       title={title}
-      breadcrumbs={[
-        { label: pageTitle, to: showcaseHref(projectId, `quality-safety/${page}`) },
-        { label: reference },
-      ]}
+      breadcrumbs={[{ label: pageTitle, to: `quality-safety/${page}` }, { label: reference }]}
       subtitle={
         <div className="flex flex-wrap items-center gap-2">
           <span dir="ltr" className="text-text-muted">

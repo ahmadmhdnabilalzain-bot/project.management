@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
-import { useProjectId } from '../../../shell/use-project-id';
 import { type Fact, Facts, LinkedRecords, RecordLink, ShowcaseHeader, StatusPill } from '../ui';
-import { showcaseHref } from '../ui/record-link';
 import { DeliveryRegister } from './deliveries-page';
 import type { Material } from './model';
 import { MaterialPill, Picture } from './parts';
@@ -25,7 +23,6 @@ export function SamplePage({
   readonly records: Records;
 }) {
   const { t, viewer, materials, checks, deliveries, nameOf, nameIn, date } = records;
-  const projectId = useProjectId() ?? '';
   const own = checks.filter((check) => check.material === material.id);
   const came = deliveries.filter(
     (d) => d.material === material.id && viewer && seesRecordsOf(d.buyer_company, viewer),
@@ -72,7 +69,7 @@ export function SamplePage({
           </p>
         }
         breadcrumbs={[
-          { label: t('pages.samples'), to: showcaseHref(projectId, 'materials/samples') },
+          { label: t('pages.samples'), to: 'materials/samples' },
           { label: material.ref },
         ]}
       />
