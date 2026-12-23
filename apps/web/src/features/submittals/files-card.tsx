@@ -13,6 +13,7 @@ import {
 } from '../../components/ui';
 import { copyFailureTextKey } from '../../api/copy-failure-text';
 import { useSignedInUser } from '../auth/session-context';
+import { generatedIds } from './answer';
 import { CommandError } from './command-error';
 import { isRefusal } from '../document-control/file-access';
 import { useFileRole, useRevisionFiles } from './file-queries';
@@ -81,9 +82,11 @@ export function FilesCard({
   const canChange = submittal.actions.includes('edit');
   const byId = new Map((files.data ?? []).map((file) => [file.id, file]));
   const named = new Set(submittal.files.map((entry) => entry.attachmentId));
+  const made = generatedIds(submittal);
   // An upload that never finished holds up the submit, so whoever may change the draft sees it.
   const others = (files.data ?? []).filter(
-    (file) => !named.has(file.id) && (canChange || file.status !== 'pending_upload'),
+    (file) =>
+      !named.has(file.id) && !made.has(file.id) && (canChange || file.status !== 'pending_upload'),
   );
 
   return (
