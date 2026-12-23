@@ -157,14 +157,15 @@ beforeAll(async () => {
   postgres = await startWorkflowPostgres();
   await seedWorld(postgres);
   await postgres.adminPool.query(
-    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Reviewer')`,
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Reviewer') on conflict (id) do nothing`,
     [actor.reviewer.userId, IDS.tenantA],
   );
   harness = createHarness(postgres);
   harness.candidates.set('wide', [actor.reviewer, actor.reviewer2]);
   await publishTemplate(harness, 'wf.sign', definition(serial(step('review'))));
   await postgres.adminPool.query(
-    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Second reviewer')`,
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Second reviewer')
+       on conflict (id) do nothing`,
     [actor.reviewer2.userId, IDS.tenantA],
   );
   await publishTemplate(harness, 'wf.pair', definition(serial(step('wide'))));

@@ -31,6 +31,8 @@ const PEOPLE = {
   checker: { org: IDS.contractor, role: 'contractor_document_controller', disciplines: 'all' },
   resident: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   mechanical: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['MEP'] },
+  // Seated by the last describe alone: a project manager could also take the contractor's check.
+  manager: { org: IDS.contractor, role: 'project_manager', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
 } as const;
@@ -130,12 +132,16 @@ beforeAll(async () => {
   );
   app = await startAuthApp({}, undefined, fixture.database);
   for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    await browser.signIn(name);
-    browsers.set(name, browser);
+    if (name !== 'manager') await join(name);
   }
 });
+
+async function join(name: Person): Promise<void> {
+  await seat(name);
+  const browser = new Browser(app);
+  await browser.signIn(name);
+  browsers.set(name, browser);
+}
 
 afterAll(async () => {
   await closeAuthApps();
@@ -281,6 +287,12 @@ async function sent(): Promise<string> {
   });
   expect(created.statusCode, created.body).toBe(201);
   const { id, revisionId } = created.json<SubmittalDetail>();
+  await completeAndSend(id, revisionId);
+  await deliver();
+  return id;
+}
+
+async function completeAndSend(id: string, revisionId: string): Promise<void> {
   for (const role of ['datasheet', 'compliance_statement']) {
     const { rowVersion } = await read('engineer', id);
     const named = await call(
@@ -295,8 +307,15 @@ async function sent(): Promise<string> {
     version: (await read('engineer', id)).rowVersion,
   });
   expect(response.statusCode, response.body).toBe(200);
-  await deliver();
-  return id;
+}
+
+async function sendNextRevision(id: string): Promise<void> {
+  const { rowVersion } = await read('engineer', id);
+  const started = await call('engineer', 'POST', `${BASE}/submittals/${id}/revisions`, {
+    version: rowVersion,
+  });
+  expect(started.statusCode, started.body).toBe(201);
+  await completeAndSend(id, started.json<SubmittalDetail>().revisionId);
 }
 
 const OUTSIDERS: readonly Person[] = ['mechanical', 'rival', 'developer'];
@@ -397,5 +416,62 @@ describe('what a reader is shown of a submittal', () => {
     expect(await ask(IDS.contractor)).toMatchObject({ typeLabel: 'Submittal' });
     // A notice planned for another company must not be answered with this seat.
     expect(await ask(IDS.consultant)).toBeUndefined();
+  });
+});
+
+async function withdraw(who: Person, id: string): Promise<void> {
+  const { rowVersion } = await read(who, id);
+  const response = await call(who, 'POST', `${BASE}/submittals/${id}/withdraw`, {
+    version: rowVersion,
+  });
+  expect(response.statusCode, response.body).toBe(200);
+}
+
+const WITHDRAWN = 'workflow.record_withdrawn';
+
+describe('a submittal withdrawn during its review', () => {
+  beforeAll(() => join('manager'));
+
+  it('is told once to who had the open step, and to nobody else', async () => {
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    await deliver();
+
+    await withdraw('manager', id);
+    await deliver();
+
+    expect(await told(id, WITHDRAWN)).toEqual(['resident']);
+    const notices = await feed('resident', id);
+    expect(notices.filter(({ typeKey }) => typeKey === WITHDRAWN)).toMatchObject([
+      { title: 'What was waiting for you has been withdrawn' },
+    ]);
+  });
+
+  it('is not told when a new revision already waits for them', async () => {
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    await withdraw('manager', id);
+    // The planner is late: by then the next revision has reached the reviewer.
+    await sendNextRevision(id);
+    await decide('checker', id, { outcome: 'approved' });
+    await deliver();
+
+    expect(await told(id, WITHDRAWN)).toEqual([]);
+  });
+
+  it('says nothing of a withdrawal after the answer, or of a recall', async () => {
+    const answered = await sent();
+    await decide('checker', answered, { outcome: 'revise_and_resubmit', comment: COMMENT });
+    await withdraw('manager', answered);
+    const recalled = await sent();
+    const { rowVersion } = await read('engineer', recalled);
+    const back = await call('engineer', 'POST', `${BASE}/submittals/${recalled}/recall`, {
+      version: rowVersion,
+    });
+    expect(back.statusCode, back.body).toBe(200);
+    await deliver();
+
+    expect(await told(answered, WITHDRAWN)).toEqual([]);
+    expect(await told(recalled, WITHDRAWN)).toEqual([]);
   });
 });

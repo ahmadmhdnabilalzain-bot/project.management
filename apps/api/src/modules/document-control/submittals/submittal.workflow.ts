@@ -1,6 +1,6 @@
 import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
-import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   locationNodes,
   submittalRevisions,
@@ -189,7 +189,9 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
-    if (event.outcome === 'withdrawn' && (await this.backToAuthor(tx, event))) return;
+    // Its author's own withdrawal of a round under review is a recall; the module's is not.
+    const recall = event.outcome === 'withdrawn' && event.closedBy === 'user';
+    if (recall && (await this.backToAuthor(tx, event))) return;
     await this.settle(
       tx,
       event,
@@ -229,7 +231,11 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     return updated.length === 1;
   }
 
-  /** The revision on this instance and cycle takes the state the chain ended in. */
+  /**
+   * The revision on this instance and cycle takes the state the chain ended in. A withdrawal that
+   * closes the chain of a revision already sent back leaves it so: its read still shows the code,
+   * and `withdrawn_at` is what says the submittal is withdrawn.
+   */
   private async settle(
     tx: TenantTransaction,
     at: { readonly instanceId: string; readonly cycle: number },
@@ -237,7 +243,14 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   ): Promise<void> {
     const updated = await tx
       .update(submittalRevisions)
-      .set({ state, updatedAt: new Date() })
+      .set({
+        state:
+          state === 'withdrawn'
+            ? sql`case when ${submittalRevisions.state} in ('returned', 'rejected')
+                  then ${submittalRevisions.state} else ${state} end`
+            : state,
+        updatedAt: new Date(),
+      })
       .where(
         and(
           eq(submittalRevisions.workflowInstanceId, at.instanceId),

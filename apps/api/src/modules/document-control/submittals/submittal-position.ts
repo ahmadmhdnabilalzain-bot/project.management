@@ -24,5 +24,7 @@ export function positionOf(submittal: Submittal) {
     previousRevision: previousRevisionOf(submittal),
     hasDecision: steps.some((step) => step.decidedAt !== null),
     submitterId: steps[0]?.submitterId ?? null,
+    sharedOutside: submittal.sharedOutside,
+    wasSent: submittal.ref !== null,
   };
 }
