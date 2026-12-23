@@ -5,7 +5,13 @@ import { advanceAfterDecision } from './lifecycle.js';
 import { violatedRule } from './rules.js';
 import { entryFor, newRun } from './stage.js';
 import { announceNarrowedSiblings, strandsSibling } from './stranding.js';
-import { type EngineDeps, type Transition, type WorkflowState, draft } from './state.js';
+import {
+  type EngineDeps,
+  type StepState,
+  type Transition,
+  type WorkflowState,
+  draft,
+} from './state.js';
 import { cancelTimers } from './timers.js';
 
 export interface DecideInput {
@@ -22,17 +28,18 @@ export interface DecideInput {
 }
 
 /**
- * Records a decision and advances the workflow (ADR-0014 D2, D3, D8). The checks run in the order
- * of docs/api/conventions.md section 6.5: the step must be visible and the actor a candidate (403),
+ * Everything that refuses a decision except the signature itself, in the order of
+ * docs/api/conventions.md section 6.5: the step must be visible and the actor a candidate (403),
  * then the precondition (409 STALE_VERSION), then the step state (409 STEP_NOT_OPEN), then the
- * business rules (422), each with its own code.
+ * business rules (422), each with its own code. Writes nothing, so that a caller can ask before a
+ * person signs what would be refused.
  */
-export async function decideStep(
+export function assertDecisionAllowed(
   current: WorkflowState,
   definition: WorkflowDefinition,
-  input: DecideInput,
+  input: DecideInput & { readonly signed: boolean },
   deps: EngineDeps,
-): Promise<Transition> {
+): StepState {
   const existing = current.steps.find((step) => step.id === input.stepId);
   if (existing === undefined) {
     throw new WorkflowRuleError(WORKFLOW_RULES.notFound, 'The workflow step was not found.');
@@ -85,7 +92,7 @@ export async function decideStep(
       outcome: input.outcome,
     });
   }
-  if (entry.step.signatureRequired && !input.signatureEventId) {
+  if (entry.step.signatureRequired && !input.signed) {
     throw new WorkflowRuleError(WORKFLOW_RULES.signatureRequired, 'This step needs a signature.');
   }
   const rule = violatedRule(current, entry, input.actorId);
@@ -102,6 +109,18 @@ export async function decideStep(
       'Your decision would leave another step of this stage with nobody who may take it.',
     );
   }
+  return existing;
+}
+
+/** Records a decision and advances the workflow (ADR-0014 D2, D3, D8). */
+export async function decideStep(
+  current: WorkflowState,
+  definition: WorkflowDefinition,
+  input: DecideInput,
+  deps: EngineDeps,
+): Promise<Transition> {
+  const signed = Boolean(input.signatureEventId);
+  const existing = assertDecisionAllowed(current, definition, { ...input, signed }, deps);
   if (input.signatureEventId !== undefined && input.signatureEventId !== null) {
     if (deps.verifySignature === undefined) {
       throw new WorkflowUsageError(

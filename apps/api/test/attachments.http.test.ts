@@ -88,6 +88,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
       'projectId',
       'recordId',
       'recordType',
+      'refusalReason',
       'sizeBytes',
       'status',
     ]);

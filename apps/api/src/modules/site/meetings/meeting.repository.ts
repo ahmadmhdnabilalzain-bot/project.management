@@ -8,6 +8,8 @@ import {
   meetingSeries,
   meetingSeriesInvitees,
   memberships,
+  projectMembers,
+  projects,
   participants,
   recordPartyGrant,
 } from '../../../platform/database/schema/index.js';
@@ -300,6 +302,72 @@ export class MeetingRepository {
       .from(meetingAttendees)
       .where(eq(meetingAttendees.recordId, meetingId))
       .orderBy(asc(meetingAttendees.organisationId), asc(meetingAttendees.id));
+  }
+
+  /** The people of one organisation with a seat on the project. */
+  async seatedUsers(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ userId: projectMembers.userId })
+      .from(projectMembers)
+      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+      .where(
+        and(
+          eq(projectMembers.projectId, projectId),
+          eq(participants.organisationId, organisationId),
+          isNull(projectMembers.deletedAt),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.userId);
+  }
+
+  /** Which of the companies are recorded on the project without a login, and still take part. */
+  async recordOnly(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const rows = await tx
+      .select({ id: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          inArray(participants.organisationId, [...organisationIds]),
+          eq(participants.accessMode, 'record_only'),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
+  }
+
+  async projectName(tx: TenantTransaction, projectId: string): Promise<string> {
+    const [row] = await tx
+      .select({ name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return row?.name ?? '';
+  }
+
+  /** The first meeting of the series still to be held. */
+  async nextMeeting(tx: TenantTransaction, seriesId: string): Promise<MeetingRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(meetings)
+      .where(
+        and(
+          eq(meetings.seriesId, seriesId),
+          inArray(meetings.status, ['scheduled', 'agenda_issued', 'in_progress']),
+        ),
+      )
+      .orderBy(asc(meetings.scheduledAt))
+      .limit(1);
+    return row;
   }
 
   /** False when the attendee is not of this meeting. */

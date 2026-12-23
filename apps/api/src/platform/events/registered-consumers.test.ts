@@ -5,6 +5,9 @@ import {
   workflowClosedV1,
   workflowReturnedV1,
   workflowStepOpenedV1,
+  meetingChangedV1,
+  meetingSeriesEndedV1,
+  meetingSeriesInvitedV1,
 } from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
@@ -30,6 +33,9 @@ describe('registeredConsumers', () => {
       workflowClosedV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
+      meetingSeriesInvitedV1.type,
+      meetingSeriesEndedV1.type,
+      meetingChangedV1.type,
     ]);
   });
 

@@ -15,6 +15,8 @@ export interface PageHeaderProps {
   readonly description?: string;
   /** Identifies the record the title names, such as its number and state: it stays with the title. */
   readonly subtitle?: ReactNode;
+  /** A small mark beside the title, such as "Preview". It is not part of the heading. */
+  readonly mark?: ReactNode;
   readonly breadcrumbs?: readonly BreadcrumbItem[];
   /** Page-level actions, such as a primary Button. They wrap below the title on narrow screens. */
   readonly actions?: ReactNode;
@@ -24,6 +26,7 @@ export function PageHeader({
   title,
   description,
   subtitle,
+  mark,
   breadcrumbs,
   actions,
 }: PageHeaderProps) {
@@ -50,7 +53,14 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl">{title}</h1>
+          {mark ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl">{title}</h1>
+              {mark}
+            </div>
+          ) : (
+            <h1 className="text-2xl">{title}</h1>
+          )}
           {subtitle}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

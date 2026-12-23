@@ -2,6 +2,7 @@ import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
 import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
+import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -25,7 +26,12 @@ import { createOtelEventMetrics } from '../platform/events/observability/otel-me
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticVerifyKeys } from '../platform/events/static-key-port.js';
-import type { AuditResources, JobDefinition, TimerResources } from '../platform/jobs/define-job.js';
+import type {
+  AuditResources,
+  JobDefinition,
+  ScanResources,
+  TimerResources,
+} from '../platform/jobs/define-job.js';
 import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
@@ -57,6 +63,23 @@ const TIMER_POOL_MAX = 2;
 export interface RunningWorker extends RunningProcess {
   /** Turns readiness off ahead of the stop, when something else has to stop first. */
   drain(): void;
+}
+
+/**
+ * The scanner reads with the document identity, which may only read and write copies, and a refused
+ * file is removed with the sweep's, which may only list and delete. No new identity.
+ */
+function scanResources(config: WorkerConfig): ScanResources | undefined {
+  if (config.scan.engine === 'none' || config.documentStorage === null) {
+    return undefined;
+  }
+  const reader = new S3ObjectStorage(config.documentStorage);
+  const remover = config.storage === null ? reader : new S3ObjectStorage(config.storage);
+  return {
+    scanner: scannerFor(config.scan, reader, config.maxUploadBytes),
+    storage: remover,
+    maxAttempts: config.scan.maxAttempts,
+  };
 }
 
 export async function startWorkerProcess(
@@ -145,11 +168,13 @@ export async function startWorkerProcess(
     auditPool === null
       ? { unavailable: 'AUDIT_VERIFY_DATABASE_URL is not set' }
       : { database: new Database(auditPool, config.database.statementTimeoutMs), anchors };
+  const scan = scanResources(config);
   const jobs = planJobs(
     jobDefinitions,
     config.moduleSwitches,
     {
       database,
+      ...(scan && { scan }),
       storage: config.storage === null ? null : new S3ObjectStorage(config.storage),
       orphanSweep: config.orphanSweep,
       logger,

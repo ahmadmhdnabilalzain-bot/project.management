@@ -89,4 +89,15 @@ describe('the review chain of a tenant at a submit', () => {
     expect(await versionOfInstance(after)).toBe(3);
     expect(await versionOfInstance(first)).toBe(1);
   });
+
+  it('never goes back: a newer product chain survives an older release', async () => {
+    // What a later release left behind before this one was put back.
+    const newer = { ...olderDefault(), revision: DEFAULT_SUBMITTAL_CHAIN.revision + 1 };
+    const published = await publish(newer, null);
+
+    const next = await sent();
+
+    expect((await latest()).version).toBe(published.version);
+    expect(await versionOfInstance(next)).toBe(published.version);
+  });
 });

@@ -72,7 +72,9 @@ export const createSignatureChallengeRoute = defineRoute({
     409: problemResponse('The record changed since the caller read it.'),
     422: problemResponse('A rule refuses the signature.'),
     428: problemResponse('If-Match is missing.'),
-    429: problemResponse('More than ten signing requests by this person in a minute.'),
+    429: problemResponse(
+      'More than ten signing requests by this person in a minute; see Retry-After.',
+    ),
     503: problemResponse('Signing is not fully connected on this installation.'),
   },
 });

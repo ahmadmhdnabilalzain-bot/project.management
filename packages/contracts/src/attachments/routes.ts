@@ -19,6 +19,13 @@ export const ATTACHMENT_STATUSES = [
 ] as const;
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 
+/**
+ * Why the platform refused a file that a scan could not pass. Kept on the row, so that whoever
+ * added the file learns why, also when the scan ran after an outage.
+ */
+export const ATTACHMENT_REFUSAL_REASONS = ['encrypted'] as const;
+export type AttachmentRefusalReason = (typeof ATTACHMENT_REFUSAL_REASONS)[number];
+
 const RECORD_TYPE_PATTERN = /^[a-z][a-z0-9_]{1,62}$/;
 
 export const createAttachmentRequestSchema = z.strictObject({
@@ -63,6 +70,8 @@ export const attachmentSchema = z.object({
   contentType: z.string(),
   sizeBytes: z.number().int(),
   status: z.enum(ATTACHMENT_STATUSES),
+  /** Why the file was refused for good, when it was: `encrypted` is a password-protected file. */
+  refusalReason: z.enum(ATTACHMENT_REFUSAL_REASONS).nullable(),
   createdAt: z.iso.datetime(),
 });
 export type AttachmentResponse = z.infer<typeof attachmentSchema>;
