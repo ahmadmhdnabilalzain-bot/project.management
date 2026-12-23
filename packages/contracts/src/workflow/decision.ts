@@ -6,6 +6,7 @@ import {
   WORKFLOW_STEP_OUTCOMES,
   WORKFLOW_STEP_STATUSES,
 } from './vocabulary.js';
+import { decisionSignatureSchema } from '../signatures/decision-signature.js';
 
 export const DECISION_COMMENT_MAX_LENGTH = 4000;
 
@@ -63,7 +64,7 @@ export type WorkflowDecision = z.infer<typeof workflowDecisionSchema>;
 export const stepDecisionRequestSchema = z.strictObject({
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: decisionCommentSchema.optional(),
-  signatureEventId: z.uuid().optional(),
+  signature: decisionSignatureSchema.optional(),
 });
 export type StepDecisionBody = z.infer<typeof stepDecisionRequestSchema>;
 

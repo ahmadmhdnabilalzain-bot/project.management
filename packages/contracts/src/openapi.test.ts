@@ -40,6 +40,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/attachments/{attachmentId}',
       '/v1/projects/{projectId}/attachments/{attachmentId}/complete',
       '/v1/projects/{projectId}/attachments/{attachmentId}/download',
+      '/v1/projects/{projectId}/signatures/challenges',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
     ]);
   });

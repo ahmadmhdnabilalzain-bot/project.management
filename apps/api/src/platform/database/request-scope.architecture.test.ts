@@ -91,6 +91,7 @@ const WITH_SCOPE_CALLERS = [
   // of the authenticated principal (see below); ingest is a system context with no party binding.
   // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
   // binds the same for each project where that organisation has a live seat.
+  'modules/signatures/services/step-challenge.commands.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',

@@ -10,7 +10,7 @@ import { grtSignatureEvent } from '../signature-evidence.schema.js';
 import { SignatureRefusedError } from '../signature.errors.js';
 
 /** What a person may have confirmed for each outcome they can decide. */
-const INTENTS_FOR: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
+export const INTENTS_FOR: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
   approved: ['approve_record', 'certify', 'countersign', 'authorise_permit'],
   approved_with_comments: ['approve_record', 'certify', 'countersign', 'authorise_permit'],
   revise_and_resubmit: ['reject_record'],
