@@ -151,7 +151,8 @@
       "kind": "Kind",
       "state": "Status",
       "heldBy": "Held by",
-      "updated": "Updated"
+      "updated": "Updated",
+      "due": "Due"
     },
     "kind": {
       "mas": "Material",
@@ -198,7 +199,10 @@
       "problem": {
         "needed": "Write the reason for this decision.",
         "invalid": "This text cannot be kept. Remove hidden or control characters."
-      }
+      },
+      "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
+      "discard": "Discard my text",
+      "yours": "What you wrote"
     },
     "outcome": {
       "approved": "Approved",
@@ -214,7 +218,9 @@
       "specSection": "Specification section",
       "countryOfOrigin": "Country of origin",
       "drawingRef": "Drawing reference",
-      "files": "Files"
+      "files": "Files",
+      "wbsNodeId": "Work package",
+      "title": "Title"
     },
     "formError": {
       "titleNeeded": "Give a title in English or Arabic.",
@@ -236,7 +242,6 @@
       "othersHint": "Whoever can open this revision can open these too.",
       "addAs": "Add as…",
       "open": "Open",
-      "close": "Close",
       "save": "Save",
       "remove": "Remove",
       "unavailable": "This file is not available.",
@@ -263,6 +268,50 @@
       "chooseFile": "Choose a file",
       "noFileChosen": "No file chosen"
     },
-    "comments": "Comments from the review"
+    "comments": "Comments from the review",
+    "since": "since {{date}}",
+    "waitingSince": "Waiting since {{date}}",
+    "dueOn": "Due {{date}}",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "daysUnit_one": "day waiting",
+    "daysUnit_other": "days waiting",
+    "lateBy_one": "Late by {{count}} day",
+    "lateBy_other": "Late by {{count}} days",
+    "summary": {
+      "waiting": "Waiting for us",
+      "late": "Late",
+      "oldest": "Longest wait"
+    },
+    "turn": {
+      "ours": "Your turn: with your company since {{date}}",
+      "theirs": "With {{name}} since {{date}}"
+    },
+    "workPackage": {
+      "none": "No work package",
+      "whole": "The whole package",
+      "partOf": "Part of {{name}}",
+      "current": "The one already chosen",
+      "loadFailed": "The work packages could not be loaded"
+    },
+    "missing": {
+      "file": "File: {{role}}",
+      "unnamed": "A file that has no role yet"
+    },
+    "conflict": {
+      "title": "Someone else changed this while you were editing",
+      "intro": "Nothing of yours has been saved. Look at the newer version, then save again.",
+      "closed": "This is no longer a draft you can change. What you typed is still in the form, to copy.",
+      "keepTheirs": "Keep theirs: {{value}}",
+      "useMine": "Use mine: {{value}}",
+      "continue": "Continue with the newer version",
+      "discard": "Discard my changes",
+      "empty": "(empty)",
+      "otherPackage": "Another work package"
+    },
+    "stage": {
+      "none": "No file yet.",
+      "notReady": "No file is ready to show. A file appears here once it has passed its check."
+    }
   }
 }

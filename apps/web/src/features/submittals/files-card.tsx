@@ -1,5 +1,4 @@
 import type { AttachmentResponse, SubmittalDetail, SubmittalFileRole } from '@pm/contracts';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -15,7 +14,6 @@ import { useSignedInUser } from '../auth/session-context';
 import { isRefusal } from '../document-control/file-access';
 import { useFileRole, useRevisionFiles } from './file-queries';
 import { FILE_ROLES_OF_KIND } from './file-roles';
-import { FileView } from './file-view';
 import { UploadForm } from './upload-form';
 
 const STATUS_TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
@@ -35,15 +33,19 @@ const STATUS_TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
 export function FilesCard({
   projectId,
   submittal,
+  shownId,
+  onShow,
 }: {
   readonly projectId: string;
   readonly submittal: SubmittalDetail;
+  /** The file the person asked to see. */
+  readonly shownId: string | undefined;
+  readonly onShow: (attachmentId: string) => void;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const change = useFileRole(user, projectId, submittal);
-  const [openId, setOpenId] = useState<string>();
   // The server lists `edit` only for a draft of the caller's own company.
   const canChange = submittal.actions.includes('edit');
   const byId = new Map((files.data ?? []).map((file) => [file.id, file]));
@@ -52,10 +54,6 @@ export function FilesCard({
   const others = (files.data ?? []).filter(
     (file) => !named.has(file.id) && file.status !== 'pending_upload',
   );
-  const open = openId === undefined ? undefined : byId.get(openId);
-  const toggle = (id: string) => {
-    setOpenId(openId === id ? undefined : id);
-  };
 
   return (
     <Card className="flex flex-col gap-4">
@@ -86,9 +84,9 @@ export function FilesCard({
                   key={attachmentId}
                   role={role}
                   file={byId.get(attachmentId)}
-                  isOpen={openId === attachmentId}
-                  onToggle={() => {
-                    toggle(attachmentId);
+                  isShown={shownId === attachmentId}
+                  onShow={() => {
+                    onShow(attachmentId);
                   }}
                 >
                   {canChange && (
@@ -118,9 +116,9 @@ export function FilesCard({
                   <FileRow
                     key={file.id}
                     file={file}
-                    isOpen={openId === file.id}
-                    onToggle={() => {
-                      toggle(file.id);
+                    isShown={shownId === file.id}
+                    onShow={() => {
+                      onShow(file.id);
                     }}
                   >
                     {canChange && (file.status === 'clean' || file.status === 'quarantined') && (
@@ -142,16 +140,6 @@ export function FilesCard({
       {change.error && (
         <ErrorState title={t('submittals.commandFailed')} error={change.error} headingLevel={3} />
       )}
-      {open?.status === 'clean' && (
-        <FileView
-          key={open.id}
-          projectId={projectId}
-          file={open}
-          onClose={() => {
-            setOpenId(undefined);
-          }}
-        />
-      )}
       {canChange && <UploadForm projectId={projectId} submittal={submittal} />}
     </Card>
   );
@@ -160,15 +148,15 @@ export function FilesCard({
 function FileRow({
   role,
   file,
-  isOpen,
-  onToggle,
+  isShown,
+  onShow,
   children,
 }: {
   readonly role?: SubmittalFileRole;
   /** Absent when the file the submittal names is no longer listed. */
   readonly file: AttachmentResponse | undefined;
-  readonly isOpen: boolean;
-  readonly onToggle: () => void;
+  readonly isShown: boolean;
+  readonly onShow: () => void;
   readonly children?: React.ReactNode;
 }) {
   const { t } = useTranslation('document-control');
@@ -187,7 +175,7 @@ function FileRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {file?.status === 'clean' && (
-          <Button variant="secondary" size="sm" aria-expanded={isOpen} onClick={onToggle}>
+          <Button variant="secondary" size="sm" aria-pressed={isShown} onClick={onShow}>
             {t('submittals.files.open')}
           </Button>
         )}

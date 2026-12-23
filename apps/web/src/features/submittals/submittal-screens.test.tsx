@@ -19,6 +19,9 @@ import {
 } from '../../test/fake-submittals';
 import { renderApp } from '../../test/render-app';
 
+// The viewer draws on a canvas with a worker; these tests are about everything round it.
+vi.mock('../document-control/sheet-viewer', () => ({ SheetViewer: () => null }));
+
 const REGISTER = `/projects/${TEST_PROJECT.projectId}/document-control/submittals`;
 const RECORD = `${REGISTER}/${submittal().id}`;
 const PERMISSIONS = ['submittal:view', 'submittal:create'];
@@ -135,19 +138,21 @@ describe('one submittal', () => {
 
   it('lists_what_an_incomplete_draft_still_needs', async () => {
     const failure = new ApiError({
-      code: 'SUBMITTAL_INCOMPLETE',
-      status: 422,
+      code: 'VALIDATION_FAILED',
+      status: 400,
       operation: submitSubmittalRoute.operationId,
       message: 'incomplete',
       problem: {
         type: 'about:blank',
         title: 'Incomplete',
-        status: 422,
-        code: 'SUBMITTAL_INCOMPLETE',
+        status: 400,
+        code: 'VALIDATION_FAILED',
         requestId: 'req-test',
         errors: [
-          { path: 'specSection', message: 'required' },
-          { path: 'files', message: 'required' },
+          { path: 'title', message: 'required' },
+          { path: 'wbsNodeId', message: 'required' },
+          { path: 'files.primary', message: 'required' },
+          { path: 'files.0190c7a1-0000-7000-8000-00000000a009', message: 'required' },
         ],
       },
     });
@@ -156,7 +161,12 @@ describe('one submittal', () => {
     const dialog = screen.getByRole('dialog', { name: 'Submit' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
     const items = await within(dialog).findAllByRole('listitem');
-    expect(items.map((item) => item.textContent)).toEqual(['Specification section', 'Files']);
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Title',
+      'Work package',
+      'File: Drawing',
+      'A file that has no role yet',
+    ]);
   });
 
   it('sends_only_the_fields_that_changed_and_clears_an_emptied_one', async () => {

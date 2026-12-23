@@ -1,6 +1,6 @@
-import { DOCUMENT_CONTROL_PERMISSIONS } from '@pm/contracts';
 import { SubmittalIcon } from '../../components/ui';
 import { NAV_ORDER, type NavEntry } from '../../shell/nav-registry';
+import { SUBMITTAL_PERMISSIONS } from './permissions';
 
 export const navEntry: NavEntry = {
   id: 'submittals',
@@ -10,6 +10,6 @@ export const navEntry: NavEntry = {
   to: '/projects/$projectId/document-control/submittals',
   scope: 'project',
   descriptionKey: 'section.submittals',
-  requiredPermission: DOCUMENT_CONTROL_PERMISSIONS.viewSubmittals,
+  requiredPermission: SUBMITTAL_PERMISSIONS.view,
   order: NAV_ORDER.module,
 };

@@ -3,8 +3,10 @@ import {
   createAttachmentRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
+  downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
+  listProgressNodesRoute,
   listSubmittalsRoute,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
@@ -106,7 +108,31 @@ export interface FakeSubmittals {
   records?: readonly SubmittalDetail[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
+  /** Errors answered once each, in order, by the named operation; after them it works. */
+  failOnce?: Record<string, Error[]>;
+  /** The WBS of each project, by project id: top nodes under `''`, children under their parent. */
+  wbs?: Record<string, Record<string, readonly WbsNode[]>>;
 }
+
+export interface WbsNode {
+  readonly wbsNodeId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly hasChildren: boolean;
+}
+
+const node = (node: WbsNode) => ({
+  ...node,
+  weightBp: 1000,
+  certifiedBp: null,
+  claimedBp: null,
+  plannedBp: null,
+  svPoints: null,
+  adherenceBp: null,
+  band: null,
+  claimedEntryId: null,
+  rowVersion: null,
+});
 
 /** The submittal routes at the client's edge, following the contracts of `@pm/contracts`. */
 export function fakeSubmittals(server: FakeSubmittals = {}) {
@@ -114,7 +140,22 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     const records = server.records ?? [submittal()];
     const record = () => records.find((entry) => entry.id === options.params?.['submittalId']);
+    const failure = server.failOnce?.[route.operationId]?.shift();
+    if (failure) return Promise.reject(failure);
     switch (route.operationId) {
+      case listProgressNodesRoute.operationId: {
+        const tree = server.wbs?.[options.params?.['projectId'] ?? ''] ?? {};
+        const parent = options.query?.['parentId'] ?? '';
+        return ok({ data: (tree[parent] ?? []).map(node), page: { limit: 200, nextCursor: null } });
+      }
+      case downloadAttachmentRoute.operationId:
+        return ok({
+          filename: 'tile-data-sheet.pdf',
+          download: {
+            url: 'https://storage.example.test/file',
+            expiresAt: '2026-12-22T12:00:00.000Z',
+          },
+        });
       case listSubmittalsRoute.operationId:
         return ok({
           data:

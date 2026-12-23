@@ -4,6 +4,7 @@ import {
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
+  PROBLEM_CODES,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   type AttachmentResponse,
@@ -12,12 +13,13 @@ import {
   type SubmittalFileRole,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ApiClient } from '../../api/client';
+import { ApiError } from '../../api/errors';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import { contentTypeOf, sendFile, sha256Of } from './upload-transfer';
+import { contentTypeOf, sendFile, sha256Of, UploadFailedError } from './upload-transfer';
 
 /** The attachment record type of a submittal: each revision keeps its own files. */
 export const REVISION_RECORD_TYPE = 'submittal_revision';
@@ -79,6 +81,34 @@ function useRefresh(scope: ProjectScope, projectId: string) {
 export type UploadStep =
   { readonly step: 'sending'; readonly sent: number } | { readonly step: 'checking' };
 
+interface Attempt {
+  /** Which file, on which revision. */
+  readonly of: string;
+  /** The server answers the same key with the same slot. */
+  readonly key: string;
+  /** The attachment whose bytes have arrived. */
+  sentAs?: string;
+  isConfirmed?: boolean;
+}
+
+function attemptFor(last: Attempt | undefined, revisionId: string, file: File): Attempt {
+  const of = JSON.stringify([revisionId, file.name, file.size, file.lastModified, file.type]);
+  return last?.of === of ? last : { of, key: crypto.randomUUID() };
+}
+
+/**
+ * Whether the slot can no longer be used: storage refused the address (it expires), or the server
+ * rejected or no longer knows the file. A lost answer leaves it usable.
+ */
+function isSpent(error: unknown): boolean {
+  if (error instanceof UploadFailedError) return error.status >= 400 && error.status < 500;
+  return (
+    error instanceof ApiError &&
+    (error.code === PROBLEM_CODES.uploadContentMismatch ||
+      error.code === PROBLEM_CODES.uploadIncomplete)
+  );
+}
+
 export interface UploadRequest {
   readonly file: File;
   readonly role: SubmittalFileRole;
@@ -89,39 +119,55 @@ export function useUploadFile(scope: ProjectScope, projectId: string, submittal:
   const client = useApiClient();
   const refresh = useRefresh(scope, projectId);
   const [progress, setProgress] = useState<UploadStep>();
+  // How far the last attempt got, so that trying again goes on from there and adds no second file.
+  const last = useRef<Attempt>(undefined);
   const upload = useMutation({
     mutationFn: async ({ file, role }: UploadRequest): Promise<void> => {
-      setProgress({ step: 'sending', sent: 0 });
-      const slot = await client.call(createAttachmentRoute, {
-        params: { projectId },
-        body: {
-          recordType: REVISION_RECORD_TYPE,
-          recordId: submittal.revisionId,
-          filename: file.name,
-          contentType: contentTypeOf(file),
-          sizeBytes: file.size,
-        },
-        idempotencyKey: crypto.randomUUID(),
-      });
-      if (!('upload' in slot.data)) {
-        throw unexpectedAnswer(createAttachmentRoute.operationId, slot.status);
+      const attempt = attemptFor(last.current, submittal.revisionId, file);
+      last.current = attempt;
+      try {
+        if (attempt.sentAs === undefined) {
+          setProgress({ step: 'sending', sent: 0 });
+          const slot = await client.call(createAttachmentRoute, {
+            params: { projectId },
+            body: {
+              recordType: REVISION_RECORD_TYPE,
+              recordId: submittal.revisionId,
+              filename: file.name,
+              contentType: contentTypeOf(file),
+              sizeBytes: file.size,
+            },
+            idempotencyKey: attempt.key,
+          });
+          if (!('upload' in slot.data)) {
+            throw unexpectedAnswer(createAttachmentRoute.operationId, slot.status);
+          }
+          await sendFile({
+            url: slot.data.upload.url,
+            headers: slot.data.upload.headers,
+            body: file,
+            onProgress: (sent) => {
+              setProgress({ step: 'sending', sent });
+            },
+          });
+          attempt.sentAs = slot.data.attachment.id;
+        }
+        const attachmentId = attempt.sentAs;
+        if (!attempt.isConfirmed) {
+          setProgress({ step: 'checking' });
+          await client.call(completeAttachmentRoute, {
+            params: { projectId, attachmentId },
+            body: { sha256: await sha256Of(file) },
+            timeoutMs: COMPLETE_TIMEOUT_MS,
+          });
+          attempt.isConfirmed = true;
+        }
+        await nameFile(client, { projectId, submittalId: submittal.id }, attachmentId, role);
+        last.current = undefined;
+      } catch (error) {
+        if (isSpent(error)) last.current = undefined;
+        throw error;
       }
-      const { attachment } = slot.data;
-      await sendFile({
-        url: slot.data.upload.url,
-        headers: slot.data.upload.headers,
-        body: file,
-        onProgress: (sent) => {
-          setProgress({ step: 'sending', sent });
-        },
-      });
-      setProgress({ step: 'checking' });
-      await client.call(completeAttachmentRoute, {
-        params: { projectId, attachmentId: attachment.id },
-        body: { sha256: await sha256Of(file) },
-        timeoutMs: COMPLETE_TIMEOUT_MS,
-      });
-      await nameFile(client, { projectId, submittalId: submittal.id }, attachment.id, role);
     },
     onSettled: async () => {
       setProgress(undefined);
@@ -162,7 +208,8 @@ export function useFileRole(scope: ProjectScope, projectId: string, submittal: S
 export function useFileLink(scope: ProjectScope, projectId: string, attachmentId: string) {
   const client = useApiClient();
   return useQuery({
-    queryKey: [...filesKey(scope, projectId), 'link', attachmentId],
+    // Outside the submittals' key: a change to a record must not ask for the file again.
+    queryKey: [...projectQueryKeys.detail(scope, projectId), 'file-link', attachmentId],
     staleTime: Infinity,
     gcTime: 0,
     queryFn: async ({ signal }): Promise<DownloadLinkResponse> => {

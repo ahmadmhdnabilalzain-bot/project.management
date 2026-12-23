@@ -1,30 +1,19 @@
-import { DOCUMENT_CONTROL_PERMISSIONS, type SubmittalResponse } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  DataTable,
-  EmptyState,
-  ErrorState,
-  PageHeader,
-  PHONE_QUERY,
-  Skeleton,
-  useMediaQuery,
-  type DataTableColumn,
-} from '../../components/ui';
-import { useFormatters } from '../../i18n/use-formatters';
+import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { SearchField } from '../document-control/search-field';
 import { DraftDialog } from './draft-dialog';
+import { SUBMITTAL_PERMISSIONS } from './permissions';
+import { RECORD_PATH, WaitingQueue } from './register-queue';
+import { RegisterTable } from './register-table';
 import { readView, type RegisterView } from './register-view';
 import { useSubmittalRegister } from './submittal-queries';
-import { heldBy, SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
-
-const RECORD_PATH = '/projects/$projectId/document-control/submittals/$submittalId';
+import { oldestFirst } from './timing';
 
 /** The submittal register. It opens on what waits for the caller's company. */
 export function RegisterPage() {
@@ -38,6 +27,14 @@ export function RegisterPage() {
   const [isCreating, setCreating] = useState(false);
   const register = useSubmittalRegister(user, projectId, view);
   const rows = register.data?.pages.flatMap((page) => page.data) ?? [];
+  const isQueue = view.view !== 'all';
+  // The server lists newest first, so the oldest wait is known only once every page is read.
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = register;
+  const hasMoreToRead = isQueue && hasNextPage && !isFetchNextPageError;
+  useEffect(() => {
+    if (hasMoreToRead && !isFetchingNextPage) void fetchNextPage();
+  }, [hasMoreToRead, isFetchingNextPage, fetchNextPage]);
+  const now = new Date();
 
   const apply = (next: RegisterView) => {
     void navigate({ to: '.', search: readView(next), replace: true });
@@ -73,7 +70,7 @@ export function RegisterPage() {
       <PageHeader
         title={t('submittals.title')}
         actions={
-          can(DOCUMENT_CONTROL_PERMISSIONS.createSubmittal) && (
+          can(SUBMITTAL_PERMISSIONS.create) && (
             <Button
               onClick={() => {
                 setCreating(true);
@@ -102,8 +99,23 @@ export function RegisterPage() {
           className="mb-4"
         />
       )}
-      {(!register.error || rows.length > 0) && (
-        <Results
+      {isQueue && (register.isPending || hasMoreToRead) && <Skeleton />}
+      {isQueue &&
+        !register.isPending &&
+        !hasMoreToRead &&
+        !register.error &&
+        rows.length === 0 &&
+        empty}
+      {isQueue && !hasMoreToRead && rows.length > 0 && (
+        <WaitingQueue
+          projectId={projectId}
+          rows={oldestFirst(rows, now, user.organisationId)}
+          organisationId={user.organisationId}
+          now={now}
+        />
+      )}
+      {!isQueue && (!register.error || rows.length > 0) && (
+        <RegisterTable
           projectId={projectId}
           rows={rows}
           isLoading={register.isPending}
@@ -167,102 +179,5 @@ function ViewTabs({ view }: { readonly view: RegisterView }) {
       {tab(t('submittals.waiting'), q, view.view !== 'all')}
       {tab(t('submittals.all'), { ...q, view: 'all' }, view.view === 'all')}
     </nav>
-  );
-}
-
-interface ResultsProps {
-  readonly projectId: string;
-  readonly rows: readonly SubmittalResponse[];
-  readonly isLoading: boolean;
-  readonly empty: ReactNode;
-  readonly footer: ReactNode;
-}
-
-/** A table from tablet width up; on a phone a list with reference, state, title and holder. */
-function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
-  const { t } = useTranslation('document-control');
-  const isPhone = useMediaQuery(PHONE_QUERY);
-  const format = useFormatters();
-  const title = useSubmittalTitle();
-
-  const reference = (row: SubmittalResponse) => (
-    <Link
-      to={RECORD_PATH}
-      params={{ projectId, submittalId: row.id }}
-      className="inline-flex min-h-6 items-center font-semibold whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
-    >
-      {row.ref === null ? t('submittals.noRef') : <bdi>{row.ref}</bdi>}
-    </Link>
-  );
-
-  if (isPhone) {
-    if (isLoading) return <Skeleton />;
-    if (rows.length === 0) return empty;
-    return (
-      <div className="overflow-hidden rounded-card border border-card-line bg-surface">
-        <ul aria-label={t('submittals.tableCaption')}>
-          {rows.map((row) => (
-            <li key={row.id} className="border-b border-divider p-3 last:border-b-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {reference(row)}
-                <SubmittalStateBadge state={row.state} outcomeCode={row.outcomeCode} />
-              </div>
-              <p>
-                <bdi>{title(row)}</bdi>
-              </p>
-              <p className="text-sm text-text-muted">
-                <bdi>{heldBy(row)}</bdi>
-              </p>
-            </li>
-          ))}
-        </ul>
-        {footer && <div className="border-t border-divider p-3">{footer}</div>}
-      </div>
-    );
-  }
-
-  const columns: readonly DataTableColumn<SubmittalResponse>[] = [
-    { key: 'ref', header: t('submittals.column.ref'), cell: reference },
-    {
-      key: 'title',
-      header: t('submittals.column.title'),
-      cell: (row) => <bdi className="block min-w-48">{title(row)}</bdi>,
-    },
-    {
-      key: 'kind',
-      header: t('submittals.column.kind'),
-      cell: (row) => <span className="whitespace-nowrap">{t(`submittals.kind.${row.kind}`)}</span>,
-    },
-    {
-      key: 'state',
-      header: t('submittals.column.state'),
-      cell: (row) => <SubmittalStateBadge state={row.state} outcomeCode={row.outcomeCode} />,
-    },
-    {
-      key: 'heldBy',
-      header: t('submittals.column.heldBy'),
-      cell: (row) => <bdi>{heldBy(row)}</bdi>,
-    },
-    {
-      key: 'updated',
-      header: t('submittals.column.updated'),
-      align: 'end',
-      cell: (row) => (
-        <span className="whitespace-nowrap">{format.date(new Date(row.updatedAt))}</span>
-      ),
-    },
-  ];
-  return (
-    <DataTable
-      caption={t('submittals.tableCaption')}
-      isCaptionHidden
-      hasStickyFirstColumn
-      columns={columns}
-      rows={rows}
-      getRowId={(row) => row.id}
-      isLoading={isLoading}
-      emptyState={empty}
-      footer={footer}
-    />
   );
 }

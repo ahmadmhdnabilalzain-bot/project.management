@@ -1,12 +1,15 @@
 import { SUBMITTAL_KINDS, type SubmittalDetail, type SubmittalKind } from '@pm/contracts';
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Select, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
 import { CommandError } from './command-error';
+import { DraftConflict } from './draft-conflict';
 import { draftChanges, fieldsOf, newDraft, valuesOf, type DraftErrors } from './draft-form';
+import { changesMeanwhile, merged } from './draft-merge';
 import { useCreateSubmittal, useUpdateSubmittal } from './submittal-queries';
+import { WorkPackagePicker } from './work-package-picker';
 
 interface DraftDialogProps {
   readonly projectId: string;
@@ -21,6 +24,7 @@ export function DraftDialog(props: DraftDialogProps) {
   const { t } = useTranslation('document-control');
   const form = useId();
   const [isSaving, setSaving] = useState(false);
+  const [isBlocked, setBlocked] = useState(false);
   return (
     <Dialog
       isOpen={props.isOpen}
@@ -31,14 +35,14 @@ export function DraftDialog(props: DraftDialogProps) {
           <Button variant="secondary" onClick={props.onClose}>
             {t('submittals.cancel')}
           </Button>
-          <Button type="submit" form={form} isLoading={isSaving}>
+          <Button type="submit" form={form} isLoading={isSaving} disabled={isBlocked}>
             {t('submittals.save')}
           </Button>
         </>
       }
     >
       {/* Mounted only while open, so it starts from the record as it is then. */}
-      <DraftForm {...props} id={form} onSaving={setSaving} />
+      <DraftForm {...props} id={form} onSaving={setSaving} onBlocked={setBlocked} />
     </Dialog>
   );
 }
@@ -49,11 +53,16 @@ const CAPITALS = new Set(['countryOfOrigin']);
 function DraftForm({
   id,
   onSaving,
+  onBlocked,
   projectId,
   submittal,
   onClose,
   onSaved,
-}: DraftDialogProps & { readonly id: string; readonly onSaving: (isSaving: boolean) => void }) {
+}: DraftDialogProps & {
+  readonly id: string;
+  readonly onSaving: (isSaving: boolean) => void;
+  readonly onBlocked: (isBlocked: boolean) => void;
+}) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const create = useCreateSubmittal(user, projectId);
@@ -61,7 +70,31 @@ function DraftForm({
   const [kind, setKind] = useState<SubmittalKind>(submittal?.kind ?? 'mas');
   const [values, setValues] = useState(() => valuesOf(submittal));
   const [errors, setErrors] = useState<DraftErrors>({});
+  // The record as this form started from it. Only what the person changes against it is sent.
+  const [base, setBase] = useState(submittal);
+  // Starting again from the newer version remounts the work package lists.
+  const [round, setRound] = useState(0);
   const failure = create.error ?? update.error;
+
+  const isStale =
+    base !== undefined &&
+    submittal !== undefined &&
+    submittal.rowVersion !== base.rowVersion &&
+    !update.isPending &&
+    !update.isSuccess;
+  useEffect(() => {
+    onBlocked(isStale);
+    return () => {
+      onBlocked(false);
+    };
+  }, [isStale, onBlocked]);
+  const startFrom = (next: SubmittalDetail, nextValues: typeof values) => {
+    setBase(next);
+    setValues(nextValues);
+    setErrors({});
+    setRound(round + 1);
+    update.reset();
+  };
 
   const saved = {
     onSuccess: (answer: SubmittalDetail) => {
@@ -75,7 +108,8 @@ function DraftForm({
 
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
-    const checked = submittal ? draftChanges(submittal, values) : newDraft(kind, values);
+    if (isStale) return;
+    const checked = base ? draftChanges(base, values) : newDraft(kind, values);
     if (checked === undefined) {
       onClose();
       return;
@@ -86,7 +120,7 @@ function DraftForm({
     }
     setErrors({});
     onSaving(true);
-    if (submittal) update.mutate({ submittal, body: checked.body }, saved);
+    if (base) update.mutate({ submittal: base, body: checked.body }, saved);
     else create.mutate(checked.body as Parameters<typeof create.mutate>[0], saved);
   };
 
@@ -103,7 +137,25 @@ function DraftForm({
 
   return (
     <form id={id} noValidate onSubmit={save} className="flex flex-col gap-3">
-      {failure && <CommandError error={failure} />}
+      {failure && !isStale && <CommandError error={failure} />}
+      {isStale && (
+        <DraftConflict
+          changes={changesMeanwhile(fieldsOf(kind), valuesOf(base), values, valuesOf(submittal))}
+          canContinue={submittal.actions.includes('edit')}
+          onContinue={(choices) => {
+            const changes = changesMeanwhile(
+              fieldsOf(kind),
+              valuesOf(base),
+              values,
+              valuesOf(submittal),
+            );
+            startFrom(submittal, merged(values, changes, choices));
+          }}
+          onDiscard={() => {
+            startFrom(submittal, valuesOf(submittal));
+          }}
+        />
+      )}
       {!submittal && (
         <Select
           label={t('submittals.field.kind')}
@@ -121,6 +173,17 @@ function DraftForm({
         const set = (value: string) => {
           setValues({ ...values, [field]: CAPITALS.has(field) ? value.toUpperCase() : value });
         };
+        if (field === 'wbsNodeId') {
+          return (
+            <WorkPackagePicker
+              key={`${field}-${String(round)}`}
+              projectId={projectId}
+              value={values.wbsNodeId}
+              error={message(field)}
+              onChange={set}
+            />
+          );
+        }
         if (field === 'disciplineCode') {
           return (
             <Select

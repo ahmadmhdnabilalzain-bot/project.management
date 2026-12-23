@@ -1,0 +1,43 @@
+import type { SubmittalResponse } from '@pm/contracts';
+import { useTranslation } from 'react-i18next';
+import { Badge } from '../../components/ui';
+import { useFormatters } from '../../i18n/use-formatters';
+import { useSignedInUser } from '../auth/session-context';
+import { waitingOf } from './timing';
+
+/** Whose turn it is, since when, and whether it is late: the first thing a reader asks. */
+export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse }) {
+  const { t } = useTranslation('document-control');
+  const format = useFormatters();
+  const user = useSignedInUser();
+  const now = new Date();
+  const ours = waitingOf(submittal, now, user.organisationId ?? 'none');
+  const waiting = ours ?? waitingOf(submittal, now);
+  if (!waiting) return null;
+  const date = (iso: string) => format.date(new Date(iso));
+  const name = submittal.reviewSteps
+    .filter((step) => step.status === 'open')
+    .flatMap((step) => step.organisationName ?? [])
+    .join('، ');
+
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border px-4 py-3 ${
+        ours ? 'border-accent-line bg-accent-soft' : 'border-card-line bg-surface'
+      }`}
+    >
+      <p className="font-semibold">
+        {ours
+          ? t('submittals.turn.ours', { date: date(waiting.since) })
+          : t('submittals.turn.theirs', { name, date: date(waiting.since) })}
+      </p>
+      <p className="text-sm">{t('submittals.days', { count: waiting.days })}</p>
+      {waiting.due && (
+        <p className="text-sm">{t('submittals.dueOn', { date: date(waiting.due) })}</p>
+      )}
+      {waiting.lateDays > 0 && (
+        <Badge tone="danger">{t('submittals.lateBy', { count: waiting.lateDays })}</Badge>
+      )}
+    </div>
+  );
+}

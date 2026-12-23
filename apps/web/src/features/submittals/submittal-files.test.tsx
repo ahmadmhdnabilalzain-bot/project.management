@@ -25,6 +25,9 @@ vi.mock('./upload-transfer', async (load) => ({
   sha256Of: vi.fn(() => Promise.resolve('a'.repeat(64))),
 }));
 
+// The viewer draws on a canvas with a worker; these tests are about everything round it.
+vi.mock('../document-control/sheet-viewer', () => ({ SheetViewer: () => null }));
+
 const RECORD = `/projects/${TEST_PROJECT.projectId}/document-control/submittals/${submittal().id}`;
 const SHEET = attachment();
 const EXTRA = attachment({
@@ -73,7 +76,7 @@ beforeEach(() => {
 describe('files on a submittal', () => {
   it('says_what_each_file_is_and_where_its_check_stands', async () => {
     await open({ records: [draft()], files: [SHEET, EXTRA] });
-    expect(await screen.findByText('tile-data-sheet.pdf')).toBeInTheDocument();
+    expect((await screen.findAllByText('tile-data-sheet.pdf')).length).toBeGreaterThan(0);
     expect(screen.getByText('Data sheet', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(
@@ -138,7 +141,7 @@ describe('files on a submittal', () => {
 
   it('changes_nothing_once_it_is_no_longer_a_draft', async () => {
     await open({ records: [submittal({ files: draft().files })], files: [SHEET] });
-    expect(await screen.findByText('tile-data-sheet.pdf')).toBeInTheDocument();
+    expect((await screen.findAllByText('tile-data-sheet.pdf')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
   });

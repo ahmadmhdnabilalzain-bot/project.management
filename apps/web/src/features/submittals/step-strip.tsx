@@ -18,10 +18,11 @@ export interface ReviewStep {
   readonly isOverdue?: boolean;
 }
 
+/** A rail above each step: filled as far as the review has come. The words say the same. */
 const TONE: Record<StepState, string> = {
-  done: 'border-card-line bg-surface',
+  done: 'border-accent',
   current: 'border-accent bg-accent-soft font-medium',
-  waiting: 'border-card-line bg-surface-2 text-text-muted',
+  waiting: 'border-divider-strong text-text-muted',
 };
 
 function Step({ step }: { readonly step: ReviewStep }) {
@@ -29,7 +30,7 @@ function Step({ step }: { readonly step: ReviewStep }) {
   return (
     <li
       aria-current={step.state === 'current' ? 'step' : undefined}
-      className={`min-w-40 flex-1 rounded-card border p-3 text-sm ${TONE[step.state]}`}
+      className={`min-w-36 flex-1 px-3 py-2 text-sm max-sm:border-s-4 sm:border-t-4 ${TONE[step.state]}`}
     >
       <p>{step.name}</p>
       {step.organisation && <p>{step.organisation}</p>}
@@ -56,7 +57,10 @@ export function StepStrip({ steps }: { readonly steps: readonly ReviewStep[] }) 
   const { t } = useTranslation('document-control');
   const current = steps.find((step) => step.state === 'current');
   const list = (
-    <ol aria-label={t('steps.label')} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+    <ol
+      aria-label={t('steps.label')}
+      className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-1"
+    >
       {steps.map((step) => (
         <Step key={step.id} step={step} />
       ))}

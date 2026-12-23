@@ -1,5 +1,6 @@
 import type { SubmittalDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { Card, ErrorState, Heading, PageHeader, Skeleton } from '../../components/ui';
@@ -10,12 +11,14 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingText } from '../document-control/drawing-text';
 import { DecisionComments } from './decision-comments';
-import { DecisionPanel } from './decision-panel';
+import { DecisionArea } from './decision-panel';
+import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
 import { reviewStrip } from './review-steps';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
 import { useSubmittal } from './submittal-queries';
+import { TurnLine } from './turn-line';
 import { SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
 
 const REGISTER_PATH = '/projects/$projectId/document-control/submittals';
@@ -54,6 +57,17 @@ function Submittal({
   const title = useSubmittalTitle()(submittal);
   const { discipline } = useDrawingText();
   useDocumentTitle(title);
+  // Chosen from the list of files, and forgotten with the revision it belongs to.
+  const [chosen, setChosen] = useState<{ revisionId: string; fileId: string }>();
+  const chosenId = chosen?.revisionId === submittal.revisionId ? chosen.fileId : undefined;
+  const stage = useRef<HTMLDivElement>(null);
+  const show = (fileId: string) => {
+    setChosen({ revisionId: submittal.revisionId, fileId });
+    // Stacked on a phone, the document is above the list it was chosen from.
+    if (stage.current && 'scrollIntoView' in stage.current) {
+      stage.current.scrollIntoView({ block: 'nearest' });
+    }
+  };
   const steps = reviewStrip(
     submittal,
     {
@@ -75,7 +89,6 @@ function Submittal({
     [t('submittals.field.drawingRef'), submittal.drawingRef],
     [t('submittals.column.heldBy'), submittal.ownerOrganisationName],
   ].filter((entry): entry is [string, string] => entry[1] !== null);
-  const decidable = submittal.reviewSteps.filter((step) => step.choices.length > 0);
 
   return (
     <>
@@ -94,47 +107,60 @@ function Submittal({
         actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
       />
       <div className="flex flex-col gap-4">
+        <TurnLine submittal={submittal} />
         <StepStrip steps={steps} />
-        {decidable.map((step) => (
-          <DecisionPanel key={step.stepId} projectId={projectId} step={step} />
-        ))}
-        <DecisionComments steps={submittal.reviewSteps} />
-        <FilesCard key={submittal.revisionId} projectId={projectId} submittal={submittal} />
-        <Card>
-          <Heading level={2} className="mb-3 text-lg">
-            {t('submittals.details')}
-          </Heading>
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
-            {details.map(([term, value]) => (
-              <div key={term} className="contents">
-                <dt className="text-sm text-text-muted">{term}</dt>
-                <dd>
-                  <bdi>{value}</bdi>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-        <Card>
-          <Heading level={2} className="mb-3 text-lg">
-            {t('submittals.revisions')}
-          </Heading>
-          <ul className="flex flex-col gap-2">
-            {submittal.revisions.map((revision) => (
-              <li key={revision.id} className="flex flex-wrap items-center gap-3">
-                <span className="font-medium">
-                  {t('submittals.revisionNo', { number: revision.revisionNo })}
-                </span>
-                <SubmittalStateBadge state={revision.state} outcomeCode={revision.outcomeCode} />
-                {revision.submittedAt && (
-                  <span className="text-sm text-text-muted">
-                    {t('submittals.sentOn', { date: date(revision.submittedAt) })}
+      </div>
+      {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div ref={stage} className="min-w-0 lg:sticky lg:top-4">
+          <DocumentStage projectId={projectId} submittal={submittal} chosenId={chosenId} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+          <DecisionComments steps={submittal.reviewSteps} />
+          <FilesCard
+            key={submittal.revisionId}
+            projectId={projectId}
+            submittal={submittal}
+            shownId={chosenId}
+            onShow={show}
+          />
+          <Card>
+            <Heading level={2} className="mb-3 text-lg">
+              {t('submittals.details')}
+            </Heading>
+            <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+              {details.map(([term, value]) => (
+                <div key={term} className="contents">
+                  <dt className="text-sm text-text-muted">{term}</dt>
+                  <dd>
+                    <bdi>{value}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+          <Card>
+            <Heading level={2} className="mb-3 text-lg">
+              {t('submittals.revisions')}
+            </Heading>
+            <ul className="flex flex-col gap-2">
+              {submittal.revisions.map((revision) => (
+                <li key={revision.id} className="flex flex-wrap items-center gap-3">
+                  <span className="font-medium">
+                    {t('submittals.revisionNo', { number: revision.revisionNo })}
                   </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+                  <SubmittalStateBadge state={revision.state} outcomeCode={revision.outcomeCode} />
+                  {revision.submittedAt && (
+                    <span className="text-sm text-text-muted">
+                      {t('submittals.sentOn', { date: date(revision.submittedAt) })}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
       </div>
     </>
   );

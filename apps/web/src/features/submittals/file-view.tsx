@@ -13,15 +13,13 @@ const SheetViewer = lazy(async () => ({
   default: (await import('../document-control/sheet-viewer')).SheetViewer,
 }));
 
-/** One clean file, open: a PDF is read here, anything else is saved to be read. */
+/** One clean file, shown: a PDF is read here, anything else is saved to be read. */
 export function FileView({
   projectId,
   file,
-  onClose,
 }: {
   readonly projectId: string;
   readonly file: AttachmentResponse;
-  readonly onClose: () => void;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
@@ -36,7 +34,7 @@ export function FileView({
   return (
     <section aria-label={file.filename} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading level={3} className="text-base font-semibold break-all">
+        <Heading level={2} className="text-base font-semibold break-all">
           <bdi>{file.filename}</bdi>
         </Heading>
         <div className="flex gap-2">
@@ -51,9 +49,6 @@ export function FileView({
               {t('submittals.files.save')}
             </Button>
           )}
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            {t('submittals.files.close')}
-          </Button>
         </div>
       </div>
       {link.error && !link.data ? (
