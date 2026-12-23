@@ -31,7 +31,6 @@ On `face5c44` only English at 1440 was walked again. The findings on Arabic, 834
 | --- | --- | --- | --- |
 | A | Developer: `money/variations` against home, `money/contracts`, `site/programme` | Variations now says Ironbark's completion "moves from 9 Oct 2027 to 20 Oct 2027". Home, contracts and programme still say 9 October, "on the baseline date". The one date a developer cares about has two answers | Show the moved date everywhere, or say the extension is not yet granted |
 | B | Developer: `money/budget` | "Contingency left after variations: -472,000" beside "Under the budget by 2,778,000", with no word on either | Mark the overrun and say what covers it |
-| C | Consultant: home against `quality-safety/inspections` | "Inspections asked for: 13" on the home page; the list has 7 booked and 3 requested | One count from one set of records |
 | D | Contractor: home | "Meeting actions on you: 7" in the tile, "Actions register, yours: 1" in the card under it (the tile counts the company) | Call the tile "on your company", or count the person |
 | E | Developer: `materials/register` MAT-LH-0052 against `communication/decisions` | The door hardware set is "Approved" while the developer's choice of its finish (DEC-LH-0001) is overdue | Show it as approved except the finish, or hold the order |
 | F | All: `materials/register` | The door frames and door hardware are "Approved" with no decision date ("–") | Take the date of the submittal's answer |
@@ -39,7 +38,6 @@ On `face5c44` only English at 1440 was walked again. The findings on Arabic, 834
 | H | All: `materials/long-lead`, `materials/samples/smp-001` | A date on 1 January 2027 and one on Sunday 20 December | Move to working days, as the rest now are |
 | I | All, Arabic: `chat/conversations` | Every message and conversation title of an example chat is English on an Arabic page | Arabic text beside each message, shown by language |
 | J | All, Arabic: `systems/systems/*` (what was offered), `communication/transmittals` (document titles), `money/orders`, `materials/samples/*` (finish, certificate titles), `quality-safety` detail pages | English words in Arabic pages | `_ar` fields in those files |
-| K | Opened on Sunday 27 December: home and `quality-safety/inspections` | "Workers on site today" and inspections "today" on a day nobody works (not walked again since the closed-day fixes) | "Last working day", as the workforce page says |
 
 ## Fixed by the owners of the areas while the walk went on
 
@@ -53,9 +51,23 @@ On `face5c44` only English at 1440 was walked again. The findings on Arabic, 834
 - The home of the contractor has progress, claims and RFIs, and every home leads with progress and days to completion.
 - One handover day on the stages page and the contract.
 
-## Opened on other days
+## The clock
 
-Opened as on 24, 27 and 30 December, no page showed an error, `undefined` or an impossible "days ago". At `97f49abd` the handover moved with the day of opening and could land on a weekend (10 October 2027, a Sunday, on 24 December, the day of the showing).
+At `31f75335`, English, the browser set to 24 December 09:00, 13:00 and 20:00 in Dubai, 25 December, 3 January and 20 January. No console error at any time. Believable at each: permits in force during working and evening hours and none on a Sunday with "The site is closed today", something late, meetings called held only when past, the last weekly meeting one to five days ago, nothing to check today on a Sunday.
+
+Still wrong:
+
+| # | When and where | What is wrong | Fix proposed |
+| --- | --- | --- | --- |
+| T1 | 24 December, the day of the showing: home of every party, programme, contracts | "Days to completion 290: 10 October 2027", a Sunday | Move the completion date to a working day where it is worked out, once for all pages |
+| T2 | Every later meeting | The demo dates itself from the day it is opened: always 290 days left, and completion moves from 10 October (24 December) to 20 October (3 January) and 6 November (20 January), each "on the baseline date". A client who saw it before will notice | For later meetings, let the demo's day 0 be set once, or say on the page that the dates follow the day |
+| T3 | 3 January (Sunday): consultant's inspection tile | "Inspections asked for" still counts 13 while nothing is today; the list it links to shows only the 10 work inspections (3 more are material inspections) | Say "work and material" in the tile |
+
+Fixed on this branch:
+
+- On 24 December the home page said "next authority inspection in 8 days", which is 1 January; the inspections page moves it to a working day, and now the tile does too.
+- The consultant's inspection tile counted visits as "today" on days the list had moved them from (and on a Sunday).
+- "Workers on site today" on a closed day now reads "Workers, last working day".
 
 ## What a developer would still ask
 
