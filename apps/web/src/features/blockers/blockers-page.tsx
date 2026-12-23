@@ -42,7 +42,7 @@ interface WorkspaceProps {
 function Workspace({ projectId, choices, outbox, drafts }: WorkspaceProps) {
   const [editing, setEditing] = useState<{ id: string; fields: Fields }>();
   // What was being written when the tab closed or the battery died comes back into the form.
-  const unfinished = drafts.find((draft) => draft.state === 'writing');
+  const unfinished = drafts.find((draft) => draft.state === 'writing' && draft.content !== null);
   const open =
     editing ??
     (unfinished?.content ? { id: unfinished.clientId, fields: unfinished.content } : undefined);
@@ -64,7 +64,8 @@ function Workspace({ projectId, choices, outbox, drafts }: WorkspaceProps) {
         }}
       />
       <WaitingList
-        drafts={drafts.filter((draft) => draft.state !== 'writing')}
+        // One that can no longer be read is listed too, or it could never be removed.
+        drafts={drafts.filter((draft) => draft.state !== 'writing' || draft.content === null)}
         onEdit={(draft) => {
           if (draft.content) setEditing({ id: draft.clientId, fields: draft.content });
         }}

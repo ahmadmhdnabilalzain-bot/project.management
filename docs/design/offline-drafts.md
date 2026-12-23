@@ -41,7 +41,7 @@ seconds while something waits.
 
 ## 4. Server
 
-- `GET /v1/me/device-draft-key`: 32 bytes, `HKDF-SHA-256` from a key the installation already holds
+- `GET /auth/draft-key`: 32 bytes, `HKDF-SHA-256` from a key the installation already holds
   (RULINGS §28, "no new key where one can be derived"), label `pm.device-draft.v1`, tenant, person and
   company. `no-store`. If that key is rotated, kept drafts cannot be read and are offered for removal.
 - `GET /v1/projects/{projectId}/blocker-choices` (`blocker:create`): the activities and the companies
