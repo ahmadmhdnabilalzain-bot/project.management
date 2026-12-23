@@ -545,6 +545,8 @@ half an hour after the first.
 - Ruling: the client's administrator appoints companies and seats their administrators; every
   company seats its own people, so that the client cannot reach the contractor's money (#390).
 - A test of main failed at random. The test was wrong, not the app; repaired in the next bundle.
+- The audit verification is approved after its corrections (#389). The main bundle (#377) reached
+  the main version at 08:58.
 
 ## Arabic wording that needs a native reader
 
