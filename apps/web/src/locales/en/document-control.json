@@ -389,7 +389,8 @@
       "copy": {
         "pending": "Being prepared for review",
         "ready": "Ready",
-        "refused": "Cannot be prepared for review"
+        "refused": "Cannot be prepared for review",
+        "compare": "To be compared"
       },
       "compare": "Open the PDF and compare it with your drawing. It cannot be sent before that.",
       "dwg": "This is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",

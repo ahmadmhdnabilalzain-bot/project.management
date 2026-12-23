@@ -91,6 +91,8 @@ describe('a DXF on a submittal', () => {
     const box = await panel();
 
     expect(box).toHaveTextContent('romans.shx');
+    // Not called ready while the two have still to be compared.
+    expect(screen.getByText('To be compared')).toBeInTheDocument();
     expect(box).toHaveTextContent('It cannot be sent before that.');
     await waitFor(() => {
       expect(sent(downloadAttachmentRoute).map((call) => call?.params?.['attachmentId'])).toContain(

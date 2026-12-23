@@ -35,6 +35,8 @@ type NamedFile = SubmittalDetail['files'][number];
 interface Copy {
   readonly state: NamedFile['copyState'];
   readonly failureCode: string | null;
+  /** The PDF of a drawing file is there and waits to be compared with it. */
+  readonly isUncompared?: boolean;
 }
 
 const COPY_TONE = { pending: 'info', ready: 'success', refused: 'danger' } as const;
@@ -120,7 +122,11 @@ export function FilesCard({
                   <FileRow
                     key={attachmentId}
                     role={role}
-                    copy={{ state: copyState, failureCode: copyFailureCode }}
+                    copy={{
+                      state: copyState,
+                      failureCode: copyFailureCode,
+                      isUncompared: drawing?.status === 'ready' && drawing.confirmedAt === null,
+                    }}
                     file={byId.get(attachmentId)}
                     isShown={shownId === attachmentId}
                     canChange={canChange}
@@ -280,7 +286,11 @@ function FileState({
     const state = copy.state === 'not_needed' ? 'ready' : copy.state;
     return (
       <>
-        <Badge tone={COPY_TONE[state]}>{t(`submittals.files.copy.${state}`)}</Badge>
+        {copy.isUncompared ? (
+          <Badge tone="info">{t('submittals.files.copy.compare')}</Badge>
+        ) : (
+          <Badge tone={COPY_TONE[state]}>{t(`submittals.files.copy.${state}`)}</Badge>
+        )}
         {copy.failureCode !== null && (
           <span className="text-sm text-critical">
             {t(copyFailureTextKey(copy.failureCode), { ns: 'errors' })}
