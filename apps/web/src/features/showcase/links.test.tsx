@@ -52,7 +52,7 @@ describe.each(['developer', 'lead_consultant', 'main_contractor'] as const)(
         const [area, page, ...record] = where.replace(/\?.*/, '').split('/');
         const heading = document.querySelector('main h1')?.textContent ?? '';
         const list = `${area ?? ''}/${page ?? ''}`;
-        if (headingsOf().some((text) => MISSING.test(text ?? ''))) {
+        if (headingsOf().some((text) => MISSING.test(text))) {
           broken.push(`${where} (from ${from}): not found`);
         } else if (record.length === 0) {
           listHeading.set(list, heading);
