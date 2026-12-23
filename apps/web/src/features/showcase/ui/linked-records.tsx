@@ -59,7 +59,7 @@ export function LinkedRecords({
       <h2 className="text-lg font-medium">{t('linked')}</h2>
       <ul className="flex flex-col gap-1">
         {records.map((record) => (
-          <li key={record.ref}>
+          <li key={record.ref} className="[&>a]:whitespace-normal">
             <RecordLink to={record.ref}>{record.title[language]}</RecordLink>
           </li>
         ))}

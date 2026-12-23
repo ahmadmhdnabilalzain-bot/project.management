@@ -25,11 +25,11 @@ function filesUnder(dir: string, extensions: readonly string[]): string[] {
 }
 
 describe('product name', () => {
-  it('is "MubinFlow - Project Management", with the Latin wordmark kept in Arabic', () => {
+  it('is "MubinFlow - Projects", with the Latin wordmark kept in Arabic', () => {
     expect(PRODUCT_FAMILY).toBe('MubinFlow');
-    expect(PRODUCT_NAME.en).toBe('MubinFlow - Project Management');
-    expect(PRODUCT_NAME.ar).toBe('MubinFlow - إدارة المشاريع');
-    expect(PRODUCT_DESCRIPTOR.ar).toBe('إدارة المشاريع');
+    expect(PRODUCT_NAME.en).toBe('MubinFlow - Projects');
+    expect(PRODUCT_NAME.ar).toBe('MubinFlow - المشاريع');
+    expect(PRODUCT_DESCRIPTOR.ar).toBe('المشاريع');
   });
 
   it('is written once: brand.ts is the only source file that contains it', () => {
@@ -64,8 +64,8 @@ describe('product name', () => {
 
 describe('documentTitle', () => {
   it('is the full product name when there is no page', () => {
-    expect(documentTitle('en')).toBe('MubinFlow - Project Management');
-    expect(documentTitle('ar')).toBe('MubinFlow - إدارة المشاريع');
+    expect(documentTitle('en')).toBe('MubinFlow - Projects');
+    expect(documentTitle('ar')).toBe('MubinFlow - المشاريع');
     expect(documentTitle('en', '   ')).toBe(PRODUCT_NAME.en);
   });
 
