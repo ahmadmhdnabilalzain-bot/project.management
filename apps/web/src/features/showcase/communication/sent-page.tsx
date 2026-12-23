@@ -239,7 +239,7 @@ function Send({ id, view }: { readonly id: string; readonly view: string | undef
             {ENTERED_SUBMITTALS.has(submittal.id) ? (
               <Link
                 to={`/projects/${encodeURIComponent(projectId)}/document-control/submittals`}
-                search={() => ({ q: submittal.title })}
+                search={() => ({ view: 'all', q: submittal.title })}
                 className={linkClass}
               >
                 {`${t('submittal')} ${submittalName}`}

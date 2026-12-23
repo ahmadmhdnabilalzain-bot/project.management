@@ -84,6 +84,14 @@ PACKAGES = {"STR": package(3), "FAC": package(4), "MEP": package(6), "CEI": pack
 # Every record is dated the day it is entered (a signature and the audit chain cover that date), so
 # a long list of answers all given today would not be believed: this many are kept.
 ANSWERED = 20
+# Kept beside those, because the areas of the preview link to them
+# (scripts/tests/test_demo_data.py).
+NAMED_BY_THE_AREAS = frozenset({
+    "SUB-LH-ARC-001", "SUB-LH-ARC-002", "SUB-LH-ARC-003", "SUB-LH-MAS-ARC-003",
+    "SUB-LH-MAS-ARC-005", "SUB-LH-MAS-MEP-002", "SUB-LH-MEP-001", "SUB-LH-MEP-002",
+    "SUB-LH-MEP-003", "SUB-LH-MEP-004", "SUB-LH-MEP-006", "SUB-LH-MEP-008", "SUB-LH-MEP-009",
+    "SUB-LH-MEP-010",
+})  # fmt: skip
 
 # Where a submittal of the seed file ends here: draft, check (with the contractor's checker),
 # returned (by the checker), review (with the consultant), or the consultant's answer, signed.
@@ -186,9 +194,12 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
         kind = newest.get("drawing_type") if mine else "shop_drawing"
         # A shop drawing is published only after its approval, whoever owns it.
         publish = mine and kind != "shop_drawing" and newest["status"] in ("published", "archived")
+        title_ar = newest.get("title_ar") or ARABIC.get(newest["title"])
         drawings.append({
-            "number": number, "sheets": sheets, "title": newest["title"],
-            "title_ar": newest.get("title_ar") or ARABIC.get(newest["title"]),
+            # The product numbers its records itself. The sheet's own number leads the title, so
+            # that it can be read in the register and searched for.
+            "number": number, "sheets": sheets, "title": f"{number} · {newest['title']}",
+            "title_ar": title_ar and f"{number} · {title_ar}",
             "who": "consultant" if mine else "contractor",
             "discipline": number.split("-", 1)[0], "publish": publish,
             "type": kind or ("ifc" if publish else "detailed_design"),
@@ -220,7 +231,7 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
             "comment": entry.get("review_comment") or entry.get("comment") or COMMENTS.get(ends),
         })  # fmt: skip
     answered = [row for row in submittals if row["ends"] in ANSWERS]
-    keep = {row["number"] for row in spread(answered, ANSWERED)}
+    keep = {row["number"] for row in spread(answered, ANSWERED)} | NAMED_BY_THE_AREAS
     for row in answered:
         if row["number"] not in keep:
             skipped.append(f"{row['number']}: answered; the list keeps {ANSWERED}, dated today")
