@@ -516,12 +516,19 @@ class RuleTests(unittest.TestCase):
         self.assertIn("STORY", rules(found))
 
     def test_story_requires_an_overdue_open_rfi(self) -> None:
-        found = run(lambda d: by_id(d, "rfis", "rfi-001").update(response_due_day=3))
+        def mutate(d):
+            for rfi in d["rfis"]:
+                if rfi["status"] == "open":
+                    rfi["response_due_day"] = 3
+        found = run(mutate)
         self.assertTrue(any(f.rule == "STORY" and "overdue" in f.message for f in found))
 
     def test_story_requires_an_upcoming_meeting_and_issued_minutes(self) -> None:
-        found = run(lambda d: by_id(d, "meetings", "mtg-015").update(status="held", held_day=-1, scheduled_day=-1, minutes_status="draft"))
-        self.assertIn("STORY", rules(found))
+        def mutate(d):
+            for meeting in d["meetings"]:
+                if meeting["status"] == "scheduled":
+                    meeting.update(status="held", held_day=-1, scheduled_day=-1, minutes_status="draft")
+        self.assertIn("STORY", rules(run(mutate)))
 
     def test_story_requires_a_booked_and_a_completed_inspection(self) -> None:
         def mutate(d):
@@ -946,7 +953,11 @@ class CalendarTests(unittest.TestCase):
         self.assert_calendar(lambda d: self.meeting(d).update(chair="u-dina", attendees=["u-dina"]), "u-tomas attends")
 
     def test_the_viewer_keeps_an_upcoming_meeting(self) -> None:
-        self.assert_calendar(lambda d: by_id(d, "meetings", "mtg-015")["attendees"].remove("u-ibrahim"), "needs an upcoming meeting")
+        def mutate(d):
+            for meeting in d["meetings"]:
+                if meeting["status"] == "scheduled" and "u-ibrahim" in meeting["attendees"]:
+                    meeting["attendees"].remove("u-ibrahim")
+        self.assert_calendar(mutate, "needs an upcoming meeting")
 
     def test_the_inspections_of_the_month_view(self) -> None:
         self.assert_calendar(lambda d: by_id(d, "inspections", "wir-204").update(scheduled_day=-2), "upcoming day")
