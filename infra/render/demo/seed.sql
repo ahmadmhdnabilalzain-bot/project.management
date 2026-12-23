@@ -18,6 +18,22 @@
 \endif
 
 BEGIN;
+-- The host's database owner may not bypass row-level security (Render's cannot), and every table
+-- forces it. So this one transaction works as the tables' owner and lifts the forcing while it
+-- inserts. Both are undone before the commit, and a failure rolls the whole of it back: no role
+-- gains anything, and no other session ever sees an unforced table.
+SET LOCAL ROLE pm_migrator;
+SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true),
+       set_config('app.project_id', '20000000-0000-4000-8000-000000000001', true) \g /dev/null
+CREATE TEMPORARY TABLE demo_forced ON COMMIT DROP AS
+  SELECT oid::regclass AS relation FROM pg_class
+   WHERE relnamespace = 'public'::regnamespace AND relforcerowsecurity;
+DO $$ DECLARE item regclass;
+BEGIN
+  FOR item IN SELECT relation FROM demo_forced LOOP
+    EXECUTE format('ALTER TABLE %s NO FORCE ROW LEVEL SECURITY', item);
+  END LOOP;
+END $$;
 INSERT INTO tenants (id, name) VALUES ('10000000-0000-4000-8000-000000000001', 'Cedar Plateau (demo)');
 INSERT INTO projects (id, tenant_id, name, code) VALUES
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
@@ -204,4 +220,12 @@ SELECT n.id::uuid, '10000000-0000-4000-8000-000000000001',
   ) AS n(id, parent, node_type, code, name_en, name_ar, sort_order, path, depth)
  ORDER BY n.depth;
 
+-- Deferred constraint triggers run now, while the rows they read are still visible to them.
+SET CONSTRAINTS ALL IMMEDIATE;
+DO $$ DECLARE item regclass;
+BEGIN
+  FOR item IN SELECT relation FROM demo_forced LOOP
+    EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', item);
+  END LOOP;
+END $$;
 COMMIT;
