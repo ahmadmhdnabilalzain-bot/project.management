@@ -36,6 +36,7 @@ export function useSite() {
       today,
       dayDate,
       isoDay: (day: number) => dayFrom(today, day),
+      isoPlanDay: (day: number) => dayFrom(DATA_DATE, day),
       date: (day: number) => format.date(dayDate(day)),
       /** A day of the programme or the contract, whose date is fixed. */
       planDate: (day: number) => format.date(asDate(dayFrom(DATA_DATE, day))),

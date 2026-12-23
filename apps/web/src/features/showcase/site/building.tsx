@@ -124,13 +124,13 @@ function FloorWork({ site, floor }: { readonly site: Site; readonly floor: Floor
 }
 
 export function Building({ site }: { readonly site: Site }) {
-  const { t, activities, format } = site;
+  const { t, activities, format, planDate } = site;
   const floors = floorStates(activities);
   const [chosen, setChosen] = useState<Level>();
   const selected = chosen ?? firstChoice(floors);
   const floor = floors.find((f) => f.level === selected);
   return (
-    <Card title={t('building.title')}>
+    <Card title={t('building.title', { date: planDate(0) })}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-text-muted">{t('building.help')}</p>
         <div className="grid items-center gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">

@@ -63,7 +63,7 @@ export function GanttHeader({
             className="absolute bottom-0 z-10 -translate-x-1/2 rounded-t-control bg-accent px-1.5 font-medium text-on-accent rtl:translate-x-1/2"
             style={{ insetInlineStart: at(0) }}
           >
-            {t('programme.today')}
+            {t('programme.today', { date: site.planDate(0) })}
           </span>
         </div>
       </div>

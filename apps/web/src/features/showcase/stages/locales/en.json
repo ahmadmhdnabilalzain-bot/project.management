@@ -1,6 +1,6 @@
 {
   "overview": "From design to handover",
-  "overviewHint": "What each stage fixed, and where the project is today. Example data.",
+  "overviewHint": "What each stage fixed, and where the project stands. Example data.",
   "step": "Stage {{number}}",
   "period": "{{from}} to {{to}}",
   "design": "Design stage",
@@ -104,7 +104,7 @@
     "authority": "Authority",
     "contractor": "Contractor"
   },
-  "today": "Today",
+  "today": "Where it stands",
   "reviewedBy": "Reviewed by",
   "standing": {
     "complies": "Complies",
@@ -112,7 +112,7 @@
     "waiting": "Waiting",
     "not_submitted": "Not submitted"
   },
-  "sinceAward": "From the award to today",
+  "sinceAward": "Since the award",
   "seeSubmitted": "See what was submitted against this",
   "commercialFormula": "Commercial score = lowest compliant price ÷ bid price × 100."
 }
