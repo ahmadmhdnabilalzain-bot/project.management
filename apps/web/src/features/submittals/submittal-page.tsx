@@ -11,6 +11,7 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingText } from '../document-control/drawing-text';
 import { DecisionComments } from './decision-comments';
+import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
@@ -143,6 +144,7 @@ function Submittal({
             shownId={chosenId}
             onShow={show}
           />
+          <DatesCard submittal={submittal} />
           <Card>
             <Heading level={2} className="mb-3 text-lg">
               {t('submittals.details')}

@@ -45,6 +45,13 @@ export function waitingOf(
 /** The date in the UAE, where every review date of the product is counted. */
 const uaeDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' });
 
+/** Calendar days in the UAE from one instant to another. */
+export const daysBetweenInUae = (from: string, to: string): number =>
+  Math.round(
+    (Date.parse(uaeDate.format(new Date(to))) - Date.parse(uaeDate.format(new Date(from)))) /
+      DAY_MS,
+  );
+
 /**
  * Days until the review is due, negative once it is late. `undefined` when there is no review to
  * be late: not sent yet, already answered, or sent before dates were kept.

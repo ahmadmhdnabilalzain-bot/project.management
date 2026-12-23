@@ -131,6 +131,38 @@ describe('the date a review is due', () => {
     expect(screen.getByText(/^Review due /)).toBeInTheDocument();
   });
 
+  it('puts_the_dates_in_one_place_with_how_long_the_review_took', async () => {
+    const record = submittal({
+      state: 'returned',
+      outcome: 'revise_and_resubmit',
+      outcomeCode: 'C',
+      reviewSteps: [
+        reviewStep({ status: 'decided', decidedAt: '2026-12-15T21:00:00.000Z', choices: [] }),
+      ],
+    });
+    const revisions = record.revisions.map((revision) => ({
+      ...revision,
+      state: 'returned' as const,
+      outcome: 'revise_and_resubmit' as const,
+      outcomeCode: 'C',
+      submittedAt: '2026-12-12T06:00:00.000Z',
+      reviewDueOn: '2026-12-26',
+      resubmissionDueOn: '2026-12-22',
+    }));
+    await open(RECORD, { records: [{ ...record, revisions }] });
+    const card = await screen.findByRole('region', { name: 'Dates' });
+    // Nine in the evening of the 15th in UTC is already the 16th in the UAE.
+    for (const words of [
+      '12 Dec 2026',
+      '26 Dec 2026',
+      '16 Dec 2026',
+      'after 4 days',
+      '22 Dec 2026',
+    ]) {
+      expect(card).toHaveTextContent(words);
+    }
+  });
+
   it('asks_the_server_for_the_late_ones', async () => {
     const { sent } = await open(REGISTER);
     await userEvent.click(await screen.findByRole('link', { name: 'Late' }));

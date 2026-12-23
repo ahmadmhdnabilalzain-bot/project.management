@@ -399,6 +399,15 @@
       "sendAgainBy": "Send again by {{date}}"
     },
     "onlyState": "Showing only: {{states}}",
-    "everyState": "Show every state"
+    "everyState": "Show every state",
+    "dates": {
+      "title": "Dates",
+      "sent": "Submitted",
+      "reviewDue": "Review due",
+      "answered": "Answered",
+      "sendAgain": "Send again by",
+      "after_one": "after {{count}} day",
+      "after_other": "after {{count}} days"
+    }
   }
 }
