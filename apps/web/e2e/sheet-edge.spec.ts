@@ -240,6 +240,14 @@ test.describe('a large sheet zoomed in', () => {
       8_000_000,
     );
 
+    // Zooming keeps the middle still. From the top, the first band in both is the same one.
+    await frame.evaluate((e) => {
+      e.scrollTo(0, 0);
+    });
+    await expect
+      .poll(() => detail.evaluate((c: HTMLCanvasElement) => [c.offsetLeft, c.offsetTop]))
+      .toEqual([0, 0]);
+
     // It lies exactly over the page: the band starts and ends on the same rows in both.
     const [first = 0, last = 0] = await detail.evaluate(inkedRows);
     const [under = 0, underLast = 0] = await whole.evaluate(inkedRows);
