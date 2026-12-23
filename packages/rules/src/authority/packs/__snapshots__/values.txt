@@ -1,0 +1,195 @@
+requirement.fed_fire_safety_certificate | time: - | silence: - | valid: 12 months | source: FED-FIRE-003 FED-FIRE-002 FED-FIRE-004
+requirement.fed_fire_plan_approval | time: - | silence: - | valid: - | source: FED-FIRE-004
+requirement.fed_home_smoke_detectors | time: - | silence: - | valid: - | source: FED-FIRE-010
+requirement.fed_telecom_acceptance_certificate | time: - | silence: - | valid: - | source: FED-G3-TEL-001
+requirement.fed_telecom_noc | time: - | silence: - | valid: - | source: FED-G3-TEL-001
+requirement.fed_environment_licence | time: 1 months after application_submitted by authority | silence: - | valid: - | source: FED-ENV-001 FED-ENV-003
+requirement.fed_archaeology_survey | time: - | silence: - | valid: - | source: FED-ENV-016
+requirement.fed_road_works_noc | time: 7 working_days after application_submitted by authority | silence: - | valid: 6 months | source: FED-INFRA-001 FED-G3-ROAD-001
+requirement.fed_railway_zone_approval | time: 30 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: FED-INFRA-005
+requirement.fed_network_works_permit | time: 24 hours before work_start by applicant | silence: - | valid: - | source: FED-UTIL-007
+requirement.fed_permanent_connection | time: 6 months before planned_completion by applicant; 60 calendar_days (day type not stated) after approval_issued by applicant | silence: - | valid: - | source: FED-UTIL-006
+requirement.fed_solar_connection_approval | time: - | silence: - | valid: - | source: FED-UTIL-008 FED-PROD-015
+requirement.fed_aviation_approval | time: - | silence: - | valid: - | source: FED-AVI-001 FED-AVI-003
+requirement.fed_drone_permit | time: - | silence: - | valid: - | source: FED-AVI-006
+requirement.fed_explosives_permit | time: - | silence: - | valid: - | source: FED-OSH-016
+requirement.fed_radiation_licence | time: - | silence: - | valid: - | source: FED-OSH-017
+requirement.fed_lift_conformity_certificate | time: - | silence: - | valid: - | source: FED-PROD-011
+requirement.fed_escalator_certificate | time: - | silence: - | valid: 12 months | source: FED-PROD-013
+requirement.fed_automatic_door_certificate | time: - | silence: - | valid: - | source: FED-PROD-014
+requirement.fed_rebar_conformity_record | time: - | silence: - | valid: - | source: FED-PROD-010
+clock.fed_work_injury | time: 48 hours after incident by applicant | silence: - | valid: - | source: FED-OSH-003
+clock.fed_antiquity_find | time: 24 hours after incident by applicant | silence: - | valid: - | source: FED-ENV-016
+recurring_certificate.fed_scaffold_inspection | time: - | silence: - | valid: every 7 calendar_days | source: FED-OSH-006
+requirement.auh_building_permit | time: 30 calendar_days (day type not stated) after application_submitted by authority; 12 months after approval_issued by applicant; 6 months after permit_issued by applicant | silence: refusal | valid: - | source: AUH-BLD-002 AUH-BLD-001
+requirement.auh_minor_works_permit | time: - | silence: - | valid: - | source: AUH-BLD-004
+requirement.auh_soil_investigation_approval | time: - | silence: - | valid: - | source: AUH-BLD-012
+requirement.auh_estidama_design_rating | time: - | silence: - | valid: - | source: AUH-EST-001
+requirement.auh_estidama_construction_audit | time: - | silence: - | valid: - | source: AUH-EST-005
+requirement.auh_traffic_study_approval | time: - | silence: - | valid: - | source: AUH-SCT-001
+requirement.auh_cultural_preliminary_inspection | time: 30 calendar_days (day type not stated) after application_submitted by authority | silence: refusal | valid: - | source: AUH-HER-001
+requirement.auh_environment_licence | time: 30 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: 12 months | source: AUH-G3-002
+requirement.auh_waste_noc | time: - | silence: - | valid: - | source: AUH-G3-006
+requirement.auh_demolition_permit | time: 30 calendar_days (day type not stated) after application_submitted by authority; 15 calendar_days (day type not stated) after decision by authority | silence: - | valid: - | source: AUH-BLD-002
+requirement.auh_gas_design_approval | time: - | silence: - | valid: - | source: AUH-GAS-001 AUH-GAS-002
+requirement.auh_taqa_load_approval | time: - | silence: - | valid: - | source: AUH-SCT-007
+requirement.auh_shoring_inspection | time: - | silence: - | valid: - | source: AUH-BLD-002
+requirement.auh_foundation_inspection | time: - | silence: - | valid: - | source: AUH-BLD-002
+requirement.auh_structure_inspection | time: - | silence: - | valid: - | source: AUH-BLD-002
+requirement.auh_insulation_inspection | time: - | silence: - | valid: - | source: AUH-BLD-002
+requirement.auh_phase_report_record | time: - | silence: - | valid: - | source: AUH-BLD-010
+requirement.auh_completion_certificate | time: - | silence: - | valid: - | source: AUH-BLD-002
+requirement.auh_smoke_alarm_record | time: - | silence: - | valid: - | source: AUH-BLD-008
+requirement.auh_child_fall_protection_certificate | time: - | silence: - | valid: - | source: AUH-BLD-009
+requirement.auh_smart_building_index_record | time: - | silence: - | valid: - | source: AUH-BLD-013
+requirement.auh_principal_contractor_registration | time: - | silence: - | valid: - | source: AUH-OSH-008
+requirement.auh_safety_system_approval | time: - | silence: - | valid: - | source: AUH-OSH-002
+requirement.auh_tower_crane_permit | time: - | silence: - | valid: - | source: AUH-HSE-001
+requirement.auh_site_facility_certificate | time: - | silence: - | valid: - | source: AUH-HSE-002
+requirement.auh_road_works_noc | time: - | silence: - | valid: - | source: AUH-RDS-002
+requirement.auh_right_of_way_traffic_permit | time: - | silence: - | valid: - | source: AUH-RDS-001
+requirement.auh_excavated_material_permit | time: - | silence: - | valid: - | source: AUH-RDS-005
+requirement.auh_water_asset_noc | time: - | silence: - | valid: - | source: AUH-S2-006
+requirement.auh_kezad_commencement_noc | time: 10 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: AUH-FZN-001
+requirement.auh_food_layout_approval | time: - | silence: - | valid: - | source: AUH-SCT-004
+clock.auh_fatality_notice | time: 24 hours after incident by applicant | silence: - | valid: - | source: AUH-OSH-009
+clock.auh_serious_incident_notice | time: 3 working_days after incident by applicant | silence: - | valid: - | source: AUH-OSH-009
+recurring_certificate.auh_lifting_examination | time: - | silence: - | valid: every 12 months | source: AUH-OSH-013
+recurring_certificate.auh_person_lifting_examination | time: - | silence: - | valid: every 6 months | source: AUH-OSH-013
+requirement.dxb_plot_survey_record | time: - | silence: - | valid: - | source: DXB-DM-004
+requirement.dxb_dda_preliminary_design | time: 5 working_days after application_submitted by authority | silence: - | valid: 12 months | source: DXB-DDA-002
+requirement.dxb_dda_final_design | time: 5 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: 12 months | source: DXB-DDA-002
+requirement.dxb_dda_post_tension_approval | time: 3 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: DXB-DDA-002
+requirement.dxb_traffic_study_approval | time: - | silence: - | valid: - | source: DXB-B3-012 DXB-B3-013
+requirement.dxb_hotel_use_approval | time: - | silence: - | valid: - | source: DXB-B3-014
+requirement.dxb_environmental_clearance | time: - | silence: - | valid: - | source: DXB-ENV-006
+requirement.dxb_culture_site_noc | time: - | silence: - | valid: - | source: DXB-B3-004
+requirement.dxb_coastal_works_approval | time: - | silence: - | valid: - | source: DXB-GEN-005
+requirement.dxb_shared_housing_permit | time: - | silence: - | valid: - | source: DXB-LAW-007
+requirement.dxb_swimming_pool_approval | time: - | silence: - | valid: - | source: DXB-LAW-003
+requirement.dxb_bim_model_record | time: - | silence: - | valid: - | source: DXB-DM-011
+requirement.dxb_third_party_structural_review | time: - | silence: - | valid: - | source: DXB-DM-053
+requirement.dxb_building_system_approval | time: - | silence: - | valid: 12 months | source: DXB-DM-037
+requirement.dxb_building_permit | time: 3 months after permit_issued by applicant | silence: - | valid: 6 months | source: DXB-S2-092 DXB-DM-002 DXB-B3-007
+requirement.dxb_dda_building_permit | time: 2 working_days after application_submitted by authority | silence: - | valid: 48 months | source: DXB-DDA-003
+requirement.dxb_dda_shoring_permit | time: 3 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: 48 months | source: DXB-DDA-003
+requirement.dxb_dda_geotechnical_peer_review | time: - | silence: - | valid: - | source: DXB-DDA-004
+requirement.dxb_dda_dewatering_noc | time: 3 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: 6 months | source: DXB-DDA-003
+requirement.dxb_dda_demolition_permit | time: 5 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: DXB-DDA-003
+requirement.dxb_dda_temporary_construction_permit | time: 4 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: 6 months | source: DXB-DDA-003
+requirement.dxb_night_work_permit | time: - | silence: - | valid: - | source: DXB-SAF-007 DXB-S2-100
+requirement.dxb_permit_insurance_record | time: - | silence: - | valid: - | source: DXB-DM-006
+requirement.dxb_contractor_registration | time: - | silence: - | valid: 12 months | source: DXB-LAW-004
+requirement.dxb_subcontractor_approval | time: - | silence: - | valid: - | source: DXB-LAW-004
+requirement.dxb_joint_venture_approval | time: - | silence: - | valid: - | source: DXB-LAW-004
+requirement.dxb_consultant_registration | time: - | silence: - | valid: 12 months | source: DXB-LAW-005
+requirement.dxb_safety_plan_record | time: - | silence: - | valid: - | source: DXB-SAF-001
+requirement.dxb_dda_safety_officer_approval | time: - | silence: - | valid: - | source: DXB-DDA-012
+requirement.dxb_right_of_way_permit | time: - | silence: - | valid: 12 months | source: DXB-RTA-001
+requirement.dxb_rail_protection_certificate | time: 15 calendar_days (day type not stated) before expiry by applicant | silence: - | valid: 6 months | source: DXB-WEB-006
+requirement.dxb_civil_aviation_noc | time: - | silence: - | valid: - | source: DXB-GEN-003
+requirement.dxb_site_security_record | time: - | silence: - | valid: - | source: DXB-SIRA-007
+requirement.dxb_well_drilling_permit | time: - | silence: - | valid: - | source: DXB-ENV-010
+requirement.dxb_developer_noc | time: - | silence: - | valid: - | source: DXB-DEV-001
+requirement.dxb_scaffold_certificate_record | time: - | silence: - | valid: - | source: DXB-DDA-010
+requirement.dxb_shoring_inspection | time: - | silence: - | valid: - | source: DXB-DM-040
+requirement.dxb_foundation_inspection | time: - | silence: - | valid: - | source: DXB-DM-002
+requirement.dxb_al_safat_certificate | time: - | silence: - | valid: - | source: DXB-GRN-001
+requirement.dxb_accessibility_record | time: - | silence: - | valid: - | source: DXB-DM-014
+requirement.dxb_indoor_air_test_record | time: - | silence: - | valid: - | source: DXB-DBC-112
+requirement.dxb_civil_defence_completion_certificate | time: 2 working_days after application_submitted by authority | silence: - | valid: - | source: DXB-DCD-002
+requirement.dxb_security_system_certificate | time: - | silence: - | valid: - | source: DXB-SIRA-005
+requirement.dxb_solar_inspection_record | time: - | silence: - | valid: - | source: DXB-DEWA-010
+requirement.dxb_ev_charging_approval | time: - | silence: - | valid: - | source: DXB-DEWA-012 DXB-DBC-104
+requirement.dxb_completion_certificate | time: - | silence: - | valid: - | source: DXB-S2-092 DXB-DM-002
+requirement.dxb_trakhees_building_permit_noc | time: - | silence: - | valid: - | source: DXB-TRK-006
+requirement.dxb_difc_noc | time: 5 working_days after application_submitted by authority | silence: - | valid: - | source: DXB-DIFC-001
+requirement.dxb_health_facility_designer_approval | time: - | silence: - | valid: 36 months | source: DXB-DHA-002
+clock.dxb_dm_accident | time: 72 hours after incident by applicant | silence: - | valid: - | source: DXB-SAF-005
+clock.dxb_dda_accident | time: 1 working_days after incident by applicant; 5 working_days after incident by applicant | silence: - | valid: - | source: DXB-DDA-009
+clock.dxb_dmcc_accident | time: 24 hours after incident by applicant | silence: - | valid: - | source: DXB-S2-180
+clock.dxb_trakhees_serious_incident | time: 24 hours after incident by applicant | silence: - | valid: - | source: DXB-G3-042
+clock.dxb_antiquity_find | time: 48 hours after incident by applicant | silence: - | valid: - | source: DXB-B3-004
+recurring_certificate.dxb_dda_scaffold | time: - | silence: - | valid: every 7 calendar_days | source: DXB-DDA-010
+recurring_certificate.dxb_crane_examination | time: - | silence: - | valid: every 12 months | source: DXB-HSD-005
+recurring_certificate.dxb_site_hoist_examination | time: - | silence: - | valid: - | source: DXB-S2-097 DXB-HSD-005
+recurring_certificate.dxb_dm_scaffold | time: - | silence: - | valid: every 6 months | source: DXB-S2-097
+recurring_certificate.dxb_pressure_vessel_examination | time: - | silence: - | valid: every 12 months | source: DXB-S2-166
+requirement.shj_civil_defence_drawing_approval | time: 8 working_days after application_submitted by authority | silence: - | valid: 12 months | source: SHJ-G3-014 SHJ-G3-001
+requirement.shj_building_permit | time: - | silence: - | valid: - | source: SHJ-OMN-002
+requirement.shj_city_site_start_record | time: - | silence: - | valid: - | source: SHJ-PRM-002
+requirement.shj_excavation_permit | time: 2 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: SHJ-OMN-004
+requirement.shj_tower_crane_permit | time: 2 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: SHJ-OMN-004
+requirement.shj_completion_certificate | time: 4 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: SHJ-OMN-005
+requirement.shj_civil_defence_completion_certificate | time: - | silence: - | valid: - | source: SHJ-G3-014
+requirement.shj_sewa_works_noc | time: - | silence: - | valid: - | source: SHJ-SEWA-001
+requirement.shj_gas_line_approval | time: - | silence: - | valid: - | source: SHJ-SEWA-002
+requirement.shj_road_reserve_approval | time: 7 working_days after application_submitted by authority | silence: - | valid: - | source: SHJ-RTA-001 SHJ-RTA-004
+requirement.shj_road_design_noc | time: 10 working_days after application_submitted by authority | silence: - | valid: 6 months | source: SHJ-RTA-002
+requirement.shj_environment_permit | time: - | silence: - | valid: - | source: SHJ-T3-003
+requirement.shj_cultural_site_approval | time: 30 calendar_days (day type not stated) after application_submitted by authority | silence: approval | valid: - | source: SHJ-HER-001
+requirement.shj_safety_plan_record | time: - | silence: - | valid: - | source: SHJ-OHS-007
+requirement.shj_hamriyah_building_permit | time: - | silence: - | valid: 6 months | source: SHJ-FZ-001
+clock.shj_fatality_notice | time: 24 hours after death by applicant | silence: - | valid: - | source: SHJ-OHS-013
+clock.shj_injury_notice | time: 72 hours after incident by applicant | silence: - | valid: - | source: SHJ-OHS-013
+clock.shj_dangerous_occurrence_notice | time: 72 hours after incident by applicant | silence: - | valid: - | source: SHJ-OHS-013
+clock.shj_disease_notice | time: 30 calendar_days (day type not stated) after incident by applicant | silence: - | valid: - | source: SHJ-OHS-013
+recurring_certificate.shj_scaffold_inspection | time: - | silence: - | valid: every 7 calendar_days | source: SHJ-OHS-008
+recurring_certificate.shj_lifting_examination | time: - | silence: - | valid: every 12 months | source: SHJ-OHS-014
+recurring_certificate.shj_person_lifting_examination | time: - | silence: - | valid: every 6 months | source: SHJ-OHS-014
+recurring_certificate.shj_lift_examination | time: - | silence: - | valid: every 6 months | source: SHJ-OHS-009
+requirement.ajm_soil_investigation_record | time: - | silence: - | valid: - | source: AJM-BLD-010 AJM-WEB-014
+requirement.ajm_civil_defence_approval | time: - | silence: - | valid: - | source: AJM-G3-001
+requirement.ajm_building_permit | time: - | silence: - | valid: - | source: AJM-G3-001
+requirement.ajm_piling_approval | time: - | silence: - | valid: - | source: AJM-WEB-014
+requirement.ajm_demolition_permit | time: - | silence: - | valid: 6 months | source: AJM-BLD-011
+requirement.ajm_night_work_permit | time: - | silence: - | valid: 1 months | source: AJM-BLD-011
+requirement.ajm_structural_inspection | time: 1 working_days after application_submitted by authority | silence: - | valid: - | source: AJM-BLD-012
+requirement.ajm_sewer_connection_certificate | time: - | silence: - | valid: - | source: AJM-S2-013 AJM-SEW-003
+requirement.ajm_police_camera_certificate | time: - | silence: - | valid: - | source: AJM-SEC-001
+requirement.ajm_completion_certificate | time: 2 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: AJM-G3-004
+requirement.ajm_temporary_completion_certificate | time: - | silence: - | valid: - | source: AJM-G3-004
+requirement.ajm_connection_application_record | time: 6 months before planned_completion by applicant | silence: - | valid: - | source: AJM-UTL-003
+requirement.ajm_dewatering_permit | time: - | silence: - | valid: - | source: AJM-SEW-004
+requirement.ajm_generator_permit | time: - | silence: - | valid: - | source: AJM-ENV-001
+requirement.uaq_consultant_design_record | time: - | silence: - | valid: - | source: UAQ-PERM-002
+requirement.uaq_civil_defence_approval | time: - | silence: - | valid: - | source: UAQ-S2-002
+requirement.uaq_building_permit | time: - | silence: - | valid: - | source: UAQ-S2-002
+requirement.uaq_additional_building_permit | time: - | silence: - | valid: - | source: UAQ-PERM-001
+requirement.uaq_structural_inspection | time: - | silence: - | valid: - | source: UAQ-S2-003
+requirement.uaq_completion_certificate_record | time: - | silence: - | valid: - | source: UAQ-CERT-001
+requirement.uaq_tower_crane_certificate | time: - | silence: - | valid: - | source: UAQ-SAFE-001
+requirement.uaq_network_works_noc | time: - | silence: - | valid: - | source: UAQ-EWE-001
+recurring_certificate.uaq_electrical_inspection | time: - | silence: - | valid: every 2 years | source: UAQ-EWE-019
+requirement.rak_design_level_certificate | time: 3 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: RAK-PMT-011
+requirement.rak_soil_investigation_approval | time: - | silence: - | valid: - | source: RAK-STR-016
+requirement.rak_preliminary_design_approval | time: 30 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: RAK-PMT-003
+requirement.rak_traffic_study_approval | time: - | silence: - | valid: - | source: RAK-GEN-007
+requirement.rak_building_permit | time: - | silence: approval | valid: 12 months | source: RAK-PMT-001 RAK-WEB-001
+requirement.rak_excavation_permit | time: 6 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: 12 months | source: RAK-PMT-004
+requirement.rak_demolition_permit | time: - | silence: - | valid: 3 months | source: RAK-PMT-006 RAK-GEN-002
+requirement.rak_waste_permit | time: - | silence: - | valid: - | source: RAK-PSD-003
+requirement.rak_sewerage_drawing_approval | time: - | silence: - | valid: - | source: RAK-PSD-002
+requirement.rak_sewerage_completion_certificate | time: 5 working_days after application_submitted by authority | silence: - | valid: - | source: RAK-PSD-002
+requirement.rak_etihad_we_drawing_approval | time: 5 working_days after application_submitted by authority | silence: - | valid: - | source: RAK-ETW-003
+requirement.rak_infrastructure_noc | time: 14 calendar_days before expiry by applicant | silence: - | valid: 6 months | source: RAK-INF-001
+requirement.rak_stage_inspection | time: - | silence: - | valid: - | source: RAK-PMT-012
+requirement.rak_temporary_utility_noc | time: - | silence: - | valid: - | source: RAK-PMT-013
+requirement.rak_night_work_permit | time: 2 calendar_days (day type not stated) after application_submitted by authority | silence: - | valid: - | source: RAK-PMT-013
+requirement.rak_paving_record | time: - | silence: - | valid: - | source: RAK-ARC-026
+requirement.rak_environment_permit | time: - | silence: - | valid: - | source: RAK-ENV-002
+requirement.rak_aviation_study_approval | time: - | silence: - | valid: - | source: RAK-ARC-019 RAK-GEN-011
+requirement.rak_tourism_preliminary_approval | time: - | silence: - | valid: - | source: RAK-ARC-011
+requirement.rak_health_approval | time: - | silence: - | valid: - | source: RAK-ARC-015
+requirement.rak_security_camera_certificate | time: - | silence: - | valid: - | source: RAK-SEC-002
+requirement.rak_rakez_construction_noc | time: - | silence: - | valid: - | source: RAK-EZ-001
+requirement.rak_completion_certificate | time: - | silence: - | valid: - | source: RAK-PMT-014 RAK-WEB-001
+clock.rak_rakez_accident | time: 24 hours after incident by applicant; 7 calendar_days (day type not stated) after incident by applicant | silence: - | valid: - | source: RAK-EZ-003
+recurring_certificate.rak_lift_fitness | time: - | silence: - | valid: every 12 months | source: RAK-ARC-032
+requirement.fuj_building_permit | time: - | silence: - | valid: - | source: FUJ-G3-005
+requirement.fuj_completion_certificate | time: - | silence: - | valid: - | source: FUJ-MUN-001
+requirement.fuj_foundation_safety_certificate | time: - | silence: - | valid: - | source: FUJ-MUN-005
+requirement.fuj_laboratory_noc | time: - | silence: - | valid: - | source: FUJ-G3-016
+requirement.fuj_green_concrete_record | time: - | silence: - | valid: - | source: FUJ-G3-010
+requirement.fuj_free_zone_permit | time: - | silence: - | valid: - | source: FUJ-G3-026
+requirement.fuj_civil_defence_noc | time: - | silence: - | valid: - | source: FUJ-CD-001

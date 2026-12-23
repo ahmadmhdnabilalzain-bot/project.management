@@ -10,6 +10,7 @@ import {
   deriveRequirementChanges,
   type ExistingRequirement,
 } from './derive-requirements.js';
+import { validEntryV2 } from './fixtures.js';
 
 describe('deriveRequirementChanges reruns (design section 2.4)', () => {
   const ORG = 'org-main-contractor';
@@ -137,5 +138,31 @@ describe('deriveRequirementChanges with no rules in force', () => {
   it('withdraws_and_flags_nothing', () => {
     const existing = [storedRow('plain'), storedRow('with_evidence', { hasEvidence: true })];
     expect(deriveRequirementChanges(input({ rules: [], existing }))).toEqual([]);
+  });
+});
+
+describe('a rerun over a version 2 entry that asks a question', () => {
+  it('does_not_answer_the_question_for_the_host_once_the_predicates_hold', () => {
+    const asked = {
+      status: 'conditional' as const,
+      appliesWhen: [{ attr: 'storeysAboveGround' as const, gte: 4 }],
+    };
+    const entry = validEntryV2({ ...asked, question: 'Is a tower crane used?' });
+    const changes = deriveRequirementChanges(
+      input({
+        rules: [{ ...rule('tall'), entry }],
+        attributes: { storeysAboveGround: 11 },
+        existing: [
+          storedRow('tall', {
+            ruleStatus: 'conditional',
+            appliesWhen: asked.appliesWhen,
+            applicability: 'unanswered',
+          }),
+        ],
+      }),
+    );
+    expect(changes.filter((change) => change.kind === 'update' && change.applicability)).toEqual(
+      [],
+    );
   });
 });
