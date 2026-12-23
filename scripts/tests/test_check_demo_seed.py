@@ -2088,6 +2088,10 @@ class SpecifiedSystemTests(unittest.TestCase):
         self.assert_finding("in the register", lambda d: registered(d)["revisions"][-1].update(submitted_day=-2000, review_due_day=-1986))
         self.assert_finding("in the register", lambda d: registered(d).update(title="Another title"))
 
+    def test_every_submittal_and_drawing_a_system_names_is_in_the_register(self) -> None:
+        self.assert_finding("not in the register", lambda d: d["submittals"].remove(next(s for s in d["submittals"] if s["number"] == registered(d)["number"])))
+        self.assert_finding("does not exist", lambda d: d[SYSTEMS][0]["links"]["drawings"].append("MEP-XX-999"))
+
     def test_the_review_happens_in_order(self) -> None:
         rev = lambda d: d[SYSTEMS][0]["submissions"][0]["revisions"][0]
         self.assert_finding("before the submission", lambda d: rev(d).update(reviewed_day=rev(d)["submitted_day"] - 1))

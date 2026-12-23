@@ -3462,7 +3462,8 @@ def check_systems(doc: dict) -> list[Finding]:
         "deliveries": {d["id"] for d in _items(doc, "deliveries")},
         "inspections": {d["id"] for d in _items(doc, "inspections")},
         "rfis": {d["id"] for d in _items(doc, "rfis")},
-        "submittals": set(register) | {sub["number"] for s in systems for sub in s["submissions"]},
+        "submittals": set(register),
+        "drawings": {d["number"] for d in _items(doc, "documents") if d["kind"] == "drawing" and d["status"] != "archived"},
     }
     numbers: set[str] = set()
     firsts: dict[str, list[tuple[int, str]]] = {}
@@ -3517,6 +3518,7 @@ def check_systems(doc: dict) -> list[Finding]:
             latest = sub["revisions"][-1]
             listed = register.get(sub["number"])
             need(register_ids.get(sub["register_id"], sub["number"]) == sub["number"], f"{path}.register_id", "belongs to another submittal of the register")
+            need(listed is not None, f"{path}.number", f"{sub['number']} is not in the register of submittals")
             if listed is not None:
                 need(listed["id"] == sub["register_id"] and listed["title"] == sub["title"] and listed["required_on_site_day"] == sub["required_on_site_day"],
                      path, f"id, title or required day differ from {sub['number']} in the register")

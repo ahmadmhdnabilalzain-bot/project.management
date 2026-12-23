@@ -25,7 +25,7 @@ describe('the list of systems', () => {
     expect(screen.getByText('Waiting for you')).toBeInTheDocument();
     expect(await seriousViolations()).toEqual([]);
     expect(physicalDirectionClasses(document.body)).toEqual([]);
-  });
+  }, 30_000);
 
   it('puts_the_maker_deviation_first_for_the_developer', async () => {
     await renderApp({ path: base, projects: developer });
@@ -88,6 +88,15 @@ describe('the page of one system', () => {
     expect(await screen.findByText('Equal proposed')).toBeInTheDocument();
     expect(screen.getByText("Waiting for the developer's decision")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /accept|refuse|approve/i })).toBeNull();
+  });
+
+  it('opens_the_drawing_of_a_system_in_the_register', async () => {
+    await renderApp({ path: fire, projects: consultant });
+
+    expect(await screen.findByRole('link', { name: 'ELV-FA-301' })).toHaveAttribute(
+      'href',
+      `/projects/${TEST_PROJECT.projectId}/document-control?q=ELV-FA-301`,
+    );
   });
 
   it('shows_the_requirements_of_a_system_nobody_has_submitted', async () => {

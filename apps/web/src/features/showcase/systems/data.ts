@@ -1,6 +1,5 @@
 /** The specified systems, offers and reviews of `31-provisional-systems.yaml`, typed. */
 import partiesSeed from 'demo-seed:02-parties.yaml';
-import documentsSeed from 'demo-seed:03-documents-submittals-rfis.yaml';
 import systemsSeed from 'demo-seed:31-provisional-systems.yaml';
 import type { Offer, OfferedValue, Requirement, Specification } from '@pm/spec-compare';
 import { z } from 'zod';
@@ -141,23 +140,16 @@ const partiesSchema = z.object({
   personas: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
-const documentsSchema = z.object({
-  documents: z.array(z.object({ number: z.string(), title: z.string() })),
-});
-
 const parseSystems = (value: unknown) => fileSchema.parse(value);
 const parseParties = (value: unknown) => partiesSchema.parse(value);
-const parseDocuments = (value: unknown) => documentsSchema.parse(value);
 
 export function useSystemsData() {
   const file = useSeed(systemsSeed, parseSystems);
   const parties = useSeed(partiesSeed, parseParties);
-  const documents = useSeed(documentsSeed, parseDocuments);
   const nameOf = (id: string): string =>
     [...parties.companies, ...parties.personas].find((p) => p.id === id)?.name ?? id;
   return {
     systems: file.provisional_systems,
-    documents: documents.documents,
     nameOf,
   };
 }

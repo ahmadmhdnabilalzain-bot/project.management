@@ -86,7 +86,7 @@ export function About({
 }) {
   const words = useWords();
   const { t } = words;
-  const { nameOf, documents } = useSystemsData();
+  const { nameOf, systems } = useSystemsData();
   const projectId = useProjectId() ?? '';
   const submission = standing.round?.submission;
   const subcontractor = submission?.subcontractor_company ?? system.subcontractor_company;
@@ -109,16 +109,13 @@ export function About({
         <ul key="d">
           {system.links.drawings.map((drawing) => (
             <li key={drawing}>
-              {documents.some((d) => d.number === drawing) ? (
-                <Link
-                  to={`/projects/${encodeURIComponent(projectId)}/document-control`}
-                  className="text-accent-text underline"
-                >
-                  <bdi dir="ltr">{drawing}</bdi>
-                </Link>
-              ) : (
+              <Link
+                to={`/projects/${encodeURIComponent(projectId)}/document-control`}
+                search={{ q: drawing }}
+                className="text-accent-text underline"
+              >
                 <bdi dir="ltr">{drawing}</bdi>
-              )}
+              </Link>
             </li>
           ))}
         </ul>
@@ -128,13 +125,32 @@ export function About({
       ? ([
           [
             t('about.related'),
-            <bdi key="rel" dir="ltr">
-              {system.links.submittals.join(', ')}
-            </bdi>,
+            <ul key="rel">
+              {system.links.submittals.map((number) => {
+                const holder = systems.find((other) =>
+                  other.submissions.some((entry) => entry.number === number),
+                );
+                return (
+                  <li key={number}>
+                    {holder ? (
+                      <RecordLink to={`systems/systems/${holder.id}`}>{number}</RecordLink>
+                    ) : (
+                      <Link
+                        to={`/projects/${encodeURIComponent(projectId)}/document-control/submittals`}
+                        className="text-accent-text underline"
+                      >
+                        <bdi dir="ltr">{number}</bdi>
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>,
           ],
         ] as const)
       : []),
   ];
+
   return (
     <Card>
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
