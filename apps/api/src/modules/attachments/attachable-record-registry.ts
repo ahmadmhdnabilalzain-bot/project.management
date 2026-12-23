@@ -48,6 +48,14 @@ export type AdmitFile = (
   request: FileAdmissionRequest,
 ) => Promise<FileAdmission | undefined>;
 
+/** The maker of a record, for as long as its module says the record is still theirs. */
+export interface RecordAuthor {
+  /** What they need instead of the parent permissions, for example `blocker:create`. */
+  readonly permission: Permission;
+  /** Answers for one person acting for one company, never for a company as a whole. */
+  readonly holds: (scope: RecordScope, recordId: string, userId: string) => Promise<boolean>;
+}
+
 interface AttachableRecordBase {
   /** The `record_type` stored on attachments, for example `rfi`. Lower-case snake case. */
   readonly recordType: string;
@@ -65,9 +73,9 @@ interface AttachableRecordBase {
   /**
    * Set when whoever made a record may add files to it and read them without the two parent
    * permissions above: a role may raise a record and not hold the register it goes into. The
-   * attachment permission and {@link resolve} still apply. Answers for one person, never a company.
+   * attachment permission and {@link resolve} still apply.
    */
-  readonly isAuthor?: (scope: RecordScope, recordId: string, userId: string) => Promise<boolean>;
+  readonly author?: RecordAuthor;
   /**
    * Set when a file of this record must not leave through the attachment download: the record's own
    * module decides which copy may be fetched, and serves it. The attachment routes then show a

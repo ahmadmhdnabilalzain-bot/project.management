@@ -50,5 +50,6 @@ seconds while something waits.
 - `GET /v1/projects/{projectId}/blocker-choices` (`blocker:create`): the places at which the caller may raise,
   the activities and the companies of the project.
 - Photos: the record type `blocker` becomes attachable (table class `WSH`), readable by who sees the
-  blocker. Whoever raised a blocker adds and reads its photos even with no permission on the register
-  (a foreman has none).
+  blocker. Whoever raised a blocker lists, adds and reads its photos with `blocker:create` and the
+  attachment permissions alone (a foreman has no permission on the register), while it is open and
+  unacknowledged and they still act for the company that raised it.

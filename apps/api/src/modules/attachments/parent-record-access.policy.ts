@@ -114,8 +114,10 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
       allowed(registration.parentViewPermission) &&
       (!(needsParentWrite && requiresParentWriteAction(permission)) ||
         allowed(registration.parentWritePermission));
+    const { author } = registration;
+    if (onParent || author === undefined) return onParent;
     return (
-      onParent || ((await registration.isAuthor?.(scope, record.recordId, caller.userId)) ?? false)
+      allowed(author.permission) && (await author.holds(scope, record.recordId, caller.userId))
     );
   }
 }

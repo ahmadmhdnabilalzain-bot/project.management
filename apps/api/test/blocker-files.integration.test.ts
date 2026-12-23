@@ -2,7 +2,7 @@
  * Photos of a site blocker (docs/design/offline-drafts.md): a file is as private as its blocker,
  * so the companies that see the blocker are the ones that see and add its files. Real sessions.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -13,6 +13,7 @@ import {
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { type MinioFixture, startMinio } from './support/minio.js';
 import { type Person, seatsOn } from './support/seats.js';
 
 const TENANT = randomUUID();
@@ -21,6 +22,7 @@ const FILES = `/api/v1/projects/${PROJECT}/attachments`;
 
 let fixture: MigratedPostgres;
 let database: Database;
+let minio: MinioFixture;
 let app: StartedAuthApp;
 let people: ReturnType<typeof seatsOn>;
 /** The main contractor oversees; the two enabling contractors see their own blockers alone. */
@@ -110,7 +112,21 @@ beforeAll(async () => {
   contractor = await people.seat(PROJECT);
   blocked = await enabler();
   other = await enabler();
-  app = await startAuthApp({}, undefined, database);
+  minio = await startMinio('pm-blocker-files');
+  app = await startAuthApp(
+    {
+      S3_ENDPOINT: minio.config.endpoint ?? '',
+      S3_REGION: minio.config.region,
+      S3_BUCKET: minio.config.bucket,
+      S3_ACCESS_KEY_ID: minio.config.accessKeyId,
+      S3_SECRET_ACCESS_KEY: minio.config.secretAccessKey,
+      S3_UPLOAD_ACCESS_KEY_ID: minio.config.upload.accessKeyId,
+      S3_UPLOAD_SECRET_ACCESS_KEY: minio.config.upload.secretAccessKey,
+      S3_FORCE_PATH_STYLE: 'true',
+    },
+    undefined,
+    database,
+  );
   const root = await run(
     `insert into wbs_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
        created_by, updated_by)
@@ -151,6 +167,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await closeAuthApps();
   await fixture.stop();
+  await minio.stop();
 });
 
 describe('the photos of a blocker', () => {
@@ -221,6 +238,110 @@ describe('the photos of a person who may raise but not read the register', () =>
       expect([403, 404]).toContain((await list(foreman, own)).statusCode);
     },
   );
+});
+
+/** A slot, the bytes into storage, and the confirmation: what the web app does with a photo. */
+async function send(person: Person, recordId: string, bytes: Uint8Array) {
+  const browser = await signedIn(person);
+  const slot = await browser.csrfJson('POST', FILES, {
+    recordType: 'blocker',
+    recordId,
+    ...PHOTO,
+    sizeBytes: bytes.length,
+  });
+  expect(slot.statusCode, slot.body).toBe(201);
+  const { attachment, upload } = slot.json<{
+    attachment: { id: string };
+    upload: { url: string };
+  }>();
+  const put = await fetch(upload.url, {
+    method: 'PUT',
+    headers: { 'content-type': PHOTO.contentType },
+    body: bytes,
+  });
+  expect(put.status).toBe(200);
+  const done = await browser.csrfJson('POST', `${FILES}/${attachment.id}/complete`, {
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  });
+  expect(done.statusCode, done.body).toBe(200);
+  return attachment.id;
+}
+
+const open = async (person: Person, attachmentId: string) =>
+  (await signedIn(person)).request('GET', `${FILES}/${attachmentId}/download`);
+
+/** The company that holds the blocker says it has seen it. */
+const acknowledge = async (holder: Person, id: string) =>
+  (await signedIn(holder)).request(
+    'POST',
+    `/api/v1/projects/${PROJECT}/blockers/${id}/acknowledge`,
+    {
+      'x-pm-csrf': '1',
+      origin: ORIGIN,
+      'if-match': '"1"',
+      'idempotency-key': `"${randomUUID()}"`,
+    },
+    undefined,
+    {},
+  );
+
+async function ownBlocker(person: Person): Promise<string> {
+  const raised = await raise(person);
+  expect(raised.statusCode, raised.body).toBe(201);
+  return raised.json<{ blockerId: string }>().blockerId;
+}
+
+describe('the photo of a foreman who raised the blocker', () => {
+  it.each(['main contractor', 'enabling contractor'])(
+    'goes from the slot to a file that opens (%s)',
+    async (company) => {
+      const foreman = await foremanOf(company === 'main contractor' ? contractor : blocked);
+      const own = await ownBlocker(foreman);
+      const bytes = new TextEncoder().encode(`photo of ${company}`);
+
+      const link = await open(foreman, await send(foreman, own, bytes));
+
+      expect(link.statusCode, link.body).toBe(200);
+      const file = await fetch(link.json<{ download: { url: string } }>().download.url);
+      expect([...new Uint8Array(await file.arrayBuffer())]).toEqual([...bytes]);
+    },
+  );
+
+  it('is closed to them once the company that holds the blocker has acted on it', async () => {
+    const foreman = await foremanOf(blocked);
+    const own = await ownBlocker(foreman);
+    const file = await send(foreman, own, new TextEncoder().encode('before'));
+
+    const seen = await acknowledge(contractor, own);
+    expect(seen.statusCode, seen.body).toBe(200);
+
+    expect((await photo(foreman, own)).statusCode).toBe(422);
+    expect((await list(foreman, own)).statusCode).toBe(404);
+    expect((await open(foreman, file)).statusCode).toBe(404);
+    // Who reads the register reads it as before.
+    expect((await open(contractor, file)).statusCode).toBe(200);
+  });
+
+  it('needs the right to raise and the company the blocker was raised by', async () => {
+    const foreman = await foremanOf(blocked);
+    const own = await ownBlocker(foreman);
+    const role = (key: string) =>
+      run(
+        `update project_member_roles set role_key = $1
+         where project_member_id in (select id from project_members where user_id = $2)`,
+        [key, foreman.userId],
+      );
+
+    await role('surveyor');
+    expect((await list(foreman, own)).statusCode).toBe(404);
+    await role('foreman');
+    expect((await list(foreman, own)).statusCode).toBe(200);
+    await run(`update blockers set owner_org_id = $1 where id = $2`, [
+      contractor.organisationId,
+      own,
+    ]);
+    expect((await list(foreman, own)).statusCode).toBe(404);
+  });
 });
 
 describe('a request that names who it was written by', () => {

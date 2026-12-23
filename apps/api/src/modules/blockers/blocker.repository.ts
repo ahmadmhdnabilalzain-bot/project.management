@@ -337,6 +337,38 @@ export class BlockerRepository extends BlockerProjectReads {
     return rows[0].createdBy;
   }
 
+  /** Who raised a blocker, and whether the company that holds it has yet to act on it. */
+  async authorship(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+  ): Promise<{ createdBy: string | null; ownerOrgId: string; untouched: boolean } | null> {
+    const rows = await tx
+      .select({
+        createdBy: blockers.createdBy,
+        ownerOrgId: blockers.ownerOrgId,
+        status: blockers.status,
+      })
+      .from(blockers)
+      .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+    const found = rows[0];
+    if (found === undefined) return null;
+    // An acknowledgement cleared by a reassignment still counts: the history keeps it.
+    const acknowledged = await tx
+      .select({ id: blockerUpdates.id })
+      .from(blockerUpdates)
+      .where(
+        and(
+          eq(blockerUpdates.projectId, projectId),
+          eq(blockerUpdates.blockerId, id),
+          eq(blockerUpdates.kind, 'acknowledged'),
+        ),
+      )
+      .limit(1);
+    const { status, ...who } = found;
+    return { ...who, untouched: status === 'open' && acknowledged.length === 0 };
+  }
+
   async recordUpdate(
     tx: TenantTransaction,
     row: typeof blockerUpdates.$inferInsert,
