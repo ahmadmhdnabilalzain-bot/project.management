@@ -35,6 +35,7 @@ export interface IssuedChallenge {
   readonly subjectSha256: string;
   readonly intent: IntentText;
   readonly attachments: SignableRecord['attachments'];
+  readonly shown: SignableRecord['shown'];
   readonly expiresAt: Date;
 }
 
@@ -91,8 +92,8 @@ export class ChallengeService {
       { challengeId, recordType: record.recordType, recordId: record.recordId },
       'Signature challenge created',
     );
-    const { ref, attachments } = record;
-    return { challengeId, ref, subjectSha256, intent, attachments, expiresAt };
+    const { ref, attachments, shown } = record;
+    return { challengeId, ref, subjectSha256, intent, attachments, shown, expiresAt };
   }
 
   private async signable(

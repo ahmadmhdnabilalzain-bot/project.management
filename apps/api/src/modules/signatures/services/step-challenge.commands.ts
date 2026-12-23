@@ -99,7 +99,7 @@ export class StepChallengeCommands {
           commentSha256: comment?.sha256 ?? null,
         },
       );
-      const { name } = await this.dependencies.signers.describe(tx, {
+      const { name, roleKey } = await this.dependencies.signers.describe(tx, {
         ...signer,
         projectId,
         identity: authentication.identity,
@@ -117,8 +117,12 @@ export class StepChallengeCommands {
         },
         outcome: body.outcome,
         comment: comment?.text ?? null,
-        files: challenge.attachments.map((file) => ({ ...file })),
-        signer: { nameEn: name.nameEn, nameAr: name.nameAr },
+        revisionNo: challenge.shown?.revisionNo ?? null,
+        files: challenge.attachments.map((file) => ({
+          ...file,
+          fileName: challenge.shown?.fileNames.get(file.documentVersionId) ?? null,
+        })),
+        signer: { nameEn: name.nameEn, nameAr: name.nameAr, roleKey },
         expiresAt: challenge.expiresAt.toISOString(),
       };
     });

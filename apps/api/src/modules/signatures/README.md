@@ -52,10 +52,17 @@ A record module injects `SignableRecords` and registers its `SignableRecordPort`
 `outcome` and `commentSha256` it is given into the snapshot and the outcome into `context.outcome`.
 Submittals register `signableSubmittal`: it loads by record and step, refuses a step of
 another submittal, holds the submittal row until the commit, and names a PDF by the hash of its
-canonical copy. While a copy is missing the submittal accepts no signature. **No record type asks
-for canonical copies of submittal files yet**, so until it does a submittal with a PDF cannot be
-signed. No default chain requires a signature. Without browser sessions the step-up check is
-`UNWIRED_STEP_UP`, which refuses every signature.
+canonical copy. While a copy is missing the submittal accepts no signature. The consultant's step of
+the default submittal chain asks for a signature. Without browser sessions the step-up check is
+`UNWIRED_STEP_UP`, which refuses every signature; without a key provider nothing can be sealed.
+
+## Reading signatures
+
+`SignatureHistory` lists the signatures of one record and verifies each from its stored rows as it
+is read: seal, chain, columns, the signed files (`SignableRecordPort.storedFiles`) and the
+`signature.created` audit event (`findAnchor`). The record's module says which steps the caller may
+see and serves the route (submittals: `GET .../submittals/{submittalId}/signatures`). A verdict
+other than `valid` is logged with its finding codes.
 
 | Refusal                       | Cause                                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------- |

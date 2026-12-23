@@ -122,6 +122,13 @@ services:
         sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
       - key: AUTH_IP_PEPPER
         generateValue: true
+      # Signatures and personal data (ADR-0012). The demo derives its keys from one variable;
+      # the production profile refuses this and takes the managed store only. Without it no
+      # consultant can sign, and a review step that asks for a signature cannot be decided.
+      - key: CRYPTO_KEY_PROVIDER
+        sync: false # the word: development
+      - key: CRYPTO_DEV_ROOT_KEY
+        sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
       # Generic S3 API (Cloudflare R2 for the demo). MANDATORY: outside the `local` profile the
       # API refuses to start without region, bucket and both keys (and R2 needs the endpoint).
       # The pre-deploy migration runs first, so create the bucket and token before deploying.

@@ -453,6 +453,8 @@ Nothing below is stored in the repository.
 | `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
 | `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
 | `pm-demo-api` | `SESSION_LOCAL_KEK` | `openssl rand -base64 32`, kept in your password manager |
+| `pm-demo-api` | `CRYPTO_KEY_PROVIDER` | the word `development` |
+| `pm-demo-api` | `CRYPTO_DEV_ROOT_KEY` | `openssl rand -base64 32`, a different one, kept in your password manager. Losing it makes earlier signatures impossible to check |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |

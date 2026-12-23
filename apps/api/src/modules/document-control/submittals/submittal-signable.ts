@@ -65,6 +65,7 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
       sha256: grtAttachments.sha256,
       contentType: grtAttachments.declaredContentType,
       role: submittalFiles.role,
+      fileName: grtAttachments.originalFilename,
     })
     .from(submittalFiles)
     .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
@@ -85,7 +86,8 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
     const signed = contentType === 'application/pdf' ? copies.get(attachmentId) : sha256;
     return signed ? [{ documentVersionId: attachmentId, sha256: signed, role }] : [];
   });
-  return { attachments, ready: attachments.length === rows.length };
+  const fileNames = new Map(rows.map((row) => [row.attachmentId, row.fileName]));
+  return { attachments, fileNames, ready: attachments.length === rows.length };
 }
 
 /** A submittal as a reviewer signs it: the revision under review, its files and what is decided. */
@@ -96,7 +98,7 @@ export const signableSubmittal: SignableRecordPort = {
     const ref = await refOf(tx, recordId, forUpdate);
     const revision = await revisionOfStep(tx, recordId, stepId);
     if (ref === undefined || revision === undefined) return undefined;
-    const { attachments, ready } = await filesOf(tx, revision.id);
+    const { attachments, fileNames, ready } = await filesOf(tx, revision.id);
     const signed = {
       revisionNo: revision.revisionNo,
       titleEn: revision.titleEn,
@@ -121,6 +123,7 @@ export const signableSubmittal: SignableRecordPort = {
       snapshot: canonicalBytes(signed),
       snapshotSchemaVersion: 1,
       attachments,
+      shown: { revisionNo: revision.revisionNo, fileNames },
       fullyVisible: true,
       context: {
         workflowInstanceId: revision.workflowInstanceId,
@@ -131,5 +134,16 @@ export const signableSubmittal: SignableRecordPort = {
       // While a copy is missing the submittal accepts no signature at all.
       intents: ready && outcome !== null ? INTENTS[outcome] : [],
     } satisfies SignableRecord;
+  },
+  async storedFiles(tx, { recordId, stepId }) {
+    const revision = await revisionOfStep(tx, recordId, stepId);
+    if (revision === undefined) return undefined;
+    const { attachments } = await filesOf(tx, revision.id);
+    return {
+      blobSha256: Object.fromEntries(
+        attachments.map((file) => [file.documentVersionId, file.sha256]),
+      ),
+      currentDocumentVersionIds: attachments.map((file) => file.documentVersionId),
+    };
   },
 };

@@ -34,6 +34,19 @@ export interface SignableRecord {
   };
   /** The acts this record accepts a signature for, now. */
   readonly intents: readonly IntentCode[];
+  /** What the signer is shown besides the hashes. Not part of what is signed. */
+  readonly shown?: {
+    readonly revisionNo: number | null;
+    /** By `documentVersionId`: the name each file was uploaded under. */
+    readonly fileNames: ReadonlyMap<string, string>;
+  };
+}
+
+/** The files a signed step reviewed, as the record holds them today. */
+export interface StoredFiles {
+  /** By `documentVersionId`: the hash of what a signature of it covers. */
+  readonly blobSha256: Readonly<Record<string, string>>;
+  readonly currentDocumentVersionIds: readonly string[];
 }
 
 /** What the signer is about to decide on a step, which is part of what they sign. */
@@ -69,6 +82,14 @@ export interface SignableRecordPort {
       readonly forUpdate: boolean;
     },
   ): Promise<SignableRecord | undefined>;
+  /**
+   * The files behind an earlier signature of a step, for checking it. Undefined when the caller's
+   * company cannot see them. A record without this has its attachment check reported as not run.
+   */
+  storedFiles?(
+    tx: TenantTransaction,
+    request: { readonly recordId: string; readonly stepId: string },
+  ): Promise<StoredFiles | undefined>;
 }
 
 /** The sign-in behind a signature, as `StepUpCheck` gives it. Its `eventId` is the evidence. */

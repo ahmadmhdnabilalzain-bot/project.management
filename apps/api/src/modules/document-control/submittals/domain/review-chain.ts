@@ -60,6 +60,8 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         label: { en: 'Consultant review', ar: 'مراجعة الاستشاري' },
         permission: REVIEW_STEPS.consultantReview.permission,
         constraints: { actorNot: ['instance.submitter'] },
+        // The consultant's answer goes out signed; the contractor's own check is not (R-25).
+        signatureRequired: true,
         // Design 02 §3.3: A and B need the right to approve, C and D the right to reject.
         // Design 02 §4.2: 14 calendar days for materials and shop drawings. It reminds and marks
         // the step overdue; nothing is ever decided because a date passed.
@@ -78,6 +80,19 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
     },
   ],
 } as const;
+
+/**
+ * The chain as it stood before signing was asked of the consultant. The demo seed decides its
+ * past reviews under it, so that no signature is ever made up for them.
+ */
+export const SUBMITTAL_CHAIN_WITHOUT_SIGNATURE = {
+  stages: DEFAULT_SUBMITTAL_CHAIN.stages.map(({ step }) => {
+    const { signatureRequired: _asked, ...unsigned } = step as typeof step & {
+      readonly signatureRequired?: boolean;
+    };
+    return { step: unsigned };
+  }),
+};
 
 /**
  * Nobody decides on what they prepared or sent. The template says it and the submit passes it to the
