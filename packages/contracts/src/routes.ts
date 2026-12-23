@@ -75,3 +75,27 @@ export const disabledModulesRoute = defineRoute({
     200: { description: 'Ids of the modules that are off.', schema: disabledModulesResponseSchema },
   },
 });
+
+/**
+ * The routes whose contracts live in this package. A module that keeps its contracts in the API
+ * adds them to `apps/api/src/api-routes.ts`, which builds the published document.
+ */
+export const ALL_ROUTES: readonly RouteContract[] = /* @__PURE__ */ allRoutes();
+
+/**
+ * A function, and marked pure where it is called: spread into the constant itself, these lists
+ * stay in every bundle that imports anything of this package, and the web's first load with them.
+ */
+function allRoutes(): readonly RouteContract[] {
+  return [
+    livenessRoute,
+    readinessRoute,
+    healthDetailsRoute,
+    openApiRoute,
+    disabledModulesRoute,
+    ...AUTH_ROUTES,
+    ...SIGNATURE_ROUTES,
+    ...WORKFLOW_ROUTES,
+    ...ATTACHMENT_ROUTES,
+  ];
+}
