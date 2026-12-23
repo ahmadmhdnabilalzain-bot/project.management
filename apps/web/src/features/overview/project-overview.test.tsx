@@ -1,0 +1,235 @@
+import {
+  getProgressOverviewRoute,
+  listDrawingsRoute,
+  listSubmittalsRoute,
+  type DrawingPage,
+  type ProgressOverview,
+  type RouteContract,
+  type SubmittalDetail,
+} from '@pm/contracts';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../../api/client';
+import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../test/fake-api';
+import { reviewStep, submittal } from '../../test/fake-submittals';
+import { renderApp } from '../../test/render-app';
+
+// The project front page: figures from what the server answers, and nothing else.
+
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+const path = `/projects/${TEST_PROJECT.projectId}`;
+const ALL = ['submittal:view', 'drawing:view', 'progress:view'];
+
+const mine = submittal({
+  id: id('0f001'),
+  titleEn: 'Porcelain floor tile',
+  reviewSteps: [
+    reviewStep({ organisationId: TEST_ORGANISATION_ID, dueAt: '2020-01-01T00:00:00.000Z' }),
+  ],
+});
+const theirs = submittal({
+  id: id('0f002'),
+  ref: 'MT-SHD-AR-021',
+  titleEn: 'Toilet block layout',
+  reviewSteps: [reviewStep({ dueAt: '2020-01-01T00:00:00.000Z' })],
+});
+const approved = submittal({
+  id: id('0f003'),
+  ref: 'MT-MAS-AR-009',
+  state: 'approved',
+  titleEn: 'Door hardware',
+  reviewSteps: [],
+});
+
+const drawings = (nextCursor: string | null): DrawingPage => ({
+  data: [
+    {
+      id: id('0d001'),
+      ref: 'MT-AR-L05-202',
+      titleEn: 'Level 5 toilet core',
+      titleAr: 'دورات مياه الطابق الخامس',
+      disciplineCode: 'AR',
+      drawingType: 'shop_drawing',
+      phase: null,
+      locationNodeId: null,
+      originatorOrgId: TEST_ORGANISATION_ID,
+      originatorName: 'Gulf Build',
+      status: 'published',
+      currentRevision: {
+        id: id('0d101'),
+        code: 'C02',
+        statusCode: null,
+        publishedAt: '2026-12-12T06:00:00.000Z',
+      },
+      rowVersion: 1,
+      updatedAt: '2026-12-12T06:00:00.000Z',
+      actions: [],
+    },
+  ],
+  page: { limit: 200, nextCursor },
+});
+
+const figures = (certifiedBp: number | null) => ({
+  certifiedBp,
+  claimedBp: 4200,
+  plannedBp: null,
+  svPoints: null,
+  adherenceBp: null,
+  band: null,
+});
+const progress = (certifiedBp: number | null): ProgressOverview => ({
+  asOf: '2026-12-23',
+  ...figures(certifiedBp),
+  weightSetVersion: 1,
+  baselineVersion: null,
+  packages: [{ wbsNodeId: id('0c001'), code: '03', name: 'Concrete', ...figures(certifiedBp) }],
+});
+
+interface Answers {
+  readonly submittals?: readonly SubmittalDetail[];
+  readonly drawings?: DrawingPage;
+  readonly progress?: ProgressOverview;
+  readonly refused?: string;
+}
+
+function server({ refused, ...answers }: Answers = {}) {
+  const all = answers.submittals ?? [mine, theirs, approved];
+  const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
+    const ok = (data: unknown) => Promise.resolve({ status: 200, data });
+    const { operationId } = route;
+    if (operationId === refused) return Promise.reject(refusal(403, 'FORBIDDEN', operationId));
+    if (operationId === listSubmittalsRoute.operationId) {
+      const waiting = options.query?.['filter[waitingOn]'] === 'me';
+      const states = options.query?.['filter[state]']?.split(',');
+      const data = all
+        .filter((one) => !waiting || one === mine)
+        .filter((one) => states === undefined || states.includes(one.state));
+      return ok({ data, page: { limit: 200, nextCursor: null } });
+    }
+    if (operationId === listDrawingsRoute.operationId) {
+      return ok(answers.drawings ?? drawings(null));
+    }
+    if (operationId === getProgressOverviewRoute.operationId) {
+      return ok(answers.progress ?? progress(3500));
+    }
+    return Promise.reject(new Error(`Unexpected call: ${operationId}`));
+  });
+  return { client: { call } as unknown as ApiClient, call };
+}
+
+const figure = (name: RegExp) => screen.findByRole('link', { name });
+
+describe('project overview', () => {
+  it('counts_what_waits_for_the_company_and_opens_the_record', async () => {
+    await renderApp({ path, permissions: ALL, apiClient: server().client });
+
+    expect(await figure(/Waiting for your company\s*1/)).toHaveAttribute(
+      'href',
+      `${path}/document-control/submittals`,
+    );
+    const waiting = screen.getByRole('region', { name: 'Waiting for your company' });
+    expect(within(waiting).getByRole('link', { name: 'Porcelain floor tile' })).toHaveAttribute(
+      'href',
+      `${path}/document-control/submittals/${mine.id}`,
+    );
+  });
+
+  it('lists_the_late_ones_of_other_companies_apart', async () => {
+    await renderApp({ path, permissions: ALL, apiClient: server().client });
+
+    const late = await screen.findByRole('region', { name: 'Late with other companies' });
+    expect(within(late).getByRole('link', { name: 'Toilet block layout' })).toBeInTheDocument();
+    expect(within(late).queryByRole('link', { name: 'Porcelain floor tile' })).toBeNull();
+    expect(late).toHaveTextContent('Gulf Design');
+  });
+
+  it('opens_the_register_filtered_by_the_state_that_was_counted', async () => {
+    const api = server();
+    const { router } = await renderApp({ path, permissions: ALL, apiClient: api.client });
+
+    const states = await screen.findByRole('region', { name: 'Submittals by state' });
+    const link = within(states).getByRole('link', { name: /Approved\s*1/ });
+    await userEvent.click(link);
+
+    expect(await screen.findByRole('link', { name: 'MT-MAS-AR-009' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'MT-SHD-AR-021' })).toBeNull();
+    expect(router.state.location.search).toEqual({ view: 'all', state: 'approved' });
+    expect(api.call).toHaveBeenCalledWith(
+      listSubmittalsRoute,
+      expect.objectContaining({
+        query: expect.objectContaining({ 'filter[state]': 'approved' }) as unknown,
+      }),
+    );
+    await userEvent.click(screen.getByRole('link', { name: /Show every state/ }));
+    expect(await screen.findByRole('link', { name: 'MT-SHD-AR-021' })).toBeInTheDocument();
+  });
+
+  it('shows_the_newest_drawings_and_certified_progress', async () => {
+    await renderApp({ path, permissions: ALL, apiClient: server().client });
+
+    const latest = await screen.findByRole('region', { name: 'Latest drawings' });
+    expect(within(latest).getByRole('link', { name: /Level 5 toilet core/ })).toHaveAttribute(
+      'href',
+      `${path}/document-control/drawings/${id('0d001')}`,
+    );
+    expect(await figure(/Certified progress\s*35%/)).toBeInTheDocument();
+    expect(await figure(/Drawings\s*1/)).toBeInTheDocument();
+  });
+
+  it('leaves_out_a_count_it_could_only_know_in_part', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      apiClient: server({ drawings: drawings('more') }).client,
+    });
+
+    await screen.findByRole('region', { name: 'Latest drawings' });
+    expect(screen.queryByRole('link', { name: /^Drawings\s*1/ })).toBeNull();
+  });
+
+  it('never_shows_a_missing_figure_as_zero', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      apiClient: server({ progress: progress(null) }).client,
+    });
+
+    await screen.findByRole('region', { name: 'Progress' });
+    expect(screen.queryByRole('link', { name: /Certified progress/ })).toBeNull();
+    expect(screen.getByRole('main')).not.toHaveTextContent('0%\u200f');
+    expect(screen.getByRole('region', { name: 'Progress' })).toHaveTextContent('42%');
+  });
+
+  it('asks_for_nothing_the_person_may_not_see', async () => {
+    const api = server();
+    await renderApp({ path, permissions: ['drawing:view'], apiClient: api.client });
+
+    await screen.findByRole('region', { name: 'Latest drawings' });
+    expect(screen.queryByRole('region', { name: 'Waiting for your company' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull();
+    expect(api.call.mock.calls.map(([route]) => route.operationId)).toEqual([
+      listDrawingsRoute.operationId,
+    ]);
+  });
+
+  it('leaves_out_a_part_the_server_refuses', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      apiClient: server({ refused: getProgressOverviewRoute.operationId }).client,
+    });
+
+    await screen.findByRole('region', { name: 'Latest drawings' });
+    expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull();
+  });
+
+  it('speaks_arabic_in_the_polite_plural', async () => {
+    await renderApp({ path, language: 'ar', permissions: ALL, apiClient: server().client });
+
+    expect(await screen.findByRole('region', { name: 'بانتظار شركتكم' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'أحدث المخططات' })).toHaveTextContent(
+      'دورات مياه الطابق الخامس',
+    );
+  });
+});

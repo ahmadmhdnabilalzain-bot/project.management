@@ -1,15 +1,20 @@
 import { partyTypeSchema } from '@pm/contracts';
 import { Link, Outlet } from '@tanstack/react-router';
-import { useId } from 'react';
+import { lazy, Suspense, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/errors';
-import { Card, ChevronIcon, ErrorState, Heading, PageHeader } from '../components/ui';
+import { ChevronIcon, ErrorState, Heading, Skeleton } from '../components/ui';
 import { useSignedInUser } from '../features/auth/session-context';
 import { NotFoundPage } from '../routes/not-found-page';
 import { useDocumentTitle } from '../shell/use-document-title';
 import { useVisibleEntries } from '../shell/visible-entries';
 import { useCurrentProject } from './current-project';
 import { RoutePending } from './route-pending';
+
+// The figures of the project travel apart from the frame: they are the heavier half of the page.
+const ProjectOverview = lazy(async () => ({
+  default: (await import('../features/overview/overview.lazy')).Overview,
+}));
 
 /** Every page of a project is shown only once the server has said the person has a seat on it. */
 export function ProjectLayout() {
@@ -59,36 +64,37 @@ export function ProjectHomePage() {
   // The contract says "string": a type this build does not know is left out, never printed raw.
   const partyType = partyTypeSchema.safeParse(project.partyType);
 
+  const seat = [
+    ...(project.code ? [{ label: t('project.code'), value: project.code }] : []),
+    ...(company ? [{ label: t('project.company'), value: company.name }] : []),
+    ...(partyType.success
+      ? [{ label: t('project.role'), value: t(`partyType.${partyType.data}`) }]
+      : []),
+  ];
+
   return (
     <>
-      <PageHeader title={project.name} />
-      <Card className="mb-6">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          {project.code && (
-            <>
-              <dt className="text-text-muted">{t('project.code')}</dt>
-              <dd>
-                <bdi>{project.code}</bdi>
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <h1 className="text-2xl">
+          <bdi>{project.name}</bdi>
+        </h1>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          {seat.map(({ label, value }) => (
+            <div key={label}>
+              <dt className="text-xs text-text-muted">{label}</dt>
+              <dd className="font-medium">
+                <bdi>{value}</bdi>
               </dd>
-            </>
-          )}
-          {company && (
-            <>
-              <dt className="text-text-muted">{t('project.company')}</dt>
-              <dd>
-                <bdi>{company.name}</bdi>
-              </dd>
-            </>
-          )}
-          {partyType.success && (
-            <>
-              <dt className="text-text-muted">{t('project.role')}</dt>
-              <dd>{t(`partyType.${partyType.data}`)}</dd>
-            </>
-          )}
+            </div>
+          ))}
         </dl>
-      </Card>
-      <ProjectSections />
+      </header>
+      <div className="flex flex-col gap-6">
+        <Suspense fallback={<Skeleton />}>
+          <ProjectOverview project={project} />
+        </Suspense>
+        <ProjectSections />
+      </div>
     </>
   );
 }
@@ -109,12 +115,12 @@ function ProjectSections() {
       {sections.length === 0 ? (
         <p className="text-text-muted">{t('project.noSections')}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {sections.map(({ entry, to }) => (
             <li key={entry.id}>
               <Link
                 to={to}
-                className="flex min-h-14 items-center gap-3 rounded-card border border-card-line bg-surface px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out hover:border-text hover:bg-surface-2"
+                className="flex h-full min-h-14 items-center gap-3 rounded-card border border-card-line bg-surface px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out hover:border-text hover:bg-surface-2"
               >
                 <entry.icon className="size-5 shrink-0 text-text-muted" />
                 <span className="flex min-w-0 flex-1 flex-col">
