@@ -1063,7 +1063,7 @@ These apply to a submittal revision or a drawing revision.
 
 `POST /rfis`, `GET /rfis`, `GET /rfis/{id}`, `PATCH /rfis/{id}`, `POST /rfis/{id}:issue`, `:answer` (through the engine step), `:request-clarification`, `:reply`, `:accept`, `:reject`, `:void`. Permissions as in section 3.6.
 
-**As built (M02-9a, API).** `rfis` and `rfi_entries` (the clarification, the reply and the answer), both reached by record grants: the company that asks from the draft on, the company asked from the sending on. From the sending on, the client's side and the consultants who read submittals (ledger L-083) hold a `copy` grant: they read, write nothing and are not told the effect on time or cost. Where the build differs from section 3.6:
+**As built (M02-9a, API).** `rfis` and `rfi_entries` (the clarification, the reply and the answer), both reached by record grants: the company that asks from the draft on, the company asked from the sending on. From the sending on, the client's side and the consultants who read submittals (ledger L-083, RULINGS §32) hold a `copy` grant: they read and write nothing. They see the effect on time and whether there is one on cost; a request holds no amount. `document-control.share-rfis-on-activation` gives the sent requests to a company that joins later. Where the build differs from section 3.6:
 
 - **The module keeps the states itself.** `02.rfi` is not on the approval engine, which has no clarification pause yet (ER-2). A database trigger holds which company may make each move and freezes what was sent.
 - The clock is 7 calendar days, or fewer if the sender says so, moved off a day off. A reply moves the due date by the calendar days the clock stood.

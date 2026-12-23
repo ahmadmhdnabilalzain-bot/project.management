@@ -145,6 +145,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/rfis/rfi.describe.ts',
   'modules/document-control/rfis/rfi.notifications.ts',
   'modules/document-control/rfis/rfi.service.ts',
+  // Shares requests with a company that became active: each active company passes on only what
+  // it asked itself.
+  'modules/document-control/rfis/readers-on-activation.consumer.ts',
   'modules/document-control/submittals/demo-seed.ts',
   // An operator restarting one stuck copy: the scope of the company that asked for it, read from
   // the outbox. Once that is purged the operator, who holds both database logins, names project and
@@ -245,6 +248,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/rfis/rfi.attachments.ts',
   'modules/document-control/rfis/rfi.notifications.ts',
   'modules/document-control/rfis/rfi.service.ts',
+  // Acts as each active company of the project: only the company that asked may pass a request on.
+  'modules/document-control/rfis/readers-on-activation.consumer.ts',
   'modules/document-control/submittals/demo-seed.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',

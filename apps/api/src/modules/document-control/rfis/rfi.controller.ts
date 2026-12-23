@@ -125,7 +125,7 @@ export class RfiController {
     const page = await this.rfis.list(caller, projectId, access, query, after);
     const nextCursor = page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next);
     if (nextCursor !== null) reply.header('link', nextLink(projectId, query, nextCursor));
-    const viewer = { access, orgId: caller.orgId, now: this.clock.now() };
+    const viewer = { access, now: this.clock.now() };
     return {
       data: page.items.map((rfi) => toRfiResponse(rfi, viewer)),
       page: { limit: query.limit, nextCursor },
@@ -247,8 +247,8 @@ export class RfiController {
     return this.command(request, reply, { projectId, id }, { action: 'void', input });
   }
 
-  private viewerOf({ access, caller }: ReturnType<typeof contextOf>) {
-    return { access, orgId: caller.orgId, now: this.clock.now() };
+  private viewerOf({ access }: ReturnType<typeof contextOf>) {
+    return { access, now: this.clock.now() };
   }
 
   private async command(

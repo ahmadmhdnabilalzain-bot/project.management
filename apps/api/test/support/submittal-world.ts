@@ -27,6 +27,9 @@ import { switchesWithOff } from './module-switches.js';
 export const SECOND_CONTRACTOR = randomUUID();
 /** A second consultant office. A test that needs it adds the company, then `join`s. */
 export const SUPERVISOR = randomUUID();
+/** Two design offices, one for the trade a test names and one for another. */
+export const DESIGNER = randomUUID();
+export const OTHER_DESIGNER = randomUUID();
 export const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer', disciplines: 'all' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller', disciplines: 'all' },
@@ -39,6 +42,8 @@ export const PEOPLE = {
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
   supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
+  designer: { org: DESIGNER, role: 'resident_engineer', disciplines: 'all' },
+  otherDesigner: { org: OTHER_DESIGNER, role: 'resident_engineer', disciplines: 'all' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -118,6 +123,8 @@ const JOIN_LATER: ReadonlySet<Person> = new Set([
   'controller',
   'successor',
   'supervisor',
+  'designer',
+  'otherDesigner',
 ]);
 
 export async function startWorld(): Promise<void> {

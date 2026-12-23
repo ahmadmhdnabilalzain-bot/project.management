@@ -110,7 +110,7 @@ export class RfiCommands {
       },
       async (tx) => {
         const { rfi, entries } = await write.work(tx);
-        const viewer = { access: write.access, orgId: caller.orgId, now: this.clock.now() };
+        const viewer = { access: write.access, now: this.clock.now() };
         return {
           status: write.status,
           headers: {

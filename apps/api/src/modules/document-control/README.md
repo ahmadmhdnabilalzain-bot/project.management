@@ -23,12 +23,14 @@ In `rfis/`. A company asks another, which may ask back once and then answers; th
 closes, or withdraws while unanswered. The states and who may move between them are in
 `rfis/domain/rfi-rules.ts` and again in the trigger `rfi_keeps_its_course`. A notice and a My Work
 item follow each move (`rfi.notifications.ts`, `rfi.work.ts`). The client's side and the consultants
-read what was sent under a `copy` grant. The demo records are
-`rfis/demo-seed.ts`; nothing runs it yet.
+read what was sent under a `copy` grant, given at the sending and, to a company that joins later, by
+`document-control.share-rfis-on-activation`. The database triggers also hold what each move may
+record and whose turn an entry is. The demo records are `rfis/demo-seed.ts`; nothing runs it yet.
 
 | Symptom | Cause and fix |
 | --- | --- |
 | 422 "nobody on this project who may answer" on sending | The company asked has no signed-in member whose role holds `rfi:respond` for the request's trade and place. Seat one, then send. |
+| A client or consultant does not see a sent request | Its participant must be `active` with a login. Then look at the failed jobs of `document-control.share-rfis-on-activation`. |
 | 422 "not in a state for this" | The request moved on; read it again and offer its `actions`. |
 
 ## Numbering

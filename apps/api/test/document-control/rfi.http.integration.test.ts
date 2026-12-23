@@ -182,15 +182,14 @@ describe('a request that is sent', () => {
     expect(await listed('stranger')).not.toContain(id);
   });
 
-  it('gives a reader nothing to do, nothing to write and no word of time or cost', async () => {
+  it('gives a reader nothing to do and nothing to write', async () => {
     const id = await sent();
     await done('resident', id, 'answer');
 
     const read_ = await read('developer', id);
 
-    expect(read_).toMatchObject({ actions: [], costImpact: null, timeImpact: null });
+    expect(read_).toMatchObject({ actions: [], costImpact: false, timeImpact: true });
     expect(read_.entries).toHaveLength(1);
-    expect((await read('engineer', id)).timeImpact).toBe(true);
     for (const set of [`due_on = null`, `updated_at = now()`, `state = 'closed'`]) {
       await expect(
         fixture.asParty(IDS.client, (tx) =>

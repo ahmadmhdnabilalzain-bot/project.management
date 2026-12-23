@@ -4,13 +4,10 @@ import type { Rfi, RfiAccess, RfiEntry } from './rfi.model.js';
 
 export interface RfiViewer {
   readonly access: RfiAccess;
-  readonly orgId: string;
   readonly now: Date;
 }
 
-export function toRfiResponse(rfi: Rfi, { access, orgId, now }: RfiViewer): RfiResponse {
-  // What it costs in time or money is for the two companies; who only reads is not told.
-  const isParty = orgId === rfi.ownerOrgId || orgId === rfi.addressedOrgId;
+export function toRfiResponse(rfi: Rfi, { access, now }: RfiViewer): RfiResponse {
   return {
     id: rfi.id,
     reference: rfi.ref,
@@ -36,8 +33,9 @@ export function toRfiResponse(rfi: Rfi, { access, orgId, now }: RfiViewer): RfiR
     criticalPath: rfi.criticalPath,
     blockedDescription: rfi.blockedDescription,
     blockedFrom: rfi.blockedFrom,
-    costImpact: isParty ? rfi.costImpact : null,
-    timeImpact: isParty ? rfi.timeImpact : null,
+    // Whether it costs time or money, never how much: that is all a request holds.
+    costImpact: rfi.costImpact,
+    timeImpact: rfi.timeImpact,
     sentAt: rfi.sentAt?.toISOString() ?? null,
     answeredAt: rfi.answeredAt?.toISOString() ?? null,
     closedAt: rfi.closedAt?.toISOString() ?? null,
