@@ -199,5 +199,19 @@
   "inContract": "In the contract",
   "done": "Done",
   "progress": "Progress",
-  "awaitingYou": "Awaiting your decision"
+  "awaitingYou": "Awaiting your decision",
+  "approval": "Developer's approval",
+  "approvals": {
+    "given": "Approved",
+    "refused": "Refused",
+    "pending": "Not yet"
+  },
+  "causes": {
+    "weather": "Weather",
+    "owner_request": "Developer's request",
+    "design_change": "Design change",
+    "site_condition": "Site condition",
+    "authority_comment": "Authority comment",
+    "programme_recovery": "Programme recovery"
+  }
 }

@@ -111,8 +111,17 @@ describe.each(['developer', 'pmc', 'cost_consultant', 'lead_consultant', 'superv
       expect(claims.some((claim) => claim.daysLate > 0)).toBe(true);
     });
 
-    it('sees_variations_without_prices', () => {
-      expect(variationViews(viewer, data).filter((v) => v.money)).toEqual([]);
+    it('sees_variations_without_prices_but_with_cause_and_who_has_to_act', () => {
+      const views = variationViews(viewer, data);
+      expect(views.filter((v) => v.money)).toEqual([]);
+      expect(views).toHaveLength(data.variations.length);
+      const holderOf = (status: string) => [
+        ...new Set(views.filter((v) => v.status === status).map((v) => v.holder)),
+      ];
+      expect(holderOf('awaiting_owner')).toEqual(['client']);
+      expect(holderOf('under_assessment')).toEqual(['consultant']);
+      expect(holderOf('approved')).toEqual(['none']);
+      expect(views.map((v) => v.cause)).toEqual(data.variations.map((v) => v.cause));
     });
 
     it('has_nothing_of_a_contractor_cost_or_subcontract (L-055)', () => {

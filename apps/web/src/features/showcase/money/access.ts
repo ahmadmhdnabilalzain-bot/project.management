@@ -95,8 +95,10 @@ export function claimViews(viewer: Viewer, data: MoneyData): readonly ClaimView[
 
 export interface VariationView extends Pick<
   Variation,
-  'id' | 'number' | 'contractor' | 'title' | 'status' | 'days_claimed' | 'days_assessed'
+  'id' | 'number' | 'contractor' | 'title' | 'cause' | 'status' | 'days_claimed' | 'days_assessed'
 > {
+  /** Who has to act now. */
+  readonly holder: 'consultant' | 'client' | 'none';
   readonly raised: string;
   readonly decided: string | undefined;
   /** Prices are the raising contractor's to see here; the others see status and days. */
@@ -111,6 +113,13 @@ export function variationViews(viewer: Viewer, data: MoneyData): readonly Variat
       number: v.number,
       contractor: v.contractor,
       title: v.title,
+      cause: v.cause,
+      holder:
+        v.status === 'under_assessment'
+          ? 'consultant'
+          : v.status === 'awaiting_owner'
+            ? 'client'
+            : 'none',
       status: v.status,
       days_claimed: v.days_claimed,
       days_assessed: v.days_assessed,

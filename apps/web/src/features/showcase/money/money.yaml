@@ -157,6 +157,7 @@ claims:
     variations: []
 variations:
   - id: 'var-001'
+    cause: 'weather'
     number: '999-VAR-001'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -170,6 +171,7 @@ variations:
     assessed_aed: 162000
     approved_aed: 162000
   - id: 'var-002'
+    cause: 'owner_request'
     number: '999-VAR-002'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -183,6 +185,7 @@ variations:
     assessed_aed: 1260000
     approved_aed: null
   - id: 'var-003'
+    cause: 'design_change'
     number: '999-VAR-003'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -196,6 +199,7 @@ variations:
     assessed_aed: 812000
     approved_aed: 812000
   - id: 'var-004'
+    cause: 'owner_request'
     number: '999-VAR-004'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -209,6 +213,7 @@ variations:
     assessed_aed: 372000
     approved_aed: 372000
   - id: 'var-005'
+    cause: 'site_condition'
     number: '999-VAR-005'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -222,6 +227,7 @@ variations:
     assessed_aed: 119000
     approved_aed: 119000
   - id: 'var-006'
+    cause: 'owner_request'
     number: '999-VAR-006'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -235,6 +241,7 @@ variations:
     assessed_aed: 0
     approved_aed: 0
   - id: 'var-007'
+    cause: 'authority_comment'
     number: '999-VAR-007'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -248,6 +255,7 @@ variations:
     assessed_aed: null
     approved_aed: null
   - id: 'var-008'
+    cause: 'owner_request'
     number: '999-VAR-008'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -261,6 +269,7 @@ variations:
     assessed_aed: -231000
     approved_aed: -231000
   - id: 'var-009'
+    cause: 'design_change'
     number: '999-VAR-009'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -274,6 +283,7 @@ variations:
     assessed_aed: null
     approved_aed: null
   - id: 'var-010'
+    cause: 'programme_recovery'
     number: '999-VAR-010'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -287,6 +297,7 @@ variations:
     assessed_aed: 0
     approved_aed: 0
   - id: 'var-011'
+    cause: 'design_change'
     number: '999-VAR-011'
     contract: 'con-mep'
     contractor: 'mep-palmcool'
@@ -300,6 +311,7 @@ variations:
     assessed_aed: 566000
     approved_aed: 566000
   - id: 'var-012'
+    cause: 'owner_request'
     number: '999-VAR-012'
     contract: 'con-mep'
     contractor: 'mep-palmcool'
@@ -313,6 +325,7 @@ variations:
     assessed_aed: 447000
     approved_aed: null
   - id: 'var-013'
+    cause: 'authority_comment'
     number: '999-VAR-013'
     contract: 'con-mep'
     contractor: 'mep-palmcool'
@@ -326,6 +339,7 @@ variations:
     assessed_aed: 176000
     approved_aed: 176000
   - id: 'var-014'
+    cause: 'authority_comment'
     number: '999-VAR-014'
     contract: 'con-mep'
     contractor: 'mep-palmcool'

@@ -24,6 +24,10 @@ const tones: Record<VariationView['status'], BadgeTone> = {
 };
 const STATUSES = ['awaiting_owner', 'under_assessment', 'approved', 'rejected'] as const;
 
+/** The developer's own answer: given, refused, or still to come. */
+const approvalOf = (status: VariationView['status']) =>
+  status === 'approved' ? 'given' : status === 'rejected' ? 'refused' : 'pending';
+
 function VariationDetail({ variation }: { readonly variation: VariationView }) {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
@@ -47,6 +51,9 @@ function VariationDetail({ variation }: { readonly variation: VariationView }) {
         facts={[
           { label: t('number'), value: variation.number },
           { label: t('contractor'), value: companyName(variation.contractor) },
+          { label: t('cause'), value: t(`causes.${variation.cause}`) },
+          { label: t('holder'), value: t(`holders.${variation.holder}`) },
+          { label: t('approval'), value: t(`approvals.${approvalOf(variation.status)}`) },
           { label: t('daysClaimed'), value: format.number(variation.days_claimed) },
           {
             label: t('daysAllowed'),
@@ -153,12 +160,19 @@ function Variations({ recordId }: PageProps) {
             sortBy: (v) => v.number,
           },
           { key: 'title', header: t('title'), cell: (v) => v.title, sortBy: (v) => v.title },
+          { key: 'cause', header: t('cause'), cell: (v) => t(`causes.${v.cause}`) },
           {
             key: 'status',
             header: t('status'),
             cell: (v) => (
               <StatusPill tone={tones[v.status]}>{t(`variationStatus.${v.status}`)}</StatusPill>
             ),
+          },
+          { key: 'holder', header: t('holder'), cell: (v) => t(`holders.${v.holder}`) },
+          {
+            key: 'approval',
+            header: t('approval'),
+            cell: (v) => t(`approvals.${approvalOf(v.status)}`),
           },
           {
             key: 'days',
