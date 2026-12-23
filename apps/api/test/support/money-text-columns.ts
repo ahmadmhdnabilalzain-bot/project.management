@@ -77,6 +77,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText:
       'A record type named by the module that marks early works (CHECK: lower-case code).',
   },
+  'wbs_progress_config.discipline': { notFreeText: 'A code of lower-case letters (CHECK).' },
+  'wbs_progress_config.progress_method': { notFreeText: 'One of the four methods (CHECK).' },
+  'wbs_progress_config.uom': { notFreeText: 'A unit of at most 16 characters (CHECK).' },
   'project_stage_transitions.evidence_kind': {
     notFreeText: 'A record type named by the module that moves the stage (CHECK: lower-case code).',
   },

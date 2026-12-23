@@ -122,6 +122,9 @@ A company's own administrator takes its people off too, but not while a person i
 can act on an open review step: have the step reassigned first. Removing a member from a company
 ends their seats and staff roles there, with the same rule.
 
+Then add the project's work packages and locations:
+[structure import](project-structure-import.md).
+
 ## A mistyped company or person name
 
 Before anybody has signed in, run the first command again with the right names and

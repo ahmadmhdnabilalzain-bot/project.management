@@ -81,6 +81,9 @@ const WITH_SCOPE_CALLERS = [
   // organisation's person data key. The company routes give the first value: the company named in
   // the path, which the policy guard lets only that company's administrator or the host's reach.
   'modules/tenancy/services/user.service.ts',
+  // The structure import, an operator's command: the tenant of the installation and the project
+  // named by its code on the command line, no party binding. Nothing from a request.
+  'installation-setup/structure/import-structure.ts',
   // Removing a member of a company: for each live seat of that person, the tenant and project of
   // the seat and the company named in the path, which the policy guard lets only that company's
   // administrator or the host's reach. Reads open work items only.

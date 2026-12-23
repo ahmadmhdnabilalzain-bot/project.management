@@ -1,0 +1,340 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  importStructure,
+  StructureRefused,
+} from '../src/installation-setup/structure/import-structure.js';
+import { inviteFirstAdministrator } from '../src/modules/tenancy/provisioning/first-administrator.js';
+import { UserService } from '../src/modules/tenancy/services/user.service.js';
+import { createVerifiedSignIn } from '../src/platform/auth/verified-sign-in.js';
+import {
+  Browser,
+  closeAuthApps,
+  ISSUER,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from './support/auth-session-harness.js';
+import {
+  type EmptyInstallation,
+  type EmptyInstallations,
+  startEmptyInstallations,
+} from './support/empty-installation.js';
+import { createFakeLogger } from './support/tenancy-fakes.js';
+import { createUserService } from './support/user-linking.js';
+
+/**
+ * The structure file, imported as the runtime role into an installation set up through its routes,
+ * and then used: the contractor records progress on a package the file named.
+ */
+let installations: EmptyInstallations;
+let installation: EmptyInstallation;
+let app: StartedAuthApp;
+let admin: pg.Pool;
+let example: string;
+let projectId: string;
+let engineer: Browser;
+
+const rows = async (text: string, values: unknown[] = []): Promise<Record<string, unknown>[]> =>
+  (await admin.query<Record<string, unknown>>(text, values)).rows;
+
+const headers = () => ({
+  'x-pm-csrf': '1',
+  origin: ORIGIN,
+  'idempotency-key': `"${randomUUID()}"`,
+});
+
+async function made<T>(who: Browser, path: string, body: object = {}): Promise<T> {
+  const response = await who.request('POST', `/api/v1${path}`, headers(), undefined, body);
+  expect(response.statusCode, `${path} ${response.body}`).toBe(201);
+  return response.json<T>();
+}
+
+async function signIn(token: string, email: string) {
+  const subject = randomUUID();
+  const user = await app.app
+    .get(UserService)
+    .acceptInvitation(
+      createVerifiedSignIn({ issuer: ISSUER, subject, verifiedAddress: email }),
+      token,
+    );
+  const browser = new Browser(app);
+  await browser.signIn(subject);
+  return { browser, subject, userId: user.id };
+}
+
+async function invited(by: Browser, companyId: string, role?: string) {
+  const email = `p${randomUUID().slice(0, 8)}@example.test`;
+  const issued = await made<{ link: string }>(by, `/companies/${companyId}/invitations`, {
+    displayName: email.split('@')[0],
+    email,
+    ...(role === undefined ? {} : { companyRole: role }),
+  });
+  return signIn(issued.link.split('#')[1] ?? '', email);
+}
+
+beforeAll(async () => {
+  example = await readFile(
+    new URL('../../../docs/runbooks/examples/structure-example.csv', import.meta.url),
+    'utf8',
+  );
+  installations = await startEmptyInstallations();
+  installation = await installations.create();
+  admin = installation.admin;
+  const email = 'first@example.test';
+  const first = await inviteFirstAdministrator(
+    {
+      owner: installation.owner,
+      users: createUserService(installation.app, createFakeLogger().logger),
+    },
+    {
+      companyName: 'Host Developments',
+      partyType: 'developer',
+      displayName: 'First Admin',
+      address: email,
+    },
+  );
+  app = await startAuthApp(
+    {
+      CRYPTO_KEY_PROVIDER: 'development',
+      CRYPTO_DEV_ROOT_KEY: Buffer.alloc(32, 9).toString('base64'),
+    },
+    undefined,
+    installation.app,
+  );
+  const host = (await signIn(first.token, email)).browser;
+  projectId = (await made<{ id: string }>(host, '/project-register', { name: 'Tower', code: 'T1' }))
+    .id;
+  const contractor = (
+    await made<{ id: string }>(host, '/companies', {
+      legalNameEn: 'Example Contracting',
+      partyTypes: ['main_contractor'],
+    })
+  ).id;
+  const { participantId } = await made<{ participantId: string }>(
+    host,
+    `/project-register/${projectId}/participants`,
+    { organisationId: contractor, partyType: 'main_contractor' },
+  );
+  const boss = await invited(host, contractor, 'organisation_admin');
+  await made(host, `/project-register/${projectId}/participants/${participantId}/activation`);
+  const person = await invited(boss.browser, contractor);
+  await made(boss.browser, `/project-register/${projectId}/participants/${participantId}/members`, {
+    userId: person.userId,
+    roles: [{ roleKey: 'site_engineer', abacConditions: { disciplines: 'all', locations: 'all' } }],
+  });
+  engineer = person.browser;
+  await engineer.signIn(person.subject);
+});
+
+afterAll(async () => {
+  await closeAuthApps();
+  await installation.close();
+  await installations.stop();
+});
+
+const run = (file: string, execute = true, projectCode = 't1') =>
+  importStructure({
+    app: installation.app,
+    projectCode,
+    file,
+    execute,
+    logger: createFakeLogger().logger,
+  });
+
+const paths = async (table: 'wbs_nodes' | 'location_nodes') =>
+  (await rows(`select path from ${table} order by path`)).map((row) => row['path']);
+const companies = async () =>
+  (
+    await rows(
+      `select n.path, o.legal_name_en as name from wbs_progress_config c
+         join wbs_nodes n on n.id = c.wbs_node_id
+         join organisations o on o.id = c.responsible_org_id order by n.path`,
+    )
+  ).map((row) => `${String(row['path'])} ${String(row['name'])}`);
+const audited = async () => (await rows(`select 1 from audit_event`)).length;
+const node = async (path: string) =>
+  String((await rows('select id from wbs_nodes where path = $1', [path]))[0]?.['id']);
+
+const faultsOf = async (file: string) => {
+  const error: unknown = await run(file).catch((thrown: unknown) => thrown);
+  if (!(error instanceof StructureRefused)) throw new Error('The file was not refused.');
+  return error.faults.map((fault) => `${String(fault.line)}: ${fault.message}`);
+};
+
+const HEADER = 'code,parent_code,name_en,name_ar,node_type,responsible_org';
+const added = (...more: string[]) => `${example.trimEnd()}\n${more.join('\n')}\n`;
+
+// The cases build on one another, as runs of one installation do.
+describe('import-structure', () => {
+  it('writes nothing in a dry run, and says what it would add', async () => {
+    const before = await audited();
+
+    const report = await run(example, false);
+
+    expect(report).toMatchObject({ executed: false, added: 8, companiesSet: 2 });
+    expect(await paths('wbs_nodes')).toEqual([]);
+    expect(await audited()).toBe(before);
+  });
+
+  it('adds both trees, names the company on each leaf of its package, and audits it', async () => {
+    const report = await run(example);
+
+    expect(report).toMatchObject({
+      executed: true,
+      added: 8,
+      renamed: 0,
+      companiesSet: 2,
+      leavesWithoutCompany: 1,
+      notInFile: 0,
+    });
+    expect(await paths('location_nodes')).toEqual(['/P1', '/P1/B1', '/P1/B1/L01', '/P1/B1/L02']);
+    expect(await paths('wbs_nodes')).toEqual([
+      '/T1',
+      '/T1/FIN',
+      '/T1/STR',
+      '/T1/STR/COLS',
+      '/T1/STR/RAFT',
+    ]);
+    expect(await companies()).toEqual([
+      '/T1/STR/COLS Example Contracting',
+      '/T1/STR/RAFT Example Contracting',
+    ]);
+    expect(
+      await rows(`select 1 from audit_event where action = 'project.structure_imported'`),
+    ).toHaveLength(1);
+  });
+
+  it('changes nothing the second time', async () => {
+    const before = await audited();
+
+    const report = await run(example);
+
+    expect(report).toMatchObject({ added: 0, renamed: 0, companiesSet: 0, notInFile: 0 });
+    expect(await audited()).toBe(before);
+  });
+
+  it('adds and renames from a changed file and removes nothing', async () => {
+    const changed = added('L03,P1/B1,Level 3,,floor,')
+      .replace('Raft foundation', 'Raft')
+      .replace(/^L02,.*\n/m, '');
+
+    const report = await run(changed);
+
+    expect(report).toMatchObject({ added: 1, renamed: 1, notInFile: 1 });
+    expect(await paths('location_nodes')).toContain('/P1/B1/L02');
+    expect(
+      await rows(`select name_en, name_ar from wbs_nodes where path = '/T1/STR/RAFT'`),
+    ).toEqual([{ name_en: 'Raft', name_ar: 'اللبشة' }]);
+  });
+
+  it('lists every fault by line and writes nothing', async () => {
+    const before = await audited();
+
+    const faults = await faultsOf(
+      [
+        HEADER,
+        'NEW,,New,,package,',
+        'X1,NOPE,Orphan,,activity,',
+        'F9,,Floor,,floor,',
+        'STR,,Structure,,activity,',
+        'MEP,,Services,,package,Nobody Ltd',
+        'EXT,,External,,package,Host Developments',
+        'a_b,,Bad,,package,',
+      ].join('\n'),
+    );
+
+    expect(faults.map((fault) => fault.split(':')[0])).toEqual(['3', '4', '5', '5', '6', '7', '8']);
+    expect(faults.join('\n')).toContain('only a contractor');
+    expect(await paths('wbs_nodes')).not.toContain('/T1/NEW');
+    expect(await audited()).toBe(before);
+  });
+
+  it('refuses a project that does not exist', async () => {
+    await expect(run(example, true, 'NONE')).rejects.toMatchObject({ code: 'UNKNOWN_PROJECT' });
+  });
+
+  it('lets a package that was measured by itself be split later', async () => {
+    await run(added('EXT,,External works,,package,Example Contracting'));
+    expect(await companies()).toContain('/T1/EXT Example Contracting');
+
+    await run(
+      added('EXT,,External works,,package,Example Contracting', 'PAV,EXT,Paving,,activity,'),
+    );
+
+    expect(await companies()).toContain('/T1/EXT/PAV Example Contracting');
+    expect(await companies()).not.toContain('/T1/EXT Example Contracting');
+  });
+
+  it('gives the contractor a package to record progress on', async () => {
+    // Progress is recorded on site only; the stage moves through its own table.
+    await admin.query(
+      `insert into project_stage_transitions
+         (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+          evidence_id)
+       select tenant_id, id, stage, 'construction', 'opening', 'Work under way', 'contract',
+              gen_random_uuid() from projects where id = $1`,
+      [projectId],
+    );
+
+    await made(engineer, `/projects/${projectId}/progress/entries`, {
+      wbsNodeId: await node('/T1/STR/RAFT'),
+      asOfDate: '2026-01-15',
+      manualBp: 2500,
+    });
+  });
+
+  it('keeps the company of work that has progress, and puts nothing under it', async () => {
+    const other = randomUUID();
+    await admin.query(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       select $1, tenant_id, 'Other Contracting', '{enabling_contractor}' from projects where id = $2`,
+      [other, projectId],
+    );
+    await admin.query(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+       select tenant_id, id, $1, 'enabling_contractor', 'active' from projects where id = $2`,
+      [other, projectId],
+    );
+
+    const moved = await faultsOf(
+      example.replace('activity,\nCOLS', 'activity,Other Contracting\nCOLS'),
+    );
+    const split = await faultsOf(added('PART,STR/RAFT,Part,,activity,'));
+
+    expect(moved).toEqual([expect.stringContaining('its company is not changed')]);
+    expect(split).toEqual([expect.stringContaining('nothing is added under it')]);
+  });
+
+  it('waits until the first administrator has signed in', async () => {
+    const fresh = await installations.create();
+    try {
+      await inviteFirstAdministrator(
+        { owner: fresh.owner, users: createUserService(fresh.app, createFakeLogger().logger) },
+        {
+          companyName: 'Host Developments',
+          partyType: 'developer',
+          displayName: 'First Admin',
+          address: 'first@example.test',
+        },
+      );
+      await fresh.admin.query(
+        `insert into projects (id, tenant_id, name, code) select gen_random_uuid(), id, 'P', 'P1' from tenants`,
+      );
+
+      await expect(
+        importStructure({
+          app: fresh.app,
+          projectCode: 'P1',
+          file: example,
+          execute: true,
+          logger: createFakeLogger().logger,
+        }),
+      ).rejects.toMatchObject({ code: 'NO_ADMINISTRATOR' });
+    } finally {
+      await fresh.close();
+    }
+  });
+});
