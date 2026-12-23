@@ -167,7 +167,8 @@ export function About({
 
 /** The stage pages are an area of their own; until it is there, the words stand without a link. */
 function StageLink({ children }: { readonly children: string }) {
-  const slug = AREAS.find((area) => area.id === 'stages')?.pages[0]?.slug;
+  const pages = AREAS.find((area) => area.id === 'stages')?.pages;
+  const slug = (pages?.find((page) => page.slug === 'design') ?? pages?.[0])?.slug;
   return slug === undefined ? (
     <>{children}</>
   ) : (

@@ -1,6 +1,6 @@
 /** Where each system stands: its state, the next date and who has to act. No screen here. */
 import { compareOffer, type Comparison } from '@pm/spec-compare';
-import type { Side } from '../viewer';
+import type { Side } from '../party';
 import {
   offerOf,
   specificationOf,

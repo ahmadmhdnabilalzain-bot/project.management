@@ -2,7 +2,8 @@
 import type { BadgeTone } from '../../../components/ui/badge';
 import type { PageProps } from '../define-area';
 import { Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
-import { useViewer, type Side } from '../viewer';
+import type { Side } from '../party';
+import { useViewer } from '../viewer';
 import { useSystemsData, type SpecifiedSystem } from './data';
 import {
   byWhatWaits,
