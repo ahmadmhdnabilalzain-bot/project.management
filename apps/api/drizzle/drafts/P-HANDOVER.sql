@@ -5,6 +5,9 @@
 --   pm_grants.hand_over_records(from, to) makes `to` the originator of each of those and drops every
 --                                         grant of `from` on the project. Same counts.
 --
+-- A function call after FROM starts its own line: scripts/tests/test_db_roles.py reads the word there
+-- as a role name.
+--
 -- "Alone" is the test of the removal trigger (0035): no other originator that takes part as active or
 -- suspended with a login. The receiver is the host or a main contractor, active and with a login. The
 -- company that hands over is suspended first: it takes part, with no active appointment with a login.
@@ -70,7 +73,8 @@ RETURNS TABLE(record_type text, records bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
 	PERFORM pm_grants.require_host();
-	RETURN QUERY SELECT h.record_type, count(*) FROM pm_grants.held_alone(p_org_id) h
+	RETURN QUERY SELECT h.record_type, count(*) FROM
+		pm_grants.held_alone(p_org_id) h
 		GROUP BY h.record_type ORDER BY h.record_type;
 END;
 $$;--> statement-breakpoint
@@ -113,7 +117,8 @@ BEGIN
 		RAISE EXCEPTION 'hand_over_records: the receiver is not the host or an active main contractor' USING ERRCODE = 'GR020';
 	END IF;
 	-- Counted first: once the receiver is an originator nothing is held alone.
-	RETURN QUERY SELECT h.record_type, count(*) FROM pm_grants.held_alone(p_from_org_id) h
+	RETURN QUERY SELECT h.record_type, count(*) FROM
+		pm_grants.held_alone(p_from_org_id) h
 		GROUP BY h.record_type ORDER BY h.record_type;
 	-- A receiver that already reads a record holds one row on it: it is replaced by the originator one.
 	DELETE FROM public.record_party_grant g
@@ -122,7 +127,8 @@ BEGIN
 		AND g.record_type = h.record_type AND g.record_id = h.record_id;
 	INSERT INTO public.record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
 	SELECT v_tenant, v_project, h.record_type, h.record_id, p_to_org_id, 'originator', v_caller
-	FROM pm_grants.held_alone(p_from_org_id) h;
+	FROM
+		pm_grants.held_alone(p_from_org_id) h;
 	DELETE FROM public.record_party_grant g
 	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_from_org_id;
 END;
