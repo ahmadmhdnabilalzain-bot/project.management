@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 15:31 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-092), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 15:41 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-092), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -51,7 +51,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #452)
+### On main (as of the merge of #467)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -160,6 +160,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Code: a published drawing is given to a company that came later** (#335), API only: no screen and no notice to the recipient yet.
 - **Demo seed** wave 2 so far: responsibilities and emergency contacts (#231), stamps and transmittals (#236), specification sections and the delivery log (#242), the calendar records (#276).
 - **Demo seed** wave 1 (#144), record-only companies and a checked script of the 17 stories (#219).
+- **Code: the bundle of #467** (0084): the areas of the demo as example data, only in a build with the profile `demo`; the Daylight look for the whole app; marks, comments and a signed seal on a submittal's sheets; `copy` readers of submittals for the client side and the main consultants; the date to send again on record, stamp and sheet; Home at the project and My Work at `/my-work`.
 
 ### CI
 
@@ -214,7 +215,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Docker works in cloud containers once it is started by hand:** `dockerd > /tmp/dockerd.log 2>&1 &`, wait 8 seconds. Build the packages first (`pnpm -r --filter './packages/*' run build`), then `npx vitest run test/<file>` in `apps/api` runs the Testcontainers tests. `turbo` cannot spawn, so run package checks one at a time.
 - Plugins ask for a set-up questionnaire when a session starts (Agent Archive, Socratic). Tell every worker to ignore it, or it waits for an answer.
 - Work that is not pushed is lost with its machine. Every worker pushes at least every 30 minutes.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0083**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0084**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
 ### Sessions from the old accounts
 
@@ -303,13 +304,13 @@ No business question is open. A client that owns its main contractor gets the vi
 
 ## Active work
 
-**#463 is on main** since 13:49 as `ce5f9d09` (the same tree as `bce87226`). #467 on `claude/sleepy-shannon-e06a37` holds the whole trial except the host scripts: #459, every area of the demo (`claude/p4-showcase-all` b94247f9, with #466 and #472), the look (`claude/p4-daylight` 456105a0), marks on submittals (#415), the readers of submittals (#458, 0084), and Red Hat's fix for the sign-in image, without which the image scan fails. It also holds #474 (`998f8814`, **MERGE**). At `81ff7029` five tests failed (a limit, a declared column, two of the drawing viewer, one of them a real fault on a tablet); all are repaired in `2b3907a4`, whose checks run since 15:21. The next push adds the fixed contract dates (`1b8b0e73`). Only #454 with #455, #442 and #468 is still to join.
+**#467 is on main** since 15:38 as `1cf4c26b` (the same tree as `2b3907a4`), with 0084: every area of the demo, the look of the owner, marks on submittals and their readers, the date to send again, Home at the project. Contained and closed: #415, #457 up to `1b8b0e73`, #458, #459, #466, #474, #476. The leader's branch holds the fixed contract dates (`1b8b0e73`) on top; when the areas have their tests for the coming days, that head goes into `claude/p4-demo-host-final` (#454), the only thing left to join, and the gate runs on it. Found by the walks on the real stack: the quality area was switched off on the host (repaired, `dcf78069`), and an aged submittal showed two due dates (`age.sql`, being repaired since 15:39).
 
 **The trial on Render (L-089).** It is allowed at any time within 50 USD a month, once everything passes on one head of `claude/p4-demo-host-final`: the rehearsal from an empty database, the story by card from sending to the stamped answer, every area for the three parties without a dead link, the reviewer's verdict on #454. Nothing is deployed yet. Every evening the demo is on, somebody has to run `demo.py off`: there is no automatic switch.
 
 A branch that contains `28eb03df` takes main in two steps: `git merge -s ours c828b772` (the same tree as `28eb03df`), then `git merge origin/main`. Without the first step git reports conflicts that do not exist.
 
-The same for `cf49a615` (the head of #393) and `2ca4e7ba`, for `d2d59bd6` (the head of #400) and `02314959`, for `6504d01f` (the head of #444) and `46e17088`, for `5beb5a73` (the head of #452) and `ef9a3cb9`, for `f5b54dcb` (the head of #453) and `5acccfd6`, for `289a68df` (the head of #460) and `99e2cb01`, and for `bce87226` (the head of #463) and `ce5f9d09`. Easier: merge `claude/sleepy-shannon-e06a37`, which has joined all of them.
+The same for `cf49a615` (the head of #393) and `2ca4e7ba`, for `d2d59bd6` (the head of #400) and `02314959`, for `6504d01f` (the head of #444) and `46e17088`, for `5beb5a73` (the head of #452) and `ef9a3cb9`, for `f5b54dcb` (the head of #453) and `5acccfd6`, for `289a68df` (the head of #460) and `99e2cb01`, and for `bce87226` (the head of #463) and `ce5f9d09`. Easier: merge `claude/sleepy-shannon-e06a37`, which has joined all of them, and for `2b3907a4` (the head of #467) and `1cf4c26b`.
 
 This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069). Two hourly scheduled tasks, at minute 13 and minute 43, remind the leader. They belong to the session of this leader: a new leader sets up its own.
 
@@ -345,7 +346,7 @@ Every fix of the audit is given out. What stays small and open: the rescan of st
 
 ### Order of the migration numbers
 
-Main ends at **0083**. The bundle in work carries 0084 (`P-READERS`, #458); the next free number is 0085. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0084**; the next free number is 0085. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
