@@ -122,7 +122,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'BC',
       gate: 'SS',
       by: 'mc',
-      note: 'Asked of every project. From 20,000 square metres, and for hotels and mosques, a full waste plan; below that a short form.',
+      note: 'Asked of every project. Over 20,000 square metres, and for hotels and mosques, a full waste plan; below that a short form.',
       open: ['The reference could not confirm that this procedure is still in force.'],
     },
     auh_demolition_permit: {
@@ -377,8 +377,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'DS',
       gate: null,
       by: 'lc',
-      info: true,
-      when: [use('food')],
+      q: 'Is food prepared, stored or sold in the building?',
     },
   },
   clocks: {

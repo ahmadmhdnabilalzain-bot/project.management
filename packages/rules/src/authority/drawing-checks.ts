@@ -579,7 +579,7 @@ const ROWS: readonly Row[] = [
 
 const OPEN_QUESTIONS: Readonly<Record<string, string>> = {
   fed_fire_access_road:
-    'Abu Dhabi is reported to differ. Its values are not in the reference: ask before using this there.',
+    'Abu Dhabi is reported to keep the values of 2011: a road of 4 m, 19 m to turn and a T-turn. Ask before using either there.',
 };
 
 export const DRAWING_CHECKS: readonly DrawingCheck[] = ROWS.map(

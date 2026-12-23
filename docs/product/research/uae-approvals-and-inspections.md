@@ -328,7 +328,7 @@ Access date 2026-12-07 for all.
 | Text and exact scope of Circular 9 of 2026 | Urban Planning and Permits Centre or the DMT website |
 | Sharjah: Civil Defence plans for a residential G+10, who applies for the building permit and the completion certificate in the city of Sharjah | Sharjah Municipality service directory and Sharjah Civil Defence |
 | Ajman, Ras Al Khaimah, Umm Al Quwain and Fujairah rows | Each municipality portal. Treat every row as lower confidence |
-| Law 7 of 2025 repeat-fine cap (200,000 versus 2,000,000) | The law text on dlp.dubai.gov.ae |
+| Law 7 of 2025 repeat-fine cap: AED 200,000 by the reference (R2-29); one news source said 2,000,000 | The law text on dlp.dubai.gov.ae |
 | Penalty schedule under Decree 19 of 2025 and any stop-work power | The implementing Executive Council resolution |
 | Law 3 of 2026 contractor and inspection provisions | The law text on dlp.dubai.gov.ae |
 | DM structural inspection turnaround and fees on mainland | DBPS service page for Request Site Structural Inspection (4190) |
