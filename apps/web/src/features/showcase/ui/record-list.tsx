@@ -1,3 +1,4 @@
+import { keepTight } from '../../../components/ui/tight';
 import type { ReactNode } from 'react';
 
 export interface ListColumn<Row> {
@@ -38,7 +39,7 @@ export function RecordList<Row>({
             {rest.map((column) => (
               <div key={column.key} className="min-w-0">
                 <dt className="text-text-muted">{column.header}</dt>
-                <dd>
+                <dd ref={keepTight}>
                   <bdi>{column.cell(row)}</bdi>
                 </dd>
               </div>

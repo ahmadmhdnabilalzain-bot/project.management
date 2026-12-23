@@ -2,6 +2,7 @@
   "preview": "Preview",
   "previewHint": "Example data. Nothing here can be changed yet.",
   "menu": "Preview areas",
+  "searchHint": "Reference or name",
   "search": "Search",
   "all": "All",
   "optionCount": "{{label}} ({{number}})",
