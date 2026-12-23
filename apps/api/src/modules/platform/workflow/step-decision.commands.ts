@@ -48,7 +48,7 @@ export interface StepDecisionCommandRequest {
   readonly request: PrincipalRequest;
 }
 
-const view = (step: StepState): StepDecisionResponse => ({
+export const view = (step: StepState): StepDecisionResponse => ({
   id: step.id,
   key: step.key,
   status: step.status,

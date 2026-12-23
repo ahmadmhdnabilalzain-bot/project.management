@@ -167,6 +167,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
   'workflow_decision.comment': { guardedBy: 'WorkflowEngineService.decide (moneyGuard)' },
+  // Holds the reason a person typed; the rest of each entry is ids and a time.
+  'workflow_step.reassignments': { guardedBy: 'WorkflowEngineService.reassign (moneyGuard)' },
+  'grt_workflow_step.reassignments': { guardedBy: 'WorkflowEngineService.reassign (moneyGuard)' },
   'grt_workflow_decision.comment': { guardedBy: 'WorkflowEngineService.decide (moneyGuard)' },
   'workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',

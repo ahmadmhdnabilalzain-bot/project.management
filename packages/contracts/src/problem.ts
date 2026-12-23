@@ -143,6 +143,12 @@ export const PROBLEM_CODES = {
   signatureKeyUnavailable: 'SIGNATURE_KEY_UNAVAILABLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
+  /** 422: the decision would leave another step of the group with nobody who may take it. */
+  decisionWouldStrandStep: 'DECISION_WOULD_STRAND_STEP',
+  /** 422: a step cannot be reassigned, because nobody who holds its role may take it. */
+  noEligibleAssignee: 'NO_ELIGIBLE_ASSIGNEE',
+  /** 422: a step cannot be reassigned, because its role resolves to the same people. */
+  assigneesUnchanged: 'ASSIGNEES_UNCHANGED',
   /** 422: a workflow template failed publish validation. */
   templateInvalid: 'TEMPLATE_INVALID',
   /** 422: no step of the template applies to this record's facts. */

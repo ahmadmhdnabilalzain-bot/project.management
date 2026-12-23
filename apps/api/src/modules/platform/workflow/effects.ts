@@ -10,13 +10,20 @@ import {
 } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { EventActor, Outbox } from '../../../platform/events/outbox.js';
-import type { WorkflowEffect, WorkflowState } from './domain/index.js';
+import {
+  eligibleCandidates,
+  type WorkflowDefinition,
+  type WorkflowEffect,
+  type WorkflowState,
+} from './domain/index.js';
 import type { WorkItemGateway } from './persistence/work-item-gateway.js';
 import type { ClassKey } from './persistence/tables.js';
 
 export interface EffectContext {
   readonly key: ClassKey;
   readonly after: WorkflowState;
+  /** The template version the transition ran on: it says whom a maker-checker rule bars. */
+  readonly definition: WorkflowDefinition;
   readonly effects: readonly WorkflowEffect[];
   /** Who caused the transition: a person, or the system for a timer. */
   readonly actor: EventActor;
@@ -53,26 +60,26 @@ export class EffectApplier {
   ): Promise<void> {
     const { after } = context;
     switch (effect.type) {
+      // The new people of a reassigned step are told as for one that has just opened.
+      case 'step_reassigned':
       case 'step_opened': {
-        const step = stepOf(after, effect.stepId);
-        for (const owner of new Map(step.candidates.map((c) => [c.userId, c])).values()) {
-          await this.workItems.open(tx, {
-            key: context.key,
-            instanceId: after.id,
-            stepId: step.id,
-            stepKey: step.key,
-            recordType: after.recordType,
-            recordId: after.recordId,
-            ownerOrganisationId: owner.organisationId,
-            ownerUserId: owner.userId,
-            dueAt: step.dueAt,
-          });
+        if (effect.type === 'step_reassigned') {
+          await this.workItems.close(tx, effect.stepId, 'cancelled');
         }
+        const step = await this.handOut(tx, context, effect.stepId);
+        const added = effect.type === 'step_reassigned' ? effect.added : null;
+        // Nobody new on a reassigned step: nobody is told again that it waits.
+        if (added?.length === 0) return;
         await this.emitStep(tx, context, workflowStepOpenedV1, step.id, {
           due_at: step.dueAt === null ? null : step.dueAt.toISOString(),
+          ...(added === null ? {} : { new_user_ids: added }),
         });
         return;
       }
+      case 'assignees_changed':
+        await this.workItems.close(tx, effect.stepId, 'cancelled');
+        await this.handOut(tx, context, effect.stepId);
+        return;
       case 'step_decided': {
         const step = stepOf(after, effect.stepId);
         await this.workItems.close(tx, step.id, 'closed');
@@ -123,6 +130,31 @@ export class EffectApplier {
         // Nothing to hand out and nothing to announce: the plan and the step row record it.
         return;
     }
+  }
+
+  /** A work item for each person who may act on the step. A barred candidate gets none. */
+  private async handOut(
+    tx: TenantTransaction,
+    context: EffectContext,
+    stepId: string,
+  ): Promise<WorkflowState['steps'][number]> {
+    const { after } = context;
+    const step = stepOf(after, stepId);
+    const owners = eligibleCandidates(after, context.definition, stepId);
+    for (const owner of new Map(owners.map((c) => [c.userId, c])).values()) {
+      await this.workItems.open(tx, {
+        key: context.key,
+        instanceId: after.id,
+        stepId: step.id,
+        stepKey: step.key,
+        recordType: after.recordType,
+        recordId: after.recordId,
+        ownerOrganisationId: owner.organisationId,
+        ownerUserId: owner.userId,
+        dueAt: step.dueAt,
+      });
+    }
+    return step;
   }
 
   private async emitStep(

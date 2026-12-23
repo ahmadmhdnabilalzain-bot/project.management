@@ -144,6 +144,22 @@ The caller, their organisation and their participant come from the seat the sess
 
 A decision also passes the project stage gate (`platform/authz/stage-check.ts`, shared with the guard) once the policy has allowed it: `422 STAGE_GATE_CLOSED`.
 
+## When the people of a step change
+
+A step's candidates are resolved when it opens. `POST /v1/projects/{projectId}/workflow/steps/{stepId}/reassign` (`If-Match`, `Idempotency-Key`, `{reason}`) resolves the role of an open or unassignable step again. Nobody is named in the request, and a submitter is never a result.
+
+Who may: a holder of `approval_step:reassign` in the step's own company (document controllers, the contractor's project manager, the resident engineer and the lead consultant's manager), or the `tenant_admin` of the host company, never for a record the host submitted. Either needs a seat on the project and the record. The company under review never reassigns another company's step.
+
+The host's administrator is not of the step's company and learns nothing about its staff: nothing is refused for who holds the role, and the step's version moves whatever happened.
+
+An open step keeps its due date and timers. `onStepOpened` runs again, work items are handed out again, only people new to the step are told, and `workflow.reassigned` is audited. Who, why and from whom to whom is read in the step's `reassignments` column (append only); the audit chain holds hashes.
+
+Refusals for the step's own company: `NO_ELIGIBLE_ASSIGNEE`, `ASSIGNEES_UNCHANGED`, `DECISION_WOULD_STRAND_STEP`. A module whose steps can stay unassignable gives `organisationOf` on its resolver. Nothing reassigns by itself when a seat or role changes yet.
+
+## One person, one step of a group
+
+With `distinctActors`, a step of a group that no person can be left for opens as `unassignable` (audited `workflow.unassignable`), so that it shows as stuck and can be reassigned. A decision that would cost the stage a step it still needs is refused with `DECISION_WOULD_STRAND_STEP`. A work item goes only to a candidate whom no maker-checker rule bars; `candidates` keeps everyone, so that the barred person still gets the specific refusal. `pnpm --filter @pm/api workflow:stuck <tenant-uuid>` lists open approvals with no open step.
+
 ## What is not connected yet
 
 | Part               | Until then                                           | Who connects it                       |

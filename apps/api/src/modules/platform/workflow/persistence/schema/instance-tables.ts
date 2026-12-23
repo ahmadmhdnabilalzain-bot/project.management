@@ -15,6 +15,7 @@ import {
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgTable,
   text,
   timestamp,
@@ -23,10 +24,12 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
+import { currentTenantId } from '../../../../../platform/database/schema/current-tenant.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
 import {
   conClassPolicy,
   grtClassPolicy,
+  pmWorkflowDefiner,
   submitterDefinerPolicy,
   tenantProjectScope,
 } from './scope.js';
@@ -94,6 +97,15 @@ type Columns<T> = { readonly [K in keyof T]: AnyPgColumn };
 type InstanceColumns = Columns<ReturnType<typeof instanceColumns>>;
 
 /** Constraints every instance table shares. `prefix` keeps constraint names unique and under 63 characters. */
+/** For `workflow_stuck_instances()`: the operator's check reads one tenant, across its projects. */
+const stuckReadPolicy = (table: { readonly tenantId: AnyPgColumn }) =>
+  pgPolicy('definer_stuck_read', {
+    as: 'permissive',
+    for: 'select',
+    to: pmWorkflowDefiner,
+    using: sql`${table.tenantId} = ${currentTenantId}`,
+  });
+
 const instanceChecks = (prefix: string, table: InstanceColumns) => [
   check(`${prefix}_status_valid`, inList(table.status, WORKFLOW_INSTANCE_STATUSES)),
   check(
@@ -175,6 +187,7 @@ export const workflowInstance = pgTable('workflow_instance', instanceColumns(), 
   ...instanceChecks('workflow_instance', table),
   tenantProjectScope(table),
   submitterDefinerPolicy(table),
+  stuckReadPolicy(table),
 ]).enableRLS();
 
 export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColumns(), (table) => [
@@ -193,6 +206,7 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   ),
   ...instanceChecks('grt_workflow_instance', table),
   tenantProjectScope(table),
+  stuckReadPolicy(table),
   grtClassPolicy(table),
   // pm_grants.grant_step_reviewer_access reads the approval and who decided.
   grtDefinerPolicy(table),
@@ -221,6 +235,7 @@ export const conWorkflowInstance = pgTable(
     unique('con_workflow_instance_scope_uq').on(table.tenantId, table.id, table.contractId),
     ...instanceChecks('con_workflow_instance', table),
     tenantProjectScope(table),
+    stuckReadPolicy(table),
     conClassPolicy(table),
   ],
 ).enableRLS();
@@ -240,6 +255,10 @@ const stepColumns = () => ({
   candidates: jsonb('candidates')
     .notNull()
     .default(sql`'[]'::jsonb`),
+  /** Who resolved the step's role again, why, and from whom to whom. Append only. */
+  reassignments: jsonb('reassignments')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   openedAt: timestamp('opened_at', { withTimezone: true }),
   dueAt: timestamp('due_at', { withTimezone: true }),
   outcome: text('outcome'),
@@ -257,6 +276,7 @@ const stepColumns = () => ({
 type StepColumns = Columns<ReturnType<typeof stepColumns>>;
 
 const stepChecks = (prefix: string, table: StepColumns) => [
+  check(`${prefix}_reassignments_list`, sql`jsonb_typeof(${table.reassignments}) = 'array'`),
   check(`${prefix}_status_valid`, inList(table.status, WORKFLOW_STEP_STATUSES)),
   check(
     `${prefix}_outcome_valid`,
@@ -286,6 +306,7 @@ export const workflowStep = pgTable('workflow_step', stepColumns(), (table) => [
   }).onDelete('restrict'),
   ...stepChecks('workflow_step', table),
   tenantProjectScope(table),
+  stuckReadPolicy(table),
 ]).enableRLS();
 
 export const grtWorkflowStep = pgTable(
@@ -309,6 +330,7 @@ export const grtWorkflowStep = pgTable(
     }).onDelete('restrict'),
     ...stepChecks('grt_workflow_step', table),
     tenantProjectScope(table),
+    stuckReadPolicy(table),
     grtClassPolicy(table),
     // pm_grants.grant_step_reviewer_access reads the open step and its organisation.
     grtDefinerPolicy(table),
@@ -332,6 +354,7 @@ export const conWorkflowStep = pgTable(
     }).onDelete('restrict'),
     ...stepChecks('con_workflow_step', table),
     tenantProjectScope(table),
+    stuckReadPolicy(table),
     conClassPolicy(table),
   ],
 ).enableRLS();

@@ -54,6 +54,42 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling section 3: grant_record_access and revoke_record_access check the participation of the caller and of the grantee. SELECT on six columns, tenant and project only.',
   },
+  'public.workflow_instance.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.grt_workflow_instance.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.con_workflow_instance.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.workflow_step.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.grt_workflow_step.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.con_workflow_step.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
   'public.participants.workflow_definer_scope': {
     roles: ['pm_workflow_definer'],
     command: 'SELECT',
