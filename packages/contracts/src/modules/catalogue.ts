@@ -79,6 +79,7 @@ export const PRODUCT_MODULES = {
       'markup',
       'noc',
       'rfi',
+      'subcontractor_contact',
       'submittal',
       'transmittal',
     ],

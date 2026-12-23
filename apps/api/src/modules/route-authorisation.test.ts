@@ -308,6 +308,11 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
   // Submittals are submissions: from award, or from design with early works (tender design 2.2).
+  // Contacts and sends belong to the submissions of a project.
+  'SubcontractorSendController.addContact',
+  'SubcontractorSendController.confirmContact',
+  'SubcontractorSendController.retireContact',
+  'SubcontractorSendController.send',
   'SubmittalController.create',
   'SubmittalController.recall',
   'SubmittalController.removeFile',
