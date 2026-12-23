@@ -10,9 +10,11 @@
 --   ADD CONSTRAINT ... UNIQUE: ACCESS EXCLUSIVE on the step table while its index is built.
 --   DROP CONSTRAINT: ACCESS EXCLUSIVE on the child table, and on the step table.
 --   ADD FOREIGN KEY ... NOT VALID: SHARE ROW EXCLUSIVE on the child and the step table; no scan.
---   VALIDATE CONSTRAINT: SHARE UPDATE EXCLUSIVE on the child, ROW SHARE on the step table; scans.
--- So writes to these tables wait for the whole file. Approvals are few per installation.
--- A row that does not fit stops the migration and changes nothing.
+--   NO FORCE and FORCE ROW LEVEL SECURITY: ACCESS EXCLUSIVE on all ten tables.
+--   VALIDATE CONSTRAINT: scans the child and reads the step table, under the locks above.
+-- So reads and writes of these tables wait for the whole file. Approvals are few per installation.
+-- A row that does not fit stops the migration and changes nothing. The hint lists such rows: row
+-- security is forced on these tables, so it lifts that for its own transaction and rolls back.
 -- Data: no row is changed.
 -- Rollback/restore: drop the new foreign keys and unique constraints, put back the three
 -- (tenant_id, step_id) keys of decisions and the functions of 0035, and drop the grants below.
@@ -30,13 +32,27 @@ ALTER TABLE "con_workflow_decision" DROP CONSTRAINT "con_workflow_decision_step_
 ALTER TABLE "con_workflow_decision" ADD CONSTRAINT "con_workflow_decision_step_fk" FOREIGN KEY ("tenant_id","step_id","instance_id","contract_id") REFERENCES "public"."con_workflow_step"("tenant_id","id","instance_id","contract_id") ON DELETE restrict NOT VALID;--> statement-breakpoint
 ALTER TABLE "con_workflow_timer" ADD CONSTRAINT "con_workflow_timer_step_fk" FOREIGN KEY ("tenant_id","step_id","instance_id","contract_id") REFERENCES "public"."con_workflow_step"("tenant_id","id","instance_id","contract_id") ON DELETE restrict NOT VALID;--> statement-breakpoint
 ALTER TABLE "con_work_item" ADD CONSTRAINT "con_work_item_step_fk" FOREIGN KEY ("tenant_id","step_id","instance_id","contract_id") REFERENCES "public"."con_workflow_step"("tenant_id","id","instance_id","contract_id") ON DELETE restrict NOT VALID;--> statement-breakpoint
+-- Row security is forced on these tables, so the key check, which runs as their owner, would see no
+-- row and pass over anything. FORCE is lifted and put back in this same transaction. The window is
+-- safe only because the file runs as ONE transaction and each table stays under ACCESS EXCLUSIVE to the
+-- end of it (as 0014 and 0019 do). Do not run its statements outside one.
+ALTER TABLE "workflow_step" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "workflow_decision" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "workflow_timer" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "grt_workflow_step" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "grt_workflow_decision" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "grt_workflow_timer" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_workflow_step" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_workflow_decision" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_workflow_timer" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_work_item" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 DO $$
 BEGIN
 	ALTER TABLE "workflow_decision" VALIDATE CONSTRAINT "workflow_decision_step_fk";
 EXCEPTION WHEN foreign_key_violation THEN
 	RAISE EXCEPTION 'a row of workflow_decision does not fit the step it names'
 		USING ERRCODE = 'foreign_key_violation',
-		HINT = 'select c.id from workflow_decision c where not exists (select 1 from workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id)';
+		HINT = 'As the role that ran the upgrade, in one session: BEGIN; ALTER TABLE workflow_decision NO FORCE ROW LEVEL SECURITY; ALTER TABLE workflow_step NO FORCE ROW LEVEL SECURITY; select c.id from workflow_decision c where not exists (select 1 from workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id); ROLLBACK;';
 END;
 $$;--> statement-breakpoint
 DO $$
@@ -45,7 +61,7 @@ BEGIN
 EXCEPTION WHEN foreign_key_violation THEN
 	RAISE EXCEPTION 'a row of workflow_timer does not fit the step it names'
 		USING ERRCODE = 'foreign_key_violation',
-		HINT = 'select c.id from workflow_timer c where not exists (select 1 from workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id)';
+		HINT = 'As the role that ran the upgrade, in one session: BEGIN; ALTER TABLE workflow_timer NO FORCE ROW LEVEL SECURITY; ALTER TABLE workflow_step NO FORCE ROW LEVEL SECURITY; select c.id from workflow_timer c where not exists (select 1 from workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id); ROLLBACK;';
 END;
 $$;--> statement-breakpoint
 DO $$
@@ -54,7 +70,7 @@ BEGIN
 EXCEPTION WHEN foreign_key_violation THEN
 	RAISE EXCEPTION 'a row of grt_workflow_decision does not fit the step it names'
 		USING ERRCODE = 'foreign_key_violation',
-		HINT = 'select c.id from grt_workflow_decision c where not exists (select 1 from grt_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.record_type = c.record_type AND s.record_id = c.record_id)';
+		HINT = 'As the role that ran the upgrade, in one session: BEGIN; ALTER TABLE grt_workflow_decision NO FORCE ROW LEVEL SECURITY; ALTER TABLE grt_workflow_step NO FORCE ROW LEVEL SECURITY; select c.id from grt_workflow_decision c where not exists (select 1 from grt_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.record_type = c.record_type AND s.record_id = c.record_id); ROLLBACK;';
 END;
 $$;--> statement-breakpoint
 DO $$
@@ -63,7 +79,7 @@ BEGIN
 EXCEPTION WHEN foreign_key_violation THEN
 	RAISE EXCEPTION 'a row of grt_workflow_timer does not fit the step it names'
 		USING ERRCODE = 'foreign_key_violation',
-		HINT = 'select c.id from grt_workflow_timer c where not exists (select 1 from grt_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.record_type = c.record_type AND s.record_id = c.record_id)';
+		HINT = 'As the role that ran the upgrade, in one session: BEGIN; ALTER TABLE grt_workflow_timer NO FORCE ROW LEVEL SECURITY; ALTER TABLE grt_workflow_step NO FORCE ROW LEVEL SECURITY; select c.id from grt_workflow_timer c where not exists (select 1 from grt_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.record_type = c.record_type AND s.record_id = c.record_id); ROLLBACK;';
 END;
 $$;--> statement-breakpoint
 DO $$
@@ -72,7 +88,7 @@ BEGIN
 EXCEPTION WHEN foreign_key_violation THEN
 	RAISE EXCEPTION 'a row of con_workflow_decision does not fit the step it names'
 		USING ERRCODE = 'foreign_key_violation',
-		HINT = 'select c.id from con_workflow_decision c where not exists (select 1 from con_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.contract_id = c.contract_id)';
+		HINT = 'As the role that ran the upgrade, in one session: BEGIN; ALTER TABLE con_workflow_decision NO FORCE ROW LEVEL SECURITY; ALTER TABLE con_workflow_step NO FORCE ROW LEVEL SECURITY; select c.id from con_workflow_decision c where not exists (select 1 from con_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.contract_id = c.contract_id); ROLLBACK;';
 END;
 $$;--> statement-breakpoint
 DO $$
@@ -81,7 +97,7 @@ BEGIN
 EXCEPTION WHEN foreign_key_violation THEN
 	RAISE EXCEPTION 'a row of con_workflow_timer does not fit the step it names'
 		USING ERRCODE = 'foreign_key_violation',
-		HINT = 'select c.id from con_workflow_timer c where not exists (select 1 from con_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.contract_id = c.contract_id)';
+		HINT = 'As the role that ran the upgrade, in one session: BEGIN; ALTER TABLE con_workflow_timer NO FORCE ROW LEVEL SECURITY; ALTER TABLE con_workflow_step NO FORCE ROW LEVEL SECURITY; select c.id from con_workflow_timer c where not exists (select 1 from con_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.contract_id = c.contract_id); ROLLBACK;';
 END;
 $$;--> statement-breakpoint
 DO $$
@@ -90,9 +106,19 @@ BEGIN
 EXCEPTION WHEN foreign_key_violation THEN
 	RAISE EXCEPTION 'a row of con_work_item does not fit the step it names'
 		USING ERRCODE = 'foreign_key_violation',
-		HINT = 'select c.id from con_work_item c where not exists (select 1 from con_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.contract_id = c.contract_id)';
+		HINT = 'As the role that ran the upgrade, in one session: BEGIN; ALTER TABLE con_work_item NO FORCE ROW LEVEL SECURITY; ALTER TABLE con_workflow_step NO FORCE ROW LEVEL SECURITY; select c.id from con_work_item c where not exists (select 1 from con_workflow_step s where s.tenant_id = c.tenant_id AND s.id = c.step_id AND s.instance_id = c.instance_id AND s.contract_id = c.contract_id); ROLLBACK;';
 END;
 $$;--> statement-breakpoint
+ALTER TABLE "workflow_step" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "workflow_decision" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "workflow_timer" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "grt_workflow_step" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "grt_workflow_decision" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "grt_workflow_timer" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_workflow_step" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_workflow_decision" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_workflow_timer" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_work_item" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- What the functions read besides the work items. Row security: users and project_members by their
 -- tenant policy, the step tables by definer_stuck_read; the functions filter the project.
 ALTER TABLE "record_party_grant" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -157,15 +183,18 @@ BEGIN
       RAISE EXCEPTION 'the caller is not a party to the contract' USING ERRCODE = 'insufficient_privilege';
     END IF;
   END IF;
-  -- The step named, of this class, project and instance, as far as the calling company reads it.
+  -- The step named: open, of this class, project and instance, about the record given, and as far
+  -- as the calling company reads it.
   IF NOT EXISTS (
     SELECT 1 FROM public.workflow_step s
+      JOIN public.workflow_instance i ON i.tenant_id = s.tenant_id AND i.id = s.instance_id
      WHERE p_instance_class = 'wsh' AND s.tenant_id = v_tenant AND s.project_id = v_project
-       AND s.id = p_step_id AND s.instance_id = p_instance_id
+       AND s.id = p_step_id AND s.instance_id = p_instance_id AND s.status = 'open'
+       AND i.record_type = p_record_type AND i.record_id = p_record_id
     UNION ALL
     SELECT 1 FROM public.grt_workflow_step s
      WHERE p_instance_class = 'grt' AND s.tenant_id = v_tenant AND s.project_id = v_project
-       AND s.id = p_step_id AND s.instance_id = p_instance_id
+       AND s.id = p_step_id AND s.instance_id = p_instance_id AND s.status = 'open'
        AND s.record_type = p_record_type AND s.record_id = p_record_id
        AND EXISTS (
          SELECT 1 FROM public.record_party_grant g
@@ -174,10 +203,12 @@ BEGIN
        )
     UNION ALL
     SELECT 1 FROM public.con_workflow_step s
+      JOIN public.con_workflow_instance i ON i.tenant_id = s.tenant_id AND i.id = s.instance_id
      WHERE p_instance_class = 'con' AND s.tenant_id = v_tenant AND s.project_id = v_project
        AND s.id = p_step_id AND s.instance_id = p_instance_id AND s.contract_id = p_contract_id
+       AND s.status = 'open' AND i.record_type = p_record_type AND i.record_id = p_record_id
   ) THEN
-    RAISE EXCEPTION 'workflow_work_item_open: no such step of this instance' USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'workflow_work_item_open: no such open step of this instance' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.project_members m

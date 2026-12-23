@@ -3,15 +3,24 @@ import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  definition,
+  group,
+  serial,
+  step,
+} from '../src/modules/platform/workflow/domain/fixtures.js';
+import {
   actor,
   createHarness,
   grant,
   type Harness,
   IDS,
+  inScope,
   joinContract,
   only,
+  publishTemplate,
   scopeFor,
   seedWorld,
+  stepByKey,
 } from './support/workflow-harness.js';
 import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
 import {
@@ -61,6 +70,26 @@ async function instance(recordClass: RecordClass): Promise<Instance> {
   const [step] = snapshot.state.steps;
   if (step === undefined) throw new Error('The instance has no step.');
   return { recordClass, instanceId: snapshot.state.id, recordId, stepId: step.id };
+}
+
+/** Registers a record of the class, with its grants, and submits it. */
+async function submit(recordClass: RecordClass, recordId: string, templateKey: string) {
+  harness.module.register(recordId, {
+    recordClass,
+    contractId: recordClass === 'con' ? IDS.contract : null,
+  });
+  if (recordClass === 'grt') {
+    await grant(postgres, 'submittal', recordId, IDS.orgContractor);
+    await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
+  }
+  return inScope(harness, actor.author, (tx) =>
+    harness.engine.submit(tx, {
+      actor: actor.author,
+      record: { type: 'submittal', id: recordId },
+      templateKey,
+      factsPublic: {},
+    }),
+  );
 }
 
 const asApp = (statement: SQL, who: keyof typeof actor = 'author') =>
@@ -210,6 +239,99 @@ describe('a company that cannot read the step', () => {
 
     expect(before).toBeGreaterThan(0);
     expect(await openItems(at.stepId)).toBe(before);
+  });
+});
+
+/** The error of the database, as the application's role meets it. */
+const refusal = async (statement: SQL, who: keyof typeof actor) => {
+  const error: unknown = await asApp(statement, who).then(
+    () => null,
+    (reason: unknown) => reason,
+  );
+  const { code, message } = (error as { cause?: { code?: string; message?: string } } | null)
+    ?.cause ?? { code: 'none', message: 'not refused' };
+  return { code, message };
+};
+
+describe('a company that holds no grant on the record', () => {
+  it('opens nothing on its grt step, and is told what a random step id is told', async () => {
+    const at = await instance('grt');
+
+    const named = await refusal(openItem(at), 'client');
+    const random = await refusal(openItem(at, { stepId: randomUUID() }), 'client');
+
+    expect(named.code).toBe('42501');
+    expect(named).toEqual(random);
+  });
+});
+
+describe.each(CLASSES)('opening an item on a %s step', (recordClass) => {
+  it('names the record of the instance', async () => {
+    const at = await instance(recordClass);
+
+    await expect(asApp(openItem({ ...at, recordId: randomUUID() }))).rejects.toMatchObject({
+      cause: { code: '42501' },
+    });
+  });
+
+  it('is refused while the step is not open', async () => {
+    const templateKey = `wf.integrity.serial.${recordClass}`;
+    await publishTemplate(harness, templateKey, definition(serial(step('one'), step('two'))));
+    const recordId = randomUUID();
+    const snapshot = await submit(recordClass, recordId, templateKey);
+    const at = { recordClass, recordId, instanceId: snapshot.state.id };
+
+    await expect(
+      asApp(openItem({ ...at, stepId: stepByKey(snapshot.state, 'two').id })),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    await expect(
+      asApp(openItem({ ...at, stepId: stepByKey(snapshot.state, 'one').id })),
+    ).resolves.toBeDefined();
+  });
+});
+
+describe('a decision in a group of different people', () => {
+  it('cancels the decider’s item on the other step and no one else’s', async () => {
+    const templateKey = 'wf.integrity.group';
+    await publishTemplate(
+      harness,
+      templateKey,
+      definition([group('all', step('left'), step('right'))]),
+    );
+    harness.candidates.set('left', [actor.reviewer, actor.reviewer2]);
+    harness.candidates.set('right', [actor.reviewer, actor.reviewer2]);
+    const submitted = await submit('wsh', randomUUID(), templateKey);
+
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId: submitted.state.id,
+        stepId: stepByKey(submitted.state, 'left').id,
+        outcome: 'approved',
+      }),
+    );
+
+    const items = await postgres.adminPool.query<{ user: string; status: string }>(
+      `select owner_user_id as "user", status from work_item where step_id = $1 order by owner_user_id`,
+      [stepByKey(submitted.state, 'right').id],
+    );
+    expect(items.rows).toEqual([
+      { user: IDS.userReviewer, status: 'cancelled' },
+      { user: IDS.userReviewer2, status: 'open' },
+    ]);
+  });
+});
+
+describe('what the definer may read of the grants', () => {
+  it('is the grants of the bound tenant and project', async () => {
+    const policy = await postgres.adminPool.query<{ using: string }>(
+      `select pg_get_expr(polqual, polrelid) as using from pg_policy
+        where polrelid = 'public.record_party_grant'::regclass and polname = 'workflow_definer_select'`,
+    );
+
+    expect(only(policy.rows).using).toBe(
+      "((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) AND (project_id = (NULLIF(current_setting('app.project_id'::text, true), ''::text))::uuid))",
+    );
   });
 });
 

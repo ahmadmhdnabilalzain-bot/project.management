@@ -46,7 +46,7 @@ const admin = async <T extends object = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> => (await postgres.adminPool.query<T>(query, params)).rows;
 
-/** A step the functions can be asked about: it opened for nobody, so it holds no item yet. */
+/** An open step the functions can be asked about, holding no item yet. */
 interface Bare {
   readonly stepId: string;
   readonly instanceId: string;
@@ -78,6 +78,9 @@ async function bareStep(
   harness.candidates.set('review', [actor.reviewer]);
   const [step] = state.steps;
   if (step === undefined) throw new Error('The instance has no step.');
+  // It started for nobody, so it holds no item; opened here, as a reassignment would open it.
+  const table = recordClass === 'con' ? 'con_workflow_step' : 'workflow_step';
+  await admin(`update ${table} set status = 'open', opened_at = now() where id = $1`, [step.id]);
   return { stepId: step.id, instanceId: state.id, recordId };
 }
 

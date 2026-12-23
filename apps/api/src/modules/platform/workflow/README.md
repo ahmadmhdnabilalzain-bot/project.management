@@ -162,7 +162,11 @@ With `distinctActors`, a step of a group that no person can be left for opens as
 
 ## Integrity rules in the database
 
-A decision, a timer and a contract work item name the same instance, and the same record or contract, as their step (composite foreign keys). `workflow_work_item_open` acts only on a step the calling company reads, for a user seated with an active participant (the timer: also a suspended one). `workflow_work_item_close` closes nothing for a company that cannot read the step, and takes an optional person. A test that writes these rows needs a real step and a seated person.
+A decision, a timer and a contract work item name the same instance, and the same record or contract, as their step (composite foreign keys). `workflow_work_item_open` acts only on an open step that the calling company reads, named with the record of its instance, for a user seated with an active participant (the timer: also a suspended one). `workflow_work_item_close` closes nothing for a company that cannot read the step, and takes an optional person. A test that writes these rows needs a real step and a seated person.
+
+An item of a person or company that was removed stays until the step closes or is reassigned.
+
+A migration that adds or validates a foreign key between these tables lifts `FORCE ROW LEVEL SECURITY` for its transaction. Without that the check runs as the table owner, sees no row and passes over anything.
 
 ## What is not connected yet
 
