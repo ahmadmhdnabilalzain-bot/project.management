@@ -42,6 +42,12 @@ describe('the review sheet with the longest record numbers', () => {
         },
         comments: [{ text: 'Resubmit with the test report.', requiresAction: true }],
         stamp: { name: 'Engineering consultants' },
+        signature: {
+          signerName: 'Sara Al Mansoori',
+          signedOn: '2026-12-23',
+          signedAt: '14:06',
+          reference: '9f2c4a7b1d8e',
+        },
       },
     });
 

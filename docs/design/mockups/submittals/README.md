@@ -17,3 +17,14 @@ Taken by `apps/web/e2e/submittal-signing.spec.ts` with `SCREENSHOT_DIR` set.
 | --- | --- |
 | What is signed, and the mark | `signing-en-light-desktop.png`, `signing-drawn-en-light-desktop.png`, `signing-ar-light-desktop.png`, `signing-ar-dark-phone.png` |
 | The record afterwards, with its signature | `signed-en-light-desktop.png`, `signed-ar-light-desktop.png` |
+
+## The review stamp
+
+Real renders of the stamp template on the demo sheet `ARC-SD-501-A` (A1): the whole sheet with its
+stamp, then the stamp for each of the four codes. The code A picture is of an unsigned decision, the
+others of a signed one.
+
+| Language | Picture |
+| --- | --- |
+| English | `review-stamp-en.png` |
+| Arabic | `review-stamp-ar.png` |
