@@ -64,7 +64,7 @@ function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): Re
     status: row.state,
     // No review due date yet: it arrives with its own slice.
     dueDate: null,
-    deepLink: `/projects/${projectId}/submittals/${row.id}`,
+    deepLink: `/projects/${projectId}/document-control/submittals/${row.id}`,
   };
 }
 

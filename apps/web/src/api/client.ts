@@ -200,6 +200,10 @@ function readResponse<T extends RouteContract>(
 ): RouteResult<T> {
   const requestId = response.headers.get('x-request-id') ?? clientRequestId;
   const declared = route.responses[response.status];
+  // `204 No Content` has no body by definition, so there is nothing for a schema to read.
+  if (declared && response.status === 204) {
+    return { status: response.status, data: undefined } as RouteResult<T>;
+  }
   // A declared status must carry valid JSON. An undeclared one (a gateway's HTML 502,
   // say) is leniently read so it can still be reported as a status problem.
   const isRequired = declared !== undefined;

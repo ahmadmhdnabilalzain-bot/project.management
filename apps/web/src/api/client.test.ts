@@ -3,6 +3,7 @@ import {
   getProjectRoute,
   listProjectsRoute,
   livenessRoute,
+  markReadRoute,
   openApiRoute,
   readinessRoute,
 } from '@pm/contracts';
@@ -45,6 +46,16 @@ describe('createApiClient', () => {
     const result = await clientWith(fetchFn).call(livenessRoute);
 
     expect(result).toEqual({ status: 200, data: { status: 'ok' } });
+  });
+
+  it('takes_a_204_as_the_success_it_is_although_it_has_no_body', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+
+    const result = await clientWith(fetchFn).call(markReadRoute, {
+      params: { notificationId: '0190c7a1-0000-7000-8000-000000000001' },
+    });
+
+    expect(result).toEqual({ status: 204, data: undefined });
   });
 
   it('calls_the_contract_path_under_the_base_url_with_the_cookie_and_no_token', async () => {
