@@ -257,10 +257,7 @@ export interface ContractView extends Pick<
 > {
   readonly start: string;
   readonly end: string;
-  /**
-   * Days asked for with approved variations. No extension of time is granted, so `end` stands as
-   * the one completion date.
-   */
+  /** Asked with approved variations, never granted: `end` is the one completion date. */
   readonly daysAsked: number;
   readonly retention: number;
   readonly retentionCapPct: number;
