@@ -1,4 +1,10 @@
 import type { SubmittalFileRole } from '@pm/contracts';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import {
+  confirmDrawingConversion,
+  readDrawingConversion,
+} from '../../../platform/documents/jobs/request-drawing-conversion.js';
+import { conversionNotReady } from '../register/drawing.errors.js';
 import type { RetiredObjects, UncheckedObject } from '../../attachments/retired-objects.js';
 import { FILE_ROLES_OF_KIND } from './domain/submittal-requirements.js';
 import type { DraftTarget, SubmittalDraftService } from './submittal-draft.service.js';
@@ -10,6 +16,7 @@ import {
 } from './submittal.errors.js';
 import type { SubmittalFileRepository } from './submittal-file.repository.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
+import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
 
 export interface FileTarget extends DraftTarget {
   readonly attachmentId: string;
@@ -21,7 +28,37 @@ export class SubmittalFileService {
     private readonly drafts: Pick<SubmittalDraftService, 'changeDraft'>,
     private readonly files: SubmittalFileRepository,
     private readonly objects: Pick<RetiredObjects, 'discard'>,
+    private readonly audit: Pick<AuditWriter, 'record'>,
   ) {}
+
+  /** The company that uploaded the drawing file says it compared the PDF with it. */
+  async confirmDrawing(
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    target: FileTarget,
+  ): Promise<Submittal> {
+    return this.drafts.changeDraft(caller, projectId, access, target, async (tx, draft) => {
+      const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
+      if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) throw notFound();
+      const named = draft.files.find((file) => file.attachmentId === target.attachmentId);
+      const job =
+        named?.role === 'primary' && named.drawing !== undefined
+          ? await readDrawingConversion(tx, target.attachmentId)
+          : undefined;
+      if (job?.status !== 'succeeded') throw conversionNotReady();
+      if (job.confirmedAt !== null) return;
+      await confirmDrawingConversion(tx, job.jobId, caller.userId);
+      await this.audit.record(tx, {
+        actorType: 'user',
+        actorId: caller.userId,
+        action: 'submittal.conversion_confirmed',
+        recordType: SUBMITTAL_RECORD_TYPE,
+        recordId: draft.id,
+        after: { attachmentId: target.attachmentId, pdfId: job.resultAttachmentId ?? '' },
+      });
+    });
+  }
 
   async setFile(
     caller: SubmittalCaller,

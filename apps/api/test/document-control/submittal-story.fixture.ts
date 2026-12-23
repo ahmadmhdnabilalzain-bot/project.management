@@ -133,7 +133,7 @@ export interface Sent {
 
 export function call(
   who: Person,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   options: Sent = {},
 ) {

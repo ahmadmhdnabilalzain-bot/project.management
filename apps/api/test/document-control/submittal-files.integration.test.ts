@@ -179,9 +179,12 @@ describe('what each file of a revision is', () => {
       { info: () => undefined },
       { decisionsOf: () => Promise.resolve([]) },
     );
-    const service = new SubmittalFileService(drafts, repository, {
-      discard: () => Promise.resolve(),
-    });
+    const service = new SubmittalFileService(
+      drafts,
+      repository,
+      { discard: () => Promise.resolve() },
+      new AuditWriter(),
+    );
     const caller = { tenantId: IDS.tenantA, userId: HANDLER, orgId: IDS.contractor };
     const access = {
       mayView: () => true,

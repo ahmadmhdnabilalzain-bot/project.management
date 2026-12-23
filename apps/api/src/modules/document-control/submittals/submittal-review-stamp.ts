@@ -6,12 +6,13 @@ import { reviewStampV1, type ReviewStampData } from '@pm/doc-templates';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { grtAttachments, submittalFiles } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { readCanonicalCopy } from '../../../platform/documents/jobs/request-canonical-copy.js';
+import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import {
   type DocumentRenderRequest,
   requestDocumentRender,
 } from '../../../platform/documents/jobs/request-document-render.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
+import { isReviewedAsPdf } from './domain/review-files.js';
 import { reviewedDrawings } from './domain/stamped-files.js';
 import type { OrganisationStamps } from './organisation-stamps.js';
 
@@ -31,25 +32,25 @@ export interface StampRequest extends Pick<
  */
 async function filesToStamp(tx: TenantTransaction, revisionId: string) {
   const files = await tx
-    .select({ attachmentId: grtAttachments.id, role: submittalFiles.role })
+    .select({
+      attachmentId: grtAttachments.id,
+      role: submittalFiles.role,
+      contentType: grtAttachments.declaredContentType,
+    })
     .from(submittalFiles)
     .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
     .where(
-      and(
-        eq(submittalFiles.submittalRevisionId, revisionId),
-        ne(grtAttachments.status, 'deleted'),
-        eq(grtAttachments.declaredContentType, 'application/pdf'),
-      ),
+      and(eq(submittalFiles.submittalRevisionId, revisionId), ne(grtAttachments.status, 'deleted')),
     )
     .orderBy(asc(submittalFiles.createdAt), asc(submittalFiles.id));
-  const copies = [];
-  for (const { attachmentId } of reviewedDrawings(files)) {
-    const copy = await readCanonicalCopy(tx, attachmentId);
-    if (copy?.resultAttachmentId && copy.resultSha256) {
-      copies.push({ id: copy.resultAttachmentId, sha256: copy.resultSha256 });
-    }
-  }
-  return copies;
+  const drawings = reviewedDrawings(files.filter(isReviewedAsPdf));
+  const readiness = await canonicalCopyReadiness(
+    tx,
+    drawings.map((file) => file.attachmentId),
+  );
+  return readiness.answer === 'made'
+    ? readiness.copies.map((copy) => ({ id: copy.copyAttachmentId, sha256: copy.sha256 }))
+    : [];
 }
 
 export async function requestStampedFiles(

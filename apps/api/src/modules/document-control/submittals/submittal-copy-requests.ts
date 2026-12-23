@@ -45,4 +45,11 @@ const filesOf = (tx: TenantTransaction, attachmentIds: readonly string[]) =>
       sourceSha256: grtAttachments.sha256,
     })
     .from(grtAttachments)
-    .where(and(inArray(grtAttachments.id, [...attachmentIds]), eq(grtAttachments.status, 'clean')));
+    .where(
+      and(
+        inArray(grtAttachments.id, [...attachmentIds]),
+        eq(grtAttachments.status, 'clean'),
+        // A drawing file has its PDF made by another job, which was asked when it passed its scan.
+        eq(grtAttachments.declaredContentType, 'application/pdf'),
+      ),
+    );

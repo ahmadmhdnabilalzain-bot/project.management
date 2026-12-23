@@ -7,6 +7,7 @@ import { RequestValidationError } from '../../../platform/errors/request-validat
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
 import { resubmissionDue } from './domain/resubmission-due.js';
+import { isReviewedAsPdf } from './domain/review-files.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { copiesRefusal } from './submittal-submit.checks.js';
 import {
@@ -83,7 +84,7 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
     .orderBy(asc(grtAttachments.id));
   const readiness = await canonicalCopyReadiness(
     tx,
-    rows.map((row) => row.attachmentId),
+    rows.filter(isReviewedAsPdf).map((row) => row.attachmentId),
   );
   const copies = new Map(
     readiness.answer === 'made'
@@ -91,14 +92,18 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
       : [],
   );
   const attachments = rows.flatMap(({ attachmentId, sha256, contentType, role }) => {
-    const signed = contentType === 'application/pdf' ? copies.get(attachmentId) : sha256;
+    // A PDF is signed as its copy only; a drawing file under review as the PDF made of it.
+    const signed =
+      contentType === 'application/pdf'
+        ? copies.get(attachmentId)
+        : (copies.get(attachmentId) ?? sha256);
     return signed ? [{ documentVersionId: attachmentId, sha256: signed, role }] : [];
   });
   const fileNames = new Map(rows.map((row) => [row.attachmentId, row.fileName]));
   return {
     attachments,
     fileNames,
-    ready: attachments.length === rows.length,
+    ready: attachments.length === rows.length && readiness.answer === 'made',
     unready: copiesRefusal(readiness),
   };
 }

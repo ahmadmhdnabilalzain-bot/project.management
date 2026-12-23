@@ -2,6 +2,7 @@ import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nest
 import {
   createSubmittalRequestSchema,
   askForSubmittalDocumentsAgainRoute,
+  confirmSubmittalDrawingRoute,
   createSubmittalRoute,
   type CreateSubmittalRequest,
   getSubmittalRevisionRoute,
@@ -236,6 +237,23 @@ export class SubmittalController {
     const { caller, access } = contextOf(request, projectId);
     const target = { id: submittalId, attachmentId, version: parseIfMatch(ifMatch) };
     const submittal = await this.files.setFile(caller, projectId, access, target, body.role);
+    reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
+    return toSubmittalDetail(submittal, { caller, access });
+  }
+
+  @Route(confirmSubmittalDrawingRoute)
+  @RequirePermission('submittal:edit', submittalRouteResource('submittal:edit'))
+  async confirmDrawing(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Param('attachmentId', attachmentPipe) attachmentId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<SubmittalDetail> {
+    const { caller, access } = contextOf(request, projectId);
+    const target = { id: submittalId, attachmentId, version: parseIfMatch(ifMatch) };
+    const submittal = await this.files.confirmDrawing(caller, projectId, access, target);
     reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
     return toSubmittalDetail(submittal, { caller, access });
   }
