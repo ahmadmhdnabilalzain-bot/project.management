@@ -13,12 +13,12 @@ const BASE = {
   CLIENT_NAME: 'test-client',
   APP_VERSION: 'v1.2.3',
   APP_COMMIT: '0123abc',
-  VALKEY_URL: 'redis://:valkey-pass@valkey:6379',
+  VALKEY_URL: 'rediss://:valkey-pass@valkey:6379',
 };
-const TIMER_URL = 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=require';
+const TIMER_URL = 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full';
 const WORKER = {
   ...BASE,
-  DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=require',
+  DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   MODULES_DISABLED: 'quality,document-control',
@@ -65,14 +65,14 @@ describe('the workflow timers of the worker', () => {
   });
 
   it('checks the login as it checks every other one', () => {
-    const weak = 'postgres://pm_timer:pm_timer_dev@db:5432/pm?sslmode=require';
+    const weak = 'postgres://pm_timer:pm_timer_dev@db:5432/pm?sslmode=verify-full';
     expect(refused(() => load({ ...WORKER, WORKFLOW_TIMER_DATABASE_URL: weak }))).not.toEqual([]);
   });
 
   it('keeps the login out of the relay', () => {
     const relay = {
       ...BASE,
-      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:relay-pass@db:5432/pm?sslmode=require',
+      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:relay-pass@db:5432/pm?sslmode=verify-full',
       EVENTS_SIGNING_KEY_ID: 'k1',
       EVENTS_SIGNING_PRIVATE_KEY: 'cHJpdmF0ZQ==',
     };

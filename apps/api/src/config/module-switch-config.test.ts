@@ -5,15 +5,15 @@ import { loadRelayConfig } from './process-config.js';
 const api = (value: string) => () =>
   loadConfig({
     NODE_ENV: 'test',
-    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
     MODULES_DISABLED: value,
   });
 
 const relay = (value: string) => () =>
   loadRelayConfig({
     NODE_ENV: 'test',
-    VALKEY_URL: 'redis://localhost:6379',
-    EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm',
+    VALKEY_URL: 'rediss://localhost:6379',
+    EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm?sslmode=verify-full',
     EVENTS_SIGNING_KEY_ID: 'k1',
     EVENTS_SIGNING_PRIVATE_KEY: 'key',
     MODULES_DISABLED: value,

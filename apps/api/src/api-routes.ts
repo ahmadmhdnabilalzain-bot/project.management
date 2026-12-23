@@ -23,6 +23,7 @@ import {
   cancelMeetingRoute,
   closeMeetingRoute,
   createMeetingSeriesRoute,
+  endMeetingSeriesRoute,
   getMeetingRoute,
   meetingInvitationRoute,
   myMeetingsRoute,
@@ -42,6 +43,9 @@ import {
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
   submitSubmittalRoute,
+  recallSubmittalRoute,
+  withdrawSubmittalRoute,
+  startSubmittalRevisionRoute,
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   listDrawingsRoute,
@@ -142,7 +146,12 @@ import {
   getTenderRoute,
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
-import { listEventsRoute } from './modules/attendance-events/attendance-event.contract.js';
+import {
+  cosignEntryRoute,
+  listEventsRoute,
+  recordEntryRoute,
+  reviewQueueRoute,
+} from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
   getStageRoute,
@@ -213,6 +222,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   cancelMeetingRoute,
   closeMeetingRoute,
   createMeetingSeriesRoute,
+  endMeetingSeriesRoute,
   getMeetingRoute,
   meetingInvitationRoute,
   myMeetingsRoute,
@@ -250,6 +260,9 @@ export const API_ROUTES: readonly RouteContract[] = [
   listTradesRoute,
   headcountRoute,
   listEventsRoute,
+  recordEntryRoute,
+  cosignEntryRoute,
+  reviewQueueRoute,
   listResponsibilityRoute,
   resolveResponsibilityRoute,
   createResponsibilityRoute,
@@ -273,6 +286,9 @@ export const API_ROUTES: readonly RouteContract[] = [
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
   submitSubmittalRoute,
+  recallSubmittalRoute,
+  withdrawSubmittalRoute,
+  startSubmittalRevisionRoute,
   listDefinitionsRoute,
   createDefinitionRoute,
   getDefinitionRoute,

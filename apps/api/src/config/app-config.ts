@@ -8,6 +8,15 @@ import {
 } from './attendance-config.js';
 import { blankToUndefined } from './env-values.js';
 import {
+  certificateCheckEnvShape,
+  checkCertificateVerification,
+  checkDatabaseTransport,
+  checkValkeyTransport,
+  databaseTransportEnvShape,
+  sessionValkeyTransportEnvShape,
+  valkeyTransportEnvShape,
+} from './transport-security.js';
+import {
   type InstallationIdentity,
   checkInstallationEnv,
   installationEnvShape,
@@ -96,6 +105,10 @@ const baseEnvSchema = z.object({
   ...cryptoEnvShape,
   ...installationEnvShape,
   ...keyStoreEnvShape,
+  ...databaseTransportEnvShape,
+  ...valkeyTransportEnvShape,
+  ...sessionValkeyTransportEnvShape,
+  ...certificateCheckEnvShape,
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
    * a deployment that forgets to set it gets the strict rules, never the dev shortcuts.
@@ -308,6 +321,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     for (const variable of ['DATABASE_URL', 'VALKEY_URL', 'SESSION_VALKEY_URL'] as const) {
       checkUrlPassword(variable, env[variable], context);
     }
+    checkTransport(env, context);
   }
   // This rule also runs when a field failed its own check. An unreadable URL is already
   // reported under its variable name, and parsing it here would throw instead.
@@ -338,6 +352,33 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     });
   }
 });
+
+/** The servers this process is given. It opens no connection with VALKEY_URL, but holds it. */
+function checkTransport(env: Env, context: z.core.$RefinementCtx): void {
+  checkDatabaseTransport(
+    {
+      variable: 'DATABASE_URL',
+      url: env.DATABASE_URL,
+      allowPlaintext: env.DATABASE_ALLOW_PLAINTEXT,
+    },
+    context,
+  );
+  checkValkeyTransport(
+    { variable: 'VALKEY_URL', url: env.VALKEY_URL, allowPlaintext: env.VALKEY_ALLOW_PLAINTEXT },
+    'VALKEY_ALLOW_PLAINTEXT',
+    context,
+  );
+  checkValkeyTransport(
+    {
+      variable: 'SESSION_VALKEY_URL',
+      url: env.SESSION_VALKEY_URL,
+      allowPlaintext: env.SESSION_VALKEY_ALLOW_PLAINTEXT,
+    },
+    'SESSION_VALKEY_ALLOW_PLAINTEXT',
+    context,
+  );
+  checkCertificateVerification(env, context);
+}
 
 function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
   const anyAuth = AUTH_SWITCH_KEYS.some((key) => env[key] !== undefined);

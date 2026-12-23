@@ -21,6 +21,7 @@ import {
   ATTENDANCE_VALUES,
   MAX_MEETING_TEXT_LENGTH,
   MAX_MEETING_TITLE_LENGTH,
+  MEETING_SERIES_STATUSES,
   MEETING_SERIES_TYPES,
   MEETING_STATUSES,
   SERIES_CODE_PATTERN,
@@ -80,6 +81,7 @@ export const meetingSeries = pgTable(
     venueText: text('venue_text'),
     onlineLink: text('online_link'),
     status: text('status').notNull().default('active'),
+    endReason: text('end_reason'),
     ...envelope(),
   },
   (table) => [
@@ -115,7 +117,12 @@ export const meetingSeries = pgTable(
     ),
     check('meeting_series_code_valid', sql`${table.code} ~ ${sql.raw(`'${SERIES_CODE_PATTERN}'`)}`),
     check('meeting_series_type_valid', inList(table.type, MEETING_SERIES_TYPES)),
-    check('meeting_series_status_valid', inList(table.status, ['active', 'ended'])),
+    check('meeting_series_status_valid', inList(table.status, MEETING_SERIES_STATUSES)),
+    check(
+      'meeting_series_end_has_reason',
+      sql`(${table.status} = 'ended') = (${table.endReason} is not null)`,
+    ),
+    check('meeting_series_end_reason_length', sql`length(${table.endReason}) <= ${textLimit}`),
     check('meeting_series_has_title', sql`num_nonnulls(${table.titleEn}, ${table.titleAr}) > 0`),
     check(
       'meeting_series_text_length',
@@ -138,6 +145,8 @@ export const meetings = pgTable(
     sequenceNo: integer('sequence_no').notNull(),
     ref: text('ref').notNull(),
     occurrenceDate: date('occurrence_date').notNull(),
+    /** The date of the rule this meeting was generated for. A reschedule never moves it. */
+    slotDate: date('slot_date').notNull(),
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
     status: text('status').notNull().default('scheduled'),
     cancelReason: text('cancel_reason'),

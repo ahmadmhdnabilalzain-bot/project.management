@@ -22,6 +22,8 @@ export const toDetail = (detail: MeetingDetail): MeetingDetailResponse => ({
   ...toMeeting(detail.meeting),
   titleEn: detail.series.titleEn,
   titleAr: detail.series.titleAr,
+  seriesStatus: detail.series.status as MeetingDetailResponse['seriesStatus'],
+  seriesRowVersion: detail.series.rowVersion,
   agenda: detail.agenda.map(({ id, seq, titleEn, titleAr, timeMin }) => ({
     id,
     seq,

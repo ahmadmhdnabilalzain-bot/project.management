@@ -7,7 +7,7 @@ import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 const ROOT_KEY = randomBytes(32).toString('base64');
 
 const base = {
-  DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
   DEPLOYMENT_PROFILE: 'local',
 } as const;
 

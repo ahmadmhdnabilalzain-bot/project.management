@@ -70,7 +70,7 @@ const run = (
     before,
     transition,
     cause: { kind: 'system', scopedOrganisationId: 'org-a' },
-    logger: { error: () => undefined },
+    logger: { info: () => undefined, error: () => undefined },
   });
 
 describe('the record hooks', () => {
@@ -266,6 +266,7 @@ describe('a hook that fails', () => {
     });
     const transition = await started(chain);
     const error = vi.fn();
+    const info = vi.fn();
 
     await expect(
       runRecordHooks(tx, {
@@ -274,12 +275,14 @@ describe('a hook that fails', () => {
         before: null,
         transition,
         cause: { kind: 'system', scopedOrganisationId: 'org-a' },
-        logger: { error },
+        logger: { info, error },
       }),
     ).rejects.toMatchObject({ code: 'CONFLICT', status: 409, cause: refusal });
 
-    expect(error).toHaveBeenCalledTimes(1);
-    expect(error.mock.calls[0]?.[0]).toEqual({
+    // An expected refusal is not an error of ours.
+    expect(error).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0]?.[0]).toEqual({
       code: 'WORKFLOW_HOOK_FAILED',
       hook: 'onStepOpened',
       recordType: transition.state.recordType,
