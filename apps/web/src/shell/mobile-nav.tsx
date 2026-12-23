@@ -26,7 +26,7 @@ export function MobileNav() {
         <nav
           id={panelId}
           aria-label={t('nav.label')}
-          className="fixed inset-x-4 z-10 mt-1 flex rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2"
+          className="fixed inset-x-4 z-10 mt-1 flex max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2"
         >
           <NavList onNavigate={close} />
         </nav>

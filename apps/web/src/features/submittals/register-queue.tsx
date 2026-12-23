@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
-import { waitingOf } from './timing';
+import { isInOwnCheck, waitingOf } from './timing';
 import { SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
 
 export const RECORD_PATH = '/projects/$projectId/document-control/submittals/$submittalId';
@@ -107,7 +107,10 @@ export function WaitingQueue({ projectId, rows, organisationId, now }: QueueProp
               ) : (
                 <SubmittalStateBadge state={row.state} outcomeCode={row.outcomeCode} />
               )}
-              {wait?.due && (
+              {isInOwnCheck(row) && (
+                <span className="text-sm text-text-muted">{t('submittals.review.ownCheck')}</span>
+              )}
+              {wait?.due && !isInOwnCheck(row) && (
                 <span className="text-sm text-text-muted">
                   {t('submittals.dueOn', { date: date(wait.due) })}
                 </span>

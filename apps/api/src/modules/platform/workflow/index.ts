@@ -3,6 +3,11 @@ export { InstanceBusyError, InstanceRepository } from './persistence/instance-re
 export { TemplateRepository, type StoredTemplate } from './persistence/template-repository.js';
 export { WorkItemGateway } from './persistence/work-item-gateway.js';
 export { conWorkItem, workItem } from './persistence/schema/work-item-tables.js';
+export {
+  openWorkItems,
+  type OpenWorkItem,
+  type WorkItemPosition,
+} from './persistence/work-item-reader.js';
 export type * from './ports.js';
 export {
   WorkflowEngineService,

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cx } from './class-names';
 import { SpinnerIcon } from './icons';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'quiet';
 export type ButtonSize = 'md' | 'sm';
 
 const base =
@@ -19,6 +19,8 @@ const variants: Record<ButtonVariant, string> = {
   // Destructive: a hairline with the verb in the label; the colour is the word's, never a red fill.
   danger: 'border-critical bg-surface text-critical hover:bg-critical-tint active:bg-critical-tint',
   ghost: 'border-transparent text-text hover:bg-surface-2 active:bg-grey-200',
+  // A small action inside a list: no box, the accent says that it can be pressed.
+  quiet: 'border-transparent text-accent-text hover:bg-accent-soft active:bg-accent-tint',
 };
 
 const sizes: Record<ButtonSize, string> = {

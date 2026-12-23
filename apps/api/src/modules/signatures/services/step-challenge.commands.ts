@@ -103,9 +103,10 @@ export class StepChallengeCommands {
           expectedVersion,
           outcome: body.outcome,
           commentSha256: comment?.sha256 ?? null,
+          resubmissionDueOn: body.resubmissionDueOn,
         },
       );
-      const { name } = await this.dependencies.signers.describe(tx, {
+      const { name, roleKey } = await this.dependencies.signers.describe(tx, {
         ...signer,
         projectId,
         identity: authentication.identity,
@@ -123,8 +124,14 @@ export class StepChallengeCommands {
         },
         outcome: body.outcome,
         comment: comment?.text ?? null,
-        files: challenge.attachments.map((file) => ({ ...file })),
-        signer: { nameEn: name.nameEn, nameAr: name.nameAr },
+        resubmissionDueOn: body.resubmissionDueOn ?? null,
+        revisionNo: challenge.shown?.revisionNo ?? null,
+        title: challenge.shown?.title ?? null,
+        files: challenge.attachments.map((file) => ({
+          ...file,
+          fileName: challenge.shown?.fileNames.get(file.documentVersionId) ?? null,
+        })),
+        signer: { nameEn: name.nameEn, nameAr: name.nameAr, roleKey },
         expiresAt: challenge.expiresAt.toISOString(),
       };
     });

@@ -1,3 +1,4 @@
+import type { DocumentLocale } from '../../../core/types.js';
 import { FONT_FACE_CSS, FONT_STACK } from '../../../core/fonts.js';
 import type { ReviewCode } from '../../../core/review-codes.js';
 
@@ -85,3 +86,36 @@ tbody tr.tail>td{padding:0;border:0}
 .legend div{display:flex;gap:1mm}
 .legend div>bdi{color:var(--ink);font-weight:700}`;
 }
+
+/** Up to here a number sits on one line where the sheet prints it. */
+const SHORT_NUMBER = 40;
+/** A line of a long number in the running footer. */
+const FOOTER_LINE = /.{1,56}/g;
+
+/**
+ * A long number as the footer prints it: whole, on as many lines as it needs. A page margin box
+ * breaks a line only where it is told to.
+ */
+export function numberLines(number: string): string {
+  return number.length <= SHORT_NUMBER ? number : (number.match(FOOTER_LINE) ?? []).join('\n');
+}
+
+/**
+ * A number a project's pattern makes can be longer than a line of the footer or of the signature
+ * slot. These rules are added for such a number only, so that every sheet the template drew before
+ * it took one is drawn byte for byte as it was (ADR-0017 D5).
+ */
+export function longNumberCss(number: string, locale: DocumentLocale): string {
+  if (number.length <= SHORT_NUMBER) return '';
+  const start = locale === 'ar' ? 'right' : 'left';
+  return `\n@page{@bottom-${start}{white-space:pre-line}}
+.signature-slot p{max-width:100%;text-align:center}
+.signature-slot p *{white-space:normal;overflow-wrap:anywhere}`;
+}
+
+/**
+ * The signed statement is a sentence, so it wraps inside the signature place. Added to a signed
+ * sheet only: an unsigned one is drawn byte for byte as it was (ADR-0017 D5).
+ */
+export const SIGNED_CSS = `\n.signature-slot{padding:0 4mm}
+.signature-slot p{max-width:100%;text-align:center;white-space:normal;overflow-wrap:anywhere}`;
