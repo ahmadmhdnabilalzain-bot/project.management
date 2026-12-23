@@ -1,0 +1,55 @@
+# The story stack
+
+The product as it ships, on one machine, with synthetic data, and a browser test that walks the
+first demo story against it: a contractor sends a drawing, a consultant reviews, signs and returns
+it, and the contractor revises it.
+
+## Run it
+
+Needs Docker with compose, Python 3, openssl, and the installed workspace (`pnpm install`).
+
+```bash
+python3 scripts/story/run.py up      # build, start and seed; then use it in a browser
+python3 scripts/story/run.py test    # start afresh and walk the story (also `make story`)
+python3 scripts/story/run.py down    # stop it and delete its data
+```
+
+The product is at `https://127.0.0.1:10443`. The users are `story.controller` (contractor's
+document controller), `story.manager` (contractor's project manager) and `story.engineer`
+(consultant's resident engineer). The password is `STORY_USER_PASSWORD` in `.story/env`. The
+certificate is from an authority made for the run, so a browser warns once.
+
+Each `up` starts from an empty database and makes every password and key afresh. `.story/` is
+ignored by git.
+
+The story takes about ten minutes, five of which are a deliberate wait: a signature asks for a
+sign-in less than five minutes old, and the story lets the consultant's grow old to walk the
+"Confirm it's you" step.
+
+## What runs
+
+| Service | What it is |
+| --- | --- |
+| `postgres`, `valkey`, `session-valkey`, `minio`, `keycloak` | The development stack's services, from `infra/docker` |
+| `api`, `relay`, `worker`, `migrate` | The API image |
+| `web` | The web image |
+| `tls` | Caddy, giving https to the web, the identity provider and the object store |
+
+The services share the host network, so the ports 10000, 10443, 3000 to 3002, 5432, 6379, 6380,
+8080, 8443, 9000 and 9443 must be free. Linux only: Docker Desktop needs host networking
+switched on.
+
+## When it fails
+
+| Sign | Where to look |
+| --- | --- |
+| `Not ready after 180 s` | The log tail printed above it |
+| The story fails | `.story/results/` (screenshot and page text) and `.story/services.log` |
+| A file stays "being prepared" | The `worker` and `relay` logs |
+
+A request's `requestId`, shown with the error on screen, is on every log line of that request.
+
+## A machine behind its own proxy
+
+Name a compose override in `STORY_COMPOSE_EXTRA` that adds what the image builds need (a
+certificate authority, a registry mirror). Keep it outside the repository.

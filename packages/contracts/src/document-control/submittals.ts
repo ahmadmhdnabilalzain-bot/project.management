@@ -144,6 +144,8 @@ export const submittalReviewStepSchema = z.object({
   openedAt: z.iso.datetime().nullable(),
   dueAt: z.iso.datetime().nullable(),
   decidedAt: z.iso.datetime().nullable(),
+  /** A decision on this step is refused unless the same request signs it. */
+  signatureRequired: z.boolean(),
   /** `If-Match` of the decision. */
   rowVersion: z.number().int(),
   /** The outcomes the caller may record on this step now; empty when they may not decide it. */
@@ -260,6 +262,40 @@ export const submittalListSchema = z.object({
 });
 export type SubmittalListResponse = z.infer<typeof submittalListSchema>;
 
+/** What a check of the stored evidence says, worst first (signatures design 5.4). */
+export const SIGNATURE_VERDICTS = [
+  'invalid',
+  'revoked',
+  'superseded',
+  'indeterminate',
+  'valid',
+] as const;
+export type SignatureVerdict = (typeof SIGNATURE_VERDICTS)[number];
+
+/**
+ * One signature on a submittal as another company may read it: who, in which role, for which
+ * company, when and what (RULINGS §19), and whether the stored evidence still holds. No device,
+ * network, session or login detail.
+ */
+export const submittalSignatureSchema = z.object({
+  signatureId: z.uuid(),
+  stepId: z.uuid(),
+  revisionNo: z.number().int(),
+  outcome: z.enum(SUBMITTAL_OUTCOMES),
+  signerName: z.string().nullable(),
+  roleKey: z.string(),
+  organisationId: z.uuid(),
+  organisationName: z.string(),
+  signedAt: z.iso.datetime(),
+  verdict: z.enum(SIGNATURE_VERDICTS),
+});
+export type SubmittalSignature = z.infer<typeof submittalSignatureSchema>;
+
+export const submittalSignatureListSchema = z.object({
+  data: z.array(submittalSignatureSchema),
+});
+export type SubmittalSignatureList = z.infer<typeof submittalSignatureListSchema>;
+
 const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
@@ -306,6 +342,19 @@ export const getSubmittalRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The submittal', schema: submittalDetailSchema },
+    403: forbidden,
+    404: hidden,
+  },
+});
+
+export const listSubmittalSignaturesRoute = defineRoute({
+  operationId: 'listSubmittalSignatures',
+  method: 'get',
+  path: `${ITEM}/signatures`,
+  summary: 'The signatures on the reviews the caller may read, each checked now.',
+  tags,
+  responses: {
+    200: { description: 'Oldest first', schema: submittalSignatureListSchema },
     403: forbidden,
     404: hidden,
   },
