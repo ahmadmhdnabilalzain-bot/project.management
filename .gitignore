@@ -79,3 +79,4 @@ blob-report/
 
 # The story stack keeps its generated values and logs here (scripts/story/run.py).
 .story/
+*.tsbuildinfo

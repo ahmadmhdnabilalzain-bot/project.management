@@ -137,6 +137,8 @@ export class SubmittalReviewRepository {
         submitterIds: row.submitter_ids,
         submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
+        signatureRequired: step.signatureRequired,
+        signatureMinAcr: step.signatureMinAcr,
         comment: null,
       });
     }
