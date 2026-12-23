@@ -4,6 +4,7 @@ import { authTestEnvironment } from './auth-test-environment.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 import { loadRelayConfig, loadSweeperConfig, loadWorkerConfig } from './process-config.js';
 import { loadRepublishConfig } from './republish-config.js';
+import { TEST_SCANNER, TEST_SCAN_READER } from '../../test/support/scanner-environment.js';
 
 type Environment = Record<string, string | undefined>;
 
@@ -15,6 +16,7 @@ const VALKEY = `rediss://:${PASSWORD}@valkey.internal:6379`;
 const shared = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
 } as const;
@@ -47,6 +49,7 @@ const WORKER: Environment = {
   WORKFLOW_TIMER_DATABASE_URL: database('pm_timer'),
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:not-read-here',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
+  ...TEST_SCAN_READER,
   MODULES_DISABLED: 'quality,document-control',
 };
 

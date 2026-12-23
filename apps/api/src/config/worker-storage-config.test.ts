@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ConfigValidationError } from './load-config.js';
 import { loadWorkerConfig } from './process-config.js';
 import { loadRepublishConfig } from './republish-config.js';
+import { TEST_SCANNER, TEST_SCAN_READER } from '../../test/support/scanner-environment.js';
 
 const BASE = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   TELEMETRY_MODE: 'off',
   CLIENT_NAME: 'test-client',
   APP_VERSION: 'v1.2.3',
@@ -18,6 +20,7 @@ const WORKER = {
   WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   // These tests are about the sweep's identity; the document jobs have their own file.
+  ...TEST_SCAN_READER,
   MODULES_DISABLED: 'quality,document-control',
 };
 const STORAGE = {
@@ -55,8 +58,6 @@ describe('the storage of the worker', () => {
 
   it('is required outside local, unless the sweep is off', () => {
     expect(refused(WORKER)).toEqual([
-      'S3_REGION',
-      'S3_BUCKET',
       'S3_ACCESS_KEY_ID',
       'S3_SECRET_ACCESS_KEY',
     ]);
@@ -65,7 +66,15 @@ describe('the storage of the worker', () => {
   });
 
   it('is never half configured', () => {
-    const env = { ...WORKER, ATTACHMENT_ORPHAN_SWEEP: 'off', S3_BUCKET: 'files' };
+    // With no scanner and no document jobs, a bucket alone can only be meant for the sweep.
+    const env = {
+      ...WORKER,
+      DEPLOYMENT_PROFILE: 'demo',
+      ATTACHMENT_SCANNER: 'none',
+      S3_DOCUMENT_ACCESS_KEY_ID: undefined,
+      S3_DOCUMENT_SECRET_ACCESS_KEY: undefined,
+      ATTACHMENT_ORPHAN_SWEEP: 'off',
+    };
     expect(refused(env)).toContain('S3_ACCESS_KEY_ID');
   });
 
