@@ -1,6 +1,6 @@
 /**
- * Verified TLS to PostgreSQL and Valkey in the production profile (spec 01: TLS 1.2 or later in
- * transit). Each server has one opt-out, for one inside the same private cluster, where the
+ * Verified TLS to PostgreSQL, Valkey and object storage in the production profile (spec 01: TLS
+ * 1.2 or later in transit). Each server has one opt-out, for one inside the same private cluster, where the
  * platform's network carries the traffic. Messages name the setting and the rule, never the URL:
  * it holds a password.
  */
@@ -12,11 +12,15 @@ const flag = z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()
 export const databaseTransportEnvShape = { DATABASE_ALLOW_PLAINTEXT: flag };
 export const valkeyTransportEnvShape = { VALKEY_ALLOW_PLAINTEXT: flag };
 export const sessionValkeyTransportEnvShape = { SESSION_VALKEY_ALLOW_PLAINTEXT: flag };
+export const objectStorageTransportEnvShape = { S3_ALLOW_PLAINTEXT: flag };
 /** Declared only to be refused: Node's switch that turns certificate checking off everywhere. */
 export const certificateCheckEnvShape = { NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional() };
 
 export type TransportOptOut =
-  'DATABASE_ALLOW_PLAINTEXT' | 'VALKEY_ALLOW_PLAINTEXT' | 'SESSION_VALKEY_ALLOW_PLAINTEXT';
+  | 'DATABASE_ALLOW_PLAINTEXT'
+  | 'VALKEY_ALLOW_PLAINTEXT'
+  | 'SESSION_VALKEY_ALLOW_PLAINTEXT'
+  | 'S3_ALLOW_PLAINTEXT';
 
 interface Server {
   readonly variable: string;
@@ -81,6 +85,17 @@ export function checkValkeyTransport(
     isVerifiedValkeyUrl,
     optOut,
     'the URL must start with rediss:// and have no tls parameter',
+    context,
+  );
+}
+
+/** Without an endpoint the storage is AWS S3, which the SDK reaches over TLS. */
+export function checkObjectStorageTransport(server: Server, context: z.core.$RefinementCtx): void {
+  check(
+    server,
+    (url) => new URL(url).protocol === 'https:',
+    'S3_ALLOW_PLAINTEXT',
+    'the URL must start with https://',
     context,
   );
 }

@@ -745,9 +745,14 @@ class VerifiedTransport(unittest.TestCase):
             "DATABASE_ALLOW_PLAINTEXT",
             "VALKEY_ALLOW_PLAINTEXT",
             "SESSION_VALKEY_ALLOW_PLAINTEXT",
+            "S3_ALLOW_PLAINTEXT",
         },
         "-relay": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
-        "-worker": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
+        "-worker": {
+            "DATABASE_ALLOW_PLAINTEXT",
+            "VALKEY_ALLOW_PLAINTEXT",
+            "S3_ALLOW_PLAINTEXT",
+        },
         "-attachment-sweeper": {"DATABASE_ALLOW_PLAINTEXT"},
         "-migrate": {"DATABASE_ALLOW_PLAINTEXT"},
     }
@@ -755,6 +760,7 @@ class VerifiedTransport(unittest.TestCase):
         "database": {"allowPlaintext": True},
         "valkey": {"allowPlaintext": True},
         "session": {"valkeyAllowPlaintext": True},
+        "objectStorage": {"allowPlaintext": True},
     }
 
     def opt_outs(self, overrides: dict | None) -> dict[str, set[str]]:
@@ -768,6 +774,12 @@ class VerifiedTransport(unittest.TestCase):
             )
             found[suffix] = names
         return found
+
+    def test_a_storage_endpoint_in_clear_text_needs_the_opt_out(self) -> None:
+        plain = {"objectStorage": {"endpoint": "http://files.internal:9000"}}
+        self.assertNotEqual(render(plain, check=False).returncode, 0)
+        plain["objectStorage"]["allowPlaintext"] = True
+        self.assertEqual(render(plain, check=False).returncode, 0)
 
     def test_no_process_opts_out_by_default(self) -> None:
         self.assertEqual(set().union(*self.opt_outs(None).values()), set())

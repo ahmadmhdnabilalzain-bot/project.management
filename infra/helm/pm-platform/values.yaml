@@ -76,8 +76,11 @@ database:
       key: ATTACHMENT_SWEEPER_DATABASE_URL
 
 objectStorage:
-  # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint).
+  # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint). It must
+  # be https:// (see `allowPlaintext`).
   endpoint: ""
+  # -- Accepts an http:// endpoint. Only for a store inside the same private cluster.
+  allowPlaintext: false
   # -- The origin browsers use to read files, i.e. the origin of the signed links, for the web
   # app's content security policy: e.g. https://files.client.example. One origin, no wildcard, no
   # path. With virtual-hosted addressing it includes the bucket. Empty: no file opens in the app.

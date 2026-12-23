@@ -11,8 +11,10 @@ import {
   certificateCheckEnvShape,
   checkCertificateVerification,
   checkDatabaseTransport,
+  checkObjectStorageTransport,
   checkValkeyTransport,
   databaseTransportEnvShape,
+  objectStorageTransportEnvShape,
   sessionValkeyTransportEnvShape,
   valkeyTransportEnvShape,
 } from './transport-security.js';
@@ -106,6 +108,7 @@ const baseEnvSchema = z.object({
   ...installationEnvShape,
   ...keyStoreEnvShape,
   ...databaseTransportEnvShape,
+  ...objectStorageTransportEnvShape,
   ...valkeyTransportEnvShape,
   ...sessionValkeyTransportEnvShape,
   ...certificateCheckEnvShape,
@@ -377,7 +380,29 @@ function checkTransport(env: Env, context: z.core.$RefinementCtx): void {
     'SESSION_VALKEY_ALLOW_PLAINTEXT',
     context,
   );
+  checkObjectStorageTransport(
+    { variable: 'S3_ENDPOINT', url: env.S3_ENDPOINT, allowPlaintext: env.S3_ALLOW_PLAINTEXT },
+    context,
+  );
   checkCertificateVerification(env, context);
+}
+
+const VALKEY_DEFAULT_PORT = '6379';
+
+/**
+ * Host and port, not the strings: another database number, password or scheme on one server
+ * still shares its memory and its eviction policy.
+ */
+function isSameValkeyServer(first: string, second: string): boolean {
+  if (!URL.canParse(first) || !URL.canParse(second)) {
+    return first === second;
+  }
+  const serverOf = (url: string): string => {
+    const { hostname, port } = new URL(url);
+    const host = hostname.toLowerCase().replace(/\.$/, '');
+    return `${host}:${port === '' ? VALKEY_DEFAULT_PORT : String(Number(port))}`;
+  };
+  return serverOf(first) === serverOf(second);
 }
 
 function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
@@ -403,7 +428,8 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
   if (
     authRequired &&
     env.SESSION_VALKEY_URL !== undefined &&
-    env.SESSION_VALKEY_URL === env.VALKEY_URL
+    env.VALKEY_URL !== undefined &&
+    isSameValkeyServer(env.SESSION_VALKEY_URL, env.VALKEY_URL)
   ) {
     context.addIssue({
       code: 'custom',
