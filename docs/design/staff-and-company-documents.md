@@ -885,6 +885,10 @@ These replace anything above that says otherwise.
    include `developer`.
 4. **Foremen.** A `foreman` seat is held only by a person who signs in, never by a named contact
    (L-061, RULINGS §14).
+5. **Every company that works on the site.** A testing laboratory, inspection agency,
+   commissioning agent or hotel operator with a login reads the chart and fills its own seats
+   (role `Verifier lead`). A design subconsultant takes the design roles of the lead consultant.
+   An insurance broker and a bonding bank get neither the chart nor seats.
 
 ## 8. API
 

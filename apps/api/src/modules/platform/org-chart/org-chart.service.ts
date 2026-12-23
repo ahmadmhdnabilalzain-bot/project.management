@@ -53,6 +53,9 @@ interface Standing {
 const today = (now: Date): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(now);
 
+/** Parties that do not work on the site: no chart and no seats, login or not. */
+const NOT_ON_SITE: ReadonlySet<string> = new Set(['insurer_broker', 'bonding_bank']);
+
 /** A foreman is usually a worker of the roster: only one who signs in is named (L-061). */
 const SIGNS_IN_ONLY: ReadonlySet<string> = new Set(['foreman']);
 
@@ -71,7 +74,10 @@ export class OrgChartService {
   private async standing(tx: TenantTransaction, viewer: ChartViewer): Promise<Standing> {
     const companies = await this.deps.repository.companies(tx, viewer.projectId);
     const own = companies.filter(
-      (one) => one.organisationId === viewer.principal.orgId && one.accessMode === 'user',
+      (one) =>
+        one.organisationId === viewer.principal.orgId &&
+        one.accessMode === 'user' &&
+        !NOT_ON_SITE.has(one.partyType),
     );
     if (own.length === 0) throw chartNotFound();
     const active = own.filter((one) => one.status === 'active');

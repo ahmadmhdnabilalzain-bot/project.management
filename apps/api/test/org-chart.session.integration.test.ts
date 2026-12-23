@@ -46,6 +46,12 @@ const PARTIES = [
   ['lead', 'lead_consultant', 'lead_consultant_design_manager'],
   ['contractor', 'main_contractor', 'project_manager'],
   ['enabling', 'enabling_contractor', 'project_manager'],
+  ['subconsultant', 'design_subconsultant', 'lead_consultant_design_manager'],
+  ['laboratory', 'testing_lab', 'verifier_lead'],
+  ['agency', 'tpi_agency', 'verifier_lead'],
+  ['commissioning', 'commissioning_agent', 'verifier_lead'],
+  ['hotel', 'hotel_operator', 'verifier_lead'],
+  ['broker', 'insurer_broker', 'legal_officer'],
   ['suspended', 'lead_consultant', 'resident_engineer'],
 ] as const;
 
@@ -111,7 +117,7 @@ beforeAll(async () => {
       `insert into staff_role (id, tenant_id, code, name_en, name_ar, department_code, tier,
          party_types, sort_order, origin, catalogue_version)
        values ($1, $2, $3, $3, $3, 'management', $4,
-         '{developer,lead_consultant,supervision_consultant,main_contractor,enabling_contractor,domestic_subcontractor}',
+         '{developer,lead_consultant,supervision_consultant,main_contractor,enabling_contractor,domestic_subcontractor,design_subconsultant,testing_lab,tpi_agency,commissioning_agent,hotel_operator}',
          1, 'system', 1)`,
       [id, TENANT, code, code === 'foreman' ? 'supervisor' : 'management'],
     );
@@ -137,17 +143,31 @@ afterAll(async () => {
 });
 
 describe('who changes the seats, through a real session', () => {
-  it.each(['representative', 'director', 'resident', 'lead', 'contractor'])(
-    'lets the %s add a seat to their own company and no other',
-    async (name) => {
-      const own = await addSeat(name, name);
-      expect(own.statusCode, own.body).toBe(201);
-      const other = name === 'contractor' ? 'resident' : 'contractor';
-      expect((await addSeat(name, other)).statusCode).toBe(403);
-      const editable = (await chartAs(name)).companies.filter((one) => one.mayEdit);
-      expect(editable.map((one) => one.participantId)).toEqual([who(name).participantId]);
-    },
-  );
+  it.each([
+    'representative',
+    'director',
+    'resident',
+    'lead',
+    'contractor',
+    'subconsultant',
+    'laboratory',
+    'agency',
+    'commissioning',
+    'hotel',
+  ])('lets the %s add a seat to their own company and no other', async (name) => {
+    const own = await addSeat(name, name);
+    expect(own.statusCode, own.body).toBe(201);
+    const other = name === 'contractor' ? 'resident' : 'contractor';
+    expect((await addSeat(name, other)).statusCode).toBe(403);
+    const editable = (await chartAs(name)).companies.filter((one) => one.mayEdit);
+    expect(editable.map((one) => one.participantId)).toEqual([who(name).participantId]);
+  });
+
+  it('gives an insurance broker neither the chart nor a seat', async () => {
+    const chart = await (await as('broker')).request('GET', `${BASE}/org-chart`);
+    expect([403, 404]).toContain(chart.statusCode);
+    expect([403, 404]).toContain((await addSeat('broker', 'broker')).statusCode);
+  });
 
   it('refuses a suspended company a write and still shows it the chart', async () => {
     expect((await addSeat('suspended', 'suspended')).statusCode).toBe(403);
