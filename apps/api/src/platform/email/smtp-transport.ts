@@ -5,37 +5,63 @@ import type { EmailOutcome, EmailTransport } from './email-transport.js';
 const CONNECT_TIMEOUT_MS = 10_000;
 const SOCKET_TIMEOUT_MS = 30_000;
 
-/** What a failed send means, by the reply classes of RFC 5321. */
+/** What a failure means once the message was offered, by the reply classes of RFC 5321. */
 export function outcomeOf(error: unknown): Exclude<EmailOutcome, 'accepted'> {
   const { responseCode, command } = (error ?? {}) as { responseCode?: number; command?: string };
-  if (responseCode === undefined || responseCode < 500) return 'unavailable';
+  // No answer from the server: the message may be there.
+  if (responseCode === undefined) return 'unknown';
+  if (responseCode < 500) return 'unavailable';
   // 530 and 535 are about our own login, not about the message: an operator can mend them.
   if (responseCode === 530 || responseCode === 535) return 'unavailable';
   return command === 'RCPT TO' ? 'address_refused' : 'refused';
 }
 
-export function smtpTransport(server: MailServerConfig): EmailTransport {
+type Transporter = Pick<
+  ReturnType<typeof nodemailer.createTransport>,
+  'verify' | 'sendMail' | 'close'
+>;
+
+const connect = (server: MailServerConfig): Transporter =>
+  nodemailer.createTransport({
+    host: server.host,
+    port: server.port,
+    secure: server.secure,
+    // A document never travels in clear.
+    requireTLS: !server.secure,
+    ...(server.auth === null ? {} : { auth: server.auth }),
+    connectionTimeout: CONNECT_TIMEOUT_MS,
+    socketTimeout: SOCKET_TIMEOUT_MS,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  });
+
+export function smtpTransport(
+  server: MailServerConfig,
+  open: (server: MailServerConfig) => Transporter = connect,
+): EmailTransport {
   return {
     send: async (message, signal) => {
       signal.throwIfAborted();
-      const transport = nodemailer.createTransport({
-        host: server.host,
-        port: server.port,
-        secure: server.secure,
-        // A document never travels in clear.
-        requireTLS: !server.secure,
-        ...(server.auth === null ? {} : { auth: server.auth }),
-        connectionTimeout: CONNECT_TIMEOUT_MS,
-        socketTimeout: SOCKET_TIMEOUT_MS,
-        disableFileAccess: true,
-        disableUrlAccess: true,
-      });
-      const abort = () => {
-        transport.close();
-      };
-      signal.addEventListener('abort', abort, { once: true });
+      const transport = open(server);
       try {
-        await transport.sendMail({
+        // Reaching and signing in first: a failure here is certain to have sent nothing.
+        try {
+          await transport.verify();
+        } catch {
+          return 'unavailable';
+        }
+        if (signal.aborted) return 'unavailable';
+        const cut = new Promise<never>((_resolve, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              transport.close();
+              reject(new Error('cut off'));
+            },
+            { once: true },
+          );
+        });
+        const sent = transport.sendMail({
           from: server.from,
           to: [{ name: '', address: message.to }],
           subject: message.subject,
@@ -48,12 +74,12 @@ export function smtpTransport(server: MailServerConfig): EmailTransport {
             content: Buffer.from(file.content),
           })),
         });
+        await Promise.race([sent, cut]);
         return 'accepted';
       } catch (error) {
         // Never the error itself: a server's reply often repeats the address.
         return outcomeOf(error);
       } finally {
-        signal.removeEventListener('abort', abort);
         transport.close();
       }
     },

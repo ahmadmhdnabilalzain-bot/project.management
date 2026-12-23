@@ -27,7 +27,7 @@ export function registeredConsumers(
   return [
     ...notificationConsumers(logger, switches, database),
     ...documentConsumers(switches, documents),
-    ...sendConsumers(switches, documents, mail),
+    ...sendConsumers(switches, documents, mail, database, logger),
     ...drawingRegisterConsumers(logger, switches, database),
   ];
 }

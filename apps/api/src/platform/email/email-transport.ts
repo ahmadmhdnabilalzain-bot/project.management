@@ -24,8 +24,10 @@ export type EmailOutcome =
   | 'address_refused'
   /** The server will never take this message. */
   | 'refused'
-  /** It could not be reached, or asked to be tried again. */
-  | 'unavailable';
+  /** Certainly not taken: it could not be reached, or asked to be tried again. */
+  | 'unavailable'
+  /** The connection was lost or cut while the message was on its way: it may have arrived. */
+  | 'unknown';
 
 export interface EmailTransport {
   send(message: EmailMessage, signal: AbortSignal): Promise<EmailOutcome>;

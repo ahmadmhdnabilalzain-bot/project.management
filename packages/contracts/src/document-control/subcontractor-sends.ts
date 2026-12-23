@@ -13,7 +13,8 @@ export const SEND_NOTE_MAX_LENGTH = 500;
 export const SEND_FILES_MAX = 20;
 
 export const CONTACT_STATES = ['unconfirmed', 'confirmed', 'retired'] as const;
-export const SEND_STATES = ['waiting', 'sent', 'failed', 'suppressed'] as const;
+/** `unknown`: not sure it arrived. It is not tried again by itself. */
+export const SEND_STATES = ['waiting', 'sent', 'failed', 'suppressed', 'unknown'] as const;
 export const SENT_DOCUMENT_KINDS = ['stamped', 'sheet'] as const;
 
 /** Why a send failed or was stopped; the screen has words for each. */
@@ -25,6 +26,10 @@ export const SEND_FAILURE_CODES = [
   'SEND_SENDER_INACTIVE',
   'SEND_CONTACT_RETIRED',
   'SEND_FILE_CHANGED',
+  'SEND_TOO_OLD',
+  'SEND_NOT_ALLOWED',
+  'SEND_ADDRESS_UNREADABLE',
+  'SEND_OUTCOME_UNKNOWN',
   'SEND_FAILED',
 ] as const;
 export type SendFailureCode = (typeof SEND_FAILURE_CODES)[number];
@@ -47,9 +52,15 @@ export const contactSchema = z.object({
   id: z.uuid(),
   subcontractorOrganisationId: z.uuid(),
   subcontractorName: z.string(),
-  name: z.string(),
-  /** Null once the contact is retired: the address is deleted then. */
+  /** Null once a retired contact's thirty days are over. */
+  name: z.string().nullable(),
+  /**
+   * Shown once confirmed, and to whoever added it: the person who confirms types it without
+   * seeing it. Null once retired, when the address is deleted.
+   */
   email: z.string().nullable(),
+  /** No key held opens the stored address: the contact is retired and added again. */
+  addressUnreadable: z.boolean(),
   state: z.enum(CONTACT_STATES),
   addedByName: z.string(),
   addedByMe: z.boolean(),
@@ -85,7 +96,7 @@ export const sendSchema = z.object({
   id: z.uuid(),
   revisionNo: z.number().int(),
   contactId: z.uuid(),
-  contactName: z.string(),
+  contactName: z.string().nullable(),
   subcontractorName: z.string(),
   note: z.string().nullable(),
   files: z.array(sentDocumentSchema),

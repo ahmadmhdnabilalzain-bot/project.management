@@ -6,11 +6,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Contact, Send, SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ContactSealingConfig } from '../../src/config/mail-config.js';
+import { eraseRetiredContacts } from '../../src/modules/document-control/sends/contact-erasure.js';
 import { ContactAddresses } from '../../src/modules/document-control/sends/contact-address.js';
 import {
   deferredMail,
   submittalSendConsumer,
 } from '../../src/modules/document-control/sends/send.consumer.js';
+import { seatReader } from '../../src/modules/platform/notifications/seat-reader.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { EmailMessage, EmailOutcome } from '../../src/platform/email/email-transport.js';
 import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
@@ -23,7 +26,6 @@ import {
   COMMENT,
   completeAndSend,
   decide,
-  deliver,
   fixture,
   join,
   read,
@@ -44,6 +46,7 @@ const stored = new Map<string, Uint8Array>();
 const outbox: EmailMessage[] = [];
 let serverAnswer: EmailOutcome = 'accepted';
 const keys = new InMemoryEventKeys();
+let offered = 0;
 
 beforeAll(async () => {
   keys.rotateTo('k1');
@@ -191,13 +194,19 @@ async function sendIt(
 const sendsOf = async (id: string) =>
   (await call('checker', 'GET', `${BASE}/submittals/${id}/sends`)).json<{ data: Send[] }>().data;
 
+const KEYS = { id: 'v1', material: SEALING_KEY, earlier: [] };
+
 /** Runs the worker's consumer over the event of one send, as the relay would deliver it. */
-async function work(sendId: string): Promise<void> {
+async function work(
+  sendId: string,
+  { keys: sealing = KEYS, now }: { keys?: ContactSealingConfig; now?: () => Date } = {},
+): Promise<void> {
   const mail = deferredMail();
   mail.bind({
-    addresses: new ContactAddresses({ id: 'v1', material: SEALING_KEY }),
+    addresses: new ContactAddresses(sealing),
     transport: {
       send: async (message) => {
+        offered += 1;
         if (serverAnswer === 'accepted') outbox.push(message);
         return serverAnswer;
       },
@@ -213,6 +222,9 @@ async function work(sendId: string): Promise<void> {
       },
     },
     audit: new AuditWriter(),
+    database: fixture.database,
+    seats: seatReader(recordingLogger()),
+    ...(now === undefined ? {} : { now }),
   });
   const {
     rows: [event],
@@ -419,5 +431,209 @@ describe('sending the answer to a subcontractor', () => {
       ['suppressed', 'SEND_CONTACT_RETIRED'],
       ['suppressed', 'SEND_FILE_CHANGED'],
     ]);
+  });
+});
+
+/** One confirmed contact, one answered submittal and one send that waits for the worker. */
+async function waitingSend(address: string) {
+  const contact = await confirmedContact(address);
+  const { id, sheet } = await answered();
+  const send = (await sendIt(id, contact.id, [sheet.attachmentId])).json<Send>();
+  return { contact, id, sheet, send };
+}
+
+const outcomeOf = async (id: string) =>
+  (await sendsOf(id)).map((send) => [send.state, send.failureCode]);
+
+const asAdmin = async (statement: string, values: unknown[]) => {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query('begin');
+    // Past time and lost keys cannot be made any other way.
+    await client.query('set local session_replication_role = replica');
+    await client.query(statement, values);
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
+};
+
+describe('what the worker checks again before anything leaves', () => {
+  it('stops a send whose sender may no longer send', async () => {
+    const { id, send } = await waitingSend('rights-lost@subcontractor.example.com');
+    const { rows } = await run<{ id: string; role_key: string }>(
+      `select r.project_member_id as id, r.role_key from project_member_roles r
+         join project_members m on m.id = r.project_member_id where m.user_id = $1`,
+      [userOf('checker')],
+    );
+    await run(
+      `update project_member_roles set role_key = 'site_engineer'
+                where project_member_id = $1`,
+      [rows[0]?.id],
+    );
+    const before = offered;
+    serverAnswer = 'accepted';
+    await expect(work(send.id)).rejects.toThrow();
+    await run(`update project_member_roles set role_key = $2 where project_member_id = $1`, [
+      rows[0]?.id,
+      rows[0]?.role_key,
+    ]);
+
+    expect(offered).toBe(before);
+    expect(await outcomeOf(id)).toEqual([['suppressed', 'SEND_SENDER_INACTIVE']]);
+  });
+
+  it('stops a send that has waited more than a day', async () => {
+    const { id, send } = await waitingSend('stale@subcontractor.example.com');
+    const before = offered;
+    await expect(
+      work(send.id, { now: () => new Date(Date.now() + 25 * 3_600_000) }),
+    ).rejects.toThrow();
+
+    expect(offered).toBe(before);
+    expect(await outcomeOf(id)).toEqual([['suppressed', 'SEND_TOO_OLD']]);
+  });
+
+  it('does not offer again what may have arrived', async () => {
+    const { id, send } = await waitingSend('unsure@subcontractor.example.com');
+    serverAnswer = 'unknown';
+    await expect(work(send.id)).rejects.toThrow();
+    expect(await outcomeOf(id)).toEqual([['unknown', 'SEND_OUTCOME_UNKNOWN']]);
+
+    const before = offered;
+    serverAnswer = 'accepted';
+    await work(send.id);
+    expect(offered).toBe(before);
+  });
+
+  it('does not offer again after a run that ended while the message was on its way', async () => {
+    const { id, send } = await waitingSend('crashed@subcontractor.example.com');
+    // As a worker that stopped there leaves it: queued, with the mark of the handover.
+    await run(`update submittal_sends set handed_at = now() where id = $1`, [send.id]);
+    const before = offered;
+    serverAnswer = 'accepted';
+    await expect(work(send.id)).rejects.toThrow();
+
+    expect(offered).toBe(before);
+    expect(await outcomeOf(id)).toEqual([['unknown', 'SEND_OUTCOME_UNKNOWN']]);
+  });
+});
+
+describe('the keys of the addresses', () => {
+  const ROTATED = {
+    id: 'v2',
+    material: Buffer.alloc(32, 9).toString('base64'),
+    earlier: [{ id: 'v1', material: SEALING_KEY }],
+  };
+
+  it('keep what an earlier key sealed readable after a rotation', async () => {
+    const { id, send } = await waitingSend('rotated@subcontractor.example.com');
+    serverAnswer = 'accepted';
+    await work(send.id, { keys: ROTATED });
+    expect(await outcomeOf(id)).toEqual([['sent', null]]);
+    expect(outbox.at(-1)?.to).toBe('rotated@subcontractor.example.com');
+  });
+
+  it('say so, and never fail, when no key opens a contact', async () => {
+    const { contact, id, send } = await waitingSend('lost-key@subcontractor.example.com');
+    await expect(work(send.id, { keys: { ...ROTATED, earlier: [] } })).rejects.toThrow();
+    expect(await outcomeOf(id)).toEqual([['suppressed', 'SEND_ADDRESS_UNREADABLE']]);
+
+    await asAdmin(`update subcontractor_contacts set sealing_key_id = 'gone' where id = $1`, [
+      contact.id,
+    ]);
+    const listed = await call('checker', 'GET', CONTACTS);
+    expect(listed.statusCode, listed.body).toBe(200);
+    expect(listed.json<{ data: Contact[] }>().data.find((c) => c.id === contact.id)).toMatchObject({
+      email: null,
+      addressUnreadable: true,
+    });
+  });
+});
+
+describe('who is shown what', () => {
+  it('does not show an unconfirmed address to whoever is to confirm it', async () => {
+    const added = (await addContact('unseen@subcontractor.example.com')).json<Contact>();
+    const forSecond = await call('manager', 'GET', CONTACTS);
+    expect(forSecond.json<{ data: Contact[] }>().data.find((c) => c.id === added.id)).toMatchObject(
+      { email: null, addressUnreadable: false },
+    );
+    expect(forSecond.body).not.toContain('unseen@');
+  });
+
+  it('erases the name of a retired contact after thirty days, and keeps what was sent', async () => {
+    const { contact, id, send } = await waitingSend('forgotten@subcontractor.example.com');
+    serverAnswer = 'accepted';
+    await work(send.id);
+    await call('checker', 'POST', `${CONTACTS}/${contact.id}/retire`, {
+      version: contact.rowVersion,
+    });
+    const erase = () =>
+      eraseRetiredContacts(fixture.database, IDS.tenantA, new Date(), new AbortController().signal);
+    const nameOf = async () =>
+      (
+        await run<{ name: string | null; email_hash: string | null }>(
+          'select name, email_hash from subcontractor_contacts where id = $1',
+          [contact.id],
+        )
+      ).rows[0];
+
+    await erase();
+    expect((await nameOf())?.name).toBe('Site office');
+
+    await asAdmin(
+      `update subcontractor_contacts set retired_at = now() - interval '31 days' where id = $1`,
+      [contact.id],
+    );
+    expect(await erase()).toBe(1);
+    expect(await nameOf()).toEqual({ name: null, email_hash: null });
+    expect(await sendsOf(id)).toMatchObject([
+      { contactName: null, subcontractorName: 'Gulf Flooring', state: 'sent' },
+    ]);
+  });
+
+  it('counts the sends of the company over all its projects', async () => {
+    const contact = await confirmedContact('many@subcontractor.example.com');
+    const { id, sheet } = await answered();
+    await asAdmin(
+      `insert into submittal_sends (id, tenant_id, project_id, owner_org_id, submittal_id,
+         revision_id, contact_id, sent_by, status)
+       select gen_random_uuid(), $1, $2, $3, gen_random_uuid(), gen_random_uuid(), $4, $5,
+         'succeeded'
+         from generate_series(1, 60)`,
+      [IDS.tenantA, IDS.projectA2, IDS.contractor, contact.id, userOf('checker')],
+    );
+
+    const refused = await sendIt(id, contact.id, [sheet.attachmentId]);
+    expect(refused.statusCode, refused.body).toBe(429);
+    await asAdmin('delete from submittal_sends where project_id = $1', [IDS.projectA2]);
+  });
+});
+
+describe('a person who has lost access', () => {
+  it('is refused on every route of contacts and sends', async () => {
+    const { contact, id, sheet } = await waitingSend('former@subcontractor.example.com');
+    await run(
+      `update memberships set status = 'inactive' where user_id = $1 and organisation_id = $2`,
+      [userOf('manager'), IDS.contractor],
+    );
+    const refusals = [
+      await call('manager', 'GET', CONTACTS),
+      await addContact('after@subcontractor.example.com', 'manager'),
+      await confirm('manager', contact, 'former@subcontractor.example.com'),
+      await call('manager', 'POST', `${CONTACTS}/${contact.id}/retire`, {
+        version: contact.rowVersion,
+      }),
+      await call('manager', 'GET', `${BASE}/submittals/${id}/sends`),
+      await sendIt(id, contact.id, [sheet.attachmentId], 'manager'),
+    ];
+    await run(
+      `update memberships set status = 'active' where user_id = $1 and organisation_id = $2`,
+      [userOf('manager'), IDS.contractor],
+    );
+
+    for (const response of refusals) {
+      expect([401, 403, 404], response.body).toContain(response.statusCode);
+    }
   });
 });

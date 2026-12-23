@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
-import { documentSendRequestedV1 } from '@pm/contracts';
+import { documentSendRequestedV1, type SendFailureCode } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { DocumentJobStorage } from '../../../platform/documents/jobs/deferred-document-jobs.js';
+import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { EmailAttachment, EmailTransport } from '../../../platform/email/email-transport.js';
 import { EffectFailure } from '../../../platform/events/consumers/effect-failure.js';
 import type { ConsumedEvent } from '../../../platform/events/consumers/handler.js';
@@ -11,9 +13,12 @@ import {
   defineOutsideEffectConsumer,
   type OutsideEffectConsumerDefinition,
 } from '../../../platform/events/consumers/outside-effect.js';
+import type { SeatReader } from '../../platform/notifications/seat-reader.js';
+import { SubmittalRepository } from '../submittals/submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE } from '../submittals/submittal.schema.js';
 import type { ContactAddresses } from './contact-address.js';
 import { sendMessage, type SendContent } from './send-message.js';
+import { assertSendable } from './send-rules.js';
 import { SendRepository } from './send.repository.js';
 import { submittalSends } from './send.schema.js';
 
@@ -47,11 +52,16 @@ export interface SendConsumerDependencies {
   readonly mail: Pick<DeferredMail, 'current'>;
   readonly storage: Pick<DocumentJobStorage, 'readBytes'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  /** For the handover marker, written around the network call. */
+  readonly database: Pick<Database, 'withScope'>;
+  /** The sender's seat, read as a request of theirs would read it. */
+  readonly seats: SeatReader;
+  readonly now?: () => Date;
 }
 
 interface Outgoing {
   readonly content: SendContent;
-  readonly tenantId: string;
+  readonly scope: { tenantId: string; projectId: string; partyOrgId: string };
   readonly contactId: string;
   readonly address: { sealed: Uint8Array; keyId: string };
   readonly files: readonly {
@@ -62,55 +72,87 @@ interface Outgoing {
   }[];
 }
 
-type Input = { readonly stop: string } | { readonly outgoing: Outgoing };
+type Input = { readonly stop: SendFailureCode } | { readonly outgoing: Outgoing };
 
-const stop = (code: string): Input => ({ stop: code });
+const stop = (code: SendFailureCode): Input => ({ stop: code });
 
-async function prepare(
-  repository: SendRepository,
-  tx: TenantTransaction,
-  sendId: string,
-): Promise<Input> {
-  const row = await repository.outgoing(tx, sendId);
-  if (row === null) return stop('SEND_FAILED');
-  const { send, contact } = row;
-  const sender = { userId: send.sentBy, orgId: send.ownerOrgId, projectId: send.projectId };
-  if (!(await repository.stillSends(tx, sender))) return stop('SEND_SENDER_INACTIVE');
-  const { emailSealed, sealingKeyId } = contact;
-  if (contact.state !== 'confirmed' || emailSealed === null || sealingKeyId === null) {
-    return stop('SEND_CONTACT_RETIRED');
-  }
-  const recorded = await repository.filesOf(tx, [send.id]);
-  const stored = await repository.files(
-    tx,
-    recorded.map((file) => file.attachmentId),
-  );
-  const files = recorded.flatMap((file) => {
-    const now = stored.find((entry) => entry.attachmentId === file.attachmentId);
-    return now?.sha256 !== file.sha256 ? [] : [{ ...now, filename: file.filename }];
-  });
-  if (files.length !== recorded.length) return stop('SEND_FILE_CHANGED');
-  return {
-    outgoing: {
-      tenantId: send.tenantId,
-      contactId: contact.id,
-      address: { sealed: emailSealed, keyId: sealingKeyId },
-      files,
-      content: {
-        projectName: row.projectName,
-        reference: row.reference ?? '',
-        title: row.titleEn ?? row.titleAr ?? '',
-        revisionNo: row.revisionNo,
-        senderName: row.senderName,
-        companyName: row.companyName,
-        filenames: files.map((file) => file.filename),
-        note: send.note,
-      },
-    },
-  };
+/** How long a send may wait before it is too old to leave without being asked for again. */
+export const MAX_WAIT_MS = 24 * 3_600_000;
+
+/** Why a rule of the route no longer holds, as the sender reads it. */
+const STOPS: Readonly<Record<string, SendFailureCode>> = {
+  FORBIDDEN: 'SEND_SENDER_INACTIVE',
+  NOT_FOUND: 'SEND_SENDER_INACTIVE',
+  CONTACT_UNCONFIRMED: 'SEND_CONTACT_RETIRED',
+  REFERENCE_INVALID: 'SEND_CONTACT_RETIRED',
+  FILE_NOT_SENDABLE: 'SEND_FILE_CHANGED',
+  ATTACHMENTS_TOO_LARGE: 'SEND_FILE_CHANGED',
+  ANSWER_NOT_RETURNED: 'SEND_NOT_ALLOWED',
+  NOT_SUBCONTRACTOR_WORK: 'SEND_NOT_ALLOWED',
+};
+
+interface Preparation {
+  readonly repository: SendRepository;
+  readonly submittals: SubmittalRepository;
+  readonly seats: SeatReader;
+  readonly now: () => Date;
 }
 
-const permanent = (code: string) => new EffectFailure(code, { retryable: false });
+async function prepare(deps: Preparation, tx: TenantTransaction, sendId: string): Promise<Input> {
+  const { repository, now } = deps;
+  const row = await repository.outgoing(tx, sendId);
+  if (row === null) return stop('SEND_FAILED');
+  const { send } = row;
+  if (now().getTime() - send.createdAt.getTime() > MAX_WAIT_MS) return stop('SEND_TOO_OLD');
+  const { tenantId, projectId } = send;
+  const seat = await deps.seats(tx, { tenantId, projectId, userId: send.sentBy });
+  if (seat?.principal.orgId !== send.ownerOrgId) return stop('SEND_SENDER_INACTIVE');
+  const recorded = await repository.filesOf(tx, [send.id]);
+  try {
+    // The same rules as the route's, asked of the seat the sender holds now.
+    const { contact, files } = await assertSendable(deps, tx, {
+      principal: seat.principal,
+      projectId,
+      submittalId: send.submittalId,
+      revisionNo: row.revisionNo,
+      contactId: send.contactId,
+      attachmentIds: recorded.map((file) => file.attachmentId),
+      now: now(),
+    });
+    const { emailSealed, sealingKeyId } = contact;
+    if (emailSealed === null || sealingKeyId === null) return stop('SEND_CONTACT_RETIRED');
+    const unchanged = files.every((file) =>
+      recorded.some(
+        (entry) => entry.attachmentId === file.attachmentId && entry.sha256 === file.sha256,
+      ),
+    );
+    if (!unchanged) return stop('SEND_FILE_CHANGED');
+    return {
+      outgoing: {
+        scope: { tenantId, projectId, partyOrgId: send.ownerOrgId },
+        contactId: contact.id,
+        address: { sealed: emailSealed, keyId: sealingKeyId },
+        files,
+        content: {
+          projectName: row.projectName,
+          reference: row.reference ?? '',
+          title: row.titleEn ?? row.titleAr ?? '',
+          revisionNo: row.revisionNo,
+          senderName: row.senderName,
+          companyName: row.companyName,
+          filenames: files.map((file) => file.filename),
+          note: send.note,
+        },
+      },
+    };
+  } catch (error) {
+    const code = error instanceof DomainError ? STOPS[error.code] : undefined;
+    if (code === undefined) throw error;
+    return stop(code);
+  }
+}
+
+const permanent = (code: SendFailureCode) => new EffectFailure(code, { retryable: false });
 
 async function attachments(
   storage: SendConsumerDependencies['storage'],
@@ -131,7 +173,9 @@ async function attachments(
 
 async function hand(
   deps: SendConsumerDependencies,
+  repository: SendRepository,
   input: Input,
+  jobId: string,
   effectId: string,
   signal: AbortSignal,
 ): Promise<null> {
@@ -139,24 +183,32 @@ async function hand(
   const mail = deps.mail.current();
   if (mail === null) throw permanent('SEND_NOT_CONFIGURED');
   const { outgoing } = input;
-  const files = await attachments(deps.storage, outgoing.files, signal);
   const to = mail.addresses.open(outgoing.address, {
-    tenantId: outgoing.tenantId,
+    tenantId: outgoing.scope.tenantId,
     contactId: outgoing.contactId,
   });
+  if (to === null) throw permanent('SEND_ADDRESS_UNREADABLE');
+  const files = await attachments(deps.storage, outgoing.files, signal);
+  // Written first: a run that finds it cannot know what became of the earlier one.
+  const isFirst = await deps.database.withScope(outgoing.scope, (tx) =>
+    repository.claimHandover(tx, jobId),
+  );
+  if (!isFirst) throw permanent('SEND_OUTCOME_UNKNOWN');
   const outcome = await mail.transport.send(
     {
       to,
       ...sendMessage(outgoing.content),
-      // The same for every attempt, so that a repeat can be folded.
       messageId: effectId.replaceAll(':', '.'),
       attachments: files,
     },
     signal,
   );
+  if (outcome === 'unknown') throw permanent('SEND_OUTCOME_UNKNOWN');
   if (outcome === 'address_refused') throw permanent('SEND_ADDRESS_REFUSED');
   if (outcome === 'refused') throw permanent('SEND_SERVER_REFUSED');
   if (outcome === 'unavailable') {
+    // Certainly not taken, so this one may be tried again.
+    await deps.database.withScope(outgoing.scope, (tx) => repository.releaseHandover(tx, jobId));
     throw new EffectFailure('SEND_SERVER_UNAVAILABLE', { retryable: true });
   }
   return null;
@@ -169,6 +221,12 @@ export function submittalSendConsumer(
   deps: SendConsumerDependencies,
 ): OutsideEffectConsumerDefinition {
   const repository = new SendRepository();
+  const preparation: Preparation = {
+    repository,
+    submittals: new SubmittalRepository(),
+    seats: deps.seats,
+    now: deps.now ?? (() => new Date()),
+  };
   return defineOutsideEffectConsumer<Input, null>({
     name: SUBMITTAL_SEND_CONSUMER,
     module: 'document-control',
@@ -182,8 +240,10 @@ export function submittalSendConsumer(
     timeoutMs: TIMEOUT_MS,
     leaseMs: LEASE_MS,
     jobId: (event) => payloadOf(event).send_id,
-    prepare: ({ tx, jobId }) => prepare(repository, tx, jobId),
-    effect: ({ input, effectId, signal }) => hand(deps, input, effectId, signal),
+    prepare: ({ tx, jobId }) => prepare(preparation, tx, jobId),
+    effect: ({ input, effectId, signal }) =>
+      // The effect id ends in the job id.
+      hand(deps, repository, input, effectId.slice(effectId.indexOf(':') + 1), effectId, signal),
     record: async ({ tx, jobId }) => {
       const row = await repository.outgoing(tx, jobId);
       if (row === null) return;

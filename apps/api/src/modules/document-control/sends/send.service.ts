@@ -4,7 +4,6 @@ import {
   createContactRoute,
   createSendRoute,
   documentSendRequestedV1,
-  PROBLEM_CODES,
   retireContactRoute,
   type ConfirmContactBody,
   type Contact,
@@ -16,7 +15,7 @@ import {
   type SendFailureCode,
   type SendList,
 } from '@pm/contracts';
-import { decide, type Permission, type Principal } from '@pm/policy';
+import type { Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import {
   assertRowVersionMatches,
@@ -26,7 +25,6 @@ import {
 import type { Database } from '../../../platform/database/database.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import {
   fingerprintRequest,
@@ -35,20 +33,15 @@ import {
   type IdempotencyService,
 } from '../../../platform/idempotency/index.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
-import { reviewSheetsFor, stampedFilesFor } from '../submittals/domain/review-view.js';
-import { submittalAccess, submittalResourceOf } from '../submittals/submittal.access.js';
-import type { Submittal } from '../submittals/submittal.model.js';
 import type { SubmittalRepository } from '../submittals/submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE } from '../submittals/submittal.schema.js';
 import type { ContactAddresses } from './contact-address.js';
+import { assertMaySend, assertSendable, readableSubmittal } from './send-rules.js';
 import { hidden, sendErrors, tooManySends } from './send.errors.js';
 import type { ContactWithNames, SendRepository } from './send.repository.js';
 
-/** A send is larger than a mail server takes long before the upload limit of the platform. */
-export const MAX_ATTACHMENTS_BYTES = 15 * 1024 * 1024;
 export const MAX_SENDS_PER_HOUR = 60;
 const HOUR_MS = 3_600_000;
-const ANSWERED = new Set(['approved', 'approved_with_comments', 'returned', 'rejected']);
 const CONTACT_RECORD_TYPE = 'subcontractor_contact';
 
 export interface SendCaller {
@@ -129,6 +122,10 @@ export class SubcontractorSends {
           );
         }
         this.deps.moneyGuard.check('name', body.name);
+        const hashes = addresses.hashes(body.email);
+        if (await this.deps.repository.holdsAddress(tx, projectId, hashes)) {
+          throw sendErrors.addressInUse();
+        }
         const id = randomUUID();
         const sealed = addresses.seal(body.email, { tenantId: principal.tenantId, contactId: id });
         const added = await this.deps.repository.insertContact(tx, {
@@ -140,7 +137,7 @@ export class SubcontractorSends {
           name: body.name,
           emailSealed: sealed.sealed,
           sealingKeyId: sealed.keyId,
-          emailHash: addresses.hash(body.email),
+          emailHash: addresses.hash(body.email) ?? '',
           createdBy: principal.userId,
         });
         if (!added) throw sendErrors.addressInUse();
@@ -176,7 +173,13 @@ export class SubcontractorSends {
         if (row.state !== 'unconfirmed') {
           throw sendErrors.unconfirmed('This contact is not waiting to be confirmed.');
         }
-        if (this.sealing().hash(body.email) !== row.emailHash) throw sendErrors.addressMismatch();
+        const hash = this.sealing().hash(body.email, row.sealingKeyId ?? '');
+        if (hash === null) {
+          throw sendErrors.unconfirmed(
+            'This address cannot be read any more: retire the contact and add it again.',
+          );
+        }
+        if (hash !== row.emailHash) throw sendErrors.addressMismatch();
         await this.deps.repository.updateContact(tx, contactId, {
           state: 'confirmed',
           confirmedBy: caller.principal.userId,
@@ -225,7 +228,7 @@ export class SubcontractorSends {
 
   async listSends(caller: SendCaller, submittalId: string): Promise<SendList> {
     return this.deps.database.withScope(caller.scope, async (tx) => {
-      await this.readable(tx, caller, submittalId);
+      await readableSubmittal(this.deps, tx, { ...caller, submittalId });
       return { data: await this.sendsOf(tx, { submittalId }) };
     });
   }
@@ -236,6 +239,7 @@ export class SubcontractorSends {
     body: CreateSendBody,
     headers: CommandHeaders,
   ): Promise<SendAnswer<Send>> {
+    const elsewhere = await this.sentElsewhere(caller);
     const answer = await this.run(
       caller,
       headers,
@@ -245,10 +249,11 @@ export class SubcontractorSends {
         body,
         status: 202,
         allow: async (tx) => {
-          this.assertMaySend(caller, await this.readable(tx, caller, submittalId));
+          const found = await readableSubmittal(this.deps, tx, { ...caller, submittalId });
+          assertMaySend(caller.principal, caller.projectId, found);
         },
       },
-      (tx) => this.sendIn(tx, caller, submittalId, body),
+      (tx) => this.sendIn(tx, caller, submittalId, body, elsewhere),
     );
     const [send] = await this.deps.database.withScope(caller.scope, (tx) =>
       this.sendsOf(tx, { id: answer.id }),
@@ -262,37 +267,23 @@ export class SubcontractorSends {
     caller: SendCaller,
     submittalId: string,
     body: CreateSendBody,
+    sentElsewhere: number,
   ): Promise<string> {
     const { repository } = this.deps;
     const { principal, projectId } = caller;
-    const found = await this.readable(tx, caller, submittalId);
-    this.assertMaySend(caller, found);
-    const revision = found.revisions.find((entry) => entry.revisionNo === body.revisionNo);
-    if (revision === undefined) throw hidden();
-    if (!ANSWERED.has(revision.state)) throw sendErrors.answerNotReturned();
-
-    const contact = await repository.lockContact(tx, projectId, body.contactId);
-    if (contact === null) {
-      throw new DomainError(PROBLEM_CODES.referenceInvalid, 422, 'There is no such contact.', {
-        fieldErrors: [{ path: 'contactId', message: 'UNKNOWN' }],
-      });
-    }
-    if (contact.state !== 'confirmed') {
-      throw sendErrors.unconfirmed('Nothing is sent until a second person confirmed the contact.');
-    }
-    const company = await repository.subcontractorOf(tx, revision.id);
-    if (
-      company !== contact.subcontractorOrgId ||
-      !(await repository.isRecordOnlyParty(tx, projectId, company))
-    ) {
-      throw sendErrors.notSubcontractorWork('This revision is not that subcontractor’s work.');
-    }
-
-    const files = await this.chosenFiles(tx, caller, found, revision.id, body.attachmentIds);
-    const since = new Date(this.deps.now().getTime() - HOUR_MS);
-    if ((await repository.sentSince(tx, principal.orgId, since)) >= MAX_SENDS_PER_HOUR) {
-      throw tooManySends();
-    }
+    const now = this.deps.now();
+    const { revision, contact, files } = await assertSendable(this.deps, tx, {
+      principal,
+      projectId,
+      submittalId,
+      revisionNo: body.revisionNo,
+      contactId: body.contactId,
+      attachmentIds: body.attachmentIds,
+      now,
+    });
+    const since = new Date(now.getTime() - HOUR_MS);
+    const sent = sentElsewhere + (await repository.sentSince(tx, principal.orgId, since));
+    if (sent >= MAX_SENDS_PER_HOUR) throw tooManySends();
     this.deps.moneyGuard.check('note', body.note);
 
     const id = randomUUID();
@@ -307,7 +298,7 @@ export class SubcontractorSends {
         contactId: contact.id,
         note: body.note ?? null,
         sentBy: principal.userId,
-        createdAt: this.deps.now(),
+        createdAt: now,
       },
       files.map(({ storageKey: _key, ...file }) => ({ ...scope, sendId: id, ...file })),
     );
@@ -334,67 +325,24 @@ export class SubcontractorSends {
     return id;
   }
 
-  /** The documents of this revision the caller is told of, narrowed to the ones chosen. */
-  private async chosenFiles(
-    tx: TenantTransaction,
-    caller: SendCaller,
-    found: Submittal,
-    revisionId: string,
-    attachmentIds: readonly string[],
-  ) {
-    const now = this.deps.now();
-    const { orgId } = caller.principal;
-    const offered = new Map(
-      [
-        ...stampedFilesFor(found.reviewSheets, orgId, now).map((d) => ({
-          ...d,
-          kind: 'stamped' as const,
-        })),
-        ...reviewSheetsFor(found.reviewSheets, orgId, now).map((d) => ({
-          ...d,
-          kind: 'sheet' as const,
-        })),
-      ].flatMap((document) =>
-        document.revisionId === revisionId && document.file !== null
-          ? [[document.file.attachmentId, document.kind] as const]
-          : [],
-      ),
+  /**
+   * What the company sent in the last hour on its other projects: the limit is the company's, and
+   * row security shows one project at a time.
+   */
+  private async sentElsewhere({ principal, scope, projectId }: SendCaller): Promise<number> {
+    const { repository, database } = this.deps;
+    const projects = await database.withScope(scope, (tx) =>
+      repository.projectsOf(tx, principal.orgId),
     );
-    const chosen = [...new Set(attachmentIds)];
-    const stored = await this.deps.repository.files(
-      tx,
-      chosen.filter((id) => offered.has(id)),
-    );
-    const byId = new Map(stored.map((file) => [file.attachmentId, file]));
-    const files = chosen.map((id) => {
-      const file = byId.get(id);
-      const kind = offered.get(id);
-      if (file === undefined || kind === undefined) throw sendErrors.fileNotSendable(id);
-      return { ...file, kind };
-    });
-    if (files.reduce((total, file) => total + file.sizeBytes, 0) > MAX_ATTACHMENTS_BYTES) {
-      throw sendErrors.tooLarge(files);
+    const since = new Date(this.deps.now().getTime() - HOUR_MS);
+    let sent = 0;
+    for (const other of projects.filter((id) => id !== projectId)) {
+      const there = { tenantId: principal.tenantId, projectId: other, partyOrgId: principal.orgId };
+      sent += await database.withScope(there, (tx) =>
+        repository.sentSince(tx, principal.orgId, since),
+      );
     }
-    return files;
-  }
-
-  private async readable(tx: TenantTransaction, caller: SendCaller, submittalId: string) {
-    const found = await this.deps.submittals.find(tx, caller.projectId, submittalId);
-    const access = submittalAccess(caller.principal, caller.projectId);
-    if (found === null || !access.mayView(found)) throw hidden();
-    return found;
-  }
-
-  /** The company that sent the submittal sends the answer on, by whoever holds the right. */
-  private assertMaySend({ principal, projectId }: SendCaller, record: Submittal): void {
-    const permission: Permission = 'submittal:send_subcontractor';
-    const resource = submittalResourceOf(principal, projectId, record);
-    if (
-      record.ownerOrgId !== principal.orgId ||
-      decide({ principal, permission, resource }).effect !== 'allow'
-    ) {
-      throw new DomainError(PROBLEM_CODES.forbidden, 403, 'You may not send this submittal on.');
-    }
+    return sent;
   }
 
   private sealing(): ContactAddresses {
@@ -495,19 +443,23 @@ export class SubcontractorSends {
 
   private contactOf(row: ContactWithNames, caller: SendCaller): Contact {
     const { tenantId, userId } = caller.principal;
-    const email =
-      row.emailSealed === null || row.sealingKeyId === null || this.deps.addresses === null
+    const stored =
+      row.emailSealed === null || row.sealingKeyId === null
         ? null
-        : this.deps.addresses.open(
-            { sealed: row.emailSealed, keyId: row.sealingKeyId },
-            { tenantId, contactId: row.id },
-          );
+        : { sealed: row.emailSealed, keyId: row.sealingKeyId };
+    const opened =
+      stored === null
+        ? null
+        : (this.deps.addresses?.open(stored, { tenantId, contactId: row.id }) ?? null);
+    // Whoever confirms types the address from their own source, so they are not shown it.
+    const isShown = row.state === 'confirmed' || row.createdBy === userId;
     return {
       id: row.id,
       subcontractorOrganisationId: row.subcontractorOrgId,
       subcontractorName: row.subcontractorName,
       name: row.name,
-      email,
+      email: isShown ? opened : null,
+      addressUnreadable: stored !== null && opened === null,
       state: row.state,
       addedByName: row.addedByName,
       addedByMe: row.createdBy === userId,
@@ -535,10 +487,13 @@ export class SubcontractorSends {
   }
 }
 
-/** A stop before anything was sent has a code of its own, and reads as stopped, not failed. */
+/** A stop before anything was offered to the server has a code of its own, and reads as stopped. */
 const SUPPRESSED = new Set<string>([
+  'SEND_TOO_OLD',
+  'SEND_NOT_ALLOWED',
   'SEND_SENDER_INACTIVE',
   'SEND_CONTACT_RETIRED',
+  'SEND_ADDRESS_UNREADABLE',
   'SEND_FILE_CHANGED',
 ]);
 
@@ -549,5 +504,6 @@ export function stateOf(send: {
   if (send.status === 'succeeded') return { state: 'sent', failureCode: null };
   const code = send.failureCode as SendFailureCode | null;
   if (send.status !== 'failed') return { state: 'waiting', failureCode: code };
+  if (code === 'SEND_OUTCOME_UNKNOWN') return { state: 'unknown', failureCode: code };
   return { state: SUPPRESSED.has(code ?? '') ? 'suppressed' : 'failed', failureCode: code };
 }

@@ -82,6 +82,10 @@ const WITH_SCOPE_CALLERS = [
   // Contacts and sends, private to one company: the scope the session built for the route's
   // project, unchanged.
   'modules/document-control/sends/send.service.ts',
+  // Erasure of retired contacts, one company at a time.
+  'modules/document-control/sends/contact-erasure.ts',
+  // The handover marker, in the scope of the company the send acts as.
+  'modules/document-control/sends/send.consumer.ts',
   // Markup and comments: the scope of the route and the organisation of the principal.
   'modules/document-control/markup/markup.service.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
@@ -237,6 +241,10 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/submittals/demo-seed.ts',
   // A send acts as the company the signed event names, as the other document jobs do.
   'modules/document-control/sends/send.consumer.ts',
+  // The count of a company's sends over its other projects, one scope each.
+  'modules/document-control/sends/send.service.ts',
+  // Erasure of retired contacts: each company of each project in turn, from the participant rows.
+  'modules/document-control/sends/contact-erasure.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.

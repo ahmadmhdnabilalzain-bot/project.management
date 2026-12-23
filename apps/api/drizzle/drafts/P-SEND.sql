@@ -6,10 +6,10 @@ CREATE TABLE "subcontractor_contacts" (
 	"project_id" uuid NOT NULL,
 	"owner_org_id" uuid NOT NULL,
 	"subcontractor_org_id" uuid NOT NULL,
-	"name" text NOT NULL,
+	"name" text,
 	"email_sealed" "bytea",
 	"sealing_key_id" text,
-	"email_hash" text NOT NULL,
+	"email_hash" text,
 	"state" text DEFAULT 'unconfirmed' NOT NULL,
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -23,6 +23,7 @@ CREATE TABLE "subcontractor_contacts" (
 	CONSTRAINT "subcontractor_contacts_name_length" CHECK (char_length("subcontractor_contacts"."name") between 1 and 120),
 	CONSTRAINT "subcontractor_contacts_hash_format" CHECK ("subcontractor_contacts"."email_hash" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "subcontractor_contacts_address_kept_while_live" CHECK (("subcontractor_contacts"."state" = 'retired') = ("subcontractor_contacts"."email_sealed" is null) and ("subcontractor_contacts"."email_sealed" is null) = ("subcontractor_contacts"."sealing_key_id" is null)),
+	CONSTRAINT "subcontractor_contacts_erased_only_when_retired" CHECK ("subcontractor_contacts"."state" = 'retired' or ("subcontractor_contacts"."name" is not null and "subcontractor_contacts"."email_hash" is not null)),
 	CONSTRAINT "subcontractor_contacts_second_person" CHECK ("subcontractor_contacts"."confirmed_by" is distinct from "subcontractor_contacts"."created_by" and ("subcontractor_contacts"."confirmed_by" is null) = ("subcontractor_contacts"."confirmed_at" is null) and ("subcontractor_contacts"."state" <> 'confirmed' or "subcontractor_contacts"."confirmed_by" is not null) and ("subcontractor_contacts"."state" <> 'unconfirmed' or "subcontractor_contacts"."confirmed_by" is null))
 );
 --> statement-breakpoint
@@ -58,6 +59,7 @@ CREATE TABLE "submittal_sends" (
 	"contact_id" uuid NOT NULL,
 	"note" text,
 	"sent_by" uuid NOT NULL,
+	"handed_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "submittal_sends_scope_uq" UNIQUE("tenant_id","id"),
@@ -90,7 +92,7 @@ GRANT SELECT, INSERT, UPDATE ON "subcontractor_contacts" TO "pm_app";--> stateme
 GRANT SELECT, INSERT, UPDATE ON "submittal_sends" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT ON "submittal_send_files" TO "pm_app";--> statement-breakpoint
 -- A contact is added unconfirmed, confirmed once by another person, and retired once. Who it is
--- never changes, so what was sent to it stays true.
+-- never changes. A retired one only loses its name and hash, no sooner than thirty days after.
 CREATE FUNCTION "subcontractor_contacts_guard"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
@@ -100,15 +102,26 @@ BEGIN
     RETURN NEW;
   END IF;
   IF (NEW."id", NEW."tenant_id", NEW."project_id", NEW."owner_org_id", NEW."subcontractor_org_id",
-      NEW."name", NEW."email_hash", NEW."created_by", NEW."created_at")
+      NEW."created_by", NEW."created_at")
      IS DISTINCT FROM
      (OLD."id", OLD."tenant_id", OLD."project_id", OLD."owner_org_id", OLD."subcontractor_org_id",
-      OLD."name", OLD."email_hash", OLD."created_by", OLD."created_at") THEN
+      OLD."created_by", OLD."created_at") THEN
     RAISE EXCEPTION 'a contact is not edited: retire it and add another'
       USING ERRCODE = 'check_violation';
   END IF;
-  IF OLD."state" = 'retired'
-     OR (NEW."state" = 'unconfirmed' AND OLD."state" <> 'unconfirmed') THEN
+  IF OLD."state" = 'retired' THEN
+    IF NEW."state" = 'retired' AND NEW."name" IS NULL AND NEW."email_hash" IS NULL
+       AND NEW."email_sealed" IS NULL AND OLD."retired_at" <= now() - interval '30 days' THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'a retired contact only loses its name, thirty days on'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF (NEW."name", NEW."email_hash") IS DISTINCT FROM (OLD."name", OLD."email_hash") THEN
+    RAISE EXCEPTION 'a contact is not edited: retire it and add another'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF (NEW."state" = 'unconfirmed' AND OLD."state" <> 'unconfirmed') THEN
     RAISE EXCEPTION 'a contact does not go back' USING ERRCODE = 'check_violation';
   END IF;
   IF NEW."state" <> 'retired' AND NEW."email_sealed" IS DISTINCT FROM OLD."email_sealed" THEN

@@ -1,7 +1,18 @@
-import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { memberships } from '../../../platform/database/schema/memberships.js';
-import { projectMembers } from '../../../platform/database/schema/project-members.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
@@ -23,7 +34,7 @@ export interface ContactWithNames extends ContactRow {
 
 export interface SendWithNames extends SendRow {
   readonly revisionNo: number;
-  readonly contactName: string;
+  readonly contactName: string | null;
   readonly subcontractorName: string;
   readonly sentByName: string;
 }
@@ -236,30 +247,62 @@ export class SendRepository {
     return row ?? null;
   }
 
-  /** Whether the person still works for the company and is still on the project. */
-  async stillSends(
-    tx: TenantTransaction,
-    who: { readonly userId: string; readonly orgId: string; readonly projectId: string },
-  ): Promise<boolean> {
+  /** Whether the company already holds this address on the project, under any key. */
+  async holdsAddress(tx: TenantTransaction, projectId: string, hashes: readonly string[]) {
     const rows = await tx
-      .select({ id: memberships.id })
-      .from(memberships)
-      .innerJoin(
-        projectMembers,
-        and(
-          eq(projectMembers.userId, memberships.userId),
-          eq(projectMembers.projectId, who.projectId),
-          isNull(projectMembers.deletedAt),
-        ),
-      )
+      .select({ id: subcontractorContacts.id })
+      .from(subcontractorContacts)
       .where(
         and(
-          eq(memberships.userId, who.userId),
-          eq(memberships.organisationId, who.orgId),
-          eq(memberships.status, 'active'),
-          isNull(memberships.deletedAt),
+          eq(subcontractorContacts.projectId, projectId),
+          ne(subcontractorContacts.state, 'retired'),
+          inArray(subcontractorContacts.emailHash, [...hashes]),
         ),
       );
     return rows.length > 0;
+  }
+
+  /** The projects a company takes part in. */
+  async projectsOf(tx: TenantTransaction, orgId: string): Promise<string[]> {
+    const rows = await tx
+      .selectDistinct({ id: participants.projectId })
+      .from(participants)
+      .where(and(eq(participants.organisationId, orgId), isNull(participants.deletedAt)));
+    return rows.map((row) => row.id);
+  }
+
+  /** `false`: this send was already offered to the mail server once. */
+  async claimHandover(tx: TenantTransaction, sendId: string): Promise<boolean> {
+    const claimed = await tx
+      .update(submittalSends)
+      .set({ handedAt: sql`now()` })
+      .where(and(eq(submittalSends.id, sendId), isNull(submittalSends.handedAt)))
+      .returning({ id: submittalSends.id });
+    return claimed.length === 1;
+  }
+
+  /** The server did not take it, for certain: it may be offered again. */
+  async releaseHandover(tx: TenantTransaction, sendId: string): Promise<void> {
+    await tx.update(submittalSends).set({ handedAt: null }).where(eq(submittalSends.id, sendId));
+  }
+
+  /** Name and hash of contacts retired before `before`, taken away. Returns their ids. */
+  async eraseRetired(tx: TenantTransaction, before: Date): Promise<string[]> {
+    const rows = await tx
+      .update(subcontractorContacts)
+      .set({
+        name: null,
+        emailHash: null,
+        rowVersion: sql`${subcontractorContacts.rowVersion} + 1`,
+      })
+      .where(
+        and(
+          eq(subcontractorContacts.state, 'retired'),
+          lt(subcontractorContacts.retiredAt, before),
+          isNotNull(subcontractorContacts.name),
+        ),
+      )
+      .returning({ id: subcontractorContacts.id });
+    return rows.map((row) => row.id);
   }
 }

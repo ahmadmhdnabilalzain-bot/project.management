@@ -3,7 +3,7 @@ import { outcomeOf } from './smtp-transport.js';
 
 describe('what a refused send means', () => {
   it.each([
-    [{}, 'unavailable'],
+    [{}, 'unknown'],
     [{ responseCode: 421, command: 'RCPT TO' }, 'unavailable'],
     [{ responseCode: 451, command: 'DATA' }, 'unavailable'],
     [{ responseCode: 535, command: 'AUTH PLAIN' }, 'unavailable'],

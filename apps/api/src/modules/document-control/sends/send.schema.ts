@@ -80,12 +80,13 @@ export const subcontractorContacts = pgTable(
     id: uuid('id').primaryKey(),
     ...scopeColumns(),
     subcontractorOrgId: uuid('subcontractor_org_id').notNull(),
-    name: text('name').notNull(),
+    /** Name and hash are erased thirty days after the contact is retired. */
+    name: text('name'),
     /** The address, sealed; taken away when the contact is retired. */
     emailSealed: bytea('email_sealed'),
     sealingKeyId: text('sealing_key_id'),
     /** Keyed hash of the address: says whether it is already there without reading it. */
-    emailHash: text('email_hash').notNull(),
+    emailHash: text('email_hash'),
     state: text('state').$type<ContactState>().notNull().default('unconfirmed'),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -131,6 +132,10 @@ export const subcontractorContacts = pgTable(
       sql`(${table.state} = 'retired') = (${table.emailSealed} is null) and (${table.emailSealed} is null) = (${table.sealingKeyId} is null)`,
     ),
     check(
+      'subcontractor_contacts_erased_only_when_retired',
+      sql`${table.state} = 'retired' or (${table.name} is not null and ${table.emailHash} is not null)`,
+    ),
+    check(
       'subcontractor_contacts_second_person',
       sql`${table.confirmedBy} is distinct from ${table.createdBy} and (${table.confirmedBy} is null) = (${table.confirmedAt} is null) and (${table.state} <> 'confirmed' or ${table.confirmedBy} is not null) and (${table.state} <> 'unconfirmed' or ${table.confirmedBy} is null)`,
     ),
@@ -150,6 +155,8 @@ export const submittalSends = pgTable(
     /** The line the sender wrote; never money. */
     note: text('note'),
     sentBy: uuid('sent_by').notNull(),
+    /** Set just before the message is offered to the mail server: from then its fate may be unknown. */
+    handedAt: timestamp('handed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },

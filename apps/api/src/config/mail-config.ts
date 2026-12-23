@@ -11,6 +11,8 @@ const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const blankUnset = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema);
 
+const EARLIER = /^([A-Za-z0-9._-]{1,32}):([A-Za-z0-9+/]+={0,2})$/;
+
 export const contactSealingEnvShape = {
   /** 32 random bytes, base64: seals the addresses of contacts. Unset: no contact can be added. */
   MAIL_ADDRESS_SEALING_KEY: blankUnset(
@@ -27,6 +29,22 @@ export const contactSealingEnvShape = {
       .string()
       .regex(/^[A-Za-z0-9._-]{1,32}$/)
       .default('v1'),
+  ),
+  MAIL_ADDRESS_EARLIER_KEYS: blankUnset(
+    z
+      .string()
+      .transform((value, context) => {
+        const keys = value.split(',').map((entry) => {
+          const [, id = '', material = ''] = EARLIER.exec(entry.trim()) ?? [];
+          return { id, material };
+        });
+        if (keys.some(({ material }) => Buffer.from(material, 'base64').length !== KEY_BYTES)) {
+          context.addIssue({ code: 'custom', message: 'must be id:base64 of 32 bytes, by commas' });
+          return z.NEVER;
+        }
+        return keys;
+      })
+      .optional(),
   ),
 };
 
@@ -45,6 +63,8 @@ export interface ContactSealingConfig {
   readonly id: string;
   /** Base64 of 32 bytes. */
   readonly material: string;
+  /** Read only. */
+  readonly earlier: readonly { readonly id: string; readonly material: string }[];
 }
 
 export interface MailServerConfig {
@@ -60,7 +80,11 @@ export function toContactSealing(
 ): ContactSealingConfig | null {
   return env.MAIL_ADDRESS_SEALING_KEY === undefined
     ? null
-    : { id: env.MAIL_ADDRESS_SEALING_KEY_ID, material: env.MAIL_ADDRESS_SEALING_KEY };
+    : {
+        id: env.MAIL_ADDRESS_SEALING_KEY_ID,
+        material: env.MAIL_ADDRESS_SEALING_KEY,
+        earlier: env.MAIL_ADDRESS_EARLIER_KEYS ?? [],
+      };
 }
 
 /** A server that is half set is a mistake to report at start, not at the first send. */
