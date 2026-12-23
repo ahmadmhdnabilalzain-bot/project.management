@@ -10,6 +10,8 @@ export interface Formatters {
   integer(value: number): string;
   /** A `YYYY-MM-DD` calendar date. No time zone shift: the date is the date. */
   date(isoDate: string): string;
+  /** The month in full, for a date the reader has to act by. */
+  longDate(isoDate: string): string;
   /** Money from integer minor units. Exact: the value never passes through a float. */
   money(minorUnits: bigint, currency: string): string;
 }
@@ -23,9 +25,16 @@ export function createFormatters(locale: DocumentLocale, digits: DocumentDigits)
     year: 'numeric',
     timeZone: 'UTC',
   });
+  const longDates = new Intl.DateTimeFormat(localeTag, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
   return {
     integer: (value) => integers.format(value),
     date: (isoDate) => dates.format(new Date(`${isoDate}T00:00:00Z`)),
+    longDate: (isoDate) => longDates.format(new Date(`${isoDate}T00:00:00Z`)),
     money: (minorUnits, currency) => {
       const format = new Intl.NumberFormat(localeTag, { style: 'currency', currency });
       const exponent = format.resolvedOptions().maximumFractionDigits ?? 2;

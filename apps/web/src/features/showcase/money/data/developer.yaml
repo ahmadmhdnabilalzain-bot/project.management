@@ -1,0 +1,327 @@
+# The money of the showcase (docs/design/demo-showcase.md). Invented. `day` and `*_day` count from today.
+# The developer's file: no claim amount, no subcontract sum.
+contract_sums:
+  - contract: 'con-main'
+    sum_aed: 84000000
+    approved_variations_aed: 1234000
+  - contract: 'con-mep'
+    sum_aed: 36000000
+    approved_variations_aed: 742000
+  - contract: 'con-lead'
+    sum_aed: 4300000
+    approved_variations_aed: 0
+  - contract: 'con-mepc'
+    sum_aed: 1150000
+    approved_variations_aed: 0
+variation_prices:
+  - variation: 'var-001'
+    quoted_aed: 186000
+    assessed_aed: 162000
+    approved_aed: 162000
+  - variation: 'var-002'
+    quoted_aed: 1380000
+    assessed_aed: 1260000
+    approved_aed: null
+  - variation: 'var-003'
+    quoted_aed: 940000
+    assessed_aed: 812000
+    approved_aed: 812000
+  - variation: 'var-004'
+    quoted_aed: 415000
+    assessed_aed: 372000
+    approved_aed: 372000
+  - variation: 'var-005'
+    quoted_aed: 128000
+    assessed_aed: 119000
+    approved_aed: 119000
+  - variation: 'var-006'
+    quoted_aed: 690000
+    assessed_aed: 0
+    approved_aed: 0
+  - variation: 'var-007'
+    quoted_aed: 520000
+    assessed_aed: null
+    approved_aed: null
+  - variation: 'var-008'
+    quoted_aed: -240000
+    assessed_aed: -231000
+    approved_aed: -231000
+  - variation: 'var-009'
+    quoted_aed: 355000
+    assessed_aed: null
+    approved_aed: null
+  - variation: 'var-010'
+    quoted_aed: 275000
+    assessed_aed: 0
+    approved_aed: 0
+  - variation: 'var-011'
+    quoted_aed: 604000
+    assessed_aed: 566000
+    approved_aed: 566000
+  - variation: 'var-012'
+    quoted_aed: 480000
+    assessed_aed: 447000
+    approved_aed: null
+  - variation: 'var-013'
+    quoted_aed: 198000
+    assessed_aed: 176000
+    approved_aed: 176000
+  - variation: 'var-014'
+    quoted_aed: 64000
+    assessed_aed: null
+    approved_aed: null
+project_budget:
+  - id: 'bud-01'
+    heading: 'Main works'
+    heading_ar: 'الأعمال الرئيسية'
+    contract: 'con-main'
+    budget_aed: 85400000
+    other_committed_aed: 0
+  - id: 'bud-02'
+    heading: 'MEP works'
+    heading_ar: 'الأعمال الكهروميكانيكية'
+    contract: 'con-mep'
+    budget_aed: 37000000
+    other_committed_aed: 0
+  - id: 'bud-03'
+    heading: 'Design and lead consultancy'
+    heading_ar: 'التصميم والاستشارات الرئيسية'
+    contract: 'con-lead'
+    budget_aed: 4500000
+    other_committed_aed: 0
+  - id: 'bud-04'
+    heading: 'MEP design and supervision'
+    heading_ar: 'تصميم الأعمال الكهروميكانيكية والإشراف'
+    contract: 'con-mepc'
+    budget_aed: 1200000
+    other_committed_aed: 0
+  - id: 'bud-05'
+    heading: 'Project management'
+    heading_ar: 'إدارة المشروع'
+    contract: ''
+    budget_aed: 2450000
+    other_committed_aed: 2250000
+  - id: 'bud-06'
+    heading: 'Cost consultancy'
+    heading_ar: 'استشارات التكلفة'
+    contract: ''
+    budget_aed: 850000
+    other_committed_aed: 780000
+  - id: 'bud-07'
+    heading: 'Site supervision'
+    heading_ar: 'الإشراف على الموقع'
+    contract: ''
+    budget_aed: 1800000
+    other_committed_aed: 1650000
+  - id: 'bud-08'
+    heading: 'Authority fees and connections'
+    heading_ar: 'رسوم الجهات والتوصيلات'
+    contract: ''
+    budget_aed: 2000000
+    other_committed_aed: 1450000
+  - id: 'bud-09'
+    heading: 'Furniture and public areas'
+    heading_ar: 'الأثاث والمساحات العامة'
+    contract: ''
+    budget_aed: 3500000
+    other_committed_aed: 0
+  - id: 'bud-10'
+    heading: 'Contingency'
+    heading_ar: 'الاحتياطي'
+    contract: ''
+    budget_aed: 4750000
+    other_committed_aed: 0
+payment_plan:
+  - month: 1
+    day: -390
+    planned_aed: 2632000
+    cumulative_aed: 2632000
+  - month: 2
+    day: -360
+    planned_aed: 2632000
+    cumulative_aed: 5264000
+  - month: 3
+    day: -330
+    planned_aed: 3947000
+    cumulative_aed: 9211000
+  - month: 4
+    day: -300
+    planned_aed: 3947000
+    cumulative_aed: 13158000
+  - month: 5
+    day: -270
+    planned_aed: 5263000
+    cumulative_aed: 18421000
+  - month: 6
+    day: -240
+    planned_aed: 5263000
+    cumulative_aed: 23684000
+  - month: 7
+    day: -210
+    planned_aed: 6579000
+    cumulative_aed: 30263000
+  - month: 8
+    day: -180
+    planned_aed: 6579000
+    cumulative_aed: 36842000
+  - month: 9
+    day: -150
+    planned_aed: 7895000
+    cumulative_aed: 44737000
+  - month: 10
+    day: -120
+    planned_aed: 7895000
+    cumulative_aed: 52632000
+  - month: 11
+    day: -90
+    planned_aed: 9211000
+    cumulative_aed: 61843000
+  - month: 12
+    day: -60
+    planned_aed: 9211000
+    cumulative_aed: 71054000
+  - month: 13
+    day: -30
+    planned_aed: 10526000
+    cumulative_aed: 81580000
+  - month: 14
+    day: 0
+    planned_aed: 10526000
+    cumulative_aed: 92106000
+  - month: 15
+    day: 30
+    planned_aed: 9211000
+    cumulative_aed: 101317000
+  - month: 16
+    day: 60
+    planned_aed: 9211000
+    cumulative_aed: 110528000
+  - month: 17
+    day: 90
+    planned_aed: 7895000
+    cumulative_aed: 118423000
+  - month: 18
+    day: 120
+    planned_aed: 6579000
+    cumulative_aed: 125002000
+  - month: 19
+    day: 150
+    planned_aed: 3947000
+    cumulative_aed: 128949000
+  - month: 20
+    day: 180
+    planned_aed: 2631000
+    cumulative_aed: 131580000
+securities:
+  - id: 'sec-001'
+    number: '999-BND-001'
+    contractor: 'gc-ironbark'
+    held_for: 'developer'
+    kind: 'performance_bond'
+    provider: 'Harbour Example Bank'
+    amount_aed: 8400000
+    from_day: -440
+    expiry_day: 690
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-002'
+    number: '999-BND-002'
+    contractor: 'gc-ironbark'
+    held_for: 'developer'
+    kind: 'advance_guarantee'
+    provider: 'Harbour Example Bank'
+    amount_aed: 3600000
+    from_day: -430
+    expiry_day: 24
+    extension_asked_day: -6
+    renewal_asked_day: null
+  - id: 'sec-003'
+    number: '999-INS-001'
+    contractor: 'gc-ironbark'
+    held_for: 'developer'
+    kind: 'contractors_all_risks'
+    provider: 'Meridian Example Insurance'
+    amount_aed: 84000000
+    from_day: -440
+    expiry_day: 690
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-004'
+    number: '999-INS-002'
+    contractor: 'gc-ironbark'
+    held_for: 'developer'
+    kind: 'third_party'
+    provider: 'Meridian Example Insurance'
+    amount_aed: 10000000
+    from_day: -440
+    expiry_day: 690
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-005'
+    number: '999-INS-003'
+    contractor: 'gc-ironbark'
+    held_for: 'developer'
+    kind: 'workmen'
+    provider: 'Meridian Example Insurance'
+    amount_aed: 5000000
+    from_day: -380
+    expiry_day: -15
+    extension_asked_day: null
+    renewal_asked_day: -18
+  - id: 'sec-006'
+    number: '999-BND-003'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'performance_bond'
+    provider: 'Northpoint Example Bank'
+    amount_aed: 3600000
+    from_day: -400
+    expiry_day: 670
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-007'
+    number: '999-BND-004'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'advance_guarantee'
+    provider: 'Northpoint Example Bank'
+    amount_aed: 2600000
+    from_day: -395
+    expiry_day: 320
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-008'
+    number: '999-INS-004'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'contractors_all_risks'
+    provider: 'Meridian Example Insurance'
+    amount_aed: 36000000
+    from_day: -400
+    expiry_day: 670
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-009'
+    number: '999-INS-005'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'workmen'
+    provider: 'Meridian Example Insurance'
+    amount_aed: 3000000
+    from_day: -400
+    expiry_day: 52
+    extension_asked_day: null
+    renewal_asked_day: null
+fine_amounts:
+  - fine: 'fine-001'
+    responsible: 'gc-ironbark'
+    amount_aed: 5000
+  - fine: 'fine-002'
+    responsible: 'gc-ironbark'
+    amount_aed: 10000
+  - fine: 'fine-003'
+    responsible: 'mep-palmcool'
+    amount_aed: 8000
+  - fine: 'fine-004'
+    responsible: 'gc-ironbark'
+    amount_aed: 15000

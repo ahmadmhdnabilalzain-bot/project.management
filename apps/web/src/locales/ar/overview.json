@@ -35,8 +35,8 @@
     "returnedNote": "للتعديل وإعادة الإرسال",
     "toCompletion": "الأيام حتى إنجاز العقد",
     "pastCompletion": "أيام بعد موعد إنجاز العقد",
-    "behind": "تأخر {{value}} نقطة عن الخطة",
-    "onPlan": "وفق الخطة أو متقدم عليها"
+    "due": "مستحق هذا الأسبوع",
+    "plannedBehind": "المخطط له {{planned}}، تأخر {{value}} نقطة"
   },
   "waitingTitle": {
     "developer": "بانتظار قراركم",
@@ -108,5 +108,22 @@
   "daysLeft_two": "يومان متبقيان",
   "daysLeft_few": "{{count}} أيام متبقية",
   "daysLeft_many": "{{count}} يومًا متبقيًا",
-  "daysLeft_other": "{{count}} يوم متبقٍ"
+  "daysLeft_other": "{{count}} يوم متبقٍ",
+  "hero": {
+    "where": "أين وصل المشروع",
+    "see": "عرض ما ينتظركم",
+    "waits_zero": "لا طلبات اعتماد بانتظاركم",
+    "waits_one": "طلب اعتماد واحد بانتظاركم",
+    "waits_two": "طلبا اعتماد بانتظاركم",
+    "waits_few": "{{count}} طلبات اعتماد بانتظاركم",
+    "waits_many": "{{count}} طلب اعتماد بانتظاركم",
+    "waits_other": "{{count}} طلب اعتماد بانتظاركم",
+    "returned_zero": "لم يُعَد إليكم شيء",
+    "returned_one": "أُعيد إليكم طلب اعتماد واحد",
+    "returned_two": "أُعيد إليكم طلبا اعتماد",
+    "returned_few": "أُعيدت إليكم {{count}} طلبات اعتماد",
+    "returned_many": "أُعيد إليكم {{count}} طلب اعتماد",
+    "returned_other": "أُعيد إليكم {{count}} طلب اعتماد",
+    "none": "لا شيء بانتظاركم"
+  }
 }

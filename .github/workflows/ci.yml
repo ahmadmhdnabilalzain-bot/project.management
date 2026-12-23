@@ -80,7 +80,7 @@ jobs:
       - name: Install Python dev dependencies (hash-pinned)
         run: python3 -m pip install --require-hashes -r requirements-dev.txt
       - name: Unit tests
-        run: python3 -m unittest discover -s scripts/tests -v
+        run: python3 scripts/run_script_tests.py
       - name: Check handover/ledger docs
         run: python3 scripts/check_governance.py
       - name: Check permission catalogue

@@ -252,9 +252,12 @@ describe('one drawing', () => {
 
   it('names_the_current_revision_even_when_the_company_may_not_open_it', async () => {
     await open({ detail: detail({ revisions: [] }) });
-    // Green with a tick here too: the code is current whether or not it may be opened.
+    // The success mark here too: the code is current whether or not it may be opened.
     const current = await screen.findByText(badge('C02 · Current'));
-    expect(current.closest('[class*="positive"]')).not.toBeNull();
+    // What a reader sees: a dot in the positive colour, and beside it the word.
+    const mark = current.closest('[data-tone="success"]');
+    expect(mark).toHaveTextContent('C02 · Current');
+    expect(mark?.querySelector('[aria-hidden="true"]')).toHaveClass('bg-positive');
     expect(
       screen.getByText('Revision C02 is not open to your company. Ask Gulf Build for it.'),
     ).toBeInTheDocument();

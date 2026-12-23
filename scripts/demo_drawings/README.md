@@ -1,8 +1,9 @@
 # Example drawings of the demo project
 
-Twelve A1 sheets of the fictional Larkspur Heights Tower, in
-`apps/api/demo-files/drawings`: a PDF and, beside it, the DXF it was plotted from. Everything
-on them is invented and each title block says it is a demo.
+A1 sheets of the fictional Larkspur Heights Tower, in `apps/api/demo-files/drawings`: a PDF
+and, beside it, the DXF it was plotted from. They cover architecture, structure, electrical, low
+current, plumbing, air conditioning and fire fighting. Everything on them is invented and each
+title block says it is a demo. `manifest.json` lists them.
 
 ## Make them again
 
@@ -24,10 +25,15 @@ ezdxf is installed); another Python, library or font version may give other byte
 | `building.py` | The floor plate that the plans of all disciplines share, so that they line up |
 | `symbols.py` | Sanitary blocks, doors, walls, columns |
 | `frame.py` | Border, title block, review stamp box, key plan, revision table |
-| `sheets/` | One module per sheet; `__init__.py` lists them and their seed records |
+| `kit.py` | Title data, legends, schematic parts and device symbols of the sheets of all systems |
+| `loads.py` | The electrical loads, so that every sheet quotes the same sums |
+| `sheets/` | The sheets, by system; `__init__.py` lists them and their seed records |
 | `plot.py` | Reads a saved DXF and plots its A1 layout to PDF |
 
 Model space is at true size in millimetres; each view is a viewport of the paper layout `A1`.
+
+The sheets of `kit.py` are schematic or coordination drawings for a demonstration. Their sizes
+and loads are consistent with each other; no engineer has checked them.
 
 ## The planted mistakes
 

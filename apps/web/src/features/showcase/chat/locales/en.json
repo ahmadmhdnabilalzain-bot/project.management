@@ -1,0 +1,36 @@
+{
+  "title": "Conversations",
+  "description": "Between the companies that have an account, on a record or in a channel. These are example messages; nothing can be sent from this page.",
+  "empty": "Your company is in no conversation yet.",
+  "list": {
+    "label": "Conversations",
+    "channel": "Channels",
+    "record": "On a record"
+  },
+  "members": "In this conversation",
+  "listSeparator": ", ",
+  "messages": "Messages",
+  "attachments": "Attachments",
+  "back": "All conversations",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "record": {
+    "submittal": "Submittal",
+    "rfi": "Request for information",
+    "document": "Drawing",
+    "inspection": "Inspection",
+    "blocker": "Delay",
+    "meeting": "Meeting",
+    "permit": "Permit",
+    "payment": "Payment claim",
+    "decision": "Client decision"
+  },
+  "task": {
+    "becameTask": "Became a task",
+    "open": "Open",
+    "overdue": "Overdue",
+    "closed": "Done",
+    "owner": "Owner: {{name}}",
+    "due": "Due {{date}}"
+  }
+}
