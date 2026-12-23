@@ -2,12 +2,7 @@ import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/com
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
-import {
-  fingerprintRequest,
-  IDEMPOTENCY_KEY_HEADER,
-  IdempotencyService,
-  parseIdempotencyKey,
-} from '../../platform/idempotency/index.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { versionResource } from './form-template.resource.js';
 import {
@@ -20,6 +15,7 @@ import {
   versionReasonRequestSchema,
 } from './form-version.contract.js';
 import { FormVersionService, type StatusAction } from './form-version.service.js';
+import { commandRequest } from './idempotent-create.js';
 import { actorOf } from './request-actor.js';
 
 const idPipe = new ZodValidationPipe(versionIdParamSchema);
@@ -40,22 +36,14 @@ async function changeStatus(
   body: VersionReasonRequest,
 ): Promise<FormVersionResponse> {
   const actor = actorOf(request);
-  const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
-  if (key === undefined) throw new Error('A required idempotency key is never undefined.');
   const route = action === 'retire' ? retireVersionRoute : revokeVersionRoute;
   const result = await idempotency.execute(
-    {
-      tenantId: actor.tenantId,
-      userId: actor.userId,
-      key,
-      scope: { tenantId: actor.tenantId, partyOrgId: actor.orgId },
-      fingerprint: fingerprintRequest({
-        method: 'POST',
-        routeTemplate: route.path,
-        pathParams: { versionId },
-        body,
-      }),
-    },
+    commandRequest(request, {
+      actor,
+      routeTemplate: route.path,
+      pathParams: { versionId },
+      body,
+    }),
     async (tx) => {
       await versions.changeStatusIn(tx, actor, versionId, action, body.reason);
       // The id only: a whole version, document included, does not fit the store.

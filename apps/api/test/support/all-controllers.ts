@@ -1,5 +1,6 @@
 /** Every controller that can serve a request, for the rules that must hold for all routes. */
 import type { Type } from '@nestjs/common';
+import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface.js';
 import { ModulesContainer, NestFactory } from '@nestjs/core';
 import { AppModule } from '../../src/app.module.js';
 import { loadConfig } from '../../src/config/load-config.js';
@@ -19,10 +20,9 @@ async function bootedControllers(): Promise<Type<unknown>[]> {
     DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
     LOG_LEVEL: 'silent',
   });
-  const context = await NestFactory.createApplicationContext(AppModule.register(config), {
-    preview: true,
-    logger: false,
-  });
+  const options = new NestApplicationContextOptions();
+  Object.assign(options, { preview: true, logger: false });
+  const context = await NestFactory.createApplicationContext(AppModule.register(config), options);
   const modules = context.get(ModulesContainer);
   return [...modules.values()].flatMap((module) =>
     [...module.controllers.values()].map(({ metatype }) => metatype as Type<unknown>),

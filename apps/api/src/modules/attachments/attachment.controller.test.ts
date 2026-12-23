@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAKES_A_COPY_KEY } from '../../platform/authz/require-permission.decorator.js';
 import type { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { createStub } from '../../../test/support/create-stub.js';
 import { AttachmentController } from './attachment.controller.js';
 import type { AttachmentService } from './attachment.service.js';
 import type { IdempotencyService, IdempotentRequest } from '../../platform/idempotency/index.js';
@@ -35,7 +36,7 @@ describe('AttachmentController idempotency', () => {
     const controller = new AttachmentController(
       {} as unknown as AttachmentService,
       idempotency,
-      {} as CursorSigner,
+      createStub<CursorSigner>({}),
     );
     const principal = principalFor('site_engineer', {
       tenantId: TENANT,
