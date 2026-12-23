@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from './class-names';
+import { keepTight } from './tight';
 import { EmptyState } from './empty-state';
 import { SortIcon } from './icons';
 import { Skeleton } from './skeleton';
@@ -70,6 +71,8 @@ export function DataTable<Row>({
 }: DataTableProps<Row>) {
   const { t } = useTranslation(['ui', 'common']);
   const captionId = useId();
+  // A register of many columns gives up a little room between them before it cuts one off.
+  const pad = columns.length > 7 ? 'px-2' : 'px-3';
   const alignClass = (column: DataTableColumn<Row>): string =>
     column.align === 'end' ? 'text-end' : 'text-start';
   const stickyClass = (index: number, surface: string): string | false =>
@@ -100,7 +103,8 @@ export function DataTable<Row>({
                   scope="col"
                   aria-sort={column.isSortable ? (direction ?? 'none') : undefined}
                   className={cx(
-                    'px-3 py-2 text-xs font-medium text-text-faint',
+                    pad,
+                    'py-2 text-xs font-medium text-text-faint',
                     alignClass(column),
                     column.className,
                     stickyClass(index, 'bg-canvas'),
@@ -148,8 +152,10 @@ export function DataTable<Row>({
                 {columns.map((column, index) => (
                   <td
                     key={column.key}
+                    ref={keepTight}
                     className={cx(
-                      'px-3 py-3',
+                      pad,
+                      'py-3',
                       alignClass(column),
                       column.className,
                       stickyClass(index, 'bg-canvas'),
