@@ -1,5 +1,6 @@
 /** The page a developer or a consultant reads: who is on site, and whose papers need action. */
 import { createChartFormatters } from '@pm/charts';
+import type { ReactNode } from 'react';
 import { Skeleton } from '../../../components/ui/skeleton';
 import {
   ChartSuspense,
@@ -10,13 +11,39 @@ import { DataTable } from '../../../components/ui/data-table';
 import { dayFrom, uaeToday, asDate } from '../seed';
 import { Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
 import { isWorkingDay, siteDaysUpTo } from './calendar';
-import { Section, StatePill } from './parts';
-import { usePeople, worstState } from './use-people';
+import { Section } from './parts';
+import { STATE_TONE, usePeople, worstState } from './use-people';
 import { useWords } from './words';
-import { categoryTotals, flagsOf, standingOf, tradeTotals, type Standing } from './workforce';
+import {
+  categoryTotals,
+  datedDays,
+  flagsOf,
+  standingOf,
+  tradeTotals,
+  type Standing,
+} from './workforce';
 
 const TONE = { act: 'danger', watch: 'warning', ok: 'success' } as const;
 const ORDER: Record<Standing, number> = { act: 0, watch: 1, ok: 2 };
+
+/** A cell of two lines or more: the figure, and under it what goes with it. */
+function Stacked({
+  first,
+  children,
+  isNarrow = false,
+}: {
+  readonly first: ReactNode;
+  readonly children: ReactNode;
+  /** Lets a long name wrap, so that the other columns keep their place. */
+  readonly isNarrow?: boolean;
+}) {
+  return (
+    <span className={`flex flex-col items-start gap-1 ${isNarrow ? 'max-w-48' : ''}`}>
+      <span className="font-medium">{first}</span>
+      <span className="flex flex-col items-start gap-0.5 text-sm text-text-muted">{children}</span>
+    </span>
+  );
+}
 
 export function WorkforcePage() {
   const { t, number, format, companyName, trade, dir } = useWords();
@@ -42,7 +69,7 @@ export function WorkforcePage() {
       expired: total('expired'),
       expiring: total('expiring'),
       standing: standingOf(group, flags),
-      papers: flags.length === 0 ? null : worstState(flags.map((flag) => flag.day)),
+      papers: datedDays(flags).length === 0 ? null : worstState(datedDays(flags)),
     };
   });
   const toAct = rows.filter((row) => row.standing === 'act').length;
@@ -131,79 +158,69 @@ export function WorkforcePage() {
               valueOf: (row) => row.standing,
             },
           ]}
+          // Four columns of two lines each, so that the table fits a tablet with the standing in view.
           columns={[
             {
               key: 'company',
               header: t('common.company'),
-              cell: (row) =>
-                row.companyId ? (
-                  <RecordLink to={`people/companies?q=${encodeURIComponent(row.name)}`}>
-                    {row.name}
-                  </RecordLink>
-                ) : (
-                  row.name
-                ),
+              cell: (row) => (
+                <Stacked
+                  isNarrow
+                  first={
+                    row.companyId ? (
+                      <RecordLink to={`people/companies?q=${encodeURIComponent(row.name)}`}>
+                        {row.name}
+                      </RecordLink>
+                    ) : (
+                      row.name
+                    )
+                  }
+                >
+                  <StatusPill tone={TONE[row.standing]}>{t(`standing.${row.standing}`)}</StatusPill>
+                </Stacked>
+              ),
               sortBy: (row) => row.name,
             },
             {
               key: 'deployed',
               header: t('workforce.onProject'),
-              align: 'end',
-              cell: (row) => number(row.deployed),
+              cell: (row) => (
+                <Stacked first={number(row.deployed)}>
+                  {row.fourWeeksAgo !== null &&
+                    t('workforce.wasBefore', { number: number(row.fourWeeksAgo) })}
+                </Stacked>
+              ),
               sortBy: (row) => row.deployed,
             },
             {
-              key: 'change',
-              header: t('workforce.fourWeeksAgo'),
-              align: 'end',
-              cell: (row) => (row.fourWeeksAgo === null ? '—' : number(row.fourWeeksAgo)),
-            },
-            {
               key: 'present',
-              header: t('attendance.present'),
-              align: 'end',
-              cell: (row) => number(row.today.present),
+              header: t('workforce.presentToday'),
+              cell: (row) => (
+                <Stacked first={number(row.today.present)}>
+                  <span>{t('workforce.absentCount', { number: number(row.today.absent) })}</span>
+                  <span>{t('workforce.stoppedCount', { number: number(row.blockedAtGate) })}</span>
+                </Stacked>
+              ),
               sortBy: (row) => row.today.present,
             },
             {
-              key: 'absent',
-              header: t('attendance.absent'),
-              align: 'end',
-              cell: (row) => number(row.today.absent),
-              sortBy: (row) => row.today.absent,
-            },
-            {
-              key: 'blocked',
-              header: t('workforce.stoppedAtGate'),
-              align: 'end',
-              cell: (row) => number(row.blockedAtGate),
-              sortBy: (row) => row.blockedAtGate,
-            },
-            {
               key: 'expired',
-              header: t('state.expired'),
-              align: 'end',
-              cell: (row) => number(row.expired),
-              sortBy: (row) => row.expired,
-            },
-            {
-              key: 'expiring',
-              header: t('state.expiring'),
-              align: 'end',
-              cell: (row) => number(row.expiring),
-              sortBy: (row) => row.expiring,
-            },
-            {
-              key: 'papers',
-              header: t('workforce.companyPapers'),
-              cell: (row) => (row.papers === null ? '—' : <StatePill state={row.papers} />),
-            },
-            {
-              key: 'standing',
-              header: t('standing.label'),
+              header: t('workforce.papers'),
               cell: (row) => (
-                <StatusPill tone={TONE[row.standing]}>{t(`standing.${row.standing}`)}</StatusPill>
+                <Stacked first={t('workforce.expiredCount', { number: number(row.expired) })}>
+                  <span>{t('workforce.expiringCount', { number: number(row.expiring) })}</span>
+                  {row.papers !== null && (
+                    <span className="flex flex-col items-start gap-1">
+                      {t('workforce.companyPapers')}
+                      {/* Short words: the long ones push the column off a tablet. */}
+                      <StatusPill tone={STATE_TONE[row.papers]}>
+                        {t(`workforce.short.${row.papers}`)}
+                      </StatusPill>
+                    </span>
+                  )}
+                </Stacked>
               ),
+              sortBy: (row) => row.expired,
             },
           ]}
         />

@@ -5,6 +5,10 @@ import { CATEGORIES, type Category, type GroupSummary, type Summary } from './su
 
 export type Standing = 'act' | 'watch' | 'ok';
 
+/** The expiry days of the papers that have one. */
+export const datedDays = (flags: readonly CompanyFlag[]): number[] =>
+  flags.flatMap((flag) => flag.day ?? []);
+
 export const flagsOf = (flags: readonly CompanyFlag[], companyId: string | null) =>
   flags.filter((flag) => flag.companyId === companyId);
 
@@ -14,7 +18,7 @@ export function standingOf(
   flags: readonly CompanyFlag[],
 ): Standing {
   const counts = group ? Object.values(group.categories) : [];
-  const states = flags.map((flag) => documentState(flag.day));
+  const states = datedDays(flags).map(documentState);
   const stopped = (group?.blockedAtGate ?? 0) > 0;
   if (stopped || states.includes('expired') || counts.some((c) => c.expired > 0)) return 'act';
   if (states.includes('expiring') || counts.some((c) => c.expiring > 0)) return 'watch';

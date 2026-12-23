@@ -318,6 +318,18 @@
       "height": "yes"
     },
     {
+      "name": "Electrical foreman",
+      "name_ar": "مراقب أعمال الكهرباء",
+      "certificate": "C-ELEC",
+      "height": "no"
+    },
+    {
+      "name": "Electrician's helper",
+      "name_ar": "مساعد كهربائي",
+      "certificate": "none",
+      "height": "no"
+    },
+    {
       "name": "Ceiling fixer",
       "name_ar": "فني أسقف معلّقة",
       "certificate": "none",

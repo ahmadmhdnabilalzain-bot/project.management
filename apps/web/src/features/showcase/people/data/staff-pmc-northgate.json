@@ -2,9 +2,9 @@
   {
     "id": "pos-pmc-director",
     "nationality": "JO",
-    "startDay": -249,
-    "inductionDay": -249,
-    "attendance": "PAPLPPPPPPPPPPPLPPPPPPPPPPPPPP",
+    "startDay": -300,
+    "inductionDay": -300,
+    "attendance": "PPPPPPPPPLPPPAPPPPPLPLPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -41,9 +41,9 @@
   {
     "id": "pos-pmc-pm",
     "nationality": "IN",
-    "startDay": -256,
-    "inductionDay": -256,
-    "attendance": "PPPPPPAPPPPPPPPLPPPPPLPPPPPPPA",
+    "startDay": -178,
+    "inductionDay": -178,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPLPPPLPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -79,10 +79,10 @@
   },
   {
     "id": "pos-pmc-planner",
-    "nationality": "LB",
-    "startDay": -304,
-    "inductionDay": -304,
-    "attendance": "PPPPPPPPPPPPPPPPPAPPPPAPPPPPPP",
+    "nationality": "IN",
+    "startDay": -335,
+    "inductionDay": -335,
+    "attendance": "LPPPPPPPPPPPAAPPPPPPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -108,10 +108,10 @@
   },
   {
     "id": "pos-pmc-cost",
-    "nationality": "GB",
-    "startDay": -301,
-    "inductionDay": -301,
-    "attendance": "PPPPPPPPAPLPPPPPAPPPPPPPPPPPPP",
+    "nationality": "IN",
+    "startDay": -115,
+    "inductionDay": -115,
+    "attendance": "PPPPPAPPPPPPPPPPPPPPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",

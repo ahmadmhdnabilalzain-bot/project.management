@@ -33,6 +33,8 @@ export interface Register {
     readonly status: string;
     readonly shared_day: number;
     readonly due_day: number;
+    /** The new expiry day, once the renewal is done. */
+    readonly new_day?: number;
   }[];
 }
 
@@ -65,7 +67,10 @@ export interface Seat {
 export interface CompanyFlag {
   readonly companyId: string;
   readonly type: string;
-  readonly day: number;
+  /** Absent for a registration that does not run out. */
+  readonly day?: number;
+  /** Public by nature: a tax registration number. */
+  readonly number?: string;
   /** When its renewal was asked for, if it has been. */
   readonly renewalAskedDay?: number;
 }
