@@ -29,6 +29,7 @@ export {
   ChevronIcon,
   ClipboardCheckIcon,
   CloseIcon,
+  ContractIcon,
   ExpandIcon,
   HomeIcon,
   InboxIcon,

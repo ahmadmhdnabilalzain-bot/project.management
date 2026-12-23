@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/zod.js';
+import { accessModeSchema, partyClassSchema } from '../tenancy/party-catalogue.js';
 import {
   CONTRACT_FORMS,
   CONTRACT_KINDS,
@@ -55,12 +56,42 @@ export const contractListQuerySchema = z.strictObject({
   cursor: z.string().max(CONTRACT_CURSOR_MAX).optional(),
 });
 
+/** A role on a contract with the company that holds it, by name. */
+export const contractPartyViewSchema = z.object({
+  participantId: z.uuid(),
+  role: z.enum(CONTRACT_ROLES),
+  organisationId: z.uuid(),
+  organisationName: z.string(),
+  organisationNameAr: z.string().nullable(),
+});
+
+export const contractListItemSchema = contractSchema.extend({
+  parties: z.array(contractPartyViewSchema),
+});
+
 export const contractListSchema = z.object({
-  items: z.array(contractSchema),
+  items: z.array(contractListItemSchema),
   nextCursor: z.string().nullable(),
 });
 
-export const contractPartyListSchema = z.object({ items: z.array(contractPartySchema) });
+export const contractPartyListSchema = z.object({ items: z.array(contractPartyViewSchema) });
+
+/** The companies of one project: a list with a hard limit and no paging. */
+export const MAX_CONTRACT_PARTY_CHOICES = 500;
+
+/** A company a writer may put on a contract. */
+export const contractPartyChoiceSchema = z.object({
+  participantId: z.uuid(),
+  organisationId: z.uuid(),
+  organisationName: z.string(),
+  organisationNameAr: z.string().nullable(),
+  partyClass: partyClassSchema,
+  accessMode: accessModeSchema,
+});
+
+export const contractPartyChoiceListSchema = z.object({
+  items: z.array(contractPartyChoiceSchema).max(MAX_CONTRACT_PARTY_CHOICES),
+});
 
 export const contractValueInputSchema = z.strictObject({
   currency,
@@ -109,6 +140,9 @@ export const contractAuthorityListSchema = z.object({
 });
 
 export type ContractParty = z.infer<typeof contractPartySchema>;
+export type ContractPartyView = z.infer<typeof contractPartyViewSchema>;
+export type ContractListItem = z.infer<typeof contractListItemSchema>;
+export type ContractPartyChoice = z.infer<typeof contractPartyChoiceSchema>;
 export type Contract = z.infer<typeof contractSchema>;
 export type ContractListQuery = z.infer<typeof contractListQuerySchema>;
 export type ContractList = z.infer<typeof contractListSchema>;
