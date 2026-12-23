@@ -13,6 +13,8 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import arabicBlockers from '../../locales/ar/blockers.json';
+import arabicSite from '../../locales/ar/site.json';
 import {
   ACTIVITY_ID,
   blocker,
@@ -287,6 +289,17 @@ describe('one blocker', () => {
     expect(await screen.findByText(words)).toBeInTheDocument();
   });
 
+  it('names_an_earlier_holder_that_the_directory_does_not_list', async () => {
+    const former = '0190c7a1-0000-7000-8000-00000000f001';
+    const record = blocker({
+      history: blocker().history.map((entry) => ({ ...entry, byOrgId: former })),
+      companies: [{ organisationId: former, nameEn: 'Old Holder', nameAr: null }],
+    });
+    await open(RECORD, { records: [record] });
+
+    expect(await screen.findByText('by Old Holder')).toBeInTheDocument();
+  });
+
   it('offers_no_upload_without_the_permission', async () => {
     await open(RECORD, {}, { permissions: ['blocker:view'] });
     await screen.findByText('No files yet');
@@ -395,5 +408,17 @@ describe('editing a blocker', () => {
       body: { impactLevel: 'stopped' },
     });
     expect(Object.keys(sent(editBlockerRoute)[1]?.body as object)).toEqual(['impactLevel']);
+  });
+});
+
+describe('the arabic of these screens', () => {
+  it('addresses_the_reader_in_the_plural_like_the_rest_of_the_app', () => {
+    const words = JSON.stringify([arabicBlockers, arabicSite]);
+
+    expect(
+      words.match(
+        /(?<=["،.] ?|ثم |أو )(اختر|اكتب|اذكر|حدّد|غيّر|تحقق|سجّل|راجع|أدخل|حاول|ضع)(?![\p{L}\p{M}])(?! (شخص|زميل))/gu,
+      ),
+    ).toBeNull();
   });
 });
