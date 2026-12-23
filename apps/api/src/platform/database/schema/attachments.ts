@@ -34,6 +34,15 @@ export const ATTACHMENT_STATUSES = [
 ] as const;
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 
+/**
+ * Why the platform refused a file that a scan could not pass. Kept on the row, so that whoever
+ * added the file learns why, also when the scan ran after an outage.
+ */
+export const ATTACHMENT_REFUSAL_REASONS = ['encrypted'] as const;
+export type AttachmentRefusalReason = (typeof ATTACHMENT_REFUSAL_REASONS)[number];
+
+const refusalList = sql.raw(ATTACHMENT_REFUSAL_REASONS.map((reason) => `'${reason}'`).join(', '));
+
 const statusList = sql.raw(ATTACHMENT_STATUSES.map((status) => `'${status}'`).join(', '));
 
 /** The database role of the abandoned-upload sweeper (`infra/docker/postgres/init/01-roles.sql`). */
@@ -78,6 +87,7 @@ export const attachments = pgTable(
     scanAttempts: integer('scan_attempts').notNull().default(0),
     /** When the last scan finished with a verdict (clean or infected). */
     scannedAt: timestamp('scanned_at', { withTimezone: true }),
+    refusalReason: text('refusal_reason').$type<AttachmentRefusalReason>(),
   },
   (table) => [
     foreignKey({
@@ -106,6 +116,10 @@ export const attachments = pgTable(
     check('attachments_size_positive', sql`${table.sizeBytes} > 0`),
     check('attachments_row_version_positive', sql`${table.rowVersion} >= 1`),
     check('attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),
+    check(
+      'attachments_refusal_valid',
+      sql`${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted')`,
+    ),
     // Class WSH: tenant and project from the transaction, one permissive policy, no OR.
     pgPolicy('tenant_project_scope', {
       as: 'permissive',
@@ -170,6 +184,7 @@ export const grtAttachments = pgTable(
     rowVersion: integer('row_version').notNull().default(1),
     scanAttempts: integer('scan_attempts').notNull().default(0),
     scannedAt: timestamp('scanned_at', { withTimezone: true }),
+    refusalReason: text('refusal_reason').$type<AttachmentRefusalReason>(),
   },
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
@@ -219,6 +234,10 @@ export const grtAttachments = pgTable(
       check('grt_attachments_size_positive', sql`${table.sizeBytes} > 0`),
       check('grt_attachments_row_version_positive', sql`${table.rowVersion} >= 1`),
       check('grt_attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),
+      check(
+        'grt_attachments_refusal_valid',
+        sql`${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted')`,
+      ),
       pgPolicy('tenant_project_scope', {
         as: 'permissive',
         for: 'all',

@@ -42,6 +42,14 @@ import {
   readingClientFolder,
 } from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
+import {
+  CLAMAV_MAX_SCAN_BYTES,
+  checkScannerEnv,
+  effectiveScanner,
+  type ScanConfig,
+  scannerEnvShape,
+  toScanConfig,
+} from './scanner-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
@@ -137,7 +145,9 @@ const workerShape = {
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
   ...workerStorageEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
-  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
+  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
+  /** The API's scanner settings: the worker scans again what waits. */
+  ...scannerEnvShape,
   ...workflowTimerEnvShape,
 };
 
@@ -217,10 +227,14 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
     {
       strict: isStrict(env),
       production: effectiveProfile(env) === 'production',
-      documentsOff: env.MODULES_DISABLED.includes('document-control'),
+      // The virus scan reads files with the same identity as the document jobs.
+      documentsOff:
+        env.MODULES_DISABLED.includes('document-control') &&
+        effectiveScanner(env, effectiveProfile(env)) !== 'clamav',
     },
     context,
   );
+  checkScannerEnv(env, effectiveProfile(env), context);
   checkWorkflowTimers(env, isStrict(env), context);
   if (env.WORKFLOW_TIMERS === 'on' && env.WORKFLOW_TIMER_DATABASE_URL !== undefined) {
     checkLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
@@ -273,6 +287,7 @@ export interface WorkerConfig extends ProcessConfig {
   readonly documentStorage: ObjectStorageConfig | null;
   /** The largest upload there can be. */
   readonly maxUploadBytes: number;
+  readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
   /** Set only with `--with-relay` (demo). */
@@ -382,8 +397,12 @@ export function loadWorkerConfig(
     documentStorage: toDocumentStorage(env, {
       strict: isStrict(env),
       production: effectiveProfile(env) === 'production',
-      enabled: base.moduleSwitches.isEnabled('document-control'),
+      // The virus scan reads files with this identity too.
+      enabled:
+        base.moduleSwitches.isEnabled('document-control') ||
+        effectiveScanner(env, effectiveProfile(env)) === 'clamav',
     }),
+    scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     workflowTimers: toWorkflowTimers(env),

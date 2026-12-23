@@ -3,14 +3,24 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { InstantPosition } from '../../platform/http/instant-cursor.js';
 import { Database } from '../../platform/database/database.js';
-import { attachments, grtAttachments, tenants } from '../../platform/database/schema/index.js';
+import {
+  type AttachmentRefusalReason,
+  attachments,
+  grtAttachments,
+  tenants,
+} from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
 import { addedByPeople } from './record-files.js';
 
 export type NewAttachment = Omit<
   AttachmentRecord,
-  'updatedAt' | 'rowVersion' | 'scanAttempts' | 'scannedAt' | 'completionLeaseUntil'
+  | 'updatedAt'
+  | 'rowVersion'
+  | 'scanAttempts'
+  | 'scannedAt'
+  | 'completionLeaseUntil'
+  | 'refusalReason'
 >;
 
 /** The tenant and project a query runs under: both bound in the transaction for row-level security. */
@@ -55,6 +65,8 @@ export interface AttachmentTransition extends RowAddress {
   readonly countScanAttempt?: boolean;
   /** Sets `scanned_at`: a scan that reached a verdict. */
   readonly scannedAt?: Date;
+  /** Refuses the file for good, with the reason its uploader is told. */
+  readonly refusalReason?: AttachmentRefusalReason;
 }
 
 /** Takes the completion lease of a pending row, if nobody holds it. */
@@ -295,6 +307,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
           completionLeaseUntil: null,
           ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
           ...(change.scannedAt === undefined ? {} : { scannedAt: change.scannedAt }),
+          ...(change.refusalReason === undefined ? {} : { refusalReason: change.refusalReason }),
           ...(change.countScanAttempt === true
             ? { scanAttempts: sql`${attachments.scanAttempts} + 1` }
             : {}),

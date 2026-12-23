@@ -1,4 +1,6 @@
 export {
+  ATTACHMENT_REFUSAL_REASONS,
+  type AttachmentRefusalReason,
   ATTACHMENT_STATUSES,
   ATTACHMENT_SWEEPER_ROLE,
   type AttachmentStatus,

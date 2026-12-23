@@ -12,6 +12,7 @@ export function toAttachmentResponse(attachment: AttachmentRecord): AttachmentRe
     contentType: attachment.declaredContentType,
     sizeBytes: attachment.sizeBytes,
     status: attachment.status,
+    refusalReason: attachment.refusalReason ?? null,
     createdAt: attachment.createdAt.toISOString(),
   };
 }

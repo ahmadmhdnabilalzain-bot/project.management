@@ -92,6 +92,7 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.formVersionRevoked]: 'Form Version Revoked',
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
+  [PROBLEM_CODES.attachmentEncrypted]: 'Password-protected file',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
   [PROBLEM_CODES.attachmentRecordClosed]: 'Record takes no more files',
   [PROBLEM_CODES.grantRoleConflict]: 'Grant role conflict',

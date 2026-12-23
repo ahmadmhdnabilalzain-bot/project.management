@@ -84,6 +84,8 @@ export const PROBLEM_CODES = {
   uploadIncomplete: 'UPLOAD_INCOMPLETE',
   /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
+  /** 422: the uploaded file is locked with a password, so it cannot be scanned and was refused. */
+  attachmentEncrypted: 'ATTACHMENT_ENCRYPTED',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   attachmentRecordClosed: 'ATTACHMENT_RECORD_CLOSED',

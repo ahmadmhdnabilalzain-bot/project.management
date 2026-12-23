@@ -5,7 +5,7 @@ import {
   problemDetailsSchema,
 } from '@pm/contracts';
 import { z } from 'zod';
-import { ATTACHMENT_STATUSES } from '../../platform/database/schema/index.js';
+import { ATTACHMENT_REFUSAL_REASONS, ATTACHMENT_STATUSES } from '../../platform/database/schema/index.js';
 
 // TODO(P3-contracts): move these schemas and routes into `@pm/contracts` (and `ALL_ROUTES`) so
 // they appear in the published OpenAPI document. They live here because this slice may not
@@ -55,6 +55,8 @@ export const attachmentSchema = z.object({
   contentType: z.string(),
   sizeBytes: z.number().int(),
   status: z.enum(ATTACHMENT_STATUSES),
+  /** Why the file was refused for good, when it was: `encrypted` is a password-protected file. */
+  refusalReason: z.enum(ATTACHMENT_REFUSAL_REASONS).nullable(),
   createdAt: z.iso.datetime(),
 });
 export type AttachmentResponse = z.infer<typeof attachmentSchema>;

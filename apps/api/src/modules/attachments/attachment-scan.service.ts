@@ -31,7 +31,7 @@ type ScanLogger = Pick<PinoLogger, 'info' | 'warn'>;
 @Injectable()
 export class AttachmentScanService {
   constructor(
-    @Inject(ObjectStorage) private readonly storage: ObjectStorage,
+    @Inject(ObjectStorage) private readonly storage: Pick<ObjectStorage, 'delete'>,
     @Inject(VirusScanner) private readonly scanner: VirusScanner,
     @Inject(AttachmentTransitions) private readonly transitions: AttachmentTransitions,
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
@@ -43,7 +43,7 @@ export class AttachmentScanService {
 
   /** Returns the attachment after the verdict. A file that needs no scan comes back unchanged. */
   async scan(attachment: AttachmentRecord): Promise<AttachmentRecord> {
-    if (!needsScan(attachment.status)) {
+    if (!needsScan(attachment.status) || (attachment.refusalReason ?? null) !== null) {
       return attachment;
     }
     let current = attachment;
@@ -96,25 +96,41 @@ export class AttachmentScanService {
       );
       return clean;
     }
+    if (verdict.outcome === 'encrypted') {
+      const refused = await this.transitions.moveTo(current, 'scan_failed', {
+        scannedAt: this.runtime.now(),
+        refusalReason: 'encrypted',
+      });
+      await this.removeRefused(refused, {}, 'Attachment is password-protected and was refused');
+      return refused;
+    }
     // Record first: a delete that succeeds before a failed mark would lose the verdict.
     const infected = await this.transitions.moveTo(current, 'infected', {
       scannedAt: this.runtime.now(),
     });
-    await this.removeInfected(infected, verdict.signature);
+    await this.removeRefused(
+      infected,
+      { signature: verdict.signature },
+      'Attachment is infected and was removed',
+    );
     return infected;
   }
 
-  private async removeInfected(infected: AttachmentRecord, signature: string): Promise<void> {
-    const fields = { attachmentId: infected.id, engine: this.scanner.engine, signature };
+  private async removeRefused(
+    refused: AttachmentRecord,
+    detail: Readonly<Record<string, string>>,
+    message: string,
+  ): Promise<void> {
+    const fields = { attachmentId: refused.id, engine: this.scanner.engine, ...detail };
     try {
-      await callStorage(() => this.storage.delete(infected.storageKey));
+      await callStorage(() => this.storage.delete(refused.storageKey));
     } catch (error) {
       this.logger.warn(
         { ...fields, ...failureFields(error) },
-        'Could not remove an infected object; the orphan sweep will',
+        'Could not remove a refused object; the orphan sweep will',
       );
       return;
     }
-    this.logger.warn(fields, 'Attachment is infected and was removed');
+    this.logger.warn(fields, message);
   }
 }
