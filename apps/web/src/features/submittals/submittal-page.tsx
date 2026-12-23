@@ -2,6 +2,7 @@ import type { SubmittalDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ShowcaseSubmittalPanel } from 'virtual:showcase';
 import { ApiError } from '../../api/errors';
 import { Card, ErrorState, Heading, PageHeader, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -126,6 +127,7 @@ function Submittal({
         <div className="flex min-w-0 flex-col gap-4">
           <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
           <DecisionComments steps={submittal.reviewSteps} />
+          <ShowcaseSubmittalPanel reference={submittal.ref} title={title} />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}

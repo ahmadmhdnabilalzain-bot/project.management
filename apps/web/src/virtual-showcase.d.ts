@@ -4,4 +4,5 @@ declare module 'virtual:showcase' {
   /* eslint-disable @typescript-eslint/consistent-type-imports */
   export const showcaseRouteEntries: import('./config/showcase-shell').ShowcaseShell['showcaseRouteEntries'];
   export const ShowcaseMenu: import('./config/showcase-shell').ShowcaseShell['ShowcaseMenu'];
+  export const ShowcaseSubmittalPanel: import('./config/showcase-shell').ShowcaseShell['ShowcaseSubmittalPanel'];
 }
