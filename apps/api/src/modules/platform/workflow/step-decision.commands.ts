@@ -99,8 +99,18 @@ export class StepDecisionCommands {
     }
     const actor = actorOf(principal, scope);
     const { decisions, idempotency, logger, signing } = this.dependencies;
-    const { outcome, comment, signature, reviewDrafts } = parsed.data;
-    const decision = { principal, actor, projectId, stepId, outcome, comment, reviewDrafts };
+    const { outcome, comment, signature, reviewDrafts, resubmissionDueOn } = parsed.data;
+    const terms = resubmissionDueOn === undefined ? {} : { resubmissionDueOn };
+    const decision = {
+      principal,
+      actor,
+      projectId,
+      stepId,
+      outcome,
+      comment,
+      reviewDrafts,
+      ...terms,
+    };
     const expectedVersion = (): number => parseIfMatch(headers['if-match']);
     // Its own transaction, and a no-op once the tenant has a key: a replay signs nothing.
     if (signature !== undefined) await signing.prepare(principal.tenantId);
@@ -192,6 +202,7 @@ export class StepDecisionCommands {
         signature,
         outcome,
         commentSha256: comment === undefined ? null : decisionComment(comment).sha256,
+        resubmissionDueOn: decision.resubmissionDueOn,
         address: request.ip,
       },
       authentication,

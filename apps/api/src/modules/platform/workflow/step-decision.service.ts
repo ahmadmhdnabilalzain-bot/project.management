@@ -7,6 +7,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
 import { stepOutcomePermissions, type StepDefinition } from './domain/definition.js';
 import { WorkflowRuleError } from './domain/errors.js';
@@ -27,6 +28,7 @@ export interface StepDecisionRequest {
   /** `If-Match`: the step `row_version` the caller last saw. */
   readonly expectedStepRowVersion: number;
   readonly signatureEventId?: string | undefined;
+  readonly resubmissionDueOn?: string | undefined;
   /** The review drafts the dialog showed. */
   readonly reviewDrafts?: ReviewDrafts | undefined;
 }
@@ -131,13 +133,38 @@ export class StepDecisionService {
         signatureEventId: request.signatureEventId,
         comment: request.comment,
       });
-      return currentStep(decided.state, request.stepId);
+      const step = currentStep(decided.state, request.stepId);
+      await this.recordTerms(tx, decided.state, step, request);
+      return step;
     } catch (error) {
       if (error instanceof WorkflowRuleError) {
         this.logRefusal(request, error.rule);
       }
       throw error;
     }
+  }
+
+  private async recordTerms(
+    tx: TenantTransaction,
+    state: WorkflowState,
+    step: StepState,
+    request: StepDecisionRequest,
+  ): Promise<void> {
+    const { outcome, resubmissionDueOn } = request;
+    const module = this.dependencies.modules.forRecordType(state.recordType);
+    if (module.recordTerms === undefined) {
+      if (resubmissionDueOn === undefined) return;
+      throw new RequestValidationError([
+        { path: 'resubmissionDueOn', message: 'NOT_ASKED_FOR_THIS_RECORD' },
+      ]);
+    }
+    await module.recordTerms(tx, {
+      instanceId: state.id,
+      cycle: state.cycle,
+      stepKey: step.key,
+      outcome,
+      resubmissionDueOn,
+    });
   }
 
   private async authorise(

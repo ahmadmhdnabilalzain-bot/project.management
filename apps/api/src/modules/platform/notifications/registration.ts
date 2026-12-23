@@ -1,5 +1,5 @@
 import type { ModuleSwitches } from '@pm/contracts';
-import type { RecordDescribers } from './ports.js';
+import type { RecordDescribers, WorkSource } from './ports.js';
 import type { NotificationTypeRegistry } from './domain/notification-type.js';
 
 /**
@@ -12,6 +12,8 @@ export interface NotificationSources {
   readonly switches: ModuleSwitches;
   readonly types: NotificationTypeRegistry;
   readonly describers: RecordDescribers;
+  /** What waits for a person beside the engine's steps, for My Work. */
+  readonly workSources: readonly WorkSource[];
 }
 
 export const NOTIFICATION_SOURCES = Symbol('NOTIFICATION_SOURCES');

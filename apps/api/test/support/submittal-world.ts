@@ -34,20 +34,13 @@ export const PEOPLE = {
   mechanical: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['MEP'] },
   // Seated on request with `join`: a project manager could also take the contractor's check.
   manager: { org: IDS.contractor, role: 'project_manager', disciplines: 'all' },
+  controller: { org: IDS.consultant, role: 'consultant_document_controller', disciplines: 'all' },
+  successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
   supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
-  successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
-  controller: { org: IDS.consultant, role: 'consultant_document_controller', disciplines: 'all' },
 } as const;
 export type Person = keyof typeof PEOPLE;
-/** Seated only by a test that calls `join`: a second person would change who waits for what. */
-const ON_REQUEST: ReadonlySet<Person> = new Set([
-  'manager',
-  'supervisor',
-  'controller',
-  'successor',
-]);
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
 export const COMMENT = 'Add the slip resistance test report and resubmit.';
@@ -119,6 +112,14 @@ async function addSecondContractor(): Promise<void> {
   );
 }
 
+/** Seated by the test that needs them: their roles would change who holds a step elsewhere. */
+const JOIN_LATER: ReadonlySet<Person> = new Set([
+  'manager',
+  'controller',
+  'successor',
+  'supervisor',
+]);
+
 export async function startWorld(): Promise<void> {
   keys.rotateTo('k1');
   fixture = await startGrantsFixture({ poolMax: 6 });
@@ -143,7 +144,7 @@ export async function startWorld(): Promise<void> {
   );
   app = await startAuthApp({}, undefined, fixture.database);
   for (const name of Object.keys(PEOPLE) as Person[]) {
-    if (!ON_REQUEST.has(name)) await join(name);
+    if (!JOIN_LATER.has(name)) await join(name);
   }
 }
 
@@ -197,7 +198,7 @@ async function uploaded(revisionId: string): Promise<string> {
       IDS.contractor,
       userOf('engineer'),
       FILE_BYTES,
-      `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
+      `test/protected-${id}`,
     ],
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [

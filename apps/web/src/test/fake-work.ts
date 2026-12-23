@@ -19,7 +19,7 @@ export function testWorkItem(
   return {
     id,
     projectId: TEST_PROJECT.projectId,
-    stepKey: 'consultantReview',
+    kind: 'consultantReview',
     dueAt: null,
     overdue: false,
     since: '2026-12-20T06:00:00.000Z',
@@ -46,6 +46,8 @@ export interface FakeWork {
   isListSilent?: boolean;
   isCountSilent?: boolean;
   pageSize?: number;
+  /** Items ahead of these that the server leaves out: the reader may no longer open them. */
+  hiddenFirst?: number;
 }
 
 export function fakeWork(items: WorkItemResponse[] = []): FakeWork {
@@ -78,11 +80,12 @@ export function answerWork(
   const size = work.pageSize ?? 50;
   const from = Number(options.query?.['cursor'] ?? '0');
   const next = from + size;
+  const rows = [...Array<null>(work.hiddenFirst ?? 0).fill(null), ...work.items];
   return Promise.resolve({
     status: 200,
     data: {
-      data: work.items.slice(from, next),
-      page: { limit: size, nextCursor: next < work.items.length ? String(next) : null },
+      data: rows.slice(from, next).filter((row) => row !== null),
+      page: { limit: size, nextCursor: next < rows.length ? String(next) : null },
     },
   });
 }
