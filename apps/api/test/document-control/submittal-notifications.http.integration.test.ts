@@ -113,20 +113,30 @@ const moveToDisciplines = (who: Person, disciplines: 'all' | readonly string[]) 
   );
 
 describe('what a reader is shown of a submittal', () => {
+  /** The first day on or after `days` from today, in the UAE, that is not a weekend. */
+  const workingDayIn = (days: number): string => {
+    const day = new Date(Date.now() + 4 * 3_600_000 + days * 86_400_000);
+    while (day.getUTCDay() === 0 || day.getUTCDay() === 6) day.setUTCDate(day.getUTCDate() + 1);
+    return day.toISOString().slice(0, 10);
+  };
+  const feedOf = async (who: Person) => {
+    const response = await call(who, 'GET', '/api/v1/me/notifications?limit=50');
+    // As the web reads it: a date of the wrong shape fails the whole feed, not one notice.
+    return notificationListSchema.parse(response.json()).data;
+  };
+
   it('names the day a review is due, as the contract of the feed takes a day', async () => {
     const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    await deliver();
 
-    const response = await call('checker', 'GET', '/api/v1/me/notifications?limit=50');
-
-    const feedAsTheWebReadsIt = notificationListSchema.parse(response.json());
-    expect(feedAsTheWebReadsIt.data.find((n) => n.record.id === id)?.record.dueDate).toMatch(
-      /^\d{4}-\d{2}-\d{2}$/,
-    );
+    const notice = (await feedOf('resident')).find((n) => n.record.id === id);
+    expect(notice?.record.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('names the day to send a returned one again', async () => {
     const id = await sent();
-    const day = new Date(Date.now() + 4 * 3_600_000 + 9 * 86_400_000).toISOString().slice(0, 10);
+    const day = workingDayIn(9);
     await decide('checker', id, { outcome: 'approved' });
     await decide('resident', id, {
       outcome: 'revise_and_resubmit',
@@ -135,11 +145,9 @@ describe('what a reader is shown of a submittal', () => {
     });
     await deliver();
 
-    const response = await call('engineer', 'GET', '/api/v1/me/notifications?limit=50');
-
-    const returned = notificationListSchema
-      .parse(response.json())
-      .data.find((n) => n.record.id === id && n.typeKey === 'workflow.record_returned');
+    const returned = (await feedOf('engineer')).find(
+      (n) => n.record.id === id && n.typeKey === 'workflow.record_returned',
+    );
     expect(returned?.record.dueDate).toBe(day);
   });
 
