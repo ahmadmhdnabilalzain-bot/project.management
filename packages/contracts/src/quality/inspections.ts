@@ -33,6 +33,8 @@ export type CommentActionStatus = (typeof COMMENT_ACTION_STATUSES)[number];
 /** What this caller may do to this request now; the server says, the screen only offers it. */
 export const INSPECTION_ACTIONS = [
   'edit',
+  /** The place and the work package of a draft may still change. */
+  'move',
   'answer',
   'submit',
   'accept',

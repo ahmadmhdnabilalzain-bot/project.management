@@ -54,6 +54,13 @@ describe('inspection visibility (the party matrix)', () => {
     );
   });
 
+  it('keeps_a_redraft_from_the_consultants_and_leaves_the_client_the_status', () => {
+    const redraft: InspectionInvolvement = { ...request, redraft: true };
+    expect(inspectionVisibility(caller(CONTRACTOR), redraft)).toBe('full');
+    expect(inspectionVisibility(caller(DEVELOPER, true), redraft)).toBe('status_and_result');
+    expect(inspectionVisibility(caller(CONSULTANT), redraft)).toBe('hidden');
+  });
+
   it('lets_another_main_consultant_read_a_sent_request', () => {
     const reader = { ...caller(OTHER_SUB), mainConsultant: true };
     expect(inspectionVisibility(reader, request)).toBe('read_only');

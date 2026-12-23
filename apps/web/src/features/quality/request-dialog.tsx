@@ -28,6 +28,7 @@ export function RequestDialog({
   initial,
   isBusy,
   error,
+  canMove = true,
   onClose,
   onSave,
 }: {
@@ -35,6 +36,8 @@ export function RequestDialog({
   readonly initial?: RequestValues;
   readonly isBusy: boolean;
   readonly error: unknown;
+  /** `false` once the request has been sent: its place and work package are fixed. */
+  readonly canMove?: boolean;
   readonly onClose: () => void;
   readonly onSave: (body: CreateInspectionRequest) => void;
 }) {
@@ -98,22 +101,26 @@ export function RequestDialog({
             onChange={set('disciplineCode')}
           />
         )}
-        <Select
-          label={t('inspection.workPackage')}
-          value={values.wbsNodeId}
-          error={missing('wbsNodeId')}
-          placeholder={t('inspection.choose')}
-          options={nodes(choices.workPackages)}
-          onChange={set('wbsNodeId')}
-        />
-        <Select
-          label={t('inspection.place')}
-          value={values.locationNodeId}
-          error={missing('locationNodeId')}
-          placeholder={t('inspection.choose')}
-          options={nodes(choices.locations)}
-          onChange={set('locationNodeId')}
-        />
+        {canMove && (
+          <>
+            <Select
+              label={t('inspection.workPackage')}
+              value={values.wbsNodeId}
+              error={missing('wbsNodeId')}
+              placeholder={t('inspection.choose')}
+              options={nodes(choices.workPackages)}
+              onChange={set('wbsNodeId')}
+            />
+            <Select
+              label={t('inspection.place')}
+              value={values.locationNodeId}
+              error={missing('locationNodeId')}
+              placeholder={t('inspection.choose')}
+              options={nodes(choices.locations)}
+              onChange={set('locationNodeId')}
+            />
+          </>
+        )}
         <TextArea
           label={t('inspection.reason')}
           hint={t('inspection.reasonHint')}

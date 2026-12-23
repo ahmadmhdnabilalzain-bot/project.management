@@ -83,6 +83,7 @@ export class InspectionBookingService {
     await repository.updateAttempt(tx, attempt.id, {
       submittedBy: principal.userId,
       submittedAt: at,
+      sentNoItpReason: request.noItpReason,
     });
     // Before the engine: it asks who may inspect, which reads the company and the state.
     await this.touch(tx, change.caller, request.id, { counterpartOrgId, status: 'submitted' });

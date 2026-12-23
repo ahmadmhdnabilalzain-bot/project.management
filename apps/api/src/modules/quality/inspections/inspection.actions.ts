@@ -16,6 +16,8 @@ export interface ActingOn {
   readonly isInspector: boolean;
   /** The inspector may not agree a time they sent themselves. */
   readonly isSender: boolean;
+  /** The place and the work package are fixed once a request has been sent. */
+  readonly isFirstAttempt: boolean;
   readonly latestSlot: Slot | undefined;
   readonly may: (permission: Permission) => boolean;
 }
@@ -32,6 +34,7 @@ export function actionsFor(on: ActingOn): InspectionAction[] {
   };
   const offered: Record<InspectionAction, boolean> = {
     edit: edits && status === 'draft',
+    move: edits && status === 'draft' && on.isFirstAttempt,
     answer: (edits && status === 'draft') || (inspects && status === 'scheduled'),
     submit: requester && status === 'draft' && may('wir:submit'),
     accept: books('accept'),

@@ -220,11 +220,15 @@ function Record({
           }}
           isBusy={command.isPending}
           error={command.error}
+          canMove={can('move')}
           onClose={() => {
             setAsking(undefined);
           }}
-          onSave={({ disciplineCode: _fixed, ...body }) => {
-            run({ kind: 'edit', body });
+          onSave={({ disciplineCode: _fixed, wbsNodeId, locationNodeId, ...words }) => {
+            run({
+              kind: 'edit',
+              body: can('move') ? { ...words, wbsNodeId, locationNodeId } : words,
+            });
           }}
         />
       )}

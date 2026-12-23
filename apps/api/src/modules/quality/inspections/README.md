@@ -21,6 +21,10 @@ and none of its free text. `decisions` gives each attempt's outcome and reason,
 with the time of the decision beside the agreed time: an inspector may come
 early.
 
+While a returned or rejected request is redrafted, the client goes on reading
+what was last sent and the consultants read nothing. The place and the work
+package are fixed once a request has been sent.
+
 The screens offer only what the server names: `actions` on the request and on
 each comment action, and the results an open step takes. `GET
 .../inspection-choices` says whether the caller may raise a request and lists the

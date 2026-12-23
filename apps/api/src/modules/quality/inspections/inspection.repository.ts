@@ -27,6 +27,17 @@ export type StoredRequest = RequestRow & { readonly locationPath: string | null 
 
 const AGREED = ['accepted', 'confirmed'];
 
+/** The status a caller is shown: for the client, a redraft still has the one of its last send. */
+function shownStatus(reach: InspectionReach) {
+  const { status, counterpartOrgId, id, currentAttemptNo } = inspectionRequests;
+  if (!reach.clientSide) return sql`${status}`;
+  return sql`case when ${status} = 'draft' and ${counterpartOrgId} is not null then (
+    select case when a.returned_at is not null then 'returned' else a.result end
+      from inspection_attempts a
+     where a.request_id = ${id} and a.attempt_no = ${currentAttemptNo} - 1)
+  else ${status} end`;
+}
+
 /** `visibilityOf`, as a condition: the companies first, then the trade and the place. */
 function withinReach(reach: InspectionReach) {
   const { ownerOrgId, counterpartOrgId, disciplineCode, locationNodeId, status } =
@@ -34,7 +45,8 @@ function withinReach(reach: InspectionReach) {
   const filter = visibleInspections(reach);
   const sent = and(
     isNotNull(counterpartOrgId),
-    ne(status, 'draft'),
+    // The client goes on reading a redraft as it was last sent.
+    reach.clientSide ? undefined : ne(status, 'draft'),
     filter.seesEveryRowStatus ? undefined : eq(counterpartOrgId, filter.involvedOrgId),
   );
   const company = or(eq(ownerOrgId, filter.involvedOrgId), sent);
@@ -79,7 +91,7 @@ export class InspectionRepository {
         and(
           eq(inspectionRequests.projectId, projectId),
           withinReach(reach),
-          status === undefined ? undefined : eq(inspectionRequests.status, status),
+          status === undefined ? undefined : eq(shownStatus(reach), status),
           after === undefined
             ? undefined
             : sql`(${inspectionRequests.createdAt}, ${inspectionRequests.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`,
@@ -228,25 +240,28 @@ export class InspectionRepository {
     await tx.insert(inspectionSlots).values(row);
   }
 
-  /** The agreed start of each of these requests' current attempts. */
+  /** The agreed start of the attempt each of these requests is shown at. */
   async scheduledTimes(
     tx: TenantTransaction,
-    requestIds: readonly string[],
+    requests: readonly Pick<RequestRow, 'id' | 'currentAttemptNo'>[],
   ): Promise<ReadonlyMap<string, Date>> {
-    if (requestIds.length === 0) return new Map();
+    if (requests.length === 0) return new Map();
     const rows = await tx
-      .select({ requestId: inspectionRequests.id, startsAt: inspectionSlots.startsAt })
-      .from(inspectionRequests)
-      .innerJoin(
-        inspectionAttempts,
-        and(
-          eq(inspectionAttempts.requestId, inspectionRequests.id),
-          eq(inspectionAttempts.attemptNo, inspectionRequests.currentAttemptNo),
-        ),
-      )
+      .select({ requestId: inspectionAttempts.requestId, startsAt: inspectionSlots.startsAt })
+      .from(inspectionAttempts)
       .innerJoin(inspectionSlots, eq(inspectionSlots.attemptId, inspectionAttempts.id))
       .where(
-        and(inArray(inspectionRequests.id, [...requestIds]), inArray(inspectionSlots.kind, AGREED)),
+        and(
+          or(
+            ...requests.map((request) =>
+              and(
+                eq(inspectionAttempts.requestId, request.id),
+                eq(inspectionAttempts.attemptNo, request.currentAttemptNo),
+              ),
+            ),
+          ),
+          inArray(inspectionSlots.kind, AGREED),
+        ),
       );
     return new Map(rows.map((row) => [row.requestId, row.startsAt]));
   }

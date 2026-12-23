@@ -128,6 +128,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'inspection_attempts.result_comment': {
     guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
   },
+  'inspection_attempts.sent_no_itp_reason': {
+    guardedBy: 'A copy of inspection_requests.no_itp_reason, taken at the send.',
+  },
   'inspection_attempts.returned_reason': {
     guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
   },

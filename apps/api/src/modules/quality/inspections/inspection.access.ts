@@ -44,10 +44,6 @@ export const may = (
   decide({ principal, permission, resource: inspectionResource(principal, projectId, record) })
     .effect === 'allow';
 
-/** Never sent has no inspecting company; a new attempt is a draft again. */
-export const isUnsent = (record: InspectionAttributes): boolean =>
-  record.counterpartOrgId === null || record.status === 'draft';
-
 /** The consultants that read every sent request of the project (RULINGS §32). */
 const MAIN_CONSULTANTS: ReadonlySet<string> = new Set([
   'lead_consultant',
@@ -70,7 +66,8 @@ export function visibilityOf(
     ownerOrgId: record.ownerOrgId,
     counterpartOrgId: record.counterpartOrgId,
     packageOrgId: null,
-    unsent: isUnsent(record),
+    unsent: record.counterpartOrgId === null,
+    redraft: record.counterpartOrgId !== null && record.status === 'draft',
   });
 }
 

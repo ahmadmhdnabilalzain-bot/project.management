@@ -296,7 +296,7 @@ describe('a work inspection, from draft to result', () => {
 
     const id = await draft();
     const made = await read(engineer, id);
-    expect(made.actions).toEqual(['edit', 'answer', 'submit', 'cancel']);
+    expect(made.actions).toEqual(['edit', 'move', 'answer', 'submit', 'cancel']);
     expect(made.location.nameEn).toBe('B1');
     expect(made.ownerName.nameEn).not.toBe('');
     // The client side reads no draft (RULINGS §32).
@@ -466,10 +466,12 @@ describe('a work inspection, from draft to result', () => {
     });
     await ok(decide(id, 'revise_and_resubmit', 'Drawings missing.'));
     expect((await read(developer, id)).decisions).toEqual([]);
-    // The next attempt is a draft again: inside the contractor until it is sent.
+    const returned = await read(developer, id);
+    // The next attempt is a draft again: inside the contractor until it is sent. The client
+    // goes on reading what was last sent, with no word of the redraft.
     await ok(act(engineer, id, '/attempts'));
-    expect(await statusFor(id)).toBe(404);
-    expect(await listed()).not.toContain(id);
+    expect(await read(developer, id)).toEqual({ ...returned, rowVersion: 1 });
+    expect(await listed()).toContain(id);
     // The consultant who inspected the first attempt wrote none of this one either.
     const seenByInspector = await (
       await as(inspector)
@@ -484,6 +486,63 @@ describe('a work inspection, from draft to result', () => {
     await ok(act(engineer, unsent, '/cancel', { reason: 'Raised twice.' }));
     expect(await statusFor(unsent)).toBe(404);
     expect(await listed()).not.toContain(unsent);
+  });
+
+  it('hides everything of a redraft, also after it was cancelled unsent', async () => {
+    const supervisor = await company('supervision_consultant', 'resident_engineer');
+    const id = await scheduled();
+    await ok(decide(id, 'rejected', 'The cover is short.'));
+    const rejected = await read(developer, id);
+    await ok(act(engineer, id, '/attempts'));
+    const redraft = await read(engineer, id);
+    await ok(
+      send(
+        engineer,
+        'PATCH',
+        `/inspection-requests/${id}`,
+        { noItpReason: 'Words not sent.', notes: 'Not sent either.', lang: 'ar' },
+        redraft.rowVersion,
+      ),
+    );
+    // A different place or activity is a different inspection.
+    const elsewhere = await node('location_nodes', 'building', 'B9');
+    await ok(
+      send(
+        engineer,
+        'PATCH',
+        `/inspection-requests/${id}`,
+        { locationNodeId: elsewhere },
+        (await read(engineer, id)).rowVersion,
+      ),
+      422,
+    );
+
+    expect(await read(developer, id)).toEqual({ ...rejected, rowVersion: 1 });
+    const withStatus = async (status: string) =>
+      (
+        await (
+          await as(developer)
+        ).request('GET', `${BASE}/inspection-requests?limit=100&status=${status}`)
+      ).json<{ items: { id: string; status: string }[] }>().items;
+    expect((await withStatus('rejected')).find((item) => item.id === id)).toMatchObject({
+      status: 'rejected',
+      attemptNo: 1,
+      scheduledFor: SLOT.startsAt,
+    });
+    expect((await withStatus('draft')).map((item) => item.id)).not.toContain(id);
+
+    await ok(act(engineer, id, '/cancel', { reason: 'Not needed.' }));
+    for (const person of [inspector, supervisor]) {
+      expect(await read(person, id)).toMatchObject({
+        status: 'cancelled',
+        noItpReason: 'No plan point covers this pour.',
+        notes: null,
+        lang: 'en',
+        checklist: [],
+        slots: [],
+      });
+    }
+    expect((await read(engineer, id)).noItpReason).toBe('Words not sent.');
   });
 
   it('keeps why each attempt was returned or rejected, for the companies involved', async () => {
@@ -508,6 +567,14 @@ describe('a work inspection, from draft to result', () => {
         { attemptNo: 2, outcome: 'returned', comment: 'Drawings missing.', agreedFor: null },
       ]);
     }
+    const { rows } = await run(
+      `select returned_reason, result, result_comment from inspection_attempts
+         where request_id = $1 and attempt_no = 2`,
+      [id],
+    );
+    expect(rows).toEqual([
+      { returned_reason: 'Drawings missing.', result: null, result_comment: null },
+    ]);
     await expect(
       run(`update inspection_attempts set returned_reason = 'x' where returned_at is not null`),
     ).rejects.toThrow(/cannot change/);

@@ -28,8 +28,8 @@ export type OpenStepOf = (
   userId: string,
 ) => Promise<{ readonly stepId: string; readonly rowVersion: number } | null>;
 
-/** The summaries of a set of requests, with the names a screen shows. */
-async function summaries(
+/** How a set of requests is summarised, with the names a screen shows. */
+async function naming(
   tx: TenantTransaction,
   projectId: string,
   requests: readonly StoredRequest[],
@@ -78,6 +78,12 @@ function decisionOf(attempt: AttemptRow, agreed: Date | undefined): InspectionDe
   return [];
 }
 
+/** What the client reads while a request is redrafted: the last send, no word of the redraft. */
+function asLastSent(request: StoredRequest, sent: AttemptRow): StoredRequest {
+  const status = sent.returnedAt === null ? (sent.result ?? request.status) : 'returned';
+  return { ...request, status, currentAttemptNo: sent.attemptNo, rowVersion: 1 };
+}
+
 export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
@@ -114,12 +120,31 @@ export class InspectionReads {
     const rows = await this.repository.list(tx, projectId, reach, filter, limit + 1);
     const shown = rows.slice(0, limit);
     const next = rows.length > limit ? (shown.at(-1)?.position ?? null) : null;
-    const times = await this.repository.scheduledTimes(
-      tx,
-      shown.map((row) => row.id),
-    );
-    const { of } = await summaries(tx, projectId, shown, times);
-    return { items: shown.map(of), next };
+    const client = principal.partyType === 'developer';
+    const items = await this.summaries(tx, projectId, shown, client);
+    return { items, next };
+  }
+
+  private async summaries(
+    tx: TenantTransaction,
+    projectId: string,
+    requests: readonly StoredRequest[],
+    client: boolean,
+  ): Promise<InspectionSummary[]> {
+    const seen: StoredRequest[] = [];
+    for (const request of requests) {
+      const redraft = client && request.status === 'draft';
+      const sent = redraft ? await this.lastSent(tx, request.id) : undefined;
+      seen.push(sent ? asLastSent(request, sent) : request);
+    }
+    const times = await this.repository.scheduledTimes(tx, seen);
+    const { of } = await naming(tx, projectId, seen, times);
+    return seen.map(of);
+  }
+
+  private async lastSent(tx: TenantTransaction, requestId: string) {
+    const attempts = await this.repository.attempts(tx, requestId);
+    return attempts.findLast((attempt) => attempt.submittedAt !== null);
   }
 
   /** What a new request may name, for whoever raises one. */
@@ -154,16 +179,22 @@ export class InspectionReads {
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<InspectionDetail> {
     const { request, isInvolved, readsDetail } = await this.visible(tx, caller, id);
     const { principal } = caller;
-    const attempt = await this.repository.attempt(tx, request);
-    const scheduled = await this.repository.scheduledTimes(tx, [request.id]);
-    const { of, company } = await summaries(tx, caller.projectId, [request], scheduled);
+    const current = await this.repository.attempt(tx, request);
+    // Outside its writer, an attempt that was never sent is read as the one before it.
+    const unsent = principal.orgId !== request.ownerOrgId && current.submittedAt === null;
+    const sent = unsent ? await this.lastSent(tx, request.id) : undefined;
+    const hidesRedraft = sent !== undefined && request.status === 'draft';
+    const attempt = hidesRedraft ? sent : current;
+    const shown = hidesRedraft ? asLastSent(request, sent) : request;
+    const scheduled = await this.repository.scheduledTimes(tx, [shown]);
+    const { of, company } = await naming(tx, caller.projectId, [shown], scheduled);
     const isInspector = principal.orgId === request.counterpartOrgId;
     const isRequester = principal.orgId === request.ownerOrgId;
     const status = request.status as InspectionDetail['status'];
     const allows = (permission: Permission) =>
       may(principal, caller.projectId, permission, request);
     // An attempt that was not sent stays inside the company that is writing it.
-    const readsAttempt = readsDetail && (isRequester || attempt.submittedAt !== null);
+    const readsAttempt = readsDetail && (!unsent || hidesRedraft);
     const attempts = readsDetail ? await this.repository.attempts(tx, request.id) : [];
     const agreed = await this.repository.agreedTimes(
       tx,
@@ -180,7 +211,7 @@ export class InspectionReads {
         : null;
     const latest = slots.at(-1);
     return {
-      ...of(request),
+      ...of(shown),
       counterpartName: request.counterpartOrgId === null ? null : company(request.counterpartOrgId),
       actions: isInvolved
         ? actionsFor({
@@ -188,6 +219,7 @@ export class InspectionReads {
             isRequester,
             isInspector,
             isSender: attempt.submittedBy === principal.userId,
+            isFirstAttempt: request.currentAttemptNo === 1,
             latestSlot: latest && {
               kind: latest.kind as InspectionDetail['slots'][number]['kind'],
               startsAt: latest.startsAt,
@@ -196,9 +228,9 @@ export class InspectionReads {
             may: allows,
           })
         : [],
-      noItpReason: readsDetail ? request.noItpReason : null,
+      noItpReason: readsDetail ? (sent ? sent.sentNoItpReason : request.noItpReason) : null,
       notes: readsAttempt ? attempt.notes : null,
-      lang: attempt.lang as InspectionDetail['lang'],
+      lang: (sent ?? attempt).lang as InspectionDetail['lang'],
       result: attempt.result as InspectionDetail['result'],
       decisions: attempts.flatMap((one) => decisionOf(one, agreed.get(one.id))),
       isInvolved,
