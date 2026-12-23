@@ -11,6 +11,7 @@ const WORKER = {
   APP_COMMIT: '0123abc',
   VALKEY_URL: 'rediss://valkey:6379',
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
+  AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:audit-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   WORKFLOW_TIMERS: 'off',
