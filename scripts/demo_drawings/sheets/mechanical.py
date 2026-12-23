@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import building as b
-from kit import FIRE, MEP_DESIGN, MEP_SITE, TYPICAL, Head, apartments, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, symbol, tank, valve
+from kit import FIRE, MEP_DESIGN, MEP_SITE, LEVELS, TYPICAL, Head, apartments, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, symbol, tank, valve
 
 # Cooling of the whole tower: apartments at 5.3 kW each plus the common areas.
 APARTMENT_KW, COMMON_KW = 72 * 5.3, 40.0
 COOLING_KW = APARTMENT_KW + COMMON_KW
 CHILLER_KW = 220
 FLOW_LS = COOLING_KW / (4.19 * 6)  # chilled water at 6 K difference
-FLOORS = tuple(l for l in (("GF", 0.0), ("L2", 7.2), ("L3", 10.8), ("L4", 14.4), ("L5", 18.0),
-                           ("L6", 21.6), ("L7", 25.2), ("L8", 28.8), ("L9", 32.4), ("L10", 36.0), ("RF", 39.6)))
+FLOORS = LEVELS
 CHWS, CHWR = "M-PIPE-CHWS", "M-PIPE-CHWR"
 
 
@@ -79,7 +78,7 @@ def extract(revision: str):
 def chw_riser(revision: str):
     sheet = start()
     c = sheet.paper
-    ys = floor_lines(c, 30, 660, 100, 38, FLOORS)
+    ys = floor_lines(c, 30, 660, 100, 34, FLOORS)
     roof = ys["RF"]
     for i, x in enumerate((110, 190)):
         box(c, x, roof + 34, 60, 22, f"CHILLER {i + 1}", f"air cooled, {CHILLER_KW} kW", "6 / 12 °C", layer="M-EQPM", size=2.0)
@@ -287,19 +286,19 @@ def sprinklers(revision: str):
 def wet_riser(revision: str):
     sheet = start()
     c = sheet.paper
-    ys = floor_lines(c, 30, 660, 110, 38, (("B1", -3.6),) + FLOORS)
+    ys = floor_lines(c, 30, 660, 110, 34, LEVELS)
     for x, label in ((250, "WET RISER 1, STAIR 1"), (420, "WET RISER 2, STAIR 2")):
         c.line((x, ys["B1"] + 14), (x, ys["RF"] + 24), "M-PIPE-CHWS", 80)
         c.text((x + 3, ys["RF"] + 28), label, 2.2, bold=True)
-        for name in ("B1", "GF") + TYPICAL:
+        for name in ("B1", "GF", "L1") + TYPICAL:
             y = ys[name] + 18
             c.line((x, y), (x + 22, y), "M-PIPE-CHWS")
             valve(c, (x + 10, y))
             box(c, x + 40, y, 36, 11, "LANDING VALVE", "+ HOSE REEL", layer="M-EQPM", size=1.5)
     c.line((520, ys["B1"] + 14), (520, ys["L10"] + 40), "M-PIPE-CHWR", 80)
     c.text((524, ys["L10"] + 37), "SPRINKLER RISER", 2.2, bold=True)
-    for name in TYPICAL:
-        y = ys[name] + 30
+    for name in ("B1", "GF", "L1") + TYPICAL:
+        y = ys[name] + 28
         c.line((520, y), (600, y), "M-PIPE-CHWR")
         valve(c, (532, y))
         box(c, 552, y, 18, 8, "FS", layer="M-EQPM", size=1.8)
@@ -390,5 +389,5 @@ def fire_pumps(revision: str):
         "Pump running and fault signals to the fire alarm panel.",
         "Weekly start test from the pressure drop.",
         "Keep 1000 mm clear around every pump.",
-    ), ("MEP-FF-001  Wet riser diagram",), status="SHOP DRAWING")
+    ), ("MEP-FF-001  Wet riser diagram",), status="SHOP DRAWING", area=((32300, 12000, 39500, 17750),))
     return finish(sheet, head, revision)

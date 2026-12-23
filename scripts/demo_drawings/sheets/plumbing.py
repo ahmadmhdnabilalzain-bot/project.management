@@ -5,20 +5,19 @@ from __future__ import annotations
 import math
 
 import building as b
-from kit import MEP_DESIGN, PLUMBING, TYPICAL, Head, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, tank, valve
+from kit import MEP_DESIGN, PLUMBING, LEVELS, TYPICAL, Head, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, tank, valve
 
 PEOPLE = 72 * 2.5  # residents: apartments times persons each
 LITRES = 200  # per person per day
 DAILY_M3 = PEOPLE * LITRES / 1000
-FLOORS = tuple(l for l in (("B1", -3.6), ("GF", 0.0), ("L2", 7.2), ("L3", 10.8), ("L4", 14.4), ("L5", 18.0),
-                           ("L6", 21.6), ("L7", 25.2), ("L8", 28.8), ("L9", 32.4), ("L10", 36.0), ("RF", 39.6)))
+FLOORS = LEVELS
 CW, HW, SOIL, WASTE, VENT = "M-PIPE-CHWS", "M-PIPE-CHWR", "E-CONT", "M-PIPE-CDRN", "A-HIDDEN"
 
 
 def water_riser(revision: str):
     sheet = start()
     c = sheet.paper
-    ys = floor_lines(c, 30, 660, 110, 36, FLOORS)
+    ys = floor_lines(c, 30, 660, 110, 33, FLOORS)
     # ground tank and transfer pumps
     tank(c, 80, ys["B1"] + 3, 160, ys["B1"] + 30, "GROUND TANK", f"{DAILY_M3:.0f} m3, 2 cells")
     c.line((40, ys["GF"] + 12), (80, ys["GF"] + 12), CW)
@@ -87,6 +86,20 @@ def _iso(x, y, z):
     """Isometric projection of a point in mm, onto the paper at 1:20."""
     a = math.radians(30)
     return (560 + (x - y) * math.cos(a) / 20, 300 + ((x + y) * math.sin(a) + z) / 20)
+
+
+def _bathrooms():
+    """The bathroom of each apartment on the plate."""
+    import building as b
+
+    boxes = []
+    for x0, face, side, _, _ in b.units():
+        ya, yb = face + side * 100, face + side * 2400
+        boxes.append((x0 + 4950, min(ya, yb), x0 + 7100, max(ya, yb)))
+    return tuple(boxes)
+
+
+BATHROOMS = _bathrooms()
 
 
 def bathroom(revision: str):
@@ -163,7 +176,7 @@ def bathroom(revision: str):
         "Isolating valve on cold and hot at the bathroom entry.",
         "No joint in pipe buried in the floor screed.",
         "Floor drains with 75 mm water seal.",
-    ), ("ARC-GA-101  General arrangement", "MEP-PL-002  Drainage riser"), status="SHOP DRAWING", schematic=True)
+    ), ("ARC-GA-101  General arrangement", "MEP-PL-002  Drainage riser"), status="SHOP DRAWING", area=BATHROOMS)
     return finish(sheet, head, revision)
 
 
@@ -226,14 +239,14 @@ def pump_room(revision: str):
         "Pumps on inertia bases with flexible connections.",
         "Door sill raised 150 mm to hold a leak.",
         "Ventilate the room at 6 air changes an hour.",
-    ), ("MEP-PL-001  Water riser",), status="SHOP DRAWING")
+    ), ("MEP-PL-001  Water riser",), status="SHOP DRAWING", area=((0, 12000, 7200, 17750),))
     return finish(sheet, head, revision)
 
 
 def drainage_riser(revision: str):
     sheet = start()
     c = sheet.paper
-    ys = floor_lines(c, 30, 660, 110, 36, FLOORS)
+    ys = floor_lines(c, 30, 660, 110, 33, FLOORS)
     for stack in range(8):
         x = 110 + stack * 68
         c.line((x, ys["GF"] - 12), (x, ys["RF"] + 14), SOIL, 70)

@@ -32,6 +32,7 @@ class Head:
     references: tuple[str, ...] = ()
     status: str = "ISSUED FOR CONSTRUCTION"
     schematic: bool = False
+    area: tuple[tuple[float, float, float, float], ...] = ()
 
 
 def start() -> Sheet:
@@ -54,7 +55,7 @@ def finish(sheet: Sheet, head: Head, revision: str) -> tuple[Sheet, Info]:
         number=head.number, revision=revision, title=head.title, originator=head.originator,
         discipline=head.discipline, scale=head.scale, date=head.date, status=head.status,
         revisions=tuple(history), notes=notes, references=head.references, drawn="S.A.",
-        checked="M.R.", key_plan=not head.schematic,
+        checked="M.R.", key_plan=not head.schematic, area=head.area,
     )
     frame(sheet, info)
     return sheet, info
@@ -138,6 +139,7 @@ def tank(c, x1, y1, x2, y2, *lines, water=0.7):
 
 def floor_lines(c, x1, x2, y0, pitch, names_from_levels=LEVELS, size=2.2):
     """The floors of a riser diagram, bottom up. Returns {floor: y of its slab}."""
+    c.sheet.floors.append(tuple(name for name, _ in names_from_levels))
     ys = {}
     for index, (name, level) in enumerate(names_from_levels):
         y = y0 + index * pitch
@@ -201,6 +203,18 @@ def _middle():
     return TextEntityAlignment.MIDDLE_CENTER
 
 
+def _lamp_emergency(b):
+    b.add_circle((0, 0), 170)
+    b.add_line((-120, -120), (120, 120))
+    b.add_line((-120, 120), (120, -120))
+
+
+def _exit(b):
+    b.add_lwpolyline([(-260, -130), (260, -130), (260, 130), (-260, 130)], close=True)
+    b.add_line((-150, 0), (150, 0))
+    b.add_lwpolyline([(70, 70), (150, 0), (70, -70)])
+
+
 def _socket(b):
     b.add_arc((0, 0), 150, 0, 180)
     b.add_line((-150, 0), (150, 0))
@@ -228,7 +242,7 @@ def _outlet(b):
     b.add_lwpolyline([(-140, -100), (140, -100), (0, 150)], close=True)
 
 
-_BLOCKS = {
+_BLOCKS = {"LAMP-EM": _lamp_emergency, "EXIT": _exit, 
     "SOCKET": _socket, "SWITCH": _switch, "LAMP": _lamp, "BOARD": _board, "DATA": _outlet,
     "SMOKE": _circle_with("S"), "HEAT": _circle_with("H"), "CALL-POINT": _circle_with("M"),
     "SOUNDER": _circle_with("B"), "READER": _circle_with("R"), "INTERCOM": _circle_with("I"),

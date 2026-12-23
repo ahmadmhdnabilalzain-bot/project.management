@@ -118,7 +118,7 @@ def column_schedule(revision: str):
         "Concrete grade steps down as shown; do not mix on one pour.",
         "Fire resistance 2 hours.",
         "Cube results to the engineer at 7 and 28 days.",
-    ), ("STR-FD-101  Foundation and pile plan",), schematic=True)
+    ), ("STR-FD-101  Foundation and pile plan",))
     return finish(sheet, head, revision)
 
 
@@ -249,7 +249,7 @@ def core_wall(revision: str):
         "Construction joints roughened and cleaned before the next pour.",
         "Coupling beams over doors reinforced diagonally where noted.",
         "Survey verticality at every third floor.",
-    ), ("STR-FD-101  Foundation and pile plan", "STR-ST-402  Staircase"))
+    ), ("STR-FD-101  Foundation and pile plan", "STR-ST-402  Staircase"), area=((14400, 0, 25100, 5600),))
     return finish(sheet, head, revision)
 
 
@@ -331,5 +331,5 @@ def staircase(revision: str):
         "Cover 25 mm, fire resistance 2 hours.",
         "Cast after the core walls, on starter bars from kickers.",
         "Nosings with a contrasting anti-slip strip.",
-    ), ("STR-CW-401  Core wall", "ARC-SE-202  Building section"))
+    ), ("STR-CW-401  Core wall", "ARC-SE-202  Building section"), area=((14600, 200, 17200, 5600), (22300, 200, 24900, 5600)))
     return finish(sheet, head, revision)

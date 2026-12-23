@@ -125,11 +125,51 @@ def sld(revision: str):
     return finish(sheet, head, revision)
 
 
+def _transformer_room_section(sheet) -> None:
+    """Section B-B: y runs from the back wall (0) to the door wall (5000), looking west."""
+    s = sheet.view(40, (478, 200, 200, 170), (2500, 1450))
+    for z1, z2 in ((-300, 0), (3300, 3500)):
+        s.area(-300, z1, 5300, z2, "CONC", "A-DETL-PATT")
+        s.rect(-300, z1, 5300, z2, "S-CONC")
+    # back wall with the high outlet louvre, door wall with the low inlet louvre in the door
+    for z1, z2 in ((0, 2400), (3100, 3300)):
+        s.area(-200, z1, 0, z2, "BLOCK", "A-DETL-PATT")
+        s.rect(-200, z1, 0, z2, "A-WALL")
+    s.area(5000, 2100, 5200, 3300, "BLOCK", "A-DETL-PATT")
+    s.rect(5000, 2100, 5200, 3300, "A-WALL")
+    s.rect(5060, 0, 5140, 2100, "A-DOOR")
+    for z in range(2450, 3100, 100):
+        s.line((-200, z), (0, z + 60), "M-DUCT")
+    for z in range(200, 900, 100):
+        s.line((5060, z + 60), (5140, z), "M-DUCT")
+    s.rect(900, 150, 2000, 2200, "M-EQPM", 70)
+    for y in (1050, 1850):
+        s.circle((y, 75), 75, "M-EQPM")
+    s.text((1450, 1250), "TX-1", 2.4, "MC", bold=True)
+    s.text((1450, 950), "1000 kVA", 1.8, "MC")
+    s.rect(300, -250, 700, 0, "A-HIDDEN")
+    s.pline([(500, -120), (750, -120), (750, 500), (900, 500)], "E-ELV-CABL")
+    s.pline([(1450, 2200), (1450, 2650), (4900, 2650)], "E-CONT", weight=70)
+    s.line((5000, 500), (4200, 500), "M-DUCT", 50)
+    s.solid([(4200, 500), (4350, 560), (4350, 440)], "M-DUCT")
+    s.text((4200, 700), "COOL AIR IN", 1.8, "MC")
+    s.line((800, 2850), (100, 2850), "M-DUCT", 50)
+    s.solid([(100, 2850), (250, 2910), (250, 2790)], "M-DUCT")
+    s.text((900, 2850), "HOT AIR OUT", 1.8, "ML")
+    s.text((3500, 2780), "LV BUSBAR TO MDB", 1.8, "MC")
+    s.text((-350, 3200), "LOUVRE 1000 x 700", 1.6, "MR")
+    s.leader((5100, 600), (5500, 1200), ["DOOR LOUVRE", "1000 x 700"], 1.7)
+    s.leader((550, -200), (1300, -700), ["CABLE TRENCH 400 x 250"], 1.8)
+    s.dims([0, 900, 2000, 5000], -950, "x", -300)
+    s.dims([0, 2200, 3300], -650, "y", -200)
+    sheet.paper.title((495, 198), "B", "SECTION B-B, TRANSFORMER ROOM", "1:40", 130)
+
+
 def substation(revision: str):
     sheet = start()
     v = sheet.view(40, (30, 205, 440, 370), (5600, 2900))
     from symbols import door, wall
-    # RMU room, transformer room, LV room: ground floor, grids 1-2 / A-B
+    # RMU room, transformer room, LV room: ground floor, grids 1 to 3 / A-B
     wall(v, -200, -200, 11400, 0)
     for x in (-200, 2800, 6400):
         wall(v, x, 0, x + 200, 5000)
@@ -153,7 +193,7 @@ def substation(revision: str):
         v.text((x + w / 2, 1200), name, 1.6, "MC")
     v.line((6900, 1600), (10500, 1600), "E-CONT", 50)
     for x1, x2 in ((500, 2300), (3700, 5500)):
-        v.rect(x1, 250, x2, 500, "A-HIDDEN")
+        v.rect(x1, 300, x2, 700, "A-HIDDEN")
     v.line((2300, 1050), (3700, 1050), "E-ELV-CABL")
     v.line((5500, 1450), (6900, 1450), "E-ELV-CABL")
     v.text((1400, 3900), "RMU ROOM", 2.6, "MC", bold=True)
@@ -165,9 +205,11 @@ def substation(revision: str):
     v.dims([0, 5000], -800, "y", -300)
     v.dims([3000, 3700, 5500, 6400], 3000, "x", 2000)
     v.dims([0, 800, 1600, 2800, 5000], 11900, "y", 11500)
+    v.dims([0, 900, 2000, 5000], 3350, "y", 3700)
+    v.section_mark((4150, 4900), (4150, -900), "B", "002", (-1, 0))
     v.section_mark((8000, 4900), (8000, -900), "A", "002", (1, 0))
     sheet.paper.title((45, 212), 1, "SUBSTATION AND LV ROOM - PLAN", "1:40", 140)
-    s = sheet.view(25, (485, 290, 190, 280), (2300, 1500))
+    s = sheet.view(40, (478, 390, 200, 175), (2400, 1450))
     s.area(-300, -300, 5300, 0, "CONC", "A-DETL-PATT")
     s.rect(-300, -300, 5300, 0, "S-CONC")
     s.area(-300, 3300, 5300, 3500, "CONC", "A-DETL-PATT")
@@ -186,17 +228,20 @@ def substation(revision: str):
     s.dims([0, 2200, 2600, 3300], 5750, "y", 5300)
     s.leader((1200, 2650), (2200, 2900), ["CABLE TRAY"], 1.9)
     s.leader((500, -120), (1500, -900), ["CABLE TRENCH 400 x 250"], 1.9)
-    sheet.paper.title((495, 297), "A", "SECTION A-A", "1:25", 80)
+    sheet.paper.title((495, 388), "A", "SECTION A-A, LV ROOM", "1:40", 110)
+    _transformer_room_section(sheet)
     c = sheet.paper
-    c.table((30, 180), (60, 40, 40, 90), [
+    c.table((30, 190), (60, 40, 40, 90), [
         ("CLEARANCE", "REQUIRED mm", "PROVIDED mm", "REMARK"),
         ("In front of MDB", "1200", "3400", "Draw-out of the ACB"),
         ("Behind MDB", "800", "800", "Rear access, form 4b"),
-        ("Transformer to wall, sides", "600", "700", "Utility to confirm"),
-        ("Transformer to wall, rear", "600", "900", "Ventilation path"),
+        ("Transformer to wall, left / right", "600", "700 / 900", "Utility to confirm"),
+        ("Transformer to the back wall", "600", "900", "Section B-B, hot air outlet"),
+        ("Transformer to the door wall", "1000", "3000", "Withdrawal through the double door"),
+        ("Above the transformer", "600", "1100", "Section B-B"),
         ("Room height, clear", "3000", "3300", ""),
     ], row_h=6.5, size=2.1, title="CLEARANCES")
-    c.table((280, 180), (14, 110, 30), [
+    c.table((280, 190), (14, 110, 30), [
         ("No.", "EQUIPMENT", "MASS kg"),
         ("1", "Ring main unit, SF6, 3 way", "450"),
         ("2", "Cast resin transformer 1000 kVA", "2400"),
@@ -204,14 +249,14 @@ def substation(revision: str):
         ("4", "Battery and charger for tripping", "80"),
     ], row_h=6.5, size=2.1, title="EQUIPMENT")
     legend(c, 480, 180, (("E-CONT", "Switchgear"), ("E-ELV-CABL", "Cable or busbar route"), ("A-HIDDEN", "Cable trench below floor"), ("A-WALL", "Blockwork wall, 2 h")))
-    head = Head("MEP-EL-002", ("SUBSTATION AND LV ROOM", "LAYOUT AND SECTION"), MEP_DESIGN, "MEP", "1:40 / 1:25", "20 MAR 2026", (
-        "Ground floor, grids 1-2 / A-B, with direct access from the road for the utility.",
+    head = Head("MEP-EL-002", ("SUBSTATION AND LV ROOM", "LAYOUT AND SECTION"), MEP_DESIGN, "MEP", "1:40", "20 MAR 2026", (
+        "Ground floor, grids 1 to 3 / A-B, with direct access from the road for the utility.",
         "RMU and transformer rooms are keyed to the utility. Doors open outwards.",
         "Fire rating of walls and floor 2 hours, doors 2 hours.",
         "Ventilation: 0.1 m3/s of air per kW of losses; transformer losses 12 kW.",
         "No water or drain pipe may cross these rooms.",
         "Cable trench with chequered plate cover.",
-    ), ("MEP-EL-001  Single line diagram",))
+    ), ("MEP-EL-001  Single line diagram",), area=((0, 0, 11400, 5200),))
     return finish(sheet, head, revision)
 
 
@@ -273,7 +318,7 @@ def mdb(revision: str):
         "20 % spare space on the busbar, one spare way fitted.",
         "Currents at 400 V and 0.9 power factor.",
         "Lugs and glands sized for the cables shown.",
-    ), ("MEP-EL-001  Single line diagram", "MEP-EL-002  Substation layout"), status="SHOP DRAWING", schematic=True)
+    ), ("MEP-EL-001  Single line diagram", "MEP-EL-002  Substation layout"), status="SHOP DRAWING", area=((6600, 0, 11400, 5000),))
     return finish(sheet, head, revision)
 
 
@@ -403,5 +448,5 @@ def generator(revision: str):
         "Exhaust discharges above roof level, away from intakes.",
         "Room walls and door 2 hour fire rated, acoustic lining.",
         "Weekly no-load test, monthly test on load.",
-    ), ("MEP-EL-001  Single line diagram",))
+    ), ("MEP-EL-001  Single line diagram",), area=((32300, 0, 39500, 6000),))
     return finish(sheet, head, revision)
