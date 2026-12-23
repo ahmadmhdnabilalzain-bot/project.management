@@ -758,3 +758,4 @@ half an hour after the first.
 - Owner, 14:59: "yea when client own the contractor we will program that specially for that client" (L-092). Nothing is built for it in the master.
 - To ask the owner after the showing: about 20 real AutoCAD drawings, to try the free converter on. They never go into the repository.
 - Owner, about 15:01: "so have you made a list of gaps from those competitors?" Leader: not as a list until then, only a summary in the chat. It is written now: `docs/product/competitor-gaps.md`, 20 gaps with a decision on each. New finds: writing the programme in the app, measuring on drawings (both needed for L-091), patterns in daily reports, reading bills.
+- Owner, 15:05: "any sub session waiting on you?" Leader: yes, seven had finished and waited for a decision or the next task; all were answered at 15:08.
