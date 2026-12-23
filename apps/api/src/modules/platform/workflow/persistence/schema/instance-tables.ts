@@ -216,7 +216,7 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   grtDefinerPolicy(table),
   submitterDefinerPolicy(table),
   ...grtWritePolicies(),
-    ...grtCopyReadsOnlyPolicies(table, { type: table.recordType, id: table.recordId }),
+  ...grtCopyReadsOnlyPolicies(table, { type: table.recordType, id: table.recordId }),
 ]).enableRLS();
 
 export const conWorkflowInstance = pgTable(

@@ -51,8 +51,8 @@ draft opened after an approval can be neither withdrawn nor, without a discard, 
   above the old one's. Only its own company holds it, so every other company's answer stays the
   same byte for byte until it is sent. After a return the submit calls `resubmit` (the next cycle
   of the same instance).
-- **Readers** (design 02 section 2.4.8). From the first step outside the contractor, the developer's
-  side and every consultant office hold a `copy` grant: `SubmittalWorkflow.onStepOpened` gives it,
+- **Readers** (design 02 section 2.4.8). From the first step outside the contractor, the companies of
+  design 02 section 2.4.8 hold a `copy` grant, which reads and never writes: `SubmittalWorkflow.onStepOpened` gives it,
   `document-control.share-submittals-on-activation` gives it to a company that joins later. An
   office that does not see a submittal it should: check that its participant is `active` with a
   login, that the consultant's step has opened, then the failed jobs of that consumer.

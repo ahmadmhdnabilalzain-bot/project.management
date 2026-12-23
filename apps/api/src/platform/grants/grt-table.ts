@@ -81,10 +81,7 @@ export interface GrantedRecord {
   readonly id: AnyPgColumn;
 }
 
-function holdsNoCopy(
-  table: Omit<GrtTableColumns, 'id'>,
-  record: GrantedRecord,
-): SQL {
+function holdsNoCopy(table: Omit<GrtTableColumns, 'id'>, record: GrantedRecord): SQL {
   if (typeof record.type === 'string') assertRecordType(record.type);
   const type = typeof record.type === 'string' ? sql.raw(`'${record.type}'`) : record.type;
   return sql`not exists (

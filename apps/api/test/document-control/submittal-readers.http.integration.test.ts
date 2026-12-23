@@ -441,7 +441,10 @@ describe('what a company may do to the rows themselves', () => {
     for (const orgId of WRITERS) {
       for (const [at, update] of updates.entries()) {
         const changed = await attempt(orgId, update);
-        expect([at, typeof changed === 'number' && changed > 0 ? 'ok' : changed]).toEqual([at, 'ok']);
+        expect([at, typeof changed === 'number' && changed > 0 ? 'ok' : changed]).toEqual([
+          at,
+          'ok',
+        ]);
       }
       expect(await attempt(orgId, addStep(orgId))).toBe(1);
     }

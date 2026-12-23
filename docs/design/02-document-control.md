@@ -348,12 +348,14 @@ Required fields of the kind (R-24, for example `spec_section` or the datasheet) 
 
 #### 2.4.8 Who reads a submittal without a step of it (ledger L-083, L-084)
 
-The developer's side and every consultant office have the full picture and never have to ask anybody.
+The client's side and the consultants who supervise the work have the full picture and never have to ask anybody.
 
-- **Who.** Every active company of the project with a login in the classes `developer` and `consultant`. Not another contractor, a subcontractor or a supplier.
+- **Who.** Every active company of the project with a login whose party type is `developer`, `pmc`, `cost_consultant`, `lead_consultant` or `supervision_consultant` reads every submittal. A design office (`mep_consultant`, `design_subconsultant`) may be the contractor's own, and the product does not record who appointed it: it reads the submittals it holds a step of, and those of a trade it answers for (an active responsibility row for the trade whose code is the submittal's discipline code, in lower case). Not another contractor, a subcontractor or a supplier.
 - **When.** When the submittal reaches the consultant's side: the first step that is not the contractor's own check opens, at the submit when there is no such check. Each later revision is given at the same moment of its own round. A draft and the contractor's own check stay inside the contractor.
 - **What.** A `copy` grant on the submittal and on the revision: the register, the page, dates, files and state. The outcome, comments, marks, sheet, stamped file, signatures and marked copy follow the rule of every other company (RULINGS §26 and §33): after the round has ended, and never the contractor's internal check. A company that reviews keeps the `reviewer` grant of its step.
-- **Read means read.** No work item, no notification and no action comes with it.
+- **Read means read.** No work item, no notification and no action comes with it. In the database a company that holds `copy` inserts, updates and deletes no row of the submittal, its files, review steps and marks, or its approval. The company of a step that holds `copy` is given `reviewer` instead. The row of the contractor's own check in `submittal_review_steps` is read by the originator alone.
+- **Asking again.** A reader may ask again for a failed document. Each company has its own limit of five after the first request.
+- **A sender that is suspended or removed** passes nothing on until it is active again.
 - **Priced kinds are not shared.** The code holds the list of shared kinds (`mas`, `shop_drawing`); a new kind states itself before it compiles.
 - **Who passes it on.** The contractor, as originator, in the transaction of the step. A company that becomes active later is given what has reached the consultant by a consumer of `participant.activated`, one transaction per submittal in the originator's scope. Submittals that existed when the rule was installed are granted once by a data migration.
 - **Removal.** A removed company loses these grants with all others. A `copy` grant never makes a record wait for a hand-over.
