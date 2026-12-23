@@ -15,6 +15,8 @@ import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
+import { StepReassignCommands } from './step-reassign.commands.js';
+import { StepReassignService } from './step-reassign.service.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
 import { WorkflowRegistry } from './workflow-registry.js';
@@ -103,6 +105,37 @@ const LOG_CONTEXT = 'Workflow';
           logger,
         });
         return new StepDecisionCommands(decisions, idempotency, logger);
+      },
+    },
+    {
+      provide: StepReassignCommands,
+      inject: [
+        WorkflowEngineService,
+        IdempotencyService,
+        getLoggerToken(LOG_CONTEXT),
+        WORKFLOW_MODULE_REGISTRY,
+        WORKFLOW_ASSIGNEE_RESOLVER,
+        MODULE_SWITCHES,
+      ],
+      useFactory: (
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+        modules: ModuleRegistry,
+        resolver: AssigneeResolver,
+        switches: ModuleSwitches,
+      ): StepReassignCommands => {
+        const reassignments = new StepReassignService({
+          engine,
+          instances: new InstanceRepository(),
+          templates: new TemplateRepository(),
+          modules,
+          resolver,
+          switches,
+          stageOf: readProjectStage,
+          logger,
+        });
+        return new StepReassignCommands(reassignments, idempotency, logger);
       },
     },
   ],

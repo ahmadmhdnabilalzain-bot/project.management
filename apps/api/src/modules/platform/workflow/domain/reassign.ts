@@ -2,7 +2,13 @@ import type { WorkflowDefinition } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
 import { eligibleOf } from './rules.js';
 import { entryFor, newRun, resolveStep } from './stage.js';
-import { type Candidate, type EngineDeps, type Transition, type WorkflowState, draft } from './state.js';
+import {
+  type Candidate,
+  type EngineDeps,
+  type Transition,
+  type WorkflowState,
+  draft,
+} from './state.js';
 import { scheduleTimers } from './timers.js';
 
 export interface ReassignInput {

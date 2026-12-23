@@ -233,6 +233,10 @@ const stepColumns = () => ({
   candidates: jsonb('candidates')
     .notNull()
     .default(sql`'[]'::jsonb`),
+  /** Who resolved the step's role again, why, and from whom to whom. Append only. */
+  reassignments: jsonb('reassignments')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   openedAt: timestamp('opened_at', { withTimezone: true }),
   dueAt: timestamp('due_at', { withTimezone: true }),
   outcome: text('outcome'),
@@ -250,6 +254,7 @@ const stepColumns = () => ({
 type StepColumns = Columns<ReturnType<typeof stepColumns>>;
 
 const stepChecks = (prefix: string, table: StepColumns) => [
+  check(`${prefix}_reassignments_list`, sql`jsonb_typeof(${table.reassignments}) = 'array'`),
   check(`${prefix}_status_valid`, inList(table.status, WORKFLOW_STEP_STATUSES)),
   check(
     `${prefix}_outcome_valid`,

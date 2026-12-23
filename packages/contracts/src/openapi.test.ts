@@ -37,6 +37,7 @@ describe('buildOpenApiDocument', () => {
       '/openapi.json',
       '/ready',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
+      '/v1/projects/{projectId}/workflow/steps/{stepId}/reassign',
     ]);
   });
 

@@ -35,7 +35,9 @@ describe('reassigning a step whose people changed', () => {
     reminders: [],
     escalation: [],
   } as const;
-  const chain = definition(serial(step('review', { sla: { ...sla, reminders: [], escalation: [] } })));
+  const chain = definition(
+    serial(step('review', { sla: { ...sla, reminders: [], escalation: [] } })),
+  );
 
   it('gives the step to whoever holds the role now, and keeps its due date and timers', async () => {
     const { state } = await start(chain, { candidates: { review: ['leaver'] } });
@@ -194,7 +196,10 @@ describe('who is handed a work item', () => {
 describe('a group whose steps can all be deemed', () => {
   const deemed = {
     allowDeemed: true,
-    sla: { due: { unit: 'calendar_days', amount: 7 }, deemedAfter: { unit: 'calendar_days', amount: 1 } },
+    sla: {
+      due: { unit: 'calendar_days', amount: 7 },
+      deemedAfter: { unit: 'calendar_days', amount: 1 },
+    },
   } as const;
   const raw = (rank: readonly string[]) => ({
     deemedBasis: 'template',
@@ -215,7 +220,7 @@ describe('a group whose steps can all be deemed', () => {
   const without = ['rejected', 'revise_and_resubmit', 'approved_with_comments', 'approved'];
 
   it('must rank deemed_accepted, or the group could never have a result', () => {
-    expect(() => validateDefinition(raw(without))).toThrowError(
+    expect(() => validateDefinition(raw(without))).toThrow(
       expect.objectContaining({
         rule: 'TEMPLATE_INVALID',
         issues: [{ path: 'group g', message: 'outcomeRank does not rank "deemed_accepted"' }],

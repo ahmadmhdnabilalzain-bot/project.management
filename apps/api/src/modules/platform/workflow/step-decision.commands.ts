@@ -36,7 +36,7 @@ export interface StepDecisionCommandRequest {
   readonly body: unknown;
 }
 
-const view = (step: StepState): StepDecisionResponse => ({
+export const view = (step: StepState): StepDecisionResponse => ({
   id: step.id,
   key: step.key,
   status: step.status,
@@ -46,7 +46,7 @@ const view = (step: StepState): StepDecisionResponse => ({
 });
 
 /** Who the caller is on the project, read from the seat. Without a seat nothing may be decided. */
-function actorOf(principal: Principal, scope: RequestScope): ActorContext {
+export function actorOf(principal: Principal, scope: RequestScope): ActorContext {
   const { partyOrgId, participantId } = scope;
   if (partyOrgId === undefined || participantId === undefined) {
     throw new Error('The request scope names no seat on the project.');

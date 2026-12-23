@@ -144,6 +144,18 @@ The caller, their organisation and their participant come from the seat the sess
 
 A decision also passes the project stage gate (`platform/authz/stage-check.ts`, shared with the guard) once the policy has allowed it: `422 STAGE_GATE_CLOSED`.
 
+## When the people of a step change
+
+A step's candidates are resolved when it opens. `POST /v1/projects/{projectId}/workflow/steps/{stepId}/reassign` (`If-Match`, `Idempotency-Key`, `{reason}`) resolves the role of an open or unassignable step again. Nobody is named in the request, and a submitter is never a result. The caller holds `approval_step:reassign`, sees the record, and belongs to the step's company or the submitting one.
+
+An open step keeps its due date and timers. `onStepOpened` runs again, work items are handed out again, and `workflow.reassigned` is audited. Who, why and from whom to whom is read in the step's `reassignments` column (append only); the audit chain holds hashes.
+
+Refusals: `NO_ELIGIBLE_ASSIGNEE` (give somebody the role first) and `ASSIGNEES_UNCHANGED`. Nothing reassigns by itself when a seat or role changes yet: an administrator does it.
+
+## One person, one step of a group
+
+With `distinctActors`, a decision that would leave another open step of the stage without a person is refused with `DECISION_WOULD_STRAND_STEP`. The other candidate decides first, or a step is reassigned. A work item goes only to a candidate whom no maker-checker rule bars; `candidates` keeps everyone, so that the barred person still gets the specific refusal.
+
 ## What is not connected yet
 
 | Part               | Until then                                           | Who connects it                       |

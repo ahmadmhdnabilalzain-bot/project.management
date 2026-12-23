@@ -131,8 +131,9 @@ export interface WorkflowModulePort {
    * The hooks below are optional: a module implements the ones it needs. They run like `onClosed`,
    * in the same transaction while the instance row is locked, so a throw rolls everything back.
    * A handler must be idempotent, short and bounded (no outbound calls, no file work) and must not
-   * call the engine's write API. Every `onStepOpened` is followed by exactly one `onStepDecided` or
-   * `onStepCancelled` for the same step (property P-15).
+   * call the engine's write API. Every step `onStepOpened` was called for is followed by exactly one
+   * `onStepDecided` or `onStepCancelled` (property P-15). A reassignment calls `onStepOpened`
+   * again for the same step, with its new candidates.
    */
   onStepOpened?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
   onStepDecided?(tx: TenantTransaction, context: StepHookContext): Promise<void>;

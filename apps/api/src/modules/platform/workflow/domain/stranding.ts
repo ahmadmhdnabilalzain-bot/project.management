@@ -60,9 +60,7 @@ export function strandsSibling(run: Run, step: StepState, actorId: string): bool
     return false;
   }
   const siblings = openSiblings(run, step);
-  return (
-    coverable(run, siblings, actorId) < Math.min(stillNeeded, coverable(run, siblings, null))
-  );
+  return coverable(run, siblings, actorId) < Math.min(stillNeeded, coverable(run, siblings, null));
 }
 
 /** After a decision: the open steps of the stage whose work item its actor must no longer hold. */

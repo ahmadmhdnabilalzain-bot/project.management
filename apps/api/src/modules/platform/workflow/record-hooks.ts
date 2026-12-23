@@ -34,12 +34,15 @@ export interface HookLogger {
 
 type StepEffect = Extract<
   WorkflowEffect,
-  { type: 'step_decided' | 'step_cancelled' | 'step_opened' | 'step_unassignable' }
+  {
+    type:
+      'step_decided' | 'step_cancelled' | 'step_opened' | 'step_reassigned' | 'step_unassignable';
+  }
 >;
 
 /** What ends is told before what starts, so a module revokes a grant before it gives the next one. */
 const ENDING = ['step_decided', 'step_cancelled'] as const;
-const STARTING = ['step_opened', 'step_unassignable'] as const;
+const STARTING = ['step_opened', 'step_reassigned', 'step_unassignable'] as const;
 
 /**
  * Tells the record's module what a transition did (ADR-0014 D1, ER-6): first the steps that ended,
@@ -106,6 +109,8 @@ async function guarded(
 
 const HOOK_OF_EFFECT = {
   step_opened: 'onStepOpened',
+  // The people changed, so the module shows the record to the step's company again.
+  step_reassigned: 'onStepOpened',
   step_decided: 'onStepDecided',
   step_cancelled: 'onStepCancelled',
   step_unassignable: 'onUnassignable',

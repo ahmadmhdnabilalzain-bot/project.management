@@ -104,4 +104,30 @@ export const decideWorkflowStepRoute = {
   },
 } as const satisfies RouteContract;
 
-export const WORKFLOW_ROUTES: readonly RouteContract[] = [decideWorkflowStepRoute];
+/** Why a step is resolved again. Nobody is named: the step goes to whoever holds its role now. */
+export const stepReassignRequestSchema = z.strictObject({ reason: decisionCommentSchema });
+export type StepReassignBody = z.infer<typeof stepReassignRequestSchema>;
+
+export const reassignWorkflowStepRoute = {
+  operationId: 'reassignWorkflowStep',
+  method: 'post',
+  path: '/v1/projects/{projectId}/workflow/steps/{stepId}/reassign',
+  summary: 'Resolve the role of a workflow step again (If-Match and Idempotency-Key required)',
+  tags: ['workflow'],
+  responses: {
+    200: { description: 'The step as reassigned.', schema: stepDecisionResponseSchema },
+    400: problemResponse('The path, a header or the body is not valid.'),
+    401: problemResponse('No authenticated caller.'),
+    403: problemResponse('The caller may see the step but not reassign it.'),
+    404: problemResponse('No such step, or not one the caller may see.'),
+    409: problemResponse('The step changed, is not open, or the same key is in progress.'),
+    422: problemResponse('A rule refuses the reassignment, or the key was reused.'),
+    428: problemResponse('If-Match is missing.'),
+    503: problemResponse('The workflow engine is not fully connected on this installation.'),
+  },
+} as const satisfies RouteContract;
+
+export const WORKFLOW_ROUTES: readonly RouteContract[] = [
+  decideWorkflowStepRoute,
+  reassignWorkflowStepRoute,
+];
