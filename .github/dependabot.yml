@@ -106,8 +106,11 @@ updates:
     labels:
       - dependencies
   # Python checking tools: requirements-dev.in, compiled to the hash-pinned requirements-dev.txt.
+  # scripts/demo_drawings holds the libraries that draw the demo sheets, run by hand.
   - package-ecosystem: pip
-    directory: "/"
+    directories:
+      - "/"
+      - "/scripts/demo_drawings"
     schedule:
       interval: weekly
       day: monday

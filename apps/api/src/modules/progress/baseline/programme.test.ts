@@ -17,6 +17,7 @@ const root: ExistingNode = {
   nodeType: 'project',
   method: null,
   uom: null,
+  responsibleOrgId: null,
   hasSteps: false,
   hasEntries: false,
 };
@@ -156,6 +157,26 @@ describe('readProgramme', () => {
 
     const parent = read([PACKAGE, leaf('a2', { parent: 'a1' })], [root, sub, used]);
     expect(parent.errors.map((error) => error.code)).toContain('NODE_HAS_ENTRIES');
+  });
+
+  it('keeps the responsible company of a leaf that has progress', () => {
+    const sub = { ...root, id: 'sub', parentId: 'root', code: 'SUB', nodeType: 'package' };
+    const used = {
+      ...sub,
+      id: 'a1',
+      parentId: 'sub',
+      code: 'A1',
+      nodeType: 'activity',
+      method: 'manual_percent' as const,
+      responsibleOrgId: 'somebody else',
+      hasEntries: true,
+    };
+
+    expect(read([PACKAGE, leaf('a1')], [root, sub, used]).errors).toEqual([
+      { line: 3, column: 'responsible_org', code: 'RESPONSIBLE_FIXED' },
+    ]);
+    const unused = { ...used, hasEntries: false };
+    expect(read([PACKAGE, leaf('a1')], [root, sub, unused]).errors).toEqual([]);
   });
 
   it('warns when the declared weights of one group do not add up', () => {

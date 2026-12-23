@@ -1,4 +1,5 @@
-import { and, count, eq, gt, sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
+import { auditEvents } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { grtSignatureChallenge } from './signature-evidence.schema.js';
 
@@ -24,25 +25,47 @@ export async function insertChallenge(
   return row.expiresAt;
 }
 
+const WINDOW_MS = 60_000;
+
 /**
- * How many challenges this person made in the last minute, held under a lock on the person so that
- * requests made together are counted one after the other. The database clock counts.
+ * The query of {@link recentChallenges}, so that a test can ask the database for its plan. The
+ * cutoff is a bound value: a volatile `clock_timestamp()` there would read the whole log.
  */
-export async function countRecentChallenges(
+export function recentChallengesQuery(userId: string, now: Date): SQL {
+  const since = new Date(now.getTime() - WINDOW_MS).toISOString();
+  return sql`
+    select count(*)::int as made,
+           (extract(epoch from min(${auditEvents.occurredAt})) * 1000)::float8 as oldest_ms
+      from ${auditEvents}
+     where ${auditEvents.occurredAt} > ${since}::timestamptz
+       and ${auditEvents.actorId} = ${userId}
+       and ${auditEvents.action} = 'signature.challenge_created'`;
+}
+
+/**
+ * The challenges this person made in the last minute, in every company and project of the
+ * installation: counted in the audit chain, which the tenant reads as a whole, where the challenge
+ * rows are private to a company. Held under a lock on the person, so that requests made together
+ * are counted one after the other. `clock` is the one that writes `occurred_at`, read after the
+ * lock is held.
+ */
+export async function recentChallenges(
   tx: TenantTransaction,
   userId: string,
-): Promise<number> {
+  clock: () => Date,
+): Promise<{ readonly made: number; readonly oldestLeavesInSeconds: number }> {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`signature:${userId}`}, 0))`,
   );
-  const [row] = await tx
-    .select({ made: count() })
-    .from(grtSignatureChallenge)
-    .where(
-      and(
-        eq(grtSignatureChallenge.userId, userId),
-        gt(grtSignatureChallenge.createdAt, sql`clock_timestamp() - interval '1 minute'`),
-      ),
-    );
-  return row?.made ?? 0;
+  const now = clock();
+  const { rows } = await tx.execute<{ made: number; oldest_ms: number | null }>(
+    recentChallengesQuery(userId, now),
+  );
+  const oldest = rows[0]?.oldest_ms ?? now.getTime();
+  const wait = Math.ceil((oldest + WINDOW_MS - now.getTime()) / 1000);
+  // Another instance's clock may be ahead of this one: never more than the window.
+  return {
+    made: rows[0]?.made ?? 0,
+    oldestLeavesInSeconds: Math.min(WINDOW_MS / 1000, Math.max(1, wait)),
+  };
 }

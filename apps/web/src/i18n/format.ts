@@ -43,15 +43,16 @@ export function createFormatters({
     language === 'ar'
       ? { day: 'numeric', month: 'long', year: 'numeric' }
       : { dateStyle: 'medium' };
+  // A date style cannot be mixed with single time fields, so Arabic names each of them.
+  const dateTimeStyle: Intl.DateTimeFormatOptions =
+    language === 'ar'
+      ? { ...dateStyle, hour: 'numeric', minute: '2-digit', second: '2-digit' }
+      : { dateStyle: 'medium', timeStyle: 'medium' };
   return {
     locale,
     number: (value, options) => new Intl.NumberFormat(locale, options).format(value),
     date: (value) => new Intl.DateTimeFormat(locale, { ...dateStyle, timeZone }).format(value),
     dateTime: (value) =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'medium',
-        timeZone,
-      }).format(value),
+      new Intl.DateTimeFormat(locale, { ...dateTimeStyle, timeZone }).format(value),
   };
 }

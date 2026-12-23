@@ -32,6 +32,10 @@ database:
     secretRef:
       name: pm-db-timer
       key: WORKFLOW_TIMER_DATABASE_URL
+  auditor:
+    secretRef:
+      name: pm-db-auditor
+      key: AUDIT_VERIFY_DATABASE_URL
 
 events:
   signingKey:
@@ -51,6 +55,10 @@ objectStorage:
     name: pm-s3-sweep
   documentCredentialsSecretRef:
     name: pm-s3-documents
+
+renderer:
+  credentialsSecretRef:
+    name: pm-renderer
 
 oidc:
   issuerUrl: https://id.example.test/realms/pm

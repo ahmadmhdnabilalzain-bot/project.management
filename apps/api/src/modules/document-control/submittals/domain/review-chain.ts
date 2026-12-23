@@ -42,6 +42,8 @@ export const isReviewStepKey = (key: string): key is ReviewStepKey =>
 export const INTERNAL_STEP_KEYS: ReadonlySet<string> = new Set(['contractorCheck']);
 
 export const DEFAULT_SUBMITTAL_CHAIN = {
+  // Raise it with every change below, or no tenant that holds the chain gets the change.
+  revision: 3,
   stages: [
     {
       step: {
@@ -60,11 +62,18 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         label: { en: 'Consultant review', ar: 'مراجعة الاستشاري' },
         permission: REVIEW_STEPS.consultantReview.permission,
         constraints: { actorNot: ['instance.submitter'] },
+        // The consultant's answer goes out signed; the contractor's own check is not (R-25).
+        signatureRequired: true,
+        // Design `digital-signatures-basic.md` 2.3: a review signature asks no second factor. A step
+        // that says nothing is read as asking for one (RULINGS §25).
+        signatureMinAcr: 'pm-password',
         // Design 02 §3.3: A and B need the right to approve, C and D the right to reject.
         // Design 02 §4.2: 14 calendar days for materials and shop drawings. It reminds and marks
         // the step overdue; nothing is ever decided because a date passed.
         sla: {
           due: { unit: 'calendar_days', amount: 14 },
+          // The days begin when the record reaches the consultant; a day off moves the date on.
+          dueOnWorkingDay: true,
           reminders: [{ fraction: 0.8 }],
         },
         outcomes: [
@@ -80,6 +89,24 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
 } as const;
 
 /**
+ * The chain as it stood before signing was asked of the consultant. The demo seed decides its
+ * past reviews under it, so that no signature is ever made up for them.
+ */
+export const SUBMITTAL_CHAIN_WITHOUT_SIGNATURE = {
+  stages: DEFAULT_SUBMITTAL_CHAIN.stages.map(({ step }) => {
+    const {
+      signatureRequired: _asked,
+      signatureMinAcr: _level,
+      ...unsigned
+    } = step as typeof step & {
+      readonly signatureRequired?: boolean;
+      readonly signatureMinAcr?: string;
+    };
+    return { step: unsigned };
+  }),
+};
+
+/**
  * Nobody decides on what they prepared or sent. The template says it and the submit passes it to the
  * engine again, so a republished template cannot drop the rule.
  */
@@ -87,3 +114,15 @@ export const REVIEW_CONSTRAINTS = Object.keys(REVIEW_STEPS).map((stepKey) => ({
   stepKey,
   actorNot: ['instance.submitter'],
 }));
+
+/**
+ * The key of an approval still to come once a step at `stageIndex` is decided: another step of
+ * that stage or of a later one that nobody has decided in this cycle.
+ */
+export function approvalStillOpen(
+  steps: readonly { readonly key: string; readonly stageIndex: number }[],
+  stageIndex: number,
+  decided: ReadonlySet<string>,
+): string | undefined {
+  return steps.find((step) => step.stageIndex >= stageIndex && !decided.has(step.key))?.key;
+}

@@ -5,10 +5,12 @@ import {
 } from '../platform/redaction/registered-values.js';
 import { ConfigValidationError } from './load-config.js';
 import { loadRelayConfig, loadWorkerConfig } from './process-config.js';
+import { TEST_SCANNER, TEST_SCAN_STORAGE } from '../../test/support/scanner-environment.js';
 
 const BASE = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   TELEMETRY_MODE: 'off',
   CLIENT_NAME: 'test-client',
   APP_VERSION: 'v1.2.3',
@@ -19,8 +21,10 @@ const TIMER_URL = 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full
 const WORKER = {
   ...BASE,
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
+  AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:audit-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
+  ...TEST_SCAN_STORAGE,
   MODULES_DISABLED: 'quality,document-control',
 };
 

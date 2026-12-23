@@ -47,6 +47,7 @@ export const validPayload = () => ({
   decisive_outcome: 'approved' as const,
   closed_by: 'user' as const,
   reason_code: 'voided' as const,
+  withdrawn_step_ids: ['55555555-5555-4555-8555-555555555555'],
   cycle: 1,
 });
 

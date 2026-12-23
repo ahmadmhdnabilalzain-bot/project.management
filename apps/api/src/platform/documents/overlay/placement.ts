@@ -61,6 +61,23 @@ export function placementMatrix(box: Box, rotation: Rotation, overlay: Size): Ma
   }
 }
 
+/**
+ * The box grown by `height` on the side the reader sees as the bottom: the box is stored before
+ * the page is turned.
+ */
+export function grownDownward(box: Box, rotation: Rotation, height: number): Box {
+  switch (rotation) {
+    case 0:
+      return { ...box, y: box.y - height, height: box.height + height };
+    case 90:
+      return { ...box, width: box.width + height };
+    case 180:
+      return { ...box, height: box.height + height };
+    case 270:
+      return { ...box, x: box.x - height, width: box.width + height };
+  }
+}
+
 /** `[left, bottom, right, top]`, in either corner order. */
 export type Corners = readonly [number, number, number, number];
 

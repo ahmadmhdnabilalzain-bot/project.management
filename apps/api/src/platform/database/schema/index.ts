@@ -1,4 +1,6 @@
 export {
+  ATTACHMENT_REFUSAL_REASONS,
+  type AttachmentRefusalReason,
   ATTACHMENT_STATUSES,
   ATTACHMENT_SWEEPER_ROLE,
   type AttachmentStatus,
@@ -92,6 +94,10 @@ export { prvSignatureDetail } from '../../../modules/signatures/signature-detail
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
+export {
+  grtDocumentRenderJobs,
+  grtDocumentRenderSnapshots,
+} from '../../documents/jobs/document-render.schema.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
 export {
@@ -131,6 +137,13 @@ export {
   submittalRevisions,
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
+export {
+  markupAnnotations,
+  markupDrafts,
+  markupLayers,
+  reviewCommentDrafts,
+  reviewComments,
+} from '../../../modules/document-control/markup/markup.schema.js';
 export {
   drawingRevisions,
   drawings,

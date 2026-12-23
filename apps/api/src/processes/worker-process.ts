@@ -1,5 +1,8 @@
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
+import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
+import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
+import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -23,10 +26,16 @@ import { createOtelEventMetrics } from '../platform/events/observability/otel-me
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticVerifyKeys } from '../platform/events/static-key-port.js';
-import type { JobDefinition, TimerResources } from '../platform/jobs/define-job.js';
+import type {
+  AuditResources,
+  JobDefinition,
+  ScanResources,
+  TimerResources,
+} from '../platform/jobs/define-job.js';
 import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
+import { GotenbergRenderer } from '../platform/documents/renderer/index.js';
 import { S3ObjectStorage } from '../platform/storage/index.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
@@ -47,12 +56,31 @@ async function both(first: Promise<unknown>, second: Promise<unknown>): Promise<
   }
 }
 
+/** One page of the chain is read at a time. */
+const AUDIT_POOL_MAX = 2;
 /** The timer job lists with one connection and needs a second only while a failure is counted. */
 const TIMER_POOL_MAX = 2;
 
 export interface RunningWorker extends RunningProcess {
   /** Turns readiness off ahead of the stop, when something else has to stop first. */
   drain(): void;
+}
+
+/**
+ * The scanner reads with the document identity, which may only read and write copies, and a refused
+ * file is removed with the sweep's, which may only list and delete. No new identity.
+ */
+function scanResources(config: WorkerConfig): ScanResources | undefined {
+  if (config.scan.engine === 'none' || config.documentStorage === null) {
+    return undefined;
+  }
+  const reader = new S3ObjectStorage(config.documentStorage);
+  const remover = config.storage === null ? reader : new S3ObjectStorage(config.storage);
+  return {
+    scanner: scannerFor(config.scan, reader, config.maxUploadBytes),
+    storage: remover,
+    maxAttempts: config.scan.maxAttempts,
+  };
 }
 
 export async function startWorkerProcess(
@@ -90,6 +118,14 @@ export async function startWorkerProcess(
   if (config.documentStorage !== null) {
     documents?.bind(new S3ObjectStorage(config.documentStorage), config.maxUploadBytes);
   }
+  if (config.renderer !== null) {
+    documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));
+  } else if (documents !== undefined && config.moduleSwitches.isEnabled('document-control')) {
+    logger.warn(
+      { code: 'RENDERER_NOT_CONFIGURED' },
+      'No renderer is set: documents are not made and their jobs stay queued',
+    );
+  }
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
@@ -122,16 +158,38 @@ export async function startWorkerProcess(
             mode === 'off' ? 'WORKFLOW_TIMERS is off' : 'WORKFLOW_TIMER_DATABASE_URL is not set',
         }
       : { pool: timerPool, registry, ...(deemedWithheldBefore && { deemedWithheldBefore }) };
+  const { auditDatabaseUrl, anchorStorage } = config;
+  const auditPool =
+    auditDatabaseUrl === null
+      ? null
+      : createPool(
+          { ...config.database, url: auditDatabaseUrl, poolMax: AUDIT_POOL_MAX },
+          (error) => {
+            logger.error({ err: error }, 'audit database connection error');
+          },
+        );
+  if (auditPool !== null) {
+    observePool(auditPool, 'audit');
+  }
+  const anchorStore = anchorStorage === null ? null : new S3AuditAnchorStore(anchorStorage);
+  const { anchors, status: anchorStatus } = await watchAnchorStore(anchorStore, logger);
+  const audit: AuditResources =
+    auditPool === null
+      ? { unavailable: 'AUDIT_VERIFY_DATABASE_URL is not set' }
+      : { database: new Database(auditPool, config.database.statementTimeoutMs), anchors };
+  const scan = scanResources(config);
   const jobs = planJobs(
     jobDefinitions,
     config.moduleSwitches,
     {
       database,
+      ...(scan && { scan }),
       storage: config.storage === null ? null : new S3ObjectStorage(config.storage),
       orphanSweep: config.orphanSweep,
       logger,
     },
     timers,
+    audit,
   );
   const scheduler = new JobScheduler({
     jobs,
@@ -156,6 +214,13 @@ export async function startWorkerProcess(
     ],
     ['database', () => database.onApplicationShutdown()],
     ['timer database', () => timerPool?.end()],
+    ['audit database', () => auditPool?.end()],
+    [
+      'audit anchor store',
+      () => {
+        anchorStore?.close();
+      },
+    ],
   ] as const;
 
   const installation = isSingleTenantProfile(config.deploymentProfile)
@@ -169,9 +234,12 @@ export async function startWorkerProcess(
   const assertTimerLogin =
     timerPool === null ? null : () => assertRestrictedRuntimeRole(timerPool, 'timer');
 
+  const assertAuditLogin =
+    auditPool === null ? null : () => assertRestrictedRuntimeRole(auditPool, 'audit');
   try {
     await database.assertRestrictedRuntimeRole();
     await assertTimerLogin?.();
+    await assertAuditLogin?.();
     await installationCheck?.();
     await workers.start();
     scheduler.start();
@@ -185,11 +253,12 @@ export async function startWorkerProcess(
     port: config.healthPort,
     timeoutMs: config.readinessTimeoutMs,
     isAlive: companion.isAlive,
-    ...(installationDetails && { details: installationDetails }),
+    details: { ...installationDetails, auditAnchor: anchorStatus },
     checks: {
       ...companion.checks,
       database: () => database.assertRestrictedRuntimeRole(),
       ...(assertTimerLogin && { timerDatabase: assertTimerLogin }),
+      ...(assertAuditLogin && { auditDatabase: assertAuditLogin }),
       valkey: async () => {
         assertValkeyPolicy(await inspector.memoryReport());
       },

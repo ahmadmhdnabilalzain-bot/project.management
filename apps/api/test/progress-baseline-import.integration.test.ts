@@ -345,3 +345,54 @@ describe('who may import', () => {
     }
   });
 });
+
+/** The programme with one cell of the leaf A2 changed. */
+const withRaft = (method: string, company = 'Ironbark'): string =>
+  PROGRAMME.replace(
+    'A2,A,Raft,,activity,2026-03-09,2026-03-27,100,Ironbark,,,,civil,450',
+    `A2,A,Raft,,activity,2026-03-09,2026-03-27,100,${company},${method},${method === '' ? '' : 'm3'},${method === '' ? '' : '80'},civil,450`,
+  );
+
+async function claimOnRaft(): Promise<void> {
+  const [raft] = await world.run<{ id: string }>(`select id from wbs_nodes where code = 'A2'`);
+  const response = await world.call('planner', 'POST', 'progress/entries', {
+    body: { wbsNodeId: raft?.id, asOfDate: '2026-03-10', manualBp: 2500 },
+  });
+  expect(response.statusCode, response.body).toBe(201);
+}
+
+const raftConfig = () =>
+  world.run<{ method: string; org: string }>(
+    `select c.progress_method as method, c.responsible_org_id as org
+       from wbs_progress_config c join wbs_nodes n on n.id = c.wbs_node_id where n.code = 'A2'`,
+  );
+
+describe('a leaf that got progress', () => {
+  it('after the check, refuses the commit and writes nothing', async () => {
+    const { import: valid } = await checked(withRaft('units_complete'));
+    expect(valid.status).toBe('valid');
+    await claimOnRaft();
+    const baselines = await count('baseline_programme');
+    const before = await raftConfig();
+
+    const response = await commit(valid.id);
+
+    expect(response.json()).toMatchObject({ status: 422, code: 'BASELINE_IMPORT_INVALID' });
+    expect(await count('baseline_programme')).toBe(baselines);
+    expect(await raftConfig()).toEqual(before);
+  });
+
+  it('keeps its responsible company', async () => {
+    await world.run(`update organisations set legal_name_en = 'Cobalt' where id = $1`, [
+      world.members.otherPlanner.organisationId,
+    ]);
+
+    const { import: faulty } = await checked(withRaft('', 'Cobalt'));
+
+    expect(faulty.status).toBe('invalid');
+    expect(faulty.report?.errors).toEqual([
+      { line: 4, column: 'responsible_org', code: 'RESPONSIBLE_FIXED' },
+    ]);
+    expect((await checked(withRaft(''))).import.status).toBe('valid');
+  });
+});
