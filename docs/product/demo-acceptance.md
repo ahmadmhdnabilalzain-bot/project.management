@@ -1,5 +1,25 @@
 # Demo acceptance
 
+## Rehearsal on the stand-in, 23 December
+
+Still running; worst first.
+
+### Urgent for the showing: waiting submittals contradict themselves
+
+On a stand-in of `claude/p4-demo-host-final` (`d402992c`) after `data` and `age`: the Level 5 toilet core (SUB-LH-0014) says **"Review due 6 Jan 2027, 14 days left"** at the top and **"Due 18 Dec 2026, Overdue"** just below; the register says "Late by 5 days". Every aged submittal does this (checked in the database for 0014, 0031, 0041).
+
+**Cause:** `infra/render/admin/age.sql` moves the step's `due_at` but not `submittal_revisions.review_due_on` (added by migration `0083_p_due`, whose trigger `submittal_review_due_is_kept` also forbids the change).
+
+**Fix for the author of the host branch** (I did not push to it): after the steps are moved, also
+
+```sql
+UPDATE submittal_revisions t SET review_due_on = (t.review_due_on - w.age)::date
+  FROM demo_waiting w WHERE t.id = w.revision;
+```
+
+and add `submittal_review_due_is_kept` to the guards the file switches off for its transaction. Deploy `age.sql`, then `reset` and run `age` again (a second `age` on aged data finds nothing).
+
+
 Last walk: `claude/sleepy-shannon-e06a37` at `095e39f3`, 23 December, by a tester who built none of the pages. A demo build in Chromium as developer (Cedar Plateau), lead consultant (Alder and Finch) and main contractor (Ironbark): 1440 and 834 in English, 1440 in Arabic, and the clock set to 24 December 09:00, 13:00 and 20:00 in Dubai, 25 December, 3 and 20 January.
 
 **The server was faked** (sign-in, project and one role's permissions). So the submittal register, a drawing and "My work" (the three things a client does first) were **not tested**: they need a real server with the demo's data. Someone should walk them on the hosted demo before the showing.
