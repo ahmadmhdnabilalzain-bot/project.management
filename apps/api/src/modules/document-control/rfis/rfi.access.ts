@@ -40,6 +40,7 @@ export function rfiAccess(principal: Principal, projectId: string): RfiAccess {
     mayEdit: (record) => own(record, 'rfi:edit'),
     maySubmit: (record) => own(record, 'rfi:submit'),
     mayClose: (record) => own(record, 'rfi:close'),
+    mayReopen: (record) => own(record, 'rfi:reopen'),
     mayRespond: (record) =>
       record.addressedOrgId === principal.orgId && assigned(record, 'rfi:respond'),
   };

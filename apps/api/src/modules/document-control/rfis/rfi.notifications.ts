@@ -77,6 +77,14 @@ const NOTICES: Readonly<Record<Exclude<Change, 'closed'>, Notice>> = {
       ar: 'ورد الرد على طلب المعلومات',
     },
   },
+  reopened: {
+    audience: toAnswer,
+    reason: 'assignee',
+    title: {
+      en: 'Your answer was sent back: another is awaited',
+      ar: 'أُعيد ردكم، وبانتظار رد جديد',
+    },
+  },
   voided: {
     audience: {
       stillIn: 'voided',

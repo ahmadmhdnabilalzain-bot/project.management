@@ -49,7 +49,10 @@ const BATCH = 200;
 /** What a command takes beside the record. */
 export type RfiCommand =
   | { readonly action: 'issue' | 'close' }
-  | { readonly action: 'requestClarification' | 'reply'; readonly input: RfiTextRequest }
+  | {
+      readonly action: 'requestClarification' | 'reply' | 'reopen';
+      readonly input: RfiTextRequest;
+    }
   | { readonly action: 'answer'; readonly input: AnswerRfiRequest }
   | { readonly action: 'void'; readonly input: VoidRfiRequest };
 
@@ -81,7 +84,12 @@ type Changes = Partial<typeof rfis.$inferInsert>;
 
 interface Step {
   readonly set: Changes;
-  readonly entry?: { readonly kind: RfiEntryKind; readonly input: RfiTextRequest };
+  readonly entry?: {
+    readonly kind: RfiEntryKind;
+    readonly input: RfiTextRequest;
+    readonly costImpact?: boolean;
+    readonly timeImpact?: boolean;
+  };
 }
 
 const EVENT_OF = {
@@ -91,6 +99,7 @@ const EVENT_OF = {
   answer: 'answered',
   close: 'closed',
   void: 'voided',
+  reopen: 'reopened',
 } as const satisfies Record<Exclude<RfiAction, 'edit'>, string>;
 
 const AUDIT_OF = {
@@ -100,6 +109,7 @@ const AUDIT_OF = {
   answer: 'rfi.answer',
   close: 'rfi.close',
   void: 'rfi.void',
+  reopen: 'rfi.reopen',
 } as const;
 
 /** The audit log keeps what moved, never the words of the question. */
@@ -294,6 +304,8 @@ export class RfiService {
         lang: step.entry.input.lang,
         orgId: caller.orgId,
         createdBy: caller.userId,
+        costImpact: step.entry.costImpact,
+        timeImpact: step.entry.timeImpact,
       });
     }
     await this.write(tx, caller, id, step.set);
@@ -350,12 +362,31 @@ export class RfiService {
             costImpact: command.input.costImpact,
             timeImpact: command.input.timeImpact,
           },
-          entry: { kind: 'answer', input: command.input },
+          entry: {
+            kind: 'answer',
+            input: command.input,
+            costImpact: command.input.costImpact,
+            timeImpact: command.input.timeImpact,
+          },
         };
       case 'close':
         return { set: { state: 'closed', closedAt: now } };
       case 'void':
         return { set: { state: 'voided', voidReason: command.input.reason } };
+      case 'reopen':
+        // A new round: the whole time to answer again, and one clarification again.
+        return {
+          set: {
+            state: 'open',
+            dueOn: dueAfter(await calendar(tx), now, rfi.answerDays),
+            clarificationAskedAt: null,
+            pausedDays: 0,
+            costImpact: null,
+            timeImpact: null,
+            answeredAt: null,
+          },
+          entry: { kind: 'rejection', input: command.input },
+        };
     }
   }
 

@@ -7,6 +7,7 @@ import {
   issueRfiRoute,
   listRfiPartiesRoute,
   listRfisRoute,
+  reopenRfiRoute,
   replyRfiRoute,
   requestRfiClarificationRoute,
   type RfiAction,
@@ -126,6 +127,7 @@ const COMMANDS = {
   answer: answerRfiRoute,
   close: closeRfiRoute,
   void: voidRfiRoute,
+  reopen: reopenRfiRoute,
 } as const;
 export type RfiCommand = Exclude<RfiAction, 'edit'>;
 

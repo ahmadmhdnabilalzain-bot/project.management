@@ -123,6 +123,8 @@ export class RfiRepository {
       body: row.body,
       lang: row.lang as 'en' | 'ar',
       orgId: row.orgId,
+      costImpact: row.costImpact,
+      timeImpact: row.timeImpact,
       createdAt: row.createdAt,
     }));
   }

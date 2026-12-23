@@ -4,7 +4,13 @@ import { defaultWorkingCalendar } from '../../../../platform/calendar/working-ca
 import { actionsFor, dueAfter, isOverdue, resumed, stateAllows } from './rfi-rules.js';
 
 const calendar = defaultWorkingCalendar();
-const all = { mayEdit: true, maySubmit: true, mayClose: true, mayRespond: true };
+const all = {
+  mayEdit: true,
+  maySubmit: true,
+  mayClose: true,
+  mayRespond: true,
+  mayReopen: true,
+};
 const at = (state: Parameters<typeof stateAllows>[1]['state'], clarificationAsked = false) => ({
   state,
   clarificationAsked,
@@ -48,7 +54,7 @@ describe('the actions of a request', () => {
     ['draft', ['edit', 'issue']],
     ['open', ['requestClarification', 'answer', 'void']],
     ['clarification_requested', ['reply', 'void']],
-    ['answered', ['close']],
+    ['answered', ['close', 'reopen']],
     ['closed', []],
     ['voided', []],
   ] as const)('in %s are %j for one who holds every right', (state, actions) => {
@@ -60,7 +66,13 @@ describe('the actions of a request', () => {
   });
 
   it('offer nothing without the right', () => {
-    const none = { mayEdit: false, maySubmit: false, mayClose: false, mayRespond: false };
+    const none = {
+      mayEdit: false,
+      maySubmit: false,
+      mayClose: false,
+      mayRespond: false,
+      mayReopen: false,
+    };
 
     expect(actionsFor(at('open'), none)).toEqual([]);
   });

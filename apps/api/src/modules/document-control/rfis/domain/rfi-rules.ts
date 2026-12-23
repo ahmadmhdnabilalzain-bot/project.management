@@ -23,6 +23,7 @@ export interface RfiRights {
   readonly maySubmit: boolean;
   readonly mayClose: boolean;
   readonly mayRespond: boolean;
+  readonly mayReopen: boolean;
 }
 
 interface Rule {
@@ -38,6 +39,7 @@ export const RFI_RULES: Readonly<Record<RfiAction, Rule>> = {
   answer: { right: 'mayRespond', from: ['open'] },
   close: { right: 'mayClose', from: ['answered'] },
   void: { right: 'mayClose', from: ['open', 'clarification_requested'] },
+  reopen: { right: 'mayReopen', from: ['answered'] },
 };
 
 export function stateAllows(action: RfiAction, at: RfiPosition): boolean {

@@ -48,6 +48,7 @@ export function toRfiResponse(rfi: Rfi, { access, now }: RfiViewer): RfiResponse
         maySubmit: access.maySubmit(rfi),
         mayClose: access.mayClose(rfi),
         mayRespond: access.mayRespond(rfi),
+        mayReopen: access.mayReopen(rfi),
       },
     ),
     createdAt: rfi.createdAt.toISOString(),

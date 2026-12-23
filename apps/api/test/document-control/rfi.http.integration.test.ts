@@ -26,12 +26,13 @@ const question = () => ({
   addressedOrganisationId: IDS.consultant,
 });
 
-type Verb = 'issue' | 'request-clarification' | 'reply' | 'answer' | 'close' | 'void';
+type Verb = 'issue' | 'request-clarification' | 'reply' | 'answer' | 'close' | 'void' | 'reopen';
 const BODIES: Partial<Record<Verb, object>> = {
   'request-clarification': { body: 'Which corridor: east or west?', lang: 'en' },
   reply: { body: 'The east one.', lang: 'en' },
   answer: { body: 'Keep 2700 and drop the duct.', lang: 'en', timeImpact: true },
   void: { reason: 'Raised twice.' },
+  reopen: { body: 'The duct cannot be lowered there.', lang: 'en' },
 };
 
 beforeAll(startStory);
@@ -405,6 +406,85 @@ describe('an answer', () => {
   });
 });
 
+describe('an answer that is sent back', () => {
+  async function answered(): Promise<string> {
+    const id = await sent();
+    await done('resident', id, 'request-clarification');
+    await done('engineer', id, 'reply');
+    await done('resident', id, 'answer');
+    return id;
+  }
+
+  it('opens the request again with a new due date, and keeps the first answer', async () => {
+    const id = await answered();
+    await backdate(
+      fixture.postgres.adminPool,
+      `update rfis set due_on = current_date - 30 where id = $1`,
+      [id],
+    );
+
+    const again = await done('manager', id, 'reopen');
+
+    expect(again).toMatchObject({
+      state: 'open',
+      costImpact: null,
+      timeImpact: null,
+      answeredAt: null,
+      pausedDays: 0,
+      overdue: false,
+    });
+    expect(daysFromToday(again.dueDate)).toBeGreaterThanOrEqual(6);
+    expect(again.entries.map((entry) => entry.kind)).toEqual([
+      'clarification',
+      'reply',
+      'answer',
+      'rejection',
+    ]);
+    expect(again.entries[2]).toMatchObject({ costImpact: false, timeImpact: true });
+    expect(again.entries[3]).toMatchObject({ costImpact: null, timeImpact: null });
+  });
+
+  it('can be answered a second time, with a clarification again if needed', async () => {
+    const id = await answered();
+    await done('manager', id, 'reopen');
+
+    expect((await read('resident', id)).actions).toEqual(['requestClarification', 'answer']);
+    await done('resident', id, 'request-clarification');
+    await done('engineer', id, 'reply');
+    const second = await done('resident', id, 'answer');
+
+    expect(second.entries.filter((entry) => entry.kind === 'answer')).toHaveLength(2);
+    expect((await done('manager', id, 'close')).state).toBe('closed');
+  });
+
+  it('is for the company that asked, by one who holds the right, before it is closed', async () => {
+    const id = await answered();
+    const { rowVersion } = await read('engineer', id);
+    const tried = async (who: Person) =>
+      (await command(who, id, 'reopen', { version: rowVersion })).statusCode;
+
+    expect(await tried('resident')).toBe(403);
+    expect(await tried('developer')).toBe(403);
+    expect(await tried('stranger')).toBeGreaterThanOrEqual(403);
+    expect((await read('manager', id)).actions).toContain('reopen');
+    await done('manager', id, 'close');
+    expect((await command('manager', id, 'reopen')).statusCode).toBe(422);
+  });
+
+  it('needs a reason without an amount', async () => {
+    const id = await answered();
+
+    for (const [body, status] of [
+      [{ lang: 'en' }, 400],
+      [{ body: 'We lose AED 9,000.', lang: 'en' }, 422],
+    ] as const) {
+      const response = await command('manager', id, 'reopen', { body });
+      expect(response.statusCode, response.body).toBe(status);
+    }
+    expect((await read('manager', id)).state).toBe('answered');
+  });
+});
+
 describe('what waits for a company', () => {
   const waiting = (who: Person) => listed(who, '?filter%5BwaitingOn%5D=me');
 
@@ -527,6 +607,17 @@ describe('the database, past the routes', () => {
     await set(IDS.consultant, id, `cost_impact = true`);
   });
 
+  it('opens an answered request again only for the company that asked, and clears it', async () => {
+    const id = await sent();
+    await done('resident', id, 'answer');
+    const cleared = `state = 'open', cost_impact = null, time_impact = null, answered_at = null`;
+
+    await set(IDS.consultant, id, cleared);
+    await set(IDS.contractor, id, `state = 'open'`);
+    await refused(IDS.consultant, insertEntry(id, 'rejection', IDS.consultant));
+    await set(IDS.contractor, id, `${cleared}, closed_at = now()`);
+  });
+
   it('takes an entry only from the company whose turn it is', async () => {
     const id = await sent();
     const wrong = async (party: string, kind: string) =>
@@ -551,7 +642,8 @@ describe('the database, past the routes', () => {
     if (state === 'closed') await done('manager', id, 'close');
 
     for (const party of state === 'draft' ? [IDS.contractor] : [IDS.contractor, IDS.consultant]) {
-      for (const kind of ['clarification', 'reply', 'answer']) {
+      for (const kind of ['clarification', 'reply', 'answer', 'rejection']) {
+        if (kind === 'rejection' && state === 'answered' && party === IDS.contractor) continue;
         await refused(party, insertEntry(id, kind, party), `${kind} by ${party}`);
       }
     }

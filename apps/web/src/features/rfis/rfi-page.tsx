@@ -55,8 +55,10 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
     organisationId === rfi.ownerOrganisationId
       ? rfi.ownerOrganisationName
       : rfi.addressedOrganisationName;
-  const answers = rfi.entries.filter((entry) => entry.kind === 'answer');
-  const asked = rfi.entries.filter((entry) => entry.kind !== 'answer');
+  // Each answer stands with the reason it was sent back, when it was.
+  const isAboutAnswer = (kind: string) => kind === 'answer' || kind === 'rejection';
+  const answers = rfi.entries.filter((entry) => isAboutAnswer(entry.kind));
+  const asked = rfi.entries.filter((entry) => !isAboutAnswer(entry.kind));
   const effect =
     rfi.timeImpact === null || rfi.costImpact === null
       ? null

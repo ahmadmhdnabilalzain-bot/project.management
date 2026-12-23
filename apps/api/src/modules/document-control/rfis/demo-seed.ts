@@ -40,6 +40,7 @@ const SEEDING: RfiAccess = {
   maySubmit: () => true,
   mayClose: () => true,
   mayRespond: () => true,
+  mayReopen: () => true,
 };
 
 /**

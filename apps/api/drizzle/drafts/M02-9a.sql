@@ -8,11 +8,14 @@ CREATE TABLE "rfi_entries" (
 	"rfi_id" uuid NOT NULL,
 	"kind" text NOT NULL,
 	"body" text NOT NULL,
+	"cost_impact" boolean,
+	"time_impact" boolean,
 	"lang" text NOT NULL,
 	"org_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_by" uuid NOT NULL,
-	CONSTRAINT "rfi_entries_kind_valid" CHECK ("rfi_entries"."kind" in ('clarification', 'reply', 'answer')),
+	CONSTRAINT "rfi_entries_kind_valid" CHECK ("rfi_entries"."kind" in ('clarification', 'reply', 'answer', 'rejection')),
+	CONSTRAINT "rfi_entries_impact_of_an_answer" CHECK ("rfi_entries"."kind" = 'answer' or ("rfi_entries"."cost_impact" is null and "rfi_entries"."time_impact" is null)),
 	CONSTRAINT "rfi_entries_lang_valid" CHECK ("rfi_entries"."lang" in ('en', 'ar'))
 );
 --> statement-breakpoint
@@ -174,8 +177,7 @@ CREATE POLICY "grt_copy_delete" ON "rfis" AS RESTRICTIVE FOR DELETE TO "pm_app" 
       and "record_party_grant"."record_id" = "rfis"."id"
       and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
       and "record_party_grant"."grant_role" = 'copy'
-  ));
---> statement-breakpoint
+  ));--> statement-breakpoint
 ALTER TABLE "rfis" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 SELECT public.grt_declare_table('rfis'::regclass, 'rfi');--> statement-breakpoint
 ALTER TABLE "rfi_entries" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -183,9 +185,9 @@ SELECT public.grt_declare_child_table('rfi_entries'::regclass, 'rfi', 'rfi_id');
 CREATE TRIGGER "rfis_bump_row_version" BEFORE UPDATE ON "rfis"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 -- Both companies hold the record and may write its row, so the database says who may move it on:
--- the company asked answers and asks back; the company that asks sends, replies, closes and
--- withdraws. What a move records changes with that move alone, what was sent never changes, and
--- closed or withdrawn is the end.
+-- the company asked answers and asks back; the company that asks sends, replies, sends an answer
+-- back, closes and withdraws. What a move records changes with that move alone, what was sent never
+-- changes, and closed or withdrawn is the end.
 CREATE FUNCTION "rfi_keeps_its_course"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -233,6 +235,8 @@ BEGIN
 				AND v_party = OLD.addressed_org_id THEN 'answer'
 			WHEN OLD.state = 'clarification_requested' AND NEW.state = 'open'
 				AND v_party = OLD.owner_org_id THEN 'reply'
+			WHEN OLD.state = 'answered' AND NEW.state = 'open'
+				AND v_party = OLD.owner_org_id THEN 'reopen'
 			WHEN OLD.state = 'answered' AND NEW.state = 'closed'
 				AND v_party = OLD.owner_org_id THEN 'close'
 			WHEN OLD.state IN ('open', 'clarification_requested') AND NEW.state = 'voided'
@@ -242,10 +246,16 @@ BEGIN
 			RAISE EXCEPTION 'a request cannot go from % to % for this company', OLD.state, NEW.state USING ERRCODE = 'check_violation';
 		END IF;
 	END IF;
-	IF (v_move NOT IN ('send', 'reply') AND NEW.due_on IS DISTINCT FROM OLD.due_on)
-		OR (v_move <> 'reply' AND NEW.paused_days IS DISTINCT FROM OLD.paused_days)
-		OR (v_move <> 'ask' AND NEW.clarification_asked_at IS DISTINCT FROM OLD.clarification_asked_at)
-		OR (v_move <> 'answer' AND ROW(NEW.cost_impact, NEW.time_impact, NEW.answered_at)
+	-- A new round starts clean.
+	IF v_move = 'reopen' AND (NEW.clarification_asked_at IS NOT NULL OR NEW.paused_days <> 0
+		OR NEW.cost_impact IS NOT NULL OR NEW.time_impact IS NOT NULL OR NEW.answered_at IS NOT NULL) THEN
+		RAISE EXCEPTION 'a new round carries nothing of the answer before' USING ERRCODE = 'check_violation';
+	END IF;
+	IF (v_move NOT IN ('send', 'reply', 'reopen') AND NEW.due_on IS DISTINCT FROM OLD.due_on)
+		OR (v_move NOT IN ('reply', 'reopen') AND NEW.paused_days IS DISTINCT FROM OLD.paused_days)
+		OR (v_move NOT IN ('ask', 'reopen')
+			AND NEW.clarification_asked_at IS DISTINCT FROM OLD.clarification_asked_at)
+		OR (v_move NOT IN ('answer', 'reopen') AND ROW(NEW.cost_impact, NEW.time_impact, NEW.answered_at)
 			IS DISTINCT FROM ROW(OLD.cost_impact, OLD.time_impact, OLD.answered_at))
 		OR (v_move <> 'close' AND NEW.closed_at IS DISTINCT FROM OLD.closed_at)
 		OR (v_move <> 'void' AND NEW.void_reason IS DISTINCT FROM OLD.void_reason) THEN
@@ -257,7 +267,7 @@ $$;--> statement-breakpoint
 CREATE TRIGGER "rfis_course" BEFORE INSERT OR UPDATE ON "rfis"
 FOR EACH ROW EXECUTE FUNCTION "rfi_keeps_its_course"();--> statement-breakpoint
 -- An entry is written by the company whose turn it is: the company asked while the request is open,
--- the company that asks while a clarification is awaited. The row is held while it is checked.
+-- the company that asks while a clarification or its view of an answer is awaited. The row is held while it is checked.
 CREATE FUNCTION "rfi_entry_is_of_the_writer"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -274,6 +284,8 @@ BEGIN
 			THEN v_rfi.state = 'open' AND v_party = v_rfi.addressed_org_id
 		WHEN NEW.kind = 'reply'
 			THEN v_rfi.state = 'clarification_requested' AND v_party = v_rfi.owner_org_id
+		WHEN NEW.kind = 'rejection'
+			THEN v_rfi.state = 'answered' AND v_party = v_rfi.owner_org_id
 	END, false) THEN
 		RAISE EXCEPTION 'this company cannot write that on the request now' USING ERRCODE = 'check_violation';
 	END IF;

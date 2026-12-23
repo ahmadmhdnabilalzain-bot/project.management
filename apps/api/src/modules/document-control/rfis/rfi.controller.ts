@@ -13,6 +13,7 @@ import {
   listRfisRoute,
   type ListRfisQuery,
   PROBLEM_CODES,
+  reopenRfiRoute,
   replyRfiRoute,
   requestRfiClarificationRoute,
   type RfiDetail,
@@ -245,6 +246,18 @@ export class RfiController {
     @Body(new ZodValidationPipe(voidRfiRequestSchema)) input: VoidRfiRequest,
   ): Promise<RfiDetail> {
     return this.command(request, reply, { projectId, id }, { action: 'void', input });
+  }
+
+  @Route(reopenRfiRoute)
+  @RequirePermission('rfi:reopen', rfiRouteResource('rfi:reopen'))
+  reopen(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('rfiId', idPipe) id: string,
+    @Body(new ZodValidationPipe(rfiTextRequestSchema)) input: RfiTextRequest,
+  ): Promise<RfiDetail> {
+    return this.command(request, reply, { projectId, id }, { action: 'reopen', input });
   }
 
   private viewerOf({ access }: ReturnType<typeof contextOf>) {

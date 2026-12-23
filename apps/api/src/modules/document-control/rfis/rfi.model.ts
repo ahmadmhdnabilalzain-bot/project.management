@@ -19,6 +19,8 @@ export interface RfiEntry {
   readonly body: string;
   readonly lang: 'en' | 'ar';
   readonly orgId: string;
+  readonly costImpact: boolean | null;
+  readonly timeImpact: boolean | null;
   readonly createdAt: Date;
 }
 
@@ -45,4 +47,5 @@ export interface RfiAccess {
   maySubmit(record: RfiAttributes): boolean;
   mayClose(record: RfiAttributes): boolean;
   mayRespond(record: RfiAttributes): boolean;
+  mayReopen(record: RfiAttributes): boolean;
 }

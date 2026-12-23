@@ -5,6 +5,7 @@ import {
   createRfiRoute,
   type CreateRfiRequest,
   issueRfiRoute,
+  reopenRfiRoute,
   replyRfiRoute,
   requestRfiClarificationRoute,
   type RfiDetail,
@@ -35,6 +36,7 @@ const ROUTE_OF: Readonly<Record<RfiCommand['action'], string>> = {
   answer: answerRfiRoute.path,
   close: closeRfiRoute.path,
   void: voidRfiRoute.path,
+  reopen: reopenRfiRoute.path,
 };
 
 interface Keyed {

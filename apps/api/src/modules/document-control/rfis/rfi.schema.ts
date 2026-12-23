@@ -143,6 +143,9 @@ export const rfiEntries = pgTable(
     rfiId: uuid('rfi_id').notNull(),
     kind: text('kind').notNull(),
     body: text('body').notNull(),
+    /** What an answer said; the record shows the latest, the entry keeps each. */
+    costImpact: boolean('cost_impact'),
+    timeImpact: boolean('time_impact'),
     lang: text('lang').notNull(),
     orgId: uuid('org_id').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -166,6 +169,10 @@ export const rfiEntries = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }),
     check('rfi_entries_kind_valid', inList(table.kind, RFI_ENTRY_KINDS)),
+    check(
+      'rfi_entries_impact_of_an_answer',
+      sql`${table.kind} = 'answer' or (${table.costImpact} is null and ${table.timeImpact} is null)`,
+    ),
     check('rfi_entries_lang_valid', sql`${table.lang} in ('en', 'ar')`),
     ...grtChildPolicies({ ...table, parentId: table.rfiId }, RFI_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(table, { type: RFI_RECORD_TYPE, id: table.rfiId }),

@@ -2,6 +2,7 @@ import {
   answerRfiRoute,
   createRfiRoute,
   issueRfiRoute,
+  reopenRfiRoute,
   listRfisRoute,
   type RouteContract,
 } from '@pm/contracts';
@@ -130,6 +131,26 @@ describe('one request', () => {
     expect(sent(answerRfiRoute)[0]?.idempotencyKey).toEqual(expect.any(String));
   });
 
+  it('sends_an_answer_back_with_the_reason', async () => {
+    const answered = rfi({ state: 'answered', actions: ['close', 'reopen'] });
+    const { sent } = await open(RECORD, { records: [answered] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Send back' }));
+    const dialog = screen.getByRole('dialog', { name: 'Send the answer back' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+    expect(sent(reopenRfiRoute)).toEqual([]);
+    await userEvent.type(within(dialog).getByLabelText(/^Why it does not/), 'No level given.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+
+    await waitFor(() => {
+      expect(sent(reopenRfiRoute)).toHaveLength(1);
+    });
+    expect(sent(reopenRfiRoute)[0]).toMatchObject({
+      body: { body: 'No level given.', lang: 'en' },
+      ifMatch: 2,
+    });
+  });
+
   it('asks_before_it_sends_a_draft', async () => {
     const draft = rfi({
       state: 'draft',
@@ -165,6 +186,8 @@ describe('one request', () => {
               lang: 'en',
               organisationId: '0190c7a1-0000-7000-8000-00000000000b',
               createdAt: '2026-12-12T06:00:00.000Z',
+              costImpact: false,
+              timeImpact: true,
             },
           ],
         }),

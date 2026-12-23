@@ -29,10 +29,12 @@ export const RFI_ACTIONS = [
   'answer',
   'close',
   'void',
+  'reopen',
 ] as const;
 export type RfiAction = (typeof RFI_ACTIONS)[number];
 
-export const RFI_ENTRY_KINDS = ['clarification', 'reply', 'answer'] as const;
+/** A rejection says why an answer was sent back. */
+export const RFI_ENTRY_KINDS = ['clarification', 'reply', 'answer', 'rejection'] as const;
 export type RfiEntryKind = (typeof RFI_ENTRY_KINDS)[number];
 
 /** The days the other company has to answer (BP-4.2.4). Who asks may shorten them (R-29). */
@@ -156,6 +158,9 @@ export const rfiDetailSchema = rfiSchema.extend({
       body: z.string(),
       lang,
       organisationId: z.uuid(),
+      /** What an answer said about cost and time; null on every other entry. */
+      costImpact: z.boolean().nullable(),
+      timeImpact: z.boolean().nullable(),
       createdAt: z.iso.datetime(),
     }),
   ),
@@ -298,3 +303,8 @@ export const replyRfiRoute = command('replyRfi', 'reply', 'Reply; the clock runs
 export const answerRfiRoute = command('answerRfi', 'answer', 'Record the answer.');
 export const closeRfiRoute = command('closeRfi', 'close', 'Accept the answer and close.');
 export const voidRfiRoute = command('voidRfi', 'void', 'Withdraw an unanswered request.');
+export const reopenRfiRoute = command(
+  'reopenRfi',
+  'reopen',
+  'Send an answer back with the reason: a new round with a new due date.',
+);

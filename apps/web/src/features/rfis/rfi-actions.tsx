@@ -14,6 +14,7 @@ const BUTTONS: readonly (readonly [RfiDetail['actions'][number], ButtonVariant])
   ['answer', 'primary'],
   ['reply', 'primary'],
   ['close', 'primary'],
+  ['reopen', 'secondary'],
   ['edit', 'secondary'],
   ['requestClarification', 'secondary'],
   ['void', 'danger'],
@@ -67,7 +68,7 @@ export function RfiActions({
   );
 }
 
-const TYPED = ['requestClarification', 'reply', 'answer', 'void'] as const;
+const TYPED = ['requestClarification', 'reply', 'answer', 'void', 'reopen'] as const;
 type Typed = (typeof TYPED)[number];
 const isTyped = (command: RfiCommand): command is Typed =>
   (TYPED as readonly string[]).includes(command);
@@ -151,6 +152,7 @@ function CommandDialog({
         {(command === 'issue' ||
           command === 'close' ||
           command === 'void' ||
+          command === 'reopen' ||
           command === 'requestClarification') && <p>{t(`rfi.confirm.${command}`)}</p>}
         {typed && (
           <TextArea

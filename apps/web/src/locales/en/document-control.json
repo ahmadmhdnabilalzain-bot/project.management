@@ -611,6 +611,7 @@
     "checking": "Being checked",
     "refusedFile": "Refused by the safety check",
     "entry": {
+      "rejection": "Sent back",
       "clarification": "Asked back",
       "reply": "Reply",
       "answer": "Answer"
@@ -652,6 +653,7 @@
       "days": "From 1 to 7 days."
     },
     "action": {
+      "reopen": "Send back",
       "edit": "Edit",
       "issue": "Send",
       "requestClarification": "Ask back",
@@ -661,6 +663,7 @@
       "void": "Withdraw"
     },
     "dialog": {
+      "reopen": "Send the answer back",
       "issue": "Send the request",
       "requestClarification": "Ask for a clarification",
       "reply": "Reply to the clarification",
@@ -669,18 +672,21 @@
       "void": "Withdraw the request"
     },
     "confirm": {
+      "reopen": "A new round begins with a new due date. The answer stays on the record.",
       "issue": "It gets its number and its due date. It can no longer be changed.",
       "close": "You accept the answer. A closed request cannot be opened again.",
       "void": "It keeps its number. This cannot be undone.",
       "requestClarification": "You can ask back once. The clock stops until the reply."
     },
     "input": {
+      "reopen": "Why it does not answer the question",
       "requestClarification": "What is unclear",
       "reply": "Your reply",
       "answer": "Your answer",
       "void": "Reason"
     },
     "send": {
+      "reopen": "Send back",
       "issue": "Send",
       "requestClarification": "Ask back",
       "reply": "Send the reply",

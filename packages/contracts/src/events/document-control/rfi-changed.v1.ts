@@ -8,6 +8,7 @@ export const RFI_CHANGES = [
   'answered',
   'closed',
   'voided',
+  'reopened',
 ] as const;
 
 /**
