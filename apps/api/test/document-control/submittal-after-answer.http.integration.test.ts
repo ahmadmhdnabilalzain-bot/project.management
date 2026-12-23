@@ -585,3 +585,68 @@ describe('the drawing number a shop drawing names', () => {
     });
   });
 });
+
+describe('the copy for review of each file, as a response says it', () => {
+  const states = (submittal: SubmittalDetail) =>
+    Object.fromEntries(
+      submittal.files.map((file) => [file.attachmentId, [file.copyState, file.copyFailureCode]]),
+    );
+
+  it('says of each file whether its copy is made, coming or refused', async () => {
+    const id = await create();
+    const made = await addFile(id, 'datasheet');
+    const coming = await addFile(id, 'compliance_statement', false);
+    const locked = await addFile(id, 'supporting', false);
+    const { revisionId } = await read('engineer', id);
+    await fixture.asParty(IDS.contractor, (tx) =>
+      askForCopy(tx, { attachmentId: locked, revisionId, userId: userOf('engineer') }),
+    );
+    await run(
+      `update grt_document_jobs set status = 'failed', failure_code = 'SOURCE_ENCRYPTED'
+        where attachment_id = $1`,
+      [locked],
+    );
+
+    expect(states(await read('engineer', id))).toEqual({
+      [made]: ['ready', null],
+      [coming]: ['pending', null],
+      [locked]: ['refused', 'SOURCE_ENCRYPTED'],
+    });
+  });
+
+  it('says so to the company that reviews, which holds the record', async () => {
+    const id = await sentForReview();
+    // The consultant is given the record once the contractor's own check has passed it.
+    await decided('checker', id, { outcome: 'approved' });
+
+    const seen = await read('resident', id);
+
+    expect(Object.values(states(seen))).toEqual([
+      ['ready', null],
+      ['ready', null],
+    ]);
+  });
+});
+
+describe('the work package a submittal names, as a response says it', () => {
+  it('carries its code and names to whoever may read the record', async () => {
+    const trade = randomUUID();
+    await run(
+      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, name_ar, path,
+         depth, sort_order, created_by, updated_by)
+       values ($1, $2, $3, 'package', 'FLR', 'Flooring', 'الأرضيات', '/FLR', 0, 0, $4, $4)`,
+      [trade, IDS.tenantA, IDS.projectA1, userOf('engineer')],
+    );
+    const id = await create({ wbsNodeId: trade });
+    await addRequiredFiles(id);
+    await commanded('engineer', id, 'submit');
+    await decided('checker', id, { outcome: 'approved' });
+
+    expect((await read('resident', id)).workPackage).toEqual({
+      code: 'FLR',
+      nameEn: 'Flooring',
+      nameAr: 'الأرضيات',
+    });
+    expect((await read('engineer', await create())).workPackage).toBeNull();
+  });
+});

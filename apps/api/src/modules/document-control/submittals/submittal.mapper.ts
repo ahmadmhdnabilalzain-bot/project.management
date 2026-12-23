@@ -91,7 +91,11 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
   return {
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
-    files: [...submittal.files],
+    workPackage: submittal.workPackage,
+    files: submittal.files.map(({ uploadedOrgId, copyFailureCode, ...file }) => ({
+      ...file,
+      copyFailureCode: uploadedOrgId === viewer.caller.orgId ? copyFailureCode : null,
+    })),
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
       revisionNo: revision.revisionNo,
@@ -110,9 +114,17 @@ export function toAuditSnapshot(submittal: Submittal) {
     revisions: _revisions,
     ownerOrgName: _name,
     locationPath: _path,
+    workPackage: _package,
+    files,
     // Read from the engine, which keeps its own trail; a comment is free text and stays there.
     reviewSteps: _review,
     ...stored
   } = submittal;
-  return { ...stored, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() };
+  return {
+    ...stored,
+    // What each file is, not how far its copy has come.
+    files: files.map(({ attachmentId, role }) => ({ attachmentId, role })),
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+  };
 }

@@ -242,11 +242,18 @@ export class SubmittalRepository {
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,
+        workPackage: {
+          code: wbsNodes.code,
+          nameEn: wbsNodes.nameEn,
+          nameAr: wbsNodes.nameAr,
+        },
       })
       .from(submittals)
       .innerJoin(organisations, eq(organisations.id, submittals.ownerOrgId))
       .innerJoin(latest, eq(latest.submittalId, submittals.id))
       .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
+      // Named also once archived: the record still points at it.
+      .leftJoin(wbsNodes, eq(wbsNodes.id, latest.wbsNodeId))
       .where(
         and(
           isNull(submittals.deletedAt),
@@ -285,9 +292,11 @@ export class SubmittalRepository {
         revision: { id: revisionId, state: stored, ...revision },
         locationPath,
         ownerOrgName,
+        workPackage,
       }) => ({
         ...revision,
         ownerOrgName,
+        workPackage,
         revisions: revisions.get(record.id) ?? [],
         files: files.get(revisionId) ?? [],
         reviewSteps: rounds.get(revisionId) ?? [],
