@@ -50,11 +50,12 @@ def build(revision: str) -> tuple[Sheet, Info]:
         title=("LEVEL 5 TOILET CORE", "PLAN, ELEVATIONS AND DETAILS"),
         originator="IRONBARK CONTRACTING LLC",
         discipline="ARCHITECTURE",
-        scale="1:50 / 1:20",
+        scale="1:50 / 1:20 / 1:5",
         date=revisions[-1][1],
         status="SHOP DRAWING",
         revisions=revisions,
         notes=NOTES,
+        area=((14400, 12000, 25100, 17750),),
         references=("ARC-GA-101  General arrangement, typical floor", "ARC-RCP-210 Reflected ceiling plan"),
     )
     frame(sheet, info)
