@@ -55,7 +55,9 @@ export interface BlockerFilter {
   readonly status?: BlockerStatus | undefined;
   readonly blockingOrgId?: string | undefined;
   readonly blockedOrgId?: string | undefined;
+  /** The place and everything under it. */
   readonly locationId?: string | undefined;
+  readonly discipline?: string | undefined;
   readonly wbsNodeId?: string | undefined;
   readonly neededBefore?: string | undefined;
   readonly sourceKind?: BlockerSourceKind | undefined;

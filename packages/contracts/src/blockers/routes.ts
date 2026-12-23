@@ -116,7 +116,9 @@ export const listBlockersQuerySchema = z.strictObject({
   status: z.enum(BLOCKER_STATUSES).optional(),
   blockingOrgId: z.uuid().optional(),
   blockedOrgId: z.uuid().optional(),
+  /** The place and everything under it. */
   locationId: z.uuid().optional(),
+  discipline: disciplineCode.optional(),
   wbsNodeId: z.uuid().optional(),
   neededBefore: z.iso.date().optional(),
   sourceKind: z.enum(BLOCKER_SOURCE_KINDS).optional(),
