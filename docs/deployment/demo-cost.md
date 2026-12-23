@@ -1,16 +1,17 @@
 # Demo host: what it costs
 
-**For the owner: about 13 USD for three days switched on. About 124 USD if somebody
-forgets and it runs a whole month.** Without tax. After the showing, delete it
-([switch everything off](demo-render-neon.md#switch-everything-off)) and nothing more is billed.
+**For the owner: about 17 USD for three days switched on. About 163 USD if somebody forgets
+and it runs a whole month.** Without tax. The database can add at most about 4 USD to the three
+days and 38 USD to the month if it runs at its ceiling all the time. After the showing, delete
+everything ([the list](demo-render-neon.md#switch-everything-off)) and nothing more is billed.
 
 Prices are from the vendors' own pages, read on **2026-12-23**. They change; read them again
 before paying. **Nothing has been created or changed at any vendor.**
 
 ## The set-up
 
-Everything runs on Render except the database, which is on Neon's free plan, in accounts that
-are already connected. No new account is needed.
+Everything runs on Render except the database, which is on Neon, in accounts that are already
+connected. No new account is needed.
 
 | Part | Render plan | USD a month, always on | Three days | Suspended, a month |
 | --- | --- | --- | --- | --- |
@@ -23,9 +24,11 @@ are already connected. No new account is needed.
 | File store (MinIO) | 0.5 CPU, 512 MB | 7.00 | 0.70 | 0 |
 | File store's disk, 5 GB | 0.25 USD per GB | 1.25 | 0.13 | 1.25 |
 | Queue store and session store | Key Value, twice 256 MB | 20.00 | 2.00 | 20.00 (assumed) |
-| Database | Neon Free | 0 | 0 | 0 |
 | Render workspace | Hobby | 0 | 0 | 0 |
-| **Total** | | **124.25** | **about 12.40** | **about 21** |
+| **Render total** | | **124.25** | **about 12.40** | **about 21** |
+| Database, Neon pay-as-you-go: two computes at 0.25 CU | 0.106 per CU-hour, 0.35 per GB | about 39 | about 4 | under 1 (storage) |
+| **Total with a pay-as-you-go database** | | **about 163** | **about 17** | **about 22** |
+| Total with a free-plan database | | 124.25 | about 12.40 | about 21 |
 
 **What is billed while suspended.** Render bills services and datastores by the second
 ([billing](https://render.com/docs/faq)), so a suspended service costs nothing for that
@@ -37,13 +40,23 @@ deploy builds five images; repeated deploys can use up the minutes (then 5 USD p
 
 ## Why these choices
 
-**Database: Neon Free.** PostgreSQL 18, the version our tests run on. It has 100 compute hours
-a month and 1 GB. The worker asks for new events all the time, so the database does not sleep
-while the worker runs. The [reset](demo-render-neon.md#step-6-keep-the-prepared-state) needs two
-computes, one for the sign-in server and one for the product, so at the smallest size the free
-hours last about **8 days** of running a month. A three-day showing is well inside that. Run
-`demo.py off` when nobody is showing the demo. Render's own PostgreSQL has a free plan that ends after 30 days
-and paid plans from 6 USD; we have not confirmed that its user may create our roles.
+**Database: Neon.** PostgreSQL 18, the version our tests run on. A new project gets the plan
+of its organisation ([plans](https://neon.com/docs/introduction/plans.md), read 2026-12-23):
+
+| | Pay-as-you-go (Launch) | Free |
+| --- | --- | --- |
+| Compute | 0.106 USD per CU-hour, no monthly minimum | 100 CU-hours a month per project |
+| Storage | 0.35 USD per GB-month | 1 GB per project |
+| Two computes at 0.25 CU, 72 hours (36 CU-hours) | about 4 USD | inside the allowance |
+| The same, a whole month (365 CU-hours) | about 39 USD | not possible: the allowance ends after about 8 days |
+
+There are two computes because the [reset](demo-render-neon.md#step-6-keep-the-prepared-state)
+needs one for the sign-in server and one for the product. Both are limited to 0.5 CU, so the
+most the database can cost is twice the figures above. The worker asks for new events all the
+time, so a compute does not sleep while the worker runs: `demo.py off` suspends the services,
+puts both computes to sleep and checks that they sleep. Render's own PostgreSQL has a free plan
+that ends after 30 days and paid plans from 6 USD; we have not confirmed that its user may
+create our roles.
 
 **Files: MinIO on Render, the file store our tests use.** Render has no object storage.
 
@@ -83,5 +96,5 @@ pull request 397. It costs nothing.
 
 - Anything at Render or Neon themselves: nothing was created.
 - Billing of a suspended Key Value store.
-- Whether the Neon account or the Render workspace already uses its free allowances for other
-  apps.
+- Which Neon plan the demo project will have, and whether the accounts already use their free
+  allowances for other apps.

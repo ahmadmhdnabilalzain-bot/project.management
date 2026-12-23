@@ -137,6 +137,13 @@ keep it for security and abuse handling. Demo log retention must be 30 days or l
 Production retention follows the client deployment profile. The IP address is never
 written to the audit log.
 
+## Other apps in the same accounts
+
+The Render workspace and the Neon account may hold other apps. Do nothing outside the Render
+project `mubinflow-project-management`, environment `demo`, and the Neon project `pm-demo`.
+`scripts/demo/demo.py` names them and refuses anything else; in the consoles, read the project's
+name before every change and every deletion.
+
 ## Prerequisites
 
 Nothing new is opened: the Render workspace, its empty project `mubinflow-project-management`
@@ -719,8 +726,8 @@ The reset between two showings puts the database back to a copy taken now.
 
 1. Do all of Steps 1 to 5 on the project's first branch, `main`, including the drawings and
    submittals.
-2. In the Neon console, create a branch `showing` from `main`, with its own compute. Set both
-   computes to 0.25 CU at most, so that the free hours last
+2. In the Neon console, create a branch `showing` from `main`, with its own compute. Set
+   **both** computes to 0.25 CU at least and **0.5 CU at most**, so that the bill has a ceiling
    ([demo-cost.md](demo-cost.md#why-these-choices)).
 3. Change the host in the database addresses of `pm-demo-api` and `pm-demo-worker` (five
    variables, and `DATABASE_MIGRATION_URL`) to the hosts of `showing`, and deploy both. The
@@ -729,6 +736,12 @@ The reset between two showings puts the database back to a copy taken now.
 
 From then on, do not work on `main`: it is what every reset returns to. Files uploaded during a
 showing stay in the file store and are no longer listed after a reset.
+
+**Connections.** The smallest compute allows 112 connections
+([Neon](https://neon.com/docs/connect/connection-pooling.md), read 2026-12-23), and the two
+computes count their own. Keycloak connects directly to `main` with at most 20
+(`KC_DB_POOL_MAX_SIZE` in the Blueprint). The product goes through Neon's pooler to `showing`
+with at most 5 per pool.
 
 ## Step 7: Smoke test
 
@@ -859,7 +872,7 @@ export NEON_PROJECT_ID=<the id on the Neon project's settings page>
 | then | `python3 scripts/demo/demo.py reset` | the test submittal is gone |
 | the showing | [demo-showing.md](demo-showing.md) | |
 | between two showings | `python3 scripts/demo/demo.py reset`, then sign out and in | the lists are as before |
-| afterwards | `python3 scripts/demo/demo.py off` | `status` shows every part `off` |
+| afterwards | `python3 scripts/demo/demo.py off` | every part suspended, then `ok   the database sleeps` |
 
 A part that does not come up: `python3 scripts/demo/demo.py status`, then its log in Render. The
 commands were tried against a stand-in for Render and Neon, never against the real services:
@@ -916,17 +929,29 @@ For a person who has the accounts. The waiting times of the vendors were not mea
 ## Keep it cheap between demos
 
 Run `python3 scripts/demo/demo.py off` when nobody is showing the demo: the running worker is
-what keeps the free database awake. Before a demo, `demo.py on`.
+what keeps the database awake and billed. It needs the Neon key and project id as well as the
+Render key. Before a demo, `demo.py on`.
 
 ## Switch everything off
 
-`python3 scripts/demo/demo.py off` stops the compute charges. To leave **no cost at all**, delete:
+`python3 scripts/demo/demo.py off` stops the compute charges, Render's and the database's. To
+leave **no cost at all**, delete everything. Only inside our two projects:
 
-1. Render: the Blueprint, then each of the nine resources (deleting a Blueprint alone leaves its
-   services running). Deleting `pm-demo-files` deletes its disk. Keep the project. Check that
-   **Billing** shows nothing running.
-2. Neon: the demo project (**Settings** > **Delete project**).
-3. Your password manager: remove the values made above.
+- [ ] Render: the Blueprint. Deleting a Blueprint alone leaves its services running.
+- [ ] Render, project `mubinflow-project-management`, environment `demo`: `pm-demo-web`
+- [ ] `pm-demo-auth`
+- [ ] `pm-demo-api`
+- [ ] `pm-demo-worker`
+- [ ] `pm-demo-renderer`
+- [ ] `pm-demo-keycloak`
+- [ ] `pm-demo-files` (its disk goes with it)
+- [ ] `pm-demo-valkey`
+- [ ] `pm-demo-session-valkey`
+- [ ] Neon: the project `pm-demo`, with both branches (**Settings** > **Delete project**)
+- [ ] Render **Billing**: nothing of the demo is running or has a disk
+- [ ] Your password manager: the values made above, and the API keys made for the commands
+
+Keep the empty Render project.
 
 ## Teardown and data hygiene
 
