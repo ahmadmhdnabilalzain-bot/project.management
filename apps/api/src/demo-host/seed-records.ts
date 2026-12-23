@@ -124,9 +124,12 @@ async function seedCompletionDate(
         tenantId,
         orgId: employerOrgId,
         partyType: partyClass as Principal['partyType'],
-        partyTypeId: '',
+        partyTypeId: 'developer',
         suspended: false,
-        assignments: [],
+        // The register asks for the employer's right to change the contract.
+        assignments: [
+          { roleId: 'developer_finance', scope: { level: 'project', projectId } },
+        ] satisfies Principal['assignments'],
       },
       projectId,
       participantId,
