@@ -236,6 +236,8 @@ Intent texts are versioned constants in `@pm/signature-core` (code `approve_reco
 
 The server builds the text. The client displays it and cannot edit it. The UI shows the text in the user's language, and the statement stores both.
 
+A submittal review offers four outcomes (codes A to D) and is signed with `approve_record` or `reject_record`. It never offers `for_information`, so no intent exists for it there, and a submittal chain must not put a signature on a `for_information` step.
+
 ### 4.4 Authentication freshness (decision: N = 5 minutes)
 
 | Item                   | Decision                                                                                                                                                | Basis                                                                                                                                                                                    |
