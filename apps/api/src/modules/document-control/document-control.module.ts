@@ -40,6 +40,7 @@ import { SubmittalReviewRepository } from './submittals/submittal-review.reposit
 import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
+import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
@@ -252,6 +253,16 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           clock,
           logger,
         }),
+    },
+    {
+      provide: SubmittalDocumentRequests,
+      inject: [SubmittalRepository, IdempotencyService, Outbox, AuditWriter],
+      useFactory: (
+        repository: SubmittalRepository,
+        idempotency: IdempotencyService,
+        outbox: Outbox,
+        audit: AuditWriter,
+      ) => new SubmittalDocumentRequests({ repository, idempotency, outbox, audit }),
     },
     {
       provide: SubmittalCommands,

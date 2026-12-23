@@ -1,3 +1,4 @@
+import { mayBeAskedAgain } from '../../../../platform/documents/jobs/render-again.js';
 /**
  * What each company sees of a review round, with no database. Who may read a submittal is row
  * security's question; this one is what that reader is told about each step (design 02 §3.3):
@@ -151,6 +152,11 @@ export interface ReviewSheetRecord {
   readonly organisationId: string;
   readonly organisationName: string;
   readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
+  readonly jobId: string;
+  /** The company the job acts as. */
+  readonly requestedOrgId: string;
+  readonly requests: number;
+  readonly requestedAt: Date;
   readonly file: { readonly attachmentId: string; readonly filename: string } | null;
 }
 
@@ -162,31 +168,45 @@ const DOCUMENT_STATE = {
 } as const;
 
 /** A document of a decision says what its result says, so the same companies are told of it. */
-function told(records: readonly ReviewSheetRecord[], orgId: string, template: string) {
-  const ended = (of: ReviewSheetRecord) =>
-    hasEnded(
-      of.revisionState,
-      records.filter((record) => record.revisionId === of.revisionId),
-    );
-  return records
-    .filter((record) => record.template === template && mayReadResult(record, orgId, ended(record)))
-    .map((record) => ({
-      revisionId: record.revisionId,
-      revisionNo: record.revisionNo,
-      stepId: record.stepId,
-      organisationId: record.organisationId,
-      organisationName: record.organisationName,
-      state: DOCUMENT_STATE[record.jobStatus],
-      file: record.file,
-      sourceAttachmentId: record.sourceAttachmentId,
-    }));
+export function visibleDocuments(
+  records: readonly ReviewSheetRecord[],
+  orgId: string,
+): readonly ReviewSheetRecord[] {
+  const ofRound = (revisionId: string) =>
+    records.filter((record) => record.revisionId === revisionId);
+  return records.filter((record) =>
+    mayReadResult(record, orgId, hasEnded(record.revisionState, ofRound(record.revisionId))),
+  );
+}
+
+function told(records: readonly ReviewSheetRecord[], orgId: string, template: string, now: Date) {
+  return visibleDocuments(records, orgId)
+    .filter((record) => record.template === template)
+    .map((record) => {
+      const state = DOCUMENT_STATE[record.jobStatus];
+      const isLate =
+        state === 'preparing' &&
+        mayBeAskedAgain({ status: record.jobStatus, requestedAt: record.requestedAt }, now);
+      return {
+        revisionId: record.revisionId,
+        revisionNo: record.revisionNo,
+        stepId: record.stepId,
+        organisationId: record.organisationId,
+        organisationName: record.organisationName,
+        file: record.file,
+        state,
+        ...(isLate ? { isLate: true as const } : {}),
+        sourceAttachmentId: record.sourceAttachmentId,
+      };
+    });
 }
 
 export function reviewSheetsFor(
   records: readonly ReviewSheetRecord[],
   orgId: string,
+  now: Date = new Date(),
 ): SubmittalReviewSheet[] {
-  return told(records, orgId, 'review-sheet').map(
+  return told(records, orgId, 'review-sheet', now).map(
     ({ sourceAttachmentId: _none, ...sheet }) => sheet,
   );
 }
@@ -194,8 +214,9 @@ export function reviewSheetsFor(
 export function stampedFilesFor(
   records: readonly ReviewSheetRecord[],
   orgId: string,
+  now: Date = new Date(),
 ): SubmittalStampedFile[] {
-  return told(records, orgId, 'review-stamp').flatMap(({ sourceAttachmentId, ...file }) =>
+  return told(records, orgId, 'review-stamp', now).flatMap(({ sourceAttachmentId, ...file }) =>
     sourceAttachmentId === null ? [] : [{ ...file, sourceAttachmentId }],
   );
 }

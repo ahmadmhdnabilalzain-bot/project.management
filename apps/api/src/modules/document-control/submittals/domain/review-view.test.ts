@@ -177,6 +177,10 @@ describe('who is told of a review sheet', () => {
     organisationId: 'consultant',
     organisationName: 'Consultant',
     jobStatus: 'succeeded' as const,
+    jobId: 'job',
+    requestedOrgId: 'consultant',
+    requests: 1,
+    requestedAt: new Date('2026-12-23T08:00:00Z'),
     file: { attachmentId: 'file', filename: 'sheet.pdf' },
   };
   const listed = (orgId: string, revisionState: SubmittalState) =>
@@ -237,5 +241,16 @@ describe('who is told of a review sheet', () => {
       'contractor',
     );
     expect(told?.state).toBe(state);
+  });
+
+  it('says a document is late once it has been in preparation too long, and only then', () => {
+    const at = (minutes: number) => new Date(sheet.requestedAt.getTime() + minutes * 60_000);
+    const stored = { ...sheet, revisionState: 'approved' as const, file: null };
+    const told = (jobStatus: 'queued' | 'failed', minutes: number) =>
+      reviewSheetsFor([{ ...stored, jobStatus }], 'consultant', at(minutes))[0];
+
+    expect(told('queued', 4)).not.toHaveProperty('isLate');
+    expect(told('queued', 6)).toMatchObject({ state: 'preparing', isLate: true });
+    expect(told('failed', 6)).not.toHaveProperty('isLate');
   });
 });

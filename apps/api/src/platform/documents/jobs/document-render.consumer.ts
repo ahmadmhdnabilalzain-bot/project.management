@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { documentGeneratedV1, documentRenderRequestedV1 } from '@pm/contracts';
 import {
   type DocumentLocale,
@@ -239,8 +239,9 @@ async function make(
     document = await drawOn(deps, input, source, signal);
     filename = reviewedName(source.filename);
   }
-  // The job's id names the file, so a run that repeats writes the same object.
-  const storageKey = storedKeyFor({ ...input, protectedFor: input.requestedOrgId }, input.jobId);
+  // Each attempt writes an object of its own: a late run never overwrites a filed document
+  // (RULINGS §31).
+  const storageKey = storedKeyFor({ ...input, protectedFor: input.requestedOrgId }, randomUUID());
   await deps.storage.put({ key: storageKey, contentType: PDF, body: document.pdf, signal });
   return {
     storageKey,

@@ -210,7 +210,10 @@ The worker makes them (consumer `documents.render`) while the `document-control`
   `qpdf` and the memory of the compositor, as a canonical copy does; the two run one at a time.
 - A job's state is in `grt_document_render_jobs`: `failure_code`, and for a content error
   `failure_detail` (the field and code point, never the text). A job that stays `queued` after its
-  dead letter resumes when the dead letter is replayed. A `failed` job stays failed.
+  dead letter resumes when the dead letter is replayed. A `failed` job, or one still `queued` after
+  five minutes, is put back when somebody who may read the document asks again (consumer
+  `documents.render-again`; `requests` counts, six at most). Audit action:
+  `submittal.documents_asked_again`.
 
 ## The canonical copy of an uploaded PDF
 

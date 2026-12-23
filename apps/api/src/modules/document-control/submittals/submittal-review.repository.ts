@@ -120,6 +120,10 @@ export class SubmittalReviewRepository {
         /** The uploaded file whose canonical copy the document is drawn on. */
         sourceAttachmentId: grtDocumentJobs.attachmentId,
         jobStatus: grtDocumentRenderJobs.status,
+        jobId: grtDocumentRenderJobs.id,
+        requestedOrgId: grtDocumentRenderJobs.requestedOrgId,
+        requests: grtDocumentRenderJobs.requests,
+        requestedAt: grtDocumentRenderJobs.requestedAt,
         attachmentId: grtDocumentRenderJobs.resultAttachmentId,
         filename: grtAttachments.originalFilename,
         stepKey: submittalReviewSteps.stepKey,

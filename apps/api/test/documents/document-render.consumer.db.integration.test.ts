@@ -268,14 +268,20 @@ describe('asking for a document', () => {
     ).toEqual([]);
   });
 
-  it('fails the act on data the template refuses', async () => {
+  it('lets the act happen on data the template refuses, and fails the document', async () => {
     const recordId = newId();
     await fixture.createNote(IDS.consultant, recordId);
     const bad = { ...request(recordId, newId()), data: { project: {} } };
 
-    await expect(
-      fixture.asParty(IDS.consultant, (tx) => requestDocumentRender(tx, new Outbox(), bad)),
-    ).rejects.toThrow(/review-sheet/);
+    const { jobId } = await fixture.asParty(IDS.consultant, (tx) =>
+      requestDocumentRender(tx, new Outbox(), bad),
+    );
+    await expect(deliver({ jobId })).rejects.toThrow();
+
+    expect(await jobOf(jobId)).toMatchObject({
+      status: 'failed',
+      failure_code: 'DOCGEN_INPUT_INVALID',
+    });
   });
 });
 
@@ -298,6 +304,8 @@ describe('the render job', () => {
       uploaded_org_id: IDS.consultant,
       uploaded_by: IDS.user,
     });
+    // Each attempt writes an object of its own, never one named after the job (RULINGS §31).
+    expect(file?.['storage_key']).not.toContain(job.jobId);
     expect(file?.['original_filename']).toMatch(/^Submittal Review Sheet .+\.pdf$/);
     expect(await jobOf(job.jobId)).toMatchObject({
       status: 'succeeded',
@@ -318,6 +326,19 @@ describe('the render job', () => {
     ).toEqual([{ actor_type: 'system', record_id: job.recordId }]);
     expect(await deliver(job)).toBe('duplicate');
     expect(await filesOf(job.recordId)).toHaveLength(1);
+  });
+
+  it('ends a job whose snapshot is gone, and files nothing', async () => {
+    const job = await requested();
+    await admin(`delete from grt_document_render_snapshots where job_id = $1`, [job.jobId]);
+
+    await expect(deliver(job)).rejects.toThrow();
+
+    expect(await jobOf(job.jobId)).toMatchObject({
+      status: 'failed',
+      failure_code: 'SOURCE_GONE',
+    });
+    expect(await filesOf(job.recordId)).toEqual([]);
   });
 
   it('keeps the job while the renderer is away, and finishes it later', async () => {

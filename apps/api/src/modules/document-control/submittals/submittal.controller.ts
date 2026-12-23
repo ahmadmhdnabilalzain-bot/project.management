@@ -1,6 +1,7 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   createSubmittalRequestSchema,
+  askForSubmittalDocumentsAgainRoute,
   createSubmittalRoute,
   type CreateSubmittalRequest,
   getSubmittalRevisionRoute,
@@ -17,6 +18,7 @@ import {
   submitSubmittalRoute,
   type SetSubmittalFileRequest,
   type SubmittalDetail,
+  type SubmittalDocumentsAsked,
   type SubmittalListResponse,
   type SubmittalRevisionDetail,
   updateSubmittalRequestSchema,
@@ -39,6 +41,7 @@ import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
+import { SubmittalDocumentRequests } from './submittal-document-requests.js';
 import { submittalAccess } from './submittal.access.js';
 import {
   type CommandRequest,
@@ -55,6 +58,7 @@ const CURSOR = instantList('submittals', 'createdAt desc,id desc');
 const projectPipe = new ZodValidationPipe(z.uuid());
 const submittalPipe = new ZodValidationPipe(z.uuid());
 const attachmentPipe = new ZodValidationPipe(z.uuid());
+const stepPipe = new ZodValidationPipe(z.uuid());
 const revisionPipe = new ZodValidationPipe(z.uuid());
 
 function principalOf(request: FastifyRequest): RequestPrincipal {
@@ -107,6 +111,7 @@ export class SubmittalController {
     @Inject(SubmittalCommands) private readonly commands: SubmittalCommands,
     @Inject(SubmittalFileService) private readonly files: SubmittalFileService,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
+    @Inject(SubmittalDocumentRequests) private readonly documents: SubmittalDocumentRequests,
   ) {}
 
   @Route(createSubmittalRoute)
@@ -277,6 +282,30 @@ export class SubmittalController {
   ): Promise<SubmittalDetail> {
     const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
     return answer(reply, await this.commands.withdraw(target));
+  }
+
+  @Route(askForSubmittalDocumentsAgainRoute)
+  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
+  async askForDocumentsAgain(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Param('stepId', stepPipe) stepId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+  ): Promise<SubmittalDocumentsAsked> {
+    const scope = getRequestScope(request);
+    if (scope === undefined) throw new Error('A project route has no request scope.');
+    const result = await this.documents.askAgain({
+      ...contextOf(request, projectId),
+      scope,
+      projectId,
+      submittalId,
+      stepId,
+      keyHeader,
+    });
+    reply.status(result.status).headers(result.headers);
+    return result.body;
   }
 
   @Route(startSubmittalRevisionRoute)
