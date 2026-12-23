@@ -40,19 +40,21 @@ const tracesOf = (dirhams: number) => [String(dirhams), written(dirhams)];
 
 interface Seat {
   readonly page: Page;
-  /** The body of every answer of the API this browser received. */
-  readonly answers: () => Promise<string>;
+  /** The body of every answer of the data routes this browser received. */
+  readonly answers: () => string;
 }
 
 async function signIn(browser: Browser, party: Party): Promise<Seat> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const bodies: Promise<string>[] = [];
-  context.on('response', (response) => {
-    if (!new URL(response.url()).pathname.startsWith('/api/')) return;
-    // A redirect of the sign-in has no body to read.
-    if (response.status() >= 300 && response.status() < 400) return;
-    bodies.push(response.text());
+  const bodies: string[] = [];
+  // Read on the way through: a body the browser holds is gone once the page moves on. The data
+  // routes only; those of the sign-in redirect, and carry no contract.
+  await context.route('**/api/v1/**', async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    bodies.push(body);
+    await route.fulfill({ response, body });
   });
   await page.goto(REGISTER);
   await expect(page.locator('#password')).toBeVisible();
@@ -60,7 +62,7 @@ async function signIn(browser: Browser, party: Party): Promise<Seat> {
   await page.locator('#password').fill(PASSWORD);
   await page.locator('#kc-login').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Contracts' })).toBeVisible();
-  return { page, answers: async () => (await Promise.all(bodies)).join('\n') };
+  return { page, answers: () => bodies.join('\n') };
 }
 
 interface NewContract {
@@ -151,7 +153,7 @@ for (const party of Object.keys(SEES) as Party[]) {
       if (!isShown) for (const trace of tracesOf(sum)) expect(body).not.toContain(trace);
     }
 
-    const received = await answers();
+    const received = answers();
     for (const name of NAMES.filter((candidate) => !SEES[party].includes(candidate))) {
       for (const trace of tracesOf(CONTRACTS[name].sum)) {
         expect(received, `${party} was sent the sum of ${name}`).not.toContain(trace);
