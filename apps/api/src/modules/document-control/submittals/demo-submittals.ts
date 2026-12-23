@@ -102,4 +102,12 @@ export const DEMO_SUBMITTALS: readonly DemoSubmittal[] = [
     'dom-meadowlark-ceilings',
     'in_review',
   ),
+  submittal(
+    'sub-016',
+    'shop_drawing',
+    'Level 5 toilet core, shop drawing',
+    'ARC',
+    null,
+    'in_review',
+  ),
 ];
