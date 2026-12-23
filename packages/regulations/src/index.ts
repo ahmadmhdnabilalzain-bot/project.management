@@ -1,0 +1,11 @@
+export * from './build.js';
+export * from './check.js';
+export * from './corpus.js';
+export * from './files.js';
+export { segmentsOf } from './segments.js';
+export { clausesIn, compareWithLimit, datesIn, quantitiesIn } from './quantities.js';
+export type { Bound, Quantity } from './quantities.js';
+export type { Block, Mark, ParsedEntry } from './parse.js';
+export { DEFAULT_RESULTS, MAX_RESULTS } from './search.js';
+export type { SearchQuery } from './search.js';
+export { loadCodeCorpus } from './load.js';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCodeCorpus } from '../src/corpus.js';
 import { QUESTIONS } from './questions.js';
-import { KNOWLEDGE, SOURCES } from './reference.js';
+import { KNOWLEDGE, SOURCES, must } from './reference.js';
 
 const corpus = createCodeCorpus(KNOWLEDGE);
 const asked = QUESTIONS.map((question) => ({
@@ -27,7 +27,9 @@ describe('fifty questions', () => {
   it('knows_that_each_expected_entry_holds_its_fact', () => {
     for (const question of known) {
       for (const id of question.answers) {
-        expect(corpus.entry(id)!.statement, `${id}: ${question.q}`).toContain(question.fact!);
+        expect(must(corpus.entry(id), id).statement, `${id}: ${question.q}`).toContain(
+          must(question.fact),
+        );
       }
     }
   });
@@ -36,7 +38,7 @@ describe('fifty questions', () => {
     let wrong = 0;
     for (const { found } of asked) {
       for (const { entry } of found.results) {
-        if (!SOURCES.get(entry.file)!.includes(entry.statement)) wrong += 1;
+        if (!must(SOURCES.get(entry.file)).includes(entry.statement)) wrong += 1;
       }
     }
     expect(wrong).toBe(0);
@@ -57,7 +59,8 @@ describe('fifty questions', () => {
       [
         `answerable: ${String(known.length)}, found in the first five: ${String(answered.length)}`,
         ...missed.map(
-          (m) => `  missed (${m.found.outcome}): ${m.q} -> ${m.found.results.map((r) => r.entry.id).join(' ')}`,
+          (m) =>
+            `  missed (${m.found.outcome}): ${m.q} -> ${m.found.results.map((r) => r.entry.id).join(' ')}`,
         ),
         `unanswerable: ${String(unknown.length)}, said "not in the reference": ${String(silent.length)}`,
         ...unknown

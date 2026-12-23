@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { REFERENCE_FILES } from '../src/files.js';
-import { KNOWLEDGE, readSource, SOURCES } from './reference.js';
+import { KNOWLEDGE, readSource, SOURCES, must } from './reference.js';
 
 const { entries, notes, version } = KNOWLEDGE;
 
@@ -36,7 +36,7 @@ describe('the knowledge base', () => {
 
   it('holds_every_statement_word_for_word', () => {
     for (const { id, file, statement, lines } of entries) {
-      const source = SOURCES.get(file)!.split('\n');
+      const source = must(SOURCES.get(file)).split('\n');
       expect(source.slice(lines[0] - 1, lines[1]).join('\n'), id).toBe(statement);
     }
   });
@@ -80,8 +80,17 @@ describe('the knowledge base', () => {
     expect(entry('FED-TEL-002').mark).toBe('U');
     for (const e of entries) {
       const tags = [...e.statement.matchAll(/\[(V|S|U)\b/g)].map((match) => match[1]);
-      const weakest = tags.includes('U') || tags.length === 0 ? 'U' : tags.includes('S') ? 'S' : 'V';
+      const weakest =
+        tags.includes('U') || tags.length === 0 ? 'U' : tags.includes('S') ? 'S' : 'V';
       expect(e.mark, e.id).toBe(weakest);
+    }
+  });
+
+  it('keeps_what_a_qualified_mark_says', () => {
+    const qualified = entries.filter((e) => e.markNotes.length > 0);
+    expect(qualified.length).toBeGreaterThan(20);
+    for (const e of qualified) {
+      for (const note of e.markNotes) expect(e.statement).toContain(note);
     }
   });
 

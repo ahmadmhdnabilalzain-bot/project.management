@@ -1,6 +1,6 @@
-import type { Emirate } from '@pm/rules';
+import type { EmirateCode } from '@pm/rules';
 
-export type Jurisdiction = Emirate | 'federal';
+export type Jurisdiction = EmirateCode | 'federal';
 
 export interface ReferenceFile {
   readonly name: string;

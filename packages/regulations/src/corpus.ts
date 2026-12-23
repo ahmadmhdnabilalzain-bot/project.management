@@ -1,15 +1,19 @@
-import { AUTHORITY_CANDIDATE_PACKS, type Emirate } from '@pm/rules';
+import { AUTHORITY_CANDIDATE_PACKS, type EmirateCode } from '@pm/rules';
 import type { Knowledge, KnowledgeEntry } from './build.js';
 import { createSearch, type SearchQuery, type SearchResult } from './search.js';
 
+export const NOT_CONFIRMED = 'not confirmed at the source';
+
 export interface CorpusEntry extends KnowledgeEntry {
+  /** Set on every `U` entry, and shown with it. */
+  readonly notice: typeof NOT_CONFIRMED | null;
   /** Keys of the rule data (`@pm/rules`) that cite this entry. Approvals and dates live there. */
   readonly ruleKeys: readonly string[];
 }
 
 export interface ProjectCodeBasis {
   /** `null` while the project's emirate is not known: only the federal rules apply for certain. */
-  readonly projectEmirate: Emirate | null;
+  readonly projectEmirate: EmirateCode | null;
 }
 
 export interface CorpusSearchResult extends Omit<SearchResult, 'results'> {
@@ -44,6 +48,7 @@ export function createCodeCorpus(knowledge: Knowledge): CodeCorpusPort {
   const entries: CorpusEntry[] = knowledge.entries.map((entry) => ({
     ...entry,
     ruleKeys: ruleKeys.get(entry.id) ?? [],
+    notice: entry.mark === 'U' ? NOT_CONFIRMED : null,
   }));
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const search = createSearch(entries);
@@ -61,10 +66,10 @@ export function createCodeCorpus(knowledge: Knowledge): CodeCorpusPort {
       const found = search(query);
       return {
         ...found,
-        results: found.results.map(({ entry, otherEmirate }) => ({
-          entry: byId.get(entry.id)!,
-          otherEmirate,
-        })),
+        results: found.results.flatMap(({ entry, otherEmirate }) => {
+          const known = byId.get(entry.id);
+          return known ? [{ entry: known, otherEmirate }] : [];
+        }),
       };
     },
   };

@@ -50,7 +50,12 @@ export const QUESTIONS: readonly Question[] = [
   ),
   known('What is the minimum ceiling height in a bedroom?', 'dubai', ['DXB-DBC-022'], '2.7 m'),
   known('What is the maximum height of a private villa?', 'abu_dhabi', ['AUH-VIL-001'], '18.0 m'),
-  known('Do I need a permit to install a tower crane?', 'abu_dhabi', ['AUH-HSE-001'], 'every crane'),
+  known(
+    'Do I need a permit to install a tower crane?',
+    'abu_dhabi',
+    ['AUH-HSE-001'],
+    'every crane',
+  ),
   known(
     'What is the minimum villa setback from the street now?',
     'abu_dhabi',
@@ -117,7 +122,12 @@ export const QUESTIONS: readonly Question[] = [
     '1.0 m',
   ),
   known('How many parking spaces do offices need?', 'ajman', ['AJM-WEB-012'], '70 m²'),
-  known('When does an old building need a safety certificate?', 'dubai', ['DXB-LAW-001'], '20 years'),
+  known(
+    'When does an old building need a safety certificate?',
+    'dubai',
+    ['DXB-LAW-001'],
+    '20 years',
+  ),
   known(
     'What fine applies to district cooling without a permit?',
     'dubai',
@@ -145,12 +155,7 @@ export const QUESTIONS: readonly Question[] = [
   ),
   known('هل يلزم تصريح لتركيب الرافعة البرجية؟', 'abu_dhabi', ['AUH-HSE-001'], 'every crane'),
   known('متى يلزم درج ثان في المبنى؟', 'sharjah', ['SHJ-BLD-011'], 'Second stair'),
-  known(
-    'ما هي ساعات العمل المسموحة للبناء؟',
-    'dubai',
-    ['DXB-DDA-008', 'DXB-S2-100'],
-    '07:00',
-  ),
+  known('ما هي ساعات العمل المسموحة للبناء؟', 'dubai', ['DXB-DDA-008', 'DXB-S2-100'], '07:00'),
 
   unknown('What setbacks does a villa need?', 'fujairah'),
   unknown('What is the current price of reinforcing steel per tonne?', 'dubai'),

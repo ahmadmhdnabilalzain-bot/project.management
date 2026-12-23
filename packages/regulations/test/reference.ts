@@ -9,3 +9,9 @@ export const readSource = (name: string): string => readFileSync(new URL(name, F
 export const SOURCES = new Map(REFERENCE_FILES.map((file) => [file.name, readSource(file.name)]));
 
 export const KNOWLEDGE = buildKnowledge(readSource);
+
+/** A value a test knows is there: says so, and fails loudly if it is not. */
+export function must<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === null || value === undefined) throw new Error(`no ${what}`);
+  return value;
+}

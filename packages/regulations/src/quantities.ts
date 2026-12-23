@@ -58,8 +58,9 @@ const UNITS: readonly (readonly [string, string, string, number])[] = [
 /** Longer spellings first, so that `m²` is not read as `m`. */
 const ORDERED = [...UNITS].sort(([a], [b]) => b.length - a.length);
 const UNIT = ORDERED.map(([, written]) => `(?:${written})`).join('|');
-const unitNamed = (written: string): string =>
-  ORDERED.find(([, pattern]) => new RegExp(`^(?:${pattern})$`, 'u').test(written))![0];
+const unitNamed = (written: string): string | null =>
+  ORDERED.find(([, pattern]) => new RegExp(`^(?:${pattern})$`, 'u').test(written))?.[0] ?? null;
+const group = (match: RegExpMatchArray, at: number): string => match[at] ?? '';
 
 const NUMBER = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?';
 const QUANTITY = new RegExp(
@@ -67,7 +68,8 @@ const QUANTITY = new RegExp(
   'gu',
 );
 const BETWEEN_RANGE = /^[\s*]*(?:–|—|-|to|or|\/|and|×|x|إلى|و)[\s*]*$/;
-const MINIMUM = /(?:at least|≥|not less than|no less than|minimum(?: of)?|min\.?|لا يقل عن)[\s*]*$/i;
+const MINIMUM =
+  /(?:at least|≥|not less than|no less than|minimum(?: of)?|min\.?|لا يقل عن)[\s*]*$/i;
 const MAXIMUM =
   /(?:up to|≤|at most|not more than|no more than|not exceed(?:ing)?|maximum(?: of)?|max\.?|لا يزيد (?:عن|على))[\s*]*$/i;
 
@@ -84,19 +86,23 @@ const YEAR_OF = /\bof (?:19|20)\d{2}\b/g;
 
 export function datesIn(text: string): string[] {
   return [...latinDigits(text).matchAll(DATE)].map((match) => {
-    if (match[1]) return `${match[1]}-${match[2]!}-${match[3]!}`;
-    const month = String(MONTHS.split('|').indexOf(match[5]!) + 1).padStart(2, '0');
-    return `${match[6]!}-${month}${match[4] ? `-${match[4].padStart(2, '0')}` : ''}`;
+    if (match[1]) return `${match[1]}-${group(match, 2)}-${group(match, 3)}`;
+    const month = String(MONTHS.split('|').indexOf(group(match, 5)) + 1).padStart(2, '0');
+    return `${group(match, 6)}-${month}${match[4] ? `-${match[4].padStart(2, '0')}` : ''}`;
   });
 }
 
-const CLAUSE_WORD: Readonly<Record<string, string>> = { article: 'art', arts: 'art', ch: 'chapter' };
+const CLAUSE_WORD: Readonly<Record<string, string>> = {
+  article: 'art',
+  arts: 'art',
+  ch: 'chapter',
+};
 
 export function clausesIn(text: string): string[] {
   return [...latinDigits(text).matchAll(CLAUSE)].map((match) => {
     const word = (match[1] ?? '§').toLowerCase();
     const singular = CLAUSE_WORD[word] ?? word.replace(/s$/, '');
-    return `${CLAUSE_WORD[singular] ?? singular} ${match[2]!.toLowerCase().replace(/[.-]$/, '')}`;
+    return `${CLAUSE_WORD[singular] ?? singular} ${group(match, 2).toLowerCase().replace(/[.-]$/, '')}`;
   });
 }
 
@@ -110,7 +116,7 @@ export function quantitiesIn(text: string): Quantity[] {
     const before = plain.slice(Math.max(0, start - 25), start);
     const time = /^:(\d{2})/.exec(plain.slice(start + match[0].length));
     return {
-      value: Number(match[2]!.replaceAll(',', '')),
+      value: Number(group(match, 2).replaceAll(',', '')),
       unit: match[1] ? 'AED' : match[3] ? unitNamed(match[3]) : time ? 'h:m' : null,
       bound: MINIMUM.test(before)
         ? ('min' as const)
@@ -124,12 +130,12 @@ export function quantitiesIn(text: string): Quantity[] {
   // The minutes of a time of day belong to the hour before them.
   const kept = found.filter(({ start }) => plain[start - 1] !== ':');
   // In "3.0 to 4.0 m" and "AED 50,000–2,000,000" the unit is written once for both ends.
-  for (let i = kept.length - 2; i >= 0; i -= 1) {
-    const [a, b] = [kept[i]!, kept[i + 1]!];
-    if (!BETWEEN_RANGE.test(plain.slice(a.end, b.start))) continue;
+  [...kept.entries()].reverse().forEach(([at, b]) => {
+    const a = kept[at - 1];
+    if (!a || !BETWEEN_RANGE.test(plain.slice(a.end, b.start))) return;
     if (a.unit === null && b.unit !== 'AED') a.unit = b.unit;
     if (b.unit === null && a.unit === 'AED') b.unit = 'AED';
-  }
+  });
   return kept.map(({ value, unit, bound }) => ({ value, unit, bound }));
 }
 
@@ -144,7 +150,7 @@ export function compareWithLimit(
   limit: Quantity,
 ): 'meets' | 'does_not_meet' | 'cannot_compare' {
   const [a, b] = [baseOf(measured.value, measured.unit), baseOf(limit.value, limit.unit)];
-  if (!limit.bound || !a || !b || a.dimension !== b.dimension) return 'cannot_compare';
+  if (!limit.bound || !a || b?.dimension !== a.dimension) return 'cannot_compare';
   const within = limit.bound === 'min' ? a.base >= b.base : a.base <= b.base;
   return within ? 'meets' : 'does_not_meet';
 }

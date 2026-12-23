@@ -1,3 +1,4 @@
+import { must } from './reference.js';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -70,7 +71,7 @@ describe('numbers with units', () => {
 });
 
 describe('a measured value against a limit', () => {
-  const limit = quantitiesIn('at least 1.5 m from the boundary')[0]!;
+  const limit = must(quantitiesIn('at least 1.5 m from the boundary')[0]);
 
   it('is_compared_across_units_of_one_dimension', () => {
     expect(compareWithLimit({ value: 1500, unit: 'mm' }, limit)).toBe('meets');
@@ -79,19 +80,23 @@ describe('a measured value against a limit', () => {
 
   it('is_not_compared_across_dimensions_or_without_a_bound', () => {
     expect(compareWithLimit({ value: 2, unit: 'm²' }, limit)).toBe('cannot_compare');
-    expect(compareWithLimit({ value: 2, unit: 'm' }, quantitiesIn('2 m')[0]!)).toBe(
+    expect(compareWithLimit({ value: 2, unit: 'm' }, must(quantitiesIn('2 m')[0]))).toBe(
       'cannot_compare',
     );
   });
 
   it('never_says_meets_below_a_minimum_or_above_a_maximum', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 1, max: 10000 }), fc.integer({ min: 1, max: 10000 }), (a, b) => {
-        const min = quantitiesIn(`at least ${String(b)} mm`)[0]!;
-        const max = quantitiesIn(`up to ${String(b)} mm`)[0]!;
-        expect(compareWithLimit({ value: a / 10, unit: 'cm' }, min) === 'meets').toBe(a >= b);
-        expect(compareWithLimit({ value: a / 1000, unit: 'm' }, max) === 'meets').toBe(a <= b);
-      }),
+      fc.property(
+        fc.integer({ min: 1, max: 10000 }),
+        fc.integer({ min: 1, max: 10000 }),
+        (a, b) => {
+          const min = must(quantitiesIn(`at least ${String(b)} mm`)[0]);
+          const max = must(quantitiesIn(`up to ${String(b)} mm`)[0]);
+          expect(compareWithLimit({ value: a / 10, unit: 'cm' }, min) === 'meets').toBe(a >= b);
+          expect(compareWithLimit({ value: a / 1000, unit: 'm' }, max) === 'meets').toBe(a <= b);
+        },
+      ),
     );
   });
 });

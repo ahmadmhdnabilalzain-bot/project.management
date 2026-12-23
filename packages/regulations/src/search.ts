@@ -1,4 +1,4 @@
-import type { Emirate } from '@pm/rules';
+import type { EmirateCode } from '@pm/rules';
 import type { KnowledgeEntry } from './build.js';
 import { alternativesOf } from './glossary.js';
 import { emiratesNamed, STOP_WORDS, wordsOf } from './words.js';
@@ -15,9 +15,9 @@ const LINE_COVERAGE = 0.5;
 
 export interface SearchQuery {
   readonly text: string;
-  readonly projectEmirate: Emirate | null;
+  readonly projectEmirate: EmirateCode | null;
   /** Another emirate, asked for. */
-  readonly emirate?: Emirate | undefined;
+  readonly emirate?: EmirateCode | undefined;
   readonly topic?: string | undefined;
   readonly authority?: string | undefined;
   readonly limit?: number | undefined;
@@ -33,7 +33,7 @@ export interface SearchResult {
   /** `not_in_reference` never means that no such rule exists. */
   readonly outcome: 'found' | 'not_in_reference';
   /** The emirates searched; the federal rules are always searched. */
-  readonly emirates: readonly Emirate[];
+  readonly emirates: readonly EmirateCode[];
   readonly results: readonly SearchHit[];
 }
 
@@ -59,9 +59,7 @@ function index(entry: KnowledgeEntry): Indexed {
   // A time of day written as figures is still about hours.
   if (/\b\d{2}:\d{2}\b/.test(entry.statement)) add('hours', 1);
   const headings = wordsOf([entry.title, ...entry.section].join(' '));
-  const lines = entry.statement
-    .split('\n')
-    .map((line) => new Set([...headings, ...wordsOf(line)]));
+  const lines = entry.statement.split('\n').map((line) => new Set([...headings, ...wordsOf(line)]));
   return { entry, counts, length, lines };
 }
 
@@ -86,8 +84,7 @@ export function createSearch(entries: readonly KnowledgeEntry[]) {
     const asked = query.emirate
       ? [query.emirate]
       : named.emirates.filter((emirate) => emirate !== query.projectEmirate);
-    const emirates =
-      asked.length > 0 ? asked : query.projectEmirate ? [query.projectEmirate] : [];
+    const emirates = asked.length > 0 ? asked : query.projectEmirate ? [query.projectEmirate] : [];
     const concepts = [...new Set(wordsOf(named.rest))]
       .filter((word) => !STOP_WORDS.has(word))
       .map((word) => {

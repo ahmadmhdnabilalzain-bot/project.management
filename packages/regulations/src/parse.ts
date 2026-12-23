@@ -22,6 +22,8 @@ export interface ParsedEntry extends Block {
   readonly authorities: readonly string[];
   /** The weakest mark written in the entry; `U` where none is written. */
   readonly mark: Mark;
+  /** Marks written with a qualification, such as "[V, partly read]": shown with the mark. */
+  readonly markNotes: readonly string[];
   readonly sources: readonly string[];
   readonly sourceFrom: 'entry' | 'referenced' | 'section' | 'none';
   /** The date the reference was read, `YYYY-MM-DD`. */
@@ -38,13 +40,13 @@ export interface ParsedFile {
   readonly notes: readonly Block[];
 }
 
-const ID = '(?:FED|AUH|AD|DXB|SHJ|AJM|UAQ|RAK|FUJ)(?:-[A-Z0-9]+)*-\\d+';
+export const ID = '(?:FED|AUH|AD|DXB|SHJ|AJM|UAQ|RAK|FUJ)(?:-[A-Z0-9]+)*-\\d+';
 const DEFINITION = new RegExp(`^(#{1,6} |- \\*\\*|\\*\\*)(${ID})(?![\\w-])`);
-const ANY_ID = new RegExp(`(?<![\\w-])${ID}(?![\\w-])`, 'g');
 const HEADING = /^(#{1,6}) +(.*)$/;
 const SOURCE_LINE = /^(\*\*)?(Source\b|All entries below|Read from)/;
-const UPDATE_LINE = /^\*\*Updated in /;
+const UPDATE_PREFIX = '**Updated in ';
 /** A line that is nothing but a bold caption closes an entry written as a paragraph or a bullet. */
+const group = (match: RegExpExecArray | RegExpMatchArray, at: number): string => match[at] ?? '';
 const CAPTION = /^\*\*[^*]+\*\*:?$/;
 const MONTHS = [
   'January',
@@ -86,8 +88,8 @@ const styleOf = (prefix: string): Style =>
 function closes(open: Open, line: string): boolean {
   if (open.id === null) return false;
   if (line.trim() === '' || open.style === 'heading') return false;
-  if (UPDATE_LINE.test(line) || CAPTION.test(line)) return true;
-  return open.style === 'bullet' && !line.startsWith(' ') && !line.startsWith('|');
+  if (line.startsWith(UPDATE_PREFIX) || CAPTION.test(line)) return true;
+  return open.style === 'bullet' && !/^[ |]/.test(line);
 }
 
 /** The blocks of one file: entries and the notes between them. */
@@ -101,8 +103,9 @@ function blocksOf(lines: readonly string[]): { open: Open[]; headings: Heading[]
     const definition = DEFINITION.exec(line);
     const heading = HEADING.exec(line);
     if (heading) {
-      const level = heading[1]!.length;
-      const made = { level, text: heading[2]!.trim(), preamble: [], updates: [], hasEntry: false };
+      const level = group(heading, 1).length;
+      const text = group(heading, 2).trim();
+      const made = { level, text, preamble: [], updates: [], hasEntry: false };
       stack = [...stack.filter((above) => above.level < level)];
       if (!definition) {
         stack.push(made);
@@ -115,8 +118,8 @@ function blocksOf(lines: readonly string[]): { open: Open[]; headings: Heading[]
       const above = stack.at(-1);
       if (above) above.hasEntry = true;
       open = {
-        id: definition[2]!,
-        style: styleOf(definition[1]!),
+        id: group(definition, 2),
+        style: styleOf(group(definition, 1)),
         first: index,
         last: index,
         headings: [...stack],
@@ -131,7 +134,7 @@ function blocksOf(lines: readonly string[]): { open: Open[]; headings: Heading[]
     if (open && closes(open, line)) open = null;
     if (line.trim() === '') return;
     const section = stack.at(-1);
-    if (section && UPDATE_LINE.test(line)) section.updates.push(line);
+    if (section && line.startsWith(UPDATE_PREFIX)) section.updates.push(line);
     if (open) {
       open.last = index;
       return;
@@ -148,9 +151,10 @@ function readOnOf(lines: readonly string[], file: string): string {
   for (const line of lines) {
     const match = stated.exec(line);
     if (!match) continue;
-    const month = MONTHS.indexOf(match[2]!) + 1;
+    const month = MONTHS.indexOf(group(match, 2)) + 1;
     if (month > 0) {
-      return `${match[3]!}-${String(month).padStart(2, '0')}-${match[1]!.padStart(2, '0')}`;
+      const day = group(match, 1).padStart(2, '0');
+      return `${group(match, 3)}-${String(month).padStart(2, '0')}-${day}`;
     }
   }
   throw new Error(`${file} does not say when it was read`);
@@ -214,17 +218,20 @@ export function parseReference(
     const own = linksIn(base.statement);
     const inherited = [...found.headings]
       .reverse()
-      .flatMap((heading) => linksIn(heading.preamble.filter((l) => SOURCE_LINE.test(l)).join('\n')));
+      .flatMap((heading) =>
+        linksIn(heading.preamble.filter((l) => SOURCE_LINE.test(l)).join('\n')),
+      );
     return [
       {
         ...base,
         id: found.id,
         jurisdiction,
-        title: titleOf(lines[found.first]!, found.id),
+        title: titleOf(lines[found.first] ?? '', found.id),
         topic: topicOf(base.section),
         topicCode: found.id.split('-').slice(1, -1).join('-'),
-        authorities: authoritiesIn([...base.section, lines[found.first]!].join('\n')),
+        authorities: authoritiesIn([...base.section, lines[found.first] ?? ''].join('\n')),
         mark: markOf(base.statement),
+        markNotes: [...new Set(base.statement.match(/\[[VSU]\b[^\]\n]+\]/g) ?? [])],
         sources: own.length > 0 ? own : [...new Set(inherited)],
         sourceFrom: own.length > 0 ? 'entry' : inherited.length > 0 ? 'section' : 'none',
         readOn,
@@ -236,46 +243,4 @@ export function parseReference(
     ];
   });
   return { entries, notes: open.filter((found) => found.id === null).map(block) };
-}
-
-const REPLACEMENT_SECTION = /entries replaced|corrections to earlier/i;
-const AS_ENTRY = new RegExp(`Source[^\\n]{0,20}\\bas (${ID})`);
-
-/**
- * What needs all the files: "Source: as X", the tables that replace or correct an entry, and which
- * entries mention which.
- */
-export function link(files: readonly ParsedFile[]): ParsedFile {
-  const entries = files.flatMap((file) => file.entries);
-  const notes = files.flatMap((file) => file.notes);
-  const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  if (byId.size !== entries.length) throw new Error('an entry id is defined twice');
-
-  const corrections = new Map<string, string[]>();
-  for (const note of notes) {
-    if (!note.section.some((heading) => REPLACEMENT_SECTION.test(heading))) continue;
-    for (const row of note.statement.split('\n').filter((l) => l.startsWith('|'))) {
-      const named = row.split('|')[1]?.match(ANY_ID) ?? [];
-      for (const id of named) corrections.set(id, [...(corrections.get(id) ?? []), row]);
-    }
-  }
-
-  const namedBy = new Map<string, Set<string>>();
-  for (const entry of entries) {
-    for (const id of entry.statement.match(ANY_ID) ?? []) {
-      if (id !== entry.id) namedBy.set(id, (namedBy.get(id) ?? new Set()).add(entry.id));
-    }
-  }
-
-  const linked = entries.map((entry): ParsedEntry => {
-    const other = byId.get(AS_ENTRY.exec(entry.statement)?.[1] ?? '');
-    const borrowed = entry.sourceFrom !== 'entry' && other && other.sources.length > 0;
-    return {
-      ...entry,
-      ...(borrowed ? { sources: other.sources, sourceFrom: 'referenced' as const } : {}),
-      updates: [...entry.updates, ...(corrections.get(entry.id) ?? [])],
-      namedBy: [...(namedBy.get(entry.id) ?? [])].sort(),
-    };
-  });
-  return { entries: linked, notes };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCodeCorpus } from '../src/corpus.js';
 import { wordsOf } from '../src/words.js';
-import { KNOWLEDGE } from './reference.js';
+import { KNOWLEDGE, must } from './reference.js';
 
 const corpus = createCodeCorpus(KNOWLEDGE);
 const dubai = { projectEmirate: 'dubai' } as const;
@@ -26,7 +26,7 @@ describe('the search', () => {
   });
 
   it('searches_another_emirate_only_when_asked_and_says_so', () => {
-    for (const asked of [{ emirate: 'abu_dhabi' }, {}]) {
+    for (const asked of [{ emirate: 'abu_dhabi' as const }, {}]) {
       const text = 'emirate' in asked ? 'villa setback' : 'villa setback in Abu Dhabi';
       const found = corpus.search({ text, ...dubai, ...asked, limit: 20 });
       expect(found.emirates).toEqual(['abu_dhabi']);
@@ -84,9 +84,9 @@ describe('the code corpus port', () => {
   });
 
   it('links_an_entry_to_the_rule_data_that_cites_it_without_copying_it', () => {
-    const cited = corpus.entry('DXB-DDA-002')!;
+    const cited = must(corpus.entry('DXB-DDA-002'));
     expect(cited.ruleKeys).toContain('authority.requirement.dxb_dda_preliminary_design');
-    expect(corpus.entry('FED-CIV-007')!.ruleKeys).toEqual(expect.any(Array));
+    expect(must(corpus.entry('FED-CIV-007')).ruleKeys).toEqual(expect.any(Array));
     expect(corpus.entry('NO-ID-1')).toBeUndefined();
     expect(corpus.version).toBe(KNOWLEDGE.version);
   });

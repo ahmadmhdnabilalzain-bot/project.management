@@ -1,4 +1,4 @@
-import type { Emirate } from '@pm/rules';
+import type { EmirateCode } from '@pm/rules';
 import { latinDigits } from './quantities.js';
 
 const ARABIC = /[؀-ۿ]/;
@@ -54,7 +54,7 @@ export const STOP_WORDS = listed(
 );
 
 /** The ways each emirate is named in a question. Matching a phrase, not a word. */
-const EMIRATE_NAMED: Readonly<Record<Emirate, RegExp>> = {
+const EMIRATE_NAMED: Readonly<Record<EmirateCode, RegExp>> = {
   abu_dhabi: /abu[\s_-]?dhabi|\bal ain\b|(?:أبو|ابو)\s?ظبي/gi,
   dubai: /\bdubai\b|دبي/gi,
   sharjah: /\bsharjah\b|الشارقة|الشارقه/gi,
@@ -65,10 +65,10 @@ const EMIRATE_NAMED: Readonly<Record<Emirate, RegExp>> = {
 };
 
 /** The emirates a question names, and the question without those names. */
-export function emiratesNamed(text: string): { emirates: Emirate[]; rest: string } {
+export function emiratesNamed(text: string): { emirates: EmirateCode[]; rest: string } {
   let rest = text;
-  const emirates: Emirate[] = [];
-  for (const [emirate, named] of Object.entries(EMIRATE_NAMED) as [Emirate, RegExp][]) {
+  const emirates: EmirateCode[] = [];
+  for (const [emirate, named] of Object.entries(EMIRATE_NAMED) as [EmirateCode, RegExp][]) {
     const without = rest.replace(named, ' ');
     if (without !== rest) emirates.push(emirate);
     rest = without;
