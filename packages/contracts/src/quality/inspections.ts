@@ -30,7 +30,32 @@ export type SlotAction = (typeof SLOT_ACTIONS)[number];
 export const COMMENT_ACTION_STATUSES = ['open', 'done', 'accepted'] as const;
 export type CommentActionStatus = (typeof COMMENT_ACTION_STATUSES)[number];
 
+/** What this caller may do to this request now; the server says, the screen only offers it. */
+export const INSPECTION_ACTIONS = [
+  'edit',
+  /** The place and the work package of a draft may still change. */
+  'move',
+  'answer',
+  'submit',
+  'accept',
+  'propose',
+  'confirm',
+  'request',
+  'cancel',
+  'newAttempt',
+  'draftActions',
+] as const;
+export type InspectionAction = (typeof INSPECTION_ACTIONS)[number];
+export const INSPECTION_RESULTS = [
+  'approved',
+  'approved_with_comments',
+  'revise_and_resubmit',
+  'rejected',
+] as const;
+export type InspectionOutcome = (typeof INSPECTION_RESULTS)[number];
+
 export const INSPECTION_LIMITS = {
+  choices: 1_000,
   text: 2_000,
   checklistItems: 200,
   commentActions: 50,
@@ -56,6 +81,8 @@ export type CreateInspectionRequest = z.infer<typeof createInspectionRequestSche
 
 export const editInspectionRequestSchema = createInspectionRequestSchema
   .omit({ disciplineCode: true })
+  // `null` removes the notes.
+  .extend({ notes: words.nullable() })
   .partial()
   .refine((patch) => Object.keys(patch).length > 0, 'at least one field is required');
 export type EditInspectionRequest = z.infer<typeof editInspectionRequestSchema>;
@@ -97,7 +124,32 @@ export const putCommentActionsRequestSchema = z.strictObject({
 });
 export type PutCommentActionsRequest = z.infer<typeof putCommentActionsRequestSchema>;
 
+const named = z.object({ nameEn: z.string(), nameAr: z.string().nullable() });
+/** A place or a work package, with what it is part of, outermost first. */
+export const inspectionNodeSchema = named.extend({
+  id: z.uuid(),
+  code: z.string(),
+  parents: z.array(named.extend({ code: z.string() })),
+});
+export type InspectionNode = z.infer<typeof inspectionNodeSchema>;
+
+export const inspectionChoicesSchema = z.object({
+  /** `false`: the caller does not raise requests, and the lists are empty. */
+  canCreate: z.boolean(),
+  /**
+   * The discipline codes to offer: the caller's own where they are limited, else those the
+   * project's appointments name. `null`: nothing limits or names them.
+   */
+  disciplines: z.array(z.string()).nullable(),
+  locations: z.array(inspectionNodeSchema),
+  workPackages: z.array(inspectionNodeSchema),
+});
+export type InspectionChoices = z.infer<typeof inspectionChoicesSchema>;
+
 export const inspectionSummarySchema = z.object({
+  location: inspectionNodeSchema,
+  workPackage: inspectionNodeSchema,
+  ownerName: named,
   id: z.uuid(),
   ref: z.string(),
   status: z.enum(INSPECTION_STATUSES),
@@ -152,6 +204,8 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
    * main consultant reads the detail with `false`; the client gets none of the detail.
    */
   isInvolved: z.boolean(),
+  /** The caller is told the status and result only: no words, checklist, booking or history. */
+  isStatusOnly: z.boolean(),
   checklist: z.array(
     z.object({
       itemKey: z.string(),
@@ -184,10 +238,19 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
       /** `false` while the inspector still drafts it, before the result. */
       isIssued: z.boolean(),
       rowVersion: z.number().int(),
+      actions: z.array(z.enum(['done', 'accept'])),
     }),
   ),
-  /** The step a result is recorded on, for whoever may decide it. */
-  openStep: z.object({ stepId: z.uuid(), rowVersion: z.number().int() }).nullable(),
+  /** The step a result is recorded on, for whoever may decide it, and the results it takes now. */
+  openStep: z
+    .object({
+      stepId: z.uuid(),
+      rowVersion: z.number().int(),
+      outcomes: z.array(z.enum(INSPECTION_RESULTS)),
+    })
+    .nullable(),
+  counterpartName: named.nullable(),
+  actions: z.array(z.enum(INSPECTION_ACTIONS)),
 });
 export type InspectionDetail = z.infer<typeof inspectionDetailSchema>;
 
@@ -219,6 +282,19 @@ export const listInspectionsRoute = defineRoute({
   responses: {
     200: { description: 'The requests', schema: inspectionListSchema },
     400: problem('Invalid query'),
+    403: problem('Not allowed'),
+    404: problem('No such project for this caller'),
+  },
+});
+
+export const inspectionChoicesRoute = defineRoute({
+  operationId: 'getInspectionChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/inspection-choices',
+  summary: 'Whether the caller may raise a request, and the places and work packages to name.',
+  tags,
+  responses: {
+    200: { description: 'The choices', schema: inspectionChoicesSchema },
     403: problem('Not allowed'),
     404: problem('No such project for this caller'),
   },
@@ -318,6 +394,7 @@ export const acceptCommentActionRoute = change(
 
 export const INSPECTION_ROUTES = [
   listInspectionsRoute,
+  inspectionChoicesRoute,
   getInspectionRoute,
   createInspectionRoute,
   editInspectionRoute,

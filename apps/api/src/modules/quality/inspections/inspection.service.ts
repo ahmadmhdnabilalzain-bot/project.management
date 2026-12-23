@@ -127,7 +127,7 @@ export class InspectionService {
     // Once sent, the place and the activity say which inspection this is.
     const moves = patch.locationNodeId !== undefined || patch.wbsNodeId !== undefined;
     if (request.currentAttemptNo > 1 && moves) throw notEditable();
-    moneyGuard.checkAll({ noItpReason: patch.noItpReason, notes: patch.notes });
+    moneyGuard.checkAll({ noItpReason: patch.noItpReason, notes: patch.notes ?? undefined });
     if (patch.locationNodeId !== undefined) {
       const locationPath = await repository.locationPath(tx, projectId, patch.locationNodeId);
       if (locationPath === null) throw referenceInvalid('locationNodeId');

@@ -118,6 +118,20 @@ export class InspectionRepository {
       .$dynamic();
   }
 
+  /** Every discipline code a current appointment of the project is limited to. */
+  async appointedDisciplines(tx: TenantTransaction, projectId: string): Promise<string[]> {
+    const { rows } = await tx.execute<{ code: string }>(sql`
+      select distinct code
+        from project_member_roles r
+        join project_members m on m.id = r.project_member_id
+       cross join lateral jsonb_array_elements_text(
+         case when jsonb_typeof(r.abac_conditions -> 'disciplines') = 'array'
+           then r.abac_conditions -> 'disciplines' else '[]'::jsonb end) as code
+       where m.project_id = ${projectId} and m.deleted_at is null
+       order by code`);
+    return rows.map((row) => row.code);
+  }
+
   /** The place's path, or null when the project has no such live place. */
   async locationPath(tx: TenantTransaction, projectId: string, id: string) {
     const [row] = await tx

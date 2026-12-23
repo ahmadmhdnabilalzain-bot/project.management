@@ -3,7 +3,11 @@
  * who raises, who books, who records the result, what each company sees, and what the database
  * refuses.
  */
-import { inspectionDetailSchema, type InspectionDetail } from '@pm/contracts';
+import {
+  inspectionChoicesSchema,
+  inspectionDetailSchema,
+  type InspectionDetail,
+} from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
@@ -272,6 +276,100 @@ describe('a work inspection, from draft to result', () => {
     expect(await read(engineer, id)).toMatchObject({ status: 'returned', result: null });
     await ok(act(engineer, id, '/cancel', { reason: 'Not needed now.' }));
     expect((await read(engineer, id)).status).toBe('cancelled');
+  });
+
+  it('tells each caller what they may do, and says why a request came back', async () => {
+    const choicesOf = async (person: Person) =>
+      inspectionChoicesSchema
+        .strict()
+        .parse((await (await as(person)).request('GET', `${BASE}/inspection-choices`)).json());
+    const choices = await choicesOf(engineer);
+    expect(choices.canCreate).toBe(true);
+    expect(choices.locations.map((one) => one.id)).toContain(place);
+    // The project's own root is not a work package.
+    expect(choices.workPackages.map((one) => one.id)).not.toContain(activity);
+    expect(await choicesOf(inspector)).toEqual({
+      canCreate: false,
+      disciplines: [],
+      locations: [],
+      workPackages: [],
+    });
+
+    const id = await draft();
+    const made = await read(engineer, id);
+    expect(made.actions).toEqual(['edit', 'move', 'answer', 'submit', 'cancel']);
+    expect(made.location.nameEn).toBe('B1');
+    expect(made.ownerName.nameEn).not.toBe('');
+    // The client side reads no draft (RULINGS §32).
+    const hidden = await (await as(developer)).request('GET', `${BASE}/inspection-requests/${id}`);
+    expect(hidden.statusCode).toBe(404);
+
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    expect((await read(engineer, id)).actions).toEqual(['cancel']);
+    expect((await read(developer, id)).actions).toEqual([]);
+    const asked = await read(inspector, id);
+    expect(asked.actions).toEqual(['accept', 'propose']);
+    expect(asked.counterpartName?.nameEn).not.toBe('');
+    await ok(act(inspector, id, '/slots', { action: 'propose', ...LATER }));
+    expect((await read(engineer, id)).actions).toEqual(['confirm', 'request', 'cancel']);
+    await ok(act(engineer, id, '/slots', { action: 'confirm' }));
+    const booked = await read(inspector, id);
+    expect(booked.actions).toEqual(['answer', 'draftActions']);
+    expect(booked.openStep?.outcomes).toEqual([
+      'approved',
+      'approved_with_comments',
+      'revise_and_resubmit',
+      'rejected',
+    ]);
+
+    await ok(decide(id, 'revise_and_resubmit', 'Drawings missing.'));
+    const back = await read(engineer, id);
+    expect(back).toMatchObject({
+      result: null,
+      decisions: [{ attemptNo: 1, outcome: 'returned', comment: 'Drawings missing.' }],
+    });
+    expect(back.actions).toEqual(['cancel', 'newAttempt']);
+    await ok(act(engineer, id, '/attempts'));
+    expect(await read(engineer, id)).toMatchObject({
+      attemptNo: 2,
+      decisions: [{ attemptNo: 1, outcome: 'returned' }],
+    });
+  });
+
+  it('offers a limited engineer only their own disciplines, and removes emptied notes', async () => {
+    const limited = await company('main_contractor', 'site_engineer');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":["MEP"],"locations":"all"}'
+        where project_member_id in (select id from project_members where user_id = $1)`,
+      [limited.userId],
+    );
+    const choicesOf = async (person: Person) =>
+      inspectionChoicesSchema
+        .strict()
+        .parse((await (await as(person)).request('GET', `${BASE}/inspection-choices`)).json());
+    expect((await choicesOf(limited)).disciplines).toEqual(['MEP']);
+    // Whoever is not limited is offered the codes the appointments use.
+    expect((await choicesOf(engineer)).disciplines).toContain('MEP');
+    const body = {
+      wbsNodeId: activity,
+      locationNodeId: place,
+      noItpReason: 'Duct test.',
+      notes: 'Ring first.',
+      lang: 'en',
+    };
+    await ok(
+      send(limited, 'POST', '/inspection-requests', { ...body, disciplineCode: 'mep' }),
+      403,
+    );
+    const made = await send(limited, 'POST', '/inspection-requests', {
+      ...body,
+      disciplineCode: 'MEP',
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const { id } = made.json<InspectionDetail>();
+    await ok(send(limited, 'PATCH', `/inspection-requests/${id}`, { notes: null }, 1));
+    expect((await read(limited, id)).notes).toBeNull();
   });
 
   it('keeps the actions of an approval with comments open until the inspector accepts them', async () => {

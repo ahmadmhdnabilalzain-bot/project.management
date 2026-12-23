@@ -25,6 +25,11 @@ While a returned or rejected request is redrafted, the client goes on reading
 what was last sent and the consultants read nothing. The place and the work
 package are fixed once a request has been sent.
 
+The screens offer only what the server names: `actions` on the request and on
+each comment action, and the results an open step takes. `GET
+.../inspection-choices` says whether the caller may raise a request and lists the
+places and work packages to name.
+
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice
 period, the drawing-revision and geotagged-photo checks, attachments, and the
