@@ -13,7 +13,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import { loadConfig } from '../src/config/index.js';
-import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
+import {
+  definition,
+  group,
+  serial,
+  step,
+} from '../src/modules/platform/workflow/domain/fixtures.js';
 import {
   WORKFLOW_ASSIGNEE_RESOLVER,
   WORKFLOW_MODULE_REGISTRY,
@@ -150,7 +155,22 @@ beforeAll(async () => {
     [actor.reviewer.userId, IDS.tenantA],
   );
   harness = createHarness(postgres);
+  harness.candidates.set('wide', [actor.reviewer, actor.reviewer2]);
   await publishTemplate(harness, 'wf.sign', definition(serial(step('review'))));
+  // Whoever prepared may not check.
+  await publishTemplate(
+    harness,
+    'wf.maker',
+    definition(
+      serial(step('prepare'), step('wide', { constraints: { actorNot: ['step:prepare.actor'] } })),
+    ),
+  );
+  // Two steps at once, and only the reviewer may take the second.
+  await publishTemplate(
+    harness,
+    'wf.strand',
+    definition([group('all', step('wide'), step('narrow'))]),
+  );
 
   const config = loadConfig({
     DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
@@ -228,19 +248,19 @@ beforeEach(async () => {
   sealGate = undefined;
 });
 
-async function openRecord() {
+async function openRecord(templateKey = 'wf.sign', stepKey = 'review') {
   const recordId = randomUUID();
   await grant(postgres, 'submittal', recordId, actor.reviewer.organisationId);
   const snapshot = await inScope(harness, actor.author, (tx) =>
     harness.engine.submit(tx, {
       actor: actor.author,
       record: { type: 'submittal', id: recordId },
-      templateKey: 'wf.sign',
+      templateKey,
       factsPublic: {},
     }),
   );
   records.set(recordId, snapshot.state.id);
-  return { recordId, instanceId: snapshot.state.id, step: stepByKey(snapshot.state, 'review') };
+  return { recordId, instanceId: snapshot.state.id, step: stepByKey(snapshot.state, stepKey) };
 }
 
 type Opened = Awaited<ReturnType<typeof openRecord>>;
@@ -559,5 +579,38 @@ describe('asking to sign', () => {
     for (let i = 0; i < 12; i += 1) statuses.push((await ask(open)).statusCode);
 
     expect(statuses).toEqual([...Array<number>(10).fill(201), 429, 429]);
+  });
+});
+
+describe('asking to sign what the decision would refuse', () => {
+  it('refuses a maker who would check their own step, before any sign-in', async () => {
+    const open = await openRecord('wf.maker', 'prepare');
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId: open.instanceId,
+        stepId: open.step.id,
+        outcome: 'approved',
+      }),
+    );
+    const { state } = await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.get(tx, open.instanceId),
+    );
+    signedInRecently = false;
+
+    const response = await ask({ ...open, step: stepByKey(state, 'wide') });
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: PROBLEM_CODES.segregationOfDuties });
+  });
+
+  it('refuses a decision that would leave another step with nobody', async () => {
+    const open = await openRecord('wf.strand', 'wide');
+    signedInRecently = false;
+
+    const response = await ask(open);
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'DECISION_WOULD_STRAND_STEP' });
   });
 });

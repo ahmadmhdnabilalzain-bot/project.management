@@ -1,5 +1,4 @@
 import {
-  COMMENT_REQUIRED_OUTCOMES,
   signatureChallengeRequestSchema,
   type SignatureChallengeRequest,
   type SignatureChallengeResponse,
@@ -10,15 +9,13 @@ import { parseIfMatch } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
-import type { MoneyGuard } from '../../../platform/money-guard/money-guard.service.js';
 import { decisionComment } from '../../platform/workflow/decision-comment.js';
-import { stepOutcomePermissions } from '../../platform/workflow/domain/definition.js';
-import { WORKFLOW_RULES, WorkflowRuleError } from '../../platform/workflow/domain/errors.js';
 import { actorOf } from '../../platform/workflow/step-decision.commands.js';
 import type {
   DecidableStep,
   StepDecisionService,
 } from '../../platform/workflow/step-decision.service.js';
+import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
 import type { SignerDirectory } from '../ports.js';
 import { countRecentChallenges } from '../signature-challenge.repository.js';
 import { SignatureRefusedError } from '../signature.errors.js';
@@ -42,10 +39,10 @@ export interface StepChallengeRequest {
 export interface StepChallengeDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly decisions: Pick<StepDecisionService, 'assertMaySign'>;
+  readonly engine: Pick<WorkflowEngineService, 'assertDecidable'>;
   readonly challenges: Pick<ChallengeService, 'create'>;
   readonly signing: Pick<DecisionSigning, 'authenticate'>;
   readonly signers: SignerDirectory;
-  readonly moneyGuard: Pick<MoneyGuard, 'check'>;
 }
 
 /**
@@ -72,6 +69,14 @@ export class StepChallengeCommands {
         expectedStepRowVersion: 0,
       });
       const comment = this.checked(body, decidable);
+      // Every rule the decision itself applies, asked of the engine before anyone signs in again.
+      await this.dependencies.engine.assertDecidable(tx, {
+        instanceId: decidable.instanceId,
+        actor,
+        stepId: body.stepId,
+        outcome: body.outcome,
+        comment: comment?.text,
+      });
       const minimumAcr = decidable.definition.signatureMinAcr ?? DEFAULT_SIGNING_ACR;
       const authentication = await this.dependencies.signing.authenticate(request, minimumAcr);
       if ((await countRecentChallenges(tx, actor.userId)) >= CHALLENGES_PER_MINUTE) {
@@ -124,41 +129,17 @@ export class StepChallengeCommands {
     });
   }
 
-  /** The step is open, takes this outcome and this intent, and the comment can be stored. */
+  /** The step is of the record named, and the intent fits the outcome. */
   private checked(
     body: SignatureChallengeRequest,
-    { step, record, definition }: DecidableStep,
+    { record }: DecidableStep,
   ): ReturnType<typeof decisionComment> | undefined {
     if (record.type !== body.recordType || record.id !== body.recordId) {
       throw new SignatureRefusedError('referenceInvalid', 'This step is not of that record.');
     }
-    if (step.status !== 'open') {
-      throw new WorkflowRuleError(WORKFLOW_RULES.stepNotOpen, 'The step is not open.', {
-        status: step.status,
-      });
-    }
-    if (!stepOutcomePermissions(definition).has(body.outcome)) {
-      throw new WorkflowRuleError(
-        WORKFLOW_RULES.outcomeNotAllowed,
-        'This outcome is not allowed on this step.',
-        { outcome: body.outcome },
-      );
-    }
     if (!INTENTS_FOR[body.outcome].includes(body.intentCode)) {
       throw new SignatureRefusedError('referenceInvalid', 'This intent does not fit the outcome.');
     }
-    if (body.comment === undefined) {
-      if (COMMENT_REQUIRED_OUTCOMES.includes(body.outcome)) {
-        throw new WorkflowRuleError(
-          WORKFLOW_RULES.commentRequired,
-          'This outcome needs a comment.',
-          { outcome: body.outcome },
-        );
-      }
-      return undefined;
-    }
-    const comment = decisionComment(body.comment);
-    this.dependencies.moneyGuard.check('comment', comment.text);
-    return comment;
+    return body.comment === undefined ? undefined : decisionComment(body.comment);
   }
 }

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { Database } from '../../platform/database/database.js';
-import { MoneyGuard } from '../../platform/money-guard/money-guard.service.js';
 import { StepDecisionService } from '../platform/workflow/step-decision.service.js';
+import { WorkflowEngineService } from '../platform/workflow/workflow-engine.service.js';
 import { WorkflowModule } from '../platform/workflow/workflow.module.js';
 import type { SignerDirectory } from './ports.js';
 import { ChallengeService } from './services/challenge.service.js';
@@ -24,7 +24,7 @@ import { SigningModule } from './signing.module.js';
         ChallengeService,
         DecisionSigning,
         SIGNER_DIRECTORY,
-        MoneyGuard,
+        WorkflowEngineService,
       ],
       useFactory: (
         database: Database,
@@ -32,7 +32,7 @@ import { SigningModule } from './signing.module.js';
         challenges: ChallengeService,
         signing: DecisionSigning,
         signers: SignerDirectory,
-        moneyGuard: MoneyGuard,
+        engine: WorkflowEngineService,
       ) =>
         new StepChallengeCommands({
           database,
@@ -40,7 +40,7 @@ import { SigningModule } from './signing.module.js';
           challenges,
           signing,
           signers,
-          moneyGuard,
+          engine,
         }),
     },
   ],
