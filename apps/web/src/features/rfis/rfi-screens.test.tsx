@@ -211,6 +211,20 @@ describe('one request', () => {
     expect(await screen.findByText(/Answer due .*19 Dec 2026, 11:59:59.PM/)).toBeInTheDocument();
   });
 
+  it('narrows_the_whole_register_to_one_state_and_keeps_it_in_the_address', async () => {
+    const { sent, router } = await open(`${REGISTER}?view=all`);
+    const states = await screen.findByRole('combobox', { name: 'State' });
+
+    await userEvent.selectOptions(states, 'Answered');
+
+    await waitFor(() => {
+      expect(sent(listRfisRoute).at(-1)).toMatchObject({
+        query: { 'filter[state]': 'answered' },
+      });
+    });
+    expect(router.state.location.search).toEqual({ view: 'all', state: 'answered' });
+  });
+
   it('asks_before_it_sends_a_draft', async () => {
     const draft = rfi({
       state: 'draft',

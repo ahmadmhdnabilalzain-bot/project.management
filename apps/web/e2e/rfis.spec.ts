@@ -189,6 +189,7 @@ for (const [party, setup] of Object.entries(PARTIES)) {
       await serve(page, setup);
       await page.goto(`${register}?view=all`);
       await expect(page.getByRole('link', { name: 'RFI-MT1-0001' })).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'State' })).toBeVisible();
       await sweep(page, `rfi-register-${party}`);
       await page.goto(one);
       await expect(page.getByRole('heading', { level: 1 })).toContainText('Ceiling height');

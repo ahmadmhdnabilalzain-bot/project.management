@@ -655,6 +655,8 @@
     "fileRefusedRemove": "لم يجتز {{name}} الفحص. أزيلوه لإرسال الرد.",
     "remove": "إزالة",
     "removeFile": "إزالة {{name}}",
+    "anyState": "كل الحالات",
+    "noneInState": "لا يوجد طلب بهذه الحالة",
     "filesFixed": "لا تتغير الملفات بعد إرسال الطلب.",
     "openFile": "فتح",
     "addFile": "إضافة ملف",

@@ -1,4 +1,4 @@
-import type { RfiResponse } from '@pm/contracts';
+import { RFI_STATES, type RfiResponse } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   PageHeader,
+  Select,
   type DataTableColumn,
 } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -90,6 +91,8 @@ export function RegisterPage() {
   const empty =
     view.view === 'late' ? (
       <EmptyState headingLevel={2} title={t('rfi.noneLate')} />
+    ) : view.state !== undefined ? (
+      <EmptyState headingLevel={2} title={t('rfi.noneInState')} />
     ) : view.view === 'all' ? (
       <EmptyState headingLevel={2} title={t('rfi.emptyTitle')} description={t('rfi.emptyBody')} />
     ) : (
@@ -126,6 +129,7 @@ export function RegisterPage() {
         }
       />
       <ViewTabs view={view} />
+      {view.view === 'all' && <StateFilter view={view} />}
       {register.error && (
         <ErrorState
           title={t('rfi.errorTitle')}
@@ -203,5 +207,24 @@ function ViewTabs({ view }: { readonly view: RegisterView }) {
       {tab(t('rfi.all'), { view: 'all' })}
       {tab(t('rfi.late'), { view: 'late' })}
     </nav>
+  );
+}
+
+/** Narrows the whole register to one state; the choice is part of the address. */
+function StateFilter({ view }: { readonly view: RegisterView }) {
+  const { t } = useTranslation('document-control');
+  const navigate = useNavigate();
+  return (
+    <Select
+      label={t('rfi.column.state')}
+      className="mb-4 max-w-xs"
+      placeholder={t('rfi.anyState')}
+      options={RFI_STATES.map((state) => ({ value: state, label: t(`rfi.state.${state}`) }))}
+      value={view.state ?? ''}
+      onChange={(event) => {
+        const search = readView({ view: 'all', state: event.target.value });
+        void navigate({ to: '.', search, replace: true });
+      }}
+    />
   );
 }

@@ -44,6 +44,7 @@ export function useRfiRegister(scope: ProjectScope, projectId: string, view: Reg
         query: {
           'filter[waitingOn]': view.view === undefined ? 'me' : undefined,
           'filter[overdue]': view.view === 'late' ? 'true' : undefined,
+          'filter[state]': view.state,
           cursor: pageParam,
         },
       });

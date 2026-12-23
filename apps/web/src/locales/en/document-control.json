@@ -607,6 +607,8 @@
     "fileRefusedRemove": "{{name}} did not pass its check. Remove it to send the answer.",
     "remove": "Remove",
     "removeFile": "Remove {{name}}",
+    "anyState": "Any state",
+    "noneInState": "No request in this state",
     "filesFixed": "Files are fixed once the request is sent.",
     "openFile": "Open",
     "addFile": "Add a file",
