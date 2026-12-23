@@ -49,7 +49,7 @@ describe.each(['developer', 'lead_consultant', 'main_contractor'] as const)(
           broken.push(`${where} (from ${from}): never showed a heading`);
           continue;
         }
-        const [area, page, ...record] = where.split('?')[0]!.split('/');
+        const [area, page, ...record] = where.replace(/\?.*/, '').split('/');
         const heading = document.querySelector('main h1')?.textContent ?? '';
         const list = `${area ?? ''}/${page ?? ''}`;
         if (headingsOf().some((text) => MISSING.test(text ?? ''))) {
@@ -63,7 +63,7 @@ describe.each(['developer', 'lead_consultant', 'main_contractor'] as const)(
         // "Linked records" arrive a moment after their page.
         await act(() => Promise.resolve());
         for (const anchor of document.querySelectorAll('main a[href]')) {
-          const href = (anchor.getAttribute('href') ?? '').split('#')[0]!;
+          const href = (anchor.getAttribute('href') ?? '').replace(/#.*/, '');
           if (href.startsWith(base) && !foundOn.has(href)) foundOn.set(href, where);
           // An address that lost its project, or carries it twice, leads nowhere.
           else if (href.includes('/preview/') && !href.startsWith(base))
@@ -71,7 +71,6 @@ describe.each(['developer', 'lead_consultant', 'main_contractor'] as const)(
         }
       }
 
-      console.info(`${partyType}: ${String(foundOn.size)} pages walked`);
       expect(broken).toEqual([]);
     });
   },
