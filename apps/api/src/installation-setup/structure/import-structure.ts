@@ -171,6 +171,14 @@ async function check(
   project: Project,
   rows: readonly StructureRow[],
 ): Promise<{ plan: Plan; faults: Fault[] }> {
+  // A claim locks its package until it commits. Holding the same locks, what is read here as
+  // having no progress stays so until the import commits.
+  await tx
+    .select({ id: wbsNodes.id })
+    .from(wbsNodes)
+    .where(and(eq(wbsNodes.projectId, project.id), isNull(wbsNodes.deletedAt)))
+    .orderBy(asc(wbsNodes.id))
+    .for('update');
   const trees = {
     wbs: await nodesByKey(tx, project.id, 'wbs'),
     location: await nodesByKey(tx, project.id, 'location'),

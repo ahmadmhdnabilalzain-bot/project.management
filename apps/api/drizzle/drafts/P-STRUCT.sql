@@ -18,11 +18,12 @@ DECLARE
   v_leaf boolean;
   v_measured boolean;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM public.wbs_nodes n
-     WHERE n.tenant_id = v_tenant AND n.project_id = v_project AND n.id = p_node
-       AND n.deleted_at IS NULL)
-  THEN
+  -- The lock a claim takes and holds to its commit: what is read below cannot change after it.
+  PERFORM 1 FROM public.wbs_nodes n
+    WHERE n.tenant_id = v_tenant AND n.project_id = v_project AND n.id = p_node
+      AND n.deleted_at IS NULL
+      FOR UPDATE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'no such work package in this project'
       USING ERRCODE = 'restrict_violation', CONSTRAINT = 'work_package_unknown';
   END IF;
@@ -75,6 +76,8 @@ END
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "installation_set_work_package_company"(uuid, uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT SELECT ON "wbs_nodes", "participants", "progress_entry" TO "pm_provisioning_definer";--> statement-breakpoint
+-- A row lock needs a write right on the table; the function writes no node.
+GRANT UPDATE ("updated_at") ON "wbs_nodes" TO "pm_provisioning_definer";--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "wbs_progress_config" TO "pm_provisioning_definer";--> statement-breakpoint
 GRANT UPDATE ("responsible_org_id") ON "wbs_progress_config" TO "pm_provisioning_definer";--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "installation_set_work_package_company"(uuid, uuid, uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint

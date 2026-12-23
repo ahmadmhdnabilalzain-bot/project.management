@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   importStructure,
   StructureRefused,
@@ -158,6 +158,57 @@ const companies = async () =>
 const audited = async () => (await rows(`select 1 from audit_event`)).length;
 const node = async (path: string) =>
   String((await rows('select id from wbs_nodes where path = $1', [path]))[0]?.['id']);
+
+/**
+ * A claim as the progress route makes it, not yet committed: the package is locked first, then the
+ * entry is written. Runs `other` meanwhile, and commits once it waits for the lock or has ended.
+ */
+async function duringAClaimOn(path: string, other: () => Promise<unknown>) {
+  const nodeId = await node(path);
+  const session = await admin.connect();
+  try {
+    await session.query('begin');
+    await session.query('select 1 from wbs_nodes where id = $1 for update', [nodeId]);
+    const [writable] = await rows(
+      `select string_agg(quote_ident(column_name), ', ') as list from information_schema.columns
+        where table_name = 'progress_entry' and is_generated = 'NEVER' and is_identity = 'NO'`,
+    );
+    const columns = String(writable?.['list']);
+    await session.query(
+      `insert into progress_entry (${columns})
+       select ${columns}
+         from (select (jsonb_populate_record(e, jsonb_build_object(
+                         'id', gen_random_uuid(), 'wbs_node_id', $1::uuid,
+                         'client_entry_id', gen_random_uuid()))).*
+                 from progress_entry e limit 1) copy`,
+      [nodeId],
+    );
+    let ended = false;
+    const outcome = other().then(
+      (value) => {
+        ended = true;
+        return { value };
+      },
+      (error: unknown) => {
+        ended = true;
+        return { error };
+      },
+    );
+    await vi.waitFor(
+      async () => {
+        const waiting = await rows('select 1 from pg_locks where not granted');
+        expect(ended || waiting.length > 0).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
+    await session.query('commit');
+    return await outcome;
+  } finally {
+    // After a commit this does nothing; after a failure it frees the lock.
+    await session.query('rollback');
+    session.release();
+  }
+}
 
 const faultsOf = async (file: string) => {
   const error: unknown = await run(file).catch((thrown: unknown) => thrown);
@@ -357,6 +408,38 @@ describe('import-structure', () => {
     ).rejects.toMatchObject({
       cause: { message: 'permission denied for table wbs_progress_config' },
     });
+  });
+
+  it('waits for a claim that is being made before it changes the company', async () => {
+    const [ids] = await rows(
+      `select p.tenant_id as tenant, c.created_by as actor
+         from projects p join wbs_progress_config c on c.project_id = p.id where p.id = $1 limit 1`,
+      [projectId],
+    );
+    const [other] = await rows(`select id from organisations where legal_name_en = $1`, [
+      'Other Contracting',
+    ]);
+    const columns = await node('/T1/STR/COLS');
+
+    const outcome = await duringAClaimOn('/T1/STR/COLS', () =>
+      installation.app.withScope({ tenantId: String(ids?.['tenant']), projectId }, (tx) =>
+        tx.execute(
+          sql`select installation_set_work_package_company(${columns}, ${other?.['id']}, ${ids?.['actor']})`,
+        ),
+      ),
+    );
+
+    expect(outcome).toMatchObject({ error: { cause: { constraint: 'work_package_measured' } } });
+  });
+
+  it('waits for a claim that is being made before it puts anything under the package', async () => {
+    const outcome = await duringAClaimOn('/T1/FIN', () =>
+      run(added('PAINT,FIN,Painting,,activity,')),
+    );
+
+    const underIt: unknown = expect.stringContaining('nothing is added under it');
+    expect(outcome).toMatchObject({ error: { faults: [{ message: underIt }] } });
+    expect(await paths('wbs_nodes')).not.toContain('/T1/FIN/PAINT');
   });
 
   it('waits until the first administrator has signed in', async () => {
