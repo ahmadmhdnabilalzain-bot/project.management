@@ -35,8 +35,9 @@ SUSPICIOUS_VALUE = re.compile(r"(://[^\s/:@]+:[^\s/@]+@|AKIA[0-9A-Z]{16}|-----BE
 # are not a credential: these exact keys carry public identifiers, not secrets.
 # (Every entry is a reviewed exception.)
 ALLOWED_LITERAL_KEYS: frozenset = frozenset(
-    # The name of a key provider, not a key.
-    {"CRYPTO_KEY_PROVIDER"}
+    # The name of a key provider, the id of a key pair and a variable that says how file
+    # addresses are written: none of them is a key.
+    {"CRYPTO_KEY_PROVIDER", "EVENTS_SIGNING_KEY_ID"}
 )
 
 

@@ -74,6 +74,28 @@ describe('render instance configuration', () => {
     expect(Number(environment['CHROMIUM_MAX_QUEUE_SIZE'])).toBe(DEFAULT_RENDER_LIMITS.queued);
   });
 
+  // Render builds the demo's instance from a Dockerfile of its own.
+  it('gives_the_demo_host_the_same_image_and_flags', async () => {
+    const path = fileURLToPath(
+      new URL('../../../infra/render/renderer/Dockerfile', import.meta.url),
+    );
+    const dockerfile = await readFile(path, 'utf8');
+    const { image, environment } = await readRendererService();
+    const flags = Object.fromEntries(
+      [...dockerfile.matchAll(/^(?:ENV)?\s+([A-Z_]+)="([^"]*)"/gm)].map(([, key, value]) => [
+        key,
+        value,
+      ]),
+    );
+    // The login is a runtime setting of the service, never part of an image.
+    const { GOTENBERG_API_BASIC_AUTH_USERNAME, GOTENBERG_API_BASIC_AUTH_PASSWORD, ...expected } =
+      environment;
+    expect(GOTENBERG_API_BASIC_AUTH_USERNAME).toBeDefined();
+    expect(GOTENBERG_API_BASIC_AUTH_PASSWORD).toBeDefined();
+    expect(flags).toEqual(expected);
+    expect(dockerfile).toContain(`\nFROM ${image}\n`);
+  });
+
   it('is_the_service_the_dev_stack_runs', async () => {
     const path = fileURLToPath(
       new URL('../../../infra/docker/docker-compose.yml', import.meta.url),
