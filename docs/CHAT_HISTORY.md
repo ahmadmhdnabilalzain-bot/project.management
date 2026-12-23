@@ -473,6 +473,17 @@ half an hour after the first.
   reviewer runs three at most.
 - The stamped file and the stored review sheet of the first demo story have a worker.
 
+**07:16 to 07:27, the leader** (work in the same half hour)
+
+- On main: attendance typed by hand (#361) and submittals after the answer (#349).
+- Approved, together in the next bundle: numbers and holidays (#357) and the recovery of events (#368).
+- Back to their workers after review: files of drafts (#358), workflow steps (#350) and the HR roles
+  (#345). Two rulings: nobody gives themselves a role, and the company under review never moves the
+  reviewer's step.
+- A worker has started on the set-up of an installation, from the lists to the demo data.
+- The regulations of Dubai, Abu Dhabi, Ras Al Khaimah and the federal part are read. They correct
+  several dates and limits in our research. The last four emirates are being read.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

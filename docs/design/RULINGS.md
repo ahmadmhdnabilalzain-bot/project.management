@@ -791,3 +791,13 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Links to files
 
 - A link that downloads or shows a file lives at most 60 seconds. A link for uploading may live longer, because a slow site connection needs time before it starts.
+
+### Roles, reassignment and recall
+
+- Nobody gives themselves a role, on any route or command that assigns one. Giving up a role is allowed.
+- A review step is reassigned only by the company it belongs to, or by the administrator of the host. The company whose record is under review never moves it.
+- A record is recalled to draft only while no other company was given it. After that it is withdrawn, and a new revision is sent.
+
+### Generated files
+
+- Each attempt of a job that writes a file uses its own storage key. The sweep removes the files that were never recorded.
