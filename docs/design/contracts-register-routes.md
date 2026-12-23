@@ -122,3 +122,10 @@ two reads were added. Neither carries an amount.
 
 A screen asks for a value only where the caller holds `contract:view_value` and its company is the
 employer or the contractor, and draws nothing when the route refuses.
+
+## Values invented for the demo
+
+The seed file gives no contract number and no completion date. The demo seeder numbers its fifteen
+contracts `CTR-{PROJ}-0001` to `0015` in the order of its list, and records a completion date on the
+two main contracts: 290 days from the day the demo is made for `con-main` (the project's handover
+day) and 275 for `con-mep`.

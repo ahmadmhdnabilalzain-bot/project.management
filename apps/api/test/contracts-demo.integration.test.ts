@@ -114,6 +114,14 @@ let world: Awaited<ReturnType<typeof startContractApp>>;
 let seed: () => Promise<void>;
 let companyOfParticipant: ReadonlyMap<string, string>;
 
+/** The numbers the register would have given them in this order, on the project's code. */
+const referenceOf = (seedId: string): string => {
+  const position = DEMO_CONTRACTS.findIndex(({ id }) => id === seedId) + 1;
+  return `CTR-LHT-${String(position).padStart(4, '0')}`;
+};
+const seedIdOf = (reference: string): string =>
+  DEMO_CONTRACTS.find(({ id }) => referenceOf(id) === reference)?.id ?? reference;
+
 beforeAll(async () => {
   world = await startContractApp();
   await world.setStage('construction');
@@ -142,7 +150,13 @@ beforeAll(async () => {
         register: world.app.get(ContractRegisterService),
         records: world.app.get(ContractRecords),
       },
-      { tenantId: TENANT, projectId: PROJECT, actorId: USER.developer, organisationIds },
+      {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        actorId: USER.developer,
+        organisationIds,
+        today: '2027-01-01',
+      },
     );
   await seed();
 }, 180_000);
@@ -153,7 +167,7 @@ afterAll(async () => {
 
 const idOf = async (seedId: string): Promise<string> => {
   const [row] = await world.rows<{ id: string }>('select id from contract where reference = $1', [
-    seedId.toUpperCase(),
+    referenceOf(seedId),
   ]);
   if (row === undefined) throw new Error(`No demo contract ${seedId}`);
   return row.id;
@@ -204,12 +218,12 @@ describe('the demo contracts', () => {
     );
     const stored: Record<string, unknown[]> = {};
     for (const row of rows) {
-      const id = row.reference.toLowerCase();
+      const id = seedIdOf(row.reference);
       stored[id] ??= [
         row.kind,
         row.contract_form,
         row.pricing_basis,
-        row.parent?.toLowerCase() ?? null,
+        row.parent === null ? null : seedIdOf(row.parent),
         {},
       ];
       (stored[id][4] as Record<string, unknown>)[row.role] = companyOfParticipant.get(
@@ -255,11 +269,28 @@ describe('the demo contracts', () => {
     const { items } = list.json<{ items: { reference: string; isPrimary: boolean }[] }>();
 
     expect(items.map(({ reference }) => reference).sort()).toEqual(
-      DEMO_CONTRACTS.map(({ id }) => id.toUpperCase()).sort(),
+      DEMO_CONTRACTS.map(({ id }) => referenceOf(id)).sort(),
     );
     expect(items.filter(({ isPrimary }) => isPrimary).map(({ reference }) => reference)).toEqual([
-      'CON-MAIN',
+      referenceOf('con-main'),
     ]);
+  });
+
+  // The design gives no completion date: these are invented for the demo, counted from the day
+  // the demo is made. 290 days is the project's handover.
+  it('record_a_completion_date_on_each_main_contract', async () => {
+    for (const [seedId, completion] of [
+      ['con-main', '2027-10-18'],
+      ['con-mep', '2027-10-03'],
+    ] as const) {
+      const dates = await world.call('developer', 'GET', `${BASE}/${await idOf(seedId)}/dates`);
+      expect(dates.json(), seedId).toMatchObject({
+        lastSeq: 1,
+        initialCompletionDate: completion,
+        currentCompletionDate: completion,
+      });
+    }
+    expect(await world.rows('select 1 from contract_date_entries')).toHaveLength(2);
   });
 
   it('show each value to its own parties and to no consultant of a subcontract', async () => {
@@ -282,6 +313,7 @@ describe('the demo contracts', () => {
       world.rows(`select (select count(*) from contract)::int as contracts,
                          (select count(*) from contract_party)::int as parties,
                          (select count(*) from contract_commercial)::int as values,
+                         (select count(*) from contract_date_entries)::int as dates,
                          (select count(*) from outbox_event)::int as events`);
     const before = await count();
     await seed();
