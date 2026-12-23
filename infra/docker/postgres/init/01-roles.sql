@@ -40,6 +40,11 @@ GRANT pm_identity TO pm_migrator;
 CREATE ROLE pm_timer LOGIN PASSWORD 'pm_timer_dev'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 
+-- The daily verification of the audit chain (threat model D-09): it reads the audit log of the
+-- tenant it names and writes nothing.
+CREATE ROLE pm_auditor LOGIN PASSWORD 'pm_auditor_dev'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
 -- Owner of the workflow work-item SECURITY DEFINER functions (leader ruling R10): NOLOGIN, so
 -- nobody can connect as it, and it holds privileges on the work-item tables only.
 CREATE ROLE pm_workflow_definer NOLOGIN
@@ -85,9 +90,9 @@ CREATE ROLE pm_tender_party NOLOGIN
 GRANT pm_tender_party TO pm_migrator;
 
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_auditor, pm_attachment_sweeper, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_auditor, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party;

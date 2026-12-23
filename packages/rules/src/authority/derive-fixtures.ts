@@ -5,7 +5,7 @@ import {
   type RuleRequirement,
 } from './derive-requirements.js';
 import { validEntry } from './fixtures.js';
-import type { RequirementEntry } from './requirement-entry.js';
+import type { RequirementEntryV1 } from './requirement-entry.js';
 
 export const PIN = {
   packId: 'demo-test',
@@ -16,7 +16,7 @@ export const TODAY = '2026-12-07';
 
 export const testRule = (
   slug: string,
-  overrides: Partial<RequirementEntry> = {},
+  overrides: Partial<RequirementEntryV1> = {},
 ): RuleRequirement => ({
   slug,
   entry: validEntry(overrides),

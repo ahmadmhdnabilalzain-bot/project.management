@@ -123,6 +123,12 @@ spec:
                   name: {{ $.Values.database.timer.secretRef.name }}
                   key: {{ $.Values.database.timer.secretRef.key }}
             {{- end }}
+            # The audit verification's own login: it reads the audit log and writes nothing.
+            - name: AUDIT_VERIFY_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.database.auditor.secretRef.name }}
+                  key: {{ $.Values.database.auditor.secretRef.key }}
             {{- with $cfg.deemedWithholdBefore }}
             - name: WORKFLOW_DEEMED_WITHHOLD_BEFORE
               value: {{ . | quote }}
@@ -133,7 +139,11 @@ spec:
             # The worker's recurring jobs. Its storage identity may only list and delete.
             - name: ATTACHMENT_ORPHAN_SWEEP
               value: {{ $cfg.orphanSweep | quote }}
-            {{- if or (ne $cfg.orphanSweep "off") $cfg.documentJobs }}
+            {{- $anchorBucket := $.Values.objectStorage.auditAnchorBucket }}
+            {{- if and $anchorBucket (eq $anchorBucket $.Values.objectStorage.bucket) }}
+            {{- fail "objectStorage.auditAnchorBucket must not be the file bucket (objectStorage.bucket)" }}
+            {{- end }}
+            {{- if or (ne $cfg.orphanSweep "off") $cfg.documentJobs $anchorBucket }}
             {{- with $.Values.objectStorage.endpoint }}
             - name: S3_ENDPOINT
               value: {{ . | quote }}
@@ -141,10 +151,27 @@ spec:
             {{- include "pm.objectStorageTransportEnv" $ | nindent 12 }}
             - name: S3_REGION
               value: {{ $.Values.objectStorage.region | quote }}
-            - name: S3_BUCKET
-              value: {{ $.Values.objectStorage.bucket | quote }}
             - name: S3_FORCE_PATH_STYLE
               value: {{ $.Values.objectStorage.forcePathStyle | quote }}
+            {{- end }}
+            {{- if or (ne $cfg.orphanSweep "off") $cfg.documentJobs }}
+            - name: S3_BUCKET
+              value: {{ $.Values.objectStorage.bucket | quote }}
+            {{- end }}
+            # The anchors of the audit chain: a locked bucket and an identity that deletes nothing.
+            {{- with $anchorBucket }}
+            - name: AUDIT_ANCHOR_S3_BUCKET
+              value: {{ . | quote }}
+            - name: AUDIT_ANCHOR_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.objectStorage.auditAnchorCredentialsSecretRef.name }}
+                  key: {{ $.Values.objectStorage.auditAnchorCredentialsSecretRef.accessKeyIdKey }}
+            - name: AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.objectStorage.auditAnchorCredentialsSecretRef.name }}
+                  key: {{ $.Values.objectStorage.auditAnchorCredentialsSecretRef.secretAccessKeyKey }}
             {{- end }}
             {{- if ne $cfg.orphanSweep "off" }}
             - name: S3_ACCESS_KEY_ID
