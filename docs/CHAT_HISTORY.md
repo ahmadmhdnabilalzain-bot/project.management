@@ -364,7 +364,7 @@ This page and the detailed handover are the answer.
 fundamental issues, bugs, upgrades and fixes, and start applying them; continue the work of the
 handover; use as many sub-sessions as possible. In full in the ledger, L-068.
 
-**04:43 to 05:00, the leader** (the owner started the session and has not written since)
+**04:43 to 04:53, the leader** (the owner started the session and has not written since)
 
 - Three pieces of work lived only on the machine of the earlier leader and are lost: the route that
   signs a decision, the corrections to the submittal screens, and sending a returned submittal
@@ -372,6 +372,17 @@ handover; use as many sub-sessions as possible. In full in the ledger, L-068.
 - Main is green. Two more pull requests had reached it after the last handover: drawings for a
   company that joins (#342) and signed list cursors (#340).
 - Twenty workers run: six that build and thirteen that audit, plus a security review of #341.
+
+**04:53 to 05:00, the leader** (the owner has not written since)
+
+- The audit is finished. No fault gives one company the data of another. The findings go to the
+  owner in the chat and into the pull requests that fix them, not into this public repository.
+- Eleven fixes were given out: three to cloud sessions that run, one to a cloud session that waits
+  for a free place, seven to agents of the leader.
+- The command that sets up the first administrator of an installation passed its security review.
+- Two pieces were missing from every plan and are now in the build plan: a real virus scanner
+  (L-064), without which a production installation refuses to start, and the set-up of a new
+  installation up to its first project.
 
 ## Arabic wording that needs a native reader
 
