@@ -346,6 +346,19 @@ Required fields of the kind (R-24, for example `spec_section` or the datasheet) 
 
 **Named tests.** (1) A sheet with no revision in its title block, with the check at `block`, refuses the submit with `PRE_SUBMISSION_CHECK_FAILED`, lists the check in `errors[]` and stores one `fail` row. (2) The same check at `warn` lets the submit through, with the finding in `warnings`. (3) A scanned file with no text layer returns `not_checkable` and never blocks. (4) A revision marking `D` where the scheme expects `C` fails `revision_scheme` with `REVISION_UNEXPECTED`. (5) The document hash is the same before and after every run. (6) A file name that the pattern rejects gives `FILE_NAME_PATTERN_MISMATCH`, and a pattern given as a regular expression is refused by the settings schema. (7) A severity change leaves earlier rows unchanged.
 
+#### 2.4.8 Who reads a submittal without a step of it (ledger L-083, L-084)
+
+The developer's side and every consultant office have the full picture and never have to ask anybody.
+
+- **Who.** Every active company of the project with a login in the classes `developer` and `consultant`. Not another contractor, a subcontractor or a supplier.
+- **When.** When the submittal reaches the consultant's side: the first step that is not the contractor's own check opens, at the submit when there is no such check. Each later revision is given at the same moment of its own round. A draft and the contractor's own check stay inside the contractor.
+- **What.** A `copy` grant on the submittal and on the revision: the register, the page, dates, files and state. The outcome, comments, marks, sheet, stamped file, signatures and marked copy follow the rule of every other company (RULINGS §26 and §33): after the round has ended, and never the contractor's internal check. A company that reviews keeps the `reviewer` grant of its step.
+- **Read means read.** No work item, no notification and no action comes with it.
+- **Priced kinds are not shared.** The code holds the list of shared kinds (`mas`, `shop_drawing`); a new kind states itself before it compiles.
+- **Who passes it on.** The contractor, as originator, in the transaction of the step. A company that becomes active later is given what has reached the consultant by a consumer of `participant.activated`, one transaction per submittal in the originator's scope. Submittals that existed when the rule was installed are granted once by a data migration.
+- **Removal.** A removed company loses these grants with all others. A `copy` grant never makes a record wait for a hand-over.
+- **Recall.** Once given to any other company, a revision is no longer recalled (section 4): withdraw and send a new one.
+
 ### 2.5 Submittal kinds and commercial content
 
 #### 2.5.1 Kinds and their required fields (R-24)
@@ -368,7 +381,7 @@ These are hooks only. The material-samples design (PR #94) builds on them.
 
 - **Kind.** `material_sample` runs the same engine, chain and gate as every kind. Its stable reference is the submittal's own `ref` (allocated at first submit by `NumberingService`, per project and not per revision, because a submittal keeps its `ref` across revisions). There is no separate sample reference and no separate numbering type.
 - **Attachment roles.** `sample_submitted` (the photos or files the contractor submits) and `sample_approved` (the photos fixed at approval), both on the GRT revision. Approved photos are **pinned to the approved revision**: links with role `sample_approved` are insert-only (a trigger on the `attachment_link_grt` table, D-8, blocks UPDATE and DELETE), carry `submittal_revision_id`, and a resubmission has its own set, so it cannot replace the approved photos of an earlier revision.
-- **No grant widening.** Approval does not give developer-class participants read access to the revision. Doing so would expose review comments, markups, actions and step history.
+- **No grant widening at approval.** Approval gives nobody access. Who reads a submittal without a step of it is the rule of section 2.4.8, which replaces the earlier statement that developer-class participants never read a revision (ledger L-083). Publication into `approved_samples` still copies an allow-listed field set only.
 - **Publish hook.** `submittal_kind_settings` (class TEN, project scoped) flags kinds with `publish_on_approval` (true for `material_sample` by default). The `onClosed` hook, on outcome A or B of a flagged kind, calls the material-samples port `MaterialSamples.publishApproved(tx, {...})`, which publishes an **allow-listed field set** (the submittal `ref`, title, spec section, a material description, the approved revision number and date) and **publication links** to that revision's `sample_approved` photos into the WSH `approved_samples` register owned by PR #94. No comments, markups, actions or step history are published. The publication links are the one sanctioned exception to R9-GRT: they are insert-only, audited, and registered in the fitness test as an exception. The port name and field list are confirmed in PR #94.
 - **Site mismatch.** A mismatch found on site is raised through the existing `DeviationRegister.raise` port. The variations design adds the source kind (CR-13).
 
