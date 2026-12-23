@@ -30,6 +30,8 @@ import {
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import type { ReviewSheetRecord } from './domain/review-view.js';
+import { proposedResubmission } from './domain/resubmission-due.js';
+import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -121,6 +123,7 @@ export class SubmittalRepository {
   constructor(
     private readonly files = new SubmittalFileRepository(),
     private readonly reviews = new SubmittalReviewRepository(),
+    private readonly days: SubmittalDays = submittalDays(),
   ) {}
 
   async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
@@ -205,7 +208,13 @@ export class SubmittalRepository {
       [eq(submittals.projectId, projectId), eq(submittals.id, id)],
       { only: id },
     );
-    return submittal ?? null;
+    if (submittal === undefined) return null;
+    if (submittal.state !== 'in_review') return submittal;
+    const calendar = await this.days.calendar(tx);
+    return {
+      ...submittal,
+      proposedResubmissionOn: proposedResubmission(calendar, this.days.now()),
+    };
   }
 
   /** The submittal as of one revision this company was given, with the state that one reached. */

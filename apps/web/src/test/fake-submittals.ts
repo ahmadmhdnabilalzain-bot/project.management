@@ -77,6 +77,7 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     handlerUserId: null,
     reviewDueOn: null,
     resubmissionDueOn: null,
+    proposedResubmissionOn: null,
     reviewSteps: [reviewStep()],
     actions: [],
     rowVersion: 4,

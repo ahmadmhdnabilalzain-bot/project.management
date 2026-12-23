@@ -15,7 +15,7 @@ import { CommandError } from './command-error';
 import { DecisionRecorded } from './decision-recorded';
 import { EMPTY_MARK } from './signing/mark';
 import { readDraft, removeDraft, writeDraft, type DraftOwner } from './signing/signing-draft';
-import { asksResubmissionDate, uaeDateIn } from './resubmission';
+import { asksResubmissionDate, RESUBMISSION_LIMIT_DAYS, uaeDateIn } from './resubmission';
 import { ResubmissionField } from './resubmission-field';
 import { SigningStep } from './signing/signing-step';
 import { useStepDecision } from './submittal-queries';
@@ -97,8 +97,11 @@ function DecisionPanel({
   const [isFixing, setFixing] = useState(false);
   const [comment, setComment] = useState(kept?.comment ?? '');
   const [mark, setMark] = useState(kept?.mark ?? EMPTY_MARK);
-  const [sendAgainBy, setSendAgainBy] = useState(() => kept?.resubmissionDueOn ?? uaeDateIn(7));
-  const [isDateMissing, setDateMissing] = useState(false);
+  // The server's proposal skips weekends and the project's holidays.
+  const [sendAgainBy, setSendAgainBy] = useState(
+    () => kept?.resubmissionDueOn ?? submittal.proposedResubmissionOn ?? uaeDateIn(7),
+  );
+  const [dateProblem, setDateProblem] = useState<'sendAgainTooSoon' | 'sendAgainTooFar'>();
   const [problem, setProblem] = useState<'needed' | 'invalid'>();
   // What was last sent, kept so that a lost answer can be told from a colleague's decision.
   const [sent, setSent] = useState<StepDecisionBody>();
@@ -111,7 +114,9 @@ function DecisionPanel({
   // Blank is no comment; anything else is kept in the one form the server stores.
   const written = comment.trim() === '' ? undefined : decisionCommentSchema.safeParse(comment);
   const isComplete = (): boolean => {
-    if (isDated && sendAgainBy < uaeDateIn(1)) setDateMissing(true);
+    if (isDated && sendAgainBy < uaeDateIn(1)) setDateProblem('sendAgainTooSoon');
+    else if (isDated && sendAgainBy > uaeDateIn(RESUBMISSION_LIMIT_DAYS))
+      setDateProblem('sendAgainTooFar');
     else if (written === undefined && isRequired) setProblem('needed');
     else if (written && !written.success) setProblem('invalid');
     else return true;
@@ -221,11 +226,11 @@ function DecisionPanel({
       {isDated && (
         <ResubmissionField
           value={sendAgainBy}
-          isTooSoon={isDateMissing}
+          problem={dateProblem}
           isDisabled={isFixing}
           onChange={(value) => {
             setSendAgainBy(value);
-            setDateMissing(false);
+            setDateProblem(undefined);
           }}
         />
       )}

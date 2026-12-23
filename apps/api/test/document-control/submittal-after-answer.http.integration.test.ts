@@ -418,23 +418,46 @@ describe('the work package a submittal names, as a response says it', () => {
   });
 });
 
-describe('the date a review is due', () => {
-  const dubaiToday = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-  const later = (date: string, days: number) =>
-    new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+/** Today in the UAE, and dates counted from it past weekends and holidays. */
+const dubaiToday = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+const calendarDay = (days: number) =>
+  new Date(Date.parse(`${dubaiToday()}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+/** The tenant of these tests keeps Saturday and Sunday off and has no holidays. */
+const workingDay = (days: number): string => {
+  let at = days;
+  while ([0, 6].includes(new Date(`${calendarDay(at)}T00:00:00Z`).getUTCDay())) at += 1;
+  return calendarDay(at);
+};
+const dayOff = (): string => {
+  let at = 3;
+  while (![0, 6].includes(new Date(`${calendarDay(at)}T00:00:00Z`).getUTCDay())) at += 1;
+  return calendarDay(at);
+};
 
-  it('is fixed when the revision is sent, and every party reads it', async () => {
+describe('the date a review is due', () => {
+  const toConsultant = async () => {
     const id = await sentForReview();
-    const due = later(dubaiToday(), 14);
-    expect((await read('engineer', id)).reviewDueOn).toBe(due);
     await decided('checker', id, { outcome: 'approved' });
-    expect((await read('resident', id)).reviewDueOn).toBe(due);
-    // The reminders of the consultant's step run to the end of that day, not to 14 days from now.
+    return id;
+  };
+
+  it('is not there while the contractor checks: those days are not the consultant’s', async () => {
+    const id = await sentForReview();
+    expect((await read('engineer', id)).reviewDueOn).toBeNull();
+  });
+
+  it('is fixed when it reaches the consultant, on a working day, and every party reads it', async () => {
+    const id = await toConsultant();
+    const due = workingDay(14);
+    for (const who of ['engineer', 'resident'] as const) {
+      expect((await read(who, id)).reviewDueOn).toBe(due);
+    }
+    // One date: the reminders of the step run to the end of it.
     expect((await openStep('resident', id)).dueAt).toBe(`${due}T19:59:59.000Z`);
   });
 
-  it('cannot be moved on a sent revision', async () => {
-    const id = await sentForReview();
+  it('cannot be moved once given', async () => {
+    const id = await toConsultant();
     const { revisionId } = await read('engineer', id);
     await expect(
       run(`update submittal_revisions set review_due_on = review_due_on + 1 where id = $1`, [
@@ -443,14 +466,8 @@ describe('the date a review is due', () => {
     ).rejects.toThrow(/review due date/);
   });
 
-  it('goes with a recalled round and is given again at the next submit', async () => {
-    const id = await sentForReview();
-    expect((await commanded('engineer', id, 'recall')).reviewDueOn).toBeNull();
-    expect((await commanded('engineer', id, 'submit')).reviewDueOn).toBe(later(dubaiToday(), 14));
-  });
-
   it('lists the reviews that are late', async () => {
-    const id = await sentForReview();
+    const id = await toConsultant();
     const late = async () => {
       const response = await call('engineer', 'GET', `/submittals?filter[review]=late&limit=100`);
       expect(response.statusCode, response.body).toBe(200);
@@ -462,12 +479,11 @@ describe('the date a review is due', () => {
     await run(`alter table submittal_revisions disable trigger submittal_review_due_is_kept`, []);
     await run(`update submittal_revisions set review_due_on = $2 where submittal_id = $1`, [
       id,
-      later(dubaiToday(), -2),
+      calendarDay(-2),
     ]);
     await run(`alter table submittal_revisions enable trigger submittal_review_due_is_kept`, []);
     expect(await late()).toContain(id);
 
-    await decided('checker', id, { outcome: 'approved' });
     await decided('resident', id, { outcome: 'approved' });
     expect(await late()).not.toContain(id);
   });
@@ -475,9 +491,6 @@ describe('the date a review is due', () => {
 
 describe('the date to send a returned submittal again', () => {
   const COMMENT = 'Add the test report and send it again.';
-  const dubaiToday = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-  const later = (days: number) =>
-    new Date(Date.parse(`${dubaiToday()}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
   const returned = async (terms: object) => {
     const id = await sentForReview();
     await decided('checker', id, { outcome: 'approved' });
@@ -489,19 +502,29 @@ describe('the date to send a returned submittal again', () => {
     return { id, response };
   };
 
+  it('is offered to the reviewer, seven days on', async () => {
+    const id = await sentForReview();
+    await decided('checker', id, { outcome: 'approved' });
+    expect((await read('resident', id)).proposedResubmissionOn).toBe(workingDay(7));
+  });
+
   it('is the date the consultant names, read by the contractor', async () => {
-    const { id, response } = await returned({ resubmissionDueOn: later(10) });
+    const { id, response } = await returned({ resubmissionDueOn: workingDay(10) });
     expect(response.statusCode, response.body).toBe(200);
-    expect((await read('engineer', id)).resubmissionDueOn).toBe(later(10));
+    expect((await read('engineer', id)).resubmissionDueOn).toBe(workingDay(10));
   });
 
-  it('is seven days on when none is named', async () => {
+  it('is the offered one when none is named', async () => {
     const { id } = await returned({});
-    expect((await read('engineer', id)).resubmissionDueOn).toBe(later(7));
+    expect((await read('engineer', id)).resubmissionDueOn).toBe(workingDay(7));
   });
 
-  it('must be after today, and nothing is decided otherwise', async () => {
-    const { id, response } = await returned({ resubmissionDueOn: dubaiToday() });
+  it.each([
+    ['today', () => dubaiToday()],
+    ['years away', () => calendarDay(4000)],
+    ['a day off', dayOff],
+  ])('is refused when it is %s, and nothing is decided', async (_what, date) => {
+    const { id, response } = await returned({ resubmissionDueOn: date() });
     expect(response.statusCode, response.body).toBe(400);
     expect((await read('engineer', id)).state).toBe('in_review');
   });
@@ -511,7 +534,7 @@ describe('the date to send a returned submittal again', () => {
     const response = await decide('checker', id, {
       outcome: 'revise_and_resubmit',
       comment: COMMENT,
-      resubmissionDueOn: later(5),
+      resubmissionDueOn: workingDay(5),
     });
     expect(response.statusCode, response.body).toBe(400);
   });

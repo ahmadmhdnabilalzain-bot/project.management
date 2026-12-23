@@ -85,6 +85,7 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     handlerUserId: null,
     reviewDueOn: null,
     resubmissionDueOn: null,
+    proposedResubmissionOn: null,
     reviewSteps: [
       step('0e001', 0, contractor, {
         status: 'decided',

@@ -280,6 +280,8 @@ export const submittalDetailSchema = submittalSchema.extend({
   workPackage: namedWorkPackageSchema.nullable(),
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
+  /** The date offered for sending it again if it is sent back today; null unless under review. */
+  proposedResubmissionOn: z.iso.date().nullable(),
   revisions: z.array(submittalRevisionSchema),
   /** The sheets of every revision the caller may read, newest revision first. */
   reviewSheets: z.array(submittalReviewSheetSchema),

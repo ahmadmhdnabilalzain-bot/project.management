@@ -6,6 +6,7 @@ import {
   submittalRevisions,
   submittals,
 } from '../../../platform/database/schema/index.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type {
@@ -35,6 +36,7 @@ import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
 import type { ReviewSheetRequests } from './submittal-review-sheet.js';
 import { noReviewer, notFound, ownWork } from './submittal.errors.js';
+import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
@@ -53,6 +55,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     >,
     private readonly sheets: ReviewSheetRequests,
     private readonly markup: Pick<MarkupSealing, 'seal' | 'assertSeen'> = new MarkupSealing(),
+    private readonly days: SubmittalDays = submittalDays(),
   ) {}
 
   /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
@@ -135,6 +138,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     // Every candidate of a step belongs to the one company the step is for.
     const [candidate] = context.step.candidates;
     if (candidate === undefined) throw new Error(`Step ${context.step.id} opened for nobody.`);
+    await this.keepReviewDue(tx, current.revisionId, context.step);
     await this.reviews.stepOpened(tx, {
       tenantId: current.tenantId,
       projectId: current.projectId,
@@ -144,6 +148,29 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       stageIndex: context.step.stageIndex,
       organisationId: candidate.organisationId,
     });
+  }
+
+  /**
+   * The date the review is due, copied from the consultant's step as it opens: the one date the
+   * reminders run to. A reassignment opens the step again and leaves it as it is.
+   */
+  private async keepReviewDue(
+    tx: TenantTransaction,
+    revisionId: string,
+    step: StepHookContext['step'],
+  ): Promise<void> {
+    if (step.key !== 'consultantReview' || step.dueAt === null) return;
+    await tx
+      .update(submittalRevisions)
+      .set({ reviewDueOn: dubaiDateOf(step.dueAt) })
+      .where(
+        and(
+          eq(submittalRevisions.id, revisionId),
+          isNull(submittalRevisions.reviewDueOn),
+          // A step that opens in the submit itself: the submit writes the date with its own change.
+          ne(submittalRevisions.state, 'draft'),
+        ),
+      );
   }
 
   /**
@@ -192,7 +219,10 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
 
   /** The date a sent-back submittal has to come again, on the revision that was answered. */
   async recordTerms(tx: TenantTransaction, terms: DecisionTerms): Promise<void> {
-    const due = resubmissionDue(terms, terms.resubmissionDueOn, new Date());
+    const due = resubmissionDue(terms, terms.resubmissionDueOn, {
+      calendar: await this.days.calendar(tx),
+      now: this.days.now(),
+    });
     if (due === null) return;
     const updated = await tx
       .update(submittalRevisions)

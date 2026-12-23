@@ -31,6 +31,8 @@ export interface Submittal {
   readonly projectId: string;
   readonly ref: string | null;
   readonly kind: SubmittalKind;
+  /** The date offered today for sending it again; only on a single record under review. */
+  readonly proposedResubmissionOn?: string | null;
   readonly reviewDueOn: string | null;
   readonly resubmissionDueOn: string | null;
   readonly state: SubmittalState;

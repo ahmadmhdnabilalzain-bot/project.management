@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { definition, serial, step } from './fixtures.js';
 import { fireTimer } from './tick.js';
 import type { StepDefinition } from './definition.js';
-import { T0, decide, makeDeps, start, stepOf } from './testing.js';
+import { T0, decide, everyDayCalendar, makeDeps, start, stepOf } from './testing.js';
 
 const DAY_MS = 86_400_000;
 
@@ -33,16 +33,15 @@ describe('timers are created from the step SLA', () => {
     ]);
   });
 
-  it.each([
-    ['a date the record fixed', { day: '2026-12-21' }, new Date('2026-12-21T19:59:59Z')],
-    ['no date', {}, new Date(T0.getTime() + 10 * DAY_MS)],
-    ['something that is no date', { day: 'soon' }, new Date(T0.getTime() + 10 * DAY_MS)],
-  ])('is due by %s', async (_what, facts, due) => {
-    const sla = { due: { unit: 'calendar_days' as const, amount: 10 }, dueFact: 'day' };
+  it('moves a due date that is read as a day on to the end of a working day', async () => {
+    const sla = { due: { unit: 'calendar_days' as const, amount: 10 }, dueOnWorkingDay: true };
     const chain = definition(serial(timed({ sla: { ...sla, reminders: [], escalation: [] } })));
-    const { state } = await start(chain, { input: { factsPublic: facts } });
-    expect(stepOf(state, 'review').dueAt).toEqual(due);
-    expect(state.timers.map((t) => t.fireAt)).toEqual([due]);
+    const moved = new Date('2030-01-07T19:59:59Z');
+    const { state } = await start(chain, {
+      calendar: { ...everyDayCalendar, endOfWorkingDayFrom: () => moved },
+    });
+    expect(stepOf(state, 'review').dueAt).toEqual(moved);
+    expect(state.timers.map((t) => t.fireAt)).toEqual([moved]);
   });
 
   it('creates no timers for a step without an SLA', async () => {

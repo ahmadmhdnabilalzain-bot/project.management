@@ -1,16 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { TextField } from '../../components/ui';
-import { uaeDateIn } from './resubmission';
+import { RESUBMISSION_LIMIT_DAYS, uaeDateIn } from './resubmission';
 
-/** The day by which what is sent back has to come again: from tomorrow on. */
+/** The day by which what is sent back has to come again: a working day from tomorrow on. */
 export function ResubmissionField({
   value,
-  isTooSoon,
+  problem,
   isDisabled,
   onChange,
 }: {
   readonly value: string;
-  readonly isTooSoon: boolean;
+  readonly problem: 'sendAgainTooSoon' | 'sendAgainTooFar' | undefined;
   readonly isDisabled: boolean;
   readonly onChange: (value: string) => void;
 }) {
@@ -22,9 +22,10 @@ export function ResubmissionField({
       label={t('submittals.decision.sendAgainBy')}
       required
       min={uaeDateIn(1)}
+      max={uaeDateIn(RESUBMISSION_LIMIT_DAYS)}
       value={value}
       disabled={isDisabled}
-      error={isTooSoon ? t('submittals.decision.sendAgainTooSoon') : undefined}
+      error={problem ? t(`submittals.decision.${problem}`) : undefined}
       onChange={(event) => {
         onChange(event.target.value);
       }}

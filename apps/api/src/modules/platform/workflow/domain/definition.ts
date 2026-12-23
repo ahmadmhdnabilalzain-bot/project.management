@@ -43,15 +43,8 @@ export const assigneeRuleSchema = z.discriminatedUnion('kind', [
 
 const slaSchema = z.strictObject({
   due: durationSchema,
-  /**
-   * A fact that holds the last day as a UAE date (`YYYY-MM-DD`), for a record that fixes its own
-   * date before the step opens. Without the fact, or with one that is no date, `due` counts from
-   * opening.
-   */
-  dueFact: z
-    .string()
-    .regex(/^[a-zA-Z][a-zA-Z0-9]{0,59}$/)
-    .optional(),
+  /** The due moment is the end of its day in the UAE, moved on past weekends and holidays. */
+  dueOnWorkingDay: z.boolean().optional(),
   /** Each reminder fires when this share of the time to the due moment has passed. */
   reminders: z
     .array(z.strictObject({ fraction: z.number().gt(0).lt(1) }))

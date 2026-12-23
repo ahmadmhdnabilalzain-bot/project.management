@@ -7,6 +7,7 @@ import { RequestValidationError } from '../../../platform/errors/request-validat
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
 import { resubmissionDue } from './domain/resubmission-due.js';
+import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { copiesRefusal } from './submittal-submit.checks.js';
 import {
   SUBMITTAL_RECORD_TYPE,
@@ -102,17 +103,20 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
   };
 }
 
-function assertDateSigned(
+async function assertDateSigned(
+  tx: TenantTransaction,
+  days: SubmittalDays,
   step: { readonly stepKey: string; readonly outcome: string },
   given: string | undefined,
-): void {
-  if (resubmissionDue(step, given, new Date()) !== null && given === undefined) {
+): Promise<void> {
+  const counted = { calendar: await days.calendar(tx), now: days.now() };
+  if (resubmissionDue(step, given, counted) !== null && given === undefined) {
     throw new RequestValidationError([{ path: 'resubmissionDueOn', message: 'REQUIRED_TO_SIGN' }]);
   }
 }
 
 /** A submittal as a reviewer signs it: the revision under review, its files and what is decided. */
-export const signableSubmittal: SignableRecordPort = {
+export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort => ({
   recordType: SUBMITTAL_RECORD_TYPE,
   async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256, resubmissionDueOn }) {
     if (stepId === null) return undefined;
@@ -120,8 +124,9 @@ export const signableSubmittal: SignableRecordPort = {
     const revision = await revisionOfStep(tx, recordId, stepId);
     if (ref === undefined || revision === undefined) return undefined;
     // What is signed names the date it fixes; a signature never covers a date filled in later.
-    if (outcome !== null)
-      assertDateSigned({ stepKey: revision.stepKey, outcome }, resubmissionDueOn);
+    if (outcome !== null) {
+      await assertDateSigned(tx, days, { stepKey: revision.stepKey, outcome }, resubmissionDueOn);
+    }
     const { attachments, fileNames, ready, unready } = await filesOf(tx, revision.id);
     const signed = {
       revisionNo: revision.revisionNo,
@@ -177,4 +182,7 @@ export const signableSubmittal: SignableRecordPort = {
       currentDocumentVersionIds: attachments.map((file) => file.documentVersionId),
     };
   },
-};
+});
+
+/** With the system's clock. */
+export const signableSubmittal: SignableRecordPort = signableSubmittalWith(submittalDays());

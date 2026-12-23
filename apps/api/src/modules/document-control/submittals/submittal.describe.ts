@@ -1,5 +1,4 @@
 import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
-import type { CivilDate } from '../../../platform/calendar/civil-date.js';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import {
   locationNodes,
@@ -64,7 +63,7 @@ function dueOf(row: Readable): string | null {
   const sentBack = row.state === 'returned' || row.state === 'rejected';
   const review = row.state === 'in_review' ? row.reviewDueOn : null;
   const day = sentBack ? row.resubmissionDueOn : review;
-  return day === null ? null : endOfDubaiDay(day as CivilDate).toISOString();
+  return day === null ? null : endOfDubaiDay(day).toISOString();
 }
 
 function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): RecordPresentation {

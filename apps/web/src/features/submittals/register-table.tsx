@@ -14,7 +14,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { RECORD_PATH } from './register-queue';
 import { SubmittalStateBadge, useHolder, useSubmittalTitle } from './submittal-text';
 import { DaysLeft } from './review-due';
-import { resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
+import { isInOwnCheck, resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
 
 interface ResultsProps {
   readonly projectId: string;
@@ -33,6 +33,7 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
   const heldBy = useHolder();
   const now = new Date();
   const due = (row: SubmittalResponse) => {
+    if (isInOwnCheck(row)) return <span>{t('submittals.review.ownCheck')}</span>;
     const left = reviewDaysLeft(row, now);
     if (left !== undefined && row.reviewDueOn !== null) {
       return (

@@ -72,8 +72,8 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         // the step overdue; nothing is ever decided because a date passed.
         sla: {
           due: { unit: 'calendar_days', amount: 14 },
-          // The record fixes its date when it is sent; `due` serves a round sent before it did.
-          dueFact: 'reviewDueOn',
+          // The days begin when the record reaches the consultant; a day off moves the date on.
+          dueOnWorkingDay: true,
           reminders: [{ fraction: 0.8 }],
         },
         outcomes: [

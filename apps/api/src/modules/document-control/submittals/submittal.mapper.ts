@@ -106,6 +106,7 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
     workPackage: submittal.workPackage,
+    proposedResubmissionOn: submittal.proposedResubmissionOn ?? null,
     files: filesFor(submittal, viewer),
     reviewSheets: reviewSheetsFor(submittal.reviewSheets, viewer.caller.orgId),
     stampedFiles: stampedFilesFor(submittal.reviewSheets, viewer.caller.orgId),

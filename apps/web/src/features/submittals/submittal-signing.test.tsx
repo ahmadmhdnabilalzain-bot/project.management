@@ -361,26 +361,26 @@ describe('what is shown is what is signed', () => {
 describe('the date to send it again', () => {
   it('is_offered_seven_days_on_with_an_answer_that_sends_back_and_is_what_gets_asked', async () => {
     const { sent } = await open({
-      signing: challenge({ ...RETURNED, resubmissionDueOn: '2030-05-01' }),
+      signing: challenge({ ...RETURNED, resubmissionDueOn: '2027-05-03' }),
     });
     await userEvent.click(screen.getByRole('radio', { name: /C · Revise and resubmit/ }));
     const field = screen.getByLabelText(/Send again by/);
     expect(field).toHaveValue(
       new Date(Date.now() + (7 * 24 + 4) * 3_600_000).toISOString().slice(0, 10),
     );
-    fireEvent.change(field, { target: { value: '2030-05-01' } });
+    fireEvent.change(field, { target: { value: '2027-05-03' } });
     await userEvent.type(screen.getByRole('textbox', { name: /Reason/ }), 'Add it.');
     await userEvent.click(screen.getByRole('button', { name: 'Review and sign' }));
     const dialog = await signingDialog();
     expect(sent(createSignatureChallengeRoute)[0]?.body).toMatchObject({
-      resubmissionDueOn: '2030-05-01',
+      resubmissionDueOn: '2027-05-03',
     });
-    expect(dialog).toHaveTextContent('Send again by 1 May 2030');
+    expect(dialog).toHaveTextContent('Send again by 3 May 2027');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your name' }), 'L. Haddad');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Sign and record' }));
     await waitFor(() => {
       expect(sent(decideWorkflowStepRoute)[0]?.body).toMatchObject({
-        resubmissionDueOn: '2030-05-01',
+        resubmissionDueOn: '2027-05-03',
       });
     });
   });

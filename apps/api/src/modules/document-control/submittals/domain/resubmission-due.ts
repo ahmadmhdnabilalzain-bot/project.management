@@ -1,8 +1,19 @@
-import { addDays, civilDate, dubaiDateOf } from '../../../../platform/calendar/civil-date.js';
+import {
+  addDays,
+  civilDate,
+  type CivilDate,
+  dubaiDateOf,
+} from '../../../../platform/calendar/civil-date.js';
+import {
+  workingDayFrom,
+  type WorkingCalendar,
+} from '../../../../platform/calendar/working-calendar.js';
 import { RequestValidationError } from '../../../../platform/errors/request-validation.error.js';
 
 /** The days offered for sending a returned submittal again, when the reviewer names none. */
 export const RESUBMISSION_DAYS = 7;
+/** The furthest a date may lie: a mistyped year would otherwise be signed for good. */
+export const RESUBMISSION_LIMIT_DAYS = 180;
 
 /** The outcomes that send a submittal back, so that a date to send it again means something. */
 export const sendsBack = (outcome: string | null): boolean =>
@@ -11,21 +22,29 @@ export const sendsBack = (outcome: string | null): boolean =>
 const refused = (message: string) =>
   new RequestValidationError([{ path: 'resubmissionDueOn', message }]);
 
+/** The date offered today: seven days on, moved past a weekend or a holiday. */
+export const proposedResubmission = (calendar: WorkingCalendar, now: Date): CivilDate =>
+  workingDayFrom(calendar, addDays(dubaiDateOf(now), RESUBMISSION_DAYS));
+
 /**
  * The date a decision fixes, or null where it fixes none: only the consultant's answer that sends
- * the submittal back has one, and it lies after today in the UAE.
+ * the submittal back has one. It is a working day after today in the UAE.
  */
 export function resubmissionDue(
   step: { readonly stepKey: string; readonly outcome: string | null },
   given: string | undefined,
-  now: Date,
+  { calendar, now }: { readonly calendar: WorkingCalendar; readonly now: Date },
 ): string | null {
   if (step.stepKey !== 'consultantReview' || !sendsBack(step.outcome)) {
     if (given === undefined) return null;
     throw refused('NOT_ASKED_WITH_THIS_DECISION');
   }
+  if (given === undefined) return proposedResubmission(calendar, now);
   const today = dubaiDateOf(now);
-  if (given === undefined) return addDays(today, RESUBMISSION_DAYS);
-  if (civilDate(given) <= today) throw refused('MUST_BE_AFTER_TODAY');
-  return given;
+  const day = civilDate(given);
+  if (day <= today) throw refused('MUST_BE_AFTER_TODAY');
+  if (day > addDays(today, RESUBMISSION_LIMIT_DAYS)) throw refused('TOO_FAR_AHEAD');
+  // The reviewer named it, so it is not moved for them: they are told the next working day.
+  if (!calendar.isWorkingDay(day)) throw refused(`DAY_OFF:${workingDayFrom(calendar, day)}`);
+  return day;
 }

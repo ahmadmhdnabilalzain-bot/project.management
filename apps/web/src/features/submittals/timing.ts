@@ -53,6 +53,22 @@ export const daysBetweenInUae = (from: string, to: string): number =>
   );
 
 /**
+ * Whether the contractor is still checking its own submittal. The consultant's days have not begun
+ * then: there is no review date to show, and nothing to be late with.
+ */
+export const isInOwnCheck = (submittal: Pick<SubmittalResponse, 'reviewSteps'>): boolean =>
+  submittal.reviewSteps.some(
+    (step) => step.status === 'open' && step.stepKey === 'contractorCheck',
+  );
+
+/** The most overdue review first; what has no review date goes last. */
+export function mostOverdueFirst<T extends Pick<SubmittalResponse, 'reviewDueOn'>>(
+  rows: readonly T[],
+): readonly T[] {
+  return [...rows].sort((a, b) => (a.reviewDueOn ?? '9999').localeCompare(b.reviewDueOn ?? '9999'));
+}
+
+/**
  * Days until the review is due, negative once it is late. `undefined` when there is no review to
  * be late: not sent yet, already answered, or sent before dates were kept.
  */

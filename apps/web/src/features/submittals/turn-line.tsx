@@ -5,7 +5,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { useNameList } from './submittal-text';
 import { DaysLeft } from './review-due';
-import { resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
+import { isInOwnCheck, resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
 
 /** Whose turn it is, since when, and whether it is late: the first thing a reader asks. */
 export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse }) {
@@ -50,8 +50,10 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
           : t('submittals.turn.theirs', { name, date: date(waiting.since) })}
       </p>
       <p className="text-sm">{t('submittals.days', { count: waiting.days })}</p>
-      {left !== undefined && submittal.reviewDueOn !== null ? (
-        // The review has one date, fixed when it was sent, whoever holds it now.
+      {isInOwnCheck(submittal) ? (
+        <p className="text-sm">{t('submittals.review.ownCheck')}</p>
+      ) : left !== undefined && submittal.reviewDueOn !== null ? (
+        // The review has one date, fixed when it reached the consultant, whoever holds it now.
         <>
           <p className="text-sm">
             {t('submittals.review.dueOn', { date: date(submittal.reviewDueOn) })}

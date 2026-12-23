@@ -43,8 +43,11 @@ type Person = keyof typeof PEOPLE;
 
 const BASE = `/api/v1/projects/${IDS.projectA1}`;
 const COMMENT = 'Add the slip resistance test report and resubmit.';
-const daysOn = (days: number) =>
-  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+/** A date this many days on, moved past a weekend. */
+const daysOn = (days: number): string => {
+  const at = new Date(Date.now() + days * 86_400_000);
+  return [0, 6].includes(at.getUTCDay()) ? daysOn(days + 1) : at.toISOString().slice(0, 10);
+};
 const DUE = daysOn(9);
 const LATER = daysOn(20);
 

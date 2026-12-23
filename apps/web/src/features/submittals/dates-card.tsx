@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Heading } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
-import { daysBetweenInUae } from './timing';
+import { daysBetweenInUae, isInOwnCheck } from './timing';
 
 /** The dates of the revision shown, in one place, with how long the review took. */
 export function DatesCard({ submittal }: { readonly submittal: SubmittalDetail }) {
@@ -19,9 +19,11 @@ export function DatesCard({ submittal }: { readonly submittal: SubmittalDetail }
     t('submittals.dates.after', { count: daysBetweenInUae(sent, value) });
   const rows: readonly (readonly [string, string, string?])[] = [
     [t('submittals.dates.sent'), date(sent)],
-    ...(revision.reviewDueOn === null
-      ? []
-      : [[t('submittals.dates.reviewDue'), date(revision.reviewDueOn)] as const]),
+    ...(revision.reviewDueOn !== null
+      ? [[t('submittals.dates.reviewDue'), date(revision.reviewDueOn)] as const]
+      : isInOwnCheck(submittal)
+        ? [[t('submittals.dates.reviewDue'), t('submittals.review.ownCheck')] as const]
+        : []),
     ...(answered === null
       ? []
       : [[t('submittals.dates.answered'), date(answered), after(answered)] as const]),
