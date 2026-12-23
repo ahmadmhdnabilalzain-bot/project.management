@@ -38,7 +38,7 @@ const textLimit = sql.raw(String(MAX_MEETING_TEXT_LENGTH));
 const titleLimit = sql.raw(String(MAX_MEETING_TITLE_LENGTH));
 
 /** Only the chair organisation writes a meeting record; the grant alone lets others read it. */
-const chairWrites = (table: string, ownerOrgId: AnyPgColumn) => [
+export const chairWrites = (table: string, ownerOrgId: AnyPgColumn) => [
   pgPolicy(`${table}_chair_inserter`, {
     as: 'restrictive',
     for: 'insert',
@@ -168,6 +168,7 @@ export const meetings = pgTable(
       ],
     }).onDelete('restrict'),
     unique('meetings_sequence_uq').on(table.tenantId, table.seriesId, table.sequenceNo),
+    unique('meetings_project_uq').on(table.tenantId, table.projectId, table.id),
     unique('meetings_ref_uq').on(table.tenantId, table.projectId, table.ref),
     index('meetings_list_idx').on(table.tenantId, table.projectId, table.scheduledAt, table.id),
     unique('meetings_owner_uq').on(table.tenantId, table.projectId, table.id, table.ownerOrgId),
@@ -197,7 +198,7 @@ export const meetings = pgTable(
  * GRT satellite rows (agenda items, invitees, attendees): not records of their own, readable by whoever holds
  * a grant on the record they name, written by the chair organisation only.
  */
-const satellitePolicies = (
+export const satellitePolicies = (
   table: {
     readonly tenantId: AnyPgColumn;
     readonly projectId: AnyPgColumn;

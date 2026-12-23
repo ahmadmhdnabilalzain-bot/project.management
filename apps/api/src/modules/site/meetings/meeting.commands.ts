@@ -1,4 +1,8 @@
-import type { MeetingDetailResponse, MeetingSeriesResponse } from '@pm/contracts';
+import type {
+  MeetingDetailResponse,
+  MeetingMinutesResponse,
+  MeetingSeriesResponse,
+} from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
@@ -141,6 +145,44 @@ export class MeetingCommands {
       this.logger.info({ projectId, meetingSeriesId: body.id }, command.committed);
     }
     return { status, headers: { etag: formatRowVersionEtag(body.rowVersion) }, body };
+  }
+
+  /** A command on the minutes; an answer too large to store is read again by the client. */
+  async runOnMinutes(
+    command: MeetingCommand,
+    work: (tx: TenantTransaction) => Promise<MeetingMinutesResponse>,
+    authorise: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<MeetingCommandResponse<MeetingMinutesResponse>> {
+    let fresh: MeetingMinutesResponse | undefined;
+    const result = await this.once(
+      command,
+      async (tx) => {
+        fresh = await work(tx);
+        const size = Buffer.byteLength(JSON.stringify(fresh), 'utf8');
+        return {
+          status: command.status,
+          headers: { 'content-type': 'application/json' },
+          body:
+            size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes
+              ? { meetingId: fresh.meetingId, draft: null, issued: null, actions: [] }
+              : fresh,
+        };
+      },
+      authorise,
+    );
+    const { status } = result.response;
+    const body = fresh ?? (result.response.body as MeetingMinutesResponse);
+    const headers: Record<string, string> = body.draft
+      ? { etag: formatRowVersionEtag(body.draft.rowVersion) }
+      : {};
+    if (result.replayed) {
+      return { status, headers: { ...headers, 'idempotent-replayed': 'true' }, body };
+    }
+    if (command.committed !== undefined) {
+      const { projectId, pathParams } = command;
+      this.logger.info({ projectId, meetingId: pathParams['meetingId'] }, command.committed);
+    }
+    return { status, headers, body };
   }
 
   /** Runs `handler` once per key, the key row and the change in one transaction. */

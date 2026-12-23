@@ -1,0 +1,31 @@
+export const MINUTE_ITEM_KINDS = ['note', 'decision', 'action'] as const;
+export type MinuteItemKind = (typeof MINUTE_ITEM_KINDS)[number];
+
+/** `restricted`: only the company that issues and the companies the item is tagged to. */
+export const MINUTE_VISIBILITIES = ['attendees_and_tagged', 'restricted'] as const;
+export type MinuteVisibility = (typeof MINUTE_VISIBILITIES)[number];
+
+export const DECIDING_PARTY_CLASSES = [
+  'developer',
+  'consultant',
+  'contractor',
+  'authority',
+] as const;
+
+export const MINUTES_STATUSES = ['issued_for_comment'] as const;
+
+export const MEETING_ACTION_STATUSES = ['open', 'reported_done', 'accepted', 'sent_back'] as const;
+export type MeetingActionStatus = (typeof MEETING_ACTION_STATUSES)[number];
+
+export const MEETING_ACTION_EVENT_KINDS = [
+  'reported_done',
+  'accepted',
+  'sent_back',
+  'flagged',
+] as const;
+
+/** What a person may do with the minutes of one meeting now; the server decides. */
+export const MINUTES_COMMANDS = ['startDraft', 'editDraft', 'issue'] as const;
+export type MinutesCommand = (typeof MINUTES_COMMANDS)[number];
+
+export const MAX_MINUTE_ITEMS = 100;

@@ -4,7 +4,13 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   agenda_items: 'GRT',
   meeting_agenda_drafts: 'PRV',
+  meeting_action_events: 'GRT',
+  meeting_actions: 'GRT',
   meeting_attendees: 'GRT',
+  meeting_minute_attendees: 'GRT',
+  meeting_minute_drafts: 'PRV',
+  meeting_minute_items: 'GRT',
+  meeting_minutes: 'GRT',
   meeting_series: 'GRT',
   meeting_series_invitees: 'GRT',
   meetings: 'GRT',

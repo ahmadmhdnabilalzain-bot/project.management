@@ -80,6 +80,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.moneyInText]: 'Money In Text',
   [PROBLEM_CODES.meetingStateInvalid]: 'Meeting State Invalid',
   [PROBLEM_CODES.attendanceIncomplete]: 'Attendance Incomplete',
+  [PROBLEM_CODES.actionOwnerInvalid]: 'Action Owner Invalid',
+  [PROBLEM_CODES.minutesInvalid]: 'Minutes Invalid',
   [PROBLEM_CODES.formDefinitionInvalid]: 'Form Definition Invalid',
   [PROBLEM_CODES.formKeyTaken]: 'Form Key Taken',
   [PROBLEM_CODES.formVersionNotPublished]: 'Form Version Not Published',
