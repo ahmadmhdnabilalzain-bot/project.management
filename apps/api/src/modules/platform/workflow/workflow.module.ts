@@ -8,6 +8,10 @@ import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { CalendarService } from '../../../platform/calendar/calendar.service.js';
 import { IdempotencyModule } from '../../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
+import { ParticipationRepository } from '../../auth-session/index.js';
+import { DecisionSigning } from '../../signatures/services/decision-signing.js';
+import { StepSignatureVerifier } from '../../signatures/services/step-signature-verifier.js';
+import { SigningModule } from '../../signatures/signing.module.js';
 import { createWorkflowEngine } from './create-engine.js';
 import { missingSignatureVerifier } from './missing-ports.js';
 import { InstanceRepository } from './persistence/instance-repository.js';
@@ -15,6 +19,8 @@ import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
+import { StepReassignCommands } from './step-reassign.commands.js';
+import { StepReassignService } from './step-reassign.service.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
 import { WorkflowRegistry } from './workflow-registry.js';
@@ -33,7 +39,7 @@ const LOG_CONTEXT = 'Workflow';
  * module, injects `WorkflowRegistry` and registers its record type in `onModuleInit`.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [IdempotencyModule, SigningModule],
   controllers: [WorkflowDecisionController],
   providers: [
     // A factory, so that each application has its own registry: it is sealed at its start.
@@ -46,7 +52,7 @@ const LOG_CONTEXT = 'Workflow';
     },
     { provide: WORKFLOW_MODULE_REGISTRY, useExisting: WorkflowRegistry },
     { provide: WORKFLOW_ASSIGNEE_RESOLVER, useExisting: WorkflowRegistry },
-    { provide: WORKFLOW_SIGNATURE_VERIFIER, useValue: missingSignatureVerifier },
+    { provide: WORKFLOW_SIGNATURE_VERIFIER, useFactory: () => new StepSignatureVerifier() },
     {
       provide: WorkflowEngineService,
       inject: [
@@ -78,22 +84,20 @@ const LOG_CONTEXT = 'Workflow';
         }),
     },
     {
-      provide: StepDecisionCommands,
+      provide: StepDecisionService,
       inject: [
         WorkflowEngineService,
-        IdempotencyService,
         getLoggerToken(LOG_CONTEXT),
         WORKFLOW_MODULE_REGISTRY,
         MODULE_SWITCHES,
       ],
       useFactory: (
         engine: WorkflowEngineService,
-        idempotency: IdempotencyService,
         logger: PinoLogger,
         modules: ModuleRegistry,
         switches: ModuleSwitches,
-      ): StepDecisionCommands => {
-        const decisions = new StepDecisionService({
+      ): StepDecisionService =>
+        new StepDecisionService({
           engine,
           instances: new InstanceRepository(),
           templates: new TemplateRepository(),
@@ -101,13 +105,61 @@ const LOG_CONTEXT = 'Workflow';
           switches,
           stageOf: readProjectStage,
           logger,
+        }),
+    },
+    {
+      provide: StepDecisionCommands,
+      inject: [
+        StepDecisionService,
+        WorkflowEngineService,
+        DecisionSigning,
+        IdempotencyService,
+        getLoggerToken(LOG_CONTEXT),
+      ],
+      useFactory: (
+        decisions: StepDecisionService,
+        engine: WorkflowEngineService,
+        signing: DecisionSigning,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+      ): StepDecisionCommands =>
+        new StepDecisionCommands({ decisions, engine, signing, idempotency, logger }),
+    },
+    {
+      provide: StepReassignCommands,
+      inject: [
+        WorkflowEngineService,
+        IdempotencyService,
+        getLoggerToken(LOG_CONTEXT),
+        WORKFLOW_MODULE_REGISTRY,
+        WORKFLOW_ASSIGNEE_RESOLVER,
+        MODULE_SWITCHES,
+      ],
+      useFactory: (
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+        modules: ModuleRegistry,
+        resolver: AssigneeResolver,
+        switches: ModuleSwitches,
+      ): StepReassignCommands => {
+        const reassignments = new StepReassignService({
+          engine,
+          instances: new InstanceRepository(),
+          templates: new TemplateRepository(),
+          modules,
+          resolver,
+          companies: new ParticipationRepository(),
+          switches,
+          stageOf: readProjectStage,
+          logger,
         });
-        return new StepDecisionCommands(decisions, idempotency, logger);
+        return new StepReassignCommands(reassignments, idempotency, logger);
       },
     },
   ],
-  // A record module registers on the first and submits through the second.
-  exports: [WorkflowRegistry, WorkflowEngineService],
+  // A record module registers on the first and submits through the second; signing asks the third.
+  exports: [WorkflowRegistry, WorkflowEngineService, StepDecisionService],
 })
 export class WorkflowModule implements OnApplicationBootstrap {
   constructor(

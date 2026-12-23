@@ -1,4 +1,4 @@
-import { decisionComment } from './decision-comment.js';
+import { type DecisionComment, decisionComment } from './decision-comment.js';
 import type { WorkflowDecision } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -7,6 +7,7 @@ import {
   decideStep,
   type EngineDeps,
   fireTimer as fireTimerTransition,
+  reassignStep,
   recallWorkflow,
   resubmitWorkflow,
   startWorkflow,
@@ -19,6 +20,7 @@ import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/
 import type {
   DecideCommand,
   InstanceCommand,
+  ReassignCommand,
   ResubmitCommand,
   SubmitCommand,
   SystemWithdrawCommand,
@@ -29,7 +31,7 @@ import type {
 import { EffectApplier } from './effects.js';
 import { assertOutsideHook } from './hook-guard.js';
 import { assertFollows } from './instance-chain.js';
-import { TransitionFinisher } from './transition-finisher.js';
+import { type AuditDetail, TransitionFinisher } from './transition-finisher.js';
 import {
   InstanceBusyError,
   type InstanceRef,
@@ -49,6 +51,7 @@ import {
 export type {
   DecideCommand,
   InstanceCommand,
+  ReassignCommand,
   ResubmitCommand,
   SubmitCommand,
   SystemWithdrawCommand,
@@ -145,6 +148,24 @@ export class WorkflowEngineService {
     return { recordClass: key.recordClass, state: transition.state };
   }
 
+  /**
+   * Takes the locks a decision takes, in the engine's order: the record, then the instance. For a
+   * caller that must lock something of its own for the same decision, such as a signature
+   * challenge, so that it locks after these and a recall cannot deadlock with it.
+   */
+  async lockForDecision(
+    tx: TenantTransaction,
+    command: Pick<InstanceCommand, 'instanceId' | 'actor'>,
+  ): Promise<void> {
+    assertOutsideHook();
+    const ref = await this.requireRef(tx, command.instanceId);
+    const module = this.options.modules.forRecordType(ref.recordType);
+    const record = { type: ref.recordType, id: ref.recordId };
+    await module.lockRecord(tx, record);
+    await module.assertCanRead(tx, record, command.actor);
+    await this.options.instances.loadForUpdate(tx, ref, { wait: true });
+  }
+
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
     const comment = this.checkedComment(command.comment);
     return this.mutate(tx, command, 'workflow.decide', (loaded, template, deps) =>
@@ -162,6 +183,52 @@ export class WorkflowEngineService {
         },
         deps,
       ),
+    );
+  }
+
+  /**
+   * Resolves the role of one open or unassignable step again (ADR-0014 D2): whoever holds it now
+   * takes the step. Nobody is picked by hand. The caller authorises `approval_step:reassign`.
+   */
+  async reassign(tx: TenantTransaction, command: ReassignCommand): Promise<WorkflowSnapshot> {
+    const reason = this.checkedText('reason', command.reason);
+    let detail: AuditDetail | undefined;
+    return this.mutate(
+      tx,
+      command,
+      'workflow.reassigned',
+      async (loaded, template, deps) => {
+        const transition = await reassignStep(
+          loaded.state,
+          template.definition,
+          {
+            stepId: command.stepId,
+            expectedStepRowVersion: command.expectedStepRowVersion,
+            neutral: command.neutral,
+          },
+          deps,
+        );
+        const usersOf = (state: typeof loaded.state): string[] =>
+          state.steps
+            .find((step) => step.id === command.stepId)
+            ?.candidates.map((candidate) => candidate.userId) ?? [];
+        const [from, to] = [usersOf(loaded.state), usersOf(transition.state)];
+        await this.options.instances.appendReassignment(tx, loaded.key, command.stepId, {
+          at: deps.now.toISOString(),
+          by: command.actor.userId,
+          organisationId: command.actor.organisationId,
+          reason: reason.text,
+          from,
+          to,
+        });
+        detail = {
+          before: { candidates: from },
+          after: { stepId: command.stepId, candidates: to, reasonSha256: reason.sha256 },
+        };
+        return transition;
+      },
+      'pinned',
+      () => detail,
     );
   }
 
@@ -183,12 +250,14 @@ export class WorkflowEngineService {
 
   /** The route has checked this already; a module's call is checked here. */
   private checkedComment(comment: string | undefined): string | undefined {
-    if (comment === undefined) {
-      return undefined;
-    }
-    const { text } = decisionComment(comment);
-    this.options.moneyGuard.check('comment', text);
-    return text;
+    return comment === undefined ? undefined : this.checkedText('comment', comment).text;
+  }
+
+  /** Free text as it is stored: the one form, its hash, and no amount of money. */
+  private checkedText(field: 'comment' | 'reason', raw: string): DecisionComment {
+    const checked = decisionComment(raw);
+    this.options.moneyGuard.check(field, checked.text);
+    return checked;
   }
 
   async recall(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
@@ -384,6 +453,7 @@ export class WorkflowEngineService {
       deps: EngineDeps,
     ) => Promise<Transition> | Transition,
     templates: 'pinned' | 'latest' = 'pinned',
+    detail?: () => AuditDetail | undefined,
   ): Promise<WorkflowSnapshot> {
     assertOutsideHook();
     const ref = await this.requireRef(tx, command.instanceId);
@@ -431,6 +501,7 @@ export class WorkflowEngineService {
       transition,
       actor: userActor(command.actor),
       action,
+      detail: detail?.(),
     });
     return { recordClass: loaded.key.recordClass, state: transition.state };
   }

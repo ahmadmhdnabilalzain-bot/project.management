@@ -24,7 +24,6 @@ provisional_tender:
       - 'doc-arc-ga-101'
       - 'doc-str-301'
       - 'doc-spec-095100'
-      - 'doc-prog-baseline'
     addenda:
       - id: 'add-001'
         day: -822
@@ -84,7 +83,7 @@ provisional_tender:
 provisional_variations:
   variations:
     - id: 'var-001'
-      ref: 'VAR-FC-001'
+      ref: 'VAR-LH-001'
       contract: 'con-main'
       title: 'Dewatering and site recovery after the heavy rain stoppage'
       origin: 'contractor_request'
@@ -104,7 +103,7 @@ provisional_variations:
       awaiting_owner_since_day: null
       related: null
     - id: 'var-002'
-      ref: 'VAR-FC-002'
+      ref: 'VAR-LH-002'
       contract: 'con-main'
       title: 'Upgrade the lobby floor finish from porcelain to natural stone'
       origin: 'owner_request'
@@ -149,8 +148,24 @@ provisional_variations:
       status: 'granted'
       decided_day: -41
   deviations:
+    - id: 'dev-002'
+      ref: 'DEV-LH-002'
+      title: 'Corridor downlight fitted differs from the approved sample'
+      source_kind: 'unapproved_site'
+      source: 'sample_checks:mck-001'
+      spec_section: 'Section 26 51 00, Interior lighting'
+      category: 'material_substitution'
+      severity: 'major'
+      affects_authority_approval: false
+      status: 'raised'
+      has_cost: false
+      owner_approval_required: true
+      raised_by: 'u-nadia'
+      raised_day: -1
+      reviewed_by: null
+      decision: null
     - id: 'dev-001'
-      ref: 'DEV-FC-001'
+      ref: 'DEV-LH-001'
       title: 'Alternative waterproofing membrane proposed instead of the specified product'
       source_kind: 'substitution_request'
       source: 'submittals:sub-011'

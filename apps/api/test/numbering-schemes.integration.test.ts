@@ -199,8 +199,8 @@ describe('a pattern changed after numbers were issued (AC-45)', () => {
   });
 
   it('keeps the sequence scope, in the service and in the database', async () => {
-    await allocate('AI');
-    await expect(set('AI', 'A-{ORG}-{SEQ:4}', 0, 'originator_org')).rejects.toMatchObject({
+    await allocate('DWG');
+    await expect(set('DWG', 'A-{ORG}-{SEQ:4}', 0, 'originator_org')).rejects.toMatchObject({
       reason: NUMBERING_ERROR_REASONS.schemeFrozen,
     });
 
@@ -208,7 +208,7 @@ describe('a pattern changed after numbers were issued (AC-45)', () => {
       inProject((tx) =>
         tx.execute(
           `insert into record_numbering_scheme (tenant_id, project_id, series, pattern, sequence_scope, version, reason, created_by)
-           values ('${TENANT}', '${PROJECT}', 'AI', 'A-{ORG}-{SEQ:4}', 'originator_org', 1, 'x', '${USER}')`,
+           values ('${TENANT}', '${PROJECT}', 'DWG', 'A-{ORG}-{SEQ:4}', 'originator_org', 1, 'x', '${USER}')`,
         ),
       ),
     ).rejects.toMatchObject({ cause: { constraint: 'record_numbering_scheme_frozen' } });
@@ -334,8 +334,8 @@ describe('a change and an issue at the same moment', () => {
   });
 
   it('a change of scope that arrives while the first number is being issued is refused', async () => {
-    const { issue, release } = await holdIssue('RFI', undefined, LOCKS);
-    const change = reason(set('RFI', 'C-{ORG}-{SEQ:4}', 0, 'originator_org', LOCKS));
+    const { issue, release } = await holdIssue('DWG', undefined, LOCKS);
+    const change = reason(set('DWG', 'C-{ORG}-{SEQ:4}', 0, 'originator_org', LOCKS));
     await untilQueued();
     release();
 
@@ -359,10 +359,10 @@ describe('a change and an issue at the same moment', () => {
     ]);
 
   it('one originator never waits for another (design 02 section 2.2)', async () => {
-    await set('TMT', 'K-{ORG}-{SEQ:3}', 0, 'originator_org', LOCKS);
-    const { issue, release } = await holdIssue('TMT', { originatorCode: 'AAA' }, LOCKS);
+    await set('SUB', 'K-{ORG}-{SEQ:3}', 0, 'originator_org', LOCKS);
+    const { issue, release } = await holdIssue('SUB', { originatorCode: 'AAA' }, LOCKS);
 
-    const other = allocate('TMT', { originatorCode: 'BBB' }, LOCKS).then((n) => n.formatted);
+    const other = allocate('SUB', { originatorCode: 'BBB' }, LOCKS).then((n) => n.formatted);
     const early = await withinTwoSeconds(other);
     release();
     await Promise.all([issue, other]);
@@ -468,20 +468,22 @@ describe('a change and an issue at the same moment', () => {
 
 describe('scoped sequences', () => {
   it('counts per originating organisation and consumes nothing when a code is missing', async () => {
-    await set('LTR', 'C-{ORG}-{SEQ:3}', 0, 'originator_org', SCOPED);
+    await set('SUB', 'C-{ORG}-{SEQ:3}', 0, 'originator_org', SCOPED);
 
-    expect(await reason(allocate('LTR', undefined, SCOPED))).toBe(
+    expect(await reason(allocate('SUB', undefined, SCOPED))).toBe(
       NUMBERING_ERROR_REASONS.valueMissing,
     );
-    expect((await allocate('LTR', { originatorCode: 'MEC' }, SCOPED)).formatted).toBe('C-MEC-001');
-    expect((await allocate('LTR', { originatorCode: 'ARC' }, SCOPED)).formatted).toBe('C-ARC-001');
-    expect((await allocate('LTR', { originatorCode: 'MEC' }, SCOPED)).formatted).toBe('C-MEC-002');
+    expect((await allocate('SUB', { originatorCode: 'MEC' }, SCOPED)).formatted).toBe('C-MEC-001');
+    expect((await allocate('SUB', { originatorCode: 'ARC' }, SCOPED)).formatted).toBe('C-ARC-001');
+    expect((await allocate('SUB', { originatorCode: 'MEC' }, SCOPED)).formatted).toBe('C-MEC-002');
   });
 
   it('counts per type and discipline, gap-free under concurrency', async () => {
-    await set('DWG', '{TYPE}-{DISC}-{SEQ:4}', 0, 'project_type_discipline');
+    await set('DWG', '{TYPE}-{DISC}-{SEQ:4}', 0, 'project_type_discipline', SCOPED);
     const issue = (disciplineCode: string) =>
-      allocate('DWG', { typeCode: 'SD', disciplineCode }).then((number) => number.formatted);
+      allocate('DWG', { typeCode: 'SD', disciplineCode }, SCOPED).then(
+        (number) => number.formatted,
+      );
 
     const numbers = await Promise.all(
       Array.from({ length: 20 }, (_unused, i) => issue(i % 2 === 0 ? 'ARC' : 'STR')),
@@ -544,6 +546,8 @@ describe('a reference is unique in a project across all series', () => {
     ['WIR', 'W-{ORG}-{SEQ:4}'],
     ['ARQ', 'A-{DISC}-{SEQ:4}'],
     ['ZZZ', 'Z-{ZONE}-{SEQ:4}'],
+    ['DWG', 'D-{ZONE}-{SEQ:4}'],
+    ['LTR', 'L-{ORG}-{SEQ:4}'],
   ])('refuses a code the records of %s cannot supply', async (series, pattern) => {
     await expect(inReferences(series, pattern)).rejects.toMatchObject({
       reason: NUMBERING_ERROR_REASONS.patternInvalid,

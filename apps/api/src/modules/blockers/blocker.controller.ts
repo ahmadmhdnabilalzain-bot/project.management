@@ -8,12 +8,23 @@ import {
 } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
+import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
   type AcknowledgeRequest,
   acknowledgeBlockerRoute,
+  cancelBlockerRoute,
+  type CancelRequest,
+  cancelRequestSchema,
+  reassignBlockerRoute,
+  type ReassignRequest,
+  reassignRequestSchema,
+  redateBlockerRoute,
+  type RedateRequest,
+  redateRequestSchema,
+  type StepBody,
   acknowledgeRequestSchema,
   confirmBlockerRoute,
   escalateBlockerRoute,
@@ -42,23 +53,18 @@ import {
 import { blockerForbidden } from './blocker.errors.js';
 import type { BlockerViewer, RaisedBlocker } from './blocker.model.js';
 import type { BlockerStep } from './blocker.lifecycle.rules.js';
-import { closeResource, editResource, raiseResource, readResource } from './blocker.resource.js';
+import {
+  assignResource,
+  closeResource,
+  editResource,
+  raiseResource,
+  readResource,
+} from './blocker.resource.js';
 import { BlockerService } from './blocker.service.js';
 
 const idPipe = new ZodValidationPipe(idParamSchema);
 
-export function encodeCursor(at: { createdAt: Date; id: string }): string {
-  return Buffer.from(`${at.createdAt.toISOString()}|${at.id}`).toString('base64url');
-}
-
-export function decodeCursor(cursor: string): { createdAt: Date; id: string } {
-  const [instant = '', id = ''] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
-  const createdAt = new Date(instant);
-  if (Number.isNaN(createdAt.getTime()) || !idParamSchema.safeParse(id).success) {
-    throw new RequestValidationError([{ path: 'cursor', message: 'Not a cursor of this list.' }]);
-  }
-  return { createdAt, id };
-}
+const CURSOR = instantList('blockers', 'createdAt desc,id desc');
 
 /** HTTP transport of the register: identify the caller, open the scope, call the service. */
 @Controller()
@@ -67,6 +73,7 @@ export class BlockerController {
     @Inject(BlockerService) private readonly service: BlockerService,
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerCommands) private readonly commands: BlockerCommands,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
 
   @Route(listBlockersRoute)
@@ -77,13 +84,14 @@ export class BlockerController {
     @Query(new ZodValidationPipe(listBlockersQuerySchema)) query: ListBlockersQuery,
   ): Promise<BlockerListResponse> {
     const { cursor, ...filter } = query;
-    const after = cursor === undefined ? undefined : decodeCursor(cursor);
+    const scope = listScope(getRequestPrincipal(request)?.tenantId ?? '', { projectId, ...filter });
+    const after = cursor === undefined ? undefined : this.cursors.decode(CURSOR, scope, cursor);
     const page = await this.scoped(request, projectId, (tx, viewer) =>
       this.service.list(tx, viewer, { ...filter, after }),
     );
     return {
       items: page.items.map(toResponse),
-      nextCursor: page.next === null ? null : encodeCursor(page.next),
+      nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
     };
   }
 
@@ -173,11 +181,47 @@ export class BlockerController {
     return this.step('escalate', { request, reply, projectId, blockerId }, body);
   }
 
+  @Route(redateBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  redate(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(redateRequestSchema)) body: RedateRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('redate', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(cancelBlockerRoute)
+  @RequirePermission('blocker:close', closeResource)
+  cancel(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(cancelRequestSchema)) body: CancelRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('cancel', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(reassignBlockerRoute)
+  @RequirePermission('blocker:assign', assignResource)
+  reassign(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(reassignRequestSchema)) body: ReassignRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('reassign', { request, reply, projectId, blockerId }, body);
+  }
+
   /** One life cycle step: the key and `If-Match` in, the blocker and its new `ETag` out. */
   private async step(
     step: BlockerStep,
     at: { request: FastifyRequest; reply: FastifyReply; projectId: string; blockerId: string },
-    body: AcknowledgeRequest,
+    body: StepBody,
   ): Promise<BlockerResponse> {
     const caller = this.caller(at.request, at.projectId);
     return this.answer(at.reply, await this.commands.step(caller, step, at.blockerId, body));

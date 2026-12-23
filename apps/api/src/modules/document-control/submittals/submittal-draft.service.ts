@@ -6,6 +6,7 @@ import type {
 import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
+import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -16,7 +17,6 @@ import type { RecordGrantService } from '../../../platform/grants/record-grant.s
 import type { WorkflowEngineService } from '../../platform/workflow/index.js';
 import { checkCommand } from './domain/submittal-state.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
-import { decodeSubmittalCursor, encodeSubmittalCursor } from './submittal.cursor.js';
 import {
   badReference,
   notAllowed,
@@ -28,7 +28,7 @@ import { withDecisionComments } from './submittal-comments.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import { revisionFields } from './submittal.fields.js';
-import type { RevisionFields, SubmittalRepository } from './submittal.repository.js';
+import type { RegisterRow, RevisionFields, SubmittalRepository } from './submittal.repository.js';
 
 /** Rows read per query while a register page is filled; above the largest page. */
 const REGISTER_BATCH = 200;
@@ -36,8 +36,11 @@ const SLOW_REGISTER_BATCHES = 5;
 
 export interface SubmittalPage {
   readonly items: readonly Submittal[];
-  readonly nextCursor: string | null;
+  /** Where the next page starts. */
+  readonly next: InstantPosition | null;
 }
+
+const positionOf = ({ cursorAt, id }: RegisterRow): InstantPosition => ({ at: cursorAt, id });
 
 const titleRequired = () =>
   RequestValidationError.fromZod(
@@ -145,9 +148,10 @@ export class SubmittalDraftService {
     caller: SubmittalCaller,
     projectId: string,
     access: SubmittalAccess,
-    query: ListSubmittalsQuery,
+    query: Omit<ListSubmittalsQuery, 'cursor'>,
+    from?: InstantPosition,
   ): Promise<SubmittalPage> {
-    const { limit, cursor } = query;
+    const { limit } = query;
     const criteria = {
       kinds: query['filter[kind]'],
       states: query['filter[state]'],
@@ -155,11 +159,11 @@ export class SubmittalDraftService {
       search: query.q,
       waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
     };
-    let after = cursor === undefined ? undefined : decodeSubmittalCursor(cursor);
+    let after = from;
     return this.inScope(caller, projectId, async (tx) => {
       // One more than asked for: only a row the caller may view proves there is a next page, and
       // only such a row goes into a cursor. Otherwise a search would answer about hidden records.
-      const visible: Submittal[] = [];
+      const visible: RegisterRow[] = [];
       let batches = 0;
       for (;;) {
         const page = await this.repository.page(tx, projectId, {
@@ -168,7 +172,8 @@ export class SubmittalDraftService {
           ...(after === undefined ? {} : { after }),
         });
         visible.push(...page.items.filter((row) => access.mayView(row)));
-        after = page.items.at(-1);
+        const end = page.items.at(-1);
+        after = end && positionOf(end);
         batches += 1;
         if (visible.length > limit || !page.more) break;
       }
@@ -180,8 +185,7 @@ export class SubmittalDraftService {
       const last = items.at(-1);
       return {
         items,
-        nextCursor:
-          visible.length > limit && last !== undefined ? encodeSubmittalCursor(last) : null,
+        next: visible.length > limit && last !== undefined ? positionOf(last) : null,
       };
     });
   }

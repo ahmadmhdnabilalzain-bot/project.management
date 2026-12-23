@@ -22,7 +22,7 @@ type ContractErrorCode = ProblemCode | ContractProblemCode;
 export class ContractError extends DomainError {
   constructor(code: ContractErrorCode, status: number, message: string, cause?: unknown) {
     // A module code is a `code` of the problem body like a shared one (ruling R3).
-    super(code as ProblemCode, status, message, cause === undefined ? undefined : { cause });
+    super(code, status, message, cause === undefined ? undefined : { cause });
   }
 }
 

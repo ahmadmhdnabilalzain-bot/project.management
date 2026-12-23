@@ -16,7 +16,6 @@ import {
   boundScope,
   type DataKey,
   destroyed,
-  lost,
   parseSubjectId,
   unwrapStored,
   wipe,
@@ -120,6 +119,10 @@ export class PersonDataKeys {
    * Data-key rotation: the current key becomes an earlier version and a new current key is created.
    * Returns the new current key id. A person with no key yet just gets their first one. Refuses an
    * erased person. Two concurrent rotations end with one new key, not two.
+   *
+   * A current key marked lost is retired like any other (RULINGS §22): its row stays, and what it
+   * sealed still answers `DATA_KEY_LOST`. The key command that asks for this writes the audit
+   * event (`markKeyLost`); `forSubject` never replaces a lost key by itself.
    */
   async rotate(tx: TenantTransaction, subjectId: string): Promise<{ readonly keyId: string }> {
     const subject = parseSubjectId(subjectId);
@@ -128,9 +131,19 @@ export class PersonDataKeys {
     if (current === null) {
       return { keyId: (await this.createCurrent(tx, tenantId, subject)).keyId };
     }
-    if (current.lostAt !== null) {
-      throw lost(current.keyId);
-    }
+    return { keyId: (await this.replaceCurrent(tx, tenantId, subject, current)).keyId };
+  }
+
+  /**
+   * Retires `current` for a new version. `made` is false when another transaction retired it first:
+   * the key id is then the one that transaction left current.
+   */
+  protected async replaceCurrent(
+    tx: TenantTransaction,
+    tenantId: string,
+    subject: string,
+    current: StoredDataKey,
+  ): Promise<{ readonly keyId: string; readonly made: boolean }> {
     if (current.wrapped === null) {
       throw destroyed(current.keyId);
     }
@@ -150,14 +163,19 @@ export class PersonDataKeys {
       if (winner.wrapped === null) {
         throw destroyed(winner.keyId);
       }
-      return { keyId: winner.keyId };
+      return { keyId: winner.keyId, made: false };
     }
     const created = await this.insertCurrent(tx, next);
     this.logger.info(
-      { subjectId: subject, retiredKeyId: retired.keyId, keyId: created.keyId },
+      {
+        subjectId: subject,
+        retiredKeyId: retired.keyId,
+        keyId: created.keyId,
+        ...(retired.lostAt !== null && { retiredAsLost: true }),
+      },
       'Person data key rotated',
     );
-    return { keyId: created.keyId };
+    return { keyId: created.keyId, made: true };
   }
 
   /**

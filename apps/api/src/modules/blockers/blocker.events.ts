@@ -49,6 +49,7 @@ export async function emitStatusChanged(
   tx: TenantTransaction,
   viewer: BlockerViewer,
   blocker: Blocker,
+  change?: 'redated' | 'cancelled' | 'reassigned',
 ): Promise<void> {
   await outbox.emit(tx, blockerStatusChangedV1, {
     ...about(viewer, blocker),
@@ -57,6 +58,7 @@ export async function emitStatusChanged(
       status: blocker.status,
       expected_clear_date: blocker.expectedClearDate,
       escalation_level: blocker.escalationLevel,
+      ...(change === undefined ? {} : { change }),
     },
   });
 }

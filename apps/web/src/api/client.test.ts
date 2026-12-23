@@ -77,6 +77,17 @@ describe('createApiClient', () => {
     expect(headers.get('content-type')).toBe('application/json');
   });
 
+  it('sends_the_version_read_and_the_operation_key_quoted', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+
+    const operation = crypto.randomUUID();
+    await clientWith(fetchFn).call(livenessRoute, { ifMatch: 7, idempotencyKey: operation });
+
+    const headers = new Headers(fetchFn.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('If-Match')).toBe('"7"');
+    expect(headers.get('Idempotency-Key')).toBe(`"${operation}"`);
+  });
+
   it.each(['PUT', 'PATCH', 'DELETE'] as const)('sends the CSRF header on %s', async (method) => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
 

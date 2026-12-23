@@ -15,6 +15,7 @@ import {
 } from './attachment-filename.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { HashingSlots, underCompletionLease } from './attachment.completion-admission.js';
+import { readLinkSeconds } from './attachment-link-lifetime.js';
 import { isDownloadable } from './attachment-status.js';
 import {
   AttachmentContentTypeNotAllowedError,
@@ -26,7 +27,7 @@ import {
 import type { AttachmentCaller, AttachmentRecord, RecordReference } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { type Admission, AttachmentRepository, type RecordPage } from './attachment.repository.js';
-import type { InstantPosition } from '../../platform/http/instant-cursor.js';
+import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { assertOwnKey, pendingKeyFor } from './attachment.storage.js';
 import { UploadCompletion } from './attachment.upload-completion.js';
 import { callStorage } from './storage-call.js';
@@ -34,6 +35,14 @@ import { callStorage } from './storage-call.js';
 export interface UploadSlotRequest {
   readonly recordType: string;
   readonly recordId: string;
+  readonly filename: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+}
+
+/** A requested file whose values were checked and whose caller may add it. */
+interface CheckedFile {
+  readonly record: RecordReference;
   readonly filename: string;
   readonly contentType: string;
   readonly sizeBytes: number;
@@ -88,15 +97,22 @@ export class AttachmentService {
 
   private readonly hashing: HashingSlots;
 
+  async requestUpload(caller: AttachmentCaller, request: UploadSlotRequest): Promise<UploadSlot> {
+    const issue = await this.prepareUpload(caller, request);
+    return issue();
+  }
+
   /**
-   * Issues an upload slot. `tx` is the transaction of the caller's idempotency claim, so the row
-   * and the key commit or roll back together; without it the insert opens its own.
+   * Checks the request and the caller's right to add the file, and returns what issues the slot.
+   * The check reads the parent record on a connection of its own, so a caller with a transaction
+   * prepares BEFORE opening it: a request that holds one connection and waits for a second stalls
+   * the pool once every connection is held that way. Given the transaction of the caller's
+   * idempotency claim, the row and the key commit or roll back together.
    */
-  async requestUpload(
+  async prepareUpload(
     caller: AttachmentCaller,
     request: UploadSlotRequest,
-    tx?: TenantTransaction,
-  ): Promise<UploadSlot> {
+  ): Promise<(tx?: TenantTransaction) => Promise<UploadSlot>> {
     const contentType = normaliseContentType(request.contentType);
     if (
       contentType === undefined ||
@@ -113,7 +129,15 @@ export class AttachmentService {
     }
     const record = { recordType: request.recordType, recordId: request.recordId };
     await this.requireAttachable(caller, record, new AttachmentRecordInvalidError());
+    const file = { record, filename, contentType, sizeBytes: request.sizeBytes };
+    return (tx) => this.issueSlot(caller, file, tx);
+  }
 
+  private async issueSlot(
+    caller: AttachmentCaller,
+    { record, filename, contentType, sizeBytes }: CheckedFile,
+    tx: TenantTransaction | undefined,
+  ): Promise<UploadSlot> {
     const id = this.runtime.newId();
     const protectedFor = this.policy.isGrantProtected(record.recordType)
       ? caller.principal.orgId
@@ -127,7 +151,7 @@ export class AttachmentService {
       this.storage.presignPut({
         key: storageKey,
         contentType,
-        sizeBytes: request.sizeBytes,
+        sizeBytes,
         expiresInSeconds: this.config.attachments.urlTtlSeconds,
       }),
     );
@@ -141,7 +165,7 @@ export class AttachmentService {
         uploadedBy: caller.userId,
         originalFilename: filename,
         declaredContentType: contentType,
-        sizeBytes: request.sizeBytes,
+        sizeBytes,
         status: 'pending_upload',
         storageKey,
         createdAt: this.runtime.now(),
@@ -151,7 +175,7 @@ export class AttachmentService {
       protectedFor === undefined ? undefined : this.admissionOf(caller, record),
     );
     this.logger.info(
-      { attachmentId: id, recordType: record.recordType, sizeBytes: request.sizeBytes },
+      { attachmentId: id, recordType: record.recordType, sizeBytes },
       'Attachment upload slot issued',
     );
     return { attachment, upload };
@@ -210,23 +234,25 @@ export class AttachmentService {
       record,
       resourceId: record.recordId,
     });
+    const protectedRecord = this.policy.isGrantProtected(record.recordType);
+    // A record that serves its own files shows other companies none of its uploads.
+    const ownOnly = !this.policy.allowsGeneralDownload(record.recordType);
+    if (ownOnly && !protectedRecord) return { items: [], next: null };
     const rows = await this.repository.listByRecord(
       {
         tenantId: caller.tenantId,
         projectId: caller.projectId,
-        ...(this.policy.isGrantProtected(record.recordType)
-          ? { protectedFor: caller.principal.orgId }
-          : {}),
+        ...(protectedRecord ? { protectedFor: caller.principal.orgId } : {}),
       },
       record,
-      page,
+      ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
     );
-    const items = rows.slice(0, page.limit);
-    const last = items.at(-1);
+    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
+    const last = rows[items.length - 1];
     return {
       items,
       next:
-        rows.length > page.limit && last !== undefined ? { at: last.createdAt, id: last.id } : null,
+        rows.length > page.limit && last !== undefined ? { at: last.cursorAt, id: last.id } : null,
     };
   }
 
@@ -245,7 +271,7 @@ export class AttachmentService {
     const download = await callStorage(() =>
       this.storage.presignGet({
         key: attachment.storageKey,
-        expiresInSeconds: this.config.attachments.urlTtlSeconds,
+        expiresInSeconds: readLinkSeconds(this.config.attachments.urlTtlSeconds),
         contentDisposition: attachmentContentDisposition(attachment.originalFilename),
         // Never echo the stored type: a browser must not render user content (T-19).
         responseContentType: 'application/octet-stream',
@@ -359,18 +385,7 @@ export class AttachmentService {
       id,
     );
     if (attachment === undefined) {
-      this.logger.info(
-        {
-          principalId: caller.userId,
-          permission: 'attachment:view',
-          resourceType: 'attachment',
-          resourceId: id,
-          effect: 'deny',
-          visibility: 'hidden',
-          reason: ReasonCode.NoGrant,
-        },
-        'Authorization decision',
-      );
+      this.logHidden(caller, id);
       throw new AttachmentNotFoundError();
     }
     await this.requireView({
@@ -379,7 +394,39 @@ export class AttachmentService {
       record: attachment,
       resourceId: id,
     });
+    if (this.isKeptFrom(caller, attachment)) {
+      this.logHidden(caller, id);
+      throw new AttachmentNotFoundError();
+    }
     assertOwnKey(attachment);
     return attachment;
+  }
+
+  /**
+   * What another company than the uploader never sees: any upload of a record that serves its own
+   * files, and a file of a shared record that was removed or rejected.
+   */
+  private isKeptFrom(caller: AttachmentCaller, attachment: AttachmentRecord): boolean {
+    if (attachment.uploadedOrgId === caller.principal.orgId) return false;
+    if (!this.policy.allowsGeneralDownload(attachment.recordType)) return true;
+    return (
+      attachment.protectedFor !== undefined &&
+      (attachment.status === 'deleted' || attachment.status === 'rejected')
+    );
+  }
+
+  private logHidden(caller: AttachmentCaller, id: string): void {
+    this.logger.info(
+      {
+        principalId: caller.userId,
+        permission: 'attachment:view',
+        resourceType: 'attachment',
+        resourceId: id,
+        effect: 'deny',
+        visibility: 'hidden',
+        reason: ReasonCode.NoGrant,
+      },
+      'Authorization decision',
+    );
   }
 }

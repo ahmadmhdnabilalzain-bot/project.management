@@ -34,6 +34,8 @@ import {
 } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { instantList, listScope } from '../../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
@@ -49,6 +51,7 @@ import { toRevisionDetail, toSubmittalDetail, toSubmittalResponse } from './subm
 import type { SubmittalCaller } from './submittal.model.js';
 import { submittalRouteResource } from './submittal.resource.js';
 
+const CURSOR = instantList('submittals', 'createdAt desc,id desc');
 const projectPipe = new ZodValidationPipe(z.uuid());
 const submittalPipe = new ZodValidationPipe(z.uuid());
 const attachmentPipe = new ZodValidationPipe(z.uuid());
@@ -103,6 +106,7 @@ export class SubmittalController {
     @Inject(SubmittalDraftService) private readonly drafts: SubmittalDraftService,
     @Inject(SubmittalCommands) private readonly commands: SubmittalCommands,
     @Inject(SubmittalFileService) private readonly files: SubmittalFileService,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
 
   @Route(createSubmittalRoute)
@@ -133,13 +137,17 @@ export class SubmittalController {
     @Query(new ZodValidationPipe(listSubmittalsQuerySchema)) query: ListSubmittalsQuery,
   ): Promise<SubmittalListResponse> {
     const { caller, access } = contextOf(request, projectId);
-    const page = await this.drafts.list(caller, projectId, access, query);
-    if (page.nextCursor !== null) {
-      reply.header('link', nextLink(projectId, query, page.nextCursor));
+    const { cursor } = query;
+    const scope = listScope(caller.tenantId, { ...query, projectId });
+    const after = cursor === undefined ? undefined : this.cursors.decode(CURSOR, scope, cursor);
+    const page = await this.drafts.list(caller, projectId, access, query, after);
+    const nextCursor = page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next);
+    if (nextCursor !== null) {
+      reply.header('link', nextLink(projectId, query, nextCursor));
     }
     return {
       data: page.items.map((item) => toSubmittalResponse(item, { caller, access })),
-      page: { limit: query.limit, nextCursor: page.nextCursor },
+      page: { limit: query.limit, nextCursor },
     };
   }
 

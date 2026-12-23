@@ -1,0 +1,135 @@
+import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import { canonicalBytes, type IntentCode } from '@pm/signature-core';
+import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { grtAttachments } from '../../../platform/database/schema/attachments.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
+import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
+import {
+  SUBMITTAL_RECORD_TYPE,
+  submittalFiles,
+  submittalReviewSteps,
+  submittalRevisions,
+  submittals,
+} from './submittal.schema.js';
+
+const INTENTS: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
+  approved: ['approve_record'],
+  approved_with_comments: ['approve_record'],
+  revise_and_resubmit: ['reject_record'],
+  rejected: ['reject_record'],
+  for_information: [],
+};
+
+/**
+ * The submittal row, which is the record lock of the engine (`SubmittalWorkflow.lockRecord`): with
+ * `forUpdate` it is held until the signature and the decision have committed.
+ */
+async function refOf(tx: TenantTransaction, submittalId: string, forUpdate: boolean) {
+  const query = tx
+    .select({ ref: submittals.ref })
+    .from(submittals)
+    .where(and(eq(submittals.id, submittalId), isNull(submittals.deletedAt)));
+  const [row] = forUpdate ? await query.for('update') : await query;
+  return row?.ref ?? undefined;
+}
+
+/** The revision this step reviews; none for a step of another submittal. */
+async function revisionOfStep(tx: TenantTransaction, submittalId: string, stepId: string) {
+  const [row] = await tx
+    .select({ revision: submittalRevisions })
+    .from(submittalReviewSteps)
+    .innerJoin(
+      submittalRevisions,
+      eq(submittalRevisions.id, submittalReviewSteps.submittalRevisionId),
+    )
+    .where(
+      and(
+        eq(submittalReviewSteps.workflowStepId, stepId),
+        eq(submittalRevisions.submittalId, submittalId),
+        ne(submittalRevisions.state, 'discarded'),
+      ),
+    );
+  return row?.revision;
+}
+
+/**
+ * The files as they are signed: a PDF by the hash of its canonical copy (RULINGS §24), anything
+ * else by the hash of the upload. `ready` is false while a copy is missing: the original is never
+ * signed in its place.
+ */
+async function filesOf(tx: TenantTransaction, revisionId: string) {
+  const rows = await tx
+    .select({
+      attachmentId: grtAttachments.id,
+      sha256: grtAttachments.sha256,
+      contentType: grtAttachments.declaredContentType,
+      role: submittalFiles.role,
+    })
+    .from(submittalFiles)
+    .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
+    .where(
+      and(eq(submittalFiles.submittalRevisionId, revisionId), ne(grtAttachments.status, 'deleted')),
+    )
+    .orderBy(asc(grtAttachments.id));
+  const readiness = await canonicalCopyReadiness(
+    tx,
+    rows.map((row) => row.attachmentId),
+  );
+  const copies = new Map(
+    readiness.answer === 'made'
+      ? readiness.copies.map((copy) => [copy.attachmentId, copy.sha256])
+      : [],
+  );
+  const attachments = rows.flatMap(({ attachmentId, sha256, contentType, role }) => {
+    const signed = contentType === 'application/pdf' ? copies.get(attachmentId) : sha256;
+    return signed ? [{ documentVersionId: attachmentId, sha256: signed, role }] : [];
+  });
+  return { attachments, ready: attachments.length === rows.length };
+}
+
+/** A submittal as a reviewer signs it: the revision under review, its files and what is decided. */
+export const signableSubmittal: SignableRecordPort = {
+  recordType: SUBMITTAL_RECORD_TYPE,
+  async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256 }) {
+    if (stepId === null) return undefined;
+    const ref = await refOf(tx, recordId, forUpdate);
+    const revision = await revisionOfStep(tx, recordId, stepId);
+    if (ref === undefined || revision === undefined) return undefined;
+    const { attachments, ready } = await filesOf(tx, revision.id);
+    const signed = {
+      revisionNo: revision.revisionNo,
+      titleEn: revision.titleEn,
+      titleAr: revision.titleAr,
+      specSection: revision.specSection,
+      countryOfOrigin: revision.countryOfOrigin,
+      drawingRef: revision.drawingRef,
+      disciplineCode: revision.disciplineCode,
+      wbsNodeId: revision.wbsNodeId,
+      locationNodeId: revision.locationNodeId,
+      subcontractorOrgId: revision.subcontractorOrgId,
+      files: attachments,
+      outcome,
+      commentSha256,
+    };
+    return {
+      recordType: SUBMITTAL_RECORD_TYPE,
+      recordId,
+      ref,
+      projectId: revision.projectId,
+      rowVersion: revision.rowVersion,
+      snapshot: canonicalBytes(signed),
+      snapshotSchemaVersion: 1,
+      attachments,
+      fullyVisible: true,
+      context: {
+        workflowInstanceId: revision.workflowInstanceId,
+        stepId,
+        cycle: revision.workflowCycle,
+        outcome,
+      },
+      // While a copy is missing the submittal accepts no signature at all.
+      intents: ready && outcome !== null ? INTENTS[outcome] : [],
+    } satisfies SignableRecord;
+  },
+};

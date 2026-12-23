@@ -5,16 +5,19 @@ import {
 } from '../../../config/process-config.js';
 import { createPool } from '../../../platform/database/create-pool.js';
 import { Database } from '../../../platform/database/database.js';
+import { assertRestrictedRuntimeRole } from '../../../platform/database/runtime-role.js';
 import { reportStartupFailure } from '../../../platform/logging/startup-failure.js';
 import { createProcessLogger } from '../../../processes/process-runtime.js';
 import { SystemAttachmentRuntime } from '../attachment.runtime.js';
 import { DrizzleAbandonedUploadStore } from '../sweeper/abandoned-upload.store.js';
 import { AttachmentSweeper } from '../sweeper/attachment-sweeper.js';
+import { sweepProtectedObjects } from '../sweeper/protected-objects.js';
 
 /**
- * One abandoned-upload sweep, then exit: run it as a scheduled job (the chart's CronJob). It holds
- * only the `pm_attachment_sweeper` login. Exit code 0 means every row was handled; 1 means a failure
- * (logged per row) or a startup problem.
+ * One abandoned-upload sweep and one pass over the orphaned objects of shared records, then exit:
+ * run it as a scheduled job (the chart's CronJob). It takes no database login but
+ * `pm_attachment_sweeper`. Exit code 0 means every row and object was handled; 1 means a failure
+ * (logged per row or object) or a startup problem.
  */
 async function run(): Promise<number> {
   let config: SweeperConfig;
@@ -30,6 +33,7 @@ async function run(): Promise<number> {
   });
   const database = new Database(pool, config.database.statementTimeoutMs);
   try {
+    await assertRestrictedRuntimeRole(pool, 'sweeper');
     const sweeper = new AttachmentSweeper(
       new DrizzleAbandonedUploadStore(database),
       new SystemAttachmentRuntime(),
@@ -37,7 +41,8 @@ async function run(): Promise<number> {
       logger,
     );
     const result = await sweeper.sweepOnce();
-    return result.failed === 0 ? 0 : 1;
+    const undeleted = await sweepProtectedObjects(config, database, logger);
+    return result.failed === 0 && undeleted === 0 ? 0 : 1;
   } finally {
     await database.onApplicationShutdown();
   }

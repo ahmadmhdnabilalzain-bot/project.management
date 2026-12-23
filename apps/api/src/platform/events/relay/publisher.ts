@@ -4,6 +4,7 @@ import type { Redis } from 'ioredis';
 import { MAX_DELIVERY_ATTEMPTS } from '../consumers/retry-policy.js';
 import type { EventLogger } from '../observability/ports.js';
 import { queueNameFor } from '../subscriptions.js';
+import type { QueueStats, QueueStatsReader } from './queue-stats.js';
 import type { ValkeyInspector, ValkeyMemoryReport } from './valkey.js';
 import { parseInfo, toMemoryReport } from './valkey.js';
 
@@ -47,7 +48,7 @@ async function within<T>(ms: number, read: Promise<T>): Promise<T> {
 }
 
 /** BullMQ publisher and Valkey inspector over one ioredis connection. */
-export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
+export class BullmqEventTransport implements EventPublisher, ValkeyInspector, QueueStatsReader {
   private readonly queues = new Map<string, Queue>();
 
   constructor(
@@ -100,6 +101,30 @@ export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
       ),
     );
     return Object.fromEntries(counts);
+  }
+
+  async queueStats(consumers: readonly string[]): Promise<Readonly<Record<string, QueueStats>>> {
+    const stats = await within(
+      this.readTimeoutMs,
+      Promise.all(
+        consumers.map(async (consumer) => [consumer, await this.statsOf(consumer)] as const),
+      ),
+    );
+    return Object.fromEntries(stats);
+  }
+
+  private async statsOf(consumer: string): Promise<QueueStats> {
+    const queue = this.queue(consumer);
+    const counts = await queue.getJobCounts('wait', 'active', 'delayed', 'failed');
+    // `asc` reads a list from its oldest end.
+    const [oldest] = await queue.getJobs(['wait'], 0, 0, true);
+    return {
+      wait: counts['wait'] ?? 0,
+      active: counts['active'] ?? 0,
+      delayed: counts['delayed'] ?? 0,
+      failed: counts['failed'] ?? 0,
+      oldestWaitingAtMs: oldest?.timestamp,
+    };
   }
 
   async close(): Promise<void> {

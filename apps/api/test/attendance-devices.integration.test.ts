@@ -20,6 +20,7 @@ import {
   signingString,
 } from '../src/modules/attendance-devices/ingest-signature.js';
 import { FixedWindowRateLimiter } from '../src/modules/attendance-devices/replay-guards.js';
+import type { InstantPosition } from '../src/platform/http/cursor/instant-position.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { AesGcmSecretSealer } from '../src/platform/crypto/secret-sealer.js';
 import type { Database } from '../src/platform/database/database.js';
@@ -388,7 +389,7 @@ describe('organisation scope against the real database', () => {
     const own = await devices.list(SUB_A, PROJECT_A1, { limit: 1 }, ANY);
     const main = await devices.list(APPROVE_A, PROJECT_A1, { limit: 100 }, ANY);
 
-    expect(own).toMatchObject({ items: [{ id: subDevice.device.id }], nextCursor: null });
+    expect(own).toMatchObject({ items: [{ id: subDevice.device.id }], next: null });
     expect(main.items.map((device) => device.id)).toContain(subDevice.device.id);
     await expect(
       devices.approve(APPROVE_A, PROJECT_A1, subDevice.device.id, 1),
@@ -397,6 +398,32 @@ describe('organisation scope against the real database', () => {
     await expect(
       devices.suspend(APPROVE_A, PROJECT_A1, subDevice.device.id, 2, 'other'),
     ).resolves.toMatchObject({ status: 'suspended', ownerOrgId: ORG_A_SUB });
+  });
+});
+
+describe('device list paging', () => {
+  it('skips no device when several share one millisecond of the database clock', async () => {
+    for (let i = 0; i < 4; i += 1) await activeDevice();
+    await fixture.postgres.adminPool.query(
+      `update attendance_devices set created_at = '2026-01-05 10:00:00.123456+00' where project_id = $1`,
+      [PROJECT_A1],
+    );
+    const all = (await devices.list(APPROVE_A, PROJECT_A1, { limit: 200 }, ANY)).items;
+
+    const seen: string[] = [];
+    let after: InstantPosition | null | undefined;
+    while (after !== null && seen.length <= all.length) {
+      const page: Awaited<ReturnType<typeof devices.list>> = await devices.list(
+        APPROVE_A,
+        PROJECT_A1,
+        { limit: 1, after },
+        ANY,
+      );
+      seen.push(...page.items.map((device) => device.id));
+      after = page.next;
+    }
+
+    expect(seen).toEqual(all.map((device) => device.id));
   });
 });
 
@@ -838,7 +865,8 @@ describe('signed ingest against the real database', () => {
 
     expect(accepted.results).toEqual([
       { deviceSeq: 1, status: 'accepted', flags: [] },
-      { deviceSeq: 2, status: 'accepted', flags: ['CLOCK_SKEW'] },
+      // Six years old, from a correct clock: uploaded late, not skewed.
+      { deviceSeq: 2, status: 'accepted', flags: [] },
     ]);
     expect(second.results.map((r) => [r.deviceSeq, r.status])).toEqual([
       [2, 'duplicate'],
@@ -857,7 +885,7 @@ describe('signed ingest against the real database', () => {
        where i.device_id = $1 and i.device_seq = 2`,
       [device.id],
     );
-    expect(row.rows[0]?.skew_flagged).toBe(true);
+    expect(row.rows[0]?.skew_flagged).toBe(false);
     expect(row.rows[0]?.device_time.toISOString()).toBe('2020-01-01T00:00:00.000Z');
     expect(row.rows[0]?.last_seq).toBe('3');
     expect(row.rows[0]?.quarantined).toBe(false);

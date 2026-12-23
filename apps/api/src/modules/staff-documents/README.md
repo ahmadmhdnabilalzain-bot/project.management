@@ -14,7 +14,7 @@ Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../
 | `seed-catalogue.ts`                  | `seedStaffDocumentCatalogue(tx, tenantId)`, the first fill of a tenant     |
 | `staff-documents.schema.ts`          | `document_type`, `staff_role`, `document_requirement` (class TEN)          |
 
-No routes, person records or documents yet.
+No person records or documents yet.
 
 ## Rules for the seed
 

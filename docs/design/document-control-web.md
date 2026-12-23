@@ -57,7 +57,7 @@ The screen that must be best. The sheet is the hero: navigation narrows to an ic
 - **Sheet:** zoom, fit width, page strip, rotate, compare with the previous revision, layer list (mine, then sealed layers by organisation, each with its colour and a text name). Markup tools: cloud, arrow, rectangle, pen, highlight, text, callout.
 - **Panel tabs:** *Comments* (numbered, each tied to a pin on the sheet; "needs action" switch), *Previous* round (comment, the contractor's answer, **Verified** or **Reject closure**), *Files*, *History*.
 - **Draft safety:** my layer and comments save as I work; the bar says *Saved*, *Saving* or *Not saved, retry*. They stay private to my company until I decide.
-- **Decision:** the four codes are radio buttons with the project's letter and label (never hard-coded). C and D are disabled with the reason shown until one comment exists; B says how many actions it will create.
+- **Decision:** the four codes are radio buttons with the project's letter and label (never hard-coded). B, C and D are disabled with the reason shown until one comment exists (RULINGS §18); B says how many actions it will create.
 - **Stamp and decide** is one button and two calls (design 02 section 2.4.4a): place the review stamp, then record the decision with it. The dialog shows the stamp as it will print. If the second call fails, the screen says the stamp is not yet on the record and offers *Decide again*; a stamp older than 30 minutes is re-applied, not reused.
 - **Someone else decided first:** the screen reloads the step, keeps my draft comments on screen for copying, and says who decided.
 

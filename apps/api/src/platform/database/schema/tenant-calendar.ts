@@ -69,8 +69,10 @@ export const tenantCalendarHoliday = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: 'restrict' }),
     holidayDate: date('holiday_date', { mode: 'string' }).notNull(),
-    /** A short label for the list screen ("National Day"). Plain text, no amounts, at most 120 characters. */
+    /** The English name for the list screen ("National Day"). Plain text, no amounts, at most 120 characters. */
     label: text('label'),
+    /** The Arabic name, under the same rules. */
+    labelAr: text('label_ar'),
     /** True once the authority has announced the date. Until then it is unconfirmed. */
     announced: boolean('announced').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -84,6 +86,10 @@ export const tenantCalendarHoliday = pgTable(
     check(
       'tenant_calendar_holiday_label_length',
       sql`${table.label} is null or char_length(${table.label}) between 1 and 120`,
+    ),
+    check(
+      'tenant_calendar_holiday_label_ar_length',
+      sql`${table.labelAr} is null or char_length(${table.labelAr}) between 1 and 120`,
     ),
     pgPolicy('tenant_isolation', {
       for: 'all',

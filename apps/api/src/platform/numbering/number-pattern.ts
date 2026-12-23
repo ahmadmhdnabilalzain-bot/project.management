@@ -167,6 +167,16 @@ export function formatPattern(
   return printed.includes(undefined) ? undefined : printed.join('');
 }
 
+/** The tokens of the pattern that `values` gives no value, so nothing can be printed for them. */
+export function tokensWithoutValue(
+  parts: readonly PatternPart[],
+  values: FormatValues,
+): ValueToken[] {
+  return parts.flatMap((part) =>
+    part.kind === 'value' && valueOf(part.token, values) === undefined ? [part.token] : [],
+  );
+}
+
 /** Which counter of a series a record draws from, or undefined when a needed value is missing. */
 export function scopeKeyOf(scope: SequenceScope, values: TokenValues): string | undefined {
   if (scope === 'project_type') return '';

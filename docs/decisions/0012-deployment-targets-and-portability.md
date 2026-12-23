@@ -56,6 +56,8 @@ The code depends only on the capabilities below. Each has one interface in code,
 | Edge and routing | **Same origin.** One reverse proxy or load balancer serves the web app and sends `/api/*` to the API. This is required by ADR-0011 | Render: a proxy web service in front of a private API service (**to confirm at demo set-up**). AWS ALB. Kubernetes Ingress or OpenShift Route. nginx or an F5-style appliance on-premises |
 | Observability | OpenTelemetry (OTLP) out, structured JSON logs. No exporter to a vendor outside the UAE in production | Collector sidecar to the target's log and metric store. Prometheus and Grafana or an equivalent on-premises |
 
+Status, 2026-12-23: the lock check at start is not built. It is built with P-INSTALL (ADR-0007, status of Amendment 1).
+
 A new target is accepted when a **conformance run** passes: the smoke test (`/healthz`, `/readyz`, an RLS isolation check that proves `pm_app` cannot read another tenant), the WORM check, a KMS wrap and unwrap round trip, and a restore drill. The conformance run is a follow-up (below). The contract table is the checklist until it exists.
 
 ### Packaging
@@ -182,4 +184,4 @@ Packaging is in `infra/key-store/` (Compose, provisioning, runbook) and the Helm
 Outstanding before the first client installation:
 
 - the rotation commands do not yet write an audit event, which ADR-0019 D5.3 requires;
-- the escrow-wrapped data key set of ADR-0019 D5.2, with its canary row, is not built.
+- the escrow-wrapped data key set of ADR-0019 D5.2, with its canary row, is not built. (Status, 2026-12-23: built since. It has not been run on a real server cluster.)

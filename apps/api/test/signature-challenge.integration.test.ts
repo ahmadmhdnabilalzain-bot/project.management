@@ -81,6 +81,8 @@ const ask = (recordId: string, change: Record<string, unknown> = {}) =>
         recordId,
         stepId: null,
         intentCode: 'approve_record',
+        outcome: null,
+        commentSha256: null,
         expectedVersion: 4,
         ...change,
       },

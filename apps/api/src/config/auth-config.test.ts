@@ -128,6 +128,32 @@ describe('browser session configuration (ADR-0011)', () => {
       ).not.toThrow();
     });
 
+    it.each([
+      ['another database number', 'rediss://queues.example.test:6379/1'],
+      ['the database number 0', 'rediss://queues.example.test:6379/0'],
+      ['another password', 'rediss://:other-value@queues.example.test:6379'],
+      ['the default port left out', 'rediss://queues.example.test'],
+      ['other letter case', 'rediss://QUEUES.example.test.:6379'],
+    ])('refuses a session Valkey on the server of the queues: %s', (_what, sessions) => {
+      const env = {
+        ...demo,
+        VALKEY_URL: 'rediss://queues.example.test:6379',
+        SESSION_VALKEY_URL: sessions,
+      };
+
+      expect(() => loadConfig(env)).toThrow(/SESSION_VALKEY_URL.*different Valkey instance/);
+    });
+
+    it('accepts another port of the same host', () => {
+      const env = {
+        ...demo,
+        VALKEY_URL: 'rediss://queues.example.test:6379',
+        SESSION_VALKEY_URL: 'rediss://queues.example.test:6380',
+      };
+
+      expect(() => loadConfig(env)).not.toThrow();
+    });
+
     it('requires https', () => {
       expect(() => loadConfig({ ...demo, PUBLIC_ORIGIN: 'http://demo.example.test' })).toThrow(
         /PUBLIC_ORIGIN.*https/,

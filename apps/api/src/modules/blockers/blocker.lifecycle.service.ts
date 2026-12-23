@@ -7,13 +7,14 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { Outbox } from '../../platform/events/outbox.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { BlockerAccess } from './blocker.access.js';
-import { blockerForbidden, blockerNotFound, stateConflict } from './blocker.errors.js';
+import { blockerForbidden, blockerNotFound, notOpen, stateConflict } from './blocker.errors.js';
 import { emitStatusChanged } from './blocker.events.js';
 import { type BlockerStep, changesOf, onSide, STEP_RULES } from './blocker.lifecycle.rules.js';
 import type { Blocker, BlockerViewer } from './blocker.model.js';
+import { reassignmentOf } from './blocker.reassignment.js';
 import type { BlockerRepository } from './blocker.repository.js';
 import { dubaiDate } from './blocker.rules.js';
-import { may } from './blocker.visibility.js';
+import { type BlockerVisibility, may } from './blocker.visibility.js';
 
 export interface StepInput {
   readonly blockerId: string;
@@ -21,8 +22,12 @@ export interface StepInput {
   readonly expectedRowVersion: number;
   readonly note?: string | undefined;
   readonly lang?: 'en' | 'ar' | undefined;
-  /** Acknowledge only: when the blocking side expects to clear it. */
+  /** Acknowledge and re-date: when the blocking side expects to clear it. */
   readonly expectedClearDate?: string | undefined;
+  /** Cancel and reassign: why. Kept as the note of the history row. */
+  readonly reason?: string | undefined;
+  /** Reassign only. */
+  readonly blockingOrgId?: string | undefined;
 }
 
 export interface BlockerLifecycleDependencies {
@@ -32,6 +37,11 @@ export interface BlockerLifecycleDependencies {
   readonly outbox: Outbox;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
+}
+
+/** The history kinds the event names, because its status does not tell them apart. */
+function changeOf(kind: string): 'redated' | 'cancelled' | 'reassigned' | undefined {
+  return kind === 'redated' || kind === 'cancelled' || kind === 'reassigned' ? kind : undefined;
 }
 
 /** The life cycle of a raised blocker: who may move it where (design section 4). */
@@ -49,15 +59,23 @@ export class BlockerLifecycleService {
     input: StepInput,
   ): Promise<Blocker> {
     const rule = STEP_RULES[step];
-    const blocker = await this.authorised(tx, viewer, step, input.blockerId);
+    const { blocker, visibility } = await this.authorised(tx, viewer, step, input.blockerId);
     assertRowVersionMatches(input.expectedRowVersion, blocker.rowVersion);
     if (blocker.status !== rule.from || (step === 'acknowledge' && blocker.acknowledgedAt)) {
+      throw rule.needsOpen ? notOpen(step) : stateConflict(step);
+    }
+    // Refused like a second acknowledgement: nothing would change, so nothing is announced.
+    if (step === 'redate' && input.expectedClearDate === blocker.expectedClearDate) {
       throw stateConflict(step);
     }
     this.check(step, input);
-    await this.write(tx, viewer, step, blocker, input);
+    const moved =
+      input.blockingOrgId === undefined
+        ? undefined
+        : await reassignmentOf(this.deps.repository, tx, visibility, blocker, input.blockingOrgId);
+    await this.write(tx, viewer, step, blocker, input, moved);
     const changed = await this.deps.repository.findStored(tx, viewer.projectId, blocker.id);
-    await emitStatusChanged(this.deps.outbox, tx, viewer, changed);
+    await emitStatusChanged(this.deps.outbox, tx, viewer, changed, changeOf(rule.kind));
     this.deps.logger.info(
       { projectId: viewer.projectId, blockerId: blocker.id, step, status: changed.status },
       'Blocker moved',
@@ -81,7 +99,7 @@ export class BlockerLifecycleService {
     viewer: BlockerViewer,
     step: BlockerStep,
     blockerId: string,
-  ): Promise<Blocker> {
+  ): Promise<{ readonly blocker: Blocker; readonly visibility: BlockerVisibility }> {
     const { repository } = this.deps;
     const { standing, visibility } = await this.access.authorise(tx, viewer);
     const blocker = await repository.lockVisible(tx, viewer.projectId, visibility, blockerId);
@@ -93,20 +111,20 @@ export class BlockerLifecycleService {
         : await repository.placePath(tx, viewer.projectId, blocker.locationId);
     const allowed =
       standing.active &&
-      onSide(blocker, side, viewer.principal.orgId) &&
+      onSide(blocker, side, { orgId: viewer.principal.orgId, oversees: standing.oversees }) &&
       may(viewer, permission, { locationPath, discipline: blocker.discipline });
     if (!allowed) throw blockerForbidden();
-    return blocker;
+    return { blocker, visibility };
   }
 
-  private check(step: BlockerStep, { note, expectedClearDate }: StepInput): void {
+  private check(step: BlockerStep, { note, reason, expectedClearDate }: StepInput): void {
     if (STEP_RULES[step].noteRequired && note === undefined) {
       throw new RequestValidationError([{ path: 'note', message: 'Say what is not cleared.' }]);
     }
     if (expectedClearDate !== undefined && expectedClearDate < dubaiDate(this.deps.clock.now())) {
       throw new RequestValidationError([{ path: 'expectedClearDate', message: 'Today or later.' }]);
     }
-    this.deps.moneyGuard.checkAll({ note });
+    this.deps.moneyGuard.checkAll({ note, reason });
   }
 
   private async write(
@@ -114,14 +132,19 @@ export class BlockerLifecycleService {
     { principal, projectId }: BlockerViewer,
     step: BlockerStep,
     blocker: Blocker,
-    { note, lang, expectedClearDate }: StepInput,
+    { note, reason, lang, expectedClearDate }: StepInput,
+    moved: Awaited<ReturnType<typeof reassignmentOf>> | undefined,
   ): Promise<void> {
     const { repository, audit, clock } = this.deps;
     const rule = STEP_RULES[step];
     const at = clock.now();
     const { userId, tenantId } = principal;
+    const changes = {
+      ...changesOf(step, blocker, { userId, at, expectedClearDate, reason }),
+      ...moved,
+    };
     await repository.change(tx, projectId, blocker, {
-      ...changesOf(step, blocker, { userId, at, expectedClearDate }),
+      ...changes,
       status: rule.to,
       updatedBy: userId,
       updatedAt: at,
@@ -131,12 +154,18 @@ export class BlockerLifecycleService {
       projectId,
       blockerId: blocker.id,
       kind: rule.kind,
-      note: note ?? null,
+      note: note ?? reason ?? null,
       lang: lang ?? null,
       statusBefore: blocker.status,
       statusAfter: rule.to,
       clearDateBefore: blocker.expectedClearDate,
-      clearDateAfter: expectedClearDate ?? blocker.expectedClearDate,
+      clearDateAfter:
+        'expectedClearDate' in changes
+          ? (changes.expectedClearDate ?? null)
+          : blocker.expectedClearDate,
+      ...(moved === undefined
+        ? {}
+        : { blockingOrgBefore: blocker.blockingOrgId, blockingOrgAfter: moved.blockingOrgId }),
       byUserId: userId,
       at,
     });
@@ -146,8 +175,20 @@ export class BlockerLifecycleService {
       action: `blocker.${rule.kind}`,
       recordType: 'blocker',
       recordId: blocker.id,
-      before: { status: blocker.status, rowVersion: blocker.rowVersion },
-      after: { status: rule.to },
+      before: {
+        status: blocker.status,
+        rowVersion: blocker.rowVersion,
+        expectedClearDate: blocker.expectedClearDate,
+        blockingOrgId: blocker.blockingOrgId,
+        proxyOrgId: blocker.proxyOrgId,
+        causeClass: blocker.causeClass,
+        acknowledgedAt: blocker.acknowledgedAt?.toISOString() ?? null,
+      },
+      after: {
+        status: rule.to,
+        ...(step === 'redate' ? { expectedClearDate } : {}),
+        ...moved,
+      },
     });
   }
 }

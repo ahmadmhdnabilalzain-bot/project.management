@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { PartyType, Principal, RoleId } from '@pm/policy';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testConfig } from '../../../test/support/attachments-fixtures.js';
 import { InMemoryAttendanceRepository } from '../../../test/support/in-memory-attendance-repository.js';
 import { AppModule } from '../../app.module.js';
@@ -68,6 +68,15 @@ const PEOPLE = {
 } as const;
 type Person = keyof typeof PEOPLE;
 
+/** One person with the same role on two projects, to carry a cursor from one to the other. */
+const IN_BOTH: Principal = {
+  ...PEOPLE.mainHr,
+  assignments: [PROJECT, OTHER_PROJECT].map((projectId) => ({
+    roleId: 'hr_officer',
+    scope: { level: 'project', projectId },
+  })),
+};
+
 let app: NestFastifyApplication;
 const repository = new InMemoryAttendanceRepository();
 
@@ -94,6 +103,7 @@ beforeAll(async () => {
       const target: PrincipalRequest = request;
       const person = request.headers['x-test-person'] as Person | undefined;
       if (person !== undefined) target.principal = PEOPLE[person];
+      if (request.headers['x-test-person'] === 'inBothProjects') target.principal = IN_BOTH;
       done();
     });
   await app.init();
@@ -295,6 +305,8 @@ describe.each(['outsiderSecurity', 'outsiderManager'] as const)(
       { name: 'get', method: 'GET', action: '' },
       { name: 'approve', method: 'POST', action: '/approve', headers: IF_MATCH },
       { name: 'approve without If-Match', method: 'POST', action: '/approve' },
+      { name: 'resume', method: 'POST', action: '/resume', headers: IF_MATCH },
+      { name: 'resume without If-Match', method: 'POST', action: '/resume' },
       ...['suspend', 'revoke'].flatMap((action) => [
         {
           name: action,
@@ -343,7 +355,10 @@ describe.each(['outsiderSecurity', 'outsiderManager'] as const)(
 
 /** Today's approver roles carry no own-organisation condition, so only the attributes show this. */
 describe('the resource each route hands to the policy', () => {
-  async function resourceOf(route: 'get' | 'approve' | 'suspend' | 'revoke', id: string) {
+  async function resourceOf(
+    route: 'get' | 'approve' | 'resume' | 'suspend' | 'revoke',
+    id: string,
+  ) {
     const handler = Object.getOwnPropertyDescriptor(AttendanceDeviceController.prototype, route)
       ?.value as object;
     const requirement = Reflect.getMetadata(
@@ -356,7 +371,7 @@ describe('the resource each route hands to the policy', () => {
     } as unknown as PrincipalRequest);
   }
 
-  it.each(['get', 'approve', 'suspend', 'revoke'] as const)(
+  it.each(['get', 'approve', 'resume', 'suspend', 'revoke'] as const)(
     "%s assigns a subcontractor's device to its main contractor",
     async (route) => {
       const resource = await resourceOf(route, await enrol('mainHr', SUB));
@@ -369,6 +384,25 @@ describe('the resource each route hands to the policy', () => {
     const resource = await resourceOf('approve', await enrol('mainHr'));
 
     expect(resource).not.toHaveProperty('assignedOrgId');
+  });
+});
+
+describe('an id that is not a UUID', () => {
+  it.each([
+    ['GET', '/abc'],
+    ['POST', '/abc/approve'],
+  ] as const)('answers 404 without reading storage: %s %s', async (method, path) => {
+    const read = vi.spyOn(repository, 'findDevice');
+
+    const response = await app.inject({
+      method,
+      url: `${BASE}${path}`,
+      headers: { 'x-test-person': 'mainManager', 'if-match': '"1"' },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
   });
 });
 
@@ -399,5 +433,31 @@ describe('pagination', () => {
 
     expect(pages).toBe(3);
     expect(seen.sort()).toEqual(mine.sort());
+  });
+});
+
+describe('a cursor of the device list', () => {
+  it.each([
+    ['another project', OTHER_PROJECT, ''],
+    ['another filter', PROJECT, '&status=active'],
+  ])('is refused under %s', async (_what, projectId, filter) => {
+    repository.projects.add(OTHER_PROJECT);
+    await enrol('mainHr');
+    await enrol('mainHr');
+    const read = (project: string, query: string) =>
+      app.inject({
+        method: 'GET',
+        url: `/api/v1/projects/${project}/attendance-devices?limit=1${query}`,
+        headers: { 'x-test-person': 'inBothProjects' },
+      });
+    const { nextCursor } = (await read(PROJECT, '')).json<Page>();
+
+    const response = await read(projectId, `${filter}&cursor=${String(nextCursor)}`);
+
+    expect(nextCursor).not.toBeNull();
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      errors: [{ path: 'cursor', message: 'CURSOR_INVALID' }],
+    });
   });
 });

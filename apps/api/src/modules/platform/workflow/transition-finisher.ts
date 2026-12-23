@@ -19,6 +19,13 @@ export interface FinishInput {
   readonly action: string;
   /** How long after its due moment the timer behind this transition fired. */
   readonly lateBySeconds?: number | undefined;
+  /** What the audit entry hashes besides the summary of the states. */
+  readonly detail?: AuditDetail | undefined;
+}
+
+export interface AuditDetail {
+  readonly before: Readonly<Record<string, unknown>>;
+  readonly after: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -39,6 +46,7 @@ export class TransitionFinisher {
     await this.effects.apply(tx, {
       key: input.key,
       after: state,
+      definition: input.definition,
       effects,
       actor: input.actor,
       lateBySeconds: input.lateBySeconds,
@@ -64,11 +72,31 @@ export class TransitionFinisher {
       action: input.action,
       recordType: 'workflow_instance',
       recordId: state.id,
-      before: input.before === null ? undefined : summary(input.before),
-      after:
-        input.lateBySeconds === undefined
-          ? summary(state)
-          : { ...summary(state), lateBySeconds: input.lateBySeconds },
+      before:
+        input.before === null ? undefined : { ...summary(input.before), ...input.detail?.before },
+      after: {
+        ...summary(state),
+        ...input.detail?.after,
+        ...(input.lateBySeconds === undefined ? {} : { lateBySeconds: input.lateBySeconds }),
+      },
     });
+    await this.recordUnassignable(tx, input);
+  }
+
+  /** A step nobody may take has an entry of its own (ADR-0014 D2): nothing else announces it. */
+  private async recordUnassignable(tx: TenantTransaction, input: FinishInput): Promise<void> {
+    const { state, effects } = input.transition;
+    for (const effect of effects) {
+      if (effect.type !== 'step_unassignable') continue;
+      const step = state.steps.find((candidate) => candidate.id === effect.stepId);
+      await this.audit.record(tx, {
+        actorType: input.actor.type === 'user' ? 'user' : 'system',
+        actorId: input.actor.type === 'user' ? input.actor.id : null,
+        action: 'workflow.unassignable',
+        recordType: 'workflow_instance',
+        recordId: state.id,
+        after: { stepId: effect.stepId, stepKey: step?.key, cycle: state.cycle },
+      });
+    }
   }
 }

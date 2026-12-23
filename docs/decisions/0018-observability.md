@@ -293,6 +293,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.auth.refresh` (added 2026-12-22 for ADR-0011 D5) | `pm.refresh.result` (`ok`, `invalid_grant`, `unavailable`) | 3 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |
 | `pm.attendance.events.ungranted` (added 2026-12-23: attendance events stored that no company may read) | none | 1 |
+| `pm.attendance.rejected_scans.not_kept` (added 2026-12-23: rejected attendance scans not kept because the device is at its bound) | none | 1 |
 | `events_valkey_memory_ratio`, `pm.valkey.evicted_keys` | none | 1 each |
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
 | `pm.process.fatal` | none | 1 |
