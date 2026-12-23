@@ -159,3 +159,10 @@ export {
   tenderParty,
   tenders,
 } from './tendering/tenders.js';
+export {
+  inspectionAttempts,
+  inspectionChecklistItems,
+  inspectionRequests,
+  inspectionSlots,
+  wirCommentActions,
+} from './inspections.js';
