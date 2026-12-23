@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 19:41 UTC. The owner closed the day at 18:21 (L-098): nothing more is deployed, all sub sessions are closed, what was approved is merged, and this page says what is left. The leader was `session_01MHFn2pmJyvNikjPxyrMQCK`. No session is working now.
+**Last updated:** 2026-12-23, 20:05 UTC. The owner closed the day at 18:21 (L-098): nothing more is deployed, all sub sessions are closed, what was approved is merged, and this page says what is left. The leader was `session_01MHFn2pmJyvNikjPxyrMQCK`. No session is working now.
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-099), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -175,7 +175,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-Nothing runs. `main` holds packages 1 (#508) and 2 (the pull request that brings this page): every approved pull request of 23 December. All sub sessions are closed; each open pull request says at its top what is left.
+Nothing runs. `main` is at `3720eb49` (#509) plus this page. It holds every pull request that was approved on 23 December, through #488, #508 and #509. All sub sessions are closed; each open pull request says at its top what is left. The half-hourly and hourly reminders of the leader are off: a new leader sets up its own (L-067).
 
 ### Open pull requests
 
@@ -196,8 +196,11 @@ Read "Handover (closing)" at the top of each. "Draft" names the migration that s
 | 11 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
 | 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | Built, no review | Type check and its session test again, the web tests, a review and a security review, draft `P-NOTES` |
 | 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, then its three rulings into RULINGS §33. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
-| 14 | #431 Dependabot | New versions of the scanner and the converter images | Left out | The pins in the compose files, the Helm chart and `render.yaml` must move together (`scripts/check_image_pins.py`) |
+| 14 | #512, #510 Dependabot | New versions of the container images (#512 took the place of #431) | Not looked at | The pins in the compose files, the Helm chart, `render.yaml` and the Dockerfiles must move together (`scripts/check_image_pins.py`) |
 | 15 | #432 Dependabot | NestJS 12.7.1 | Left out | It brings a second copy of `light-my-request`, and the type check fails. Update Fastify in the same step |
+| 16 | #511, #513 Dependabot | Two libraries of the DXF converter | Not looked at | Run the converter tests with the new versions installed; both came right after the last merge |
+
+Dependabot opens such pull requests by itself after a merge and may renumber them: look at the live list.
 
 ### Order of the migration numbers
 
