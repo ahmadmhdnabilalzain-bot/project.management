@@ -17,8 +17,12 @@ export const workflowStepAssigned = defineNotificationType({
     ar: { title: 'خطوة بانتظارك' },
   },
   reason: 'assignee',
-  recipients: ({ tx, event }) =>
-    workItems.openAssignees(tx, workflowStepOpenedV1.payload.parse(event.payload).step_id),
+  recipients: async ({ tx, event }) => {
+    const payload = workflowStepOpenedV1.payload.parse(event.payload);
+    const holders = await workItems.openAssignees(tx, payload.step_id);
+    const added = payload.new_user_ids;
+    return added === undefined ? holders : holders.filter(({ userId }) => added.includes(userId));
+  },
   content: (event) => {
     const payload = workflowStepOpenedV1.payload.parse(event.payload);
     return { record: payload.record_ref, params: {} };

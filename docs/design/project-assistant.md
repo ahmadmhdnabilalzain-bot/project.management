@@ -479,7 +479,7 @@ The provider keeps requests for up to 30 days for Fable 5.2, and the batch inter
 
 ### 10.1 Golden question sets, one per party type
 
-The evaluation runs on the synthetic demo project (`docs/design/demo-seed`), which has planted records, planted gaps and planted hostile text. One set per R1 login party type: developer or investor, project management consultant, quantity surveyor, lead consultant, supervision consultant, design sub-consultant, enabling contractor, main contractor, and a nominated or domestic subcontractor. Each set has at least 15 questions in English and 15 in Arabic, written by someone who knows the party's work, covering:
+The evaluation runs on the synthetic demo project (`docs/design/demo-seed`), which has planted records, planted gaps and planted hostile text. One set per R1 login party type: developer or investor, project management consultant, quantity surveyor, lead consultant, supervision consultant, design sub-consultant, enabling contractor and main contractor. Subcontractors have no user, so there is no set for them (L-061). Each set has at least 15 questions in English and 15 in Arabic, written by someone who knows the party's work, covering:
 
 | Category | Example | Expected |
 | --- | --- | --- |

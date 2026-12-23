@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
-import { defineRoute } from '../route-contract.js';
+import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { typedLine } from '../typed-line.js';
 import { typedTitle } from '../typed-text.js';
@@ -119,7 +119,7 @@ export const listSubmittalsQuerySchema = z.strictObject({
     .min(1)
     .max(MAX_SUBMITTAL_LIST_LIMIT)
     .default(DEFAULT_SUBMITTAL_LIST_LIMIT),
-  cursor: z.string().min(1).max(200).optional(),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
   /** Part of the reference or of either title. Results stay newest first. */
   q: z.string().trim().min(2).max(100).optional(),
   'filter[kind]': anyOf(z.enum(SUBMITTAL_KINDS)).optional(),

@@ -246,7 +246,7 @@ describe('outbox_event access with the real roles (ET-02, ET-03)', () => {
     expect(await failureMessage(refused)).toMatch(/row-level security/i);
   });
 
-  it('pm_relay holds privileges on outbox_event only, and cannot insert or delete', async () => {
+  it('pm_relay reads and purges the two transport tables only, and cannot insert', async () => {
     const tables = await postgres.adminPool.query<{ table_name: string; privilege_type: string }>(
       `select table_name, privilege_type from information_schema.role_table_grants
         where grantee = 'pm_relay' and table_schema = 'public' order by 1, 2`,
@@ -257,7 +257,12 @@ describe('outbox_event access with the real roles (ET-02, ET-03)', () => {
         order by 1`,
     );
 
-    expect(tables.rows).toEqual([{ table_name: 'outbox_event', privilege_type: 'SELECT' }]);
+    expect(tables.rows).toEqual([
+      { table_name: 'inbox_event', privilege_type: 'DELETE' },
+      { table_name: 'inbox_event', privilege_type: 'SELECT' },
+      { table_name: 'outbox_event', privilege_type: 'DELETE' },
+      { table_name: 'outbox_event', privilege_type: 'SELECT' },
+    ]);
     expect(columns.rows.map((row) => row.column_name)).toEqual([
       'claim_count',
       'claim_expires_at',
@@ -265,7 +270,10 @@ describe('outbox_event access with the real roles (ET-02, ET-03)', () => {
       'published_at',
       'quarantined_at',
     ]);
-    await expect(relayPool.query('delete from outbox_event')).rejects.toThrow(/permission denied/i);
+    // The delete policy reaches no unpublished or young row (retention-purge tests).
+    await expect(relayPool.query('delete from outbox_event')).resolves.toMatchObject({
+      rowCount: 0,
+    });
     await expect(
       relayPool.query(
         `insert into outbox_event (tenant_id, event_type, aggregate_type, aggregate_id, aggregate_version, payload, actor_type, occurred_at, correlation_id)
@@ -276,7 +284,11 @@ describe('outbox_event access with the real roles (ET-02, ET-03)', () => {
       /permission denied/i,
     );
     await expect(relayPool.query('select * from projects')).rejects.toThrow(/permission denied/i);
-    await expect(relayPool.query('select * from inbox_event')).rejects.toThrow(
+    // And it sees no inbox row that is still young.
+    await expect(relayPool.query('select * from inbox_event')).resolves.toMatchObject({
+      rowCount: 0,
+    });
+    await expect(relayPool.query('update inbox_event set outcome = outcome')).rejects.toThrow(
       /permission denied/i,
     );
   });

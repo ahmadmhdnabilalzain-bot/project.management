@@ -1,4 +1,9 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
+import {
+  defineRoute,
+  LIST_CURSOR_MAX,
+  PROBLEM_CONTENT_TYPE,
+  problemDetailsSchema,
+} from '@pm/contracts';
 import { z } from 'zod';
 import {
   CREDENTIAL_CLASSES,
@@ -50,7 +55,7 @@ export const projectIdParamSchema = z.uuid();
 
 export const listDevicesQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
-  cursor: z.string().min(1).max(200).optional(),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
   status: z.enum(DEVICE_STATUSES).optional(),
 });
 export type ListDevicesQuery = z.infer<typeof listDevicesQuerySchema>;
@@ -65,6 +70,8 @@ export const attendanceDeviceSchema = z.object({
   credentialClass: z.enum(CREDENTIAL_CLASSES),
   /** Highest device sequence number accepted so far. */
   lastSeq: z.number().int(),
+  /** Scans the platform refused (a reused number, an impossible time) and kept for this device. */
+  rejectedScans: z.number().int(),
   /** True only for demo devices a simulator drives. */
   isSimulated: z.boolean(),
   name: z.string(),
@@ -181,6 +188,24 @@ export const suspendDeviceRoute = transition(
   'suspend',
   'Suspend an active device',
 );
+export const resumeDeviceRoute = defineRoute({
+  operationId: 'resumeAttendanceDevice',
+  method: 'post',
+  path: `${BASE}/{deviceId}/resume`,
+  summary: 'Resume a suspended device (a user other than the one who suspended it)',
+  tags: ['attendance-devices'],
+  idempotency: 'required',
+  responses: {
+    200: { description: 'The device after the change.', schema: attendanceDeviceSchema },
+    403: problem('FORBIDDEN: the caller may see the device but not change it.'),
+    404: problem('The device does not exist or is hidden from the caller.'),
+    409: problem('STALE_VERSION: the If-Match rowVersion is no longer current.'),
+    422: problem(
+      'DEVICE_STATE_INVALID (also after a suspension as lost, stolen or compromised), SEGREGATION_OF_DUTIES (resumer is the suspender).',
+    ),
+    428: problem('PRECONDITION_REQUIRED: send If-Match.'),
+  },
+});
 export const revokeDeviceRoute = transition(
   'revokeAttendanceDevice',
   'revoke',

@@ -23,10 +23,22 @@ export async function partiesOf(
   if (!members.some((member) => member.organisationId === blockedOrgId)) {
     throw referenceInvalid('blockedOrgId');
   }
+  const at = { projectId, raiserOrgId: principal.orgId };
+  return blockingSideOf(repository, tx, at, members, blockingOrgId);
+}
+
+/** The blocking organisation among `members`, and who acts for it. */
+export async function blockingSideOf(
+  repository: BlockerRepository,
+  tx: TenantTransaction,
+  { projectId, raiserOrgId }: { readonly projectId: string; readonly raiserOrgId: string },
+  members: readonly ProjectMember[],
+  blockingOrgId: string,
+): Promise<Parties> {
   const blocking = blockingAppointment(members, blockingOrgId);
   if (blocking === undefined) throw referenceInvalid('blockingOrgId');
   if (blocking.hasLogin) return { blocking: blocking.member, proxyOrgId: null };
-  const proxyOrgId = await repository.actingMainContractor(tx, projectId, principal.orgId);
+  const proxyOrgId = await repository.actingMainContractor(tx, projectId, raiserOrgId);
   if (proxyOrgId === null || proxyOrgId === blockingOrgId) throw proxyRequired();
   return { blocking: blocking.member, proxyOrgId };
 }

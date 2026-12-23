@@ -122,13 +122,14 @@ services:
         sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
       - key: AUTH_IP_PEPPER
         generateValue: true
-      # Signatures and personal data (ADR-0012). The demo derives its keys from one variable;
-      # the production profile refuses this and takes the managed store only. Without it no
-      # consultant can sign, and a review step that asks for a signature cannot be decided.
+      # Encrypts stored personal data. Without a key provider nobody can be invited or sign a
+      # record. `development` derives every key from the one below; the production profile refuses it.
       - key: CRYPTO_KEY_PROVIDER
-        sync: false # the word: development
+        value: development
+      # 32 random bytes in base64 (`openssl rand -base64 32`), generated on your own machine,
+      # never committed. Keep a copy: if it is lost or changed, stored personal data is unreadable.
       - key: CRYPTO_DEV_ROOT_KEY
-        sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
+        sync: false
       # Generic S3 API (Cloudflare R2 for the demo). MANDATORY: outside the `local` profile the
       # API refuses to start without region, bucket and both keys (and R2 needs the endpoint).
       # The pre-deploy migration runs first, so create the bucket and token before deploying.
@@ -229,8 +230,6 @@ services:
       - key: DEMO_PASSWORD_CONSULTANT
         generateValue: true
       - key: DEMO_PASSWORD_CONTRACTOR
-        generateValue: true
-      - key: DEMO_PASSWORD_SUBCONTRACTOR
         generateValue: true
 
   # ------------------------------------------------------------------- Key Value

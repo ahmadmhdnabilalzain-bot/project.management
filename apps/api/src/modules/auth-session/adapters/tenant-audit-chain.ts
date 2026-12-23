@@ -14,14 +14,15 @@ export class DatabaseTenantAuditChain implements TenantAuditChain {
   ) {}
 
   async record(tenantId: string, event: AuthAuditEvent): Promise<void> {
+    const named =
+      event.record ??
+      (event.eventId === undefined ? undefined : { type: 'auth_event', id: event.eventId });
     await this.database.withTenant(tenantId, async (tx) => {
       await this.writer.record(tx, {
         actorType: typeof event.userId === 'string' ? 'user' : 'system',
         actorId: event.userId ?? null,
         action: event.name,
-        ...(event.eventId === undefined
-          ? {}
-          : { recordType: 'auth_event', recordId: event.eventId }),
+        ...(named === undefined ? {} : { recordType: named.type, recordId: named.id }),
         after: { sidHash: event.sessionHash ?? event.sidHash ?? null, ...event.detail },
       });
     });

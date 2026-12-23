@@ -38,7 +38,7 @@ provisional_approved_sets:
     - id: 'bsi-002'
       set: 'bset-001'
       item_kind: 'drawing'
-      sheet_ref: 'ARC-FC-401'
+      sheet_ref: 'ARC-LH-401'
       stamped_revision: 'A'
       register_document: 'doc-fac-401'
       status: 'current'

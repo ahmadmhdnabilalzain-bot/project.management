@@ -1,5 +1,5 @@
 /** What a submit asks of the register and of the file jobs, beyond the draft's own fields. */
-import { DOCUMENT_CONTROL_PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
+import { DOCUMENT_CONTROL_PROBLEM_CODES } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
@@ -14,7 +14,7 @@ import type { Submittal } from './submittal.model.js';
 export class CopyNotReadyError extends DomainError {
   constructor(readonly attachmentIds: readonly string[]) {
     super(
-      DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady as ProblemCode,
+      DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady,
       422,
       'A file is still being prepared for review. Try again in a few minutes.',
       {
@@ -32,7 +32,7 @@ export function copiesRefusal(readiness: CanonicalCopyReadiness): DomainError | 
   if (readiness.answer === 'working') return new CopyNotReadyError(readiness.attachmentIds);
   if (readiness.answer !== 'refused') return undefined;
   return new DomainError(
-    DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused as ProblemCode,
+    DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused,
     422,
     'A file cannot be prepared for review. Replace it with another copy.',
     {
@@ -76,10 +76,7 @@ export async function assertNamesItsSheets(tx: TenantTransaction, draft: Submitt
   const other = sheets.find((sheet) => asRegistered(sheet.number) !== named);
   if (other === undefined) return;
   const message = `This submittal names drawing "${draft.drawingRef?.trim() ?? ''}", and the sheet it is for is ${other.number}.`;
-  throw new DomainError(
-    DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch as ProblemCode,
-    422,
-    message,
-    { fieldErrors: [{ path: 'drawingRef', message }] },
-  );
+  throw new DomainError(DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch, 422, message, {
+    fieldErrors: [{ path: 'drawingRef', message }],
+  });
 }

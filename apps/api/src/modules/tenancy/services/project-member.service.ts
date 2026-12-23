@@ -10,6 +10,7 @@ import { Database } from '../../../platform/database/database.js';
 import { assertRoleAssignable } from '../domain/role-assignment-rules.js';
 import type { ActorContext } from '../domain/actor-context.js';
 import {
+  ownRoleRefused,
   referenceInvalid,
   TENANCY_RULES,
   TenancyNotFoundError,
@@ -134,6 +135,7 @@ export class ProjectMemberService {
         if (member === undefined) {
           throw referenceInvalid('project member');
         }
+        if (member.userId === context.actorUserId) throw ownRoleRefused();
         const participant = await this.participants.findByIdForShare(tx, member.participantId);
         if (participant?.status !== 'active') {
           throw new TenancyRuleError(

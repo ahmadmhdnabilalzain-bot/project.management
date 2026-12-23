@@ -14,4 +14,4 @@ on a project.
 - a **record-only** party (no login) is never the caller, and its records are reached only through
   the organisation that keeps them.
 
-No module registers a type yet, so no file can be attached until one does.
+A file can be attached only to a type that a module has registered. Document control registers drawing revisions and submittal files.

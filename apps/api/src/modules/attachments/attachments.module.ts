@@ -1,5 +1,5 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { APP_CONFIG, type AppConfig } from '../../config/index.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -18,6 +18,7 @@ import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { VirusScanner } from './scan/virus-scanner.js';
 import { RecordFileLinks } from './record-file-links.js';
+import { RetiredObjects } from './retired-objects.js';
 
 /**
  * Attachments on the records of the modules that register a type (L-016). Routes sit under
@@ -39,6 +40,14 @@ import { RecordFileLinks } from './record-file-links.js';
       useFactory: (storage: ObjectStorage, config: AppConfig) =>
         new RecordFileLinks(storage, config.attachments.urlTtlSeconds),
     },
+    {
+      provide: RetiredObjects,
+      inject: [ObjectStorage, PinoLogger],
+      useFactory: (storage: ObjectStorage, logger: PinoLogger) => {
+        logger.setContext(RetiredObjects.name);
+        return new RetiredObjects(storage, logger);
+      },
+    },
     CanonicalCopyOnClean,
     Outbox,
     { provide: AttachmentRepository, useClass: DrizzleAttachmentRepository },
@@ -50,7 +59,7 @@ import { RecordFileLinks } from './record-file-links.js';
       useFactory: createVirusScanner,
     },
   ],
-  exports: [AttachableRecordRegistry, RecordFileLinks],
+  exports: [AttachableRecordRegistry, RecordFileLinks, RetiredObjects],
 })
 export class AttachmentsModule implements OnModuleInit {
   constructor(

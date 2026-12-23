@@ -369,7 +369,7 @@ The smoke test fails when:
 
 - the Neon role scripts (`infra/neon/*.sql`) fail when run, or re-run, by a database owner that is not a superuser;
 - `node migrate.mjs` in the API image cannot apply every migration;
-- the relay's login (`pm_relay`) cannot log in or read the outbox after the migrations (no relay process ships yet, so none is started);
+- the relay's login (`pm_relay`) cannot log in or read the outbox after the migrations (the shipped relay must also publish an outbox event);
 - the API image does not refuse to serve with the migrator's login, or with a login that merely inherits it;
 - the API or web image does not become healthy as an arbitrary non-root uid (group 0) with a read-only root filesystem and no capabilities;
 - `/api/health` or `/api/ready` through the web edge is not healthy, the app shell or its asset is not served, or a missing `/assets/` file is not a 404;
@@ -584,6 +584,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `EVENTS_RELAY_MAX_CLAIMS`                                            | no                  | `10`                                                                     | Claims after which a row that never publishes is quarantined, 2 to 100.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `EVENTS_RELAY_MAX_REFUNDED_FAILURES`                                 | no                  | `20`                                                                     | Consecutive refunded transport failures on one row after which a failure counts as a claim again, 1 to 1000. A safety net for a misclassified error; see "Publish failures".                                                                                                                                                                                                                                                                                                                                                                                             |
 | `EVENTS_QUEUE_WAITING_LIMIT`                                         | no                  | `5000`                                                                   | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `EVENTS_OUTBOX_RETENTION_DAYS`                                       | no                  | `14`                                                                     | Days a published event stays in the outbox before the relay deletes it, 3 to 90. Relay only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS`                             | no                  | `300000`                                                                 | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Outside the `local` profile (whatever `NODE_ENV` is) the API refuses to start if
@@ -646,7 +647,7 @@ the database also CHECKs the value set. Only `clean` is ever served.
 `ScanFailedError` when it cannot decide (error, too large): the file then stays `scan_failed`,
 unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. When the scanner or the storage is
 unavailable the file waits as `quarantined` and no attempt is counted. An infected row is marked
-first, then its object is deleted; if that fails, the orphan sweep removes it. The scan runs inline when the upload is confirmed, because
+first, then its object is deleted; if that fails, the orphan sweep removes it. Removing a draft file that never passed its scan (`quarantined`, `scan_failed` or `infected`) deletes its object at once, because the sweeps keep the object of a removed file. The scan runs inline when the upload is confirmed, because
 the event-consumer runtime that would run it as a job is not on main yet. **No real engine adapter
 exists.** `ATTACHMENT_SCANNER` selects what is bound:
 
@@ -656,7 +657,9 @@ exists.** `ATTACHMENT_SCANNER` selects what is bound:
 **Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
 object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/cli/sweep-attachments.js`)
 closes rows older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS` (marks them `deleted`) and exits
-non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. The Helm
+non-zero if any row or object failed. Unless `ATTACHMENT_ORPHAN_SWEEP` is `off` or no storage is set,
+it then removes the orphaned objects of shared records (dry-run by default; see
+`docs/runbooks/background-processes.md`). It refuses any other database login. The Helm
 chart runs it as a CronJob; the demo does not run it until the worker's scheduler does. It needs
 only its own login and connects as its own role, **`pm_attachment_sweeper`**
 (`ATTACHMENT_SWEEPER_DATABASE_URL`), never as the API: the role is not BYPASSRLS, reads pending
@@ -752,9 +755,9 @@ reads), and `s3-object-storage.integration.test.ts` (the adapter, including sign
 
 The device registry and the signed ingest endpoints (ADR-0010, ledger L-053, `docs/design/RULINGS.md` section 6, design 06). Code: `apps/api/src/modules/attendance-devices/`. Out of scope until later slices: the events projection with grants, the worker deployment record, muster and headcount APIs, the enrolment-code flow and kiosk keys (`managed_web`), pull adapters (`vendor_pull`), CSV import, the demo simulator and the web kiosk.
 
-**Registry routes** (`/api/v1/projects/{projectId}/attendance-devices`): `POST` enrol, `GET` list (keyset `cursor`, `limit`, `status`), `GET /{deviceId}`, and `POST /{deviceId}/approve|suspend|revoke`. Writes after enrolment need `If-Match: "<rowVersion>"` (`428 PRECONDITION_REQUIRED` without it, `409 STALE_VERSION` when old); responses carry `rowVersion` and an `ETag`. Enrolment takes a client-generated `clientId`: the same request repeated returns the same device with `credential: null`, never a second secret. A device has a `kind` (`kiosk`, `biometric`, `face`, `card_reader`, `turnstile`, `gateway`), a `mode` (`unattended` or `attended`), a `credentialClass` (`managed_web`, `managed`, `vendor_hmac`, `vendor_pull`), an owner organisation (the enroller's own; another organisation is `422 REFERENCE_INVALID` until the party catalogue lets a host enrol for others), `lastSeq` and `isSimulated`. Only `managed` and `vendor_hmac` get a secret in slice 1; the other two are registered and cannot ingest yet. Permissions: `attendance_device:view`, `:manage` (enrol, suspend, revoke) and `:approve`.
+**Registry routes** (`/api/v1/projects/{projectId}/attendance-devices`): `POST` enrol, `GET` list (keyset `cursor`, `limit`, `status`), `GET /{deviceId}`, and `POST /{deviceId}/approve|suspend|resume|revoke`. Writes after enrolment need `If-Match: "<rowVersion>"` (`428 PRECONDITION_REQUIRED` without it, `409 STALE_VERSION` when old); responses carry `rowVersion` and an `ETag`. Enrolment takes a client-generated `clientId`: the same request repeated returns the same device with `credential: null`, never a second secret. A device has a `kind` (`kiosk`, `biometric`, `face`, `card_reader`, `turnstile`, `gateway`), a `mode` (`unattended` or `attended`), a `credentialClass` (`managed_web`, `managed`, `vendor_hmac`, `vendor_pull`), an owner organisation (the enroller's own; another organisation is `422 REFERENCE_INVALID` until the party catalogue lets a host enrol for others), `lastSeq` and `isSimulated`. Only `managed` and `vendor_hmac` get a secret in slice 1; the other two are registered and cannot ingest yet. Permissions: `attendance_device:view`, `:manage` (enrol, suspend, revoke) and `:approve` (approve, resume).
 
-**Two-person activation.** A new device is `pending`. A different user approves it (`422 SEGREGATION_OF_DUTIES` for the enroller, `422 DEVICE_STATE_INVALID` for a device that is not pending). The database repeats the rule in a CHECK (`approved_by <> enrolled_by`). Kiosk, biometric, face and turnstile devices cannot skip it. Suspend ends only by revoking in slice 1. Revoking for `lost`, `stolen` or `compromised` also retires the credential, so that device cannot post at all. Any other reason (`decommissioned`, `faulty`, `investigation`, `other`) keeps it, because a revoked device may still post its buffered events to the quarantine route.
+**Two-person activation.** A new device is `pending`. A different user approves it (`422 SEGREGATION_OF_DUTIES` for the enroller, `422 DEVICE_STATE_INVALID` for a device that is not pending). The database repeats the rule in a CHECK (`approved_by <> enrolled_by`). Kiosk, biometric, face and turnstile devices cannot skip it. A suspended device is resumed (`suspended` to `active`, same key) by a holder of `:approve` other than the person who suspended it (`422 SEGREGATION_OF_DUTIES`), with `If-Match` and an `Idempotency-Key`, and only while its employer is active; or it is revoked. Its buffered events upload after the resume, as ordinary ones. Suspending for `lost`, `stolen` or `compromised` retires the credential, and such a device is never resumed (`422 DEVICE_STATE_INVALID`): revoke it and register the device again. Revoking for `lost`, `stolen` or `compromised` also retires the credential, so that device cannot post at all. Any other reason (`decommissioned`, `faulty`, `investigation`, `other`) keeps it, because a revoked device may still post its buffered events to the quarantine route.
 
 **Credential.** Enrolment returns `{ keyId, secret }` once. `keyId` is `pmd1.<tenantId>.<projectId>.<deviceId>` (lower-case UUIDs, each validated before use); `secret` is 32 random bytes in base64url. Only a sealed copy is stored (AES-256-GCM, bound to its row). Set `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` or enrolment answers `503`. Enrolment is idempotent by `clientId`, a named exception to R6 (the platform store would persist the one-time secret). The credential row also has `enrolment_code_hash` and `enrolment_code_expires_at` (both or neither) for the enrolment-code flow of a later slice.
 
@@ -768,12 +771,12 @@ pm-attendance-ingest-v1
 <hex SHA-256 of the canonical JSON body>
 ```
 
-The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "workerRef", "deviceTime", "direction", "verificationMethod", "listState"? } ] }`. Times are UTC with a trailing `Z`; `direction` is `in` or `out`; `verificationMethod` is `device_verified`, `card`, `qr` or `manual`; `listState` is `fresh` or `stale`; `workerRef` matches `^[A-Za-z0-9._:-]{1,64}$`. The schema is strict: any other property (a template, an image, a name) is a `400` and nothing is stored. The response is `200` with `{ receivedAt, results: [ { deviceSeq, status: accepted|duplicate|rejected, code?, flags: [] | ["CLOCK_SKEW"] } ] }`, one result per event in request order.
+The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "workerRef", "deviceTime", "direction", "verificationMethod", "listState"? } ] }`. Times are UTC with a trailing `Z`; `direction` is `in` or `out`; `verificationMethod` is `device_verified`, `card`, `qr` or `manual`; `listState` is `fresh` or `stale`; `workerRef` matches `^[A-Za-z0-9._:-]{1,64}$`. The schema is strict: any other property (a template, an image, a name) is a `400` and nothing is stored. The response is `200` with `{ receivedAt, results: [ { deviceSeq, status: accepted|duplicate|rejected, code?, flags: [] | ["CLOCK_SKEW", "TIME_AFTER_SEND"] } ] }`, one result per event in request order.
 
-- **One strict parse.** The route receives the raw bytes and parses them exactly once with `parseStrictJson`; that one value is canonicalised, verified, validated and applied. Invalid UTF-8, a byte order mark, malformed JSON, a repeated member name (at any depth), a lone surrogate escape and an integer beyond 2^53-1 are all the same generic `401`, because bytes that do not parse this way never authenticated as a message. (A `400` from the framework's parser never happens on these two routes.) Canonicalisation test vector: the body `{ "z": [1, 2.50, 1e2], "a": "x\u00e9", "m": { "b": true, "a": null } }` canonicalises to `{"a":"xé","m":{"a":null,"b":true},"z":[1,2.5,100]}`, whose SHA-256 is `5b3a7414b8784cffd4d5ea45e2b66292eb30fd721838318a8d7e2b26a8585963` (checked in `ingest-signature.test.ts`).
-- **No time-based rejection.** A signature-valid batch is accepted whatever its timestamp (an offline device uploads old batches). An event whose device time, or whose batch `sentAtDeviceTime`, is more than `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS` from the server's receive time is stored flagged `CLOCK_SKEW` and never corrected. The server receive time is stored beside the device time.
-- **Replay and idempotency** are the unique inbox key (device, `deviceSeq`) plus a stored payload hash (HMAC of the event, keyed with the device secret). The same event again is `duplicate`. A reused `deviceSeq` with different content is a per-event `rejected` with code `SEQUENCE_REUSED`; the rest of the batch applies. The apply takes `SELECT ... FOR UPDATE` on the device row before it reads and moves `last_seq`, so batches of one device apply one after the other.
-- **Who may post.** A device in good standing on the normal route (`active`). `pending` and `suspended` get `403`; `revoked` gets `403 DEVICE_REVOKED` and may use only the quarantine route, which stores its events marked `quarantined`. A device that is not revoked is refused on the quarantine route. Revoking for `lost`, `stolen` or `compromised` also retires the secret, so that device cannot post at all.
+- **One strict parse.** The route receives the raw bytes and parses them exactly once with `parseStrictJson`; that one value is canonicalised, verified, validated and applied. Invalid UTF-8, a byte order mark, malformed JSON, a repeated member name (at any depth), a lone surrogate escape, an integer beyond 2^53-1 and a fraction or exponent that a double would round (`1.0000000000000001`) are all the same generic `401`, because bytes that do not parse this way never authenticated as a message. (A `400` from the framework's parser never happens on these two routes.) Canonicalisation test vector: the body `{ "z": [1, 2.50, 1e2], "a": "x\u00e9", "m": { "b": true, "a": null } }` canonicalises to `{"a":"xé","m":{"a":null,"b":true},"z":[1,2.5,100]}`, whose SHA-256 is `5b3a7414b8784cffd4d5ea45e2b66292eb30fd721838318a8d7e2b26a8585963` (checked in `ingest-signature.test.ts`).
+- **No time-based rejection.** A signature-valid batch is accepted whatever its timestamp (an offline device uploads old batches). When the batch `sentAtDeviceTime` is more than `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS` from the server's receive time, every event of the batch is stored flagged `CLOCK_SKEW`; an event later than `sentAtDeviceTime` is flagged `TIME_AFTER_SEND`. The age of an event alone flags nothing, and a time is never corrected. The server receive time is stored beside the device time.
+- **Replay and idempotency** are the unique inbox key (device, `deviceSeq`) plus a stored payload hash (HMAC of the event, keyed with the device secret). The same event again is `duplicate`. A reused `deviceSeq` with different content is a per-event `rejected` with code `SEQUENCE_REUSED`; the rest of the batch applies. A rejected scan (this one, or a time that cannot be stored) is kept in `attendance_ingest_rejected`, one row per distinct payload, at most 10000 per device; the device view shows `rejectedScans`. Beyond the bound a new one is counted in `pm.attendance.rejected_scans.not_kept` and logged as `rejected attendance scans not kept: the device is at its bound`. The apply takes `SELECT ... FOR UPDATE` on the device row before it reads and moves `last_seq`, so batches of one device apply one after the other; the state check is repeated on that locked row.
+- **Who may post.** A device in good standing on the normal route (`active`). `pending` and `suspended` get `403`; `revoked` gets `403 DEVICE_REVOKED` and may use only the quarantine route, which stores its events marked `quarantined`. A device that is not revoked is refused on the quarantine route. Revoking or suspending for `lost`, `stolen` or `compromised` also retires the secret, so that device cannot post at all (the generic `401`).
 - **Failures and no oracle.** Every failed authentication is the same `401` with the same work done (missing or malformed headers, a key id that is not `pmd1.<uuid>.<uuid>.<uuid>`, an unknown tenant, an unknown device, a credential class that cannot ingest, a bad signature): an unknown device costs the same MAC computation as a known one. More than `ATTENDANCE_INGEST_RATE_PER_MINUTE` requests a minute from one proven device gets `429` with `Retry-After`. Before any database work, requests are limited per source address (IPv6 expanded and grouped by /64) and per (address, device id), so a stranger cannot spend a real device's budget.
 - **Scope.** The tenant and project in the key id only choose which scope `Database.withScope` opens (the three tables are class WSH, with the one `tenant_project_scope` policy on tenant and project); the device and credential lookups then run under row-level security as normal, so a wrong claim finds nothing, and the signature is what authenticates.
 - **Audit.** Enrolment, approval, suspension, revocation and every rejected ingest from a known device (`attendance_ingest.rejected`, with a reason code and no payload) and sequence reuse (`attendance_ingest.sequence_reused`), at most 10 a minute per device; the rest are only logged. Accepted events are not audited, for volume. Rate-limit state is per API process.
@@ -786,9 +789,9 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 | `ATTENDANCE_INGEST_RATE_PER_MINUTE`       | no            | `60`    | Ingest requests per device per minute, 1 to 6000.            |
 | `ATTENDANCE_INGEST_MAX_EVENTS_PER_BATCH`  | no            | `100`   | Events in one request, 1 to 500.                             |
 
-**Storage.** `attendance_devices` and `attendance_device_credentials` (class WSH), and the `attendance_ingest` inbox. `pm_app` can insert into the inbox and select only its key columns and the keyed payload hash, never the event content; the platform reads events back only through the slice 2 projection. The two ingest routes take their JSON body as raw bytes (`registerRawJsonRoutes`); every other route is unchanged.
+**Storage.** `attendance_devices` and `attendance_device_credentials` (class WSH), the `attendance_ingest` inbox, and `attendance_ingest_rejected` with the grants and row security of the inbox. `pm_app` can insert into the inbox and select only its key columns and the keyed payload hash, never the event content; the platform reads events back only through the slice 2 projection. The two ingest routes take their JSON body as raw bytes (`registerRawJsonRoutes`); every other route is unchanged.
 
-**When it breaks.** A device gets `401`: check that it signs the canonical (RFC 8785) JSON of the exact message with the six-line string above, that the key id is the one shown at enrolment, and that its JSON has no repeated member names and no integer beyond 2^53-1. The server log line `attendance ingest rejected` carries the device id and the reason for a known device. `403`: the device is `pending` or `suspended`, or `DEVICE_REVOKED` (use the quarantine route). `503` on enrolment: the sealing key is missing. `device secret cannot be opened` in the log: the sealing key changed. A swipe is missing and the next event of the device says `SEQ_GAP`: a time that does not exist or is before 2000 was refused, which leaves no row; the log line `attendance events ingested` has `refusedForTime` above 0 and `firstRefusedSeq`, the missing number. Set the clock of the device.
+**When it breaks.** A device gets `401`: check that it signs the canonical (RFC 8785) JSON of the exact message with the six-line string above, that the key id is the one shown at enrolment, and that its JSON has no repeated member names and no integer beyond 2^53-1. The server log line `attendance ingest rejected` carries the device id and the reason for a known device. `403`: the device is `pending` or `suspended`, or `DEVICE_REVOKED` (use the quarantine route). `503` on enrolment: the sealing key is missing. `device secret cannot be opened` in the log: the sealing key changed. A swipe is missing and the next event of the device says `SEQ_GAP`: a time that does not exist or is before 2000 was refused, which leaves no inbox row or event; the scan is in `attendance_ingest_rejected`, and the log line `attendance events ingested` has `refusedForTime` above 0 and `firstRefusedSeq`, the missing number. Set the clock of the device. `rejectedScans` rises on a device: read its rows in `attendance_ingest_rejected` with an administrative login; `SEQUENCE_REUSED` usually means the device restarted its counter. No route turns them into events yet. The log line `rejected attendance scans not kept` means the device is at its bound of 10000.
 
 **Mutation checks** (done by hand, each must make tests fail, and did): signature comparison always true, separation-of-duties comparison removed, reused-sequence check removed, a time-based rejection added, the duplicate-member check removed from the strict parser, the quarantine route opened to non-revoked devices. See the PR for the counts.
 
@@ -978,7 +981,7 @@ as the event.
 - **The effect must honour its abort signal.** Pass `signal` to every network call. The delivery fails at the timeout either way, so an effect that ignores the signal overlaps its own retry and exceeds the consumer's `concurrency`.
 - **Lease and timeout.** `leaseMs` must be longer than `timeoutMs`, or the process does not start. Leave room for the two short transactions around the effect.
 - **A live lease is not acknowledged.** A delivery that meets one is delayed until the lease can have run out, without spending an attempt. Acknowledging it would strand the job when the holder has died.
-- **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff. A permanent one ends it `failed`. When the attempts are used up the job stays `queued` with its failure code, the event goes to the failed set with the usual dead-letter alert, and `dlq.requeue` resumes it after the outage. The row and the log keep the code, never a message.
+- **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff. A permanent one ends it `failed`. When the attempts are used up the job stays `queued` with its failure code, the event goes to the failed set with the usual dead-letter alert, and a replay (`dead-letters replay`) resumes it after the outage. The row and the log keep the code, never a message.
 - **A lease that ran out `maxExpiredLeases` times** (default 3) ends the job `failed` with `LEASE_EXPIRED`, without running the effect again.
 - **A job that is not visible is an error** (`JOB_NOT_FOUND`, dead-lettered): check the job id and that the consumer's scope (`projectBound`) lets it see the row. A job that can be read but not claimed (`JOB_NOT_CLAIMABLE`) has a write policy narrower than its read policy, or is `running` with no `lease_until`. A deleted tenant is acknowledged as `tenant_gone`.
 - **A `failed` job is final.** Requeueing its event from the dead-letter queue only acknowledges it; the feature must create a new job. An event in the failed set whose job is still `queued` or `running` (an outage, or a stall) does resume on requeue.
@@ -1009,11 +1012,11 @@ as the event.
 
 Retries and failures (`consumers/retry-policy.ts`, ADR-0013 D5):
 
-| Failure                                                                                                                                                                    | What happens                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`)                                                                                                    | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
-| Non-retryable (`HANDLER_NON_RETRYABLE`, `EVENT_CONTRACT_INVALID`, `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`, `UNKNOWN_EVENT_VERSION`) | No retry: the job goes straight to the failed set                                                                       |
-| Attempts used up                                                                                                                                                           | The job goes to the failed set with the last reason code                                                                |
+| Failure                                                                                                                                           | What happens                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`, `UNKNOWN_EVENT_VERSION`)                                                  | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
+| Non-retryable (`HANDLER_NON_RETRYABLE`, `EVENT_CONTRACT_INVALID`, `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`) | No retry: the job goes straight to the failed set                                                                       |
+| Attempts used up                                                                                                                                  | The job goes to the failed set with the last reason code                                                                |
 
 To fail an event for good from a handler, throw `new EventError(EVENT_ERROR_CODES.handlerNonRetryable)`.
 The failed set of `events.<consumer>` is the dead-letter queue. The worker writes one
@@ -1027,14 +1030,16 @@ handler error.
 #### Inspect and requeue failed events
 
 `DeadLetterQueue` (`consumers/dead-letter.ts`) is the operator's view. It returns
-ids and reason codes only, never a payload.
+ids and reason codes only, never a payload. An operator reaches it through
+`processes/dead-letters.ts`; the arguments are in the
+[runbook](runbooks/background-processes.md#failed-events). Locally, with the worker's and the
+relay's database URLs and `VALKEY_URL` set:
 
-```ts
-const dlq = new DeadLetterQueue(registry, bullmqFailedJobSource(connection), logger);
-await dlq.list('document-control.submittal-outcome', { limit: 50 }); // oldest failure first
-await dlq.requeue('document-control.submittal-outcome', { eventId }); // after the fix
-await dlq.requeue('document-control.submittal-outcome', { all: true }, { limit: 100 });
-await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a manual fix');
+```sh
+pnpm --filter @pm/api build
+pnpm --filter @pm/api events:dead-letters list
+pnpm --filter @pm/api events:dead-letters replay --consumer documents.canonical-copy --all
+pnpm --filter @pm/api events:dead-letters replay --consumer documents.canonical-copy --all --execute
 ```
 
 - **Paging.** The failed set is read 100 jobs at a time, oldest failure first, and reading stops as soon as `limit` jobs are found. No call loads the whole set.
@@ -1045,8 +1050,7 @@ await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a
 A requeue resets the attempts and moves the job back to waiting. The worker
 verifies the envelope again, so a key retired since the event was signed makes it
 fail again with `INVALID_ENVELOPE_SIGNATURE`, and the inbox drops a repeat, so a
-requeue is safe to repeat. The `events-cli` command line of ADR-0013 D5 wraps this
-class and is a follow-up.
+requeue is safe to repeat.
 
 ### Run the relay and the worker
 
@@ -1129,23 +1133,22 @@ with N relays the effective limit is up to N times the setting. A long `READONLY
 `OOM` state, where `INFO` works but publishing fails, can therefore quarantine a
 healthy row after about 20 refunded failures plus `EVENTS_RELAY_MAX_CLAIMS` (roughly
 13 minutes at the 30 second backoff cap). An operator releases a quarantined row with
-`PgRelayStore.releaseQuarantine`; the `outbox quarantine release` command of ADR-0013
-D5 is a follow-up (the events CLI is not built yet).
+`dead-letters quarantine-release` (runbook "Failed events").
 
 ### Events troubleshooting
 
-| Symptom                                                            | Likely cause and fix                                                                                                                                                               |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Relay exits with `VALKEY_POLICY_INVALID`                           | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check.                                                                                          |
-| `OUTBOX_OUTSIDE_TENANT_TRANSACTION`                                | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's.                                                                              |
-| Events pile up, `events_relay_paused` is 1                         | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first.                                                                                 |
-| `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`).                                           |
-| `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                |
-| A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                       |
-| `LEASE_EXPIRED` in a consumer's log line                           | A job's worker kept dying or outliving its lease. Check the worker's memory, and that `timeoutMs` leaves room inside `leaseMs`.                                                    |
-| `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                   |
-| An event sits in the failed set                                    | `dlq.list` shows the code. Fix, then `dlq.requeue`. No effect on a `failed` effect job: create a new one. `INVALID_ENVELOPE_SIGNATURE` is a security signal: refused unless forced |
-| A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                         |
+| Symptom                                                            | Likely cause and fix                                                                                                                                                                                |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Relay exits with `VALKEY_POLICY_INVALID`                           | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check.                                                                                                           |
+| `OUTBOX_OUTSIDE_TENANT_TRANSACTION`                                | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's.                                                                                               |
+| Events pile up, `events_relay_paused` is 1                         | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first.                                                                                                  |
+| `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then `dead-letters quarantine-release` (runbook "Failed events").                                                   |
+| `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                                 |
+| A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                                        |
+| `LEASE_EXPIRED` in a consumer's log line                           | A job's worker kept dying or outliving its lease. Check the worker's memory, and that `timeoutMs` leaves room inside `leaseMs`.                                                                     |
+| `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                                    |
+| An event sits in the failed set                                    | `dead-letters list` shows the code. Fix, then `dead-letters replay`. No effect on a `failed` effect job: create a new one. `INVALID_ENVELOPE_SIGNATURE` is a security signal: refused unless forced |
+| A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                                          |
 
 ### Test the events code
 
@@ -1170,7 +1173,24 @@ visit then redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
 (`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start).
 A local API needs `OIDC_CLIENT_ID=pm-web` and, as `OIDC_CLIENT_SECRET`, the
-development-only value of that client's `secret` field in the same file:
+development-only value of that client's `secret` field in the same file.
+
+Sign-in is switched on by setting any of `PUBLIC_ORIGIN`, `SESSION_VALKEY_URL`,
+`SESSION_LOCAL_KEK` or `AUTH_IP_PEPPER`. Then all seven variables below must be
+set, or the API refuses to start. The `OIDC_*` variables alone leave it off. It
+is mandatory outside the `local` profile and in production. Local examples:
+
+| Variable             | Local value                                                              |
+| -------------------- | ------------------------------------------------------------------------ |
+| `PUBLIC_ORIGIN`      | `http://127.0.0.1:5173`                                                  |
+| `OIDC_ISSUER_URL`    | `http://localhost:8080/realms/pm-dev`                                    |
+| `OIDC_CLIENT_ID`     | `pm-web`                                                                 |
+| `OIDC_CLIENT_SECRET` | the realm file's value, see above                                        |
+| `SESSION_VALKEY_URL` | `redis://127.0.0.1:6379` (the local `valkey` service)                    |
+| `AUTH_IP_PEPPER`     | any text of at least 16 characters                                       |
+| `SESSION_LOCAL_KEK`  | base64 of exactly 32 random bytes, for example `openssl rand -base64 32` |
+
+Plain `http` addresses are accepted only with `DEPLOYMENT_PROFILE=local`.
 
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |

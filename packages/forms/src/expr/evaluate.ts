@@ -161,7 +161,9 @@ class Interpreter {
             node.args.map((argument) => this.visit(argument)),
             this.context,
           );
-    this.assertProducedLength(result, node.pos);
+    // A function passes text on and builds none (concatenation checks what it builds), so a long
+    // answer keeps its length through `coalesce` and `if`.
+    if (Array.isArray(result)) this.assertListLength(result.length, node.pos);
     return result;
   }
 
@@ -298,10 +300,5 @@ class Interpreter {
         params: { limit: this.limits.maxStringLength, budget: 'string' },
       });
     }
-  }
-
-  private assertProducedLength(value: Value, position: number): void {
-    if (typeof value === 'string') this.assertStringLength(value.length, position);
-    if (Array.isArray(value)) this.assertListLength(value.length, position);
   }
 }

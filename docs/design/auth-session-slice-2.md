@@ -6,13 +6,13 @@ Builds on ADR-0011 and slice 1 (#198). Binding rules: RULINGS §12 to §14. Orde
 
 A revoked, evicted or replaced session ends here first, then at the identity provider with its
 stored refresh token. A provider failure is logged at error level with the session prefix and is
-**not retried yet**. A durable retry through the outbox (ADR-0013) follows the worker deployment:
-it needs a consumer that holds the provider client and the session data key, and the event payload
-may carry only the encrypted token.
+**not retried yet**. The retry entry is to live, encrypted, in the session store and to expire
+with the provider's session. Refresh tokens are never stored in the database, so they never
+travel in an outbox payload (RULINGS §16).
 
 ## 1. Finding first: a session opens no business route yet
 
-`PolicyGuard` reads the request principal, and no production code sets it. ADR-0011 D8 (one guard, two credential paths) is not built. It is slice 2a, and every web screen depends on it.
+`PolicyGuard` reads the request principal, and no production code set it when this was written (the sign-in guard does now). ADR-0011 D8 (one guard, two credential paths) is not built. It is slice 2a, and every web screen depends on it.
 
 ## 2. Slices, in order
 

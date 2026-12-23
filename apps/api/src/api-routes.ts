@@ -40,6 +40,7 @@ import {
   getSubmittalRoute,
   listSubmittalSignaturesRoute,
   listSubmittalsRoute,
+  listSubmittalWorkPackagesRoute,
   updateSubmittalRoute,
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
@@ -60,6 +61,7 @@ import {
   ingestRoute,
   listDevicesRoute,
   quarantineIngestRoute,
+  resumeDeviceRoute,
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
@@ -72,6 +74,9 @@ import {
   confirmBlockerRoute,
   reopenBlockerRoute,
   escalateBlockerRoute,
+  redateBlockerRoute,
+  cancelBlockerRoute,
+  reassignBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
 import {
   createDefinitionRoute,
@@ -141,6 +146,11 @@ import {
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
 import {
+  appointRoleRoute,
+  listMembersRoute,
+  removeRoleRoute,
+} from './modules/tenancy/company-role.contract.js';
+import {
   cosignEntryRoute,
   listEventsRoute,
   recordEntryRoute,
@@ -152,6 +162,12 @@ import {
   markEarlyWorksRoute,
   openStageRoute,
 } from './platform/project-stages/project-stage.contract.js';
+import {
+  getSchemeRoute,
+  listSchemesRoute,
+  previewSchemeRoute,
+  setSchemeRoute,
+} from './platform/numbering/numbering-scheme.contract.js';
 
 /**
  * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
@@ -175,6 +191,9 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   getVersionRoute,
   retireVersionRoute,
   revokeVersionRoute,
+  listMembersRoute,
+  appointRoleRoute,
+  removeRoleRoute,
 ];
 
 /**
@@ -183,6 +202,9 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  listMembersRoute,
+  appointRoleRoute,
+  removeRoleRoute,
   createDrawingRoute,
   listDrawingsRoute,
   getDrawingRevisionFileRoute,
@@ -198,6 +220,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   getDeviceRoute,
   approveDeviceRoute,
   suspendDeviceRoute,
+  resumeDeviceRoute,
   revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
@@ -228,6 +251,9 @@ export const API_ROUTES: readonly RouteContract[] = [
   confirmBlockerRoute,
   reopenBlockerRoute,
   escalateBlockerRoute,
+  redateBlockerRoute,
+  cancelBlockerRoute,
+  reassignBlockerRoute,
   listNotificationsRoute,
   unreadCountRoute,
   markReadRoute,
@@ -267,10 +293,15 @@ export const API_ROUTES: readonly RouteContract[] = [
   listProgressNodesRoute,
   getStageRoute,
   openStageRoute,
+  listSchemesRoute,
+  getSchemeRoute,
+  setSchemeRoute,
+  previewSchemeRoute,
   markEarlyWorksRoute,
   createSubmittalRoute,
   listSubmittalsRoute,
   getSubmittalRoute,
+  listSubmittalWorkPackagesRoute,
   listSubmittalSignaturesRoute,
   updateSubmittalRoute,
   setSubmittalFileRoute,

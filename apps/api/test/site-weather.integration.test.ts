@@ -508,7 +508,7 @@ describe('who may read site settings and weather (dsr:view)', () => {
     caller = projectManager;
     for (const project of [PROJECT_A2, PROJECT_B1]) {
       const response = await get(`/api/v1/projects/${project}/weather-observations?${WEEK}`);
-      expect([403, 404]).toContain(response.statusCode);
+      expect(response.statusCode).toBe(404);
     }
     const rows = await database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A2 }, (tx) =>
       tx.execute(

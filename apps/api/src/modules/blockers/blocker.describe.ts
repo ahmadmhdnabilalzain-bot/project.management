@@ -5,7 +5,7 @@ import type { DescribeRecords, RecordPresentation } from '../platform/notificati
 import { BlockerAccess } from './blocker.access.js';
 import type { Blocker } from './blocker.model.js';
 import { BlockerRepository } from './blocker.repository.js';
-import { seatReader } from './blocker.seats.js';
+import { seatReader } from '../platform/notifications/seat-reader.js';
 
 const TYPE_LABELS = { en: 'Blocker', ar: 'عائق' } as const;
 
