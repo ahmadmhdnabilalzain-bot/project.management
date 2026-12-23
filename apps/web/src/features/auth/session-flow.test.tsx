@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../../api/client';
+import { sessionQueryKey } from '../../api/query-keys';
 import {
   type createFakeApi,
   OTHER_ORGANISATION_ID,
@@ -65,16 +66,23 @@ describe('without a session', () => {
     expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument();
   });
 
-  it('asks_again_and_signs_in_when_a_later_call_says_the_session_is_gone', async () => {
-    const { assign, api, onUnauthorized } = await renderApp({ path: '/status', user: testUser() });
+  it('does_not_sign_back_in_by_itself_when_a_session_in_use_ends', async () => {
+    const { assign, api, onUnauthorized, queryClient } = await renderApp({
+      path: '/status?tab=a',
+      user: testUser(),
+    });
     await screen.findByRole('navigation', { name: 'Main navigation' });
+    const signedOut = '/signed-out?reason=expired&return_to=%2Fstatus%3Ftab%3Da';
 
     api.state.user = null;
     onUnauthorized(refusal(401, 'SESSION_EXPIRED', 'listSessionProjects'));
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2Fstatus');
+      expect(assign).toHaveBeenCalledWith(signedOut);
     });
+    // Asked once more, on focus for one, the answer is still that a session ended here.
+    await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+    expect(assign.mock.calls).toEqual([[signedOut]]);
   });
 
   it('never_reacts_to_the_401_of_the_session_call_itself', async () => {
@@ -176,6 +184,33 @@ describe('the public pages', () => {
     expect(api.call).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2F');
+  });
+
+  it.each([
+    ['en', 'Your session has ended.', 'Sign in'],
+    ['ar', 'انتهت جلستكم.', 'تسجيل الدخول'],
+  ] as const)(
+    'asks_for_the_password_again_after_a_session_that_ended_in_%s',
+    async (language, words, action) => {
+      const path = '/signed-out?reason=expired&return_to=%2Fprojects%2Fp%3Frev%3D2';
+      const { assign } = await renderApp({ path, language, user: null });
+
+      expect(await screen.findByText(new RegExp(words))).toBeInTheDocument();
+      expect(assign).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: action }));
+      expect(assign).toHaveBeenCalledWith(
+        '/api/auth/login?return_to=%2Fprojects%2Fp%3Frev%3D2&fresh=1',
+      );
+    },
+  );
+
+  it('never_comes_back_from_the_signed_out_page_to_another_site', async () => {
+    const path = '/signed-out?reason=expired&return_to=%2F%2Fevil.example';
+    const { assign } = await renderApp({ path, user: null });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+
+    expect(assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2F&fresh=1');
   });
 
   it('says_nothing_about_the_sign_in_service_when_sign_out_succeeded', async () => {

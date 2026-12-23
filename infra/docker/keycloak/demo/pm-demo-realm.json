@@ -17,7 +17,7 @@
   "attributes": { "acr.loa.map": "{\"pm-password\":1,\"pm-mfa\":2}" },
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
-  "ssoSessionIdleTimeout": 3600,
+  "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
   "roles": {
     "realm": [
