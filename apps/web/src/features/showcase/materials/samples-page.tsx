@@ -1,9 +1,9 @@
 import { Button, EmptyState, Select, TextField } from '../../../components/ui';
 import type { PageProps } from '../define-area';
-import { RecordLink, ShowcaseHeader } from '../ui';
+import { ShowcaseHeader } from '../ui';
 import { useUrlState } from '../ui/url-state';
 import { CATEGORIES, MATERIAL_STATUSES } from './model';
-import { MaterialPill, Picture } from './parts';
+import { MaterialName, MaterialPill, Picture } from './parts';
 import { visibleMaterials } from './rules';
 import { SamplePage } from './sample-page';
 import { type Records, useMaterials } from './use-materials';
@@ -95,9 +95,7 @@ function Gallery({ records }: { readonly records: Records }) {
             {rows.map((m) => (
               <li key={m.id} className="flex flex-col items-start gap-1.5">
                 <Picture name={m.picture} alt="" />
-                <RecordLink to={`materials/samples/${m.id}`}>
-                  <bdi>{nameIn(m)}</bdi>
-                </RecordLink>
+                <MaterialName id={m.id} records={records} />
                 <p className="text-sm text-text-muted">
                   <bdi>{m.ref}</bdi> · <bdi>{m.maker}</bdi>
                 </p>

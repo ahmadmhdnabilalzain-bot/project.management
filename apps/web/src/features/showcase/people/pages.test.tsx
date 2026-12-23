@@ -74,6 +74,20 @@ describe('the developer and company papers', () => {
   });
 });
 
+describe('the lapsed workmen compensation', () => {
+  it.each(['developer', 'main_contractor'])(
+    'shows_to_a_%s_as_expired_with_the_renewal_asked_for',
+    async (partyType) => {
+      await open('companies?q=Ironbark', partyType);
+      await heading('Company papers');
+
+      const row = screen.getByText('Workers’ compensation insurance').closest('tr');
+      expect(row).toHaveTextContent('Expired');
+      expect(row).toHaveTextContent('Renewal asked for on');
+    },
+  );
+});
+
 describe('what the main contractor works from', () => {
   it.each([
     ['workers', 'Workers'],

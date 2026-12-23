@@ -572,7 +572,7 @@ long_lead:
   - id: 'll-04'
     name: 'Main LV distribution board'
     name_ar: 'لوحة التوزيع الرئيسية للجهد المنخفض'
-    picture: 'panel-board'
+    picture: 'main-board'
     quantity: '1 board, form 4b'
     quantity_ar: 'لوحة واحدة، فئة 4b'
     supplier_company: 'sup-tidewater-electrical'

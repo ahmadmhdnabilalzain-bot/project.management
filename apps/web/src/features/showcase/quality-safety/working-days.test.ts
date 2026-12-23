@@ -41,6 +41,17 @@ describe('working days', () => {
         expect(each.requested_day).toBeLessThan(each.scheduled_day);
       }
     }
+    // Within a series a later number is never asked for earlier.
+    const series = parseQuality(quality).register.inspections;
+    for (const prefix of ['WIR-', 'MIR-']) {
+      const asked = inspectionsOnWorkingDays(
+        series.filter((each) => each.number.startsWith(prefix)),
+        today,
+      )
+        .sort((a, b) => a.number.localeCompare(b.number))
+        .map((each) => each.requested_day);
+      expect(asked).toEqual([...asked].sort((a, b) => a - b));
+    }
     const attended = new Map<string, number>();
     for (const talk of site.toolbox_talks) {
       const key = `${talk.company} ${String(talk.day)}`;

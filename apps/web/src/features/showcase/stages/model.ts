@@ -1,6 +1,7 @@
 /** The stages data: this folder's file and the bids of `demo-seed/09`. */
 import { z } from 'zod';
 import { dayFrom } from '../seed';
+import { isDayOff } from '../working-days';
 
 export const STAGE_IDS = ['design', 'tender', 'construction', 'handover'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
@@ -10,19 +11,17 @@ const s = z.string();
 const scoresByBid = z.record(s, n);
 
 /** The data counts days from today, so a date can land on a day off: it moves off it. */
-const notOn = (daysOff: readonly number[], step: 1 | -1 = -1) =>
+const notOn = (saturdayWorked: boolean, step: 1 | -1 = -1) =>
   s.transform((value) => {
     let date = value;
-    while (daysOff.includes(new Date(`${date}T00:00:00Z`).getUTCDay()) || date.endsWith('-01-01')) {
-      date = dayFrom(date, step);
-    }
+    while (isDayOff(date, saturdayWorked)) date = dayFrom(date, step);
     return date;
   });
 /** The developer and the consultants work Monday to Friday; the site Monday to Saturday. */
-const officeDate = notOn([0, 6]);
-const siteDate = notOn([0]);
+const officeDate = notOn(false);
+const siteDate = notOn(true);
 /** Forwards, so that bids are never opened on the day they close. */
-const openingDate = notOn([0, 6], 1);
+const openingDate = notOn(false, 1);
 
 export const stagesSchema = z.object({
   stages: z.array(

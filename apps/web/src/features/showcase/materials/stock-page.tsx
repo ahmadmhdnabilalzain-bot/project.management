@@ -62,17 +62,17 @@ export function StockPage() {
             ),
             sortBy: (s) => nameOfMaterial(s.material),
           },
+          // The state and the days of cover first: a tablet shows them without scrolling.
           {
-            key: 'on',
-            header: t('field.onHand'),
-            align: 'end',
-            cell: (s) => amount(s.on_hand, s.unit),
-          },
-          {
-            key: 'min',
-            header: t('field.minimum'),
-            align: 'end',
-            cell: (s) => amount(s.minimum, s.unit),
+            key: 'state',
+            header: t('field.status'),
+            cell: (s) => (
+              <div className="flex flex-col items-start gap-1">
+                {runsOut(s) && <StatusPill tone="danger">{t('stock.soon')}</StatusPill>}
+                {isBelow(s) && <StatusPill tone="warning">{t('stock.below')}</StatusPill>}
+                {stateOf(s) === 'ok' && <StatusPill tone="success">{t('stock.ok')}</StatusPill>}
+              </div>
+            ),
           },
           {
             key: 'cover',
@@ -84,15 +84,16 @@ export function StockPage() {
             sortBy: (s) => daysOfCover(s) ?? Number.MAX_SAFE_INTEGER,
           },
           {
-            key: 'state',
-            header: t('field.status'),
-            cell: (s) => (
-              <div className="flex flex-col items-start gap-1">
-                {runsOut(s) && <StatusPill tone="danger">{t('stock.soon')}</StatusPill>}
-                {isBelow(s) && <StatusPill tone="warning">{t('stock.below')}</StatusPill>}
-                {stateOf(s) === 'ok' && <StatusPill tone="success">{t('stock.ok')}</StatusPill>}
-              </div>
-            ),
+            key: 'on',
+            header: t('field.onHand'),
+            align: 'end',
+            cell: (s) => amount(s.on_hand, s.unit),
+          },
+          {
+            key: 'min',
+            header: t('field.minimum'),
+            align: 'end',
+            cell: (s) => amount(s.minimum, s.unit),
           },
           {
             key: 'place',

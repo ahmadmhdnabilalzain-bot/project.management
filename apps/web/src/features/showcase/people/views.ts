@@ -66,6 +66,8 @@ export interface CompanyFlag {
   readonly companyId: string;
   readonly type: string;
   readonly day: number;
+  /** When its renewal was asked for, if it has been. */
+  readonly renewalAskedDay?: number;
 }
 
 export interface CompanyDocument extends CompanyFlag {

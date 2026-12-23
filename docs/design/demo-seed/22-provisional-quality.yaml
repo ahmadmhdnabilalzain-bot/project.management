@@ -2704,7 +2704,7 @@ provisional_quality_register:
       correction_ar: 'ثلاث عينات لبية وفحص بمطرقة الارتداد للأعمدة. وجد الاستشاري الإنشائي أن المقاومة في الموقع كافية للتصميم وقبل الأعمدة على حالها.'
       prevention: 'A truck that has waited beyond the time on its delivery note is sent back.'
       prevention_ar: 'ترد الشاحنة التي تجاوزت المدة المحددة في إذن التسليم.'
-      sketch: 'cover'
+      sketch: 'concrete'
       drawing: 'documents:doc-str-co-201-b'
     - ncr: 'ncr-314'
       title: 'Bar spacing and missing spacers, L3 slab'

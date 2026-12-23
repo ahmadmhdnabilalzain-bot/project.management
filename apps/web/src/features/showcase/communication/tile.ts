@@ -1,35 +1,53 @@
 import { days, seed, type TileDef } from '../define-tile';
+import { uaeToday } from '../seed';
+import { worksSaturday } from '../working-days';
+import { allActions, type Action } from './model';
 
 const DOCS = import.meta.glob(
   '../../../../../../docs/design/demo-seed/03-documents-submittals-rfis.yaml',
 );
 const OPERATIONS = import.meta.glob('../../../../../../docs/design/demo-seed/04-operations.yaml');
 const OWN = import.meta.glob('../../../../../../docs/design/demo-seed/30-provisional-letters.yaml');
+const PARTIES = import.meta.glob('../../../../../../docs/design/demo-seed/02-parties.yaml');
 
 interface Operations {
-  readonly meetings: readonly { readonly id: string; readonly held_day: number | null }[];
-  readonly actions: readonly {
-    readonly origin_meeting: string;
-    readonly due_day: number;
-    readonly status: 'open' | 'closed';
-  }[];
+  readonly meetings: Parameters<typeof allActions>[0] &
+    readonly { readonly held_day: number | null }[];
+  readonly actions: Parameters<typeof allActions>[2];
 }
 interface FollowUps {
-  readonly provisional_action_follow_up: readonly {
-    readonly group: string;
-    readonly check: string;
-    readonly events: readonly { readonly kind: string }[];
-  }[];
+  readonly provisional_action_follow_up: Parameters<typeof allActions>[1];
+}
+interface Parties {
+  readonly personas: readonly { readonly id: string; readonly company: string }[];
+  readonly companies: readonly { readonly id: string; readonly party_type: string }[];
 }
 interface Rfis {
   readonly rfis: readonly { readonly status: string; readonly response_due_day: number }[];
 }
 
-const openActions = (data: Operations) => data.actions.filter((one) => one.status === 'open');
-const overdue = (data: Operations) => openActions(data).filter((one) => one.due_day < 0).length;
-/** A follow-up the checker has not accepted is still somebody's to do. */
-const isAccepted = (row: FollowUps['provisional_action_follow_up'][number]) =>
-  row.events.some((event) => event.kind === 'accepted');
+/** The same list, with the same states, as the actions page: the two must never disagree. */
+async function actions(): Promise<readonly Action[] | undefined> {
+  const [own, data, parties] = await Promise.all([
+    seed<FollowUps>(OWN),
+    seed<Operations>(OPERATIONS),
+    seed<Parties>(PARTIES),
+  ]);
+  if (!own || !data || !parties) return undefined;
+  const isOnSite = (personId: string) => {
+    const company = parties.personas.find((p) => p.id === personId)?.company;
+    return worksSaturday(parties.companies.find((c) => c.id === company)?.party_type);
+  };
+  return allActions(
+    data.meetings,
+    own.provisional_action_follow_up,
+    data.actions,
+    uaeToday(),
+    isOnSite,
+  );
+}
+const open = (all: readonly Action[]) => all.filter((one) => one.state !== 'accepted');
+const overdue = (all: readonly Action[]) => all.filter((one) => one.isOverdue).length;
 
 export const tiles: readonly TileDef[] = [
   {
@@ -37,16 +55,16 @@ export const tiles: readonly TileDef[] = [
     page: 'minutes',
     sides: ['client'],
     load: async () => {
-      const data = await seed<Operations>(OPERATIONS);
+      const [data, all] = await Promise.all([seed<Operations>(OPERATIONS), actions()]);
       const held = (data?.meetings ?? []).flatMap((one) =>
         one.held_day !== null && one.held_day <= 0 ? [{ ...one, held_day: one.held_day }] : [],
       );
       const [last] = held.sort((a, b) => b.held_day - a.held_day);
-      if (!data || !last) return undefined;
-      const late = overdue(data);
+      if (!all || !last) return undefined;
+      const late = overdue(all);
       return {
         title: { en: 'Open actions from meetings', ar: 'إجراءات الاجتماعات المفتوحة' },
-        value: openActions(data).length,
+        value: open(all).length,
         second: { value: late, label: { en: 'overdue', ar: 'متأخرة' } },
         line: {
           en: `Last weekly meeting: ${days(-last.held_day).en} ago`,
@@ -61,15 +79,12 @@ export const tiles: readonly TileDef[] = [
     page: 'actions',
     sides: ['consultant'],
     load: async () => {
-      const [own, data] = await Promise.all([seed<FollowUps>(OWN), seed<Operations>(OPERATIONS)]);
-      if (!own || !data) return undefined;
-      const today = own.provisional_action_follow_up.filter(
-        (row) => row.check === 'today' && !isAccepted(row),
-      ).length;
-      const late = overdue(data);
+      const all = await actions();
+      if (!all) return undefined;
+      const late = overdue(all);
       return {
         title: { en: 'Actions to check today', ar: 'إجراءات للتحقق منها اليوم' },
-        value: today,
+        value: all.filter((one) => one.state === 'check_today').length,
         second: { value: late, label: { en: 'overdue', ar: 'متأخرة' } },
         line: { en: 'Yours to verify on site', ar: 'عليكم التحقق منها في الموقع' },
         tone: late > 0 ? 'danger' : 'neutral',
@@ -98,19 +113,20 @@ export const tiles: readonly TileDef[] = [
     id: 'actions',
     page: 'actions',
     sides: ['contractor'],
-    load: async () => {
-      const [own, data] = await Promise.all([seed<FollowUps>(OWN), seed<Operations>(OPERATIONS)]);
-      if (!own || !data) return undefined;
-      const ours = own.provisional_action_follow_up.filter(
-        (row) => row.group === 'contractor' && !isAccepted(row),
+    load: async (reader) => {
+      const [all, parties] = await Promise.all([actions(), seed<Parties>(PARTIES)]);
+      if (!all || !parties) return undefined;
+      const staff = new Set(
+        parties.personas.filter((p) => p.company === reader.companyId).map((p) => p.id),
       );
-      const today = ours.filter((row) => row.check === 'today').length;
+      const ours = open(all).filter((one) => staff.has(one.owner));
+      const late = overdue(ours);
       return {
         title: { en: 'Meeting actions on you', ar: 'إجراءات الاجتماعات المطلوبة منكم' },
         value: ours.length,
-        second: { value: today, label: { en: 'checked today', ar: 'تُتحقق اليوم' } },
+        second: { value: late, label: { en: 'overdue', ar: 'متأخرة' } },
         line: { en: 'Yours to close before the check', ar: 'عليكم إغلاقها قبل التحقق' },
-        tone: 'neutral',
+        tone: late > 0 ? 'danger' : 'neutral',
       };
     },
   },

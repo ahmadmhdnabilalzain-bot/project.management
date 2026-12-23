@@ -80,30 +80,3 @@ export function useSeed<T>(data: unknown, parse: (resolved: unknown) => T): T {
     [data, parse, formatters],
   );
 }
-
-/** Nothing happens on a Sunday or on 1 January; offices are closed on Saturdays as well. */
-function isDayOff(day: string, worksSaturday: boolean): boolean {
-  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-  return weekday === 0 || (weekday === 6 && !worksSaturday) || day.endsWith('-01-01');
-}
-
-/**
- * Moves each `day` and `*_day` to a working day of the one who acts, before `resolveSeed`: the
- * past further back and the future further on, so that nothing changes side of today and the
- * order of a record's dates stays. `site` is the site's week, Monday to Saturday.
- */
-export function onWorkingDays(value: unknown, today: string, week: 'office' | 'site'): unknown {
-  if (Array.isArray(value)) return value.map((item) => onWorkingDays(item, today, week));
-  if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => {
-      if (!/^(.*_)?day$/.test(key) || !Number.isInteger(item)) {
-        return [key, onWorkingDays(item, today, week)];
-      }
-      let offset = item as number;
-      const step = offset < 0 ? -1 : 1;
-      while (isDayOff(dayFrom(today, offset), week === 'site')) offset += step;
-      return [key, offset];
-    }),
-  );
-}

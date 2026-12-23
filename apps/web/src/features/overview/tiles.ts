@@ -19,6 +19,7 @@ const TILES: Readonly<Record<Side, readonly string[]>> = {
     'handover',
     'authority.inspections',
     'money.claims',
+    'systems.systems',
     'communication.meeting',
     'people.workforce',
     'quality-safety.safety',
@@ -27,6 +28,7 @@ const TILES: Readonly<Record<Side, readonly string[]>> = {
   ],
   consultant: [
     'waiting',
+    'systems.systems',
     'quality-safety.inspections',
     'communication.checks',
     'late',
