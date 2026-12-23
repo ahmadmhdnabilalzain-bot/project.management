@@ -550,6 +550,18 @@ half an hour after the first.
 - The next bundle is #393. Two new workers: documents of people and companies (M11-2a), and the
   rest of the planned progress (M04-3a).
 
+**09:00 to 09:14, the leader** (status messages to the owner, no answer needed)
+
+- The owner was told: what #377 brought, that the first demo story is not clickable yet and which
+  pieces it still needs.
+- Four reviews came back, none with a way for one company to see the data of another: submittals
+  after an answer approved (#383); workflow rules (#391), meeting notices (#392) and the signing
+  follow-ups (#388) sent back for small corrections.
+- Two gaps found. The server writes notices but the web shows none: a new worker builds the bell and
+  My Work. The Helm chart has no program that draws PDFs, so a real server would make no review
+  sheet and no stamped drawing: next task of the worker on the stamped file.
+- Outdated test runs at GitHub were cancelled so that #393 goes first.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
