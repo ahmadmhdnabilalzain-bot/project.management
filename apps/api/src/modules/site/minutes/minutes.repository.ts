@@ -8,6 +8,8 @@ import {
   meetingMinutes,
   organisations,
   participants,
+  projectMemberRoles,
+  projectMembers,
   users,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -130,6 +132,28 @@ export class MinutesRepository {
       active: status === 'active',
       hasLogin: accessMode === 'user',
     }));
+  }
+
+  /** Companies of the project with a seat in one of the roles. */
+  async companiesWithRole(
+    tx: TenantTransaction,
+    projectId: string,
+    roleKeys: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const rows = await tx
+      .selectDistinct({ id: participants.organisationId })
+      .from(projectMembers)
+      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+      .innerJoin(projectMemberRoles, eq(projectMemberRoles.projectMemberId, projectMembers.id))
+      .where(
+        and(
+          eq(projectMembers.projectId, projectId),
+          inArray(projectMemberRoles.roleKey, [...roleKeys]),
+          isNull(projectMembers.deletedAt),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
   }
 
   async personNames(

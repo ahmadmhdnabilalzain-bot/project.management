@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { MinuteItemInput } from '@pm/contracts';
-import type { Principal } from '@pm/policy';
+import { type Permission, type Principal, ROLE_GRANTS, ROLE_IDS } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { siteDate } from '../weather/weather-days.js';
 import type { MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
@@ -12,6 +12,9 @@ import {
 } from './domain/audience.js';
 import { type CheckedItem, checkForIssue } from './domain/issue-rules.js';
 import type { MinutesDependencies } from './minutes.service.js';
+
+const rolesHolding = (permission: Permission): string[] =>
+  ROLE_IDS.filter((role) => ROLE_GRANTS[role].permissions.includes(permission));
 
 const actionPrefix = (series: SeriesRow): string => `A${series.numberingPrefix.slice(1)}`;
 
@@ -71,6 +74,16 @@ export class MinutesIssue {
       heldOn,
       issuer,
       active,
+      canAct: await this.deps.minutes.companiesWithRole(
+        tx,
+        projectId,
+        rolesHolding('meeting_action:edit'),
+      ),
+      canCheck: await this.deps.minutes.companiesWithRole(
+        tx,
+        projectId,
+        rolesHolding('meeting_action:close'),
+      ),
       readable: new Set(withLogin.map((company) => company.organisationId)),
       attended: new Set(
         came.flatMap(({ organisationId, userId }) =>

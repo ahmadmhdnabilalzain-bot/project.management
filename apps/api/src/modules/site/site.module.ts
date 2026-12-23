@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -28,6 +28,9 @@ import { ActionsController } from './actions/actions.controller.js';
 import { ActionsRepository } from './actions/actions.repository.js';
 import { ActionsService } from './actions/actions.service.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { meetingActionFiles } from './actions/action-attachments.js';
 import { MinutesController } from './minutes/minutes.controller.js';
 import { MinutesRepository } from './minutes/minutes.repository.js';
 import { MinutesService } from './minutes/minutes.service.js';
@@ -42,7 +45,7 @@ import { WeatherService } from './weather/weather.service.js';
  * `WeatherDays` port (P-11).
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [AttachmentsModule, IdempotencyModule],
   controllers: [
     SiteController,
     MeetingController,
@@ -275,4 +278,13 @@ import { WeatherService } from './weather/weather.service.js';
   ],
   exports: [WeatherService, WeatherIngestService],
 })
-export class SiteModule {}
+export class SiteModule implements OnModuleInit {
+  constructor(
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(Database) private readonly database: Database,
+  ) {}
+
+  onModuleInit(): void {
+    this.attachable.register(meetingActionFiles(this.database));
+  }
+}

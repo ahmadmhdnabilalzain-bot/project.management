@@ -12,6 +12,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './auth-session-harness.js';
+import { meetingNoticeDelivery } from './meeting-notices.js';
 import { type MigratedPostgres, startMigratedPostgres } from './migrated-postgres.js';
 import { type Person, seatsOn } from './seats.js';
 
@@ -34,6 +35,11 @@ export interface Party {
   readonly browser: Browser;
 }
 let database: ReturnType<MigratedPostgres['createAppDatabase']>;
+/** Hands the meeting events of the outbox to the notification planner. */
+export const deliverNotices = async (): Promise<void> => {
+  await meetingNoticeDelivery(fixture, database, TENANT, PROJECT)();
+};
+
 /** For a test that has to move a stored date into the past. */
 export const fixtureRun = (text: string, values: unknown[]) =>
   fixture.adminPool.query(text, values);

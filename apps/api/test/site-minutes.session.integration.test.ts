@@ -203,6 +203,10 @@ describe('issuing the minutes', () => {
       ['no company', { ...note('C'), kind: 'action' }],
       ['a day before the meeting', task('D', { dueOn: inDays(-3) })],
       ['a check before the due date', task('E', { checkOn: inDays(1) })],
+      [
+        'a checker that only reads actions',
+        task('F', { checkOrganisationId: client.person.organisationId }),
+      ],
     ];
     for (const [name, item] of cases) {
       version =

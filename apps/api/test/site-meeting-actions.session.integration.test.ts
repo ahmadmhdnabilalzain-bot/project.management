@@ -11,6 +11,7 @@ import {
   client,
   consultant,
   contractor,
+  deliverNotices,
   drafted,
   fixtureRun,
   inDays,
@@ -142,6 +143,45 @@ describe('an action of a meeting', () => {
     expect(flagged).toMatchObject({ flagged: true, status: 'open', actions: ['accept'] });
     const again = await step(consultant, action.id, 'flag', {});
     expect(again.statusCode, again.body).toBe(422);
+  });
+
+  it('tells_the_person_asked_of_a_flag_once', async () => {
+    const { action } = await asked('TOLD', { userId: contractor.person.userId });
+    await backdate(action.id);
+    await taken(consultant, action.id, 'flag', {});
+    await deliverNotices();
+    await deliverNotices();
+
+    const notices = async (who: Party) => {
+      const answer = await read(who, '/api/v1/me/notifications?limit=100');
+      expect(answer.statusCode, answer.body).toBe(200);
+      const { data } = answer.json() as { data: { title: string; record: { id: string } }[] };
+      return data.filter((notice) => notice.record.id === action.id).length;
+    };
+    expect(await notices(contractor)).toBe(1);
+    expect(await notices(consultant)).toBe(0);
+    expect(await notices(client)).toBe(0);
+  });
+
+  it('takes_a_file_from_the_company_asked_only_while_the_action_is_with_it', async () => {
+    const { action } = await asked('FILE');
+    const add = (who: Party) =>
+      write(who, 'POST', `${BASE}/attachments`, {
+        recordType: 'meeting_action',
+        recordId: action.id,
+        filename: 'method-statement.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 1000,
+      });
+    const own = await add(contractor);
+    expect(own.statusCode, own.body).toBe(201);
+    for (const who of [consultant, client, outsider]) {
+      const refused = await add(who);
+      expect([403, 404, 422], refused.body).toContain(refused.statusCode);
+    }
+    await taken(contractor, action.id, 'report-done', { note: 'Attached' });
+    const late = await add(contractor);
+    expect(late.json()).toMatchObject({ code: 'ATTACHMENT_RECORD_CLOSED' });
   });
 
   it('carries_to_the_next_meeting_of_its_series_under_the_same_number', async () => {
