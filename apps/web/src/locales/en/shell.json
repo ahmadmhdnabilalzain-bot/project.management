@@ -22,7 +22,8 @@
     "documentControl": "Drawings",
     "quality": "Quality",
     "open": "Menu",
-    "submittals": "Submittals"
+    "submittals": "Submittals",
+    "meetings": "Meetings"
   },
   "projects": {
     "none": "No project selected",
@@ -48,7 +49,8 @@
   "section": {
     "documentControl": "Drawings and their revisions.",
     "quality": "Inspection requests and their results.",
-    "submittals": "Materials and shop drawings sent for review."
+    "submittals": "Materials and shop drawings sent for review.",
+    "meetings": "Meetings, agendas and who attended."
   },
   "partyType": {
     "developer": "Developer",

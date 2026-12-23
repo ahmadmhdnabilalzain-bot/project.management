@@ -131,6 +131,8 @@ const WITH_SCOPE_CALLERS = [
   // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
   // binds the same for each project where that organisation has a live seat.
   'modules/signatures/services/step-challenge.commands.ts',
+  'modules/site/meetings/meeting-generation.ts',
+  'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
@@ -232,9 +234,12 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.waiting.ts',
   'modules/attachments/parent-record-access.policy.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
+  // The nightly job binds each company of the installation in turn, from the participants table.
+  'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting.commands.ts',
   // Meetings are readable by record grant: these bind the principal's organisation, never one
   // from the request.
+  'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
