@@ -12,20 +12,31 @@ export interface Figure {
   readonly aside?: string;
   readonly isAsideAlert?: boolean;
   readonly isAlert?: boolean;
-  /** The one figure the person acts on: it is given more room. */
-  readonly isPrimary?: boolean;
   /** Where its list is: an address, or a part of this page. */
   readonly to: { readonly path: string; readonly search?: object } | { readonly anchor: string };
 }
 
-function Tile({ figure, children }: { readonly figure: Figure; readonly children: ReactNode }) {
-  const className = cx(
-    'flex h-full flex-col rounded-card border px-4 py-1.5 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5',
-    // What the person has to act on stands apart, in the tone of "your turn".
-    figure.isPrimary
-      ? 'border-accent-line bg-accent-soft hover:border-accent'
-      : 'border-card-line bg-surface hover:border-border',
-  );
+/** The few figures a page is judged by stand large; the rest are rows of an index. */
+/** What is waiting for the person carries the yellow mark, and nothing else does. */
+const WAITING = ['waiting', 'returned', 'due'];
+/** Each row of the index is filled to its end, whatever the number of cells. */
+function spanOf(index: number, count: number): string {
+  if (count === 1) return 'sm:col-span-12';
+  if (count === 2 || (count === 5 && index < 2)) return 'sm:col-span-6';
+  if (count === 3 || count === 6 || (count === 5 && index >= 2)) return 'sm:col-span-4';
+  if (count === 7 && index >= 4) return 'sm:col-span-6 xl:col-span-4';
+  return 'sm:col-span-6 xl:col-span-3';
+}
+
+function Open({
+  figure,
+  className,
+  children,
+}: {
+  readonly figure: Figure;
+  readonly className: string;
+  readonly children: ReactNode;
+}) {
   const { to } = figure;
   if ('anchor' in to) {
     return (
@@ -51,66 +62,88 @@ function Tile({ figure, children }: { readonly figure: Figure; readonly children
   );
 }
 
-const MOST_IN_A_ROW = 5;
+/** Label on one line, the number on one baseline, the note under it: the same in every cell. */
+function Cell({ figure, isLarge }: { readonly figure: Figure; readonly isLarge: boolean }) {
+  const isWaiting = WAITING.includes(figure.id) && figure.value !== '0';
+  return (
+    <Open figure={figure} className="group flex h-full flex-col gap-1 py-3 hover:bg-accent-soft">
+      <span
+        className={cx(
+          'truncate font-medium text-ink',
+          isWaiting && 'border-s-4 border-now ps-2',
+          isLarge && 'text-base',
+        )}
+      >
+        {figure.label}
+      </span>
+      <span className="flex items-baseline gap-x-3">
+        <span
+          className={cx(
+            'font-medium text-ink tabular-nums',
+            isLarge ? 'text-4xl 2xl:text-5xl' : 'text-2xl',
+          )}
+        >
+          {figure.value}
+        </span>
+        {figure.aside && (
+          <span
+            className={cx(
+              'text-sm',
+              figure.isAsideAlert ? 'font-medium text-critical' : 'text-text-muted',
+            )}
+          >
+            {figure.aside}
+          </span>
+        )}
+      </span>
+      {figure.note && (
+        <span
+          className={cx(
+            'text-sm group-hover:underline',
+            figure.isAlert ? 'font-medium text-critical' : 'text-text-muted',
+          )}
+        >
+          {figure.note}
+        </span>
+      )}
+    </Open>
+  );
+}
 
-/** The row of figures at the head of a project. Each opens the list it counts. */
+/** The figures of a project: those it is judged by stand large. Each opens the list it counts. */
 export function Figures({
   label,
   figures,
+  exhibits,
 }: {
   readonly label: string;
   readonly figures: readonly Figure[];
+  /** The ids that stand large, for this side. */
+  readonly exhibits: readonly string[];
 }) {
   if (figures.length === 0) return null;
-  const isDense = figures.length > MOST_IN_A_ROW;
+  const large = figures.filter((figure) => exhibits.includes(figure.id));
+  const rows = figures.filter((figure) => !exhibits.includes(figure.id));
+  const largeSpan = ['', 'sm:col-span-12', 'sm:col-span-6', 'sm:col-span-4'][large.length];
   return (
-    <ul
-      aria-label={label}
-      className={cx(
-        'gap-3',
-        // A few stand in one row with the first given more room; more stand in equal ranks.
-        figures.length > MOST_IN_A_ROW ? 'grid grid-cols-2 lg:grid-cols-4' : 'flex flex-wrap',
-      )}
-    >
-      {figures.map((figure) => (
+    <ul aria-label={label} className="grid grid-cols-12 gap-x-8">
+      {large.map((figure) => (
+        <li
+          key={figure.id}
+          className={cx('col-span-12 mb-6 min-w-0 border-t border-ink', largeSpan)}
+        >
+          <Cell figure={figure} isLarge />
+        </li>
+      ))}
+      {rows.map((figure, index) => (
         <li
           key={figure.id}
           className={cx(
-            'min-w-0',
-            figures.length <= MOST_IN_A_ROW &&
-              (figure.isPrimary ? 'grow-[2] basis-full lg:basis-64' : 'grow basis-36'),
+            'col-span-12 min-w-0 border-t border-divider-strong',
+            spanOf(index, rows.length),
           )}
         >
-          <Tile figure={figure}>
-            <span
-              className={figure.isPrimary ? 'font-medium text-text' : 'text-sm text-text-muted'}
-            >
-              {figure.label}
-            </span>
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <span
-                className={cx(
-                  'font-medium tabular-nums',
-                  isDense || !figure.isPrimary ? 'text-2xl' : 'text-[2.75rem] leading-12',
-                  isDense && 'leading-8',
-                  figure.isAlert ? 'text-critical' : 'text-ink',
-                )}
-              >
-                {figure.value}
-              </span>
-              {figure.aside && (
-                <span
-                  className={cx(
-                    'text-sm',
-                    figure.isAsideAlert ? 'font-medium text-critical' : 'text-text-muted',
-                  )}
-                >
-                  {figure.aside}
-                </span>
-              )}
-            </span>
-            {figure.note && <span className="text-sm text-text-muted">{figure.note}</span>}
-          </Tile>
+          <Cell figure={figure} isLarge={false} />
         </li>
       ))}
     </ul>

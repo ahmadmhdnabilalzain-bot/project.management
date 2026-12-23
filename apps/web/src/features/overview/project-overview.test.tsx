@@ -364,10 +364,12 @@ describe('project overview', () => {
     });
 
     await figure(/Days to contract completion/);
+    // The figures the project is judged by stand first and large, the index after them.
     expect(await tiles()).toEqual([
-      'Waiting for your decision',
-      'Days to contract completion',
+      'Certified progress',
       'Late with others',
+      'Days to contract completion',
+      'Waiting for your decision',
       'Submittals in review',
     ]);
     expect(screen.getByRole('region', { name: 'Waiting for your decision' })).toBeInTheDocument();
@@ -388,7 +390,12 @@ describe('project overview', () => {
     });
 
     await figure(/Certified progress|Drawings/);
-    expect((await tiles())[0]).toBe('Waiting for your review');
+    expect(await tiles()).toContain('Waiting for your review');
+    expect(screen.getByRole('link', { name: 'See what waits' })).toHaveAttribute(
+      'href',
+      `${path}/document-control/submittals`,
+    );
+    expect(screen.getByRole('img', { name: 'Stage: Construction' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Waiting for your review' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Days to contract completion/ })).toBeNull();
   });
@@ -409,7 +416,10 @@ describe('project overview', () => {
     });
 
     await figure(/Came back to you\s*1/);
-    expect((await tiles())[0]).toBe('Came back to you');
+    expect(await tiles()).toContain('Came back to you');
+    expect(
+      screen.getByRole('heading', { name: '1 submittal came back to you' }),
+    ).toBeInTheDocument();
     const back = screen.getByRole('region', { name: 'Came back to you' });
     expect(within(back).getByRole('link', { name: 'Pump room layout' })).toBeInTheDocument();
   });
