@@ -265,6 +265,14 @@ describe('issuing the minutes', () => {
     expect((await read(outsider, url)).statusCode).toBe(404);
   });
 
+  it('refuses_a_version_that_is_not_the_one_read', async () => {
+    const held = await meeting('STL');
+    const page = await drafted(held.id, [note('Progress')]);
+    const early = await issue(consultant, held.id, (page.draft?.rowVersion ?? 0) - 1);
+    expect(early.statusCode, early.body).toBe(409);
+    expect(parsed(await read(consultant, minutesUrl(held.id))).issued).toBeNull();
+  });
+
   it('freezes_what_was_issued', async () => {
     const held = await meeting('FRZ');
     const page = await drafted(held.id, [note('Progress')]);

@@ -1,8 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type {
   IssuedMinutesResponse,
   MeetingMinutesResponse,
-  MinuteItemInput,
   MinutesCommand,
   PutMinutesDraftRequest,
 } from '@pm/contracts';
@@ -22,18 +21,12 @@ import {
   NotMinutesIssuerError,
   ProjectNotFoundError,
 } from '../site.errors.js';
-import { siteDate } from '../weather/weather-days.js';
 import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
-import {
-  itemAudience,
-  type MinutesCompanies,
-  type MinutesRole,
-  READS_ISSUED_MINUTES,
-} from './domain/audience.js';
-import { type CheckedItem, checkForIssue } from './domain/issue-rules.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
-import type { ActionRow, MinutesRepository, MinutesRow } from './minutes.repository.js';
+import { MinutesIssue } from './minutes.issue.js';
+import type { MinutesRepository } from './minutes.repository.js';
+import { presentMinutes } from './minutes.view.js';
 
 export interface MinutesDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -63,17 +56,13 @@ const isWritableIn = (status: string): boolean =>
   (WRITABLE_IN as readonly string[]).includes(status);
 
 /** `ACT-<project>-<chair>-<series>-<seq>`, counted per series so that no number tells of others. */
-const actionPrefix = (series: SeriesRow): string => `A${series.numberingPrefix.slice(1)}`;
-
-function actionRef(formatted: string, series: SeriesRow, chairCode: string): string {
-  const cut = formatted.lastIndexOf('-');
-  const project = formatted.slice(actionPrefix(series).length + 1, cut);
-  return `ACT-${project}-${chairCode}-${series.code}${formatted.slice(cut)}`;
-}
-
 /** The minutes of one meeting: the issuing company's draft, and what it issued. */
 export class MinutesService {
-  constructor(private readonly deps: MinutesDependencies) {}
+  private readonly issuer: MinutesIssue;
+
+  constructor(private readonly deps: MinutesDependencies) {
+    this.issuer = new MinutesIssue(deps);
+  }
 
   async page(caller: SiteCaller & Principal, projectId: string, meetingId: string) {
     const scope = { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId };
@@ -93,28 +82,8 @@ export class MinutesService {
       await assertTakesPart(tx, projectId, caller.orgId);
       const row = await this.deps.minutes.issued(tx, projectId, { minutesId });
       if (row === undefined) throw new ProjectNotFoundError();
-      return this.present(tx, row);
+      return presentMinutes(this.deps.minutes, tx, row);
     });
-  }
-
-  private async numberActions(
-    tx: TenantTransaction,
-    projectId: string,
-    issuer: string,
-    series: SeriesRow,
-    count: number,
-  ): Promise<string[]> {
-    if (count === 0) return [];
-    const chairCode = await this.deps.shortCodes.issue(tx, { projectId, organisationId: issuer });
-    const numbers: string[] = [];
-    for (let at = 0; at < count; at += 1) {
-      const number = await this.deps.numbering.allocateNumber(tx, {
-        projectId,
-        series: actionPrefix(series),
-      });
-      numbers.push(actionRef(number.formatted, series, chairCode));
-    }
-    return numbers;
   }
 
   /** Only the company that runs the series, while it may write, on a meeting it can see. */
@@ -199,7 +168,7 @@ export class MinutesService {
     target: MinutesTarget,
     expectedVersion: number,
   ): Promise<MeetingMinutesResponse> {
-    const { principal, projectId } = target;
+    const { principal } = target;
     const { meeting, series } = await this.assertMayChange(tx, target);
     const draft = await this.deps.minutes.draft(tx, meeting.id, { lock: true });
     // Read after the lock: a second issue waited for the first and now sees it.
@@ -212,182 +181,8 @@ export class MinutesService {
       );
     }
 
-    const issuer = principal.orgId;
-    const companies = await this.deps.minutes.companies(tx, projectId);
-    const withLogin = companies.filter((company) => company.hasLogin);
-    const active = new Set(withLogin.filter((c) => c.active).map((c) => c.organisationId));
-    const attendees = await this.deps.meetings.attendees(tx, meeting.id);
-    const came = attendees.filter(
-      ({ attendance }) => attendance !== null && !attendance.startsWith('absent'),
-    );
-    const { timeZone } = await this.deps.settings.find(tx, projectId);
-    const heldOn = siteDate(meeting.heldAt, timeZone);
-    const items = checkForIssue(draft.items, {
-      heldOn,
-      issuer,
-      active,
-      readable: new Set(withLogin.map((company) => company.organisationId)),
-      attended: new Set(
-        came.flatMap(({ organisationId, userId }) =>
-          userId === null ? [] : [`${organisationId} ${userId}`],
-        ),
-      ),
-    });
-    const invited = [...new Set(attendees.map((attendee) => attendee.organisationId))].filter(
-      (id) => withLogin.some((company) => company.organisationId === id),
-    );
-    const readers = withLogin
-      .filter((c) => c.active && (READS_ISSUED_MINUTES as readonly string[]).includes(c.partyType))
-      .map((company) => company.organisationId);
-    const audiences: MinutesCompanies = { issuer, invited, readers };
-
-    // Numbers first: the numbering lock is taken before anything that audits.
-    const acting = items.filter((item) => item.action !== null).length;
-    const numbers = await this.numberActions(tx, projectId, issuer, series, acting);
-
-    const keys = { tenantId: meeting.tenantId, projectId, ownerOrgId: issuer };
-    const minutesId = randomUUID();
-    await this.deps.minutes.insertMinutes(tx, {
-      ...keys,
-      id: minutesId,
-      meetingId: meeting.id,
-      versionNo: 1,
-      meetingRef: meeting.ref,
-      heldOn,
-      titleEn: series.titleEn,
-      titleAr: series.titleAr,
-      issuedBy: principal.userId,
-    });
-    const headerReaders = new Map<string, MinutesRole>();
-    for (const orgId of [...invited, ...readers]) {
-      if (orgId !== issuer) headerReaders.set(orgId, 'copy');
-    }
-    const perItem = items.map((item) => ({
-      item,
-      audience: itemAudience(
-        { visibility: item.visibility, tagged: item.taggedOrganisationIds, action: item.action },
-        audiences,
-      ),
-    }));
-    for (const { audience } of perItem) {
-      for (const orgId of audience.keys()) headerReaders.set(orgId, 'copy');
-    }
-    await this.share(tx, principal, 'meeting_minutes', minutesId, issuer, headerReaders);
-
-    const names = await this.deps.minutes.personNames(
-      tx,
-      attendees.flatMap((attendee) => (attendee.userId === null ? [] : [attendee.userId])),
-    );
-    await this.deps.minutes.insertAttendees(
-      tx,
-      attendees.map((attendee) => ({
-        ...keys,
-        id: randomUUID(),
-        minutesId,
-        organisationId: attendee.organisationId,
-        personName: attendee.userId === null ? null : (names.get(attendee.userId) ?? null),
-        attendance: attendee.attendance ?? 'absent',
-      })),
-    );
-
-    for (const [seq, { item, audience }] of perItem.entries()) {
-      const actionId = item.action === null ? null : randomUUID();
-      if (actionId !== null && item.action !== null) {
-        const ref = numbers.shift();
-        if (ref === undefined) throw new Error('An action has no number.');
-        const { assignee, personId, dueOn, checker, checkOn } = item.action;
-        await this.deps.minutes.insertAction(tx, {
-          ...keys,
-          id: actionId,
-          ref,
-          seriesId: series.id,
-          meetingId: meeting.id,
-          itemKey: item.itemKey,
-          textEn: item.textEn,
-          textAr: item.textAr,
-          assigneeOrgId: assignee,
-          assigneeUserId: personId,
-          assigneeName: personId === null ? null : (names.get(personId) ?? null),
-          dueOn,
-          checkOrgId: checker,
-          checkOn,
-          hasCost: item.hasCost,
-          createdBy: principal.userId,
-        });
-        await this.share(tx, principal, 'meeting_action', actionId, issuer, audience);
-      }
-      await this.insertItem(tx, keys, minutesId, seq + 1, item, actionId);
-      await this.share(
-        tx,
-        principal,
-        'minutes_item',
-        this.itemId(minutesId, item.itemKey),
-        issuer,
-        audience,
-      );
-    }
-
-    await this.deps.audit.record(tx, {
-      actorType: 'user',
-      actorId: principal.userId,
-      action: 'minutes.issued',
-      recordType: 'meeting_minutes',
-      recordId: minutesId,
-      after: { meetingId: meeting.id, heldOn, items },
-    });
+    await this.issuer.publish(tx, principal, meeting, series, draft.items);
     return this.read(tx, target);
-  }
-
-  /** The row id of an item: fixed by its version and key, so the grant names what was inserted. */
-  private itemId(minutesId: string, itemKey: string): string {
-    const hex = createHash('sha256').update(`${minutesId} ${itemKey}`).digest('hex');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-  }
-
-  private async insertItem(
-    tx: TenantTransaction,
-    keys: { tenantId: string; projectId: string; ownerOrgId: string },
-    minutesId: string,
-    seq: number,
-    item: CheckedItem,
-    actionId: string | null,
-  ): Promise<void> {
-    await this.deps.minutes.insertItem(tx, {
-      ...keys,
-      id: this.itemId(minutesId, item.itemKey),
-      minutesId,
-      itemKey: item.itemKey,
-      seq,
-      kind: item.kind,
-      textEn: item.textEn,
-      textAr: item.textAr,
-      decidedByPartyClass: item.decidedByPartyClass,
-      contractualFlag: item.contractualFlag,
-      visibility: item.visibility,
-      hasCost: item.hasCost,
-      actionId,
-    });
-  }
-
-  /** The originator first: until it exists the company cannot read what it just wrote. */
-  private async share(
-    tx: TenantTransaction,
-    { userId }: Principal,
-    recordType: 'meeting_minutes' | 'minutes_item' | 'meeting_action',
-    recordId: string,
-    issuer: string,
-    audience: ReadonlyMap<string, MinutesRole>,
-  ): Promise<void> {
-    const actor = { userId };
-    await this.deps.grants.grant(tx, actor, {
-      recordType,
-      recordId,
-      orgId: issuer,
-      grantRole: 'originator',
-    });
-    for (const [orgId, grantRole] of audience) {
-      await this.deps.grants.grant(tx, actor, { recordType, recordId, orgId, grantRole });
-    }
   }
 
   private async assertNotIssued(tx: TenantTransaction, target: MinutesTarget): Promise<void> {
@@ -422,74 +217,8 @@ export class MinutesService {
     return {
       meetingId,
       draft: draft === undefined ? null : { rowVersion: draft.rowVersion, items: draft.items },
-      issued: row === undefined ? null : await this.present(tx, row),
+      issued: row === undefined ? null : await presentMinutes(this.deps.minutes, tx, row),
       actions,
-    };
-  }
-
-  private async present(tx: TenantTransaction, row: MinutesRow): Promise<IssuedMinutesResponse> {
-    const items = await this.deps.minutes.items(tx, row.id);
-    const attendees = await this.deps.minutes.attendees(tx, row.id);
-    const actions = new Map(
-      (
-        await this.deps.minutes.actions(
-          tx,
-          items.flatMap((item) => (item.actionId === null ? [] : [item.actionId])),
-        )
-      ).map((action) => [action.id, action]),
-    );
-    const names = await this.deps.minutes.companyNames(tx, [
-      ...attendees.map((attendee) => attendee.organisationId),
-      ...[...actions.values()].flatMap((a) => [a.assigneeOrgId, a.checkOrgId]),
-    ]);
-    const company = (id: string) => names.get(id) ?? { nameEn: '', nameAr: null };
-    const action = (found: ActionRow) => ({
-      id: found.id,
-      ref: found.ref,
-      meetingId: found.meetingId,
-      textEn: found.textEn,
-      textAr: found.textAr,
-      organisationId: found.assigneeOrgId,
-      organisationName: company(found.assigneeOrgId),
-      personName: found.assigneeName,
-      dueOn: found.dueOn,
-      checkOrganisationId: found.checkOrgId,
-      checkOrganisationName: company(found.checkOrgId),
-      checkOn: found.checkOn,
-      hasCost: found.hasCost,
-      status: found.status as 'open',
-    });
-    return {
-      id: row.id,
-      meetingId: row.meetingId,
-      meetingRef: row.meetingRef,
-      heldOn: row.heldOn,
-      titleEn: row.titleEn,
-      titleAr: row.titleAr,
-      versionNo: row.versionNo,
-      status: 'issued_for_comment',
-      issuedAt: row.issuedAt.toISOString(),
-      attendees: attendees.map((attendee) => ({
-        organisationId: attendee.organisationId,
-        organisationName: company(attendee.organisationId),
-        personName: attendee.personName,
-        attendance: attendee.attendance as IssuedMinutesResponse['attendees'][number]['attendance'],
-      })),
-      items: items.map((item) => {
-        const found = item.actionId === null ? undefined : actions.get(item.actionId);
-        return {
-          itemKey: item.itemKey,
-          seq: item.seq,
-          kind: item.kind as MinuteItemInput['kind'],
-          textEn: item.textEn,
-          textAr: item.textAr,
-          decidedByPartyClass: item.decidedByPartyClass as MinuteItemInput['decidedByPartyClass'],
-          contractualFlag: item.contractualFlag,
-          visibility: item.visibility as MinuteItemInput['visibility'],
-          hasCost: item.hasCost,
-          action: found === undefined ? null : action(found),
-        };
-      }),
     };
   }
 }
