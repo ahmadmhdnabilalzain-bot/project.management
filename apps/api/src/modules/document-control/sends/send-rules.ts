@@ -75,6 +75,11 @@ export async function assertSendable(
   const revision = found.revisions.find((entry) => entry.revisionNo === question.revisionNo);
   if (revision === undefined) throw hidden();
   if (!ANSWERED.has(revision.state)) throw sendErrors.answerNotReturned();
+  // The subcontractor may build from what is sent, so only the newest answer leaves.
+  const replaced = found.revisions.some(
+    (later) => later.revisionNo > revision.revisionNo && ANSWERED.has(later.state),
+  );
+  if (replaced) throw sendErrors.superseded();
 
   const contact = await repository.lockContact(tx, projectId, question.contactId);
   if (contact === null) {

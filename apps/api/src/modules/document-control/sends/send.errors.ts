@@ -36,6 +36,8 @@ export const sendErrors = {
   unconfirmed: (message: string) => new SendError(codes.contactUnconfirmed, message),
   answerNotReturned: () =>
     new SendError(codes.answerNotReturned, 'The answer to this revision has not come back.'),
+  superseded: () =>
+    new SendError(codes.answerSuperseded, 'A later revision of this submittal has been answered.'),
   fileNotSendable: (attachmentId: string) =>
     new SendError(codes.fileNotSendable, 'This file cannot be sent.', [
       { path: 'attachmentIds', message: attachmentId },

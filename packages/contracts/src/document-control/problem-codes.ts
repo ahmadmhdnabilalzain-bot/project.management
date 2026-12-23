@@ -31,6 +31,7 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   submittalCopyRefused: 'SUBMITTAL_COPY_REFUSED',
   /** Nothing is sent to a subcontractor before the consultant's answer has come back. */
   answerNotReturned: 'ANSWER_NOT_RETURNED',
+  answerSuperseded: 'ANSWER_SUPERSEDED',
   /** The company of the contact has no login-less place on the project, or the work is not its own. */
   notSubcontractorWork: 'NOT_SUBCONTRACTOR_WORK',
   /** The contact still waits for a second person, or is retired. */
@@ -65,6 +66,7 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   SUBMITTAL_COPY_NOT_READY: 422,
   SUBMITTAL_COPY_REFUSED: 422,
   ANSWER_NOT_RETURNED: 422,
+  ANSWER_SUPERSEDED: 422,
   NOT_SUBCONTRACTOR_WORK: 422,
   CONTACT_UNCONFIRMED: 422,
   CONTACT_ADDRESS_IN_USE: 422,

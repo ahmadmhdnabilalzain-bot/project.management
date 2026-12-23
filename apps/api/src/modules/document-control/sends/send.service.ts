@@ -489,6 +489,8 @@ export class SubcontractorSends {
 
 /** A stop before anything was offered to the server has a code of its own, and reads as stopped. */
 const SUPPRESSED = new Set<string>([
+  'SEND_ANSWER_SUPERSEDED',
+  'SEND_REPLACED',
   'SEND_TOO_OLD',
   'SEND_NOT_ALLOWED',
   'SEND_SENDER_INACTIVE',

@@ -34,6 +34,7 @@
     "REVISION_IN_REVIEW": "This revision is being reviewed and cannot be changed.",
     "SUBMITTAL_FILES_NOT_READY": "A file is still uploading or being checked. Try again when it is ready.",
     "ANSWER_NOT_RETURNED": "The consultant’s answer has not come back yet, so there is nothing to send.",
+    "ANSWER_SUPERSEDED": "A later revision has been answered. Send that answer instead.",
     "NOT_SUBCONTRACTOR_WORK": "This work is not recorded as that subcontractor’s.",
     "CONTACT_UNCONFIRMED": "This contact still needs a second person to confirm it.",
     "CONTACT_ADDRESS_IN_USE": "Your company already has a contact with this address.",
