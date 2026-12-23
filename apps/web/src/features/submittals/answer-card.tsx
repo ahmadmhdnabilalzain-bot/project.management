@@ -43,12 +43,14 @@ export function AnswerCard({
   return (
     <section
       aria-labelledby={labelId}
-      className="grid gap-x-6 gap-y-4 rounded-card border border-card-line bg-surface px-4 py-4 shadow-elev-1 md:grid-cols-[minmax(0,1fr)_auto] md:px-6"
+      className="grid gap-x-6 gap-y-4 rounded-card border border-card-line bg-surface px-4 py-4 shadow-elev-1 md:px-6 lg:grid-cols-[minmax(0,1fr)_auto]"
     >
       <div className="flex min-w-0 items-start gap-4">
+        {/* A review code is a Latin letter: the Arabic line height would push it off centre. */}
         {answer.outcomeCode && (
           <p
-            className={`grid size-16 shrink-0 place-items-center rounded-card border text-3xl font-medium ${TONES[answer.outcome]}`}
+            lang="en"
+            className={`grid size-16 shrink-0 place-items-center rounded-card border text-3xl leading-none font-medium ${TONES[answer.outcome]}`}
           >
             <bdi>{answer.outcomeCode}</bdi>
           </p>
@@ -75,7 +77,7 @@ export function AnswerCard({
         </div>
       </div>
       {!isRefusal(files.error) && documents.sheets.length + documents.stamped.length > 0 && (
-        <div className="flex flex-col justify-center gap-3 border-divider max-md:border-t max-md:pt-4 md:min-w-80 md:border-s md:ps-6">
+        <div className="flex flex-col justify-center gap-3 border-divider max-lg:border-t max-lg:pt-4 lg:min-w-80 lg:border-s lg:ps-6">
           <Unready
             projectId={projectId}
             submittalId={submittal.id}

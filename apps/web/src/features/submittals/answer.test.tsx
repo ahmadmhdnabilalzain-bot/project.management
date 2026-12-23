@@ -105,6 +105,14 @@ describe('the answer of a submittal', () => {
     expect(screen.getAllByText('Move the door to grid line 4.')).toHaveLength(1);
   });
 
+  it('puts_the_review_trail_after_the_document_once_there_is_an_answer', async () => {
+    await open({ records: [returned()] });
+    const [trail] = screen.getAllByRole('list', { name: 'Review steps' });
+    if (!trail) throw new Error('No trail.');
+    expect(answer().compareDocumentPosition(trail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(views().compareDocumentPosition(trail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('is_not_the_contractors_own_check_while_the_review_goes_on', async () => {
     const check = reviewStep({ ...decided, stepKey: 'contractorCheck', stageIndex: 0 });
     await open({

@@ -120,7 +120,8 @@ function Submittal({
           <AnswerCard projectId={projectId} submittal={submittal} answer={answer} onShow={show} />
         )}
         <TurnLine submittal={submittal} />
-        <StepStrip steps={steps} />
+        {/* Once there is an answer the document comes next, and the trail follows it. */}
+        {!answer && <StepStrip steps={steps} />}
       </div>
       {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -198,6 +199,11 @@ function Submittal({
           </Card>
         </div>
       </div>
+      {answer && (
+        <div className="mt-4">
+          <StepStrip steps={steps} />
+        </div>
+      )}
     </>
   );
 }
