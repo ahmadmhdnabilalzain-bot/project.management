@@ -1,0 +1,153 @@
+/** What a caller is shown of a request (design 04 §2.2): everything, the status only, or nothing. */
+import type { InspectionDetail, InspectionList, InspectionSummary } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
+import { may, visibilityOf } from './inspection.access.js';
+import { inspectionNotFound } from './inspection.errors.js';
+import type { InspectionRepository, StoredRequest } from './inspection.repository.js';
+
+export interface Caller {
+  readonly principal: Principal;
+  readonly projectId: string;
+}
+
+/** The open step of a workflow instance, for whoever may decide it. */
+export type OpenStepOf = (
+  tx: TenantTransaction,
+  instanceId: string,
+  organisationId: string,
+  userId: string,
+) => Promise<{ readonly stepId: string; readonly rowVersion: number } | null>;
+
+export const summaryOf = (
+  request: StoredRequest,
+  scheduledFor: Date | null,
+): InspectionSummary => ({
+  id: request.id,
+  ref: request.ref,
+  status: request.status as InspectionSummary['status'],
+  disciplineCode: request.disciplineCode,
+  wbsNodeId: request.wbsNodeId,
+  locationNodeId: request.locationNodeId,
+  ownerOrgId: request.ownerOrgId,
+  counterpartOrgId: request.counterpartOrgId,
+  attemptNo: request.currentAttemptNo,
+  scheduledFor: scheduledFor?.toISOString() ?? null,
+  rowVersion: request.rowVersion,
+});
+
+export class InspectionReads {
+  constructor(
+    private readonly repository: InspectionRepository,
+    private readonly openStepOf: OpenStepOf,
+  ) {}
+
+  /** A request the caller may see at all, with how much of it; else `404`. */
+  async visible(
+    tx: TenantTransaction,
+    { principal, projectId }: Caller,
+    id: string,
+    options: { readonly lock?: boolean } = {},
+  ) {
+    const request = await this.repository.find(tx, id, options);
+    if (request === null || request.projectId !== projectId) throw inspectionNotFound();
+    const visibility = visibilityOf(principal, projectId, request);
+    if (visibility === 'hidden') throw inspectionNotFound();
+    return { request, isInvolved: visibility === 'full' };
+  }
+
+  /**
+   * A page of what the caller may see. Rows the caller may not see are skipped here, so further
+   * pages are read until the page is full or the list ends.
+   */
+  async list(
+    tx: TenantTransaction,
+    { principal, projectId }: Caller,
+    filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
+    limit: number,
+  ): Promise<{ items: InspectionList['items']; next: InstantPosition | null }> {
+    const shown: StoredRequest[] = [];
+    let after = filter.after;
+    let next: InstantPosition | null = null;
+    let lastShown: InstantPosition | null = null;
+    for (;;) {
+      const rows = await this.repository.list(tx, projectId, { ...filter, after }, limit + 1);
+      for (const row of rows) {
+        if (visibilityOf(principal, projectId, row) === 'hidden') continue;
+        if (shown.length === limit) {
+          next = lastShown;
+          break;
+        }
+        shown.push(row);
+        lastShown = row.position;
+      }
+      if (next !== null || rows.length <= limit) break;
+      after = rows.at(-1)?.position;
+    }
+    const times = await this.repository.scheduledTimes(
+      tx,
+      shown.map((row) => row.id),
+    );
+    return { items: shown.map((row) => summaryOf(row, times.get(row.id) ?? null)), next };
+  }
+
+  async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<InspectionDetail> {
+    const { request, isInvolved } = await this.visible(tx, caller, id);
+    const { principal } = caller;
+    const attempt = await this.repository.attempt(tx, request);
+    const scheduled = await this.repository.scheduledTimes(tx, [request.id]);
+    const isInspector = principal.orgId === request.counterpartOrgId;
+    const items = isInvolved ? await this.repository.items(tx, attempt.id) : [];
+    const slots = isInvolved ? await this.repository.slots(tx, attempt.id) : [];
+    const actions = isInvolved ? await this.repository.actions(tx, attempt.id) : [];
+    const openStep =
+      isInspector &&
+      request.workflowInstanceId !== null &&
+      may(principal, caller.projectId, 'wir:inspect', request)
+        ? await this.openStepOf(tx, request.workflowInstanceId, principal.orgId, principal.userId)
+        : null;
+    return {
+      ...summaryOf(request, scheduled.get(request.id) ?? null),
+      noItpReason: request.noItpReason,
+      notes: isInvolved ? attempt.notes : null,
+      lang: attempt.lang as InspectionDetail['lang'],
+      result: attempt.result as InspectionDetail['result'],
+      isInvolved,
+      checklist: items.map((item) => ({
+        itemKey: item.itemKey,
+        textEn: item.textEn,
+        textAr: item.textAr,
+        mandatory: item.mandatory,
+        requesterAnswer:
+          item.requesterAnswer as InspectionDetail['checklist'][number]['requesterAnswer'],
+        requesterNaReason: item.requesterNaReason,
+        // The inspector's answers are theirs until the result is recorded.
+        inspectorAnswer: (isInspector || attempt.result !== null
+          ? item.inspectorAnswer
+          : 'unanswered') as InspectionDetail['checklist'][number]['inspectorAnswer'],
+        inspectorNaReason: isInspector || attempt.result !== null ? item.inspectorNaReason : null,
+        inspectorComment: isInspector || attempt.result !== null ? item.inspectorComment : null,
+      })),
+      slots: slots.map((slot) => ({
+        kind: slot.kind as InspectionDetail['slots'][number]['kind'],
+        startsAt: slot.startsAt.toISOString(),
+        endsAt: slot.endsAt.toISOString(),
+        byOrgId: slot.actorOrgId,
+        at: slot.at.toISOString(),
+      })),
+      commentActions: actions
+        .filter((action) => isInspector || action.issuedAt !== null)
+        .map((action) => ({
+          id: action.id,
+          text: action.text,
+          lang: action.lang as InspectionDetail['lang'],
+          dueOn: action.dueOn,
+          status: action.status as InspectionDetail['commentActions'][number]['status'],
+          isIssued: action.issuedAt !== null,
+          rowVersion: action.rowVersion,
+        })),
+      openStep,
+    };
+  }
+}

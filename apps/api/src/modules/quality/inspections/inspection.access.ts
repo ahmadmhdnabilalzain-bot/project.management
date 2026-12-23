@@ -1,0 +1,90 @@
+import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
+import { inspectionVisibilityWithin, type InspectionVisibility } from '../inspection-visibility.js';
+
+/** What the policy and the visibility rule read of one request. */
+export interface InspectionAttributes {
+  readonly ownerOrgId: string;
+  readonly counterpartOrgId: string | null;
+  readonly disciplineCode: string;
+  readonly locationPath: string | null;
+  /** Who created it: `wir:inspect` is maker-checker (R-54) and fails closed without makers. */
+  readonly createdBy?: string;
+}
+
+type Judged = Pick<
+  InspectionAttributes,
+  'ownerOrgId' | 'disciplineCode' | 'locationPath' | 'createdBy'
+>;
+
+export function inspectionResource(
+  principal: Principal,
+  projectId: string,
+  record: Judged,
+): ResourceContext {
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    ownerOrgId: record.ownerOrgId,
+    // Which companies reach a request is settled by the visibility rule; the policy narrows by
+    // trade and location.
+    assignedOrgId: principal.orgId,
+    discipline: record.disciplineCode,
+    makerUserIds: record.createdBy === undefined ? [] : [record.createdBy],
+    ...(record.locationPath === null ? {} : { locationPath: record.locationPath }),
+  };
+}
+
+export const may = (
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+  record: Judged,
+): boolean =>
+  decide({ principal, permission, resource: inspectionResource(principal, projectId, record) })
+    .effect === 'allow';
+
+export function visibilityOf(
+  principal: Principal,
+  projectId: string,
+  record: InspectionAttributes,
+): InspectionVisibility {
+  const canView = may(principal, projectId, 'wir:view', record);
+  return inspectionVisibilityWithin(
+    { canView, inScope: canView },
+    { organisationId: principal.orgId, clientSide: principal.partyType === 'developer' },
+    {
+      ownerOrgId: record.ownerOrgId,
+      counterpartOrgId: record.counterpartOrgId,
+      packageOrgId: null,
+    },
+  );
+}
+
+/** For a route that names no record: may the caller do this anywhere in the project. */
+export function anywhereResource(
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+): ResourceContext {
+  const base = {
+    tenantId: principal.tenantId,
+    projectId,
+    ownerOrgId: principal.orgId,
+    assignedOrgId: principal.orgId,
+    // No record yet, so nobody has made it.
+    makerUserIds: [],
+  };
+  const paths = [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])];
+  const disciplines = [undefined, ...principal.assignments.flatMap((a) => a.disciplines ?? [])];
+  const readings: ResourceContext[] = paths.flatMap((locationPath) =>
+    disciplines.map((discipline) => ({
+      ...base,
+      ...(locationPath === undefined ? {} : { locationPath }),
+      ...(discipline === undefined ? {} : { discipline }),
+    })),
+  );
+  const allowed = readings.find(
+    (resource) => decide({ principal, permission, resource }).effect === 'allow',
+  );
+  return allowed ?? base;
+}

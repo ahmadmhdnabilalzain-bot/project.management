@@ -236,8 +236,12 @@ export const createInspectionRoute = defineRoute({
   },
 });
 
-const change = (operationId: string, method: 'patch' | 'put' | 'post', path: string, summary: string) =>
-  defineRoute({ operationId, method, path, summary, tags, responses: written });
+const change = (
+  operationId: string,
+  method: 'patch' | 'put' | 'post',
+  path: string,
+  summary: string,
+) => defineRoute({ operationId, method, path, summary, tags, responses: written });
 
 export const editInspectionRoute = change(
   'editInspectionRequest',

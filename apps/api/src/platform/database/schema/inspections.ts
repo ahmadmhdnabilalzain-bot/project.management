@@ -1,4 +1,9 @@
-import { CHECKLIST_ANSWERS, COMMENT_ACTION_STATUSES, INSPECTION_STATUSES, SLOT_KINDS } from '@pm/contracts';
+import {
+  CHECKLIST_ANSWERS,
+  COMMENT_ACTION_STATUSES,
+  INSPECTION_STATUSES,
+  SLOT_KINDS,
+} from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -200,10 +205,7 @@ export const inspectionAttempts = pgTable(
   ],
 ).enableRLS();
 
-const attemptKey = (
-  table: ChildTable & { readonly attemptId: AnyPgColumn },
-  name: string,
-) =>
+const attemptKey = (table: ChildTable & { readonly attemptId: AnyPgColumn }, name: string) =>
   foreignKey({
     name,
     columns: [table.tenantId, table.projectId, table.attemptId],
@@ -264,11 +266,7 @@ export const inspectionChecklistItems = pgTable(
     inspectorComment: text('inspector_comment'),
   },
   (table) => [
-    unique('inspection_checklist_items_key_uq').on(
-      table.tenantId,
-      table.attemptId,
-      table.itemKey,
-    ),
+    unique('inspection_checklist_items_key_uq').on(table.tenantId, table.attemptId, table.itemKey),
     attemptKey(table, 'inspection_checklist_items_attempt_fk'),
     check(
       'inspection_checklist_items_requester_valid',

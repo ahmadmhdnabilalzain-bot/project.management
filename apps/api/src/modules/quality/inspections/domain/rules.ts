@@ -66,13 +66,18 @@ export interface ItemAnswers {
 
 /** R-7: the mandatory items nobody has answered. */
 export const unanswered = (items: readonly ItemAnswers[]): string[] =>
-  items.filter((item) => item.mandatory && item.answer === 'unanswered').map((item) => item.itemKey);
+  items
+    .filter((item) => item.mandatory && item.answer === 'unanswered')
+    .map((item) => item.itemKey);
 
 /**
  * Whether a result may be recorded in this state: a return goes back an incomplete request before
  * or after a time is agreed; an approval or a rejection needs the inspection to be scheduled.
  */
-export function outcomeAllowed(status: InspectionStatus, outcome: WorkflowDecisionOutcome): boolean {
+export function outcomeAllowed(
+  status: InspectionStatus,
+  outcome: WorkflowDecisionOutcome,
+): boolean {
   if (outcome === 'revise_and_resubmit') return status === 'submitted' || status === 'scheduled';
   return status === 'scheduled';
 }
