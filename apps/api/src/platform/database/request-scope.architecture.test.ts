@@ -127,6 +127,11 @@ const WITH_SCOPE_CALLERS = [
   // the outbox. Once that is purged the operator, who holds both database logins, names project and
   // company; the job's row policy still lets only the file's own company restart it. Audited.
   'processes/copy-restart.ts',
+  // Who is told of a meeting: the scope of the company that acted, named by the signed event, to
+  // read the invited. It holds the record; nothing is written.
+  'modules/site/meetings/meeting.recipients.ts',
+  // A notification reader's meetings, in the scope the seat factory built for that reader.
+  'modules/site/meetings/meeting.describe.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -217,6 +222,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/issue-on-activation.consumer.ts',
   // The operator's copy restart: see the reason in the list of scoped transactions above.
   'processes/copy-restart.ts',
+  // The acting company of the signed event: see the list of scoped transactions above.
+  'modules/site/meetings/meeting.recipients.ts',
 ];
 
 /**

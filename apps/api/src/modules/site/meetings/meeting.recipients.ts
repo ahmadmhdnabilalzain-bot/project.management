@@ -101,9 +101,7 @@ export function meetingAudiences(database: ScopedDatabase, logger: Pick<EventLog
     if (!current) return undefined;
     const invited = await repository.attendees(tx, meeting.id);
     return {
-      invited: invited.flatMap(({ organisationId, userId }) =>
-        organisationId === null ? [] : [{ organisationId, userId }],
-      ),
+      invited,
       chairOrgId: meeting.ownerOrgId,
     };
   };
