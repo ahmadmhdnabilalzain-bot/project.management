@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 10:48 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-080), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §32), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 10:55 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-082), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §32), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -12,7 +12,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 
 ### The product
 
-- **What it is.** "MubinFlow - Project Management" (L-051): a UAE construction project-management platform, meant to be the only tool a site needs. Each client gets its own copy and its own installation (L-059).
+- **What it is.** "MubinFlow - Projects" (L-082, before that "MubinFlow - Project Management"): a UAE construction project-management platform, meant to be the only tool a site needs. Each client gets its own copy and its own installation (L-059).
 - **Parties.** The host is the investor or developer, or a consultant. Every other party is a guest organisation inside the host's tenant (L-043, L-045). Construction only: no real-estate sales, no escrow (L-055). Scope ends at handover (L-042, L-049).
 - **Where to start.** Read `docs/product/VISION.md`, then the whole ledger.
 
@@ -239,7 +239,11 @@ No business question is open.
 
 ## Recommendation
 
-**Target of the owner: 24 December (L-073), to show the app to a client (L-075).** For that day: the first demo story with the stamp, the bell and the demo data, ready to go online. The order to main is #383, #388, #386, #397, #394, then #375 and #387, the bell, and the demo host. The story already passes on a real server without the stamp (#397).
+**Target of the owner: 24 December (L-073), to show the app to a client (L-075).** The owner said yes to the demo on Render alone, up to 50 USD a month, once it is fully ready (L-079, L-081). Nobody types a password in it (L-080). The assistant stays off. Everything is filled with invented data (L-081). Freeze: 23 December, 20:00 UTC, then online and a rehearsal. Three parts:
+
+1. **The real story:** #386, #410, #375, #387, #409, #397, then #408, #406 with #415, `claude/p4-demo-entry` (sign-in by a card for each person, behind a private link) and #399 with `claude/p4-demo-data`.
+2. **The showcase:** read-only pages in the demo build only, for the areas that have no API yet, each with a quiet "Preview" mark. The binding brief is in the text of #400, later in `docs/design/demo-showcase.md`. The table "Showcase" below says who builds what.
+3. **Online:** the leader creates the services on Render, in the empty project made for it, touching nothing else in that account.
 
 **The first demo story goes before everything else** (leader, 22 December): a consultant reviews a drawing, stamps it and sends it back. The owner looked at the repository and found little to click. Give a free worker the next piece of this path first. What is left, in order:
 
@@ -310,6 +314,19 @@ No fault gives one company the data of another. The findings stay out of this re
 | --- | --- | --- |
 | #369, #391, #392 | The virus scanner (0078), integrity rules of the workflow tables (0079), notices of meetings | In #400. Nobody has tried the scanner on a real ClamAV yet. Every installation runs the role script again and sets the scanner variables: a production worker refuses to start without them |
 | #389 `claude/fix-audit-verification` | Daily verification of the audit chain, with anchors | **MERGE** at `b34d4624`, corrections read by the leader; in the next bundle as 0076. New login `pm_auditor`: every installation runs the role script again, sets `AUDIT_VERIFY_DATABASE_URL` and gives the anchors a locked bucket of their own. Open: the alert rules |
+
+### Showcase, one worker for each area
+
+| Branch | Area | Worker |
+| --- | --- | --- |
+| `claude/p4-showcase` | Foundation, then money | `session_01MHFn2rfy4vZYvZdqgkLkYx` |
+| `claude/p4-showcase-people` | People, documents, attendance | `session_01MHFn2pbJDom5y5KujYqyVz` |
+| `claude/p4-showcase-authority` | Authority permits and inspections | `session_01MHFn2qNgUf643k1c9FGPfc` |
+| `claude/p4-showcase-materials` | Pictures for all areas, samples, deliveries, stock | `session_01MHFn2qMdDoBkY2wWhjDio1` |
+| `claude/p4-demo-drawings-mep` | About 30 sheets of every building system, the drawings and submittals of seed file 03 | `session_01MHFn2tte7imLPxQEuHDC5q` |
+| `claude/p4-showcase-quality-safety`, `-site`, `-communication` | Quality and safety; programme, progress, daily reports; RFIs, letters, decisions, handover | agents in the session of the leader |
+
+Paused for it, with everything pushed: #348, #385, #390, `claude/p4-install-structure`, #396, #401, #413, #403, #405, #411, the printing and the conversion of #417. The sessions of #348, #396 and #403 are archived, because the cloud limit is about 11 at once: unarchive one to go on with it, and tell it first that its last message about the showcase is done by somebody else.
 
 Every fix of the audit is given out. What stays small and open: a host that holds no record of a client-hosted project cannot reassign a step (404); a test that the relay process passes `purge` and `queueStats`; before slice T-5, `TenderSeal.open` has no way to read `ciphertext` and `wrapped_dek`; retention of tenant events after a client leaves, the unused `worker_document:verify`, and the notes in the rows above.
 

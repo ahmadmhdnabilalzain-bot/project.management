@@ -634,6 +634,18 @@ half an hour after the first.
 - The plan for CAD files is in: DXF and, if it holds up, DWG are converted with free tools; Revit files
   are exported by the engineer; the paid licence for DWG would be 7,500 USD in the first year.
 
+**10:48 to 10:55, the owner and the leader** (L-080 to L-082)
+
+- The owner said yes to Render, up to 50 USD a month, once the demo is fully ready, with the assistant
+  off and every area filled: people with their IDs and permits, money, authority permits and inspections,
+  drawings of every system, submittals in every state, materials with pictures. No passwords in the demo.
+  The product is called "MubinFlow - Projects".
+- Said to the owner: drawings, submittals, review and signature really work; most other areas are
+  pages to look at, marked "Preview"; if time is short, fewer areas but finished; the aim is to be done
+  at midnight UAE time.
+- Asked, not answered yet: at what time the meeting is, and whether the client is a developer, a
+  consultant or a contractor.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
