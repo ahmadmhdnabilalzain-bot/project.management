@@ -608,3 +608,22 @@ of the client's backup, and D5 still forbids the database backups' location.
 - **A person whose current key is lost gets a new key version** (RULINGS §22) when an operator asks
   for it with `mark-key-lost --new-version`, which writes an audit event. No request does it by
   itself, and the command makes no key until the proof has succeeded.
+
+## Amendment 3 (2026-12-23): daily verification and anchors of the audit chain
+
+- The worker verifies the chain once a day, page by page and outside one long transaction, as
+  `pm_auditor`: it reads the audit log and writes nothing.
+- A verified head is anchored once per UTC day, one object per day, locked in compliance mode for
+  13 years, by a storage identity that can delete nothing. The chain is compared with every
+  anchor first; the first version of a day counts. An object among the anchors that the worker did
+  not write as it is, or of another tenant, fails the run. A chain that fails gets no anchor and no
+  repair.
+- The anchor bucket is the operator's to give. Without it the chain is still verified and the worker
+  says that nothing is anchored. **It is required before the first client goes live.** A production
+  profile does not yet refuse to start without it, because no installation has the bucket.
+- A configured bucket without object lock is never written to, and the job fails. The process still
+  starts, where ADR-0012 asks a production deployment to refuse.
+- The signed restore record of "Audit chain after a restore" is not built. Until it is, an operator
+  records the restore by hand and starts a new anchor bucket
+  (`docs/runbooks/audit-chain-verification.md`).
+- Anchors are not signed, and chat chains are not anchored yet.
