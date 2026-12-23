@@ -20,6 +20,7 @@ import { FilesCard } from './files-card';
 import { History } from './history';
 import { daysSince, isLate, useNames, yourMove } from './names';
 import { EDIT_PATH, REGISTER_PATH } from './paths';
+import { PromiseBadge } from './promise-badge';
 import { useBlocker, useDirectory } from './queries';
 import { StatusBadge } from './status-badge';
 
@@ -31,8 +32,9 @@ export function RecordPage() {
   const user = useSignedInUser();
   const record = useBlocker(user, projectId, blockerId);
   const directory = useDirectory(user, projectId);
-  const names = useNames(directory.data);
   const blocker = record.data;
+  const known = withCompaniesOf(directory.data, blocker);
+  const names = useNames(known);
   useDocumentTitle(blocker ? `${blocker.ref} ${names.title(blocker)}` : t('title'));
 
   if (record.error && !blocker) {
@@ -64,21 +66,30 @@ export function RecordPage() {
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Standing
-            blocker={blocker}
-            directory={directory.data}
-            organisationId={user.organisationId}
-          />
-          <Actions projectId={projectId} blocker={blocker} directory={directory.data} />
-          <Details projectId={projectId} blocker={blocker} directory={directory.data} />
-          <FilesCard projectId={projectId} blockerId={blocker.id} />
+          <Standing blocker={blocker} directory={known} organisationId={user.organisationId} />
+          <Actions projectId={projectId} blocker={blocker} directory={known} />
+          <Details projectId={projectId} blocker={blocker} directory={known} />
+          <FilesCard projectId={projectId} blocker={blocker} directory={known} />
         </div>
         <Card title={t('record.history')}>
-          <History blocker={blocker} directory={directory.data} />
+          <History blocker={blocker} directory={known} />
         </Card>
       </div>
     </>
   );
+}
+
+/** The blocker names companies the caller could not otherwise look up, such as an earlier holder. */
+function withCompaniesOf(
+  directory: BlockerDirectory | undefined,
+  blocker: BlockerDetail | undefined,
+): BlockerDirectory | undefined {
+  if (!directory || !blocker) return directory;
+  const listed = new Set(directory.companies.map((company) => company.organisationId));
+  const others = blocker.companies
+    .filter((company) => !listed.has(company.organisationId))
+    .map((company) => ({ ...company, canBeNamed: false }));
+  return { ...directory, companies: [...directory.companies, ...others] };
 }
 
 interface Shown {
@@ -129,7 +140,7 @@ function Standing({
       <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
         <Fact label={t('record.since')}>
           {date(blocker.createdAt)}
-          <span className="ms-2 text-text-muted">
+          <span className="block text-sm text-text-muted">
             {days === 0 ? t('register.today') : t('register.days', { count: days })}
           </span>
         </Fact>
@@ -138,7 +149,10 @@ function Standing({
           {blocker.expectedClearDate === null ? (
             <span className="text-text-muted">{t('register.noPromise')}</span>
           ) : (
-            date(blocker.expectedClearDate)
+            <span className="flex flex-wrap items-center gap-x-2">
+              {date(blocker.expectedClearDate)}
+              <PromiseBadge blocker={blocker} />
+            </span>
           )}
         </Fact>
         {blocker.resolvedAt !== null && (

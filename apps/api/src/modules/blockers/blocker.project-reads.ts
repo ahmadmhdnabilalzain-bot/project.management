@@ -22,7 +22,10 @@ export interface ProjectCompany {
   readonly organisationId: string;
   readonly nameEn: string;
   readonly nameAr: string | null;
-  readonly canBeNamed: boolean;
+  /** Takes part today. */
+  readonly isCurrent: boolean;
+  /** Has people who sign in: a record-only company is kept by another. */
+  readonly hasLogin: boolean;
 }
 
 export interface ProjectActivity {
@@ -184,6 +187,7 @@ export class BlockerProjectReads {
         nameEn: organisations.legalNameEn,
         nameAr: organisations.legalNameAr,
         status: participants.status,
+        accessMode: participants.accessMode,
         deletedAt: participants.deletedAt,
       })
       .from(participants)
@@ -191,12 +195,13 @@ export class BlockerProjectReads {
       .where(eq(participants.projectId, projectId))
       .orderBy(organisations.legalNameEn, organisations.id);
     const byId = new Map<string, ProjectCompany>();
-    for (const { status, deletedAt, ...company } of rows) {
+    for (const { status, accessMode, deletedAt, ...company } of rows) {
       const isCurrent = status === 'active' && deletedAt === null;
       const earlier = byId.get(company.organisationId);
       byId.set(company.organisationId, {
         ...company,
-        canBeNamed: isCurrent || (earlier?.canBeNamed ?? false),
+        isCurrent: isCurrent || (earlier?.isCurrent ?? false),
+        hasLogin: (isCurrent && accessMode === 'user') || (earlier?.hasLogin ?? false),
       });
     }
     return [...byId.values()];

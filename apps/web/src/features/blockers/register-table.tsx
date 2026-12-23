@@ -13,6 +13,7 @@ import {
 import { useFormatters } from '../../i18n/use-formatters';
 import { daysSince, isLate, useNames, yourMove } from './names';
 import { RECORD_PATH } from './paths';
+import { PromiseBadge } from './promise-badge';
 import { StatusBadge } from './status-badge';
 
 interface RegisterTableProps {
@@ -82,7 +83,10 @@ export function RegisterTable(props: RegisterTableProps) {
     row.expectedClearDate === null ? (
       <span className="text-text-muted">{t('register.noPromise')}</span>
     ) : (
-      <span className="whitespace-nowrap">{date(row.expectedClearDate)}</span>
+      <span className="inline-flex flex-wrap items-center gap-x-2">
+        <span className="whitespace-nowrap">{date(row.expectedClearDate)}</span>
+        <PromiseBadge blocker={row} />
+      </span>
     );
 
   if (isPhone) {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { BlockerDetail, BlockerDirectory } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
+import { sql as dsql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AttachmentAccessPolicy } from '../src/modules/attachments/attachment.ports.js';
 import {
@@ -156,7 +157,8 @@ describe('the directory', () => {
     expect(found.truncated).toBe(false);
     const names = new Map(found.companies.map((company) => [company.organisationId, company]));
     expect(names.get(sub.orgId)).toMatchObject({ nameEn: `Org ${sub.orgId}`, canBeNamed: true });
-    expect(names.get(gone.orgId)).toMatchObject({ canBeNamed: false });
+    // Removed and on no blocker it sees: not its to know.
+    expect(names.has(gone.orgId)).toBe(false);
     expect(found.locations.map((place) => [place.code, place.canRaise])).toEqual([
       ['TA', true],
       ['TB', true],
@@ -164,6 +166,34 @@ describe('the directory', () => {
     expect(found.activities).toEqual([
       { id: activity, code: 'AR10', nameEn: expect.any(String) as string, nameAr: null },
     ]);
+  });
+
+  it('lists to a company only those it may name and those on blockers it sees', async () => {
+    const recordOnly = await f.company('supplier', { accessMode: 'record_only' });
+    const idle = await f.company('enabling_contractor');
+    asRole(sub);
+    const reader = (await directory()).companies.map((company) => company.organisationId);
+    asRole(main);
+    const overseer = (await directory()).companies.map((company) => company.organisationId);
+
+    expect(overseer).toContain(recordOnly.orgId);
+    expect(reader).toContain(idle.orgId);
+    expect(reader).not.toContain(recordOnly.orgId);
+    expect(reader).not.toContain(gone.orgId);
+  });
+
+  it('gives a reader who names nobody only the companies on its blockers', async () => {
+    await raise();
+    const idle = await f.company('enabling_contractor');
+    asRole(main, role('quantity_surveyor'));
+
+    const found = await directory();
+
+    const listed = found.companies.map((company) => company.organisationId);
+    expect(listed).toContain(sub.orgId);
+    expect(listed).not.toContain(idle.orgId);
+    expect(found.companies.every((company) => !company.canBeNamed)).toBe(true);
+    expect(found.activities).toEqual([]);
   });
 
   it('leaves out the places a location-limited user may not see', async () => {
@@ -235,6 +265,60 @@ describe('files of a blocker', () => {
   });
 });
 
+describe('a closed blocker', () => {
+  const who = (company: Company) => ({
+    tenantId: TENANT_A,
+    projectId: PROJECT_A1,
+    userId: company.userId,
+    principal: principalOf(company, [role('project_manager')]),
+  });
+
+  it('keeps its files and takes no new one', async () => {
+    const id = await raise();
+    const policy = app.get(AttachmentAccessPolicy, { strict: false });
+    const record = { recordType: 'blocker', recordId: id };
+    asRole(sub);
+    expect((await step(id, 'resolve', 1)).statusCode).toBe(200);
+    expect(await policy.takesFiles(who(main), record)).toBe(true);
+
+    asRole(main);
+    expect((await step(id, 'confirm', 2)).statusCode).toBe(200);
+
+    expect(await policy.takesFiles(who(main), record)).toBe(false);
+    expect(await policy.canView(who(main), record)).toBe(true);
+  });
+
+  it('takes none either once cancelled', async () => {
+    const id = await raise();
+    asRole(main);
+    expect((await step(id, 'cancel', 1, { reason: 'Raised twice' })).statusCode).toBe(200);
+
+    const policy = app.get(AttachmentAccessPolicy, { strict: false });
+
+    expect(await policy.takesFiles(who(main), { recordType: 'blocker', recordId: id })).toBe(false);
+  });
+});
+
+describe('the names and files of one blocker', () => {
+  it('names the companies it refers to and the company of each file', async () => {
+    const id = await raise();
+    await f.db.adminExec(
+      `insert into attachments (id, tenant_id, project_id, record_type, record_id, original_filename,
+         declared_content_type, size_bytes, storage_key, uploaded_by)
+       values ($1, $2, $3, 'blocker', $4, 'ceiling.jpg', 'image/jpeg', 12, $5, $6)`,
+      [randomUUID(), TENANT_A, PROJECT_A1, id, randomUUID(), sub.userId],
+    );
+    asRole(main, role('quantity_surveyor'));
+
+    const found = await detailOf(id);
+
+    expect(found.files.map((file) => file.byOrgId)).toEqual([sub.orgId]);
+    expect(found.companies.map((company) => company.organisationId).sort()).toEqual(
+      [main.orgId, sub.orgId].sort(),
+    );
+  });
+});
+
 describe('editing an open blocker', () => {
   const patch = (id: string, version: number, payload: object) =>
     app.inject({
@@ -288,6 +372,60 @@ describe('editing an open blocker', () => {
     expect(placeless.statusCode).toBe(400);
     expect(stale.json()).toMatchObject({ code: 'STALE_VERSION' });
     expect(closed.json()).toMatchObject({ code: 'BLOCKER_NOT_OPEN' });
+  });
+
+  it('stays closed after a reassignment cleared the acknowledgement', async () => {
+    const id = await raise();
+    asRole(sub);
+    expect((await step(id, 'acknowledge', 1)).statusCode).toBe(200);
+    asRole(main);
+    const moved = await step(id, 'reassign', 2, {
+      blockingOrgId: other.orgId,
+      reason: 'Their scope',
+    });
+    expect(moved.statusCode).toBe(200);
+    expect((await detailOf(id)).acknowledgedAt).toBeNull();
+
+    const late = await patch(id, 3, { description: 'Something else now' });
+
+    expect(late.statusCode).toBe(409);
+    expect((await detailOf(id)).actions).not.toContain('edit');
+  });
+
+  // The database holds the same rule, whatever route is written next: asked as `pm_app`, by the
+  // raising company and by the client side, each under its own row security.
+  it.each(['acknowledged', 'cancelled'] as const)(
+    'is refused by the database itself once %s',
+    async (state) => {
+      const id = await raise();
+      asRole(state === 'cancelled' ? main : sub);
+      const moved =
+        state === 'cancelled'
+          ? await step(id, 'cancel', 1, { reason: 'Raised twice' })
+          : await step(id, 'acknowledge', 1);
+      expect(moved.statusCode).toBe(200);
+      const write = (who: Company) =>
+        f.db.database.withScope(
+          { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: who.orgId },
+          (tx) => tx.execute(dsql`update blockers set description = 'x' where id = ${id}`),
+        );
+
+      for (const who of [main, consultant]) {
+        await expect(write(who)).rejects.toMatchObject({
+          cause: { message: expect.stringContaining('can no longer be edited') as string },
+        });
+      }
+    },
+  );
+
+  it('refuses a new place outside the places of the caller’s role', async () => {
+    const id = await raise();
+    asRole(main, role('project_manager', { locationPrefixes: [f.towerAPath] }));
+
+    const outside = await patch(id, 1, { locationId: f.towerB });
+
+    expect(outside.statusCode).toBe(403);
+    expect((await detailOf(id)).locationId).toBe(f.towerA);
   });
 
   it('closes once the holding company has acknowledged', async () => {

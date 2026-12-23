@@ -136,8 +136,12 @@ export function mayEdit(
   );
 }
 
-export const stateAllowsEdit = (blocker: Blocker): boolean =>
-  blocker.status === 'open' && blocker.acknowledgedAt === null;
+/**
+ * Open, and never acknowledged: a reassignment clears the acknowledgement on the row, so the
+ * history is asked too. The database holds the same rule (`blockers_late_edit`).
+ */
+export const stateAllowsEdit = (blocker: Blocker, wasAcknowledged: boolean): boolean =>
+  blocker.status === 'open' && blocker.acknowledgedAt === null && !wasAcknowledged;
 
 /** What a caller is offered, as `apply` and the edit would take it from this blocker. */
 export const stepsFor = (
@@ -145,11 +149,12 @@ export const stepsFor = (
   viewer: BlockerViewer,
   standing: Standing,
   locationPath: string | null,
+  wasAcknowledged: boolean,
 ): BlockerAction[] => [
   ...BLOCKER_STEPS.filter(
     (step) => stateAllows(step, blocker) && isTheirs(step, blocker, viewer, standing, locationPath),
   ),
-  ...(stateAllowsEdit(blocker) && mayEdit(blocker, viewer, standing, locationPath)
+  ...(stateAllowsEdit(blocker, wasAcknowledged) && mayEdit(blocker, viewer, standing, locationPath)
     ? (['edit'] as const)
     : []),
 ];

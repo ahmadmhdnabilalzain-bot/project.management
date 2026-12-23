@@ -11,6 +11,8 @@ export abstract class AttachmentAccessPolicy {
   /** False when the record's own module serves the files of this type. */
   abstract allowsGeneralDownload(recordType: string): boolean;
   /** May the caller attach a file to this record (and does the record exist for them)? */
+  /** Whether the record still takes new files. Asked only of a caller who may attach. */
+  abstract takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;
   abstract canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;
   /** May the caller see this attachment? `false` is reported as 404, so ids cannot be probed (D-04). */
   abstract canView(caller: AttachmentCaller, attachment: RecordReference): Promise<boolean>;

@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTIVITY_ID,
   blocker,
+  CONSULTANT_ID,
   directory,
   fakeBlockers,
   file,
@@ -229,6 +230,61 @@ describe('one blocker', () => {
     expect(await screen.findByRole('button', { name: 'Download void.jpg' })).toBeInTheDocument();
     expect(screen.getByText('Being checked')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Download new.jpg' })).not.toBeInTheDocument();
+  });
+
+  it('says_who_added_each_file_and_when', async () => {
+    const added = blocker({
+      files: [{ attachmentId: file().id, byOrgId: CONSULTANT_ID }],
+    });
+    await open(RECORD, { records: [added], files: [file()] });
+
+    const name = await screen.findByText('void.jpg');
+    expect(name.parentElement).toHaveTextContent(/Gulf Design · .*2026/);
+  });
+
+  it.each(['closed', 'cancelled'] as const)('takes_no_new_file_once_%s', async (status) => {
+    await open(RECORD, { records: [blocker({ status, actions: [] })] });
+
+    expect(await screen.findByText(/no more files can be added/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
+  });
+
+  it('keeps_the_date_it_was_raised_apart_from_the_days_since', async () => {
+    await open(RECORD);
+    await heading('Ceiling void not ready');
+
+    const since = screen.getByText('Since').nextElementSibling;
+    expect(since?.querySelector('span.block')).toHaveTextContent(/^\d+ days$/);
+  });
+
+  it.each([
+    ['2000-01-01', '2099-01-01', 'Date passed'],
+    ['2099-02-01', '2099-01-01', 'Later than needed'],
+  ])('marks_a_promise_of_%s_for_%s', async (expectedClearDate, neededBy, words) => {
+    const promised = blocker({ expectedClearDate, neededBy });
+    await open(RECORD, { records: [promised] });
+    await heading('Ceiling void not ready');
+
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
+  it('marks_a_passed_promise_in_the_register_in_arabic', async () => {
+    const promised = blocker({ expectedClearDate: '2000-01-01' });
+    await open(REGISTER, { records: [promised] }, { language: 'ar' });
+
+    const table = await screen.findByRole('table', { name: 'سجل المعوقات' });
+    expect(await within(table).findAllByText('فات الموعد')).not.toHaveLength(0);
+  });
+
+  it.each([
+    [2, 'يومان'],
+    [3, '3 أيام'],
+    [11, '11 يوماً'],
+  ])('counts_%i_days_in_the_arabic_plural', async (days, words) => {
+    const createdAt = new Date(Date.now() - days * 86_400_000).toISOString();
+    await open(RECORD, { records: [blocker({ createdAt })] }, { language: 'ar' });
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
   });
 
   it('offers_no_upload_without_the_permission', async () => {

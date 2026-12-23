@@ -166,7 +166,8 @@
       "scan_failed": "Check failed",
       "rejected": "Refused",
       "deleted": "Removed"
-    }
+    },
+    "closed": "This blocker is closed: no more files can be added."
   },
   "action": {
     "acknowledge": "We have seen this",
@@ -252,5 +253,9 @@
     "changed": "Someone else changed this blocker. What you typed is kept. Check it, then save again.",
     "both": "Both of you changed: {{fields}}. Saving keeps yours.",
     "notAllowed": "This blocker can no longer be edited."
+  },
+  "promise": {
+    "passed": "Date passed",
+    "afterNeeded": "Later than needed"
   }
 }

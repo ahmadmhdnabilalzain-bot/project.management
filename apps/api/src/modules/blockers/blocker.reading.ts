@@ -5,7 +5,9 @@
  */
 import type { BlockerDetail, BlockerDirectory, BlockerHistoryEntry } from '@pm/contracts';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { findSharedRecordUploaders } from '../attachments/record-files.js';
 import { BlockerAccess } from './blocker.access.js';
+import { BLOCKER_RECORD_TYPE } from './blocker.attachments.js';
 import { toResponse } from './blocker.commands.js';
 import { blockerNotFound } from './blocker.errors.js';
 import { stepsFor } from './blocker.lifecycle.rules.js';
@@ -29,8 +31,23 @@ export class BlockerReading {
     const blocker = await this.repository.findById(tx, projectId, visibility, id);
     if (blocker === null) throw blockerNotFound();
     const rows = await this.repository.history(tx, projectId, id);
-    const users = [...new Set(rows.flatMap((row) => row.byUserId ?? []))];
+    const uploads = await findSharedRecordUploaders(tx, BLOCKER_RECORD_TYPE, id);
+    const users = [
+      ...new Set([
+        ...rows.flatMap((row) => row.byUserId ?? []),
+        ...uploads.map((upload) => upload.uploadedBy),
+      ]),
+    ];
     const companies = await this.repository.companiesOfUsers(tx, projectId, users);
+    const named = new Set([
+      blocker.ownerOrgId,
+      blocker.blockedOrgId,
+      blocker.blockingOrgId,
+      blocker.proxyOrgId,
+      ...companies.values(),
+      ...rows.flatMap((row) => [row.blockingOrgBefore, row.blockingOrgAfter]),
+    ]);
+    const all = await this.repository.companies(tx, projectId);
     const locationPath =
       blocker.locationId === null
         ? null
@@ -38,21 +55,48 @@ export class BlockerReading {
     return {
       ...toResponse(blocker),
       history: rows.map((row) => historyEntry(row, companies)),
-      actions: stepsFor(blocker, viewer, standing, locationPath),
+      actions: stepsFor(
+        blocker,
+        viewer,
+        standing,
+        locationPath,
+        rows.some((row) => row.kind === 'acknowledged'),
+      ),
+      files: uploads.map((upload) => ({
+        attachmentId: upload.id,
+        byOrgId: companies.get(upload.uploadedBy) ?? null,
+      })),
+      companies: all
+        .filter((company) => named.has(company.organisationId))
+        .map(({ organisationId, nameEn, nameAr }) => ({ organisationId, nameEn, nameAr })),
     };
   }
 
+  /**
+   * A caller learns the names it has a use for: what it may name on a blocker (none, if it can
+   * neither raise nor hand over) and what stands on the blockers it sees. A company that does not
+   * oversee the project may name those with a login; the others are not its to know.
+   */
   async directory(tx: TenantTransaction, viewer: BlockerViewer): Promise<BlockerDirectory> {
     const { projectId } = viewer;
+    const { orgId } = viewer.principal;
     const { standing, visibility } = await this.access.authorise(tx, viewer);
-    const disciplines = await this.repository.disciplines(tx, projectId, visibility);
-    const companies = await this.repository.companies(tx, projectId);
+    const canRaise = standing.active && mayAnywhere(viewer, 'blocker:create');
+    const names = canRaise || (standing.active && mayAnywhere(viewer, 'blocker:assign'));
+    const referenced = await this.repository.referenced(tx, projectId, visibility);
+    const companies = (await this.repository.companies(tx, projectId)).flatMap((company) => {
+      const { organisationId, nameEn, nameAr, isCurrent, hasLogin } = company;
+      const canBeNamed =
+        names && isCurrent && (standing.oversees || hasLogin || organisationId === orgId);
+      return canBeNamed || referenced.companies.has(organisationId)
+        ? [{ organisationId, nameEn, nameAr, canBeNamed }]
+        : [];
+    });
     const places = await this.repository.locations(tx, projectId, DIRECTORY_LIMIT + 1);
     const activities = await this.repository.activities(tx, projectId, DIRECTORY_LIMIT + 1);
-    const canRaise = standing.active && mayAnywhere(viewer, 'blocker:create');
     return {
       me: { oversees: standing.oversees, canRaise },
-      companies: [...companies],
+      companies,
       locations: places
         .slice(0, DIRECTORY_LIMIT)
         .filter((place) => may(viewer, 'blocker:view', { locationPath: place.path }))
@@ -60,8 +104,10 @@ export class BlockerReading {
           ...place,
           canRaise: canRaise && isLive && may(viewer, 'blocker:create', { locationPath: path }),
         })),
-      activities: activities.slice(0, DIRECTORY_LIMIT),
-      disciplines: [...disciplines],
+      activities: activities
+        .slice(0, DIRECTORY_LIMIT)
+        .filter((activity) => names || referenced.activities.has(activity.id)),
+      disciplines: [...(await this.repository.disciplines(tx, projectId, visibility))],
       truncated: places.length > DIRECTORY_LIMIT || activities.length > DIRECTORY_LIMIT,
     };
   }

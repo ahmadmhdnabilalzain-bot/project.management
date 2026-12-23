@@ -199,7 +199,17 @@ export const blockerHistoryEntrySchema = z.object({
 });
 export type BlockerHistoryEntry = z.infer<typeof blockerHistoryEntrySchema>;
 
+const companyName = {
+  organisationId: z.uuid(),
+  nameEn: z.string(),
+  nameAr: z.string().nullable(),
+};
+
 export const blockerDetailSchema = blockerSchema.extend({
+  /** Who added each file, by the attachment's id; `null` when that cannot be told for certain. */
+  files: z.array(z.object({ attachmentId: z.uuid(), byOrgId: z.uuid().nullable() })),
+  /** The names of every company this answer refers to. */
+  companies: z.array(z.object(companyName)),
   /** Oldest first. */
   history: z.array(blockerHistoryEntrySchema),
   /** What this caller may do on the blocker as it now stands. The server decides again. */
@@ -221,12 +231,11 @@ export const blockerDirectorySchema = z.object({
     oversees: z.boolean(),
     canRaise: z.boolean(),
   }),
+  /** Those the caller may name, and those on blockers it sees. */
   companies: z.array(
     z.object({
-      organisationId: z.uuid(),
-      nameEn: z.string(),
-      nameAr: z.string().nullable(),
-      /** Takes part today: only such a company can be named on a new blocker. */
+      ...companyName,
+      /** The caller may name it on a blocker today. */
       canBeNamed: z.boolean(),
     }),
   ),

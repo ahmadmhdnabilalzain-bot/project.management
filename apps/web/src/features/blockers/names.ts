@@ -54,6 +54,20 @@ export const isLate = (
   today = dubaiToday(),
 ): boolean => status === 'open' && neededBy < today;
 
+/** What is wrong with the date the holding company promised, while the blocker is still open. */
+export function promiseState(
+  {
+    status,
+    expectedClearDate,
+    neededBy,
+  }: Pick<BlockerResponse, 'status' | 'expectedClearDate' | 'neededBy'>,
+  today = dubaiToday(),
+): 'passed' | 'afterNeeded' | undefined {
+  if (status !== 'open' || expectedClearDate === null) return undefined;
+  if (expectedClearDate < today) return 'passed';
+  return expectedClearDate > neededBy ? 'afterNeeded' : undefined;
+}
+
 /** Whole days since it was raised, by the Emirates calendar. */
 export const daysSince = (createdAt: string, today = dubaiToday()): number =>
   Math.round((Date.parse(today) - Date.parse(dubaiToday(new Date(createdAt)))) / 86_400_000);

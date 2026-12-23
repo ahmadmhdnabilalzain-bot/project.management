@@ -80,6 +80,12 @@ interface AttachableRecordBase {
    */
   readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
   /**
+   * Set when a record stops taking files, such as a closed one. Asked after the caller was found
+   * allowed, when a slot is asked for and when the upload is confirmed; `false` answers
+   * `ATTACHMENT_RECORD_CLOSED`. A grant-protected record says it in `admitFile` instead.
+   */
+  readonly takesFiles?: (scope: RecordScope, recordId: string) => Promise<boolean>;
+  /**
    * Loads the record's attributes (tenant, project, owner organisation, discipline, location, ...;
    * never field values) so the policy service can decide on it. Runs under the request's row-level
    * security. Resolve to `undefined` when the record does not exist or the database hides it.

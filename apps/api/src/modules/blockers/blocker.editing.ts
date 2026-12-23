@@ -59,7 +59,8 @@ export class BlockerEditing {
     if (!mayEdit(blocker, viewer, standing, path)) throw blockerForbidden();
     assertRowVersionMatches(expectedRowVersion, blocker.rowVersion);
     if (blocker.status !== 'open') throw notOpen('edit');
-    if (!stateAllowsEdit(blocker)) throw stateConflict('edit');
+    const wasAcknowledged = await repository.wasAcknowledged(tx, projectId, blockerId);
+    if (!stateAllowsEdit(blocker, wasAcknowledged)) throw stateConflict('edit');
     moneyGuard.checkAll({
       titleEn: patch.titleEn ?? undefined,
       titleAr: patch.titleAr ?? undefined,
