@@ -193,6 +193,41 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           logger,
         }),
     },
+    { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
+    Outbox,
+    {
+      provide: SubmittalLifecycleService,
+      inject: [
+        SubmittalRepository,
+        SubmittalWorkflow,
+        WorkflowEngineService,
+        InstanceRepository,
+        RecordGrantService,
+        AuditWriter,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        repository: SubmittalRepository,
+        workflow: SubmittalWorkflow,
+        engine: WorkflowEngineService,
+        instances: InstanceRepository,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        clock: Clock,
+        logger: PinoLogger,
+      ) =>
+        new SubmittalLifecycleService({
+          repository,
+          workflow,
+          engine,
+          instances,
+          grants,
+          audit,
+          clock,
+          logger,
+        }),
+    },
     {
       provide: SubmittalCommands,
       inject: [
