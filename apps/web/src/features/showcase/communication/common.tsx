@@ -6,8 +6,8 @@ import { asDate, dayFrom, uaeToday } from '../seed';
 import { useViewer } from '../viewer';
 import { StatusPill, type BadgeTone } from '../ui';
 import { useOperations, useOwn, useParties } from './data';
-import { allActions, weekdayOf, type ActionState } from './model';
-import { worksSaturday } from './working-days';
+import { allActions, type ActionState } from './model';
+import { worksSaturday } from '../working-days';
 
 export const NS = 'showcase-communication';
 
@@ -54,7 +54,7 @@ export function useActions() {
     const company = personas.find((p) => p.id === personId)?.company;
     return worksSaturday(companies.find((c) => c.id === company)?.party_type);
   };
-  return allActions(meetings, followUps, actions, weekdayOf(uaeToday()), isOnSite);
+  return allActions(meetings, followUps, actions, uaeToday(), isOnSite);
 }
 
 const TONE: Record<ActionState, BadgeTone> = {

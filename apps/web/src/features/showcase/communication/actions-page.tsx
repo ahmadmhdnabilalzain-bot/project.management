@@ -37,17 +37,17 @@ function Course({ action }: { readonly action: Action }) {
           { label: t('owner'), value: person(action.owner) },
           { label: t('checker'), value: person(action.checker) },
           { label: t('due'), value: `${weekday(action.dueDay)} ${day(action.dueDay)}` },
-          {
-            label: t('checkedOn'),
-            value: action.checked
-              ? t('checkedBy', {
-                  day: `${weekday(action.checked.day)} ${day(action.checked.day)}`,
-                  who: person(action.checked.by),
-                })
-              : action.checkDay !== null && action.checkDay >= 0 && !finished
-                ? t('toCheck', { day: `${weekday(action.checkDay)} ${day(action.checkDay)}` })
-                : '—',
-          },
+          action.checked || action.checkDay === null || action.checkDay < 0 || finished
+            ? {
+                label: t('checkedOn'),
+                value: action.checked
+                  ? `${weekday(action.checked.day)} ${day(action.checked.day)}`
+                  : '—',
+              }
+            : {
+                label: t('checkOn'),
+                value: `${weekday(action.checkDay)} ${day(action.checkDay)}`,
+              },
         ]}
       />
       {action.steps.length > 0 && (

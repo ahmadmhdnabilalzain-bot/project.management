@@ -18,6 +18,7 @@ export const recordsSchema = z.object({
       id: text,
       number: text,
       title: text,
+      title_ar: text.optional(),
       kind: text,
       revision: z.number(),
       reviewer_company: maybe,

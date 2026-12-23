@@ -21,6 +21,28 @@ export function dayFrom(today: string, offset: number): string {
 /** A `YYYY-MM-DD` as a moment the formatters print as that same day. */
 export const asDate = (day: string): Date => new Date(`${day}T12:00:00+04:00`);
 
+const TUESDAY = 2;
+
+/**
+ * Meetings are numbered by their kind. The weekly one is held on a Tuesday: the last one on or
+ * before the day of the data, the next one on or after it. Any other meeting avoids the weekend.
+ */
+function meetingDays(value: object, today: string): object {
+  const { number, held_day: held, scheduled_day: scheduled } = value as Record<string, unknown>;
+  if (typeof number !== 'string' || !number.startsWith('MOM-')) return value;
+  const day = typeof held === 'number' ? held : scheduled;
+  if (typeof day !== 'number') return value;
+  const weekday = asDate(dayFrom(today, day)).getUTCDay();
+  let moved = day;
+  if (number.startsWith('MOM-LH-WPM-')) {
+    moved +=
+      typeof held === 'number' ? -((weekday - TUESDAY + 7) % 7) : (TUESDAY - weekday + 7) % 7;
+  } else if (weekday === 0 || weekday === 6) {
+    moved += weekday === 0 ? 1 : 2;
+  }
+  return { ...value, held_day: typeof held === 'number' ? moved : held, scheduled_day: moved };
+}
+
 /**
  * `due_day: -3` gains `due_date: '2026-…'`, `day` gains `date`, and `{date:-6}` in a text is
  * written out. The offsets stay as they are.
@@ -38,7 +60,7 @@ export function resolveSeed(
   if (Array.isArray(value)) return value.map((item) => resolveSeed(item, today, write));
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
-    Object.entries(value).flatMap(([key, item]) => {
+    Object.entries(meetingDays(value, today)).flatMap(([key, item]) => {
       const entry = [key, resolveSeed(item, today, write)] as const;
       const name = /^(.*_)?day$/.exec(key);
       if (!name || !Number.isInteger(item)) return [entry];

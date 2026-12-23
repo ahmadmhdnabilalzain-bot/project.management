@@ -3,7 +3,7 @@
  * the story is current on whatever day the demo runs.
  */
 
-import { workingDayFrom } from './working-days';
+import { workingDayFrom } from '../working-days';
 
 export interface FollowEvent {
   readonly kind: 'said' | 'assigned' | 'not_done' | 'flagged' | 'new_date' | 'done' | 'accepted';
@@ -113,13 +113,15 @@ function checkTuesday(row: FollowUp, meetingDay: number, weekday: number): numbe
 export function followedAction(
   row: FollowUp,
   meetingDay: number,
-  weekday: number,
+  today: string,
   worksSaturday: WorksSaturday,
 ): Action {
   const workedDay = (day: number, person: string) =>
-    workingDayFrom(day, weekday, worksSaturday(person));
+    workingDayFrom(day, today, worksSaturday(person));
   const checkDay =
-    row.check === 'today' ? workedDay(0, row.checker) : checkTuesday(row, meetingDay, weekday);
+    row.check === 'today'
+      ? workedDay(0, row.checker)
+      : checkTuesday(row, meetingDay, weekdayOf(today));
   const bases = { m: meetingDay, c: checkDay, t: 0 };
   let previous = meetingDay;
   const course = row.events.map((event) => {
@@ -173,13 +175,9 @@ export function followedAction(
   };
 }
 
-export function plainAction(
-  row: PlainAction,
-  weekday: number,
-  worksSaturday: WorksSaturday,
-): Action {
+export function plainAction(row: PlainAction, today: string, worksSaturday: WorksSaturday): Action {
   const closed = row.status === 'closed';
-  const dueDay = workingDayFrom(row.due_day, weekday, worksSaturday(row.owner));
+  const dueDay = workingDayFrom(row.due_day, today, worksSaturday(row.owner));
   const isOverdue = !closed && dueDay < 0;
   return {
     code: row.code,
@@ -205,14 +203,14 @@ export function allActions(
   meetings: readonly Meeting[],
   followUps: readonly FollowUp[],
   plain: readonly PlainAction[],
-  weekday: number,
+  today: string,
   worksSaturday: WorksSaturday,
 ): readonly Action[] {
   const held = new Map(meetings.map((m) => [m.id, dayOfMeeting(m)]));
   return [
-    ...plain.map((row) => plainAction(row, weekday, worksSaturday)),
+    ...plain.map((row) => plainAction(row, today, worksSaturday)),
     ...followUps.map((row) =>
-      followedAction(row, held.get(row.meeting) ?? 0, weekday, worksSaturday),
+      followedAction(row, held.get(row.meeting) ?? 0, today, worksSaturday),
     ),
   ].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
 }

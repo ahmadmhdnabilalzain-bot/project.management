@@ -11,7 +11,7 @@ project:
   aliases:
     - 'Larkspur Heights'
     - 'Larkspur Heights Residences'
-  description: 'Residential building, ground plus 10 floors over a podium car park and one basement, about 140 apartments, Jumeirah Village Circle, Dubai.'
+  description: 'Residential building, ground plus 10 floors over a podium car park and one basement, 80 flats, Jumeirah Village Circle, Dubai.'
   floors: 10
   city: 'Dubai'
   progress_pct: 54.5
