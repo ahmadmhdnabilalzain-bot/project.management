@@ -75,7 +75,6 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(device_id)',
     'SELECT(device_seq)',
     'SELECT(holder_org_id)',
-    'SELECT(device_owner_org_id)',
     'SELECT(acting_org_id)',
   ],
   'public.attendance_ingest': [

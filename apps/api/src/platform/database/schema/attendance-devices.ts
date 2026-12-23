@@ -122,12 +122,11 @@ export const attendanceDevices = pgTable(
     enrolFingerprint: text('enrol_fingerprint').notNull(),
     enrolledBy: uuid('enrolled_by').notNull(),
     /**
-     * The company the enrolling person acted for, from the transaction. It stands in for a
-     * record-only owner when its events are granted. Null for devices enrolled before M10-2a.
+     * The company the enrolling person acted for. A trigger fills it from the transaction,
+     * whatever the statement says. It stands in for a record-only owner when its events are
+     * granted. Null for devices enrolled before M10-2a.
      */
-    enrolledByOrgId: uuid('enrolled_by_org_id').default(
-      sql`nullif(current_setting('app.party_org_id', true), '')::uuid`,
-    ),
+    enrolledByOrgId: uuid('enrolled_by_org_id'),
     approvedBy: uuid('approved_by'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     suspendedBy: uuid('suspended_by'),

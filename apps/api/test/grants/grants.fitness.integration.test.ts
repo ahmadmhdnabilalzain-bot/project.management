@@ -62,6 +62,7 @@ describe('the real schema, before any GRT table exists', () => {
       grt_require_originator: false,
       // The named-person grant guard is a trigger; the event function is called by the ingest.
       guard_named_person_grant: false,
+      attendance_event_id: false,
       record_attendance_event: true,
       revoke_grants_of_removed_party: false,
       revoke_record_access: true,
@@ -302,6 +303,19 @@ describe('GRT fitness: the rules fire on a bad table', () => {
     expect(rules(extraPermissive)).toEqual(['class-extra-permissive-policy']);
   });
 
+  it('flags an originator trigger with a condition that was not reviewed', async () => {
+    const violations = await probe(
+      `${declared}
+       drop trigger grt_originator_required on ${T};
+       create constraint trigger grt_originator_required after insert on ${T}
+         deferrable initially deferred for each row when (new.id is not null)
+         execute function pm_grants.grt_require_originator('probe_note');`,
+    );
+
+    expect(rules(violations)).toEqual(['grt-table-not-declared']);
+    expect(violations[0]?.detail).toContain('not a reviewed exception');
+  });
+
   it('flags a table that carries the originator trigger but is not registered as GRT', async () => {
     const violations = await probe(declared, { [T]: 'WSH' });
 
@@ -325,8 +339,8 @@ describe('the grant functions in the definer registry', () => {
       // One status of a file in the caller's own tenant and project; no row.
       'pm_grants.attachment_status_of_key(text)': 'text',
       'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
-      // The id of the event made, or null; never a row of anybody.
-      'pm_grants.record_attendance_event(uuid, bigint)': 'uuid',
+      // Whether the event made was granted, or null; never a row of anybody.
+      'pm_grants.record_attendance_event(uuid, bigint)': 'boolean',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
       // A trigger: nobody can call it, so it returns no row to anyone.
       'pm_grants.revoke_grants_of_removed_party()': 'trigger',

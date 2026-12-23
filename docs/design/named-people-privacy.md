@@ -46,8 +46,9 @@ writes those people as its own (§14), and nobody else does.
 An attendance event is granted to the **holder of the worker** as originator, and to the
 company acting for the device as addressee. The acting company is the device owner while it
 takes part with a login. For a record-only or removed owner it is the company that enrolled
-the device (active or suspended, with a login), else the main contractor when exactly one
-takes part, else nobody, and the event stores why. No choice is ever made by the order of
+the device, else the main contractor when exactly one
+takes part, else nobody, and the event stores why. Each of the three acts only while `active` or
+`suspended`, with a login. No choice is ever made by the order of
 IDs. Such a stand-in never brings a second main contractor to the worker of one. A removed
 company gets no new grant, so a worker whose holder has left is nobody on the project. The
 database refuses the wrong grantee when
@@ -57,6 +58,14 @@ on the project has no worker, and goes to the company acting for the device; it 
 reference and the device, never a guess at a person. The trigger runs with the writer's
 rights, is not a definer, ignores removed appointments, and refuses what it cannot justify
 (SQLSTATE GR018).
+
+**An event with no holder and no acting company gets no grant at all.** It is kept, because
+attendance is evidence for pay, but nobody reads it and it blocks no removal. It is the one
+record that may exist without an originator: the condition of its originator trigger says so
+(reviewed in the table-class fitness rules), no running role can insert into the table, and the
+grant guard refuses any later grant (SQLSTATE GR004, as for a record that is not there). A
+future hand-over will have to change the guard. Each one is counted
+(`pm.attendance.events.ungranted`, and `withoutGrant` on the ingest log line).
 
 ## 4. Counts without rows
 

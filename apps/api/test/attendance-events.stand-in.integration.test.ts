@@ -112,7 +112,7 @@ describe('a gate of a record-only company with two main contractors', () => {
 
     expect(await stored(gate.id)).toMatchObject([
       { acting: null, noStandIn: 'SEVERAL_MAIN_CONTRACTORS', grants: [`${MAIN}:originator`] },
-      { acting: null, noStandIn: 'SEVERAL_MAIN_CONTRACTORS', grants: [`${SPECIALIST}:originator`] },
+      { acting: null, noStandIn: 'SEVERAL_MAIN_CONTRACTORS', grants: [] },
     ]);
     expect(await readable(MAIN, gate.id)).toEqual([1]);
     expect(await readable(OTHER, gate.id)).toEqual([]);

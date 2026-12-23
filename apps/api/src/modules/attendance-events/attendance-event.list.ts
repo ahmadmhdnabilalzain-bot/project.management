@@ -45,6 +45,8 @@ export async function listAttendanceEvents(
     // One extra row tells whether another page exists.
     (tx) =>
       listEventRows(tx, projectId, {
+        tenantId: reader.tenantId,
+        orgId: reader.orgId,
         limit: limit + 1,
         ...(day === undefined ? {} : { day }),
         ...(after === undefined ? {} : { after }),
@@ -54,6 +56,6 @@ export async function listAttendanceEvents(
   const last = shown.at(-1);
   return {
     items: shown.map(toEvent),
-    nextCursor: rows.length > limit && last !== undefined ? encodeEventCursor(last) : null,
+    nextCursor: rows.length > limit && last !== undefined ? encodeEventCursor(last.id) : null,
   };
 }

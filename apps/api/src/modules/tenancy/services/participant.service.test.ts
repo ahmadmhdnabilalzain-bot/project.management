@@ -270,9 +270,9 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
 
     await expect(service.remove(context, ID_3)).rejects.toMatchObject({
       rule: 'RECORDS_TO_HAND_OVER',
-      code: 'CONFLICT',
+      code: 'RECORDS_TO_HAND_OVER',
       status: HTTP_CONFLICT,
-      message: expect.stringContaining('Hand them over') as unknown,
+      message: expect.stringContaining('Suspend it instead') as unknown,
     });
   });
 

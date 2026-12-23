@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { DeviceCaller } from '../../src/modules/attendance-devices/attendance-device.model.js';
 import type { EnrolDeviceRequest } from '../../src/modules/attendance-devices/attendance-device.contract.js';
 import { DrizzleAttendanceDeviceRepository } from '../../src/modules/attendance-devices/attendance-device.repository.js';
@@ -46,6 +46,15 @@ export const WORKERS = {
   consultant: 'c0000000-0000-4000-8000-000000000004',
   ended: 'c0000000-0000-4000-8000-000000000005',
 } as const;
+
+/** What the ingest of this scene logged and counted. */
+export const ingestLog: Record<'debug' | 'info' | 'warn' | 'error', Mock> = {
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+};
+export const ungrantedCounter: { add: Mock } = { add: vi.fn() };
 
 let fixture: ProjectStructureFixture;
 let devices: AttendanceDeviceService;
@@ -131,7 +140,8 @@ export async function startAttendanceScene(): Promise<ProjectStructureFixture> {
       perDevice: unlimited(),
       auditThrottle: unlimited(),
     },
-    quiet,
+    ingestLog,
+    ungrantedCounter,
   );
   return fixture;
 }

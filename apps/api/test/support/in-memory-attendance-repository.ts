@@ -240,9 +240,9 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   /** The stored rows that were turned into events, as `device:seq`. */
   readonly recorded: string[] = [];
 
-  recordEvent(_tx: TenantTransaction, deviceId: string, deviceSeq: number): Promise<void> {
+  recordEvent(_tx: TenantTransaction, deviceId: string, deviceSeq: number): Promise<boolean> {
     this.recorded.push(`${deviceId}:${String(deviceSeq)}`);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   insertIngestEvent(_tx: TenantTransaction, event: NewIngestEvent): Promise<boolean> {

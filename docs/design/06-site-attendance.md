@@ -144,6 +144,9 @@ and [named-people-privacy.md](named-people-privacy.md) section 3 win:
 - The holder of the worker is the `originator`, not the device owner (AQ-11, leader ruling).
 - `pm_grants.record_attendance_event(device, seq)`, owned by `pm_grant_definer`, makes the
   event and both grants. There is no `pm_attendance_def` role and no registered grant source.
+- An event with no holder and nobody acting for its device is stored with no grant.
+- The event id starts with the device time (UUIDv7 layout), so the list walks the reader's own
+  grants newest first.
 - The reference is the platform worker id. The vendor map is M10-4a.
 - Not yet built: `ref`, `source`, `verification_hint`, `debounced`, `VELOCITY_FLAG`,
   `TIME_AFTER_SEND`, signatures, `confidence`, `batch_id`, `import_id`, `cosigned_by`, the

@@ -3,7 +3,6 @@ import {
   bigint,
   check,
   foreignKey,
-  index,
   integer,
   pgPolicy,
   pgRole,
@@ -40,7 +39,8 @@ const pmGrantDefiner = pgRole('pm_grant_definer').existing();
 export const attendanceEvents = pgTable(
   'attendance_event',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    /** Starts with the device time (UUIDv7 layout), so that ids sort as the events do. */
+    id: uuid('id').primaryKey(),
     tenantId: tenantIdColumn(),
     projectId: uuid('project_id').notNull(),
     deviceId: uuid('device_id').notNull(),
@@ -75,12 +75,6 @@ export const attendanceEvents = pgTable(
         attendanceDevices.id,
       ],
     }).onDelete('restrict'),
-    index('attendance_event_time_idx').on(
-      table.tenantId,
-      table.projectId,
-      table.deviceTime,
-      table.id,
-    ),
     check('attendance_event_direction_valid', inList(table.direction, ATTENDANCE_DIRECTIONS)),
     check('attendance_event_method_valid', inList(table.verificationMethod, VERIFICATION_METHODS)),
     check('attendance_event_assurance_valid', inList(table.assurance, ASSURANCE_LEVELS)),
@@ -95,8 +89,16 @@ export const attendanceEvents = pgTable(
       inList(table.noStandInReason, NO_STAND_IN_REASONS),
     ),
     check(
+      'attendance_event_stand_in_matches_actor',
+      sql`(${table.actingOrgId} is null) = (${table.noStandInReason} is not null)`,
+    ),
+    check(
       'attendance_event_person_together',
       sql`num_nulls(${table.workerId}, ${table.holderOrgId}, ${table.employerOrgId}) in (0, 3)`,
+    ),
+    check(
+      'attendance_event_id_is_device_time',
+      sql`substring(uuid_send(${table.id}) from 1 for 6) = substring(int8send(floor(extract(epoch from ${table.deviceTime}) * 1000)::bigint) from 3)`,
     ),
     ...grtPolicies(table, 'attendance_event'),
     pgPolicy('attendance_definer_insert', {
