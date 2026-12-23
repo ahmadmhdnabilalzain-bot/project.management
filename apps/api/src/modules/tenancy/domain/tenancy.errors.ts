@@ -19,6 +19,7 @@ export const TENANCY_RULES = {
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   roleConditionsIncomplete: 'ROLE_CONDITIONS_INCOMPLETE',
   companyRole: 'COMPANY_ROLE',
+  recordsToHandOver: 'RECORDS_TO_HAND_OVER',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
@@ -32,6 +33,10 @@ const RULE_PROBLEMS = {
   [TENANCY_RULES.duplicate]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.illegalTransition]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.participantNotActive]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
+  [TENANCY_RULES.recordsToHandOver]: {
+    code: PROBLEM_CODES.recordsToHandOver,
+    status: HTTP_CONFLICT,
+  },
   [TENANCY_RULES.referenceInvalid]: {
     code: PROBLEM_CODES.referenceInvalid,
     status: HTTP_UNPROCESSABLE,

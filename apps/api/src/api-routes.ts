@@ -142,6 +142,7 @@ import {
   getTenderRoute,
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
+import { listEventsRoute } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
   getStageRoute,
@@ -248,6 +249,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   endPersonRoute,
   listTradesRoute,
   headcountRoute,
+  listEventsRoute,
   listResponsibilityRoute,
   resolveResponsibilityRoute,
   createResponsibilityRoute,

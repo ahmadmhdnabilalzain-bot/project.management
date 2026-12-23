@@ -23,6 +23,8 @@ const WITH_SCOPE_CALLERS = [
   // Device ingest while attendance is off: reads the one device its key names, writes nothing.
   'modules/attendance-devices/disabled-ingest.service.ts',
   'modules/attendance-devices/ingest-audit.ts',
+  // The events granted to the principal's organisation on the route's project.
+  'modules/attendance-events/attendance-event.list.ts',
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
@@ -124,6 +126,8 @@ const PARTY_BINDING_FILES = [
   'platform/idempotency/idempotency.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
+  // The reader of attendance events: the principal's organisation.
+  'modules/attendance-events/attendance-event.list.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads

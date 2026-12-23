@@ -3,6 +3,7 @@
  * double: each person is a principal and a participant scope, as the session would build them.
  */
 import { randomUUID } from 'node:crypto';
+import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { Principal, RoleId } from '@pm/policy';
@@ -70,7 +71,8 @@ function seatRequest(seat: Seat, withoutRole: boolean, suspended: boolean) {
   return { principal, scope: { ...scopeOf(PARTY[party]), partyOrgId: PARTY[party] } };
 }
 
-export async function startContractApp() {
+/** `controllers` adds routes of a test's own, behind the application's real filter. */
+export async function startContractApp(controllers: Type[] = []) {
   const postgres = await startMigratedPostgres();
   const database = postgres.createAppDatabase(6);
   await seedParties(postgres.adminPool);
@@ -88,7 +90,10 @@ export async function startContractApp() {
     );
   }
   const config = testConfig();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule.register(config)],
+    controllers,
+  })
     .overrideProvider(Database)
     .useValue(database)
     .compile();

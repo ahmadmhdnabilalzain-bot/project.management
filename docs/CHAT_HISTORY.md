@@ -332,6 +332,19 @@ This page and the detailed handover are the answer.
   hand-over of records is built.
 - Signing a decision is being built.
 
+**01:43 to 02:13, the leader** (the owner sleeps and has not written)
+
+- Seven features went to the main version together, with the approval deadlines. The full test run
+  on the main version passed afterwards.
+- Attendance is published and its checks are green. It waits for one more independent review. Told
+  the owner who reads a swipe: the worker's own company by name, the company that runs the gate
+  without the name.
+- The leader looked at the new pictures of the review screens and accepts them.
+- Work started on sending a returned drawing again as a new revision, and on taking one back.
+- **Waiting for the owner:** the agent that builds the signing of a decision stopped at a permission
+  question. The owner was told and asked to answer it. Later the attendance reviewer stopped at one
+  as well; another reviewer that only reads files took over.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

@@ -26,6 +26,7 @@ describe('toRecordGrantError', () => {
     ['GR012', 'RECORD_ONLY_PARTICIPANT', 422],
     ['GR013', 'INTERNAL_ERROR', 500],
     ['GR014', 'FORBIDDEN', 403],
+    ['GR018', 'REFERENCE_INVALID', 422],
   ])('maps SQLSTATE %s to %s (%i)', (state, code, status) => {
     const mapped = toRecordGrantError(drizzleError(state));
 
@@ -55,7 +56,7 @@ describe('toRecordGrantError', () => {
     expect(mapped).toEqual(Object.values(RECORD_GRANT_REASONS).sort());
     expect(Object.keys(SQLSTATE_REASONS)).toEqual(
       // GR015 belongs to the removal of a party, which is not a call of this service.
-      [...Array.from({ length: 17 }, (_, index) => index + 1).filter((n) => n !== 15)].map(
+      [...Array.from({ length: 18 }, (_, index) => index + 1).filter((n) => n !== 15)].map(
         (n) => `GR${String(n).padStart(3, '0')}`,
       ),
     );

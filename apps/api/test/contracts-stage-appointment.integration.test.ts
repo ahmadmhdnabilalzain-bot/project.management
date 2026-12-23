@@ -3,11 +3,31 @@
  * every other kind waits for the contracts stages, and an appointment does not end while its holder
  * has a role on another employer's contract.
  */
+import { Controller, Inject, Param, Post } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { PROJECT_STAGES, stageAllows } from '@pm/policy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Public } from '../src/platform/authz/public.decorator.js';
 import { ParticipantService } from '../src/modules/tenancy/services/participant.service.js';
 import { BASE, startContractApp, USER } from './support/contract-app.js';
 import { PARTY, PROJECT, seedContract, TENANT } from './support/contract-fixtures.js';
+
+/**
+ * No route ends a participation yet. This one calls the real service, so that its refusal is seen
+ * as a client will see it, through the application's filter.
+ */
+@Controller()
+class RemovalProbe {
+  constructor(@Inject(ModuleRef) private readonly modules: ModuleRef) {}
+
+  @Public()
+  @Post('test/participants/:id/remove')
+  remove(@Param('id') id: string) {
+    return this.modules
+      .get(ParticipantService, { strict: false })
+      .remove({ tenantId: TENANT, actorUserId: USER.mainContractor }, id);
+  }
+}
 
 let world: Awaited<ReturnType<typeof startContractApp>>;
 let main: string;
@@ -35,7 +55,7 @@ const owners = (kind: 'main' | 'other') => ({
 });
 
 beforeAll(async () => {
-  world = await startContractApp();
+  world = await startContractApp([RemovalProbe]);
   main = await seedContract(world.database, {
     kind: 'main',
     employer: PARTY.developer,
@@ -166,10 +186,20 @@ describe('ending an appointment', () => {
     });
     // Its own employer passes that rule and meets the hand-over one.
     await expect(remove(PARTY.subConsultant, USER.mainContractor)).rejects.toMatchObject({
-      cause: {
-        code: 'GR015',
-        message: expect.stringContaining('hand its records over') as unknown,
-      },
+      rule: 'RECORDS_TO_HAND_OVER',
+      code: 'RECORDS_TO_HAND_OVER',
+      message: expect.stringContaining('Suspend it, or leave it suspended') as unknown,
+      cause: { cause: { code: 'GR015' } },
+    });
+    const response = await world.app.inject({
+      method: 'POST',
+      url: `/api/test/participants/${PARTY.subConsultant}/remove`,
+    });
+    expect(response.statusCode, response.body).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: 'RECORDS_TO_HAND_OVER',
+      title: 'Company Alone Responsible for Records',
+      detail: expect.stringContaining('Suspend it, or leave it suspended') as unknown,
     });
     expect(await statusOf(PARTY.subConsultant)).toBe('active');
   });

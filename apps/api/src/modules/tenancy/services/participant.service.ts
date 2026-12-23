@@ -20,7 +20,11 @@ import {
   TenancyRuleError,
 } from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
-import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
+import {
+  hasSqlState,
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../../../platform/database/pg-errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
 import { assertAppointmentCanEnd } from '../../contracts/index.js';
@@ -35,6 +39,21 @@ const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'
  * An organisation's participation in a project (spec 01 §5.5). Stores the
  * party type and status only: party-scope row filtering (D-05) is a later ADR.
  */
+/** Raised by the database when a removal would leave a record with no originator (migration 0035). */
+const SOLE_ORIGINATOR = 'GR015';
+
+/** The one database refusal of a removal that a person can act on, said as a sentence. */
+function translateRemovalError(error: unknown): never {
+  if (hasSqlState(error, SOLE_ORIGINATOR)) {
+    throw new TenancyRuleError(
+      TENANCY_RULES.recordsToHandOver,
+      'This company cannot be removed, because it alone is responsible for some records of this project. Suspend it, or leave it suspended.',
+      { cause: error },
+    );
+  }
+  throw error;
+}
+
 @Injectable()
 export class ParticipantService {
   constructor(
@@ -145,7 +164,7 @@ export class ParticipantService {
     const { from, to } = PARTICIPANT_TRANSITIONS[action];
     const { projectId } = await this.get(context, id);
     const scope = { tenantId: context.tenantId, projectId };
-    const updated = await this.database.withScope(scope, async (tx) => {
+    const work = this.database.withScope(scope, async (tx) => {
       const current = await this.participants.findById(tx, id);
       if (current === undefined) {
         throw new TenancyNotFoundError('Participant');
@@ -180,6 +199,7 @@ export class ParticipantService {
       await this.announceActivation(tx, context, row);
       return row;
     });
+    const updated = await work.catch(translateRemovalError);
     this.logger.info(
       { tenantId: context.tenantId, participantId: id, action, status: updated.status },
       'Participant status changed',
