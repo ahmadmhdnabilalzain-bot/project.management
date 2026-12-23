@@ -142,7 +142,7 @@ function SystemRegister() {
             header: t('col.system'),
             sortBy: (row) => row.system.section,
             cell: ({ system }) => (
-              <div className="min-w-44">
+              <div className="min-w-36">
                 <RecordLink to={`systems/systems/${system.id}`}>
                   {pick(system.title, system.title_ar)}
                 </RecordLink>
@@ -162,7 +162,7 @@ function SystemRegister() {
             header: t('col.submitted'),
             cell: ({ standing }) =>
               standing.round ? (
-                <div className="min-w-36">
+                <div className="min-w-24">
                   <bdi>{standing.round.revision.maker}</bdi>
                   <div className="text-xs text-text-muted">
                     <bdi dir="ltr">

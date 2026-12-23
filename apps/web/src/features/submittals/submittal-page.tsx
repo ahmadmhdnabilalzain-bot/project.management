@@ -127,7 +127,11 @@ function Submittal({
         <div className="flex min-w-0 flex-col gap-4">
           <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
           <DecisionComments steps={submittal.reviewSteps} />
-          <ShowcaseSubmittalPanel reference={submittal.ref} title={title} />
+          <ShowcaseSubmittalPanel
+            reference={submittal.ref}
+            titleEn={submittal.titleEn}
+            titleAr={submittal.titleAr}
+          />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}

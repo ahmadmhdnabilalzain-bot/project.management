@@ -14,7 +14,7 @@ import { comparisonOf, roundsOf } from './model';
 import { MAKER_TONE, useWords } from './words';
 import { StatusPill } from '../ui';
 
-export function SubmittalPanel({ reference, title }: SubmittalPanelProps) {
+export function SubmittalPanel({ reference, titleEn, titleAr }: SubmittalPanelProps) {
   const words = useWords();
   const { t, number, pick } = words;
   const { systems } = useSystemsData();
@@ -25,8 +25,8 @@ export function SubmittalPanel({ reference, title }: SubmittalPanelProps) {
     .filter(
       ({ round }) =>
         round.submission.number === reference ||
-        round.submission.title === title ||
-        round.submission.title_ar === title,
+        round.submission.title === titleEn ||
+        round.submission.title_ar === titleAr,
     )
     .at(-1);
   if (!found || !viewer) return null;

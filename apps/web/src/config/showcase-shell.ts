@@ -10,7 +10,8 @@ export interface ShowcaseMenuProps {
 /** The submittal whose review page is open: its number, when it has one, and its title. */
 export interface SubmittalPanelProps {
   readonly reference: string | null;
-  readonly title: string;
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
 }
 
 export interface ShowcaseShell {
