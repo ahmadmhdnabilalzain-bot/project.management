@@ -10,6 +10,9 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 
 const WITH_SCOPE_CALLERS = [
+  // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
+  // its employer, both read from the participant rows, never anything from a request.
+  'demo-host/seed-records.ts',
   // The mechanism itself.
   'platform/database/database.ts',
   // Forwards to the process's database; it builds no scope.
@@ -152,6 +155,8 @@ const WITH_SCOPE_CALLERS = [
 ];
 
 const PARTY_BINDING_FILES = [
+  // The provisioning of the hosted demo, as above.
+  'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.

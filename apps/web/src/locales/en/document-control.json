@@ -295,8 +295,10 @@
       "confirm": "You are recording “{{decision}}”. This cannot be undone.",
       "reason": "Reason",
       "reasonOptional": "Comment (optional)",
+      "remarks": "Comments for the contractor",
       "problem": {
-        "needed": "Write the reason for this decision.",
+        "reason": "Write the reason for this decision.",
+        "remarks": "Write your comments for the contractor.",
         "invalid": "This text cannot be kept. Remove hidden or control characters."
       },
       "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
