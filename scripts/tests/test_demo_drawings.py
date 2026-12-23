@@ -137,6 +137,11 @@ class Consistent(unittest.TestCase):
         ]
         self.assertEqual(sum(int(label.split()[1]) for label in labels), per_floor)
 
+    def test_no_fire_alarm_loop_is_full(self) -> None:
+        sheet = self.built["ELV-FA-301-B"][1]
+        self.assertTrue(sheet.loops)
+        self.assertLessEqual(max(sheet.loops), 250)
+
     def test_a_riser_fed_from_the_roof_never_grows_downwards(self) -> None:
         import loads
         from sheets import mechanical, plumbing

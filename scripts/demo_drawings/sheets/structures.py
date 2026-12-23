@@ -44,8 +44,15 @@ def foundations(revision: str):
     for y in (b.GY["A"], b.GY["D"]):
         for x0, x1 in zip(list(b.GX.values()), list(b.GX.values())[1:]):
             if not (x0 == b.GX["3"] and y == 0):
-                v.line((x0 + 1300, y), (x1 - 1300, y), "S-CONC-HIDN")
+                for side in (-200, 200):
+                    v.line((x0 + 1300, y + side), (x1 - 1300, y + side), "S-CONC-HIDN")
                 v.text(((x0 + x1) / 2, y + 200), "TB1 400x800", 1.6, "BC")
+    # a pair of piles has no strength across its line: every column line is tied the other way too
+    for x in b.GX.values():
+        for y0, y1 in zip(list(b.GY.values()), list(b.GY.values())[1:]):
+            if not (x in (b.GX["3"], b.GX["4"]) and y0 == 0):
+                for side in (-200, 200):
+                    v.line((x + side, y0 + 1300), (x + side, y1 - 1300), "S-CONC-HIDN")
     c = sheet.paper
     c.table((30, 190), (22, 66, 30, 26), [
         ("TYPE", "DESCRIPTION", "THICKNESS", "PILES"),

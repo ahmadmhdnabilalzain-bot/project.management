@@ -76,16 +76,17 @@ def apartment_fitout(v: Canvas, x0, face, side, depth, layer=None, furniture=Tru
     swing(4950, 850, 800, 90, -1)
     if not furniture:
         return
-    wc(v, m(7100, 1900), 270 if side > 0 else 270)
-    basin(v, m(5400, 350), 180 if side > 0 else 0)
+    fixed = layer or "A-FLOR-FIXT"
+    wc(v, m(7100, 1900), 270 if side > 0 else 270, fixed)
+    basin(v, m(5400, 350), 180 if side > 0 else 0, fixed)
     (ax, ay), (bx, by) = m(6000, 100), m(7100, 1200)
-    v.rect(ax, min(ay, by), bx, max(ay, by), "A-FLOR-FIXT")
-    v.line(m(6000, 100), m(7100, 1200), "A-FLOR-FIXT", 13)
+    v.rect(ax, min(ay, by), bx, max(ay, by), fixed)
+    v.line(m(6000, 100), m(7100, 1200), fixed, 13)
     (ax, ay), (bx, by) = m(100, 100), m(700, 2900)
-    v.rect(ax, min(ay, by), bx, max(ay, by), "A-FLOR-FIXT")
-    v.circle(m(400, 900), 180, "A-FLOR-FIXT")
+    v.rect(ax, min(ay, by), bx, max(ay, by), fixed)
+    v.circle(m(400, 900), 180, fixed)
     for dx, dy in ((-130, -130), (130, -130), (-130, 130), (130, 130)):
-        v.circle(m(400 + dx, 2100 + dy), 75, "A-FLOR-FIXT")
+        v.circle(m(400 + dx, 2100 + dy), 75, fixed)
     for x1, y1, x2, y2 in (
         (4600, depth - 2400, 6600, depth - 400),      # bed
         (600, depth - 1400, 2800, depth - 600),       # sofa
@@ -93,7 +94,7 @@ def apartment_fitout(v: Canvas, x0, face, side, depth, layer=None, furniture=Tru
         (3750, depth - 4100, 4350, depth - 2500),     # wardrobe
     ):
         (ax, ay), (bx, by) = m(x1, y1), m(x2, y2)
-        v.rect(ax, min(ay, by), bx, max(ay, by), "A-FLOR-SPEC")
+        v.rect(ax, min(ay, by), bx, max(ay, by), layer or "A-FLOR-SPEC")
 
 
 def unit_labels(v: Canvas, floor: str, size=2.0) -> None:

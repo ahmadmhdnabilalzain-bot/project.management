@@ -17,7 +17,7 @@ EXITS = ((15000, 5900), (24500, 5900), (19750, 8000))
 
 def lighting(revision: str):
     sheet = start()
-    v = plan(sheet, "LIGHTING LAYOUT - TYPICAL FLOOR, L1 TO L10")
+    v = plan(sheet, "LIGHTING LAYOUT - TYPICAL FLOOR, L1 TO L10", furniture=True)
     for number, m, side, depth in apartments():
         # the same points as the reflected ceiling plan
         rooms = (((1900, 3900), (1900, depth - 1700)), ((5400, depth - 2200),), ((6000, 1300),), ((1500, 1400),))
