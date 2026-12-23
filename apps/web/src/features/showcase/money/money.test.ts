@@ -226,3 +226,24 @@ describe.each(CONTRACTORS)('the_lists_of $id', ({ id, contract }) => {
     expect(quantityRows(viewer, data).every((row) => row.contractor === id)).toBe(true);
   });
 });
+
+describe('the_dates_of_the_money', () => {
+  // Seven days running, so that every offset meets every weekday.
+  it.each([21, 22, 23, 24, 25, 26, 27])(
+    'fall_on_office_days_and_keep_their_order_from_December_%i',
+    (date) => {
+      const read = readMoney(`2026-12-${String(date)}`);
+      const days = [
+        ...read.claims.flatMap((c) => [c.submitted_date, c.certified_date, c.paid_date]),
+        ...read.variations.flatMap((v) => [v.raised_date, v.decided_date]),
+        ...read.fines.map((f) => f.issued_date),
+        ...read.invoices.flatMap((i) => [i.received_date, i.paid_date]),
+      ].filter((day) => day !== undefined);
+      expect(days.filter((day) => [0, 6].includes(new Date(day).getUTCDay()))).toEqual([]);
+      for (const claim of read.claims) {
+        expect(claim.submitted_date <= (claim.certified_date ?? claim.due_date)).toBe(true);
+        expect((claim.certified_date ?? '') <= (claim.paid_date ?? '9999')).toBe(true);
+      }
+    },
+  );
+});

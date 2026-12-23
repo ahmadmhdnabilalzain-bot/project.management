@@ -301,7 +301,7 @@ variations:
     number: '999-VAR-011'
     contract: 'con-mep'
     contractor: 'mep-palmcool'
-    title: 'Larger chilled water riser for the retail podium'
+    title: 'Larger chilled water riser to the roof chillers'
     status: 'approved'
     days_claimed: 3
     days_assessed: 3
@@ -361,7 +361,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 540000
     direct_aed: 2649000
-    certified_aed: 3295000
+    certified_aed: 3229000
   - id: 'cl-02'
     contractor: 'gc-ironbark'
     package: 'Preliminaries'
@@ -370,7 +370,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 120000
     direct_aed: 589000
-    certified_aed: 732000
+    certified_aed: 717000
   - id: 'cl-03'
     contractor: 'gc-ironbark'
     package: 'Preliminaries'
@@ -379,7 +379,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 180000
     direct_aed: 883000
-    certified_aed: 1098000
+    certified_aed: 1076000
   - id: 'cl-04'
     contractor: 'gc-ironbark'
     package: 'Preliminaries'
@@ -388,7 +388,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 60000
     direct_aed: 294000
-    certified_aed: 366000
+    certified_aed: 359000
   - id: 'cl-05'
     contractor: 'gc-ironbark'
     package: 'Preliminaries'
@@ -397,7 +397,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 60000
     direct_aed: 294000
-    certified_aed: 366000
+    certified_aed: 359000
   - id: 'cl-06'
     contractor: 'gc-ironbark'
     package: 'Substructure'
@@ -406,7 +406,7 @@ cost_lines:
     subcontract_aed: 500000
     orders_aed: 86000
     direct_aed: 1650000
-    certified_aed: 2774000
+    certified_aed: 2718000
   - id: 'cl-07'
     contractor: 'gc-ironbark'
     package: 'Substructure'
@@ -415,7 +415,7 @@ cost_lines:
     subcontract_aed: 200000
     orders_aed: 35000
     direct_aed: 660000
-    certified_aed: 1110000
+    certified_aed: 1087000
   - id: 'cl-08'
     contractor: 'gc-ironbark'
     package: 'Substructure'
@@ -424,7 +424,7 @@ cost_lines:
     subcontract_aed: 600000
     orders_aed: 104000
     direct_aed: 1980000
-    certified_aed: 3329000
+    certified_aed: 3261000
   - id: 'cl-09'
     contractor: 'gc-ironbark'
     package: 'Substructure'
@@ -433,7 +433,7 @@ cost_lines:
     subcontract_aed: 700000
     orders_aed: 121000
     direct_aed: 2310000
-    certified_aed: 3883000
+    certified_aed: 3805000
   - id: 'cl-10'
     contractor: 'gc-ironbark'
     package: 'Substructure'
@@ -442,7 +442,7 @@ cost_lines:
     subcontract_aed: 200000
     orders_aed: 34000
     direct_aed: 661000
-    certified_aed: 1110000
+    certified_aed: 1087000
   - id: 'cl-11'
     contractor: 'gc-ironbark'
     package: 'Structure'
@@ -450,8 +450,8 @@ cost_lines:
     budget_aed: 3479000
     subcontract_aed: 0
     orders_aed: 2719000
-    direct_aed: 278000
-    certified_aed: 3612000
+    direct_aed: 374000
+    certified_aed: 3729000
   - id: 'cl-12'
     contractor: 'gc-ironbark'
     package: 'Structure'
@@ -459,8 +459,8 @@ cost_lines:
     budget_aed: 2485000
     subcontract_aed: 0
     orders_aed: 1942000
-    direct_aed: 199000
-    certified_aed: 2580000
+    direct_aed: 267000
+    certified_aed: 2663000
   - id: 'cl-13'
     contractor: 'gc-ironbark'
     package: 'Structure'
@@ -468,8 +468,8 @@ cost_lines:
     budget_aed: 3976000
     subcontract_aed: 0
     orders_aed: 3108000
-    direct_aed: 317000
-    certified_aed: 4128000
+    direct_aed: 427000
+    certified_aed: 4261000
   - id: 'cl-14'
     contractor: 'gc-ironbark'
     package: 'Structure'
@@ -477,8 +477,8 @@ cost_lines:
     budget_aed: 5964000
     subcontract_aed: 0
     orders_aed: 4662000
-    direct_aed: 476000
-    certified_aed: 6191000
+    direct_aed: 640000
+    certified_aed: 6392000
   - id: 'cl-15'
     contractor: 'gc-ironbark'
     package: 'Structure'
@@ -486,8 +486,8 @@ cost_lines:
     budget_aed: 994000
     subcontract_aed: 0
     orders_aed: 777000
-    direct_aed: 79000
-    certified_aed: 1032000
+    direct_aed: 107000
+    certified_aed: 1065000
   - id: 'cl-16'
     contractor: 'gc-ironbark'
     package: 'Structure'
@@ -495,8 +495,8 @@ cost_lines:
     budget_aed: 994000
     subcontract_aed: 0
     orders_aed: 777000
-    direct_aed: 79000
-    certified_aed: 1032000
+    direct_aed: 107000
+    certified_aed: 1065000
   - id: 'cl-17'
     contractor: 'gc-ironbark'
     package: 'Structure'
@@ -504,8 +504,8 @@ cost_lines:
     budget_aed: 1491000
     subcontract_aed: 0
     orders_aed: 1165000
-    direct_aed: 119000
-    certified_aed: 1548000
+    direct_aed: 160000
+    certified_aed: 1598000
   - id: 'cl-18'
     contractor: 'gc-ironbark'
     package: 'Masonry'
@@ -514,7 +514,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 278000
     direct_aed: 695000
-    certified_aed: 915000
+    certified_aed: 897000
   - id: 'cl-19'
     contractor: 'gc-ironbark'
     package: 'Masonry'
@@ -523,7 +523,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 370000
     direct_aed: 927000
-    certified_aed: 1221000
+    certified_aed: 1196000
   - id: 'cl-20'
     contractor: 'gc-ironbark'
     package: 'Masonry'
@@ -532,7 +532,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 92000
     direct_aed: 232000
-    certified_aed: 305000
+    certified_aed: 299000
   - id: 'cl-21'
     contractor: 'gc-ironbark'
     package: 'Masonry'
@@ -541,16 +541,16 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 370000
     direct_aed: 927000
-    certified_aed: 1221000
+    certified_aed: 1196000
   - id: 'cl-22'
     contractor: 'gc-ironbark'
     package: 'Facade'
-    item: 'Curtain walling'
+    item: 'Glazed bays'
     budget_aed: 6462000
     subcontract_aed: 6733000
     orders_aed: 0
     direct_aed: 0
-    certified_aed: 2741000
+    certified_aed: 2685000
   - id: 'cl-23'
     contractor: 'gc-ironbark'
     package: 'Facade'
@@ -559,7 +559,7 @@ cost_lines:
     subcontract_aed: 4143000
     orders_aed: 0
     direct_aed: 0
-    certified_aed: 1687000
+    certified_aed: 1652000
   - id: 'cl-24'
     contractor: 'gc-ironbark'
     package: 'Facade'
@@ -568,7 +568,7 @@ cost_lines:
     subcontract_aed: 1553000
     orders_aed: 0
     direct_aed: 0
-    certified_aed: 632000
+    certified_aed: 620000
   - id: 'cl-25'
     contractor: 'gc-ironbark'
     package: 'Facade'
@@ -577,7 +577,7 @@ cost_lines:
     subcontract_aed: 2071000
     orders_aed: 0
     direct_aed: 0
-    certified_aed: 843000
+    certified_aed: 826000
   - id: 'cl-26'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -586,7 +586,7 @@ cost_lines:
     subcontract_aed: 812000
     orders_aed: 1280000
     direct_aed: 0
-    certified_aed: 388000
+    certified_aed: 380000
   - id: 'cl-27'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -595,7 +595,7 @@ cost_lines:
     subcontract_aed: 488000
     orders_aed: 768000
     direct_aed: 0
-    certified_aed: 233000
+    certified_aed: 228000
   - id: 'cl-28'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -604,7 +604,7 @@ cost_lines:
     subcontract_aed: 812000
     orders_aed: 1280000
     direct_aed: 0
-    certified_aed: 388000
+    certified_aed: 380000
   - id: 'cl-29'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -613,7 +613,7 @@ cost_lines:
     subcontract_aed: 488000
     orders_aed: 768000
     direct_aed: 0
-    certified_aed: 233000
+    certified_aed: 228000
   - id: 'cl-30'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -622,7 +622,7 @@ cost_lines:
     subcontract_aed: 488000
     orders_aed: 768000
     direct_aed: 0
-    certified_aed: 233000
+    certified_aed: 228000
   - id: 'cl-31'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -631,7 +631,7 @@ cost_lines:
     subcontract_aed: 975000
     orders_aed: 1536000
     direct_aed: 0
-    certified_aed: 466000
+    certified_aed: 457000
   - id: 'cl-32'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -640,7 +640,7 @@ cost_lines:
     subcontract_aed: 325000
     orders_aed: 512000
     direct_aed: 0
-    certified_aed: 155000
+    certified_aed: 152000
   - id: 'cl-33'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -649,7 +649,7 @@ cost_lines:
     subcontract_aed: 325000
     orders_aed: 512000
     direct_aed: 0
-    certified_aed: 155000
+    certified_aed: 152000
   - id: 'cl-34'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -658,7 +658,7 @@ cost_lines:
     subcontract_aed: 325000
     orders_aed: 512000
     direct_aed: 0
-    certified_aed: 155000
+    certified_aed: 152000
   - id: 'cl-35'
     contractor: 'gc-ironbark'
     package: 'Finishes'
@@ -667,25 +667,25 @@ cost_lines:
     subcontract_aed: 162000
     orders_aed: 254000
     direct_aed: 0
-    certified_aed: 78000
+    certified_aed: 76000
   - id: 'cl-36'
     contractor: 'gc-ironbark'
     package: 'Lifts'
-    item: 'Passenger lifts'
+    item: 'Lift installation'
     budget_aed: 5964000
     subcontract_aed: 5829000
     orders_aed: 0
     direct_aed: 0
-    certified_aed: 1598000
+    certified_aed: 1565000
   - id: 'cl-37'
     contractor: 'gc-ironbark'
     package: 'Lifts'
-    item: 'Service lift'
+    item: 'Lift doors and finishes'
     budget_aed: 994000
     subcontract_aed: 971000
     orders_aed: 0
     direct_aed: 0
-    certified_aed: 266000
+    certified_aed: 261000
   - id: 'cl-38'
     contractor: 'gc-ironbark'
     package: 'External works'
@@ -694,7 +694,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 230000
     direct_aed: 151000
-    certified_aed: 67000
+    certified_aed: 65000
   - id: 'cl-39'
     contractor: 'gc-ironbark'
     package: 'External works'
@@ -703,7 +703,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 230000
     direct_aed: 151000
-    certified_aed: 67000
+    certified_aed: 65000
   - id: 'cl-40'
     contractor: 'gc-ironbark'
     package: 'External works'
@@ -721,7 +721,7 @@ cost_lines:
     subcontract_aed: 0
     orders_aed: 115000
     direct_aed: 78000
-    certified_aed: 34000
+    certified_aed: 36000
   - id: 'cl-42'
     contractor: 'mep-palmcool'
     package: 'HVAC'
@@ -1825,7 +1825,7 @@ quantities:
     item: 'Suspended slabs'
     unit: 'm2'
     quantity: 21500
-    done: 19300
+    done: 21500
   - id: 'qty-05'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -1833,7 +1833,7 @@ quantities:
     item: 'Columns and core walls concrete'
     unit: 'm3'
     quantity: 3800
-    done: 3420
+    done: 3800
   - id: 'qty-06'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -1841,7 +1841,7 @@ quantities:
     item: 'Reinforcement steel'
     unit: 't'
     quantity: 3100
-    done: 2850
+    done: 3060
   - id: 'qty-07'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -1862,10 +1862,10 @@ quantities:
     contract: 'con-main'
     contractor: 'gc-ironbark'
     package: 'Facade'
-    item: 'Curtain walling'
+    item: 'Glazed bays'
     unit: 'm2'
-    quantity: 5200
-    done: 1850
+    quantity: 1900
+    done: 680
   - id: 'qty-10'
     contract: 'con-main'
     contractor: 'gc-ironbark'
@@ -1896,7 +1896,7 @@ quantities:
     package: 'Lifts'
     item: 'Passenger lifts'
     unit: 'number'
-    quantity: 4
+    quantity: 2
     done: 0
   - id: 'qty-14'
     contract: 'con-mep'
@@ -1912,8 +1912,8 @@ quantities:
     package: 'HVAC'
     item: 'Fan coil units'
     unit: 'number'
-    quantity: 486
-    done: 140
+    quantity: 248
+    done: 90
   - id: 'qty-16'
     contract: 'con-mep'
     contractor: 'mep-palmcool'
@@ -1928,8 +1928,8 @@ quantities:
     package: 'Electrical'
     item: 'Distribution boards'
     unit: 'number'
-    quantity: 164
-    done: 58
+    quantity: 96
+    done: 34
   - id: 'qty-18'
     contract: 'con-mep'
     contractor: 'mep-palmcool'
@@ -1952,5 +1952,5 @@ quantities:
     package: 'Low-current systems'
     item: 'CCTV cameras'
     unit: 'number'
-    quantity: 96
+    quantity: 48
     done: 0

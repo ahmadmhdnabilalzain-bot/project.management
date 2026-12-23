@@ -1,8 +1,9 @@
 /** `money.yaml`, typed. Contract and subcontract sums come from the example data's own files. */
 import contractsSeed from 'demo-seed:05-money-and-permits.yaml';
 import partiesSeed from 'demo-seed:02-parties.yaml';
+import { useMemo } from 'react';
 import { z } from 'zod';
-import { resolveSeed, uaeToday, useSeed } from '../seed';
+import { onWorkingDays, resolveSeed, uaeToday, useSeed } from '../seed';
 import money from './money.yaml';
 
 const count = z.number().int();
@@ -200,11 +201,36 @@ export type Quantity = z.infer<typeof quantity>;
 
 const parseMoney = (value: unknown): MoneyData => moneySchema.parse(value);
 
+/**
+ * The records of what people did fall on their working days. Contract dates and the plan stay as
+ * written: the handover day is the same on every page of the demo.
+ */
+function onWorkingWeek(today: string): unknown {
+  const file = money as Readonly<Record<string, unknown>>;
+  const office = ['claims', 'variations', 'invoices', 'fines'];
+  return Object.fromEntries(
+    Object.entries(file).map(([name, rows]) => [
+      name,
+      office.includes(name)
+        ? onWorkingDays(rows, today, 'office')
+        : name === 'orders'
+          ? onWorkingDays(rows, today, 'site')
+          : rows,
+    ]),
+  );
+}
+
 /** For the links and the tests, which need no words written out. */
 export const readMoney = (today: string = uaeToday()): MoneyData =>
-  parseMoney(resolveSeed(money, today, (each) => each));
+  parseMoney(resolveSeed(onWorkingWeek(today), today, (each) => each));
 
-export const useMoney = (): MoneyData => useSeed(money, parseMoney);
+export function useMoney(): MoneyData {
+  const today = uaeToday();
+  return useSeed(
+    useMemo(() => onWorkingWeek(today), [today]),
+    parseMoney,
+  );
+}
 
 /** Contract sums by id (05). */
 export const contracts = z
