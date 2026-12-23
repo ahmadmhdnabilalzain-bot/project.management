@@ -744,3 +744,9 @@ half an hour after the first.
 - Owner, 14:08, in the session of the worker on the answers: the client's cost consultant does not see the prices of variations or the cost forecast, "Keep it developer only" (L-090).
 - Owner, about 14:25: four links (CMiC, Odoo, Zoho FSM, Fieldwire), "do these guys offer something we dont?" Leader, from their public pages: yes: an offline phone app, a 3D model viewer, tasks pinned on drawings, readers that list the submittals of a specification and take drawing numbers from the title block, full accounting. Advice: pins, the phone app and both readers come earlier, right after the showing; accounting by connection only.
 - Owner, about 14:33: nobody should need another tool, and some clients own the main contractor (L-091). The advice on accounting is withdrawn. Asked: does a client that owns its contractor see the contractor's money?
+
+**14:15 to 14:45** (the leader, beside the answers above)
+
+- The marks on submittals and the readers of submittals passed their reviews and are in the bundle. The scan of the images found a fault published today in the sign-in image; it is repaired and the image was started and scanned here.
+- An interrupted walk: the worker on the host was looking at an old version for twenty minutes; it now joins the newest one first.
+- Still open at the owner: does a client that owns its contractor see the contractor's money (L-091)?
