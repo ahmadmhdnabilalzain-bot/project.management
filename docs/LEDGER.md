@@ -893,3 +893,11 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** for 24 December the app is shown, not used: the first demo story with example data that looks like a real project, in English and Arabic. Only synthetic data. What cannot be clicked yet is not shown as if it could.
 - **Enforced in:** the order of work in `docs/HANDOVER.md`.
 - **Status:** active
+
+### L-076 — 2026-12-23 — The interface must look really professional
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, about the demo for a client
+- **Verbatim:** "visuals have to be really professional though. i dont want a cheap interface"
+- **Interpretation:** every screen the client sees on the demo is looked at by the leader in both languages, on a laptop and on a projector size, before it is shown. A screen that looks unfinished is improved or left out of the demo. Correct function is not enough.
+- **Enforced in:** the review of the demo screens, `docs/HANDOVER.md`.
+- **Status:** active
