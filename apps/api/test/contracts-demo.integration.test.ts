@@ -36,6 +36,72 @@ const EXTRA = [
   ['dom-amberfield-boards', 'domestic_subcontractor', 'record_only'],
 ] as const;
 
+/**
+ * `docs/design/contracts-minimal.md` section 9, transcribed here and not read from the seed: kind,
+ * form, pricing basis, parent, then the company in each role. The seed file has none of the first
+ * four, so this is what holds them.
+ */
+const MAIN_ROLES = { pmc: 'pmc-northgate', pqs: 'qs-brasswell' };
+const under = (parent: string, employer: string, contractor: string, kind = 'subcontract') =>
+  [kind, null, null, parent, { employer, contractor }] as const;
+const DESIGN = {
+  'con-lead': [
+    'consultancy',
+    null,
+    null,
+    null,
+    { employer: 'dev-cedar-plateau', contractor: 'lead-alder-finch', pmc: 'pmc-northgate' },
+  ],
+  'con-mepc': [
+    'consultancy',
+    null,
+    null,
+    null,
+    { employer: 'dev-cedar-plateau', contractor: 'mepc-cobalt-grove' },
+  ],
+  'con-main': [
+    'main',
+    'fidic_red',
+    'measured',
+    null,
+    {
+      employer: 'dev-cedar-plateau',
+      contractor: 'gc-ironbark',
+      ...MAIN_ROLES,
+      engineer: 'sup-keystone',
+    },
+  ],
+  'con-mep': [
+    'main',
+    'fidic_red',
+    'measured',
+    null,
+    {
+      employer: 'dev-cedar-plateau',
+      contractor: 'mep-palmcool',
+      ...MAIN_ROLES,
+      engineer: 'mepc-cobalt-grove',
+    },
+  ],
+  'con-ridgeline': under('con-lead', 'lead-alder-finch', 'struct-ridgeline', 'consultancy'),
+  'con-skyhollow': under('con-main', 'gc-ironbark', 'nsc-skyhollow-lifts'),
+  'con-meadowlark': under('con-main', 'gc-ironbark', 'dom-meadowlark-ceilings'),
+  'con-glasswing': under('con-main', 'gc-ironbark', 'dom-glasswing-facade'),
+  'con-tidemark': under('con-main', 'gc-ironbark', 'dom-tidemark-wp'),
+  'con-sentinel': under('con-mep', 'mep-palmcool', 'nsc-sentinel-vision'),
+  'con-emberline': under('con-mep', 'mep-palmcool', 'dom-emberline-fire'),
+  'con-quillon': under('con-mep', 'mep-palmcool', 'dom-quillon-hvac'),
+  'con-bluewren': under('con-mep', 'mep-palmcool', 'dom-bluewren-plumbing'),
+  'con-amberfield': under('con-mep', 'mep-palmcool', 'dom-amberfield-boards'),
+  'con-tidewater': under('con-mep', 'mep-palmcool', 'sup-tidewater-electrical', 'supply'),
+} as const;
+
+interface SeedCompany {
+  id: string;
+  party_type: string;
+  access_mode: 'user' | 'record';
+}
+
 interface SeedContract {
   id: string;
   title: string;
@@ -46,6 +112,7 @@ interface SeedContract {
 
 let world: Awaited<ReturnType<typeof startContractApp>>;
 let seed: () => Promise<void>;
+let companyOfParticipant: ReadonlyMap<string, string>;
 
 beforeAll(async () => {
   world = await startContractApp();
@@ -67,6 +134,7 @@ beforeAll(async () => {
       [id, TENANT, PROJECT, partyType, accessMode],
     );
   }
+  companyOfParticipant = new Map([...organisationIds].map(([reference, id]) => [id, reference]));
   seed = () =>
     seedDemoContracts(
       {
@@ -115,6 +183,70 @@ describe('the demo contracts', () => {
       expect(actual?.roles ?? [], expected.id).toEqual(
         expected.contract_roles.map(({ company, role }) => [company, role]),
       );
+    }
+  });
+
+  it('are stored with the kind, form, pricing basis, parent and parties of the design', async () => {
+    const rows = await world.rows<{
+      reference: string;
+      kind: string;
+      contract_form: string | null;
+      pricing_basis: string | null;
+      parent: string | null;
+      role: string;
+      participant_id: string;
+    }>(
+      `select c.reference, c.kind, c.contract_form, c.pricing_basis, p.reference as parent,
+              cp.role, cp.participant_id
+         from contract c
+         left join contract p on p.id = c.parent_contract_id
+         join contract_party cp on cp.contract_id = c.id`,
+    );
+    const stored: Record<string, unknown[]> = {};
+    for (const row of rows) {
+      const id = row.reference.toLowerCase();
+      stored[id] ??= [
+        row.kind,
+        row.contract_form,
+        row.pricing_basis,
+        row.parent?.toLowerCase() ?? null,
+        {},
+      ];
+      (stored[id][4] as Record<string, unknown>)[row.role] = companyOfParticipant.get(
+        row.participant_id,
+      );
+    }
+
+    expect(stored).toEqual(DESIGN);
+    // One company per role: a second one would have been overwritten above.
+    expect(rows).toHaveLength(
+      Object.values(DESIGN).reduce((sum, [, , , , roles]) => sum + Object.keys(roles).length, 0),
+    );
+  });
+
+  it('are written between companies of the types and access the seed gives them', async () => {
+    const { companies } = parse(
+      readFileSync(
+        new URL('../../../docs/design/demo-seed/02-parties.yaml', import.meta.url),
+        'utf8',
+      ),
+    ) as { companies: SeedCompany[] };
+    const rows = await world.rows<{
+      participant_id: string;
+      party_type: string;
+      access_mode: string;
+    }>(
+      `select distinct p.id as participant_id, p.party_type, p.access_mode
+         from contract_party cp join participants p on p.id = cp.participant_id`,
+    );
+
+    for (const row of rows) {
+      const reference = companyOfParticipant.get(row.participant_id);
+      const company = companies.find(({ id }) => id === reference);
+      expect([row.party_type, row.access_mode], reference).toEqual([
+        company?.party_type,
+        company?.access_mode === 'record' ? 'record_only' : 'user',
+      ]);
     }
   });
 

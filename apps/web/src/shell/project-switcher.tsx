@@ -1,13 +1,24 @@
-import { lazy, Suspense, useId } from 'react';
+import { Suspense, useId, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDownIcon, Skeleton, useDismissible } from '../components/ui';
+import { lazyPart } from './lazy-part';
+import type { ProjectSwitcherPanel as Panel } from './project-switcher-panel';
 import type { Project } from './projects';
 
 // The panel is only needed once the switcher is opened, so it stays out of the initial bundle.
-const ProjectSwitcherPanel = lazy(async () => {
-  const module = await import('./project-switcher-panel');
-  return { default: module.ProjectSwitcherPanel };
-});
+const ProjectSwitcherPanel = lazyPart<ComponentProps<typeof Panel>>(
+  async () => (await import('./project-switcher-panel')).ProjectSwitcherPanel,
+  PanelMissing,
+);
+
+function PanelMissing() {
+  const { t } = useTranslation('shell');
+  return (
+    <p role="status" className="p-3 text-sm text-text-muted">
+      {t('projects.listMissing')}
+    </p>
+  );
+}
 
 export interface ProjectSwitcherProps {
   readonly projects: readonly Project[];

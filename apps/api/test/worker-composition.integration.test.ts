@@ -25,27 +25,32 @@ afterAll(async () => {
   await Promise.all([postgres.stop(), valkey.stop()]);
 });
 
+const workerConfig = (extra: Record<string, string> = {}) => {
+  const { publicKey } = generateKeyPairSync('ed25519', {
+    privateKeyEncoding: { type: 'pkcs8', format: 'der' },
+    publicKeyEncoding: { type: 'spki', format: 'der' },
+  });
+  return loadWorkerConfig(
+    {
+      NODE_ENV: 'test',
+      DEPLOYMENT_PROFILE: 'local',
+      ...TEST_INSTALLATION,
+      TELEMETRY_MODE: 'off',
+      LOG_LEVEL: 'silent',
+      VALKEY_URL: valkey.url,
+      DATABASE_URL: postgres.urlFor('pm_app'),
+      EVENTS_WORKER_HEALTH_PORT: '0',
+      EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
+      HOST: '127.0.0.1',
+      ...extra,
+    },
+    { withRelay: false },
+  );
+};
+
 describe('the worker composition', () => {
   it('binds the deferred database before any delivery can ask for it', async () => {
-    const { publicKey } = generateKeyPairSync('ed25519', {
-      privateKeyEncoding: { type: 'pkcs8', format: 'der' },
-      publicKeyEncoding: { type: 'spki', format: 'der' },
-    });
-    const config = loadWorkerConfig(
-      {
-        NODE_ENV: 'test',
-        DEPLOYMENT_PROFILE: 'local',
-        ...TEST_INSTALLATION,
-        TELEMETRY_MODE: 'off',
-        LOG_LEVEL: 'silent',
-        VALKEY_URL: valkey.url,
-        DATABASE_URL: postgres.urlFor('pm_app'),
-        EVENTS_WORKER_HEALTH_PORT: '0',
-        EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
-        HOST: '127.0.0.1',
-      },
-      { withRelay: false },
-    );
+    const config = workerConfig();
     let held: DeferredDatabase | undefined;
     let consumers: readonly ConsumerDefinition[] = [];
 
@@ -58,6 +63,21 @@ describe('the worker composition', () => {
     try {
       expect(held?.isBound()).toBe(true);
       expect(consumers.some((c) => c.kind === 'transactional' && c.lateBound === held)).toBe(true);
+    } finally {
+      await worker.stop();
+    }
+  });
+
+  it('starts with half-set mail settings and says so on its readiness', async () => {
+    const worker = await startWorker(
+      workerConfig({ MAIL_SMTP_HOST: 'mail.example.com' }),
+      (logger, switches, database, documents) =>
+        registeredConsumers(logger, switches, database, documents),
+    );
+    try {
+      const ready = await fetch(`http://127.0.0.1:${String(worker.healthPort)}/readyz`);
+      expect(ready.status).toBe(503);
+      expect(await ready.json()).toMatchObject({ checks: { mail: 'down', database: 'up' } });
     } finally {
       await worker.stop();
     }

@@ -2,6 +2,7 @@
 // holding this list would carry them all on its first load.
 import { ATTACHMENT_ROUTES } from './attachments/index.js';
 import { AUTH_ROUTES } from './auth/index.js';
+import { BLOCKER_ROUTES } from './blockers/index.js';
 import type { RouteContract } from './route-contract.js';
 import {
   disabledModulesRoute,
@@ -27,4 +28,5 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...SIGNATURE_ROUTES,
   ...WORKFLOW_ROUTES,
   ...ATTACHMENT_ROUTES,
+  ...BLOCKER_ROUTES,
 ];

@@ -5,7 +5,13 @@ import {
   PROBLEM_CODES,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import { plannedPpmByNode, type WorkCalendar } from '@pm/progress';
+import {
+  addDays,
+  type CurvePoint,
+  overrideCurvePpm,
+  plannedPpmByNode,
+  type WorkCalendar,
+} from '@pm/progress';
 import { type CalendarRules, civilDate, WorkingCalendar } from '../../platform/calendar/index.js';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -172,7 +178,14 @@ export class ProgressReadService {
       view:
         nodes.length === 0
           ? null
-          : progressView({ nodes, nanoByLeaf, claimedPpm, certifiedPpm, plannedPpm }),
+          : progressView({
+              nodes,
+              nanoByLeaf,
+              claimedPpm,
+              certifiedPpm,
+              plannedPpm,
+              scopePlannedPpm: weeklyPlannedPpm(baseline?.weekly, date),
+            }),
       nodes: new Map(nodes.map((node) => [node.id, node])),
       values,
       weightBp,
@@ -188,6 +201,20 @@ export class ProgressReadService {
   ): Promise<T> {
     return this.deps.database.withScope({ tenantId: principal.tenantId, projectId }, work);
   }
+}
+
+/** Each weekly curve on `date`, linear between week endings, from nothing a week before the first. */
+function weeklyPlannedPpm(
+  curves: ReadonlyMap<string, readonly CurvePoint[]> | undefined,
+  date: string,
+): Map<string, number> {
+  return new Map(
+    [...(curves ?? [])].map(([nodeId, points]) => {
+      const [first] = points;
+      const start = { date: addDays(first?.date ?? date, -7), ppm: 0 };
+      return [nodeId, overrideCurvePpm([start, ...points], date)];
+    }),
+  );
 }
 
 /**

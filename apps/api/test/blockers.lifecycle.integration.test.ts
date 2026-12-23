@@ -196,17 +196,41 @@ describe('guards of a step', () => {
     );
   });
 
-  it('lets the application change no text, party or place of a raised blocker', async () => {
+  it('lets the application write only the steps and the edit, never parties, dates or reason', async () => {
     const { rows: granted } = await f.db.postgres.adminPool.query<{ column_name: string }>(
       `select column_name from information_schema.column_privileges
        where grantee = 'pm_app' and table_name = 'blockers' and privilege_type = 'UPDATE'`,
     );
-    const columns = granted.map((row) => row.column_name);
 
-    expect(columns).toContain('status');
-    // `blocking_org_id` is written by a reassignment alone.
-    for (const fixed of ['title_en', 'description', 'location_id', 'discipline']) {
-      expect(columns).not.toContain(fixed);
-    }
+    // Exactly these: a new grant is a decision, not a side effect. `blocking_org_id` and the cause
+    // are written by a reassignment alone.
+    expect(granted.map((row) => row.column_name).sort()).toEqual([
+      'acknowledged_at',
+      'acknowledged_by',
+      'blocking_org_id',
+      'cancel_reason',
+      'cause_authority_kind',
+      'cause_class',
+      'closed_at',
+      'closed_by',
+      'crew_idle_count',
+      'description',
+      'escalation_level',
+      'estimated_delay_days',
+      'expected_clear_date',
+      'impact_level',
+      'lang',
+      'location_id',
+      'proxy_org_id',
+      'resolution_basis',
+      'resolved_at',
+      'resolved_by',
+      'row_version',
+      'status',
+      'title_ar',
+      'title_en',
+      'updated_at',
+      'updated_by',
+    ]);
   });
 });

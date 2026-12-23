@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { CompanyDocumentController } from './company-document.controller.js';
+import { CompanyDocumentService } from './company-document.service.js';
+import { PersonDocumentController } from './person-document.controller.js';
+import { PersonDocumentService } from './person-document.service.js';
+import { PersonRecordController } from './person-record.controller.js';
+import { PersonRecordService } from './person-record.service.js';
 import { ComplianceCatalogueController } from './compliance-catalogue.controller.js';
 import { ComplianceSettingsController } from './compliance-settings.controller.js';
 import { ComplianceSettingsService } from './compliance-settings.service.js';
@@ -10,12 +16,27 @@ import { StaffRoleService } from './staff-role.service.js';
 
 /**
  * Staff and company documents (design `docs/design/staff-and-company-documents.md`): the reference
- * data, its routes and the matrix versions. No person and no document lives here yet. Registered
- * in `modules/registry.ts`.
+ * data and the matrix versions, and a company's own papers: its people, their documents and its
+ * company documents. Registered in `modules/registry.ts`.
  */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [ComplianceCatalogueController, RequirementController, ComplianceSettingsController],
-  providers: [ComplianceSettingsService, DocumentTypeService, RequirementService, StaffRoleService],
+  controllers: [
+    ComplianceCatalogueController,
+    RequirementController,
+    ComplianceSettingsController,
+    PersonRecordController,
+    PersonDocumentController,
+    CompanyDocumentController,
+  ],
+  providers: [
+    ComplianceSettingsService,
+    DocumentTypeService,
+    RequirementService,
+    StaffRoleService,
+    PersonRecordService,
+    PersonDocumentService,
+    CompanyDocumentService,
+  ],
 })
 export class StaffDocumentsModule {}

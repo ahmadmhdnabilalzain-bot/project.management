@@ -10,6 +10,7 @@ import { ReadyDocuments } from './answer-documents';
 import { useAskDocumentsAgain, useWatchDocuments } from './document-queries';
 import { opensFiles, useRevisionFiles } from './file-queries';
 import { NotInFile } from './not-in-file';
+import { SendButton } from './send/send-button';
 
 /** For this many quick looks after asking again, a failed document counts as being prepared. */
 const PICK_UP_ASKS = 5;
@@ -92,6 +93,7 @@ export function AnswerCard({
             .map((entry) => (
               <NotInFile key={entry.sourceAttachmentId} stamped={entry} onShow={onShow} />
             ))}
+          <SendButton projectId={projectId} submittal={submittal} />
         </div>
       )}
     </section>

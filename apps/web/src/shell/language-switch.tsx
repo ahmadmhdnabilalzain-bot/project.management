@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { switchLanguage } from '../i18n/language-loader';
 import { directionOf, isLanguage, type Language } from '../i18n/resources';
 
 /** One button that flips between English and Arabic. Its label is the *target* language, written in that language. */
@@ -25,7 +26,7 @@ export function LanguageSwitch() {
         lang={target}
         dir={directionOf(target)}
         aria-label={t('language.switchTo', { language: targetName })}
-        onClick={() => void i18n.changeLanguage(target)}
+        onClick={() => void switchLanguage(i18n, target)}
       >
         {targetName}
       </button>

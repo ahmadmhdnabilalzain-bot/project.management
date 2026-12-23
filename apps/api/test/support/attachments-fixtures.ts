@@ -298,6 +298,10 @@ export class StubPolicy extends AttachmentAccessPolicy {
   }
 
   canAttachResult = true;
+  takesFilesResult = true;
+  takesFiles(): Promise<boolean> {
+    return Promise.resolve(this.takesFilesResult);
+  }
   canViewResult = true;
   readonly canView = vi.fn((): Promise<boolean> => Promise.resolve(this.canViewResult));
   readonly canAttach = vi.fn(

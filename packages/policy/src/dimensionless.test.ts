@@ -25,6 +25,7 @@ describe('the list of record types without dimensions', () => {
       'drawing_register',
       'form_template',
       'meeting',
+      'progress_plan',
       'responsibility_row',
       'site_settings',
       'tender',
@@ -36,6 +37,13 @@ describe('the list of record types without dimensions', () => {
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
     meeting: ['meeting:create', 'meeting:edit'],
+    progress_plan: [
+      'wbs:edit',
+      'schedule:import',
+      'schedule:baseline',
+      'baseline:approve',
+      'baseline:acknowledge',
+    ],
     weather_entry: ['dsr:edit'],
     site_settings: ['project:edit'],
     responsibility_row: ['responsibility:edit'],

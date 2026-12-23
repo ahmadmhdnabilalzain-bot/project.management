@@ -16,7 +16,11 @@ export type ParticipantFields = Pick<
   | 'specialism'
   | 'authorityKind'
   | 'contractReference'
-> & { readonly shortCode?: Participant['shortCode'] | undefined };
+> & {
+  readonly shortCode?: Participant['shortCode'] | undefined;
+  /** Set for the company that hosts the project, at creation and never after. */
+  readonly isHost?: boolean;
+};
 
 export function toParticipant(row: ParticipantRow): Participant {
   return {

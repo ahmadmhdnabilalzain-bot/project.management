@@ -23,11 +23,13 @@ export { IconButton, type IconButtonProps } from './icon-button';
 export {
   AlertIcon,
   BellIcon,
+  CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronIcon,
   ClipboardCheckIcon,
   CloseIcon,
+  ContractIcon,
   ExpandIcon,
   HomeIcon,
   InboxIcon,
@@ -39,6 +41,8 @@ export {
   PulseIcon,
   SheetIcon,
   SubmittalIcon,
+  SlidersIcon,
+  WeatherIcon,
   type IconComponent,
   type IconProps,
 } from './icons';

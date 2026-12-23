@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Permission, ResourceContext } from '@pm/policy';
+import type { Permission, Principal, ResourceContext } from '@pm/policy';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { AttachmentRecordTypeNotRegisteredError } from './attachment.errors.js';
 
@@ -16,6 +16,11 @@ export interface RecordScope {
   readonly projectId: string;
   /** The caller's company: a resolver of a GRT record binds it, or the record is hidden. */
   readonly partyOrgId?: string;
+  /**
+   * The caller, when the request is one of theirs: for a record whose reach depends on the
+   * person, such as one a discipline-limited role sees only where it names no discipline.
+   */
+  readonly principal?: Principal;
 }
 
 /** A company asking to add a file to a record, both ids already resolved by the server. */
@@ -74,6 +79,12 @@ interface AttachableRecordBase {
    * its id; `false` answers as for a file that does not exist.
    */
   readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
+  /**
+   * Set when a record stops taking files, such as a closed one. Asked after the caller was found
+   * allowed, when a slot is asked for and when the upload is confirmed; `false` answers
+   * `ATTACHMENT_RECORD_CLOSED`. A grant-protected record says it in `admitFile` instead.
+   */
+  readonly takesFiles?: (scope: RecordScope, recordId: string) => Promise<boolean>;
   /**
    * Loads the record's attributes (tenant, project, owner organisation, discipline, location, ...;
    * never field values) so the policy service can decide on it. Runs under the request's row-level

@@ -47,7 +47,7 @@ const view = () => RequirePermission('submittal:view', submittalRouteResource('s
  * Who may write follows from holding the open step, not from a permission of the route (design
  * §2), so every route asks for reading the submittal and the service decides the rest.
  */
-function requestOf(
+export function requestOf(
   request: FastifyRequest,
   projectId: string,
   submittalId: string,

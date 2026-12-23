@@ -46,6 +46,7 @@ export {
   VERIFICATION_STATUSES,
   type VerificationStatus,
 } from './progress-ledger.js';
+export * from './progress-import.js';
 export * from './progress-plan.js';
 export {
   PROGRESS_METHODS,
@@ -124,6 +125,8 @@ export {
   formVersionCounter,
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
+export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
+export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
 export {
   complianceSettings,
   documentRequirements,
@@ -144,6 +147,11 @@ export {
   reviewComments,
 } from '../../../modules/document-control/markup/markup.schema.js';
 export {
+  submittalPointAnswers,
+  submittalPointVerdictDrafts,
+  submittalPointVerdicts,
+} from '../../../modules/document-control/closeout/closeout.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
@@ -159,3 +167,9 @@ export {
   tenderParty,
   tenders,
 } from './tendering/tenders.js';
+
+export {
+  subcontractorContacts,
+  submittalSendFiles,
+  submittalSends,
+} from '../../../modules/document-control/sends/send.schema.js';

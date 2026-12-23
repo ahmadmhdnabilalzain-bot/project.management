@@ -561,6 +561,8 @@ describe('what a company may do to the rows themselves', () => {
       'markup_layers',
       'review_comments',
       'submittal_files',
+      'submittal_point_answers',
+      'submittal_point_verdicts',
       'submittal_review_steps',
       'submittal_revisions',
       'submittals',

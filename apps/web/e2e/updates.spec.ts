@@ -3,12 +3,13 @@ import { PROJECT, seriousViolations, signIn, switchToArabic, update } from './su
 
 const FEED = [
   update(2, 'A step is waiting for you'),
-  update(1, 'A blocker is waiting for your company', {
-    type: 'blocker',
-    typeLabel: 'Blocker',
-    reference: 'MT1-BLK-0001',
-    title: 'No power on level 6',
-    deepLink: `/projects/${PROJECT.projectId}/blockers/1`,
+  // A record whose screen this build does not have yet: it is told of, without a link.
+  update(1, 'A permit is waiting for your company', {
+    type: 'permit',
+    typeLabel: 'Permit',
+    reference: 'MT1-PTW-0001',
+    title: 'Hot work on level 4',
+    deepLink: `/projects/${PROJECT.projectId}/permit-register/1`,
   }),
 ];
 
@@ -35,7 +36,7 @@ test('the bell leads to the updates by keyboard, and a row can be marked read', 
   await rows.nth(1).getByRole('button', { name: 'Mark as read' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('link', { name: 'Updates, 1 unread' })).toBeVisible();
-  await expect(rows.nth(1).getByText('A blocker is waiting for your company')).toBeFocused();
+  await expect(rows.nth(1).getByText('A permit is waiting for your company')).toBeFocused();
   // The server answers 204: that is success, and nothing may report a failure.
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   expect(state.changes.every((change) => change.csrf === '1')).toBe(true);

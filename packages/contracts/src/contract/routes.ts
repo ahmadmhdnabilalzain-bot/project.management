@@ -1,16 +1,18 @@
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 import { contractDatesSchema } from './dates.js';
 import {
   contractAuthorityListSchema,
   contractListSchema,
+  contractPartyChoiceListSchema,
   contractPartyListSchema,
   contractPartySchema,
   contractSchema,
   contractValueSchema,
 } from './schemas.js';
 
-const problem = (description: string): ResponseContract => ({
+// Not annotated as `ResponseContract`: that would widen every route's answer to `unknown` for a client.
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
@@ -66,6 +68,19 @@ export const listContractPartiesRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The parties.', schema: contractPartyListSchema },
+    ...readProblems,
+  },
+});
+
+export const listContractPartyChoicesRoute = defineRoute({
+  operationId: 'listContractPartyChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/contract-party-choices',
+  summary: 'The companies of the project a contract may name, for whoever writes contracts',
+  tags,
+  responses: {
+    200: { description: 'The companies.', schema: contractPartyChoiceListSchema },
+    403: problem('The caller writes no contract.'),
     ...readProblems,
   },
 });

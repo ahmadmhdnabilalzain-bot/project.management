@@ -108,3 +108,17 @@ Step 6, the demo seed and its end-to-end test, is a PR of its own.
 
 - A generated `CTR` reference needs the project to have a code, else `422 PROJECT_CODE_MISSING`.
 - The audit view's filter for `CON` entries (UV-6 of the design).
+
+## What the screens added
+
+The screens live in `apps/web/src/features/contracts`. The routes answered participant ids only, so
+two reads were added. Neither carries an amount.
+
+- `GET /contracts` and `GET .../parties` name the company beside each role (`organisationId`,
+  `organisationName`, `organisationNameAr`). Every participant reads them, as it reads the header.
+- `GET /contract-party-choices` lists the active participants of the project, record-only companies
+  included, at most 500. It needs `contract:create` or `contract:edit`, else `403`. It serves the
+  create and add-party forms.
+
+A screen asks for a value only where the caller holds `contract:view_value` and its company is the
+employer or the contractor, and draws nothing when the route refuses.

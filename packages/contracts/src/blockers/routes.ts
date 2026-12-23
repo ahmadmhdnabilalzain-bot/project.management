@@ -1,20 +1,17 @@
+import { z } from 'zod';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import {
+  BLOCKER_ACTIONS,
   BLOCKER_CAUSE_CLASSES,
+  BLOCKER_HISTORY_KINDS,
   BLOCKER_IMPACT_LEVELS,
   BLOCKER_REASON_CATEGORIES,
   BLOCKER_SOURCE_KINDS,
   BLOCKER_SOURCE_TYPES,
   BLOCKER_STATUSES,
   type BlockerSourceType,
-  defineRoute,
-  LIST_CURSOR_MAX,
-  PROBLEM_CONTENT_TYPE,
-  problemDetailsSchema,
-} from '@pm/contracts';
-import { z } from 'zod';
-
-// TODO(P3-contracts): move these schemas and routes into `@pm/contracts` (and `ALL_ROUTES`) with
-// the other module contracts, so they appear in the published OpenAPI document.
+} from './constants.js';
 
 export const MAX_LIST_LIMIT = 100;
 export const DEFAULT_LIST_LIMIT = 50;
@@ -91,6 +88,25 @@ export type RaiseBlockerRequest = z.infer<typeof raiseBlockerRequestSchema>;
 
 export const idParamSchema = z.uuid();
 
+/**
+ * Changes what an open blocker says. Only the fields sent change; `null` clears one. A title in
+ * one language and a place or activity must remain.
+ */
+export const editBlockerRequestSchema = z
+  .strictObject({
+    titleEn: title.nullable(),
+    titleAr: title.nullable(),
+    description: z.string().trim().min(1).max(MAX_DESCRIPTION).nullable(),
+    lang: z.enum(['en', 'ar']).nullable(),
+    impactLevel: z.enum(BLOCKER_IMPACT_LEVELS),
+    locationId: z.uuid().nullable(),
+    crewIdleCount: z.number().int().min(0).max(100_000).nullable(),
+    estimatedDelayDays: z.number().min(0).max(999.9).multipleOf(0.1).nullable(),
+  })
+  .partial()
+  .refine((patch) => Object.keys(patch).length > 0, 'at least one field is required');
+export type EditBlockerRequest = z.infer<typeof editBlockerRequestSchema>;
+
 const note = z.string().trim().min(1).max(MAX_DESCRIPTION);
 const noted = { note: note.optional(), lang: z.enum(['en', 'ar']).optional() };
 
@@ -119,7 +135,9 @@ export const listBlockersQuerySchema = z.strictObject({
   status: z.enum(BLOCKER_STATUSES).optional(),
   blockingOrgId: z.uuid().optional(),
   blockedOrgId: z.uuid().optional(),
+  /** The place and everything under it. */
   locationId: z.uuid().optional(),
+  discipline: disciplineCode.optional(),
   wbsNodeId: z.uuid().optional(),
   neededBefore: z.iso.date().optional(),
   sourceKind: z.enum(BLOCKER_SOURCE_KINDS).optional(),
@@ -166,6 +184,77 @@ export const blockerSchema = z.object({
 });
 export type BlockerResponse = z.infer<typeof blockerSchema>;
 
+/** One row of the life of a blocker. A company is named, never a person. */
+export const blockerHistoryEntrySchema = z.object({
+  kind: z.enum(BLOCKER_HISTORY_KINDS),
+  at: z.iso.datetime(),
+  /** The company of whoever wrote the row; `null` when that cannot be told for certain. */
+  byOrgId: z.uuid().nullable(),
+  note: z.string().nullable(),
+  lang: z.string().nullable(),
+  clearDateBefore: z.iso.date().nullable(),
+  clearDateAfter: z.iso.date().nullable(),
+  blockingOrgBefore: z.uuid().nullable(),
+  blockingOrgAfter: z.uuid().nullable(),
+});
+export type BlockerHistoryEntry = z.infer<typeof blockerHistoryEntrySchema>;
+
+const companyName = {
+  organisationId: z.uuid(),
+  nameEn: z.string(),
+  nameAr: z.string().nullable(),
+};
+
+export const blockerDetailSchema = blockerSchema.extend({
+  /** Who added each file, by the attachment's id; `null` when that cannot be told for certain. */
+  files: z.array(z.object({ attachmentId: z.uuid(), byOrgId: z.uuid().nullable() })),
+  /** The names of every company this answer refers to. */
+  companies: z.array(z.object(companyName)),
+  /** Oldest first. */
+  history: z.array(blockerHistoryEntrySchema),
+  /** What this caller may do on the blocker as it now stands. The server decides again. */
+  actions: z.array(z.enum(BLOCKER_ACTIONS)),
+});
+export type BlockerDetail = z.infer<typeof blockerDetailSchema>;
+
+const nodeName = {
+  id: z.uuid(),
+  code: z.string(),
+  nameEn: z.string(),
+  nameAr: z.string().nullable(),
+};
+
+/** The names behind the ids of the register, and what a raise can choose from. */
+export const blockerDirectorySchema = z.object({
+  me: z.object({
+    /** Sees every blocker, raises for other companies and may hand one over. */
+    oversees: z.boolean(),
+    canRaise: z.boolean(),
+  }),
+  /** Those the caller may name, and those on blockers it sees. */
+  companies: z.array(
+    z.object({
+      ...companyName,
+      /** The caller may name it on a blocker today. */
+      canBeNamed: z.boolean(),
+    }),
+  ),
+  locations: z.array(
+    z.object({
+      ...nodeName,
+      parentId: z.uuid().nullable(),
+      /** The caller may raise a blocker at this place. */
+      canRaise: z.boolean(),
+    }),
+  ),
+  activities: z.array(z.object(nodeName)),
+  /** The discipline codes of the blockers the caller can see. */
+  disciplines: z.array(z.string()),
+  /** The project holds more places or activities than are listed here. */
+  truncated: z.boolean(),
+});
+export type BlockerDirectory = z.infer<typeof blockerDirectorySchema>;
+
 export const blockerListSchema = z.object({
   items: z.array(blockerSchema),
   nextCursor: z.string().nullable(),
@@ -205,7 +294,31 @@ export const getBlockerRoute = defineRoute({
   path: '/v1/projects/{projectId}/blockers/{blockerId}',
   summary: 'One blocker',
   tags: ['blockers'],
-  responses: { 200: { description: 'The blocker.', schema: blockerSchema }, ...common },
+  responses: { 200: { description: 'The blocker.', schema: blockerDetailSchema }, ...common },
+});
+
+export const editBlockerRoute = defineRoute({
+  operationId: 'editBlocker',
+  method: 'patch',
+  path: '/v1/projects/{projectId}/blockers/{blockerId}',
+  summary: 'Change the words, the impact or the place of an open blocker',
+  tags: ['blockers'],
+  responses: {
+    200: { description: 'The blocker.', schema: blockerSchema },
+    409: problem('STALE_VERSION: If-Match is no longer current.'),
+    422: problem('BLOCKER_NOT_OPEN, MONEY_IN_TEXT, REFERENCE_INVALID or STAGE_GATE_CLOSED.'),
+    428: problem('PRECONDITION_REQUIRED: no If-Match header.'),
+    ...common,
+  },
+});
+
+export const getBlockerDirectoryRoute = defineRoute({
+  operationId: 'getBlockerDirectory',
+  method: 'get',
+  path: '/v1/projects/{projectId}/blocker-directory',
+  summary: 'The companies, places and activities the register names',
+  tags: ['blockers'],
+  responses: { 200: { description: 'The names.', schema: blockerDirectorySchema }, ...common },
 });
 
 export const raiseBlockerRoute = defineRoute({
@@ -277,3 +390,19 @@ export const reassignBlockerRoute = stepRoute(
   'Hand it to another company',
   'BLOCKER_NOT_OPEN, BLOCKER_SOURCE_ALREADY_ASSIGNED, BLOCKER_PROXY_REQUIRED, REFERENCE_INVALID, MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
 );
+
+export const BLOCKER_ROUTES = [
+  listBlockersRoute,
+  getBlockerRoute,
+  editBlockerRoute,
+  getBlockerDirectoryRoute,
+  raiseBlockerRoute,
+  acknowledgeBlockerRoute,
+  resolveBlockerRoute,
+  confirmBlockerRoute,
+  reopenBlockerRoute,
+  escalateBlockerRoute,
+  redateBlockerRoute,
+  cancelBlockerRoute,
+  reassignBlockerRoute,
+] as const;

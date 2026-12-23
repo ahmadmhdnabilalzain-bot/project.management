@@ -5,11 +5,15 @@ import { createNavRegistry, type NavEntry, type NavRegistry } from '../shell/nav
  * adding that one file and the layout never changes. Entry files must not import pages: that
  * would pull the page out of its lazy chunk and into the initial bundle.
  */
-const entryModules = import.meta.glob<NavEntry>('../features/*/nav-entry.ts', {
-  eager: true,
-  import: 'navEntry',
-});
+const entryModules = import.meta.glob<NavEntry | readonly NavEntry[]>(
+  '../features/*/nav-entry.ts',
+  {
+    eager: true,
+    import: 'navEntry',
+  },
+);
 
 export function createAppNavRegistry(): NavRegistry {
-  return createNavRegistry(Object.values(entryModules));
+  // A feature with several screens exports a list.
+  return createNavRegistry(Object.values(entryModules).flat());
 }

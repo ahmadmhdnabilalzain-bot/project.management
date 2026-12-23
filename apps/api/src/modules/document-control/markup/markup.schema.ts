@@ -126,7 +126,7 @@ const commentChecks = (
 ];
 
 /** PRV: the writing company alone, and only while it may write at all. */
-function draftPolicies(table: RowColumns & { readonly ownerOrgId: AnyPgColumn }) {
+export function draftPolicies(table: RowColumns & { readonly ownerOrgId: AnyPgColumn }) {
   const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
   const own = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
   return [
@@ -151,7 +151,7 @@ const quoted = (values: Iterable<string>): SQL =>
  * (`mayReadResult`, which the service also applies), here in the database so that no query can forget it. A company writes sealed
  * rows only in its own name.
  */
-function sealedPolicies(
+export function sealedPolicies(
   table: RowColumns & {
     readonly id: AnyPgColumn;
     readonly workflowStepId: AnyPgColumn;

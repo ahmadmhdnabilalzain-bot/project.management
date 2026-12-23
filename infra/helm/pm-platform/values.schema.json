@@ -586,6 +586,40 @@
         "verifyPublicKeys": { "$ref": "#/$defs/nonEmpty" }
       }
     },
+    "documentMail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "sealingKey"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "sealingKey": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "secretRef"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,32}$" },
+            "secretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["key"],
+              "properties": {
+                "name": { "type": "string" },
+                "key": { "$ref": "#/$defs/nonEmpty" }
+              }
+            },
+            "earlierKeysKey": { "type": "string" }
+          }
+        }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": {
+        "properties": {
+          "sealingKey": {
+            "properties": { "secretRef": { "required": ["name"], "properties": { "name": { "$ref": "#/$defs/k8sName" } } } }
+          }
+        }
+      }
+    },
     "smtp": {
       "type": "object",
       "additionalProperties": false,

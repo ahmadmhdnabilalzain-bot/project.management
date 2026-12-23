@@ -1,0 +1,105 @@
+import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
+import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
+import { Route } from '../../platform/http/route.decorator.js';
+import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { companyActorOf } from './company-actor.js';
+import { runOnce } from './company-command.js';
+import { setNextLink } from './cursor.js';
+import {
+  type CreatePersonRecord,
+  createPersonRecordSchema,
+  type ListPersonRecordsQuery,
+  listPersonRecordsQuerySchema,
+  organisationParamSchema,
+  type PatchPersonRecord,
+  patchPersonRecordSchema,
+  type PersonRecordList,
+  type PersonRecordResponse,
+  recordParamSchema,
+} from './documents.contract.js';
+import { companyPapers } from './documents.resources.js';
+import { personRecordRoutes as routes } from './documents.routes.js';
+import { PersonRecordService } from './person-record.service.js';
+
+const organisation = new ZodValidationPipe(organisationParamSchema);
+const record = new ZodValidationPipe(recordParamSchema);
+
+/** HTTP transport for the people whose records a company holds. */
+@Controller()
+export class PersonRecordController {
+  constructor(
+    @Inject(PersonRecordService) private readonly service: PersonRecordService,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+  ) {}
+
+  @Route(routes.list)
+  @CompanyRoute()
+  @RequirePermission('worker:view', companyPapers)
+  async list(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Query(new ZodValidationPipe(listPersonRecordsQuerySchema)) query: ListPersonRecordsQuery,
+  ): Promise<PersonRecordList> {
+    const list = await this.service.list(companyActorOf(request), query);
+    setNextLink(reply, request.url, query, list.page.nextCursor);
+    return list;
+  }
+
+  @Route(routes.get)
+  @CompanyRoute()
+  @RequirePermission('worker:view', companyPapers)
+  async get(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('personId', record) personId: string,
+  ): Promise<PersonRecordResponse> {
+    const person = await this.service.get(companyActorOf(request), personId);
+    reply.header('etag', formatRowVersionEtag(person.rowVersion));
+    return person;
+  }
+
+  @Route(routes.create)
+  @CompanyRoute()
+  @RequirePermission('worker:create', companyPapers)
+  async create(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('organisationId', organisation) organisationId: string,
+    @Body(new ZodValidationPipe(createPersonRecordSchema)) body: CreatePersonRecord,
+  ): Promise<PersonRecordResponse> {
+    const actor = companyActorOf(request);
+    const { residencyRegime: _regime, ...fingerprinted } = body;
+    return runOnce(
+      this.idempotency,
+      actor,
+      request,
+      reply,
+      { route: routes.create, pathParams: { organisationId }, body: fingerprinted, status: 201 },
+      () => Promise.resolve(),
+      (tx) => this.service.createIn(tx, actor, body),
+    );
+  }
+
+  @Route(routes.patch)
+  @CompanyRoute()
+  @RequirePermission('worker:edit', companyPapers)
+  async update(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('personId', record) personId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(patchPersonRecordSchema)) body: PatchPersonRecord,
+  ): Promise<PersonRecordResponse> {
+    const changed = await this.service.update(
+      companyActorOf(request),
+      personId,
+      parseIfMatch(ifMatch),
+      body,
+    );
+    reply.header('etag', formatRowVersionEtag(changed.rowVersion));
+    return changed;
+  }
+}
