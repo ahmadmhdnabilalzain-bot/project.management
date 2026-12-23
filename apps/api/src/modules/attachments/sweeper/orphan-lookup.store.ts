@@ -24,8 +24,8 @@ export class SweeperOrphanLookup implements ProtectedFileLookup, SweepTenants {
   }
 
   async tenantExists(tenantId: string): Promise<boolean> {
-    const { rows } = await this.database.client.execute<{ known: boolean }>(
-      sql`select public.installation_has_tenant(${tenantId}::uuid) as known`,
+    const { rows } = await this.database.withTenant(tenantId, (tx) =>
+      tx.execute<{ known: boolean }>(sql`select public.installation_has_tenant() as known`),
     );
     return rows[0]?.known === true;
   }

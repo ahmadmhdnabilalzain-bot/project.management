@@ -33,14 +33,16 @@ export class SubmittalFileRepository {
   }
 
   async removeFile(tx: TenantTransaction, revisionId: string, attachmentId: string) {
-    await tx
+    const removed = await tx
       .delete(submittalFiles)
       .where(
         and(
           eq(submittalFiles.submittalRevisionId, revisionId),
           eq(submittalFiles.attachmentId, attachmentId),
         ),
-      );
+      )
+      .returning({ id: submittalFiles.id });
+    return removed.length > 0;
   }
 
   /**
