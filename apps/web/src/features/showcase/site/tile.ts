@@ -1,6 +1,6 @@
 import { seed, type TileDef } from '../define-tile';
 import { isDayOff } from '../working-days';
-import { dayFrom, uaeToday } from '../seed';
+import { contractDay, dayFrom, uaeToday } from '../seed';
 
 interface Daily {
   readonly provisional_daily_reports: {
@@ -101,7 +101,7 @@ export const tiles: readonly TileDef[] = [
     load: async () => {
       const data = await seed<Project>(PROJECT);
       if (!data) return undefined;
-      const days = data.project.handover_day;
+      const days = contractDay(data.project.handover_day, uaeToday());
       const date = dayFrom(uaeToday(), days);
       const written = (locale: string) =>
         new Intl.DateTimeFormat(locale, {
