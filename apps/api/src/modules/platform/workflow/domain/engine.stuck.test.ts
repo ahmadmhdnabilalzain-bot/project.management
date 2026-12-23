@@ -51,7 +51,9 @@ describe('reassigning a step whose people changed', () => {
     expect(after.rowVersion).toBe(before.rowVersion + 1);
     expect(result.state.rowVersion).toBe(state.rowVersion + 1);
     expect(result.state.timers).toEqual(state.timers);
-    expect(result.effects).toEqual([{ type: 'step_reassigned', stepId: before.id }]);
+    expect(result.effects).toEqual([
+      { type: 'step_reassigned', stepId: before.id, added: ['successor'] },
+    ]);
     const decided = await decide(result.state, chain, 'review', { actorId: 'successor' });
     expect(decided.state.status).toBe('closed');
   });
@@ -107,6 +109,34 @@ describe('reassigning a step whose people changed', () => {
   });
 });
 
+describe('a restart by somebody outside the company of the step', () => {
+  const chain = definition(serial(step('review')));
+  const restart = (state: WorkflowState, candidates: readonly string[]) =>
+    reassignStep(
+      state,
+      chain,
+      { stepId: stepOf(state, 'review').id, neutral: true },
+      makeDeps({ candidates: { review: candidates } }),
+    );
+
+  it.each([
+    ['other people hold the role now', ['two'], ['two']],
+    ['the same people hold it', ['one'], []],
+    ['nobody holds it', [], null],
+  ])('answers alike when %s', async (_, candidates, added) => {
+    const { state } = await start(chain, { candidates: { review: ['one'] } });
+    const result = await restart(state, candidates);
+    const after = stepOf(result.state, 'review');
+    expect(after).toMatchObject({ status: 'open', rowVersion: stepOf(state, 'review').rowVersion + 1 });
+    expect(after.candidates.map((c) => c.userId)).toEqual(
+      candidates.length === 0 ? ['one'] : candidates,
+    );
+    expect(result.effects).toEqual(
+      added === null ? [] : [{ type: 'step_reassigned', stepId: after.id, added }],
+    );
+  });
+});
+
 describe('a group with skipped members', () => {
   const skipped = { '==': [{ var: 'facts.extra' }, true] } as const;
   const chain = definition([
@@ -140,9 +170,23 @@ describe('one person, one step of a group', () => {
     expect(done.state.status).toBe('closed');
   });
 
-  it('refuses it too when nobody else could take this one: a decision would end the recall', async () => {
-    const { state } = await start(chain, { candidates: { a: ['one'], b: ['one'] } });
-    await expect(decide(state, chain, 'a', { actorId: 'one' })).rejects.toMatchObject({
+  it('shows a step no one person can be left for as unassignable, so that it can be reassigned', async () => {
+    const { state, effects } = await start(chain, { candidates: { a: ['one'], b: ['one'] } });
+    expect(statusOf(state)).toEqual({ a: 'open', b: 'unassignable' });
+    expect(effects).toContainEqual({ type: 'step_unassignable', stepId: stepOf(state, 'b').id });
+    const retry = (current: WorkflowState, candidates: readonly string[]) =>
+      reassign(current, chain, 'b', candidates);
+    await expect(retry(state, ['one'])).rejects.toMatchObject({ rule: 'NO_ELIGIBLE_ASSIGNEE' });
+
+    const first = await decide(state, chain, 'a', { actorId: 'one' });
+    const reassigned = await retry(first.state, ['one', 'two']);
+    const done = await decide(reassigned.state, chain, 'b', { actorId: 'two' });
+    expect(done.state.status).toBe('closed');
+  });
+
+  it('refuses a reassignment that would leave another open step with nobody', async () => {
+    const { state } = await start(chain, { candidates: { a: ['one', 'two'], b: ['two'] } });
+    await expect(reassign(state, chain, 'a', ['two'])).rejects.toMatchObject({
       rule: 'DECISION_WOULD_STRAND_STEP',
     });
   });

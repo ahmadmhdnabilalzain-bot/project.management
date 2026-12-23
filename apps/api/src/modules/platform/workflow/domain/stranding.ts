@@ -1,48 +1,25 @@
-import { eligibleOf } from './rules.js';
+import { coverable, type Waiting } from './matching.js';
 import { type Run, decisionsNeeded, entryFor } from './stage.js';
 import type { StepState } from './state.js';
 
 /**
  * One person, one step of a group (`distinctActors`): a decision takes its actor out of the other
- * steps. These two rules keep that from leaving a stage that can no longer finish (ADR-0014 D2).
+ * steps. These rules keep that from leaving a stage that can no longer finish (ADR-0014 D2).
  */
 
-/**
- * How many of the open sibling steps could still be decided without `excluded`: one person each
- * where the step asks for distinct actors (a maximum matching), and any eligible person otherwise.
- */
-function coverable(run: Run, siblings: readonly StepState[], excluded: string | null): number {
-  let free = 0;
-  const distinct: string[][] = [];
-  for (const step of siblings) {
-    const entry = entryFor(run, step.key);
-    const users = eligibleOf(run.state, entry, step.candidates)
-      .map((candidate) => candidate.userId)
-      .filter((userId) => !entry.step.distinctActors || userId !== excluded);
-    if (!entry.step.distinctActors) {
-      free += users.length > 0 ? 1 : 0;
-    } else {
-      distinct.push([...new Set(users)]);
-    }
-  }
-  const takenBy = new Map<string, number>();
-  const assign = (index: number, seen: Set<string>): boolean =>
-    (distinct[index] ?? []).some((userId) => {
-      if (seen.has(userId)) return false;
-      seen.add(userId);
-      const holder = takenBy.get(userId);
-      if (holder !== undefined && !assign(holder, seen)) return false;
-      takenBy.set(userId, index);
-      return true;
-    });
-  return free + distinct.filter((_, index) => assign(index, new Set())).length;
-}
+const openSiblings = (run: Run, step: StepState): readonly Waiting[] =>
+  run.state.steps
+    .filter(
+      (other) =>
+        other.stageIndex === step.stageIndex && other.id !== step.id && other.status === 'open',
+    )
+    .map((other) => ({ entry: entryFor(run, other.key), step: other }));
 
-const openSiblings = (run: Run, step: StepState): readonly StepState[] =>
-  run.state.steps.filter(
-    (other) =>
-      other.stageIndex === step.stageIndex && other.id !== step.id && other.status === 'open',
-  );
+/** How many more decisions the stage needs after those recorded. */
+const stillNeeded = (run: Run, stageIndex: number): number =>
+  decisionsNeeded(run, stageIndex) -
+  run.state.steps.filter((step) => step.stageIndex === stageIndex && step.status === 'decided')
+    .length;
 
 /**
  * Whether this actor deciding this step would cost the stage a step it still needs. Once a
@@ -52,15 +29,44 @@ export function strandsSibling(run: Run, step: StepState, actorId: string): bool
   if (entryFor(run, step.key).group === null) {
     return false;
   }
-  const decided = run.state.steps.filter(
-    (other) => other.stageIndex === step.stageIndex && other.status === 'decided',
-  ).length;
-  const stillNeeded = decisionsNeeded(run, step.stageIndex) - decided - 1;
-  if (stillNeeded <= 0) {
+  const needed = stillNeeded(run, step.stageIndex) - 1;
+  if (needed <= 0) {
     return false;
   }
   const siblings = openSiblings(run, step);
-  return coverable(run, siblings, actorId) < Math.min(stillNeeded, coverable(run, siblings, null));
+  return (
+    coverable(run.state, siblings, actorId).size <
+    Math.min(needed, coverable(run.state, siblings).size)
+  );
+}
+
+/**
+ * Whether handing this step to other people would leave the stage able to take fewer of the
+ * decisions it needs than it can now.
+ */
+export function reassignmentStrands(run: Run, before: StepState, after: StepState): boolean {
+  const entry = entryFor(run, before.key);
+  if (entry.group === null) {
+    return false;
+  }
+  const siblings = openSiblings(run, before);
+  const needed = stillNeeded(run, before.stageIndex);
+  const covered = (step: StepState): number =>
+    Math.min(needed, coverable(run.state, [...siblings, { entry, step }]).size);
+  return covered(after) < covered(before);
+}
+
+/** Whether an unassignable step, once opened for these people, could be decided beside the rest. */
+export function addsNothing(run: Run, step: StepState): boolean {
+  const entry = entryFor(run, step.key);
+  if (entry.group === null) {
+    return false;
+  }
+  const siblings = openSiblings(run, step);
+  return (
+    coverable(run.state, [...siblings, { entry, step }]).size <=
+    coverable(run.state, siblings).size
+  );
 }
 
 /** After a decision: the open steps of the stage whose work item its actor must no longer hold. */

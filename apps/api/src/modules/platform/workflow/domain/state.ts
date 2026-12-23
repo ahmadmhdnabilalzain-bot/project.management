@@ -129,7 +129,12 @@ export type DeemedWithheldReason = 'access_lost' | 'restored' | 'late';
 export type WorkflowEffect =
   | { readonly type: 'step_opened'; readonly stepId: string }
   /** An open step whose role was resolved again: its people changed, its clocks did not. */
-  | { readonly type: 'step_reassigned'; readonly stepId: string }
+  | {
+      readonly type: 'step_reassigned';
+      readonly stepId: string;
+      /** Those who may act now and could not before: they alone are told. */
+      readonly added: readonly string[];
+    }
   /** A maker-checker rule now bars someone who holds a work item of this open step. */
   | { readonly type: 'assignees_changed'; readonly stepId: string }
   | { readonly type: 'step_unassignable'; readonly stepId: string }
