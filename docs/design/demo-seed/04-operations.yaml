@@ -257,7 +257,7 @@ deliveries:
     lines:
       - id: 'dln-003'
         description: 'Glazed bay brackets, batch 2'
-        description_ar: 'كتائف الحائط الستائري، الدفعة 2'
+        description_ar: 'كتائف الواجهة الزجاجية، الدفعة 2'
         uom: 'nos'
         expected_qty: 860
         received_qty: null

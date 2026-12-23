@@ -997,6 +997,7 @@ submittals:
     number: 'SUB-LH-SD-006'
     kind: 'shop_drawing'
     title: 'Glazed bay brackets'
+    title_ar: 'دعامات الواجهة الزجاجية'
     status: 'b_acknowledged'
     review_code: 'B'
     contractor_company: 'gc-ironbark'
