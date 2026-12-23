@@ -6,7 +6,7 @@
 # It is never the converter of uploaded Office files (ADR-0007): that is a second instance.
 services:
   renderer:
-    image: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
+    image: gotenberg/gotenberg:9.15.0@sha256:ac578fce188c065185f9d42e7799d989ad64c06536e166b7e890b113c48c2761
     read_only: true
     tmpfs:
       - /tmp:mode=1777
