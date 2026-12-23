@@ -2750,8 +2750,53 @@ def check_prov_attendance(doc: dict) -> list[Finding]:
     return out
 
 
+def check_prov_letters(doc: dict) -> list[Finding]:
+    """Communication showcase: minutes, letters, commissioning, action follow-up and sends to subcontractors hold together."""
+    out: list[Finding] = []
+    companies, personas = _companies(doc), _personas(doc)
+    meetings = {m["id"] for m in _items(doc, "meetings")}
+    submittals = {s["id"] for s in _items(doc, "submittals")}
+    minutes = {m["meeting"]: m for m in doc.get("provisional_minutes", [])}
+    for i, m in enumerate(doc.get("provisional_minutes", [])):
+        if m["meeting"] not in meetings:
+            out.append(Finding("PROV-LETTERS", f"$.provisional_minutes[{i}].meeting", "minutes belong to a meeting"))
+    for i, letter in enumerate(doc.get("provisional_letters", [])):
+        path = f"$.provisional_letters[{i}]"
+        parties = [letter["from_company"], letter["to_company"], *letter["cc_companies"]]
+        if any(c not in companies for c in parties) or len(parties) != len(set(parties)):
+            out.append(Finding("PROV-LETTERS", path, "a letter goes between different companies of the project"))
+        replied, due = letter["replied_day"], letter["reply_due_day"]
+        if letter["sent_day"] > 0 or (due is not None and due < letter["sent_day"]) or (
+                replied is not None and not letter["sent_day"] <= replied <= 0):
+            out.append(Finding("PROV-LETTERS", path, "a letter is sent in the past and answered after it was sent"))
+        if any(_money(letter[f]) for f in ("subject", "body")):
+            out.append(Finding("PROV-LETTERS", path, "no money in text (L-039)"))
+    codes = [a["code"] for a in _items(doc, "actions")]
+    for i, f in enumerate(doc.get("provisional_action_follow_up", [])):
+        path = f"$.provisional_action_follow_up[{i}]"
+        codes.append(f["code"])
+        if f["meeting"] not in minutes or not 0 <= f["item"] < len(minutes[f["meeting"]]["items"]):
+            out.append(Finding("PROV-LETTERS", f"{path}.item", "an action comes from a line of the minutes"))
+        people = [f["owner"], f["checker"], *(e["by"] for e in f["events"])]
+        if any(who not in personas for who in people):
+            out.append(Finding("PROV-LETTERS", path, "owner, checker and every step name a person of the project"))
+    if len(codes) != len(set(codes)):
+        out.append(Finding("PROV-LETTERS", "$.provisional_action_follow_up", "an action number is used once"))
+    for i, s in enumerate(doc.get("provisional_subcontractor_sends", [])):
+        path = f"$.provisional_subcontractor_sends[{i}]"
+        if companies.get(s["from_company"], {}).get("party_type") != "main_contractor" or (
+                personas.get(s["sent_by"], {}).get("company") != s["from_company"]):
+            out.append(Finding("PROV-LETTERS", f"{path}.sent_by", "a main contractor sends through its own person"))
+        if s["submittal"] not in submittals or s["day"] > 0:
+            out.append(Finding("PROV-LETTERS", path, "a past send names a submittal of the project"))
+        if not s["contact_email"].endswith(".example.com"):
+            out.append(Finding("PROV-LETTERS", f"{path}.contact_email", "an invented address under example.com"))
+    return out
+
+
 WAVE1_RULES = (check_prov_programme, check_prov_approved_sets, check_prov_handover, check_prov_decisions, check_prov_samples,
-               check_prov_hints, check_prov_chat, check_prov_quality, check_prov_attendance)
+               check_prov_hints, check_prov_chat, check_prov_quality, check_prov_attendance,
+               check_prov_letters)
 
 
 def _permissions_of(persona: dict) -> set[str]:

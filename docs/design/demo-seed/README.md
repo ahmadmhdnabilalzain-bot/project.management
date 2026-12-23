@@ -29,6 +29,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `25-provisional-pre-submission.yaml` | **Provisional.** The specification section index, one specification submittal, the check settings and a draft the checks block (U-48a, U-49a) |
 | `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and a week of invented weather, with two hot days and a sandstorm (slice M06-1a) |
 | `27-provisional-calendar.yaml` | **Provisional.** The coordination meeting and the main contractor's open subcontract tender behind the combined calendar (U-44). Slot 26 is left for the site weather records |
+| `30-provisional-letters.yaml` | **Provisional.** Minutes of the past meetings, the course of their actions, letters and notices, commissioning tests by system and the answers passed on to subcontractors |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 

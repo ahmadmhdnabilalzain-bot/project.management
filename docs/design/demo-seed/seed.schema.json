@@ -50,6 +50,11 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "provisional_minutes": {"type": "array", "items": {"type": "object", "required": ["id", "meeting", "place", "place_ar", "items"]}, "minItems": 1},
+    "provisional_letters": {"type": "array", "items": {"type": "object", "required": ["id", "ref", "kind", "from_company", "to_company", "cc_companies", "sent_day", "reply_due_day", "replied_day", "subject", "subject_ar", "body", "body_ar", "related"]}, "minItems": 1},
+    "provisional_commissioning": {"type": "array", "items": {"type": "object", "required": ["id", "system", "name", "name_ar", "company", "closeout_item", "tests"]}, "minItems": 1},
+    "provisional_action_follow_up": {"type": "array", "items": {"type": "object", "required": ["id", "code", "meeting", "item", "group", "owner", "checker", "title", "title_ar", "check", "due_base", "due_plus", "new_due_plus", "events"]}, "minItems": 1},
+    "provisional_subcontractor_sends": {"type": "array", "items": {"type": "object", "required": ["id", "from_company", "sent_by", "subcontractor_company", "contact_name", "contact_email", "submittal", "answer_code", "day", "time", "work", "work_ar", "attachments"]}, "minItems": 1},
     "schema_version": {
       "const": 1
     },
@@ -517,6 +522,7 @@
       "items": {
         "type": "object",
         "properties": {
+          "discipline": {"enum": ["architecture", "structure", "mechanical", "electrical", "plumbing", "fire", "elv", "facade", "civil"]}, "place": {"$ref": "#/$defs/text"}, "place_ar": {"$ref": "#/$defs/text"}, "drawing": {"type": ["string", "null"]}, "subject_ar": {"$ref": "#/$defs/text"}, "question": {"$ref": "#/$defs/text"}, "question_ar": {"$ref": "#/$defs/text"}, "answer": {"type": ["string", "null"], "maxLength": 300}, "answer_ar": {"type": ["string", "null"], "maxLength": 300},
           "id": {
             "$ref": "#/$defs/id"
           },
@@ -584,6 +590,7 @@
       "items": {
         "type": "object",
         "properties": {
+          "title_ar": {"$ref": "#/$defs/text"},
           "inspection": { "type": "string" },
           "id": {
             "$ref": "#/$defs/id"
@@ -2544,6 +2551,7 @@
               "provider_company": {
                 "$ref": "#/$defs/id"
               },
+              "title_ar": { "type": "string" },
               "activity": {
                 "$ref": "#/$defs/id"
               },
@@ -2697,6 +2705,8 @@
               "late_effect_text": {
                 "$ref": "#/$defs/text"
               },
+              "title_ar": { "type": "string" },
+              "late_effect_text_ar": { "type": "string" },
               "overdue_since_day": {
                 "$ref": "#/$defs/day_or_null"
               },
@@ -2713,6 +2723,8 @@
                       "minimum": 1,
                       "maximum": 10
                     },
+                    "label_ar": { "type": "string" },
+                    "swatch": { "type": "string" },
                     "label": {
                       "$ref": "#/$defs/text"
                     },
@@ -4031,6 +4043,7 @@
           "items": {
             "type": "object",
             "properties": {
+              "receipts": {"type": "array", "items": {"type": "object", "properties": {"company": {"$ref": "#/$defs/id"}, "received_by": {"$ref": "#/$defs/id_or_null"}, "received_day": {"$ref": "#/$defs/day_or_null"}}, "required": ["company", "received_by", "received_day"], "additionalProperties": false}},
               "id": {
                 "$ref": "#/$defs/id"
               },
@@ -4706,6 +4719,7 @@
     "meeting": {
       "type": "object",
       "properties": {
+        "title_ar": {"$ref": "#/$defs/text"},
         "id": {
           "$ref": "#/$defs/id"
         },

@@ -516,12 +516,19 @@ class RuleTests(unittest.TestCase):
         self.assertIn("STORY", rules(found))
 
     def test_story_requires_an_overdue_open_rfi(self) -> None:
-        found = run(lambda d: by_id(d, "rfis", "rfi-001").update(response_due_day=3))
+        def mutate(d):
+            for rfi in d["rfis"]:
+                if rfi["status"] == "open":
+                    rfi["response_due_day"] = 3
+        found = run(mutate)
         self.assertTrue(any(f.rule == "STORY" and "overdue" in f.message for f in found))
 
     def test_story_requires_an_upcoming_meeting_and_issued_minutes(self) -> None:
-        found = run(lambda d: by_id(d, "meetings", "mtg-015").update(status="held", held_day=-1, scheduled_day=-1, minutes_status="draft"))
-        self.assertIn("STORY", rules(found))
+        def mutate(d):
+            for meeting in d["meetings"]:
+                if meeting["status"] == "scheduled":
+                    meeting.update(status="held", held_day=-1, scheduled_day=-1, minutes_status="draft")
+        self.assertIn("STORY", rules(run(mutate)))
 
     def test_story_requires_a_booked_and_a_completed_inspection(self) -> None:
         def mutate(d):
@@ -608,6 +615,24 @@ ORG, DOCS, APPR, TENDER, VAR, ASSIST = (
     "provisional_organisation", "provisional_staff_documents", "provisional_approvals",
     "provisional_tender", "provisional_variations", "provisional_assistant",
 )
+
+
+class LetterTests(unittest.TestCase):
+    def test_a_letter_goes_between_different_companies(self) -> None:
+        found = run(lambda d: d["provisional_letters"][0].update(to_company=d["provisional_letters"][0]["from_company"]))
+        self.assertTrue(has(found, "PROV-LETTERS", "different companies"))
+
+    def test_an_action_comes_from_a_line_of_the_minutes(self) -> None:
+        found = run(lambda d: d["provisional_action_follow_up"][0].update(item=99))
+        self.assertTrue(has(found, "PROV-LETTERS", "line of the minutes"))
+
+    def test_an_action_number_is_used_once(self) -> None:
+        found = run(lambda d: d["provisional_action_follow_up"][0].update(code="ACT-LH-101"))
+        self.assertTrue(has(found, "PROV-LETTERS", "used once"))
+
+    def test_a_send_goes_to_an_invented_address(self) -> None:
+        found = run(lambda d: d["provisional_subcontractor_sends"][0].update(contact_email="a@real.test"))
+        self.assertTrue(has(found, "PROV-LETTERS", "example.com"))
 
 
 class ReferenceProjectTests(unittest.TestCase):
@@ -946,7 +971,11 @@ class CalendarTests(unittest.TestCase):
         self.assert_calendar(lambda d: self.meeting(d).update(chair="u-dina", attendees=["u-dina"]), "u-tomas attends")
 
     def test_the_viewer_keeps_an_upcoming_meeting(self) -> None:
-        self.assert_calendar(lambda d: by_id(d, "meetings", "mtg-015")["attendees"].remove("u-ibrahim"), "needs an upcoming meeting")
+        def mutate(d):
+            for meeting in d["meetings"]:
+                if meeting["status"] == "scheduled" and "u-ibrahim" in meeting["attendees"]:
+                    meeting["attendees"].remove("u-ibrahim")
+        self.assert_calendar(mutate, "needs an upcoming meeting")
 
     def test_the_inspections_of_the_month_view(self) -> None:
         self.assert_calendar(lambda d: by_id(d, "inspections", "wir-204").update(scheduled_day=-2), "upcoming day")
@@ -1848,8 +1877,8 @@ class DocumentExchangeTests(unittest.TestCase):
 
     def test_a_transmittal_number_is_well_formed_unique_and_dated_in_order(self) -> None:
         self.broken("transmittals", 0, "unique TMT", ref="TM-1")
-        self.broken("transmittals", 1, "unique TMT", ref="TMT-LH-0001")
-        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-LH-0009")
+        self.broken("transmittals", 1, "unique TMT", ref="TMT-LH-0012")
+        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-LH-0029")
 
     def test_a_transmittal_goes_between_companies_with_users(self) -> None:
         self.broken("transmittals", 1, "no transmittal to its own sender", to_companies=["mep-palmcool"])

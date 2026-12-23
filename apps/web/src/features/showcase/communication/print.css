@@ -1,0 +1,19 @@
+/* Printing the answer for a subcontractor gives the sheet alone, on white. */
+@media print {
+  body:has(.print-sheet) * {
+    visibility: hidden;
+  }
+
+  /* At least as specific as the rule above, or nothing shows. */
+  body:has(.print-sheet) .print-sheet,
+  body:has(.print-sheet) .print-sheet * {
+    visibility: visible;
+    color: #000;
+  }
+
+  .print-sheet {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+  }
+}
