@@ -144,7 +144,10 @@ const baseEnvSchema = z.object({
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
-  /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
+  /**
+   * Lifetime of a presigned upload URL: 5 minutes at most (threat model T-18). A link that reads a
+   * file lives at most 60 seconds (ADR-0007), whatever this says; a lower value shortens it too.
+   */
   ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
@@ -655,6 +658,7 @@ export interface AttachmentConfig {
   readonly maxSizeBytes: number;
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
+  /** Upload links. Read links are capped at 60 seconds: see `attachment-link-lifetime.ts`. */
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
   readonly scan: {
