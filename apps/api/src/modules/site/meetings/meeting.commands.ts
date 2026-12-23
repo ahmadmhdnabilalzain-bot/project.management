@@ -1,4 +1,4 @@
-import type { MeetingDetailResponse } from '@pm/contracts';
+import type { MeetingDetailResponse, MeetingSeriesResponse } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
@@ -28,10 +28,10 @@ export interface MeetingCommand {
   readonly committed?: string;
 }
 
-export interface MeetingCommandResponse {
+export interface MeetingCommandResponse<Body = MeetingDetailResponse> {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: MeetingDetailResponse;
+  readonly body: Body;
 }
 
 /** Kept instead of an answer too large to store: a repeat then reads the meeting again. */
@@ -75,42 +75,24 @@ export class MeetingCommands {
     work: (tx: TenantTransaction) => Promise<MeetingDetail>,
     authorise: (tx: TenantTransaction) => Promise<unknown>,
   ): Promise<MeetingCommandResponse> {
-    const { principal, projectId, headers } = command;
-    const { tenantId, userId, orgId } = principal;
-    const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');
-    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
+    const { principal, projectId } = command;
     let fresh: ReturnType<typeof answerOf> | undefined;
-    const result = await this.idempotency
-      .execute(
-        {
-          tenantId,
-          userId,
-          key,
-          fingerprint: fingerprintRequest({
-            method: 'POST',
-            routeTemplate: command.routeTemplate,
-            pathParams: command.pathParams,
-            body: command.body,
-          }),
-          scope: { tenantId, projectId, partyOrgId: orgId },
-        },
-        async (tx) => {
-          fresh = answerOf(await work(tx));
-          const size = Buffer.byteLength(JSON.stringify(fresh.body), 'utf8');
-          return {
-            status: command.status,
-            headers: { etag: fresh.etag, 'content-type': 'application/json' },
-            body:
-              size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes
-                ? { readAgain: fresh.body.id }
-                : fresh.body,
-          };
-        },
-        authorise,
-      )
-      .catch((error: unknown) => {
-        throw conflictOf(error);
-      });
+    const result = await this.once(
+      command,
+      async (tx) => {
+        fresh = answerOf(await work(tx));
+        const size = Buffer.byteLength(JSON.stringify(fresh.body), 'utf8');
+        return {
+          status: command.status,
+          headers: { etag: fresh.etag, 'content-type': 'application/json' },
+          body:
+            size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes
+              ? { readAgain: fresh.body.id }
+              : fresh.body,
+        };
+      },
+      authorise,
+    );
     const { status, body } = result.response;
     const replayed = result.replayed ? { 'idempotent-replayed': 'true' } : {};
     if (fresh !== undefined && !result.replayed) {
@@ -128,5 +110,68 @@ export class MeetingCommands {
       headers: { ...result.response.headers, ...replayed },
       body: body as MeetingDetailResponse,
     };
+  }
+
+  /** A command on a series. Its answer is small, so it is always stored whole. */
+  async runOnSeries(
+    command: MeetingCommand,
+    work: (tx: TenantTransaction) => Promise<MeetingSeriesResponse>,
+    authorise: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<MeetingCommandResponse<MeetingSeriesResponse>> {
+    const result = await this.once(
+      command,
+      async (tx) => {
+        const body = await work(tx);
+        const etag = formatRowVersionEtag(body.rowVersion);
+        return {
+          status: command.status,
+          headers: { etag, 'content-type': 'application/json' },
+          body,
+        };
+      },
+      authorise,
+    );
+    const { status, headers } = result.response;
+    const body = result.response.body as MeetingSeriesResponse;
+    if (result.replayed) {
+      return { status, headers: { ...headers, 'idempotent-replayed': 'true' }, body };
+    }
+    if (command.committed !== undefined) {
+      const { projectId } = command;
+      this.logger.info({ projectId, meetingSeriesId: body.id }, command.committed);
+    }
+    return { status, headers: { etag: formatRowVersionEtag(body.rowVersion) }, body };
+  }
+
+  /** Runs `handler` once per key, the key row and the change in one transaction. */
+  private async once(
+    command: MeetingCommand,
+    handler: Parameters<IdempotencyService['execute']>[1],
+    authorise: (tx: TenantTransaction) => Promise<unknown>,
+  ) {
+    const { principal, projectId, headers } = command;
+    const { tenantId, userId, orgId } = principal;
+    const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');
+    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
+    return this.idempotency
+      .execute(
+        {
+          tenantId,
+          userId,
+          key,
+          fingerprint: fingerprintRequest({
+            method: 'POST',
+            routeTemplate: command.routeTemplate,
+            pathParams: command.pathParams,
+            body: command.body,
+          }),
+          scope: { tenantId, projectId, partyOrgId: orgId },
+        },
+        handler,
+        authorise,
+      )
+      .catch((error: unknown) => {
+        throw conflictOf(error);
+      });
   }
 }

@@ -10,12 +10,12 @@ const BASE = {
   CLIENT_NAME: 'test-client',
   APP_VERSION: 'v1.2.3',
   APP_COMMIT: '0123abc',
-  VALKEY_URL: 'redis://valkey:6379',
+  VALKEY_URL: 'rediss://valkey:6379',
 };
 const WORKER = {
   ...BASE,
-  DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
-  WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
+  WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   // These tests are about the sweep's identity; the document jobs have their own file.
   MODULES_DISABLED: 'quality,document-control',
@@ -86,10 +86,10 @@ describe('the storage of the worker', () => {
 describe('the republish command configuration', () => {
   const env = {
     ...BASE,
-    EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:relay-pass@db:5432/pm',
+    EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:relay-pass@db:5432/pm?sslmode=verify-full',
     EVENTS_SIGNING_KEY_ID: 'k1',
     EVENTS_SIGNING_PRIVATE_KEY: 'c2lnbmluZw==',
-    DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
   };
 
   it('holds the relay configuration and the login of the audit log', () => {

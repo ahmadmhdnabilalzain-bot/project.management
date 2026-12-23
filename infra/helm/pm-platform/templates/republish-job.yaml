@@ -69,6 +69,8 @@ spec:
               value: "off"
             - name: DATABASE_POOL_MAX
               value: "2"
+            {{- include "pm.databaseTransportEnv" . | nindent 12 }}
+            {{- include "pm.valkeyTransportEnv" . | nindent 12 }}
             - name: VALKEY_URL
               valueFrom:
                 secretKeyRef:
