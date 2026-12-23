@@ -1,24 +1,41 @@
 import { PageTitle } from '../components/ui/page-title';
 import { partyTypeSchema } from '@pm/contracts';
 import { Outlet } from '@tanstack/react-router';
-import { lazy, Suspense } from 'react';
+import { Suspense, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/errors';
 import { ErrorState, Skeleton } from '../components/ui';
 import { useSignedInUser } from '../features/auth/session-context';
 import { NotFoundPage } from '../routes/not-found-page';
+import { lazyPart } from '../shell/lazy-part';
 import { useDocumentTitle } from '../shell/use-document-title';
 import { useVisibleEntries } from '../shell/visible-entries';
+import type { Facts, Overview } from '../features/overview/overview.lazy';
 import { useCurrentProject } from './current-project';
 import { RoutePending } from './route-pending';
 
 // The figures of the project travel apart from the frame: they are the heavier half of the page.
-const ProjectOverview = lazy(async () => ({
-  default: (await import('../features/overview/overview.lazy')).Overview,
-}));
-const ProjectFacts = lazy(async () => ({
-  default: (await import('../features/overview/overview.lazy')).Facts,
-}));
+const ProjectOverview = lazyPart<ComponentProps<typeof Overview>>(
+  async () => (await import('../features/overview/overview.lazy')).Overview,
+  OverviewMissing,
+);
+const ProjectFacts = lazyPart<ComponentProps<typeof Facts>>(
+  async () => (await import('../features/overview/overview.lazy')).Facts,
+  () => null,
+);
+
+/** Who the caller is on the project stays; what is going on says why it is not there. */
+function OverviewMissing({ intro }: { readonly intro?: ReactNode }) {
+  const { t } = useTranslation('shell');
+  return (
+    <div className="flex flex-col gap-4">
+      {intro}
+      <p role="status" className="text-text-muted">
+        {t('project.partMissing')}
+      </p>
+    </div>
+  );
+}
 
 /** Every page of a project is shown only once the server has said the person has a seat on it. */
 export function ProjectLayout() {
