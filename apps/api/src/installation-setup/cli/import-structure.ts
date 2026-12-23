@@ -7,7 +7,7 @@
  * Exit code 0: done, or the dry run is reported. 1: refused and nothing changed; a faulty file is
  * listed by line. 2: bad arguments, bad configuration or a failure; run it again.
  */
-import { readFile, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { PinoLogger } from 'nestjs-pino';
 import { ConfigValidationError, loadConfig } from '../../config/index.js';
@@ -57,9 +57,19 @@ function readArguments(args: readonly string[]) {
   return { projectCode: project, path: file, execute };
 }
 
+/** One open file for the size check and the read, so that both see the same file. */
+async function readBounded(path: string): Promise<Buffer> {
+  const handle = await open(path);
+  try {
+    if ((await handle.stat()).size > MAX_FILE_BYTES) throw new UsageError('The file is over 5 MB.');
+    return await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+}
+
 async function readStructure(path: string): Promise<string> {
-  if ((await stat(path)).size > MAX_FILE_BYTES) throw new UsageError('The file is over 5 MB.');
-  const bytes = await readFile(path);
+  const bytes = await readBounded(path);
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
