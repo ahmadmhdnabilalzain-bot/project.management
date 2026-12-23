@@ -256,6 +256,16 @@ export const submittalReviewSheetSchema = z.object({
 });
 export type SubmittalReviewSheet = z.infer<typeof submittalReviewSheetSchema>;
 
+/**
+ * A reviewed drawing with the review stamp of one decision on it. The upload and the copy that was
+ * reviewed stay as they were. Listed and downloaded as the sheet of that decision is.
+ */
+export const submittalStampedFileSchema = submittalReviewSheetSchema.extend({
+  /** The uploaded file of the revision that the stamp is drawn on. */
+  sourceAttachmentId: z.uuid(),
+});
+export type SubmittalStampedFile = z.infer<typeof submittalStampedFileSchema>;
+
 /** One submittal with the revisions the caller's company may see, newest first. */
 export const submittalDetailSchema = submittalSchema.extend({
   /** The work package of the revision shown, so that whoever reads the record sees its name. */
@@ -265,6 +275,7 @@ export const submittalDetailSchema = submittalSchema.extend({
   revisions: z.array(submittalRevisionSchema),
   /** The sheets of every revision the caller may read, newest revision first. */
   reviewSheets: z.array(submittalReviewSheetSchema),
+  stampedFiles: z.array(submittalStampedFileSchema),
   /**
    * With the words of each decision. An outcome, its letter and its comment are null for a company
    * outside the one that decides until the round has ended; a contractor's internal check, always.

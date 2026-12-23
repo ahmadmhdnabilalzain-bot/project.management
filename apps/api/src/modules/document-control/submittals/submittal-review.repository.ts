@@ -1,8 +1,8 @@
-import { reviewSheetV1 } from '@pm/doc-templates';
 import { and, type AnyColumn, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
 import {
   grtAttachments,
+  grtDocumentJobs,
   grtDocumentRenderJobs,
   organisations,
 } from '../../../platform/database/schema/index.js';
@@ -102,7 +102,7 @@ export class SubmittalReviewRepository {
     if (updated.length !== 1) throw new Error(`No review step of a submittal for step ${stepId}.`);
   }
 
-  /** The review sheets of these revisions, with the step each reports, by revision. */
+  /** The documents made for decisions on these revisions, with the step each reports, by revision. */
   async sheetsOf(
     tx: TenantTransaction,
     revisions: readonly {
@@ -116,6 +116,9 @@ export class SubmittalReviewRepository {
       .select({
         revisionId: grtDocumentRenderJobs.recordId,
         stepId: grtDocumentRenderJobs.causeStepId,
+        template: grtDocumentRenderJobs.template,
+        /** The uploaded file whose canonical copy the document is drawn on. */
+        sourceAttachmentId: grtDocumentJobs.attachmentId,
         jobStatus: grtDocumentRenderJobs.status,
         jobId: grtDocumentRenderJobs.id,
         requestedOrgId: grtDocumentRenderJobs.requestedOrgId,
@@ -137,10 +140,13 @@ export class SubmittalReviewRepository {
       )
       .innerJoin(organisations, eq(organisations.id, submittalReviewSteps.organisationId))
       .leftJoin(grtAttachments, eq(grtAttachments.id, grtDocumentRenderJobs.resultAttachmentId))
+      .leftJoin(
+        grtDocumentJobs,
+        eq(grtDocumentJobs.resultAttachmentId, grtDocumentRenderJobs.sourceAttachmentId),
+      )
       .where(
         and(
           eq(grtDocumentRenderJobs.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
-          eq(grtDocumentRenderJobs.template, reviewSheetV1.manifest.id),
           inArray(
             grtDocumentRenderJobs.recordId,
             revisions.map((revision) => revision.id),

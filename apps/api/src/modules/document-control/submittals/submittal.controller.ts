@@ -114,8 +114,8 @@ export class SubmittalController {
     @Inject(SubmittalCommands) private readonly commands: SubmittalCommands,
     @Inject(SubmittalFileService) private readonly files: SubmittalFileService,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
-    @Inject(SubmittalSignatureService) private readonly signatures: SubmittalSignatureService,
     @Inject(SubmittalDocumentRequests) private readonly documents: SubmittalDocumentRequests,
+    @Inject(SubmittalSignatureService) private readonly signatures: SubmittalSignatureService,
   ) {}
 
   @Route(createSubmittalRoute)

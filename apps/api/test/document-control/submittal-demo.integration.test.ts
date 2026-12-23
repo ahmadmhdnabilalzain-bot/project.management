@@ -199,9 +199,10 @@ describe('the demo submittals', () => {
   it('stand where the seed file puts them, and a second run adds nothing', async () => {
     await seed();
     // The three shop drawings have their sheet; a material submittal has two files and no sheet.
+    // The answered reviews are seeded first, so their sheets are attached first.
     expect(attached.filter((file) => file !== null)).toEqual([
-      'ARC-SD-502-A.pdf',
       'STR-SD-101-C.pdf',
+      'ARC-SD-502-A.pdf',
       'ARC-SD-501-A.pdf',
     ]);
     const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;

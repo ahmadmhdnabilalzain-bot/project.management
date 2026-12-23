@@ -7,6 +7,7 @@ import {
 import { DEFAULT_SUBMITTAL_CHAIN, REVIEW_STEPS, type ReviewStepKey } from './review-chain.js';
 import {
   reviewSheetsFor,
+  stampedFilesFor,
   reviewStepsFor,
   type ReviewStepRecord,
   type ReviewViewer,
@@ -168,6 +169,8 @@ describe('the default review chain', () => {
 
 describe('who is told of a review sheet', () => {
   const sheet = {
+    template: 'review-sheet',
+    sourceAttachmentId: null,
     revisionId: 'revision',
     revisionNo: 1,
     stepId: 'step',
@@ -184,6 +187,20 @@ describe('who is told of a review sheet', () => {
   };
   const listed = (orgId: string, revisionState: SubmittalState) =>
     reviewSheetsFor([{ ...sheet, revisionState }], orgId);
+
+  it('keeps sheets and stamped files apart, each with the same readers', () => {
+    const stamped = {
+      ...sheet,
+      template: 'review-stamp',
+      sourceAttachmentId: 'drawing',
+      revisionState: 'approved' as const,
+    };
+    expect(reviewSheetsFor([stamped], 'contractor')).toEqual([]);
+    expect(stampedFilesFor([stamped], 'contractor')).toEqual([
+      expect.objectContaining({ sourceAttachmentId: 'drawing', state: 'ready' }),
+    ]);
+    expect(stampedFilesFor([{ ...stamped, revisionState: 'in_review' }], 'contractor')).toEqual([]);
+  });
 
   it('is the company that decided, at once', () => {
     expect(listed('consultant', 'in_review')).toHaveLength(1);

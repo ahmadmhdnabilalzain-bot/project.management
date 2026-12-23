@@ -145,7 +145,9 @@ export const grtDocumentRenderSnapshots = pgTable(
     projectId: uuid('project_id').notNull(),
     recordType: text('record_type').notNull(),
     recordId: uuid('record_id').notNull(),
-    content: jsonb('content').$type<{ theme: unknown; data: unknown }>().notNull(),
+    content: jsonb('content')
+      .$type<{ theme: unknown; data: unknown; images?: Record<string, string> }>()
+      .notNull(),
   },
   (table) => [
     foreignKey({

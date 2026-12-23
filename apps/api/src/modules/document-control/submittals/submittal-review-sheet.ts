@@ -1,5 +1,6 @@
 /**
- * The review sheet of a decision (docs/design/document-jobs.md §5). Asked for in the decision's
+ * The documents of a decision (docs/design/document-jobs.md §5): the review sheet and the
+ * stamped drawing. Asked for in the decision's
  * own transaction, scoped to the company that decides, with a snapshot of what that company reads.
  * Everything on it is something whoever reads the step's result may read: no amounts, no name of a
  * site worker, and never the contractor's internal check.
@@ -28,11 +29,13 @@ import {
   isReviewStepKey,
   REVIEW_STEPS,
 } from './domain/review-chain.js';
-import { dubaiDate, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
+import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import { actionRequiredByDefault } from '../markup/domain/stamp-rules.js';
+import { NO_ORGANISATION_STAMPS, type OrganisationStamps } from './organisation-stamps.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
+import { requestStampedFiles } from './submittal-review-stamp.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
 /** Projects hold no document language yet (design §2.2). */
@@ -149,6 +152,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
   constructor(
     private readonly outbox: Outbox,
     private readonly reviews: Pick<SubmittalReviewRepository, 'companyOfStep'>,
+    private readonly stamps: OrganisationStamps = NO_ORGANISATION_STAMPS,
     private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
   ) {}
 
@@ -172,6 +176,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     const comment = sheetParagraph(decision.comment, 4000);
     const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
     const specSection = sheetLine(revision.specSection, 80);
+    const who = await reviewer(tx, decision.actorId, decision.actorOrganisationId);
     const data: ReviewSheetData = {
       project: { name: sheetLine(found.projectName, 160) ?? projectCode, code: projectCode },
       submittal: {
@@ -188,7 +193,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       review: {
         outcome: decision.outcome,
         organisation: deciding,
-        ...(await reviewer(tx, decision.actorId, decision.actorOrganisationId)),
+        ...who,
         reviewedOn: dubaiDate(decision.decidedAt),
         chain,
       },
@@ -199,19 +204,35 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       // The company's own stamp image and seal are M03-5a; until then the sheet draws the words.
       stamp: { name: deciding },
     };
-    await requestDocumentRender(tx, this.outbox, {
+    const act = {
       projectId: revision.projectId,
       recordType: SUBMITTAL_REVISION_RECORD_TYPE,
       recordId: revision.id,
-      template: reviewSheetV1,
       causeId: decision.id,
       causeStepId: context.step.id,
       orgId: decision.actorOrganisationId,
       userId: decision.actorId,
       locale: LOCALE,
       theme: { organisation: host ?? deciding },
-      data,
-    });
+    } as const;
+    await requestDocumentRender(tx, this.outbox, { ...act, template: reviewSheetV1, data });
+    await requestStampedFiles(
+      tx,
+      { outbox: this.outbox, stamps: this.stamps },
+      {
+        ...act,
+        stamp: {
+          outcome: decision.outcome,
+          organisation: deciding,
+          ...who,
+          reviewedOn: dubaiDate(decision.decidedAt),
+          reviewedAt: dubaiTime(decision.decidedAt),
+          reference: ref,
+          revision: revisionLabel,
+          chain,
+        },
+      },
+    );
   }
 
   /**

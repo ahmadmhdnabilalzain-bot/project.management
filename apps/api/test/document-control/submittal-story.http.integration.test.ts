@@ -3,7 +3,7 @@
  * it, the consultant sends it back with a code and a comment. Real application, real sessions, the
  * real decision route; only the identity provider and the uploaded bytes are stand-ins.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
@@ -13,8 +13,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { documentRenderConsumer } from '../../src/platform/documents/jobs/document-render.consumer.js';
-import { renderAgainConsumer } from '../../src/platform/documents/jobs/render-again.js';
 import { InMemoryDocumentRenderer } from '../../src/platform/documents/renderer/index.js';
+import { renderAgainConsumer } from '../../src/platform/documents/jobs/render-again.js';
 import { systemClock } from '../../src/platform/events/clock.js';
 import type { ConsumerDefinition } from '../../src/platform/events/consumers/define-consumer.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
@@ -181,7 +181,12 @@ async function uploaded(revisionId: string): Promise<string> {
     'a'.repeat(64),
   ]);
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
-  await makeCopy(fixture, { attachmentId: id, revisionId, userId: users.get('engineer') ?? '' });
+  await makeCopy(fixture, {
+    attachmentId: id,
+    revisionId,
+    userId: users.get('engineer') ?? '',
+    copySha256: sha256(COPY),
+  });
   return id;
 }
 
@@ -241,7 +246,7 @@ describe('a material submittal, from draft to sent back', () => {
       comment: COMMENT,
     });
 
-    await theReviewSheetIsMadeAndReachesTheContractor(id);
+    await theDocumentsAreMadeAndReachTheContractor(id);
   });
 });
 
@@ -288,49 +293,70 @@ async function deliver(
   );
 }
 
-/** The worker's turn: the job the decision asked for. */
-async function renderAsked(): Promise<string> {
+/** The bytes of a canonical copy, which the worker reads before it draws on them. */
+const COPY = new TextEncoder().encode('%PDF canonical copy of the data sheet');
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+/** What each job asked the renderer to draw. */
+const renderer = new InMemoryDocumentRenderer();
+const storage = new InMemoryObjectStorage();
+
+/** The worker's turn: the jobs the decision asked for, each delivered as the relay would. */
+async function renderAsked(): Promise<void> {
+  const copies = await run(
+    `select storage_key from grt_attachments
+      where id in (select result_attachment_id from grt_document_jobs)`,
+    [],
+  );
+  for (const { storage_key: key } of copies.rows as { storage_key: string }[]) {
+    storage.simulateUpload(key, COPY, 'application/pdf');
+  }
   const { rows } = await run(
     `select id, requested_org_id from grt_document_render_jobs where status = 'queued'`,
     [],
   );
-  expect(rows).toHaveLength(1);
-  const [job] = rows as { id: string; requested_org_id: string }[];
-  if (job === undefined) throw new Error('No sheet was asked for.');
   const consumer = documentRenderConsumer({
-    renderer: new InMemoryDocumentRenderer(),
-    storage: new InMemoryObjectStorage(),
+    renderer,
+    storage,
+    // The real compositor and renderer draw together in `document-render.consumer`.
+    compositor: {
+      pageFrames: () => Promise.resolve([{ width: 2384, height: 1684 }]),
+      compose: ({ canonical }) => Promise.resolve(new Uint8Array([...canonical, 1])),
+    },
+    maxSourceBytes: 1024,
     audit: new AuditWriter(),
   });
-  await deliver(consumer, {
-    eventType: documentRenderRequestedV1.type,
-    aggregateId: job.id,
-    payload: { job_id: job.id, org_id: job.requested_org_id },
-  });
-  return job.id;
+  for (const job of rows as { id: string; requested_org_id: string }[]) {
+    await deliver(consumer, {
+      eventType: documentRenderRequestedV1.type,
+      aggregateId: job.id,
+      payload: { job_id: job.id, org_id: job.requested_org_id },
+    });
+  }
 }
 
-/** Runs the consumer that puts a job back, on the event the route emitted. */
+/** Runs the consumer that puts jobs back, on the events the route emitted. */
 async function askedAgain(): Promise<void> {
   const { rows } = await run(
     `select aggregate_id, payload from outbox_event
-      where event_type = 'document.render_again_requested.v1' order by seq desc limit 1`,
+      where event_type = 'document.render_again_requested.v1' order by seq`,
     [],
   );
-  const [event] = rows as {
+  const events = rows as {
     aggregate_id: string;
     payload: { job_id: string; org_id: string };
   }[];
-  if (event === undefined) throw new Error('Nothing was asked for again.');
-  await deliver(renderAgainConsumer(new Outbox()), {
-    eventType: documentRenderAgainRequestedV1.type,
-    aggregateId: event.aggregate_id,
-    payload: event.payload,
-  });
+  if (events.length === 0) throw new Error('Nothing was asked for again.');
+  for (const event of events) {
+    await deliver(renderAgainConsumer(new Outbox()), {
+      eventType: documentRenderAgainRequestedV1.type,
+      aggregateId: event.aggregate_id,
+      payload: event.payload,
+    });
+  }
 }
 
-/** A failed or late sheet is asked for again by someone who may read the result, and nobody else. */
-async function aSheetThatFailedIsAskedForAgain(id: string, stepId: string) {
+/** A failed or late document is asked for again by someone who may read the result, and nobody else. */
+async function documentsThatFailedAreAskedForAgain(id: string, stepId: string) {
   const ask = (who: Person) =>
     call(who, 'POST', `/submittals/${id}/steps/${stepId}/documents/ask-again`);
   const sheetOf = async () => (await read('engineer', id)).reviewSheets[0];
@@ -348,7 +374,8 @@ async function aSheetThatFailedIsAskedForAgain(id: string, stepId: string) {
     [],
   );
   expect((await ask('developer')).statusCode).toBe(404);
-  expect(await asked('engineer')).toBe(1);
+  // The sheet and the stamped file.
+  expect(await asked('engineer')).toBe(2);
   await askedAgain();
   expect(await sheetOf()).toMatchObject({ state: 'preparing' });
   expect(await sheetOf()).not.toHaveProperty('isLate');
@@ -370,37 +397,63 @@ async function aSheetThatFailedIsAskedForAgain(id: string, stepId: string) {
   expect(audited.rows).toEqual([{ n: 1 }]);
 }
 
-async function theReviewSheetIsMadeAndReachesTheContractor(id: string) {
-  const [preparing] = (await read('engineer', id)).reviewSheets;
-  expect(preparing).toMatchObject({ state: 'preparing', file: null, revisionNo: 1 });
-  await aSheetThatFailedIsAskedForAgain(id, preparing?.stepId ?? '');
+async function theDocumentsAreMadeAndReachTheContractor(id: string) {
+  const preparing = await read('engineer', id);
+  for (const list of [preparing.reviewSheets, preparing.stampedFiles]) {
+    expect(list).toEqual([expect.objectContaining({ state: 'preparing', file: null })]);
+  }
+  await documentsThatFailedAreAskedForAgain(id, preparing.reviewSheets[0]?.stepId ?? '');
 
-  const fileId = await renderAsked();
+  await renderAsked();
 
-  const [sheet] = (await read('engineer', id)).reviewSheets;
-  expect(sheet).toMatchObject({
+  const back = await read('engineer', id);
+  const [sheet] = back.reviewSheets;
+  const [stamped] = back.stampedFiles;
+  expect(sheet).toMatchObject({ state: 'ready', organisationId: IDS.consultant, revisionNo: 1 });
+  expect(stamped).toMatchObject({
     state: 'ready',
     organisationId: IDS.consultant,
-    file: { attachmentId: fileId },
+    // The data sheet of the material, not the compliance statement.
+    sourceAttachmentId: back.files.find((file) => file.role === 'datasheet')?.attachmentId,
+    file: { filename: 'copy (reviewed).pdf' },
   });
-  const download = (who: Person) => call(who, 'GET', `/attachments/${fileId}/download`);
-  for (const who of ['engineer', 'checker', 'resident'] as const) {
-    expect((await download(who)).statusCode, who).toBe(200);
-  }
-  expect((await download('developer')).statusCode).toBe(404);
-  expect((await call('developer', 'GET', `/submittals/${id}`)).statusCode).toBe(404);
-  // The sheet is no file of the draft: nothing lists it as one.
-  expect((await read('engineer', id)).files.map((file) => file.attachmentId)).not.toContain(fileId);
+  const stamp = renderer.requests.find((r) => r.bundle.template.id === 'review-stamp')?.bundle;
+  expect(stamp?.textFields).toMatchObject({
+    'data.outcome': 'revise_and_resubmit',
+    'data.reference': back.ref,
+    'data.revision': '1',
+    'data.sourceSha256': sha256(COPY),
+  });
+  // No claim of a signature, and nothing about going ahead with a returned record.
+  expect(stamp?.indexHtml).toContain('Not an electronic signature');
+  expect(stamp?.indexHtml).toContain('Work and ordering must not proceed.');
 
-  // While another approval is open the result, and so the sheet, is the reviewer's alone.
+  const ids = [sheet?.file?.attachmentId, stamped?.file?.attachmentId] as string[];
+  const download = (who: Person, fileId: string) =>
+    call(who, 'GET', `/attachments/${fileId}/download`);
+  for (const fileId of ids) {
+    for (const who of ['engineer', 'checker', 'resident'] as const) {
+      expect((await download(who, fileId)).statusCode, who).toBe(200);
+    }
+    expect((await download('developer', fileId)).statusCode).toBe(404);
+    // Neither is a file of the draft: nothing lists it as one.
+    expect(back.files.map((file) => file.attachmentId)).not.toContain(fileId);
+  }
+  expect((await call('developer', 'GET', `/submittals/${id}`)).statusCode).toBe(404);
+
+  // While another approval is open the result, and so both documents, are the reviewer's alone.
   await run(`update submittal_revisions set state = 'in_review' where submittal_id = $1`, [id]);
-  expect((await read('engineer', id)).reviewSheets).toEqual([]);
-  expect((await download('engineer')).statusCode).toBe(404);
-  expect((await call('engineer', 'GET', `/attachments/${fileId}`)).statusCode).toBe(404);
-  expect((await read('resident', id)).reviewSheets).toHaveLength(1);
-  expect((await download('resident')).statusCode).toBe(200);
-  // Nor can a company that is told nothing of the sheet ask for it.
-  const [hidden] = (await read('resident', id)).reviewSheets;
+  const open = await read('engineer', id);
+  expect([open.reviewSheets, open.stampedFiles]).toEqual([[], []]);
+  const reviewers = await read('resident', id);
+  expect([reviewers.reviewSheets.length, reviewers.stampedFiles.length]).toEqual([1, 1]);
+  for (const fileId of ids) {
+    expect((await download('engineer', fileId)).statusCode).toBe(404);
+    expect((await call('engineer', 'GET', `/attachments/${fileId}`)).statusCode).toBe(404);
+    expect((await download('resident', fileId)).statusCode).toBe(200);
+  }
+  // Nor can a company that is told nothing of the documents ask for them.
+  const [hidden] = reviewers.reviewSheets;
   const ask = `/submittals/${id}/steps/${hidden?.stepId ?? ''}/documents/ask-again`;
   expect((await call('engineer', 'POST', ask)).statusCode).toBe(404);
 }

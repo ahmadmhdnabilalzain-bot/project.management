@@ -161,3 +161,26 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
   company was suspended or removed, the job stays as it is.
 - **Not built.** The renderer in Helm (J5) and the sweeper for stuck jobs. Without the renderer's
   settings the worker starts, and the jobs stay queued.
+
+## 6. The stamped file as built
+
+- **Which files.** The drawings (`primary`) of the revision, or the data sheet of a material
+  submittal, which has no drawing. Only a PDF with a canonical copy. One job for each.
+- **How it is drawn.** The `review-stamp` template prints one transparent page as wide as the
+  first sheet and taller by a strip, with the stamp in the strip. The compositor grows the visible
+  box of a copy of the canonical copy by the same strip and lays that page over it. The upload and
+  the canonical copy are not changed. The stamped file is generated, has its own hash and belongs
+  to the revision. Only the first page is stamped (design 02 §2.4.4).
+- **Where on the sheet.** On the strip, under the lower edge of the sheet as the reader sees it,
+  whatever its turn or crop. Nothing drawn is covered (RULINGS §32): the drawing keeps its place
+  and its scale, and what lies outside the old crop box stays hidden. The stamp is at the right
+  (at the left in Arabic), 540 points wide on A4 and larger by the square root of the sheet's
+  size, so twice on A0. The page gets taller, so a print "to fit the paper" shrinks the sheet a
+  little. Placing the stamp in the first empty place of the sheet instead is not built.
+
+  ![A stamped A1 sheet, and under it the same stamp in Arabic](pdf-overlay/review-stamp-strip.png)
+- **What it claims.** No signature, in words. The port `OrganisationStamps` gives the seal; the
+  signatory list and the signature of M03-5a join the same template.
+- **One compositor run at a time** in a worker, whichever job asks.
+- **Not built.** `submittal_stamp_events` and the separate stamp step before the decision
+  (design 02 §2.4.4a): the stamp is made after the decision, from the decision.

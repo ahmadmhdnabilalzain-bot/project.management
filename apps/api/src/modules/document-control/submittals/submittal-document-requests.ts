@@ -14,7 +14,7 @@ import {
   parseIdempotencyKey,
   type IdempotencyService,
 } from '../../../platform/idempotency/index.js';
-import { type ReviewSheetRecord, visibleSheets } from './domain/review-view.js';
+import { type ReviewSheetRecord, visibleDocuments } from './domain/review-view.js';
 import { notFound, SubmittalError, SUBMITTAL_ERROR_REASONS } from './submittal.errors.js';
 import type { SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalRepository } from './submittal.repository.js';
@@ -88,7 +88,7 @@ export class SubmittalDocumentRequests {
   ): Promise<readonly ReviewSheetRecord[]> {
     const found = await this.dependencies.repository.find(tx, projectId, submittalId);
     if (found === null || !access.mayView(found)) throw notFound();
-    const documents = visibleSheets(found.reviewSheets, caller.orgId).filter(
+    const documents = visibleDocuments(found.reviewSheets, caller.orgId).filter(
       (document) => document.stepId === stepId,
     );
     if (documents.length === 0) throw notFound();

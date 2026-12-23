@@ -37,8 +37,8 @@ async function list(nextCursor: string | null) {
     createStub<SubmittalCommands>({}),
     createStub<SubmittalFileService>({}),
     createStub<CursorSigner>({ encode: () => nextCursor ?? '' }),
-    createStub<SubmittalSignatureService>({}),
     createStub<SubmittalDocumentRequests>({}),
+    createStub<SubmittalSignatureService>({}),
   );
   await controller.list(request, createStub<FastifyReply>({ header }), PROJECT, {
     limit: 2,
@@ -80,8 +80,8 @@ describe('a cursor of the submittal register', () => {
     createStub<SubmittalCommands>({}),
     createStub<SubmittalFileService>({}),
     signer,
-    createStub<SubmittalSignatureService>({}),
     createStub<SubmittalDocumentRequests>({}),
+    createStub<SubmittalSignatureService>({}),
   );
   const read = (projectId: string, query: Partial<ListSubmittalsQuery>) =>
     controller.list(request, createStub<FastifyReply>({ header: vi.fn() }), projectId, {

@@ -28,6 +28,19 @@ export interface DocumentRenderRequest {
    */
   readonly theme: DocumentTheme;
   readonly data: unknown;
+  /** Pictures the data holds, by their field name; kept in the snapshot as base64. */
+  readonly images?: Readonly<Record<string, Uint8Array>>;
+}
+
+/** The data with its pictures back in place, as the template takes them. */
+export function withImages(data: unknown, images: Readonly<Record<string, string>>): unknown {
+  const decoded = Object.entries(images).map(([name, text]): [string, Uint8Array] => [
+    name,
+    new Uint8Array(Buffer.from(text, 'base64')),
+  ]);
+  return decoded.length === 0
+    ? data
+    : { ...(data as Record<string, unknown>), ...Object.fromEntries(decoded) };
 }
 
 /**
@@ -41,6 +54,12 @@ export async function requestDocumentRender(
 ): Promise<{ readonly jobId: string; readonly created: boolean }> {
   const { projectId, recordType, recordId, template, causeId, orgId, locale, theme, data } =
     request;
+  const images = Object.fromEntries(
+    Object.entries(request.images ?? {}).map(([name, bytes]) => [
+      name,
+      Buffer.from(bytes).toString('base64'),
+    ]),
+  );
   const jobId = randomUUID();
   const inserted = await tx
     .insert(grtDocumentRenderJobs)
@@ -94,7 +113,7 @@ export async function requestDocumentRender(
     projectId,
     recordType,
     recordId,
-    content: { theme, data },
+    content: { theme, data, images },
   });
   await outbox.emit(tx, documentRenderRequestedV1, {
     aggregateId: jobId,

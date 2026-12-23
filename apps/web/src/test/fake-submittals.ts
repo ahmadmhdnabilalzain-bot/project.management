@@ -82,6 +82,7 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     updatedAt: '2026-12-12T06:00:00.000Z',
     files: [],
     reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f101'),
