@@ -2267,6 +2267,22 @@ class SpecifiedSystemTests(unittest.TestCase):
         self.assert_finding("before the tender", lambda d: d["provisional_stages"]["design"]["packages"][0].update(approved_day=0))
         self.assert_finding("tender period", lambda d: d["provisional_stages"]["tender"]["clarifications"][0].update(asked_day=0))
 
+    def test_the_plant_figures_follow_the_facts_of_the_tower(self) -> None:
+        data = {}
+        run(data.update)
+        systems = {s["id"]: s for s in data[SYSTEMS]}
+
+        def asked(system: str, unit: str) -> list:
+            return [r["value"] for r in systems[system]["requirements"] if r.get("unit") == unit]
+
+        self.assertEqual(asked("sys-transformers", "kVA"), [1000])
+        self.assertEqual(asked("sys-generator", "kVA"), [350])
+        self.assertIn(1600, asked("sys-mdb", "A"))
+        self.assertEqual(asked("sys-chillers", "units") + asked("sys-chillers", "kW"), [2, 240])
+        self.assertEqual(asked("sys-chilled-water", "°C"), [6, 12])
+        self.assertEqual(asked("sys-fire-pumps", "L/s") + asked("sys-fire-pumps", "kW"), [47, 75, 2.2])
+        self.assertIn(9.5, asked("sys-fire-pumps", "bar"))
+
 
 if __name__ == "__main__":
     unittest.main()
