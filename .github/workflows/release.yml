@@ -64,6 +64,11 @@ jobs:
       # The image-scan exceptions are YAML.
       - name: Install Python dev dependencies (hash-pinned)
         run: python3 -m pip install --require-hashes -r requirements-dev.txt
+      # The tool clones the master, which may be private: git asks `gh` for the job's token.
+      - name: Let git use the job's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh auth setup-git
       # Before the slow part: a release that may not be cut stops here.
       - name: Check that the release may be cut (dry run)
         env:

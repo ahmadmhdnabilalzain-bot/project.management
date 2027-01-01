@@ -76,6 +76,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(checkout["with"]["fetch-depth"], 0)
         self.assertIn("--candidate", self.commands(self.build))
 
+    def test_every_step_that_reads_the_master_has_the_token_for_git(self) -> None:
+        # The release command clones the master, which may be private: `gh` needs the token
+        # to set git up, and again when git asks it for the login.
+        for job in (self.build, self.publish):
+            steps = job["steps"]
+            runs = [step.get("run", "") for step in steps]
+            setup = runs.index("gh auth setup-git")
+            release = next(at for at, run in enumerate(runs) if "run.py release" in run)
+            self.assertLess(setup, release)
+            for at in (setup, release):
+                self.assertIn("GH_TOKEN", {**job["env"], **steps[at].get("env", {})})
+
     def test_actions_are_pinned_and_the_scanner_is_the_one_ci_uses(self) -> None:
         for use in re.findall(r"uses: (\S+)", self.text):
             self.assertRegex(use, r"^(\./|[\w./-]+@[0-9a-f]{40}$)")
