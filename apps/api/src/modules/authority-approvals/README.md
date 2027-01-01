@@ -50,6 +50,12 @@ and after) and one for the run (`project`).
 
 ## Rules of the register
 
+- A document in force counts until a newer one is scanned clean and, where asked, accepted
+  (`domain/governing-document.ts`). An infected file reads `fileState: refused` and counts as not filed.
+- A filing that repeats a reference of the same item needs `correctionReason`; another item never
+  takes it. A main contractor replaces only what its own company is to obtain.
+- The register knows no trade or place narrowing (`authority_requirement` in `@pm/policy`).
+
 - **Facts that drop a required item off a gate** need a `reason` on the profile save
   (`AUTHORITY_REASON_REQUIRED` names the items). It stays on the item, in the audit log, and the
   developer's approvers are told. The refresh route asks no reason: it applies facts already saved.

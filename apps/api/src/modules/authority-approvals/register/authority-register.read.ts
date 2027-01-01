@@ -14,6 +14,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { evaluateGate } from '../domain/gate.js';
+import { governingDocument } from '../domain/governing-document.js';
 import { computeState, countsAsMet, type RequirementState } from '../domain/requirement-state.js';
 import {
   isHostOfficer,
@@ -28,7 +29,6 @@ import { requirementNotFound } from './authority.errors.js';
 import type {
   AuthorityRegisterRepository,
   CurrentDocument,
-  DocumentRow,
   RequirementRow,
 } from './authority-register.repository.js';
 
@@ -43,11 +43,19 @@ export type OpenStepOf = (
 /** One requirement with everything its state is judged from. */
 export interface Judged {
   readonly row: RequirementRow;
+  /** The one filed last: what is accepted, and what a correction corrects. */
   readonly current: CurrentDocument | null;
+  /** The one that counts as evidence; an older one while the newest is unchecked. */
+  readonly inForce: CurrentDocument | null;
   readonly state: RequirementState;
 }
 
-export const toDocument = (row: DocumentRow): AuthorityDocument => ({
+const fileStateOf = (status: string): AuthorityDocument['fileState'] => {
+  if (status === 'clean') return 'clean';
+  return status === 'quarantined' ? 'checking' : 'refused';
+};
+
+export const toDocument = ({ document: row, fileStatus }: CurrentDocument): AuthorityDocument => ({
   id: row.id,
   referenceNo: row.referenceNo,
   issueDate: row.issueDate,
@@ -56,6 +64,9 @@ export const toDocument = (row: DocumentRow): AuthorityDocument => ({
   uploadedByOrgId: row.uploadedByOrgId,
   attachmentId: row.attachmentId,
   status: row.status as AuthorityDocument['status'],
+  fileState: fileStateOf(fileStatus),
+  supersedesDocumentId: row.supersedesDocumentId,
+  correctionReason: row.correctionReason,
   acceptedAt: row.acceptedAt?.toISOString() ?? null,
   createdAt: row.createdAt.toISOString(),
 });
@@ -78,14 +89,12 @@ export class AuthorityRegisterReads {
   ): Promise<Judged[]> {
     const { state, ...stored } = filter;
     const rows = await this.repository.list(tx, projectId, stored);
-    const documents = new Map(
-      (await this.repository.currentDocuments(tx, projectId)).map((one) => [
-        one.document.requirementId,
-        one,
-      ]),
+    const filed = Map.groupBy(
+      await this.repository.documents(tx, projectId),
+      (one) => one.document.requirementId,
     );
     const today = dubaiDateOf(this.clock.now());
-    const judged = rows.map((row) => judge(row, documents.get(row.id) ?? null, today));
+    const judged = rows.map((row) => judge(row, filed.get(row.id) ?? [], today));
     return state === undefined ? judged : judged.filter((item) => item.state === state);
   }
 
@@ -107,9 +116,8 @@ export class AuthorityRegisterReads {
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<AuthorityRequirement> {
     const row = await this.repository.find(tx, caller.projectId, id);
     if (row === null) throw requirementNotFound();
-    const documents = await this.repository.currentDocuments(tx, caller.projectId);
-    const current = documents.find((one) => one.document.requirementId === id) ?? null;
-    const judged = judge(row, current, dubaiDateOf(this.clock.now()));
+    const filed = await this.repository.documents(tx, caller.projectId, id);
+    const judged = judge(row, filed, dubaiDateOf(this.clock.now()));
     const [view] = await this.views(tx, caller, [judged]);
     if (view === undefined) throw requirementNotFound();
     return view;
@@ -121,7 +129,7 @@ export class AuthorityRegisterReads {
     id: string,
   ): Promise<AuthorityDocument[]> {
     if ((await this.repository.find(tx, projectId, id)) === null) throw requirementNotFound();
-    return (await this.repository.documentsOf(tx, projectId, id)).map(toDocument);
+    return (await this.repository.documents(tx, projectId, id)).map(toDocument);
   }
 
   async gate(
@@ -166,7 +174,17 @@ export class AuthorityRegisterReads {
   }
 }
 
-function judge(row: RequirementRow, current: CurrentDocument | null, today: string): Judged {
+function judge(row: RequirementRow, filed: readonly CurrentDocument[], today: string): Judged {
+  const { inForce, governing } = governingDocument(
+    filed.map((one) => ({
+      one,
+      file: fileStateOf(one.fileStatus),
+      accepted: one.document.acceptedAt !== null,
+      expiresOn: one.document.expiryDate,
+    })),
+    row.needsAcceptance,
+    today,
+  );
   const state = computeState(
     {
       // The CHECK constraints keep these columns inside their lists.
@@ -175,17 +193,18 @@ function judge(row: RequirementRow, current: CurrentDocument | null, today: stri
       needsAcceptance: row.needsAcceptance,
       reapprovalOpen: false,
       document:
-        current === null
+        governing === null
           ? null
           : {
-              expiresOn: current.document.expiryDate,
-              accepted: current.document.acceptedAt !== null,
-              ready: current.fileStatus === 'clean',
+              expiresOn: governing.expiresOn,
+              accepted: governing.accepted,
+              ready: governing.file === 'clean',
             },
     },
     today,
   );
-  return { row, current, state };
+  const current = filed.find((one) => one.document.status === 'current') ?? null;
+  return { row, current, inForce: inForce?.one ?? null, state };
 }
 
 interface ViewContext {
@@ -227,7 +246,7 @@ function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequ
 }
 
 function toView(item: Judged, { caller, names, waiverStep }: ViewContext): AuthorityRequirement {
-  const { row, current, state } = item;
+  const { row, current, inForce, state } = item;
   return {
     id: row.id,
     ref: row.ref,
@@ -257,7 +276,8 @@ function toView(item: Judged, { caller, names, waiverStep }: ViewContext): Autho
       row.sourceTitle === null || row.sourceUrl === null
         ? null
         : { title: row.sourceTitle, link: row.sourceUrl, verified: row.sourceVerified },
-    currentDocument: current === null ? null : toDocument(current.document),
+    currentDocument: current === null ? null : toDocument(current),
+    documentInForce: inForce === null ? null : toDocument(inForce),
     may: allowed(item, caller),
     rowVersion: row.rowVersion,
   };

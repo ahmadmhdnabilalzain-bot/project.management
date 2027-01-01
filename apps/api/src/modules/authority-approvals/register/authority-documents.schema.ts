@@ -64,6 +64,8 @@ export const authorityDocuments = pgTable(
     /** Acceptance belongs to the upload, so a newer file is never accepted by an older click. */
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     acceptedBy: uuid('accepted_by'),
+    /** Why this filing corrects an earlier one; asked when it repeats a reference. */
+    correctionReason: text('correction_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -86,11 +88,17 @@ export const authorityDocuments = pgTable(
       columns: [table.attachmentId],
       foreignColumns: [attachments.id],
     }).onDelete('restrict'),
-    unique('authority_documents_reference_uq').on(
-      table.tenantId,
-      table.projectId,
-      table.authorityKey,
-      table.referenceNo,
+    // Among the newest filing of each item; the command also keeps those still in force.
+    uniqueIndex('authority_documents_reference_uq')
+      .on(table.tenantId, table.projectId, table.authorityKey, table.referenceNo)
+      .where(sql`${table.status} = 'current'`),
+    check(
+      'authority_documents_two_people',
+      sql`${table.acceptedBy} is null or ${table.acceptedBy} <> ${table.uploadedByUserId}`,
+    ),
+    check(
+      'authority_documents_correction_named',
+      sql`${table.correctionReason} is null or ${table.supersedesDocumentId} is not null`,
     ),
     uniqueIndex('authority_documents_current_uq')
       .on(table.tenantId, table.projectId, table.requirementId)

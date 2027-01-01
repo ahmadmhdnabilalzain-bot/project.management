@@ -87,16 +87,28 @@ export class AuthorityRegisterService {
     moneyGuard.checkAll({
       referenceNo: input.referenceNo,
       noExpiryReason: input.noExpiryReason,
+      correctionReason: input.correctionReason,
     });
     if (!isUsableFile(await repository.fileOf(tx, projectId, id, input.attachmentId))) {
       throw referenceInvalid('attachmentId');
     }
     await this.assertDependenciesMet(tx, projectId, row);
-    const previous = (await repository.documentsOf(tx, projectId, id)).find(
-      (document) => document.status === 'current',
-    );
+    const filed = await repository.documents(tx, projectId, id);
+    const previous = filed.find((one) => one.document.status === 'current')?.document;
+    // A refused file proves nothing, so filing after it replaces no document.
+    const replaces = filed.some((one) => isUsableFile(one.fileStatus));
+    this.assertMayReplace(caller, row, replaces);
+    const again = filed.some((one) => one.document.referenceNo === input.referenceNo);
+    if (again && input.correctionReason === undefined) {
+      throw new RequestValidationError([
+        { path: 'correctionReason', message: 'Say what this filing corrects.' },
+      ]);
+    }
+    await this.assertReferenceFree(tx, projectId, row, input.referenceNo);
     const expired = (day: string | null | undefined): boolean => day != null && day < today;
-    if (previous !== undefined && !expired(previous.expiryDate) && expired(input.expiryDate)) {
+    const held = (await this.deps.reads.judged(tx, projectId)).find((item) => item.row.id === id);
+    const standing = held?.inForce?.document ?? previous;
+    if (standing !== undefined && !expired(standing.expiryDate) && expired(input.expiryDate)) {
       throw new RequestValidationError([
         { path: 'expiryDate', message: 'An expired certificate cannot replace a valid one.' },
       ]);
@@ -121,8 +133,8 @@ export class AuthorityRegisterService {
     const row = await this.held(tx, caller, change.id);
     this.assertMayAccept(caller);
     assertRowVersionMatches(change.expectedRowVersion, row.rowVersion);
-    const held = (await repository.currentDocuments(tx, caller.projectId)).find(
-      (one) => one.document.requirementId === row.id,
+    const held = (await repository.documents(tx, caller.projectId, row.id)).find(
+      (one) => one.document.status === 'current',
     );
     const current = held?.document;
     if (row.decision !== 'open' || !row.needsAcceptance || current?.acceptedAt !== null) {
@@ -148,6 +160,29 @@ export class AuthorityRegisterService {
     if (row !== undefined && !isResponsibleParty(caller, row.obtainedByOrgId)) {
       throw uploaderNotResponsible();
     }
+  }
+
+  /** A main contractor files for others, and replaces only what its own company is to obtain. */
+  private assertMayReplace(caller: Caller, row: RequirementRow, replaces: boolean): void {
+    const ownToReplace =
+      caller.principal.hostTenant === true || row.obtainedByOrgId === caller.principal.orgId;
+    if (replaces && !ownToReplace) throw uploaderNotResponsible();
+  }
+
+  /** An authority's reference belongs to one item among the documents in force or just filed. */
+  private async assertReferenceFree(
+    tx: TenantTransaction,
+    projectId: string,
+    row: RequirementRow,
+    referenceNo: string,
+  ): Promise<void> {
+    const taken = (await this.deps.reads.judged(tx, projectId)).some(
+      (item) =>
+        item.row.id !== row.id &&
+        item.row.authorityKey === row.authorityKey &&
+        [item.current, item.inForce].some((one) => one?.document.referenceNo === referenceNo),
+    );
+    if (taken) throw duplicateReference();
   }
 
   assertMayAccept(caller: Caller): void {
@@ -261,6 +296,7 @@ export class AuthorityRegisterService {
         uploadedByUserId: principal.userId,
         attachmentId: input.attachmentId,
         supersedesDocumentId: supersedes,
+        correctionReason: input.correctionReason ?? null,
       });
     } catch (error) {
       if (isUniqueViolation(error, 'authority_documents_reference_uq')) throw duplicateReference();

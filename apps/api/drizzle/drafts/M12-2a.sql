@@ -28,8 +28,10 @@ CREATE TABLE "authority_documents" (
 	"supersedes_document_id" uuid,
 	"accepted_at" timestamp with time zone,
 	"accepted_by" uuid,
+	"correction_reason" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "authority_documents_reference_uq" UNIQUE("tenant_id","project_id","authority_key","reference_no"),
+	CONSTRAINT "authority_documents_two_people" CHECK ("authority_documents"."accepted_by" is null or "authority_documents"."accepted_by" <> "authority_documents"."uploaded_by_user_id"),
+	CONSTRAINT "authority_documents_correction_named" CHECK ("authority_documents"."correction_reason" is null or "authority_documents"."supersedes_document_id" is not null),
 	CONSTRAINT "authority_documents_status_valid" CHECK ("authority_documents"."status" in ('current', 'superseded')),
 	CONSTRAINT "authority_documents_reference_present" CHECK (length(btrim("authority_documents"."reference_no")) > 0),
 	CONSTRAINT "authority_documents_expiry_after_issue" CHECK ("authority_documents"."expiry_date" is null or "authority_documents"."expiry_date" >= "authority_documents"."issue_date"),
@@ -72,6 +74,7 @@ ALTER TABLE "authority_documents" ADD CONSTRAINT "authority_documents_uploader_o
 ALTER TABLE "authority_documents" ADD CONSTRAINT "authority_documents_attachment_fk" FOREIGN KEY ("attachment_id") REFERENCES "public"."attachments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "authority_project_profiles" ADD CONSTRAINT "authority_project_profiles_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "authority_project_profiles" ADD CONSTRAINT "authority_project_profiles_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "authority_documents_reference_uq" ON "authority_documents" USING btree ("tenant_id","project_id","authority_key","reference_no") WHERE "authority_documents"."status" = 'current';--> statement-breakpoint
 CREATE UNIQUE INDEX "authority_documents_current_uq" ON "authority_documents" USING btree ("tenant_id","project_id","requirement_id") WHERE "authority_documents"."status" = 'current';--> statement-breakpoint
 CREATE INDEX "authority_documents_requirement_idx" ON "authority_documents" USING btree ("tenant_id","project_id","requirement_id");--> statement-breakpoint
 CREATE INDEX "authority_documents_uploader_org_idx" ON "authority_documents" USING btree ("tenant_id","uploaded_by_org_id");--> statement-breakpoint
