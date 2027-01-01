@@ -1,12 +1,36 @@
 /** Whom a company may address: another company of the project, present and able to sign in. */
 import { PROBLEM_CODES, type TransmittalAddressee } from '@pm/contracts';
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
-import { participants } from '../../../platform/database/schema/index.js';
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { organisations, participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 
 export interface Addressee extends TransmittalAddressee {
   readonly orgId: string;
+}
+
+const addressableBy = (projectId: string, orgId: string) =>
+  and(
+    eq(participants.projectId, projectId),
+    ne(participants.organisationId, orgId),
+    eq(participants.status, 'active'),
+    eq(participants.accessMode, 'user'),
+    isNull(participants.deletedAt),
+  );
+
+/** Every company this one may address, by name. */
+export function addressableCompanies(tx: TenantTransaction, projectId: string, orgId: string) {
+  return tx
+    .select({
+      participantId: participants.id,
+      organisationId: participants.organisationId,
+      name: organisations.legalNameEn,
+      nameAr: organisations.legalNameAr,
+    })
+    .from(participants)
+    .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+    .where(addressableBy(projectId, orgId))
+    .orderBy(asc(organisations.legalNameEn), asc(participants.id));
 }
 
 /** The addressees with their companies; refused as a whole if one may not be addressed. */
@@ -20,15 +44,11 @@ export async function assertAddressable(
     .from(participants)
     .where(
       and(
-        eq(participants.projectId, projectId),
+        addressableBy(projectId, orgId),
         inArray(
           participants.id,
           wanted.map(({ participantId }) => participantId),
         ),
-        ne(participants.organisationId, orgId),
-        eq(participants.status, 'active'),
-        eq(participants.accessMode, 'user'),
-        isNull(participants.deletedAt),
       ),
     );
   const orgOf = new Map(found.map((row) => [row.id, row.orgId]));

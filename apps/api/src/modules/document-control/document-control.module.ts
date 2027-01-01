@@ -1,3 +1,4 @@
+import { TransmittalChoicesReader } from './transmittals/transmittal.choices.js';
 import { TransmittalSheets } from './transmittals/transmittal-sheet.js';
 import { transmittalSheetFiles } from './transmittals/transmittal.attachments.js';
 import { ConstructionIssue } from './transmittals/construction-issue.js';
@@ -148,6 +149,11 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         const sheets = new TransmittalSheets(outbox);
         return new TransmittalIssuer({ numbering, grants, audit, clock, sheets });
       },
+    },
+    {
+      provide: TransmittalChoicesReader,
+      inject: [Database],
+      useFactory: (database: Database) => new TransmittalChoicesReader(database),
     },
     {
       provide: TransmittalSender,

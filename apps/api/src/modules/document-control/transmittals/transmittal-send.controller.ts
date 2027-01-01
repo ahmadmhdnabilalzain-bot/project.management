@@ -1,4 +1,4 @@
-import { Body, Controller, Inject, Param, Req, Res } from '@nestjs/common';
+import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   PROBLEM_CODES,
   type SendFromList,
@@ -7,6 +7,10 @@ import {
   sendTransmittalFromListRoute,
   sendTransmittalRoute,
   sendTransmittalSchema,
+  type TransmittalChoices,
+  type TransmittalChoicesQuery,
+  transmittalChoicesQuerySchema,
+  transmittalChoicesRoute,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -21,6 +25,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import type { IdempotencyResult } from '../../../platform/idempotency/index.js';
 import { recordRouteResource } from '../route-resource.js';
 import { transmittalAccess } from './transmittal.access.js';
+import { TransmittalChoicesReader } from './transmittal.choices.js';
 import { type TransmittalSeat, TransmittalSender } from './transmittal.sender.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -58,7 +63,20 @@ function answer(reply: FastifyReply, { response, replayed }: IdempotencyResult):
 
 @Controller()
 export class TransmittalSendController {
-  constructor(@Inject(TransmittalSender) private readonly sender: TransmittalSender) {}
+  constructor(
+    @Inject(TransmittalSender) private readonly sender: TransmittalSender,
+    @Inject(TransmittalChoicesReader) private readonly offered: TransmittalChoicesReader,
+  ) {}
+
+  @Route(transmittalChoicesRoute)
+  @RequirePermission('transmittal:send', recordRouteResource('transmittal:send'))
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(transmittalChoicesQuerySchema)) query: TransmittalChoicesQuery,
+  ): Promise<TransmittalChoices> {
+    return this.offered.read(seatOf(request, projectId), query.q);
+  }
 
   @Route(sendTransmittalRoute)
   @RequirePermission('transmittal:send', recordRouteResource('transmittal:send'))

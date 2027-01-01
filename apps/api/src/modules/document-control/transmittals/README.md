@@ -61,6 +61,13 @@ list, which does not exist yet; freezing a baseline set, its other trigger, is n
 Export dataset `transmittals` (`transmittal.export.ts`): the screen's right, filters and reading
 (`transmittal.list.ts`).
 
+## What the send form offers
+
+`GET /transmittal-choices` (`transmittal.choices.ts`) answers whom the company may address and the
+newest 50 files that have left preparation, within the person's send limits; `q` searches numbers and
+titles. The send checks every choice again, so a file offered may still be refused for a company
+that does not hold it.
+
 ## The sheet
 
 Each transmittal a person issues asks, in its own transaction, for a PDF of itself

@@ -198,6 +198,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/rfis/rfi.service.ts',
   'modules/document-control/transmittals/distribution-list.service.ts',
   'modules/document-control/transmittals/transmittal.attachments.ts',
+  'modules/document-control/transmittals/transmittal.choices.ts',
   'modules/document-control/transmittals/transmittal.list.ts',
   // Shares requests with a company that became active: each active company passes on only what
   // it asked itself.

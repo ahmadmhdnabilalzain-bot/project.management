@@ -1,3 +1,4 @@
+import type { TransmittalChoices } from '@pm/contracts';
 /** Transmittals a person sends, by hand and from a list, through real sessions. */
 import type { TransmittalDetail, TransmittalList } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -143,6 +144,27 @@ describe('a transmittal sent by hand', () => {
 
     expect(response.statusCode, response.body).toBe(422);
   });
+
+  it('offers the sender whom to address and what it may send', async () => {
+    const response = await call('manager', 'GET', '/transmittal-choices');
+
+    expect(response.statusCode, response.body).toBe(200);
+    const { addressees, files } = response.json<TransmittalChoices>();
+    const body = manual();
+    expect(addressees.map((a) => a.participantId)).toEqual(
+      expect.arrayContaining(body.recipients.map((r) => r.participantId)),
+    );
+    expect(files.map((file) => file.attachmentId)).toContain(body.items[0]?.attachmentId);
+    const none = await call('manager', 'GET', '/transmittal-choices?q=no-such-document');
+    expect(none.json<TransmittalChoices>().files).toEqual([]);
+  });
+
+  it.each(['engineer', 'developer'] as const)(
+    'offers nothing to %s, who may not send',
+    async (who) => {
+      expect((await call(who, 'GET', '/transmittal-choices')).statusCode).toBe(403);
+    },
+  );
 
   it.each(['engineer', 'developer'] as const)(
     'is closed to the %s, who may not send',

@@ -136,6 +136,32 @@ export const sendFromListSchema = z.strictObject({
 });
 export type SendFromList = z.infer<typeof sendFromListSchema>;
 
+/** What the send form offers. The send itself checks every choice again. */
+export const transmittalChoicesSchema = z.object({
+  /** The other companies of the project that sign in. */
+  addressees: z.array(z.object({ participantId: z.uuid(), ...organisation })),
+  files: z.array(
+    z.object({
+      attachmentId: z.uuid(),
+      kind: z.enum(['drawing', 'submittal']),
+      number: z.string().nullable(),
+      titleEn: z.string().nullable(),
+      titleAr: z.string().nullable(),
+      revision: z.string(),
+      fileName: z.string(),
+    }),
+  ),
+});
+export type TransmittalChoices = z.infer<typeof transmittalChoicesSchema>;
+
+export const MAX_TRANSMITTAL_FILE_CHOICES = 50;
+
+export const transmittalChoicesQuerySchema = z.strictObject({
+  /** Words of a document's number or title. */
+  q: z.string().trim().min(2).max(100).optional(),
+});
+export type TransmittalChoicesQuery = z.infer<typeof transmittalChoicesQuerySchema>;
+
 export const transmittalListSchema = z.object({
   data: z.array(transmittalSchema),
   page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
@@ -221,7 +247,21 @@ export const sendTransmittalFromListRoute = defineRoute({
   responses: sendResponses,
 });
 
+export const transmittalChoicesRoute = defineRoute({
+  operationId: 'getTransmittalChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/transmittal-choices',
+  summary: 'Whom the caller’s company may address, and the newest files it may send',
+  tags,
+  responses: {
+    200: { description: 'The choices.', schema: transmittalChoicesSchema },
+    400: problem('Bad search words.'),
+    ...readProblems,
+  },
+});
+
 export const TRANSMITTAL_ROUTES = [
+  transmittalChoicesRoute,
   sendTransmittalRoute,
   sendTransmittalFromListRoute,
   listTransmittalsRoute,
