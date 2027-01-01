@@ -10,7 +10,7 @@ import {
   call,
   fixture,
   run,
-  startStory,
+  startStoryWith,
   stopStory,
   userOf,
   type Person,
@@ -55,7 +55,7 @@ const subjects = async (job: ExportJob): Promise<string[]> =>
   (await rowsOf(worker.file(job.id))).slice(1).map((row) => row[1] ?? '');
 
 beforeAll(async () => {
-  await startStory((builder) => {
+  await startStoryWith((builder) => {
     builder.overrideProvider(ObjectStorage).useValue(worker.storage);
   });
   const sent = await raise(SENT);

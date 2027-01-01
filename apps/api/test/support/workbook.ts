@@ -8,9 +8,7 @@ export async function rowsOf(bytes: Uint8Array): Promise<string[][]> {
   if (sheet === undefined) throw new Error('The workbook has no sheet.');
   const rows: string[][] = [];
   sheet.eachRow((row) => {
-    rows.push(
-      Array.from({ length: sheet.columnCount }, (_, index) => row.getCell(index + 1).text),
-    );
+    rows.push(Array.from({ length: sheet.columnCount }, (_, index) => row.getCell(index + 1).text));
   });
   return rows;
 }
