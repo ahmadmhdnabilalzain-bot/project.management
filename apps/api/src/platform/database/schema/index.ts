@@ -1,4 +1,11 @@
 export {
+  AI_RESERVATION_STATES,
+  aiBudgetPeriods,
+  aiBudgetReservations,
+  aiFeatureSettings,
+  aiProjectFeatureSettings,
+} from './assistant.js';
+export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,
   ATTACHMENT_STATUSES,

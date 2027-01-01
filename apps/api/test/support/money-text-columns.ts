@@ -14,6 +14,7 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'ai_project_feature_settings.feature': { notFreeText: 'CHECK list' },
   'closeout_item.category': { notFreeText: 'CHECK list' },
   'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
   'closeout_item.not_applicable_reason': {

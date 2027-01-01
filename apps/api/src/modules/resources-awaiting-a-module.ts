@@ -5,11 +5,9 @@
  */
 export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   actual
-  ai_assistant
   ai_document
   ai_hint
   ai_platform
-  ai_settings
   api_key
   approval_step
   approved_sample
