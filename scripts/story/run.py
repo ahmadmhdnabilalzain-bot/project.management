@@ -19,6 +19,7 @@ from __future__ import annotations
 import base64
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import time
@@ -181,6 +182,19 @@ def wait_until_ready(urls: tuple[str, ...]) -> None:
                                        "worker", "web", "tls")))
                 raise SystemExit(f"Not ready after {READY_SECONDS} s: {url}")
             time.sleep(2)
+
+
+def wait_until_port(port: int) -> None:
+    """Until something listens on a loopback port, for a service that is not yet healthy."""
+    deadline = time.monotonic() + READY_SECONDS
+    while True:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=2):
+                return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise SystemExit(f"Nothing listens on port {port} after {READY_SECONDS} s")
+            time.sleep(1)
 
 
 def up(demo: bool = False) -> None:

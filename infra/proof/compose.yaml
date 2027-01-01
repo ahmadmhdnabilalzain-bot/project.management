@@ -1,0 +1,234 @@
+# A client installation on one machine, as the tester of `main` runs it (scripts/proof/run.py,
+# docs/testing/proof-of-main.md): the production profile, the key store, the virus scanner, no seed
+# and no synthetic login. Every password and key is made afresh by the runner.
+#
+# What differs from a real installation: the services share one machine and the host network, so
+# PostgreSQL and Valkey are reached without TLS (the documented opt-out for one private network),
+# the object store is MinIO and the identity provider runs in development mode.
+
+name: pm-proof
+
+x-common: &common
+  DEPLOYMENT_PROFILE: production
+  NODE_ENV: production
+  HOST: 127.0.0.1
+  CLIENT_NAME: proof
+  LOG_LEVEL: info
+  TELEMETRY_MODE: "off"
+  VALKEY_URL: redis://:${PROOF_VALKEY_KEY:?}@127.0.0.1:6379
+  VALKEY_ALLOW_PLAINTEXT: "true"
+  DATABASE_ALLOW_PLAINTEXT: "true"
+  NODE_EXTRA_CA_CERTS: /tls/ca.pem
+  ATTACHMENT_SCANNER: clamav
+  CLAMAV_HOST: 127.0.0.1
+
+x-storage: &storage
+  S3_ENDPOINT: https://127.0.0.1:9443
+  S3_REGION: us-east-1
+  S3_BUCKET: pm-files
+  S3_FORCE_PATH_STYLE: "true"
+
+x-keys: &keys
+  CRYPTO_KEY_PROVIDER: transit
+  CRYPTO_ESCROW_KEY_FILE: /keys/escrow.key
+  KEY_STORE_URL: https://127.0.0.1:8200
+  KEY_STORE_CA_FILE: /tls/ca.pem
+  DATA_KEY_STORE_TOKEN_FILE: /keys/data-token
+
+services:
+  postgres:
+    extends:
+      file: ../docker/docker-compose.yml
+      service: postgres
+    environment:
+      POSTGRES_PASSWORD: ${PROOF_DB_ROOT_KEY:?}
+    # No development roles: the runner runs the role script of a client installation.
+    volumes: !override
+      - postgres_data:/var/lib/postgresql
+
+  valkey:
+    extends:
+      file: ../docker/docker-compose.yml
+      service: valkey
+    command:
+      ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction", "--requirepass", "${PROOF_VALKEY_KEY:?}"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "${PROOF_VALKEY_KEY:?}", "ping"]
+
+  session-valkey:
+    extends:
+      file: ../docker/docker-compose.yml
+      service: valkey
+    command:
+      ["valkey-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes",
+       "--requirepass", "${PROOF_VALKEY_KEY:?}"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "${PROOF_VALKEY_KEY:?}", "ping"]
+    ports: !override
+      - "127.0.0.1:6380:6379"
+    volumes: !override
+      - session_data:/data
+
+  minio:
+    extends:
+      file: ../docker/docker-compose.yml
+      service: minio
+    environment:
+      MINIO_ROOT_PASSWORD: ${PROOF_S3_ROOT_KEY:?}
+
+  minio-setup:
+    extends:
+      file: ../docker/docker-compose.yml
+      service: minio-setup
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_PASSWORD: ${PROOF_S3_ROOT_KEY:?}
+      API_SECRET: ${PROOF_S3_API_KEY:?}
+      UPLOAD_SECRET: ${PROOF_S3_UPLOAD_KEY:?}
+      SWEEP_SECRET: ${PROOF_S3_SWEEP_KEY:?}
+      DOCUMENT_SECRET: ${PROOF_S3_DOCUMENT_KEY:?}
+      ANCHOR_SECRET: ${PROOF_S3_ANCHOR_KEY:?}
+
+  renderer:
+    extends:
+      file: ../renderer/compose.yaml
+      service: renderer
+    environment:
+      GOTENBERG_API_BASIC_AUTH_USERNAME: proof
+      GOTENBERG_API_BASIC_AUTH_PASSWORD: ${PROOF_RENDERER_KEY:?}
+    ports:
+      - "127.0.0.1:3100:3000"
+
+  clamav:
+    extends:
+      file: ../docker/docker-compose.yml
+      service: clamav
+    profiles: !reset []
+    networks: !override [default]
+
+  key-store:
+    extends:
+      file: ../key-store/compose.yaml
+      service: key-store
+    # Published on loopback only, for the product's processes on the host network.
+    networks: !override [default]
+    ports:
+      - "127.0.0.1:8200:8200"
+
+  keycloak:
+    extends:
+      file: ../docker/docker-compose.yml
+      service: keycloak
+    environment:
+      KC_HOSTNAME: https://127.0.0.1:8443
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${PROOF_OIDC_ADMIN_KEY:?}
+      PROOF_OIDC_CLIENT_KEY: ${PROOF_OIDC_CLIENT_KEY:?}
+    volumes: !override
+      - ./realm:/opt/keycloak/data/import:ro
+      - ../docker/keycloak/themes/mubinflow:/opt/keycloak/themes/mubinflow:ro
+
+  migrate:
+    image: pm-proof-api
+    profiles: ["setup"]
+    network_mode: host
+    command: ["node", "migrate.mjs"]
+    environment:
+      DEPLOYMENT_PROFILE: production
+      DATABASE_ALLOW_PLAINTEXT: "true"
+      DATABASE_MIGRATION_URL: postgres://pm_migrator:${PROOF_DB_MIGRATOR_KEY:?}@127.0.0.1:5432/pm
+
+  api:
+    image: pm-proof-api
+    network_mode: host
+    environment:
+      <<: [*common, *storage, *keys]
+      PORT: "3000"
+      TRUST_PROXY_HOPS: "2"
+      DATABASE_URL: postgres://pm_app:${PROOF_DB_APP_KEY:?}@127.0.0.1:5432/pm
+      PUBLIC_ORIGIN: https://127.0.0.1:10443
+      OIDC_ISSUER_URL: https://127.0.0.1:8443/realms/pm-client
+      OIDC_CLIENT_ID: pm-web
+      OIDC_CLIENT_SECRET: ${PROOF_OIDC_CLIENT_KEY:?}
+      SESSION_KEY_PROVIDER: managed
+      SESSION_KEY_STORE_TOKEN_FILE: /keys/session-token
+      SESSION_VALKEY_URL: redis://:${PROOF_VALKEY_KEY:?}@127.0.0.1:6380
+      SESSION_VALKEY_ALLOW_PLAINTEXT: "true"
+      AUTH_IP_PEPPER: ${PROOF_IP_PEPPER:?}
+      ATTENDANCE_DEVICE_SECRET_SEALING_KEY: ${PROOF_ATTENDANCE_KEY:?}
+      MAIL_ADDRESS_SEALING_KEY: ${PROOF_MAIL_KEY:?}
+      S3_ACCESS_KEY_ID: pm_api_dev
+      S3_SECRET_ACCESS_KEY: ${PROOF_S3_API_KEY:?}
+      S3_UPLOAD_ACCESS_KEY_ID: pm_upload_dev
+      S3_UPLOAD_SECRET_ACCESS_KEY: ${PROOF_S3_UPLOAD_KEY:?}
+    volumes: &files
+      - ${PROOF_STATE_DIR:?}/tls/ca.pem:/tls/ca.pem:ro
+      - ${PROOF_STATE_DIR:?}/keys:/keys:ro
+
+  relay:
+    image: pm-proof-api
+    network_mode: host
+    command: ["node", "--import", "./dist/platform/telemetry/register-relay.js", "dist/relay.js"]
+    environment:
+      <<: *common
+      EVENTS_RELAY_DATABASE_URL: postgres://pm_relay:${PROOF_DB_RELAY_KEY:?}@127.0.0.1:5432/pm
+      EVENTS_SIGNING_KEY_ID: proof
+      EVENTS_SIGNING_PRIVATE_KEY: ${PROOF_EVENTS_PRIVATE:?}
+    volumes: *files
+
+  worker:
+    image: pm-proof-api
+    network_mode: host
+    command: ["node", "--import", "./dist/platform/telemetry/register-worker.js", "dist/worker.js"]
+    environment:
+      <<: [*common, *storage, *keys]
+      DATABASE_URL: postgres://pm_app:${PROOF_DB_APP_KEY:?}@127.0.0.1:5432/pm
+      WORKFLOW_TIMER_DATABASE_URL: postgres://pm_timer:${PROOF_DB_TIMER_KEY:?}@127.0.0.1:5432/pm
+      AUDIT_VERIFY_DATABASE_URL: postgres://pm_auditor:${PROOF_DB_AUDITOR_KEY:?}@127.0.0.1:5432/pm
+      AUDIT_ANCHOR_S3_BUCKET: pm-audit-anchors
+      AUDIT_ANCHOR_S3_ACCESS_KEY_ID: pm_anchor_dev
+      AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY: ${PROOF_S3_ANCHOR_KEY:?}
+      RENDERER_URL: http://127.0.0.1:3100
+      RENDERER_USERNAME: proof
+      RENDERER_PASSWORD: ${PROOF_RENDERER_KEY:?}
+      MAIL_ADDRESS_SEALING_KEY: ${PROOF_MAIL_KEY:?}
+      S3_ACCESS_KEY_ID: pm_sweep_dev
+      S3_SECRET_ACCESS_KEY: ${PROOF_S3_SWEEP_KEY:?}
+      S3_DOCUMENT_ACCESS_KEY_ID: pm_document_dev
+      S3_DOCUMENT_SECRET_ACCESS_KEY: ${PROOF_S3_DOCUMENT_KEY:?}
+      EVENTS_VERIFY_PUBLIC_KEYS: proof:${PROOF_EVENTS_PUBLIC:?}
+    volumes: *files
+
+  web:
+    image: pm-proof-web
+    network_mode: host
+    command:
+      - sh
+      - -c
+      - >-
+        sed 's/^:{\$$PORT:10000} {$$/&\n\tbind 127.0.0.1/' /etc/caddy/Caddyfile > /tmp/Caddyfile &&
+        grep -q 'bind 127.0.0.1' /tmp/Caddyfile &&
+        exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+    environment:
+      PORT: "10000"
+      API_UPSTREAM: http://127.0.0.1:3000
+      STORAGE_PUBLIC_ORIGIN: https://127.0.0.1:9443
+
+  tls:
+    image: pm-proof-web
+    network_mode: host
+    command: ["caddy", "run", "--config", "/etc/caddy/proof.Caddyfile", "--adapter", "caddyfile"]
+    healthcheck:
+      disable: true
+    volumes:
+      - ../story/tls.Caddyfile:/etc/caddy/proof.Caddyfile:ro
+      - ${PROOF_STATE_DIR:?}/tls:/tls:ro
+
+volumes:
+  postgres_data:
+  valkey_data:
+  session_data:
+  minio_data:
+  key_store_data:
