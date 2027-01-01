@@ -5,6 +5,7 @@ import {
   activity,
   BASE,
   FOREIGN_NODE,
+  NODE,
   people,
   PROJECT,
   read,
@@ -230,6 +231,28 @@ describe('the programme through a real session', () => {
     } finally {
       await status('active');
     }
+  });
+
+  it('refuses an activity under a node that was removed', async () => {
+    const main = await signedIn('main');
+    const removed = randomUUID();
+    await run(
+      `insert into wbs_nodes
+         (id, tenant_id, project_id, parent_id, node_type, code, name_en, path, depth, deleted_at,
+          created_by, updated_by)
+       select $1, tenant_id, project_id, id, 'package', 'GONE', 'Gone', '/ROOT/GONE', 1, now(),
+              created_by, updated_by
+         from wbs_nodes where id = $2`,
+      [removed, NODE],
+    );
+    const before = await read(main);
+    const answer = await send(
+      main,
+      `${BASE}/changes`,
+      { upsertActivities: [activity(randomUUID(), 'Z1', calendarId, { wbsNodeId: removed })] },
+      { ifMatch: before.rowVersion },
+    );
+    expect(codeOf(answer)).toBe('REFERENCE_INVALID');
   });
 
   it('does not tell a company outside the project that there is one', async () => {
