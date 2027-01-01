@@ -54,3 +54,24 @@ export const HANDOVER_DEFAULTS = {
   weightQualityBps: 3000,
   reviewSlaDays: 7,
 } as const;
+
+export const HANDOVER_METER_COMPONENTS = ['authority', 'package', 'quality'] as const;
+export type HandoverMeterComponent = (typeof HANDOVER_METER_COMPONENTS)[number];
+
+export const HANDOVER_METER_STATES = ['not_started', 'in_progress', 'ready'] as const;
+export type HandoverMeterState = (typeof HANDOVER_METER_STATES)[number];
+
+export const HANDOVER_METER_WARNINGS = [
+  'authority_outputs_unverified',
+  'authority_outputs_attested',
+  'package_empty',
+  'package_not_required_declared',
+  'package_all_waived',
+  'quality_records_unkept',
+  'quality_records_attested',
+  'quality_not_started',
+] as const;
+export type HandoverMeterWarning = (typeof HANDOVER_METER_WARNINGS)[number];
+
+/** As many blocking rows as one answer names; `truncated` says there are more. */
+export const HANDOVER_BLOCKING_MAX = 500;

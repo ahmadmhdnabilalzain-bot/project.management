@@ -4,6 +4,9 @@ import { typedLine } from '../typed-line.js';
 import {
   CLOSEOUT_ACTIONS,
   CLOSEOUT_CATEGORIES,
+  HANDOVER_METER_COMPONENTS,
+  HANDOVER_METER_STATES,
+  HANDOVER_METER_WARNINGS,
   CLOSEOUT_ROUND_OUTCOMES,
   CLOSEOUT_STATUSES,
   HANDOVER_ATTESTATION_KINDS,
@@ -176,3 +179,41 @@ export const recordHandoverAttestationSchema = z.strictObject({
   reason: note,
 });
 export type RecordHandoverAttestation = z.infer<typeof recordHandoverAttestationSchema>;
+
+const count = z.int().min(0);
+const componentReading = z.strictObject({ applicable: z.boolean(), met: count, total: count });
+
+/** One thing that still stands between the project and its handover. */
+export const handoverBlockingSchema = z.strictObject({
+  component: z.enum(HANDOVER_METER_COMPONENTS),
+  /** An item of the package, an authority requirement, or an attestation the employer owes. */
+  kind: z.enum(['closeout_item', 'requirement', 'attestation']),
+  /** The record the screen links to; none for an attestation, which is not yet made. */
+  recordId: z.uuid().nullable(),
+  attestation: z.enum(HANDOVER_ATTESTATION_KINDS).nullable(),
+  ref: z.string().nullable(),
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  state: z.string(),
+  /** Whose move it is. */
+  heldByRole: z.enum(['provider', 'reviewer', 'employer', 'unassigned']),
+  heldBy: company.nullable(),
+  dueOn: z.iso.date().nullable(),
+});
+export type HandoverBlocking = z.infer<typeof handoverBlockingSchema>;
+
+export const handoverMeterSchema = z.strictObject({
+  readinessBp: z.int().min(0).max(10_000),
+  blockingCount: count,
+  waivedUnits: count,
+  state: z.enum(HANDOVER_METER_STATES),
+  components: z.strictObject({
+    authority: componentReading,
+    package: componentReading,
+    quality: componentReading,
+  }),
+  warnings: z.array(z.enum(HANDOVER_METER_WARNINGS)),
+  blocking: z.array(handoverBlockingSchema),
+  truncated: z.boolean(),
+});
+export type HandoverMeter = z.infer<typeof handoverMeterSchema>;

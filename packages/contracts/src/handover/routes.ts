@@ -6,6 +6,7 @@ import {
   generateCloseoutItemsResultSchema,
   handoverAttestationListSchema,
   handoverAttestationSchema,
+  handoverMeterSchema,
   handoverSettingsSchema,
 } from './schemas.js';
 
@@ -35,6 +36,15 @@ const ITEM = `${ITEMS}/{itemId}`;
 
 const item = { description: 'The item.', schema: closeoutItemDetailSchema };
 const settings = { description: 'The settings.', schema: handoverSettingsSchema };
+
+export const getHandoverMeterRoute = defineRoute({
+  operationId: 'getHandoverMeter',
+  method: 'get',
+  path: `${BASE}/handover-meter`,
+  summary: 'How ready the project is to be handed over, and what still blocks it, by name',
+  tags,
+  responses: { 200: { description: 'The meter.', schema: handoverMeterSchema }, ...readProblems },
+});
 
 export const getHandoverSettingsRoute = defineRoute({
   operationId: 'getHandoverSettings',

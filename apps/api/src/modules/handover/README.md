@@ -9,6 +9,7 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 | --- | --- |
 | What may be done to an item, and by whom | `domain/item-rules.ts` |
 | The standard list | `domain/checklist.ts` |
+| The percentage and what blocks | `domain/meter.ts`, `handover-meter.service.ts` |
 | Adding, changing, setting aside | `closeout-item.service.ts` |
 | A submission and its evidence | `closeout-submission.service.ts` |
 | The employer's attestations and the settings | `handover-attestation.service.ts`, `handover-settings.service.ts` |

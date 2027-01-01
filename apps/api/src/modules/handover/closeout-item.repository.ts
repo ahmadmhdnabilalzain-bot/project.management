@@ -1,4 +1,4 @@
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { closeoutItem, closeoutItemRound, closeoutItemRoundFile } from './persistence/schema.js';
 
@@ -54,4 +54,13 @@ export async function filesOfRounds(
     .from(closeoutItemRoundFile)
     .where(inArray(closeoutItemRoundFile.roundId, [...roundIds]))
     .orderBy(asc(closeoutItemRoundFile.name), asc(closeoutItemRoundFile.id));
+}
+
+/** Every item the meter counts: required, and not set aside. Bounded by what a project holds. */
+export function requiredItems(tx: TenantTransaction): Promise<StoredItem[]> {
+  return tx
+    .select()
+    .from(closeoutItem)
+    .where(and(eq(closeoutItem.required, true), ne(closeoutItem.status, 'not_applicable')))
+    .orderBy(sql`${closeoutItem.dueOn} asc nulls last`, asc(closeoutItem.ref));
 }

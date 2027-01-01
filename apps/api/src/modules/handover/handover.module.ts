@@ -6,6 +6,10 @@ import {
   AsBuiltDrawingsModule,
 } from '../../platform/as-built/as-built-drawings.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import {
+  AuthorityOutputs,
+  AuthorityOutputsModule,
+} from '../../platform/authority-outputs/authority-outputs.js';
 import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
@@ -20,16 +24,18 @@ import { CloseoutItemService } from './closeout-item.service.js';
 import { CloseoutSubmissionService } from './closeout-submission.service.js';
 import { closeoutAttachments } from './closeout.attachments.js';
 import { HandoverAttestationService } from './handover-attestation.service.js';
+import { HandoverMeterService } from './handover-meter.service.js';
 import { HandoverSettingsService } from './handover-settings.service.js';
 import { HandoverAccess } from './handover.access.js';
 import { HandoverCommands } from './handover.commands.js';
 import { HandoverController } from './handover.controller.js';
 
-/** The handover package (`docs/design/handover-and-taking-over.md`, slice M15-1a). */
+/** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a and M15-2a). */
 @Module({
   imports: [
     AsBuiltDrawingsModule,
     AttachmentsModule,
+    AuthorityOutputsModule,
     IdempotencyModule,
     MoneyGuardModule,
     NumberingModule,
@@ -70,6 +76,15 @@ import { HandoverController } from './handover.controller.js';
       inject: [HandoverAccess, AuditWriter],
       useFactory: (access: HandoverAccess, audit: AuditWriter) =>
         new HandoverSettingsService({ access, audit, clock: systemClock }),
+    },
+    {
+      provide: HandoverMeterService,
+      inject: [HandoverAccess, HandoverSettingsService, AuthorityOutputs],
+      useFactory: (
+        access: HandoverAccess,
+        settings: HandoverSettingsService,
+        authority: AuthorityOutputs,
+      ) => new HandoverMeterService({ access, settings, authority }),
     },
     {
       provide: HandoverAttestationService,

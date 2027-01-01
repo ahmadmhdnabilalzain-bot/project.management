@@ -3,21 +3,17 @@
  * empty or cannot be verified gets a unit that only a person's attestation meets, so that nothing
  * reads as complete because nothing was recorded.
  */
+import {
+  HANDOVER_METER_COMPONENTS as METER_COMPONENTS,
+  type HandoverAttestationKind,
+  type HandoverMeterComponent,
+  type HandoverMeterState,
+  type HandoverMeterWarning,
+} from '@pm/contracts';
 
-export type MeterComponent = 'authority' | 'package' | 'quality';
-export const METER_COMPONENTS: readonly MeterComponent[] = ['authority', 'package', 'quality'];
-
-export type Attestation = 'authority_outputs' | 'package_not_required' | 'quality_records';
-
-export type MeterWarning =
-  | 'authority_outputs_unverified'
-  | 'authority_outputs_attested'
-  | 'package_empty'
-  | 'package_not_required_declared'
-  | 'package_all_waived'
-  | 'quality_records_unkept'
-  | 'quality_records_attested'
-  | 'quality_not_started';
+export type MeterComponent = HandoverMeterComponent;
+export type Attestation = HandoverAttestationKind;
+export type MeterWarning = HandoverMeterWarning;
 
 /** Weights in basis points. They add up to 10000, and any of them may be 0. */
 export type Weights = Readonly<Record<MeterComponent, number>>;
@@ -46,7 +42,7 @@ export interface Meter {
   readonly readinessBp: number;
   readonly blockingCount: number;
   readonly waivedUnits: number;
-  readonly state: 'not_started' | 'in_progress' | 'ready';
+  readonly state: HandoverMeterState;
   readonly components: Readonly<Record<MeterComponent, ComponentReading>>;
   readonly warnings: readonly MeterWarning[];
 }
