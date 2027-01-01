@@ -198,14 +198,14 @@ export const dailySiteReports = pgTable(
       to: 'pm_app',
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
-    // Who else may update, and which columns, is the trigger `daily_site_reports_guard`. A report
-    // whose time is up is locked even after its company was removed from the project.
+    // Who else may update, and which columns, is the trigger `daily_site_reports_guard`. A removed
+    // company is here so that its report is still locked when its time is up, and for nothing else.
     pgPolicy('daily_site_reports_writer_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',
-      using: sql`${boundPartyIs(`'active', 'suspended'`)} or (${table.status} in ('submitted', 'countersigned') and ${table.lockDueAt} <= now())`,
-      withCheck: sql`${boundPartyIs(`'active', 'suspended'`)} or ${table.status} = 'locked'`,
+      using: boundPartyIs(`'active', 'suspended', 'removed'`),
+      withCheck: boundPartyIs(`'active', 'suspended', 'removed'`),
     }),
   ],
 ).enableRLS();

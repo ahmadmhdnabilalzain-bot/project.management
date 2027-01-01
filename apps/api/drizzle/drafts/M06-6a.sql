@@ -211,7 +211,7 @@ CREATE POLICY "roster_definer_read" ON "attendance_event" AS PERMISSIVE FOR SELE
 CREATE POLICY "tenant_project_scope" ON "daily_site_reports" AS PERMISSIVE FOR ALL TO "pm_app" USING ("daily_site_reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "daily_site_reports"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("daily_site_reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "daily_site_reports"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "dsr_due_for_lock" ON "daily_site_reports" AS PERMISSIVE FOR SELECT TO "pm_timer" USING ("daily_site_reports"."status" in ('submitted', 'countersigned') and "daily_site_reports"."lock_due_at" <= now());--> statement-breakpoint
 CREATE POLICY "daily_site_reports_writer_insert" ON "daily_site_reports" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("daily_site_reports"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
-CREATE POLICY "daily_site_reports_writer_update" ON "daily_site_reports" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null) or ("daily_site_reports"."status" in ('submitted', 'countersigned') and "daily_site_reports"."lock_due_at" <= now())) WITH CHECK (exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null) or "daily_site_reports"."status" = 'locked');--> statement-breakpoint
+CREATE POLICY "daily_site_reports_writer_update" ON "daily_site_reports" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active', 'suspended', 'removed') and p.access_mode = 'user' and p.deleted_at is null)) WITH CHECK (exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active', 'suspended', 'removed') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "dsr_evidence" AS PERMISSIVE FOR ALL TO "pm_app" USING ("dsr_evidence"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "dsr_evidence"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("dsr_evidence"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "dsr_evidence"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "dsr_evidence_own_insert" ON "dsr_evidence" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("dsr_evidence"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "dsr_manpower_lines" AS PERMISSIVE FOR ALL TO "pm_app" USING ("dsr_manpower_lines"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "dsr_manpower_lines"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("dsr_manpower_lines"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "dsr_manpower_lines"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
@@ -253,6 +253,11 @@ DECLARE
 BEGIN
   IF OLD.status = 'locked' THEN
     IF OLD.countersigned_at IS NULL
+       AND EXISTS (
+         SELECT 1 FROM public.participants p
+          WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+            AND p.organisation_id = party AND p.status <> 'removed' AND p.deleted_at IS NULL
+       )
        AND to_jsonb(NEW) - kept - 'countersigned_at' = to_jsonb(OLD) - kept - 'countersigned_at' THEN
       RETURN NEW;
     END IF;
@@ -272,13 +277,13 @@ BEGIN
       PERFORM public.dsr_refuse('only the compiling company writes this report');
     END IF;
   END IF;
-  -- A suspended company only reads; its report is still locked when its time is up.
+  -- A suspended or removed company writes nothing; its report is still locked when its time is up.
   IF NEW.status <> 'locked' AND NOT EXISTS (
     SELECT 1 FROM public.participants p
      WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
        AND p.organisation_id = party AND p.status = 'active' AND p.deleted_at IS NULL
   ) THEN
-    PERFORM public.dsr_refuse('a suspended company writes nothing');
+    PERFORM public.dsr_refuse('a suspended or removed company writes nothing');
   END IF;
   IF NEW.status = 'locked' AND (OLD.submission_no = 0 OR OLD.lock_due_at IS NULL OR OLD.lock_due_at > now()) THEN
     PERFORM public.dsr_refuse('a report is locked only when its time is up');

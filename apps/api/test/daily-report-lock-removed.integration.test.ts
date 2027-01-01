@@ -1,6 +1,7 @@
 // A company that left the project still has its sent report locked when the time is up, and a
 // locked report is never sent back.
 import pg from 'pg';
+import { type SQL, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dsr } from '@pm/contracts';
 import { dueReports } from '../src/modules/site/reports/report.engine.repository.js';
@@ -42,7 +43,23 @@ afterAll(async () => {
   await w.stop();
 });
 
+const asRemoved = (statement: SQL) =>
+  w.f.db.database.withScope(
+    { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: w.engineer.orgId },
+    (tx) => tx.execute(statement),
+  );
+
+const refused = (words: string) => ({
+  cause: { message: expect.stringContaining(words) as string },
+});
+
 describe('a report of a company that was removed from the project', () => {
+  it('takes no other change from that company', async () => {
+    await expect(
+      asRemoved(sql`update daily_site_reports set summary_text = 'x' where id = ${report.id}`),
+    ).rejects.toMatchObject(refused('writes nothing'));
+  });
+
   it('is listed as due and locked all the same', async () => {
     const [due] = await dueReports(timer, 10);
     expect(due).toMatchObject({ reportId: report.id, tenantId: TENANT_A });
@@ -55,5 +72,10 @@ describe('a report of a company that was removed from the project', () => {
     };
     expect(await lockReport(deps, due, new Date())).toBe(true);
     expect(await dueReports(timer, 10)).toEqual([]);
+    await expect(
+      asRemoved(
+        sql`update daily_site_reports set countersigned_at = now() where id = ${report.id}`,
+      ),
+    ).rejects.toMatchObject(refused('never changes'));
   });
 });
