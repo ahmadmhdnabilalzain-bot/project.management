@@ -8,6 +8,11 @@ attendance_headcount:view	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 attendance_review:decide	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 attendance_review:view	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ball_in_court:read	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
+boq:create	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+boq:edit	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+boq:edit_price	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+boq:view	x	x	x	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+boq:view_price	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:close	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:create	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
@@ -179,6 +184,9 @@ ptw:renew	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ptw:submit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 ptw:suspend	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ptw:view	x	x	-	x	x	x	x	x	x	-	-	.	.	-	x	x	.	.	.	.	-	.
+rate_buildup:create	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+rate_buildup:edit	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+rate_buildup:view	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 report:export	x	x	x	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 report:view	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
 responsibility:edit	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.

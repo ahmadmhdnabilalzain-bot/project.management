@@ -18,8 +18,9 @@ export interface PartyTypeNarrowing {
  */
 export const PARTY_TYPE_EXCLUSIONS: Readonly<Record<string, readonly Permission[]>> = {
   // A PMC manages for the developer and employs nobody: it writes no contract (leader, P-CON-2).
-  pmc: ['contract:view_value', 'contract:create', 'contract:edit'],
-  cost_consultant: ['contract:view_value'],
+  // Rates of a bill are read by the two parties of the contract only (PARTIES 4.4).
+  pmc: ['contract:view_value', 'contract:create', 'contract:edit', 'boq:view_price'],
+  cost_consultant: ['contract:view_value', 'boq:view_price'],
 };
 
 /** Party types and their class (spec 01 3.7). A test keeps this equal to the spec table. */
@@ -99,7 +100,8 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
       'ball_in_court',
       'dashboard',
     ],
-    ['submittal', 'rfi', 'deviation', 'project_stage'],
+    // It reads quantities, never rates (design bill-of-quantities.md section 2).
+    ['submittal', 'rfi', 'deviation', 'project_stage', 'boq'],
   ),
   lead_consultant: ALL,
   mep_consultant: except(STAGE_ADMIN),
