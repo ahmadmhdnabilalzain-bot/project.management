@@ -178,3 +178,75 @@ describe('a report the consultant sends back', () => {
     expect(dsr(await send()).status).toBe('submitted');
   });
 });
+
+describe('a report that is locked', () => {
+  it('refuses the consultant’s return, and stays locked', async () => {
+    await decide('manager', 'approved');
+    const step = (await read('resident')).openStep;
+    const client = await w.fixture.adminPool.connect();
+    try {
+      await client.query('set session_replication_role = replica');
+      await client.query(
+        `update daily_site_reports set status = 'locked', locked_at = now(), locked_hash = $2
+          where id = $1`,
+        [reportId, '0'.repeat(64)],
+      );
+      await client.query('reset session_replication_role');
+    } finally {
+      client.release();
+    }
+
+    const answer = await as('resident')(
+      'POST',
+      `workflow/steps/${step?.stepId ?? ''}/decisions`,
+      { outcome: 'revise_and_resubmit', comment: 'Too late.' },
+      step?.rowVersion,
+    );
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect((await read()).status).toBe('locked');
+  });
+});
+
+describe('two requests at once', () => {
+  it('make one report of a day, and one of the two says it was there', async () => {
+    const yesterday = dubaiDateOf(new Date(Date.now() - 86_400_000));
+    const open = () =>
+      as('manager')('PUT', `daily-reports/by-key/${yesterday}`, { lateReason: 'Written late.' });
+
+    const [first, second] = await Promise.all([open(), open()]);
+
+    expect([first.statusCode, second.statusCode].sort()).toEqual([200, 201]);
+    expect(dsr(first).id).toBe(dsr(second).id);
+  });
+
+  it('send a report once', async () => {
+    const yesterday = dubaiDateOf(new Date(Date.now() - 86_400_000));
+    let report = dsr(await as('manager')('PUT', `daily-reports/by-key/${yesterday}`, {}));
+    const path = `daily-reports/${report.id}`;
+    dsr(
+      await as('manager')(
+        'POST',
+        `dsr-sections/${report.sections[0]?.id ?? ''}/work-lines`,
+        line('Yesterday.'),
+      ),
+    );
+    report = dsr(
+      await as('manager')(
+        'PATCH',
+        path,
+        { siteStatus: 'working', typedManpower: [{ tradeCode: 'mason', headcount: 2 }] },
+        report.rowVersion,
+      ),
+    );
+    report = dsr(
+      await as('manager')('PUT', `${path}/weather`, { typed: TYPED }, report.rowVersion),
+    );
+    const submit = () => as('engineer')('POST', `${path}/submit`, undefined, report.rowVersion);
+
+    const statuses = (await Promise.all([submit(), submit()])).map((one) => one.statusCode);
+
+    expect(statuses.filter((status) => status < 300)).toHaveLength(1);
+    expect(statuses.filter((status) => status >= 400 && status < 500)).toHaveLength(1);
+  });
+});
