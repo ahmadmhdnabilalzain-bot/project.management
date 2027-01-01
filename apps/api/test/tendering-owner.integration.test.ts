@@ -127,6 +127,28 @@ describe('the request', () => {
     expect(response.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
   });
 
+  it('says when a developer becomes active, to a buyer whose developer never signed in', async () => {
+    const setStatus = (status: string) =>
+      world.run(`update participants set status = $2 where id = $1`, [
+        developer.participantId,
+        status,
+      ]);
+    await setStatus('invited');
+    try {
+      const response = await draft(consultant, ownerTender(developer.participantId));
+
+      expect(response.statusCode, response.body).toBe(422);
+      expect(response.json()).toMatchObject({
+        code: 'REFERENCE_INVALID',
+        detail: expect.stringContaining(
+          'is not an active developer of this project. A developer is active once its administrator has signed in.',
+        ) as string,
+      });
+    } finally {
+      await setStatus('active');
+    }
+  });
+
   it.each([
     ['a parent contract on an owner tender', { parentContractId: randomUUID() }],
     ['no employer', { employerParticipantId: undefined }],

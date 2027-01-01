@@ -20,7 +20,7 @@ export const employerInvalid = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.referenceInvalid,
     422,
-    'The value of "employerParticipantId" does not name a record you can use.',
+    'The company named in "employerParticipantId" is not an active developer of this project. A developer is active once its administrator has signed in.',
   );
 
 /** One answer for an unknown, removed, conflicting or already invited company. */
