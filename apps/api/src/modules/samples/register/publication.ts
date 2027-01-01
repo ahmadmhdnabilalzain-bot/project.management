@@ -24,15 +24,18 @@ export interface PublicationDependencies {
   readonly logger: Pick<PinoLogger, 'info' | 'warn'>;
 }
 
-/** The answer that closed the review: the last step that was decided. */
-async function decisionOf(
+/**
+ * The answer the register records. Two reviews can run side by side and the worse one counts, so it
+ * is the latest of those that gave the revision its outcome, not merely the latest.
+ */
+export async function decisionOf(
   reviews: PublicationDependencies['reviews'],
   tx: TenantTransaction,
-  revisionId: string,
+  { revisionId, outcome }: Pick<ApprovedRevision, 'revisionId' | 'outcome'>,
 ) {
   const steps = (await reviews.roundsOf(tx, [revisionId])).get(revisionId) ?? [];
   const decided = steps
-    .filter((step) => step.decidedAt !== null && step.decidedById !== null)
+    .filter((step) => step.outcome === outcome && step.decidedById !== null)
     .sort((a, b) => Number(b.decidedAt) - Number(a.decidedAt));
   const [last] = decided;
   if (last?.decidedAt == null || last.decidedById === null) {
@@ -86,7 +89,7 @@ export class SamplePublication {
     },
   ): Promise<void> {
     const { register, reviews, audit, clock, logger } = this.dependencies;
-    const decision = await decisionOf(reviews, tx, revision.revisionId);
+    const decision = await decisionOf(reviews, tx, revision);
     const { tenantId, projectId } = revision;
     const entryId = existing?.id ?? randomUUID();
     const versionId = randomUUID();
