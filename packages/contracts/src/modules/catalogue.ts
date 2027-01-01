@@ -121,6 +121,12 @@ export const PRODUCT_MODULES = {
     ...core('Liveness and readiness probes, and what is installed.'),
     resources: ['tenant'],
   },
+  hints: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['code_basis'],
+    recordTypes: ['project_code_basis'],
+  },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
     ...core('Platform: every module notifies through it.'),

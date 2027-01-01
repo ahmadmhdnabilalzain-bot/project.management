@@ -69,6 +69,7 @@ export {
 export { projectEarlyWorks } from './project-early-works.js';
 export { projectStageTransitions } from './project-stage-transitions.js';
 export { projects } from './projects.js';
+export { projectCodeBasis } from './hints.js';
 export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
 export * from './site-meetings.js';

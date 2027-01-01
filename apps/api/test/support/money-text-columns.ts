@@ -141,6 +141,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract_date_entries.kind': { notFreeText: 'a closed list (CHECK constraint)' },
   'contract_date_entries.reason': { guardedBy: 'appendContractDateSchema.reason (moneyFreeText)' },
   'contract.title': { guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)' },
+  'project_code_basis.entries': {
+    guardedBy: 'putProjectCodeBasisRequestSchema.entries[] (moneyFreeText)',
+  },
   'project_early_works.evidence_kind': {
     notFreeText:
       'A record type named by the module that marks early works (CHECK: lower-case code).',

@@ -32,6 +32,9 @@ const WITH_SCOPE_CALLERS = [
   // principal's organisation.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // The codes a project is built to, class WSH: the tenant of the principal and the project of
+  // the route, which the guard has admitted. No party binding.
+  'modules/hints/code-basis.service.ts',
   // The AI switch of a project, class WSH: the tenant of the principal and the project of the
   // route, which only the host's administrator reaches. No party binding.
   'modules/assistant/settings/settings.service.ts',

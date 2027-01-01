@@ -1,5 +1,6 @@
 import {
   ASSISTANT_ROUTES,
+  putProjectCodeBasisRoute,
   addContractPartyRoute,
   createContractRoute,
   getContractAuthorityRoute,
@@ -271,6 +272,8 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   removeRoleRoute,
   // The AI switches are the host administrator's, also the one of a project.
   ...ASSISTANT_ROUTES,
+  // So is recording the codes a project is built to (design ai-review-hints §8.1).
+  putProjectCodeBasisRoute,
   healthDetailsRoute,
 ];
 
