@@ -1,16 +1,6 @@
-import {
-  and,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  notInArray,
-  or,
-  type SQL,
-  sql,
-} from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { notInDisciplines, sameDiscipline } from '../../platform/database/discipline-key.sql.js';
 import { blockers, locationNodes } from '../../platform/database/schema/index.js';
 import type { BlockerFilter, SourceKey } from './blocker.repository.js';
 import type { BlockerVisibility, VisiblePlaces } from './blocker.visibility.js';
@@ -41,14 +31,16 @@ export function visible(projectId: string, visibility: BlockerVisibility): SQL |
   const { own, other, undisciplined } = visibility;
   const another = and(
     isNotNull(blockers.discipline),
-    own.size === 0 ? undefined : notInArray(blockers.discipline, [...own.keys()]),
+    own.size === 0 ? undefined : notInDisciplines(blockers.discipline, [...own.keys()]),
   );
   return and(
     eq(blockers.projectId, projectId),
     partyReach(visibility.orgId, visibility.oversees),
     or(
       within(isNull(blockers.discipline), undisciplined),
-      ...[...own].map(([code, places]) => within(eq(blockers.discipline, code), places)),
+      ...[...own].map(([code, places]) =>
+        within(sameDiscipline(blockers.discipline, code), places),
+      ),
       within(another, other),
     ),
   );
@@ -81,7 +73,9 @@ export function matching(orgId: string, filter: BlockerFilter): SQL | undefined 
     eqIf(blockers.blockingOrgId, filter.blockingOrgId),
     eqIf(blockers.blockedOrgId, filter.blockedOrgId),
     filter.locationId === undefined ? undefined : atOrUnder(filter.locationId),
-    eqIf(blockers.discipline, filter.discipline),
+    filter.discipline === undefined
+      ? undefined
+      : sameDiscipline(blockers.discipline, filter.discipline),
     eqIf(blockers.wbsNodeId, filter.wbsNodeId),
     eqIf(blockers.sourceKind, filter.sourceKind),
     eqIf(blockers.causeClass, filter.causeClass),
