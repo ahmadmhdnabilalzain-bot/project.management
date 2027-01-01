@@ -65,7 +65,10 @@ export type WarningCode =
   | 'LAG_ROUNDED'
   | 'CONSTRAINT_UNSUPPORTED'
   | 'CONSTRAINT_SOFTENED'
-  | 'CALENDAR_DEFAULTED';
+  | 'CALENDAR_DEFAULTED'
+  /** Of an export: the format has no place for it. */
+  | 'CODE_NOT_KEPT'
+  | 'MUST_FINISH_NOT_KEPT';
 
 export interface FileProgramme {
   readonly projectStart: IsoDate;

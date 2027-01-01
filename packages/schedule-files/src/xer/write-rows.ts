@@ -1,6 +1,7 @@
 /** Compares what the file says with the programme and changes only what differs. */
 import { ScheduleFileError } from '../errors.js';
 import type { FileActivity, FileCalendar, FileProgramme } from '../model.js';
+import { highestId } from '../values.js';
 import type { Row, XerDocument } from './document.js';
 import { calendarData, constraintPairs, dateText, hoursText, TASK_TYPES } from './write-format.js';
 import { writeLinks } from './write-links.js';
@@ -35,7 +36,7 @@ function identify(
   keys: readonly string[],
 ): { readonly rows: Map<string, Row>; readonly ids: Ids } {
   const rows = new Map(document.rows(table).map((row) => [document.get(row, field), row]));
-  let next = Math.max(0, ...[...rows.keys()].map(Number).filter(Number.isSafeInteger));
+  let next = highestId(rows.keys());
   const ids = new Map(keys.map((key) => [key, rows.has(key) ? key : String((next += 1))]));
   return { rows, ids };
 }

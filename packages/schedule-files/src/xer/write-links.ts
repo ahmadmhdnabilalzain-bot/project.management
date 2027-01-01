@@ -1,5 +1,6 @@
 /** The links: one row of TASKPRED for each pair of ends and type. */
 import type { FileLink, FileProgramme } from '../model.js';
+import { highestId } from '../values.js';
 import { hoursText } from './write-format.js';
 import { FIELDS } from './write-empty.js';
 import { hoursOf, idOf, project, type Ids, type Writing } from './write-rows.js';
@@ -22,24 +23,21 @@ export function writeLinks(writing: Writing, tasks: Ids): void {
       ]),
   );
   const before = new Map(was.links.map((link) => [keyOf(link), link]));
-  let next = Math.max(
-    0,
-    ...document
-      .rows('TASKPRED')
-      .map((row) => Number(document.get(row, 'task_pred_id')))
-      .filter(Number.isSafeInteger),
-  );
+  let next = highestId(document.rows('TASKPRED').map((row) => document.get(row, 'task_pred_id')));
   const hours = hoursOf(now);
   const oldHours = hoursOf(was);
-  const calendarOf = (programme: FileProgramme, key: string): string =>
-    programme.activities.find((activity) => activity.key === key)?.calendarKey ?? '';
+  // Looked up once: a search per link would grow with the square of the programme.
+  const calendarsOf = (programme: FileProgramme): ReadonlyMap<string, string> =>
+    new Map(programme.activities.map((activity) => [activity.key, activity.calendarKey]));
+  const nowCalendar = calendarsOf(now);
+  const wasCalendar = calendarsOf(was);
   const projectId = document.get(project(writing), 'proj_id');
   const kept = new Set<string>();
   for (const link of now.links) {
     const key = keyOf(link);
     kept.add(key);
     // A lag counts in the hours of the predecessor's calendar, as the reader takes it.
-    const perDay = hours.get(calendarOf(now, link.predecessorKey)) ?? 0;
+    const perDay = hours.get(nowCalendar.get(link.predecessorKey) ?? '') ?? 0;
     const row = rows.get(key);
     const old = before.get(key);
     if (row === undefined || old === undefined) {
@@ -54,7 +52,7 @@ export function writeLinks(writing: Writing, tasks: Ids): void {
       });
     } else if (
       link.lagDays !== old.lagDays ||
-      perDay !== oldHours.get(calendarOf(was, old.predecessorKey))
+      perDay !== oldHours.get(wasCalendar.get(old.predecessorKey) ?? '')
     ) {
       document.set(row, 'lag_hr_cnt', hoursText(link.lagDays, perDay));
     }

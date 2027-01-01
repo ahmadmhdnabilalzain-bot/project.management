@@ -54,3 +54,13 @@ export function durationDays(
 /** An empty field states nothing. */
 export const orNull = (value: string | undefined): string | null =>
   value === undefined || value === '' ? null : value;
+
+/** The highest whole-number id of a file; a loop, as a spread has a limit on its length. */
+export function highestId(ids: Iterable<string>): number {
+  let highest = 0;
+  for (const id of ids) {
+    const number = Number(id);
+    if (Number.isSafeInteger(number) && number > highest) highest = number;
+  }
+  return highest;
+}

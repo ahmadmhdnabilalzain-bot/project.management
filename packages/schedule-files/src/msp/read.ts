@@ -40,6 +40,13 @@ interface Context {
 }
 
 export function readMspXml(bytes: Uint8Array): FileProgramme {
+  const all = readAll(bytes);
+  const used = new Set(all.activities.map((activity) => activity.calendarKey));
+  return { ...all, calendars: all.calendars.filter((calendar) => used.has(calendar.key)) };
+}
+
+/** As {@link readMspXml}, with the calendars no activity uses: a writer must not add them again. */
+export function readAll(bytes: Uint8Array): FileProgramme {
   const { text, warnings } = decodeFile(bytes);
   const project = readTree(text);
   if (project.name !== 'Project') {
@@ -64,12 +71,11 @@ export function readMspXml(bytes: Uint8Array): FileProgramme {
   const projectStart = dated('StartDate') ?? report.fail('Project', '', 'StartDate');
   const dataDate = dated('StatusDate');
   report.check();
-  const used = new Set(activities.map((activity) => activity.calendarKey));
   return {
     projectStart,
     dataDate: dataDate !== null && dataDate > projectStart ? dataDate : null,
     mustFinishBy: null,
-    calendars: [...calendars.values()].filter((calendar) => used.has(calendar.key)),
+    calendars: [...calendars.values()],
     wbs,
     activities,
     links,
