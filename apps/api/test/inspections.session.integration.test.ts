@@ -835,6 +835,15 @@ describe('the inspections widget (W07)', () => {
     await scheduled();
     await ok(decide(await scheduled(), 'rejected', 'The cover is short.'));
     await ok(decide(await scheduled(), 'revise_and_resubmit', 'Drawings missing.'));
+    // At another place: its open action would hold back the next request at this one.
+    const id = await draft({ locationNodeId: await node('location_nodes', 'building', 'W07') });
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    await ok(act(inspector, id, '/slots', { action: 'accept' }));
+    await ok(act(inspector, id, '/checklist', answers('yes'), 'PUT'));
+    const actions = [{ text: 'Seal the joint.', lang: 'en', dueOn: '2099-02-01' }];
+    await ok(act(inspector, id, '/comment-actions', { actions }, 'PUT'));
+    await ok(decide(id, 'approved_with_comments', 'See the action.'));
   });
 
   it.each([
