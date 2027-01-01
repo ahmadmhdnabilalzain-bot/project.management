@@ -16,10 +16,17 @@ import type { MyWork, MyWorkItem } from './my-work.service.js';
 const WANTED = WORK_LIST_WIDGET_LIMIT + 1;
 
 /**
- * These two reads walk many rows and take several connections' worth of time, so only three run
- * at once in one process. Together they stay far below the pool (10 connections by default).
+ * These two reads walk many rows. A person runs three at once, and the process only as many as
+ * half its database connections, so that the other reads keep the rest. Each of them holds one
+ * connection at a time.
  */
-const GATE = { limit: 3, waitMs: 5_000, retryAfterSeconds: 2 } as const;
+export const workGate = (poolMax: number): ReadGate =>
+  new ReadGate({
+    limit: Math.max(1, Math.floor(poolMax / 2)),
+    limitPerReader: 3,
+    waitMs: 5_000,
+    retryAfterSeconds: 2,
+  });
 
 /** A record's words are as long as its module allows; a long one is shortened, never refused. */
 const fit = (text: string, limit: number): string =>
@@ -52,7 +59,7 @@ const PERSON_LIMIT = WORK_LIST_TEXT_LIMITS.holder;
 export function workWidgets(
   work: MyWork,
   feed: NotificationFeed,
-  gate: ReadGate = new ReadGate(GATE),
+  gate: ReadGate,
 ): readonly WidgetProvider[] {
   const viewer = async ({ principal, language }: WidgetRequest): Promise<NotificationViewer> => {
     const stored = await feed.viewerFor(principal);
@@ -64,7 +71,10 @@ export function workWidgets(
   ): WidgetProvider => ({
     widgetId,
     accepts: [],
-    read: (request) => gate.run(async () => read(await viewer(request), request.projectId)),
+    read: (request) =>
+      gate.run(`${request.principal.tenantId}:${request.principal.userId}`, async () =>
+        read(await viewer(request), request.projectId),
+      ),
   });
   return [
     source('W01', async (who, project) => {
