@@ -25,6 +25,7 @@ import { DecisionWorkflow } from './decision.workflow.js';
 import { decisionFiles } from './decision.attachments.js';
 import { DecisionCommands } from './decision.commands.js';
 import { DecisionController } from './decision.controller.js';
+import { ClientDecisions } from './decision.reads.js';
 import { DECISION_CLOCK } from './decision.http.js';
 import { DecisionRepository } from './decision.repository.js';
 import { DecisionService } from './decision.service.js';
@@ -67,6 +68,19 @@ import { DecisionService } from './decision.service.js';
           calendar: (tx) => calendars.forTenant(tx),
           clock,
           logger,
+        });
+      },
+    },
+    {
+      provide: ClientDecisions,
+      inject: [Database, DecisionRepository, DECISION_CLOCK],
+      useFactory: (database: Database, repository: DecisionRepository, clock: Clock) => {
+        const calendars = new CalendarService(new DrizzleCalendarSettings());
+        return new ClientDecisions({
+          database,
+          repository,
+          calendar: (tx) => calendars.forTenant(tx),
+          clock,
         });
       },
     },
@@ -137,6 +151,7 @@ import { DecisionService } from './decision.service.js';
         new DecisionCommands(decisions, idempotency, clock),
     },
   ],
+  exports: [ClientDecisions],
 })
 export class ClientDecisionsModule implements OnModuleInit {
   constructor(

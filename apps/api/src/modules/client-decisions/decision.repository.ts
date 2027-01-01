@@ -1,5 +1,5 @@
 import type { ListDecisionsQuery } from '@pm/contracts';
-import { and, asc, eq, getTableColumns, gte, isNull, lte, not, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gt, gte, inArray, isNull, lte, not, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   clientDecisionFiles,
@@ -156,6 +156,53 @@ export class DecisionRepository {
       )
       .orderBy(asc(clientDecisions.dueOn), asc(clientDecisions.id))
       .limit(limit);
+  }
+
+  /** What the summary counts: every sent and undecided one, and those decided late lately. */
+  async standing(
+    tx: TenantTransaction,
+    projectId: string,
+    decidedSince: Date,
+    readable?: readonly DecisionAttributes[],
+  ): Promise<readonly Decision[]> {
+    return this.rows(tx).where(
+      and(
+        eq(clientDecisions.projectId, projectId),
+        or(
+          inArray(clientDecisions.status, ['open', 'returned']),
+          and(
+            eq(clientDecisions.status, 'decided'),
+            gte(clientDecisions.decidedAt, decidedSince),
+            gt(clientDecisions.decidedLateWorkingDays, 0),
+          ),
+        ),
+        readable === undefined ? undefined : hasFactsOf(readable),
+      ),
+    );
+  }
+
+  /** The decisions raised from this record, or linked to it. */
+  async referring(
+    tx: TenantTransaction,
+    { projectId, kind, id }: { projectId: string; kind: string; id: string },
+  ): Promise<readonly Decision[]> {
+    const linked = tx
+      .select({ id: clientDecisionLinks.decisionId })
+      .from(clientDecisionLinks)
+      .where(
+        and(eq(clientDecisionLinks.linkedKind, kind), eq(clientDecisionLinks.linkedId, id)),
+      );
+    return this.rows(tx)
+      .where(
+        and(
+          eq(clientDecisions.projectId, projectId),
+          or(
+            and(eq(clientDecisions.sourceKind, kind), eq(clientDecisions.sourceRefId, id)),
+            inArray(clientDecisions.id, linked),
+          ),
+        ),
+      )
+      .orderBy(asc(clientDecisions.dueOn), asc(clientDecisions.id));
   }
 
   async options(tx: TenantTransaction, decisionId: string) {

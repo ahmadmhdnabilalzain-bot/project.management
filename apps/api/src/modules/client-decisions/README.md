@@ -35,3 +35,12 @@ their options, links and files, and their way to an answer through the approval 
 | `422 DECISION_NO_ANSWERER`               | Nobody of the company asked signs in with a role that decides.                                                 |
 | `409` on a step                          | The row version is old: read the decision again.                                                               |
 | `422 REFERENCE_INVALID` on a link        | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |
+
+## Figures and reads for other screens
+
+`ClientDecisions` (`decision.reads.ts`, exported by the module) answers `summary`, `waiting` and
+`forRecord`, each under the viewer's own company and role. `GET /client-decisions/summary` is the
+same `summary`. A record link is only ever added to a draft, so `forRecord` also finds the record a
+decision was raised from.
+
+Not built: the dashboard widget (waits for M09-3a), search (waits for P-SEARCH) and metrics.

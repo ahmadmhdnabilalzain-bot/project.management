@@ -629,6 +629,46 @@ def add_meeting(people: dict[str, Person], row: tuple) -> None:
         raise DataError(f"series {code}: {status} {json.dumps(answer)[:500]}")
 
 
+# Decisions the client has to take (design item D6): one already past its date, one still ahead.
+# The contractor raises them; nothing is answered, because the developer does not sign in here.
+DECISIONS = (
+    {"title": "Choose the finish of the apartment door hardware",
+     "titleAr": "اختيار تشطيب إكسسوارات أبواب الشقق", "category": "finish_selection",
+     "due": -3, "question": "Which finish do the door handles and hinges take?",
+     "late": "The hardware takes 35 working days to arrive. A later decision delays the joinery.",
+     "options": (("Brushed stainless steel", "فولاذ مقاوم للصدأ مصقول"),
+                 ("Matt black", "أسود مطفي"), ("Satin brass", "نحاس ساتان"))},
+    {"title": "Confirm the opening hours of the sales suite",
+     "titleAr": "تأكيد ساعات عمل جناح المبيعات", "category": "information_needed",
+     "due": 14, "question": "Between which hours must the hoarding gate stay open to visitors?",
+     "late": "The site logistics plan cannot be closed.", "options": ()},
+)  # fmt: skip
+
+
+def add_decision(people: dict[str, Person], row: dict, found: dict | None) -> None:
+    """Raises and sends one decision. A run that stopped halfway leaves a draft: it is finished."""
+    person = people["manager"]
+    if found and found["status"] != "draft":
+        return
+    if found:
+        decision = person.get(person.api(f"/client-decisions/{found['id']}"))
+    else:
+        day = datetime.date.today() + datetime.timedelta(days=row["due"])
+        decision = person.call("POST", person.api("/client-decisions"), {
+            "titleEn": row["title"], "titleAr": row["titleAr"], "category": row["category"],
+            "responseKind": "choice" if row["options"] else "answer", "lang": "en",
+            "addressedOrganisationId": organisation("dev-cedar-plateau"),
+            "dueDate": day.isoformat(), "dueReasonCode": "agreed_in_meeting",
+            "description": row["question"], "effectAreas": ["programme"],
+            "lateEffectText": row["late"], "lateEffectLang": "en",
+        })  # fmt: skip
+    base = person.api(f"/client-decisions/{decision['id']}")
+    for label, label_ar in row["options"][len(decision["options"]):]:
+        decision = person.call("POST", f"{base}/options",
+                               {"labelEn": label, "labelAr": label_ar, "lang": "en"})  # fmt: skip
+    person.call("POST", f"{base}/submit", {}, decision["rowVersion"])
+
+
 # A load of records fills every bell with dozens of notices of one minute: the newest stay unread.
 LEFT_UNREAD = 6
 
@@ -647,7 +687,7 @@ def tidy_bell(person: Person) -> None:
 def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
     """Loads what is not there, one line for each record. Returns what failed."""
     failed: list[str] = []
-    total = len(drawings) + len(submittals) + len(MEETINGS)
+    total = len(drawings) + len(submittals) + len(MEETINGS) + len(DECISIONS)
     started = time.monotonic()
     done = 0
 
@@ -681,6 +721,10 @@ def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]
 
     for row in MEETINGS:
         step(f"meetings   {row[2]}", lambda: add_meeting(people, row))
+    raised = {found["titleEn"]: found for found in people["manager"].pages("/client-decisions")}
+    for row in DECISIONS:
+        step(f"decision   {row['title']}",
+             lambda: add_decision(people, row, raised.get(row["title"])))  # fmt: skip
     for who, person in people.items():
         try:
             tidy_bell(person)
@@ -733,7 +777,7 @@ def main(argv: list[str]) -> int:
             return 0
         drawings, submittals, skipped = read_plan()
         print(f"{len(drawings)} drawings, {len(submittals)} submittals and {len(MEETINGS)} "
-              "meeting series.")  # fmt: skip
+              f"meeting series, {len(DECISIONS)} decisions.")  # fmt: skip
         for line in skipped:
             print(f"not loaded  {line}")
         if argv == ["--plan"]:

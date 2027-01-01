@@ -1,0 +1,165 @@
+/**
+ * What other screens are told about decisions (design §5.1): the summary of the log, what a
+ * company has to decide, and the decisions about one record. Every read is the viewer's own:
+ * row security and the viewer's role decide which decisions are counted at all.
+ */
+import type {
+  DecisionCategory,
+  DecisionLinkKind,
+  DecisionState,
+  DecisionSummary,
+} from '@pm/contracts';
+import type { Principal } from '@pm/policy';
+import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
+import { workingDayOnOrBefore } from '../../platform/calendar/working-calendar.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { decisionAccess } from './decision.access.js';
+import { daysLate, declaredSlipDays } from './decision.mapper.js';
+import type { Decision, DecisionAccess } from './decision.model.js';
+import type { DecisionRepository } from './decision.repository.js';
+import type { DecisionDependencies } from './decision.service.js';
+import { type Moment, recentlySince, summarise } from './decision.summary.js';
+
+export const MAX_WAITING_ROWS = 100;
+
+export interface WaitingQuery {
+  readonly projectId: string;
+  /** `mine` keeps only what this person may answer; `organisation` all their company must. */
+  readonly scope: 'mine' | 'organisation';
+  readonly limit: number;
+}
+
+export interface WaitingDecision {
+  readonly decisionId: string;
+  readonly ref: string | null;
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
+  readonly category: DecisionCategory;
+  readonly dueOn: string;
+  readonly daysLate: number;
+  readonly overdue: boolean;
+  readonly declaredSlipDays: number;
+  readonly effectBasis: 'declared';
+  readonly criticalToHandover: boolean;
+  readonly hasCostIfLate: boolean;
+  readonly affectedOrgId: string;
+  readonly raisedByOrgId: string;
+}
+
+export interface RecordRef {
+  readonly projectId: string;
+  readonly kind: DecisionLinkKind;
+  readonly id: string;
+}
+
+export interface RecordDecision {
+  readonly decisionId: string;
+  readonly ref: string | null;
+  readonly status: DecisionState;
+  readonly dueOn: string;
+  readonly overdue: boolean;
+}
+
+type Dependencies = Pick<DecisionDependencies, 'database' | 'calendar' | 'clock'> & {
+  readonly repository: DecisionRepository;
+};
+
+interface Read extends Moment {
+  readonly tx: TenantTransaction;
+  readonly access: DecisionAccess;
+}
+
+function toWaiting(decision: Decision, at: Moment): WaitingDecision {
+  const late = daysLate(decision, at);
+  return {
+    decisionId: decision.id,
+    ref: decision.ref,
+    titleEn: decision.titleEn,
+    titleAr: decision.titleAr,
+    category: decision.category as DecisionCategory,
+    dueOn: decision.dueOn,
+    daysLate: late,
+    overdue: late > 0,
+    declaredSlipDays: declaredSlipDays(decision, late),
+    effectBasis: 'declared',
+    criticalToHandover: decision.criticalToHandover,
+    hasCostIfLate: decision.hasCostIfLate,
+    affectedOrgId: decision.affectedOrgId,
+    raisedByOrgId: decision.ownerOrgId,
+  };
+}
+
+export class ClientDecisions {
+  constructor(private readonly dependencies: Dependencies) {}
+
+  summary(viewer: Principal, projectId: string): Promise<DecisionSummary> {
+    const { repository } = this.dependencies;
+    return this.reading(viewer, projectId, async (read) => {
+      const facts = await repository.readingFacts(read.tx, projectId);
+      const readable = facts.filter((fact) => read.access.mayView(fact));
+      const standing = await repository.standing(
+        read.tx,
+        projectId,
+        recentlySince(read.now),
+        readable.length === facts.length ? undefined : readable,
+      );
+      return summarise(standing, read);
+    });
+  }
+
+  waiting(viewer: Principal, query: WaitingQuery): Promise<readonly WaitingDecision[]> {
+    const { repository } = this.dependencies;
+    return this.reading(viewer, query.projectId, async (read) => {
+      const facts = await repository.readingFacts(read.tx, query.projectId);
+      const usable = facts.filter(
+        (fact) =>
+          read.access.mayView(fact) && (query.scope !== 'mine' || read.access.mayAnswer(fact)),
+      );
+      const rows = await repository.page(
+        read.tx,
+        query.projectId,
+        { status: 'open', mine: 'true' },
+        viewer.orgId,
+        undefined,
+        Math.min(query.limit, MAX_WAITING_ROWS),
+        workingDayOnOrBefore(read.calendar, dubaiDateOf(read.now)),
+        usable.length === facts.length ? undefined : usable,
+      );
+      return rows.map((decision) => toWaiting(decision, read));
+    });
+  }
+
+  forRecord(viewer: Principal, record: RecordRef): Promise<readonly RecordDecision[]> {
+    const { repository } = this.dependencies;
+    return this.reading(viewer, record.projectId, async (read) => {
+      const rows = await repository.referring(read.tx, record);
+      return rows
+        .filter((decision) => read.access.mayView(decision))
+        .map((decision) => ({
+          decisionId: decision.id,
+          ref: decision.ref,
+          status: decision.status as DecisionState,
+          dueOn: decision.dueOn,
+          overdue: decision.status !== 'decided' && daysLate(decision, read) > 0,
+        }));
+    });
+  }
+
+  private reading<T>(
+    viewer: Principal,
+    projectId: string,
+    work: (read: Read) => Promise<T>,
+  ): Promise<T> {
+    const { database, calendar, clock } = this.dependencies;
+    return database.withScope(
+      { tenantId: viewer.tenantId, projectId, partyOrgId: viewer.orgId },
+      async (tx) =>
+        work({
+          tx,
+          access: decisionAccess(viewer, projectId),
+          calendar: await calendar(tx),
+          now: clock.now(),
+        }),
+    );
+  }
+}
