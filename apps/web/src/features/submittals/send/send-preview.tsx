@@ -19,6 +19,7 @@ export function SendPreview({
   to,
   files,
   note,
+  hasEntries,
   onBack,
   onClose,
   onSent,
@@ -28,6 +29,7 @@ export function SendPreview({
   readonly to: Contact;
   readonly files: readonly SendableFile[];
   readonly note: string;
+  readonly hasEntries: boolean;
   readonly onBack: () => void;
   readonly onClose: () => void;
   readonly onSent: () => void;
@@ -40,6 +42,7 @@ export function SendPreview({
   return (
     <Dialog
       isOpen
+      hasEntries={hasEntries}
       title={t('submittals.send.previewTitle')}
       onClose={onClose}
       footer={
