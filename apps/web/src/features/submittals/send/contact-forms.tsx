@@ -9,6 +9,8 @@ import { useContactChange, type ContactChange } from './send-queries';
 interface FormProps {
   readonly projectId: string;
   readonly subcontractorId: string;
+  /** The send that this step interrupts holds entries. */
+  readonly hasEntries: boolean;
   readonly onBack: () => void;
   readonly onClose: () => void;
 }
@@ -17,6 +19,7 @@ interface FormProps {
 function ContactDialog({
   projectId,
   subcontractorId,
+  hasEntries,
   onBack,
   onClose,
   onDone = onBack,
@@ -43,6 +46,7 @@ function ContactDialog({
       isOpen
       title={title}
       onClose={onClose}
+      hasEntries={hasEntries}
       footer={
         <>
           <Button

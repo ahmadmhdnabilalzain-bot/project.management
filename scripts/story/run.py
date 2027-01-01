@@ -6,6 +6,7 @@
     python3 scripts/story/run.py down    # stop it and delete its data
     python3 scripts/story/run.py demo-up    # the same, set up as the hosted demo is
     python3 scripts/story/run.py demo-test  # demo-up, then walk its one-click entry
+    python3 scripts/story/run.py set-up-test  # start empty, then walk the set-up of an installation
 
 Every run of `up` starts from an empty database. Passwords and keys are made afresh each time,
 kept in .story/env (ignored by git) and never printed. Synthetic data only.
@@ -183,7 +184,7 @@ def wait_until_ready(urls: tuple[str, ...]) -> None:
             time.sleep(2)
 
 
-def up(demo: bool = False) -> None:
+def up(demo: bool = False, seeded: bool = True) -> None:
     down()
     if demo:
         COMPOSE.extend(["-f", str(DEMO_OVERLAY)])
@@ -204,7 +205,7 @@ def up(demo: bool = False) -> None:
     if demo:
         seed = (ROOT / "infra/render/demo/seed.sql").read_text(encoding="utf-8")
         psql("\\set issuer https://127.0.0.1:8443/realms/pm-demo\n" + seed)
-    else:
+    elif seeded:
         for seed_file in ("seed.sql", "contracts-seed.sql"):
             psql((ROOT / "infra/story" / seed_file).read_text(encoding="utf-8"))
     compose("up", "-d", "api", "relay", "worker", "web", "tls", *(["auth-edge"] if demo else []))
@@ -218,12 +219,40 @@ def up(demo: bool = False) -> None:
         print(f"STORY_USER_PASSWORD in {ENV_FILE}.")
 
 
-def test(demo: bool = False) -> int:
-    up(demo)
+def first_administrator_link() -> str:
+    """What an operator does on an empty installation (docs/runbooks/first-administrator.md)."""
+    password = read_environment()["STORY_DB_MIGRATOR_KEY"]
+    # Handed over in the environment of the one command, never in its arguments.
+    result = subprocess.run(
+        [*COMPOSE, "exec", "-T", "-e", "DATABASE_MIGRATION_URL", "api", "node",
+         "dist/modules/tenancy/cli/install-first-admin.js",
+         "--company", "Creek Developments", "--party-type", "developer",
+         "--display-name", "Huda Karim", "--email", "contracts.client@example.com"],
+        cwd=ROOT,
+        env={**os.environ,
+             "DATABASE_MIGRATION_URL": f"postgres://pm_migrator:{password}@127.0.0.1:5432/pm"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # The command's log shares standard output with the link and may be written after it.
+    links = [line for line in result.stdout.splitlines() if line.startswith(f"{WEB}/invitation#")]
+    if result.returncode != 0 or len(links) != 1:
+        # The link carries a one-time token: it is not printed.
+        print(redact(result.stderr))
+        raise SystemExit("The first administrator was not made.")
+    return links[0]
+
+
+def test(demo: bool = False, set_up: bool = False) -> int:
+    up(demo, seeded=not set_up)
     started = time.monotonic()
     wanted = ("DEMO_ACCESS_KEY",) if demo else ("STORY_USER_PASSWORD",)
     environment = {**os.environ, **{name: read_environment()[name] for name in wanted}}
     config = "story/playwright.demo.config.ts" if demo else "story/playwright.config.ts"
+    if set_up:
+        environment["STORY_FIRST_LINK"] = first_administrator_link()
+        config = "story/playwright.set-up.config.ts"
     playwright = subprocess.Popen(
         ["pnpm", "--filter", "@pm/web", "exec", "playwright", "test", "-c", config,
          "--trace", "off"],
@@ -268,6 +297,7 @@ def main(argv: list[str]) -> int:
         "down": down,
         "demo-up": lambda: up(demo=True),
         "demo-test": lambda: test(demo=True),
+        "set-up-test": lambda: test(set_up=True),
     }
     if len(argv) != 1 or argv[0] not in commands:
         print(__doc__, file=sys.stderr)

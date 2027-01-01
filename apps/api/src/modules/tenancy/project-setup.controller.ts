@@ -19,13 +19,13 @@ import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { LocationList } from '../project-structure/location-list.js';
 import { actorOf } from './actor.js';
 import { createdOnce } from './company-command.js';
-import { listCompaniesQuerySchema, type ListQuery } from './company.contract.js';
+import { listCompaniesQuerySchema, type ListQuery } from '@pm/contracts';
 import {
   activateParticipantRoute,
   appointCompanyRoute,
   type AppointCompany,
   appointCompanySchema,
-  assignRoleRoute,
+  assignProjectRoleRoute,
   type AssignSeatRole,
   assignSeatRoleSchema,
   type CreateProject,
@@ -33,15 +33,19 @@ import {
   createProjectSchema,
   listParticipationsRoute,
   listRegisteredProjectsRoute,
+  listAssignableRolesRoute,
+  assignableRolesQuerySchema,
+  type AssignableRoles,
+  type AssignableRolesQuery,
   listSeatsRoute,
   participantIdParamSchema,
   type Participation,
   type ParticipationList,
   type Project,
-  projectIdParamSchema,
+  registerProjectIdSchema,
   type ProjectList,
   projectMemberIdParamSchema,
-  removeRoleRoute,
+  removeProjectRoleRoute,
   removeSeatRoute,
   roleKeyParamSchema,
   type Seat,
@@ -49,11 +53,11 @@ import {
   type SeatList,
   seatPersonRoute,
   seatPersonSchema,
-} from './project-setup.contract.js';
+} from '@pm/contracts';
 import { projectRegisterResource } from './project-setup.resource.js';
 import { ProjectSetupService } from './services/project-setup.service.js';
 
-const projectPipe = new ZodValidationPipe(projectIdParamSchema);
+const projectPipe = new ZodValidationPipe(registerProjectIdSchema);
 const participantPipe = new ZodValidationPipe(participantIdParamSchema);
 const memberPipe = new ZodValidationPipe(projectMemberIdParamSchema);
 const rolePipe = new ZodValidationPipe(roleKeyParamSchema);
@@ -202,6 +206,18 @@ export class ProjectSetupController {
     return list;
   }
 
+  @Route(listAssignableRolesRoute)
+  @CompanyRoute()
+  @RequirePermission('role:assign', projectRegisterResource)
+  async assignableRoles(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('participantId', participantPipe) participantId: string,
+    @Query(new ZodValidationPipe(assignableRolesQuerySchema)) query: AssignableRolesQuery,
+  ): Promise<AssignableRoles> {
+    return this.service.assignableRoles(actorOf(request), projectId, participantId, query.userId);
+  }
+
   @Route(seatPersonRoute)
   @CompanyRoute()
   @RequirePermission('role:assign', projectRegisterResource)
@@ -220,7 +236,7 @@ export class ProjectSetupController {
     );
   }
 
-  @Route(assignRoleRoute)
+  @Route(assignProjectRoleRoute)
   @CompanyRoute()
   @RequirePermission('role:assign', projectRegisterResource)
   async assign(
@@ -233,7 +249,13 @@ export class ProjectSetupController {
     const actor = actorOf(request);
     return createdOnce(
       this.idempotency,
-      { request, reply, route: assignRoleRoute, pathParams: { projectId, projectMemberId }, body },
+      {
+        request,
+        reply,
+        route: assignProjectRoleRoute,
+        pathParams: { projectId, projectMemberId },
+        body,
+      },
       (tx) => this.service.assignRoleIn(tx, actor, projectId, projectMemberId, body),
     );
   }
@@ -252,7 +274,7 @@ export class ProjectSetupController {
     return { projectMemberId };
   }
 
-  @Route(removeRoleRoute)
+  @Route(removeProjectRoleRoute)
   @CompanyRoute()
   @AllowedWhileSuspended()
   @RequirePermission('role:assign', projectRegisterResource)

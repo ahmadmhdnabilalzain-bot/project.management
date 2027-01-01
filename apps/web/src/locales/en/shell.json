@@ -29,7 +29,8 @@
     "siteWeather": "Site weather",
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
-    "orgChart": "Organisation"
+    "orgChart": "Organisation",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",

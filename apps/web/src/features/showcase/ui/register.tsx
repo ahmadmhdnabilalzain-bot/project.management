@@ -139,6 +139,7 @@ export function Register<Row>({
           isOpen={isFiltering}
           title={t('filters')}
           onClose={close}
+          appliesAtOnce
           footer={<Button onClick={close}>{t('done')}</Button>}
         >
           <div className="flex flex-col gap-3">{selects}</div>
