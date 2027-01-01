@@ -11,6 +11,8 @@ import { programmeImportAttachments } from './import.files.js';
 import { ProgrammeImportRepository } from './import.repository.js';
 import { ProgrammeImportService } from './import.service.js';
 import { ProgrammeExportController } from './programme-export.controller.js';
+import { ProgrammeOwnerController } from './programme-owner.controller.js';
+import { ProgrammeOwnerService } from './programme-owner.service.js';
 import { ProgrammeController } from './programme.controller.js';
 import { ProgrammeRepository } from './programme.repository.js';
 import { ProgrammeService } from './programme.service.js';
@@ -18,7 +20,12 @@ import { ProgrammeService } from './programme.service.js';
 /** The programme written in the app (design programme.md). */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule],
-  controllers: [ProgrammeController, ProgrammeExportController, ProgrammeImportController],
+  controllers: [
+    ProgrammeController,
+    ProgrammeExportController,
+    ProgrammeImportController,
+    ProgrammeOwnerController,
+  ],
   providers: [
     ProgrammeImportRepository,
     {
@@ -29,6 +36,16 @@ import { ProgrammeService } from './programme.service.js';
         programmes: ProgrammeService,
         audit: AuditWriter,
       ) => new ProgrammeImportService({ imports, programmes, audit }),
+    },
+    {
+      provide: ProgrammeOwnerService,
+      inject: [AuditWriter],
+      useFactory: (audit: AuditWriter) =>
+        new ProgrammeOwnerService({
+          repository: new ProgrammeRepository(),
+          participants: new ProgressRepository(),
+          audit,
+        }),
     },
     {
       provide: ProgrammeService,

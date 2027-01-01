@@ -17,6 +17,7 @@ import {
   updateContractRoute,
   ALL_ROUTES,
   PROGRAMME_IMPORT_ROUTES,
+  changeProgrammeOwnerAsHostRoute,
   PROGRAMME_ROUTES,
   healthDetailsRoute,
   INSPECTION_ROUTES,
@@ -247,6 +248,7 @@ import {
  * `route-authorisation.test.ts` compares this list with the controllers, both ways.
  */
 export const COMPANY_ROUTES: readonly RouteContract[] = [
+  changeProgrammeOwnerAsHostRoute,
   ...DOCUMENT_ROUTES,
   createDocumentTypeRoute,
   patchDocumentTypeRoute,

@@ -92,11 +92,13 @@ export async function stopProgrammeApp(): Promise<void> {
 /** The running application's object storage, for a test to stand in for its bytes. */
 export const storage = (): ObjectStorage => app.app.get(ObjectStorage);
 
-export async function signedIn(party: Party): Promise<Browser> {
+export async function signedInAs(person: Person): Promise<Browser> {
   const browser = new Browser(app);
-  await browser.signIn(people[party].subject);
+  await browser.signIn(person.subject);
   return browser;
 }
+
+export const signedIn = (party: Party): Promise<Browser> => signedInAs(people[party]);
 
 export const send = (
   browser: Browser,

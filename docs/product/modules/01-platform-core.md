@@ -161,7 +161,7 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `minutes` | `view`, `create`, `issue`, `comment`, `approve` | 03 | R1 | Minutes of meeting. `create` drafts, `issue` is the configured issuer: the caller's organisation is the organisation the series names as issuer. `approve` is the series approver: the caller's organisation is the organisation the series names as approver (chair or consultant) |
 | `meeting_action` | `view`, `create`, `edit`, `close`, `assign` | 03 | R1 | `edit` is limited to own items where the spec says so (A5). `assign` reassigns. `edit` also applies to an item assigned to the caller or the caller's organisation (assignee rule) |
 | `evidence` | `view_original` | 03 | R1 | Download the original untouched photo or file (U-18) |
-| `schedule` | `view`, `import`, `baseline`, `edit` | 03 | R1 | Import schedules and create or lock baselines. `edit` writes the programme in the app (R2, programme design). R1 covers the CSV baseline only (baseline-lite). Import from P6 and MSP and the other schedule features stay R2 |
+| `schedule` | `view`, `import`, `baseline`, `edit`, `assign_owner` | 03 | R1 | Import schedules and create or lock baselines. `edit` writes the programme in the app (R2, programme design). R1 covers the CSV baseline only (baseline-lite). `assign_owner` names another main contractor as owner of the programme once the owner is no longer one. Import from P6 and MSP and the other schedule features stay R2 |
 | `evm` | `view_progress`, `view_cost` | 03 | R2 | `view_cost` is S2 |
 | `delay_event` | `view`, `create`, `edit`, `link_evidence` | 03 | R1 | Delay events and their evidence chain (U-23) |
 | `itp` | `view`, `create`, `edit`, `submit`, `approve` | 04 | R1 | Inspection and test plans. `edit` covers templates |
@@ -515,7 +515,7 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Project director, Developer | R3 | `po:view`, `po:approve`, `vendor:view`, `vendor:approve` |
 | Project director, Developer | R4 | `budget:view`, `commitment:view`, `actual:view`, `taxinvoice:view`, `trn:view`, `pdc:view`, `toc:view`, `toc:approve`, `green:view`, `green:approve`, `warranty:view`, `dispute_matter:view` |
 | Developer representative | R1 | `ncr:decide_cost`, `progress:view`, `minutes:view`, `minutes:comment`, `minutes:approve`, `report_profile:view`, `hsekpi:view`, `compliance_status:view_counts`, `contract:view`, `position:create`, `position:edit`, `position:remove` |
-| Developer representative | R2 | `ipc:view`, `variation:view`, `eot_claim:view` |
+| Developer representative | R2 | `ipc:view`, `variation:view`, `eot_claim:view`, `schedule:assign_owner` |
 | Site engineer, Contractor and Subcontractor | R1 | `progress:view`, `progress:edit`, `labtest:view`, `report_profile:view` |
 | Site engineer, Contractor and Subcontractor | R2 | `booking:view`, `booking:create` |
 | Site engineer, Contractor and Subcontractor | R3 | `mr:view`, `mr:create`, `mr:submit`, `timesheet:view`, `timesheet:approve`, `pour:view`, `pour:create`, `pour:record`, `pour:close`, `lesson:view`, `lesson:create`, `plant:view`, `camp:view`, `po:view`, `shipment:view`, `vendor:view` |

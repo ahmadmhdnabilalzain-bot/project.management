@@ -72,6 +72,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'schedule:import',
       'schedule:edit',
       'schedule:baseline',
+      'schedule:assign_owner',
       'baseline:approve',
       'baseline:acknowledge',
     ],
