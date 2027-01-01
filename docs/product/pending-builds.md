@@ -98,7 +98,21 @@ L59-RELEASE can start earlier, and has to be done before a client signs.
 
 **Waits between lanes,** checked against the build plan: the screens of the programme (M04-6b) and the widget of who answers for what (M05-4b) need the dashboards (M09-3a), so the dashboards start first; the claim screens (L62-PAY-b) need the portals (L61-PORTAL); transmittals (M02-8a), company stamps (M03-5a) and the muster export (M10-3a) need the export (P-DOC2); deliveries (L61-DELIV) need material inspections (M07-3a); the check of installed material (M16-4a) needs deviations (M13-3a); the Monday brief (M17-4a) needs the approvals of the owner (M13-5a); hints (M20-1a) need the base of the assistant (M19-1a). Two slices of step 1 have a tail that waits: the checklist in an inspection for M18-5a, the expiry calendar on the staff pages for M11-5a. In step 3 the deviation part of M23-2a waits for M13-1a.
 
-**After release 1:** R2 (planning, money, phone app), R3 (payroll, purchasing, stock, plant, 3D viewer), R4 (company accounts, tax), R5 (the assistant that reads drawings), then integrations. If a buyer asks for one of the parts named in the brochures, that part moves forward; the phone app and payroll are the likely ones.
+**Asked for, and without a slice until the audit of 1 January 2027.** They belong to release 1 and come on top of the 174 slices:
+
+| New slice | What | Comes from | Step, lane |
+| --- | --- | --- | --- |
+| M02-14 | Instructions of the consultant and correspondence: letters, memos, acknowledgement | L-040, L-041, DC-7 | 2, Documents |
+| M02-15 | A QR code on a drawing that says whether the revision is current | L-033, U-06, DC-10 | 2, Documents |
+| P-MEDIA | Short videos and voice notes as evidence, scanned and limited in size | L-016, U-01 | 2, Platform |
+| P-SEARCH | Text of documents, reading of scans in English and Arabic, one search over everything a person may see (ADR-0016) | U-02, PL-17, L-061 | 2, Platform; before the assistant |
+| M11-9 | The assistant checks a staff document against its attachment and writes a note, never a block | L-057, RULINGS §10 | 2, People; after P-SEARCH |
+| M23-8 | Approval of subcontractors and suppliers | U-106 | 3, Specified against submitted |
+| M23-9 | The submittals that a specification book asks for, proposed line by line; a person accepts each | U-113 | 3, after M23-1a and P-SEARCH |
+| M04-8 | The progress report in the format a government client asks for | L-025 | 6, Later parts |
+| P-GOV | The checks GOV-01 to GOV-25 for a government client | L-030 | 6, Hardening |
+
+**After release 1,** slice by slice in [later-releases-plan.md](later-releases-plan.md): R2 (planning, money, phone app), R3 (payroll, purchasing, stock, plant, 3D viewer), R4 (company accounts, tax), R5 (the assistant that reads drawings), then integrations. If a buyer asks for one of the parts named in the brochures, that part moves forward; the phone app and payroll are the likely ones.
 
 **How each slice is built,** every time: a brief from `docs/AGENT_PLAYBOOK.md`; the migration as a draft; tests through a real session for every party, also for the one that must not see it; the page in English and Arabic from 390 to 1440 px; example data; a browser test of the story; one independent review, and a security review where rights, money or personal data are touched; clean checks; the number; the merge; the example page removed from the demo.
 
@@ -396,8 +410,8 @@ On main: M23-4a, M23-4b, M23-6b.
 | R1 hardening and pilot (phase 6) | Security review, accessibility audit, speed budgets, backup and restore drill, the first client's installation in the UAE, a pilot on a live project | Not started |
 | R2 (phase 7) | Primavera and MS Project import, bill of quantities, estimation, payment certificates with amounts, claims, bonds and insurance, risk register, **the phone app** that works offline, WhatsApp and push messages, open interface, a programme written in the app (U-114), measuring on a drawing (U-115), overlay of two revisions | Not started |
 | R3 (phase 8) | **Payroll** with the wage protection file, workforce, purchasing, imports, stock, concrete, plant and fleet, camps, **the 3D model viewer** | Not started |
-| R4 (phase 9) | **Company accounts**, VAT, corporate tax, committed cost, testing and commissioning, defects period, disputes, reading of bills (U-117) | Not started |
-| R5 (phase 10) | The assistant that reads drawings, checks submittals against the specification, drafts in two languages, warns from the daily reports (U-116), and lists the submittals of a specification book (U-113) | Not started |
+| R4 (phase 9) | **Company accounts**, VAT, corporate tax, committed cost, testing and commissioning, disputes, reading of bills (U-117) | Not started |
+| R5 (phase 10) | The assistant that reads drawings, checks submittals against the specification, drafts in two languages, warns from the daily reports (U-116) | Not started |
 | Phase 11 | Two-way Primavera, BIM and clashes, gate hardware, UAE PASS, business intelligence, telematics | Not started |
 
 The payroll, wage, VAT and tax rules need a professional review before anybody relies on them (ADR-0006). Procore, Autodesk and Aconex are still to be compared in `docs/product/competitor-gaps.md`.

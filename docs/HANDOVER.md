@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 15:50 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and eleven workers run since 15:29. The demo on Render is switched off (L-102).
+**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and eleven workers run since 15:29. The demo on Render is switched off (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-103), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -28,7 +28,7 @@ brought up to date every 30 minutes (L-067).
 ### The demo is off until the product is finished
 
 - **The owner spends nothing on Render until the project is fully done (L-102, L-103).** Deploy nothing there and switch nothing on.
-- **Its ten services were suspended on 1 January 2027 at about 15:35 UTC.** The pause planned for 24 December had not happened, so they had run since 23 December. The database `pm-demo-db` cannot be suspended or deleted with the tools of a session: the owner deletes the project `mubinflow-project-management` in the Render dashboard. Until then the database and a 1 GB disk may still cost money. Touch nothing else in that Render account.
+- **Its ten services were suspended on 1 January 2027 at about 15:30 UTC.** The pause planned for 24 December had not happened, so they had run since 23 December. The database `pm-demo-db` cannot be suspended or deleted with the tools of a session: the owner deletes the project `mubinflow-project-management` in the Render dashboard. Until then the database and a 1 GB disk may still cost money. Touch nothing else in that Render account.
 - The version that ran was `853e0159`; the whole story had passed on the real address (#483). All its data is invented, so nothing is lost with it. `render_up.py` builds a demo again from nothing.
 - **Update 1 was built and never deployed:** branch `claude/p4-demo-host-final`, `db538b88` (the one-piece logo, the photo-like building, two corrections on Home and Progress). Its full checks have not run on that head.
 - **For the presenter:** `docs/runbooks/demo-presenter.md`. A laptop of 1440 px is best. Print the saved stamped drawing, not the page.
@@ -171,7 +171,9 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | 5. Safety, chat, assistant | Safety (M08-1a, M08-2a, M08-3a, M08-4a, M08-5a); Chat (M21-1a, M21-2a, M21-3a, M21-4b); Assistant (M19-1a, M19-2a, M19-3a, M19-4b, M19-5a); Hints (M20-1a, M20-2a, M20-3a, M20-4a); Attendance and widgets (M10-4a, M10-5a, L61-WIDGET) | No example page is left in the demo. AI answers only what it can prove from the reference, and stays off for government clients. |
 | 6. Ready for the first client | Later parts of R1 (M03-7a, M04-7a, M09-6a, M10-7a, M12-4a, M13-7a, M15-5a, M18-6b); Release and client copies (L59-RELEASE); Hardening (M01-5) | The exit criteria of phase 6 in `docs/ROADMAP.md`. |
 
-**Later releases:** R2 brings Primavera import, bill of quantities, claims with amounts and the phone app; R3 payroll, purchasing, stock, plant and the 3D viewer; R4 company accounts, tax and testing and commissioning; R5 the assistant that reads drawings; then integrations.
+**Found by the audit:** nine things the owner asked for had no slice; they are in the pending builds now (M02-14, M02-15, P-MEDIA, P-SEARCH, M11-9, M23-8, M23-9, M04-8, P-GOV).
+
+**Later releases,** cut into slices in [docs/product/later-releases-plan.md](product/later-releases-plan.md): R2 brings Primavera import, bill of quantities, claims with amounts and the phone app; R3 payroll, purchasing, stock, plant and the 3D viewer; R4 company accounts, tax and testing and commissioning; R5 the assistant that reads drawings; then integrations.
 
 ## Active work
 
@@ -191,7 +193,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W10 | `session_01VEtrwm9tZxarAqz2HPeeBg` | M18-3a, M18-4b, M18-5a |
 | W11 | `session_01VEtrwmmde3Zd5wzv8kV2bJ` | M04-4a, M04-5a, the page of M05-4b, M04-6b |
 
-**Next, as places free up:** #348, #416 then M19-1a, documents (M02-6a), variations (M13-1a), the portals (L61-PORTAL, L61-RECORD), the slice plan of releases 2 to 5, Dependabot.
+**Next, as places free up:** #348, #416 then M19-1a, documents (M02-6a), variations (M13-1a), the portals (L61-PORTAL, L61-RECORD), Dependabot.
 
 **Decided:** the consultant who reviews a document may also download its CAD file; a client and other contractors may not (#502).
 
