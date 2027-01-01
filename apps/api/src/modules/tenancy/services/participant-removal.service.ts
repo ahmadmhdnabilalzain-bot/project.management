@@ -37,6 +37,8 @@ export interface RemovalCaller {
 
 /** Records about a named person: the client side and consultants take them only for their own. */
 const NAMED_PEOPLE_TYPES: readonly string[] = ['attendance_event'];
+/** The answer is kept for a replay, which has a size limit. The audit log names every record. */
+export const MAX_LISTED_TAKEN_BACK = 200;
 const OUTSIDE_NAMES: readonly string[] = ['developer', 'consultant'];
 
 interface Subject {
@@ -83,7 +85,8 @@ export class ParticipantRemovalService {
       ? { openSteps: 0, namedLater: 0 }
       : await workflowStandingOf(tx, appointment.organisationId);
     // A record that is taken back holds one open step, the company's own: not a blocker.
-    const openSteps = open - takeBack.length;
+    // The two are read one after the other, so a step decided in between must not give a minus.
+    const openSteps = Math.max(0, open - takeBack.length);
     const leftBehind = async (kind: LeftBehindKind): Promise<number> =>
       stays ? 0 : this.takeBacks.leftBehind(kind, tx, bindingOf(appointment), caller.projectId);
     // In turn: each count rebinds the party of the one transaction.
@@ -142,8 +145,16 @@ export class ParticipantRemovalService {
     // decision and of every grant.
     await this.takeBacks.lock(tx, leaving, takeBack);
     await this.grants.lockProject(tx);
+    // Read again under the lock: another removal of the same company may have ended meanwhile.
+    const now = await this.subject(tx, caller, participantId);
+    if (now.staysThroughAnother !== staysThroughAnother) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.illegalTransition,
+        'The appointments of this company changed while it was being removed. Try again.',
+      );
+    }
     // While the company is still as the host found it, before it is suspended for the hand-over.
-    await this.takeBacks.takeBack(tx, leaving, takeBack, {
+    const takenBack = await this.takeBacks.takeBack(tx, leaving, takeBack, {
       projectId,
       actorUserId: principal.userId,
     });
@@ -171,7 +182,7 @@ export class ParticipantRemovalService {
     if (openSteps > 0) {
       throw new TenancyRuleError(
         TENANCY_RULES.openSteps,
-        'This company still has approval steps open. It can be removed once they are decided, or the company that submitted the record recalls it.',
+        'This company still has approval steps open. It can be removed once they are decided, or the company that submitted the record withdraws it.',
       );
     }
     await this.audit.record(tx, {
@@ -183,7 +194,13 @@ export class ParticipantRemovalService {
       before: { orgId: appointment.organisationId, status: appointment.status },
       after: { status: 'removed', reason: request.reason },
     });
-    return { participantId, status: 'removed', handedOver, takenBack: takeBack };
+    return {
+      participantId,
+      status: 'removed',
+      handedOver,
+      takenBack: takenBack.slice(0, MAX_LISTED_TAKEN_BACK),
+      takenBackCount: takenBack.length,
+    };
   }
 
   /** The appointment to be ended, for the host only. `404` for one of another project. */

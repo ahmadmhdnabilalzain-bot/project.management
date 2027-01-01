@@ -33,7 +33,7 @@ export interface DepartureDependencies {
 export function submittalDeparture(dependencies: DepartureDependencies): DepartureTakeBack {
   const { repository, workflow, engine, instances, audit } = dependencies;
 
-  const stillInternal = (tx: TenantTransaction, orgId: string) => {
+  const stillInternal = (tx: TenantTransaction, orgId: string, recordId?: string) => {
     const steps = (where: ReturnType<typeof and>) =>
       tx
         .select({ id: submittalReviewSteps.id })
@@ -46,6 +46,7 @@ export function submittalDeparture(dependencies: DepartureDependencies): Departu
       .where(
         and(
           eq(submittalRevisions.ownerOrgId, orgId),
+          recordId === undefined ? undefined : eq(submittals.id, recordId),
           inArray(submittalRevisions.state, ['submitted', 'in_review']),
           isNull(submittals.deletedAt),
           exists(steps(eq(submittalReviewSteps.stepKey, INTERNAL_STEP))),
@@ -61,8 +62,8 @@ export function submittalDeparture(dependencies: DepartureDependencies): Departu
     list: (tx, orgId) => stillInternal(tx, orgId),
     lock: (tx, id) => workflow.lockRecord(tx, { type: SUBMITTAL_RECORD_TYPE, id }),
     async takeBack(tx: TenantTransaction, { projectId, recordId, orgId, actorUserId }: TakeBack) {
-      const found = await stillInternal(tx, orgId);
-      if (!found.some((each) => each.recordId === recordId)) return;
+      const found = await stillInternal(tx, orgId, recordId);
+      if (found.length === 0) return false;
       const before = await repository.find(tx, projectId, recordId);
       const instance = await latestInstance(tx, instances, recordId);
       if (before === null || instance === null) {
@@ -84,6 +85,7 @@ export function submittalDeparture(dependencies: DepartureDependencies): Departu
         before: toAuditSnapshot(before),
         after: toAuditSnapshot(after),
       });
+      return true;
     },
   };
 }

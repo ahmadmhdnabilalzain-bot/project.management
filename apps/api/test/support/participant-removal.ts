@@ -104,5 +104,6 @@ export async function seatedInCompanyOf(
   );
   const browser = new Browser(scene.app);
   await browser.signIn(person.subject);
-  return { ...person, ...colleague, browser };
+  const { organisationId, participantId } = colleague;
+  return { ...person, organisationId, participantId, browser };
 }

@@ -64,7 +64,9 @@ export const removalResultSchema = z.object({
   participantId: z.uuid(),
   status: z.literal('removed'),
   handedOver: z.array(heldRecordsSchema),
+  /** The first of them only: `takenBackCount` is the whole number. */
   takenBack: z.array(takeBackSchema),
+  takenBackCount: z.number().int(),
 });
 export type RemovalResult = z.infer<typeof removalResultSchema>;
 

@@ -242,6 +242,7 @@ describe('a lead consultant that hosts', () => {
     ).toEqual([200, 409]);
     const done = both.find(({ statusCode }) => statusCode === 200);
     expect(done?.json<RemovalResult>().takenBack).toMatchObject([{ recordId: id }]);
+    expect(done?.json<RemovalResult>().takenBackCount).toBe(1);
     expect(await read('host', id)).toMatchObject({ state: 'draft' });
     expect((await call('engineer', 'GET', `/submittals/${id}`)).statusCode).not.toBe(200);
   });

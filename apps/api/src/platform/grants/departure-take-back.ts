@@ -34,7 +34,8 @@ export interface DepartureTakeBack {
   /** The record lock of every path on the record. */
   lock(transaction: TenantTransaction, recordId: string): Promise<void>;
   /** After `lock`: does nothing when the record no longer qualifies. */
-  takeBack(transaction: TenantTransaction, command: TakeBack): Promise<void>;
+  /** False where the record had moved on by itself, so nothing was changed. */
+  takeBack(transaction: TenantTransaction, command: TakeBack): Promise<boolean>;
 }
 
 /** Something of the leaving company that a removal leaves in place: how many, for the host. */
@@ -108,18 +109,21 @@ export class DepartureTakeBacks {
     leaving: PartyBinding,
     records: readonly TakeBackRecord[],
     by: { readonly projectId: string; readonly actorUserId: string },
-  ): Promise<void> {
-    if (records.length === 0) return;
-    await asParty(tx, leaving, (scoped) =>
+  ): Promise<TakeBackRecord[]> {
+    if (records.length === 0) return [];
+    return asParty(tx, leaving, (scoped) =>
       // A company suspended earlier writes no shared record: this is the server closing its work.
       asSystemWriter(scoped, 'participant_removal', async () => {
-        for (const { recordType, recordId } of records) {
-          await this.handler(recordType).takeBack(scoped, {
+        const changed: TakeBackRecord[] = [];
+        for (const record of records) {
+          const done = await this.handler(record.recordType).takeBack(scoped, {
             ...by,
-            recordId,
+            recordId: record.recordId,
             orgId: leaving.partyOrgId,
           });
+          if (done) changed.push(record);
         }
+        return changed;
       }),
     );
   }

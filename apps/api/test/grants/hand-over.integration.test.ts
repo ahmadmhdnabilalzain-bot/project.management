@@ -5,7 +5,7 @@
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { delay, settlesWithin } from '../support/races.js';
+import { settlesWithin } from '../support/races.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
 import { grantHelpers, grantSql, sqlState } from './grants-helpers.js';
 import { SAMPLE_RECORD_TYPE, SAMPLE_TABLE } from './sample-grt-table.js';
@@ -268,6 +268,8 @@ describe('a hand-over and a grant at the same time', () => {
     await noteOf(IDS.consultant);
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
+    let moved: () => void = () => undefined;
+    const handedOver = new Promise<void>((resolve) => (moved = resolve));
     const moving = fixture.asParty(IDS.client, async (tx) => {
       // Not committed yet: to everybody else the consultant is still active, as in a real removal.
       await tx.execute(sql`
@@ -280,9 +282,10 @@ describe('a hand-over and a grant at the same time', () => {
         toOrgId: IDS.contractor,
         reason: 'Left.',
       });
+      moved();
       await held;
     });
-    await delay(300);
+    await Promise.race([handedOver, moving]);
     const late = noteOf(IDS.consultant);
     await expect(settlesWithin(late, 500)).resolves.toBe('blocked');
     release();
