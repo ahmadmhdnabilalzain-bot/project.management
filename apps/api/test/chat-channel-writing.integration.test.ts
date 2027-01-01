@@ -101,6 +101,30 @@ describe('a channel with the client that every consultant has left', () => {
     expect(await write('main_contractor', id)).toBe('done');
   });
 
+  it.each([
+    [
+      'whose company is suspended',
+      `update participants set status = 'suspended', updated_at = now() where id = $1`,
+      `update participants set status = 'active' where id = $1`,
+    ],
+    [
+      'whose seat was removed',
+      `update project_members set deleted_at = now() where participant_id = $1`,
+      `update project_members set deleted_at = null where participant_id = $1`,
+    ],
+  ])('counts no consultant %s', async (_name, change, undo) => {
+    const id = await channelOfThree();
+    const { participantId } = who('lead_consultant');
+    await run(change, [participantId]);
+    try {
+      expect(await write('main_contractor', id)).toBe(SILENT);
+      expect(await write('developer', id)).toBe('done');
+      expect(await write('main_contractor', id)).toBe('done');
+    } finally {
+      await run(undo, [participantId]);
+    }
+  });
+
   it('leaves a channel that never had a consultant, or has no client, as it was', async () => {
     const withClient = await channel('developer', ['main_contractor']);
     const without = await channel('lead_consultant', ['main_contractor', 'contractor_two']);

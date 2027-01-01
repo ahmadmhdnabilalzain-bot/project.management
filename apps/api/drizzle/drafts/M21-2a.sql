@@ -188,14 +188,16 @@ GRANT UPDATE ("current_rev", "edited_at", "deleted_at", "deleted_by", "change_no
 GRANT UPDATE ("next_seq", "next_chain_no", "next_change_no", "chain_head", "last_message_at", "updated_at")
   ON "chat_conversation" TO "pm_app";
 --> statement-breakpoint
--- A channel with the client that every consultant has left: a company of neither side reads it,
--- and writes again once the client side has written or a consultant is back (ADR-0005
--- Amendment 10). Also stamps the text with the database's own clock.
+-- A channel with the client that no consultant is in any more: a company of neither side reads
+-- it, and writes again once the client side has written or a consultant is there (ADR-0005
+-- Amendment 10). A consultant is there only while able to act: a live member and seat of a company
+-- that is active and has logins. Also stamps the text with the database's own clock.
 CREATE FUNCTION "chat_channel_writing_guard"() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-  consultant_left timestamptz;
+  consultant_there boolean;
+  consultant_gone_at timestamptz;
 BEGIN
   NEW.recorded_at := now();
   IF NEW.body IS NULL OR public.chat_caller_side() IN ('client', 'consultant') THEN
@@ -203,23 +205,30 @@ BEGIN
   END IF;
   -- Shared with the other senders, and held apart from any change of the membership.
   PERFORM pg_advisory_xact_lock_shared(hashtextextended(NEW.conversation_id::text, 0));
-  SELECT max(m.left_at) INTO consultant_left
-    FROM public.chat_member m
-    JOIN public.chat_conversation c
-      ON c.tenant_id = m.tenant_id AND c.id = m.conversation_id AND c.kind = 'channel'
-    JOIN public.participants p
-      ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
-   WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
-     AND m.conversation_id = NEW.conversation_id
-     AND public.chat_side_of(p.party_type) = 'consultant';
-  IF consultant_left IS NULL OR EXISTS (
-    SELECT 1 FROM public.chat_member m
+  -- One row for each consultant the channel ever had: there now, or gone since when.
+  WITH consultants AS (
+    SELECT m.left_at IS NULL AND p.status = 'active' AND p.access_mode = 'user'
+             AND p.deleted_at IS NULL AND seat.live IS TRUE AS there,
+           coalesce(m.left_at, p.deleted_at, seat.removed_at, p.updated_at) AS gone_at
+      FROM public.chat_member m
+      JOIN public.chat_conversation c
+        ON c.tenant_id = m.tenant_id AND c.id = m.conversation_id AND c.kind = 'channel'
       JOIN public.participants p
         ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
+     CROSS JOIN LATERAL (
+       SELECT bool_or(s.deleted_at IS NULL) AS live, max(s.deleted_at) AS removed_at
+         FROM public.project_members s
+        WHERE s.tenant_id = m.tenant_id AND s.project_id = m.project_id
+          AND s.user_id = m.user_id AND s.participant_id = m.participant_id) AS seat
      WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
-       AND m.conversation_id = NEW.conversation_id AND m.left_at IS NULL
+       AND m.conversation_id = NEW.conversation_id
        AND public.chat_side_of(p.party_type) = 'consultant'
-  ) OR NOT EXISTS (
+  )
+  SELECT bool_or(there), max(gone_at) FILTER (WHERE NOT there)
+    INTO consultant_there, consultant_gone_at
+    FROM consultants;
+  -- NULL: the channel never had a consultant.
+  IF consultant_there IS NOT FALSE OR NOT EXISTS (
     SELECT 1 FROM public.chat_member m
       JOIN public.participants p
         ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
@@ -235,7 +244,7 @@ BEGIN
        AND p.id = w.sender_participant_id
      WHERE r.tenant_id = NEW.tenant_id AND r.project_id = NEW.project_id
        AND r.conversation_id = NEW.conversation_id AND r.rev_no = 0
-       AND r.recorded_at > consultant_left AND public.chat_side_of(p.party_type) = 'client'
+       AND r.recorded_at > consultant_gone_at AND public.chat_side_of(p.party_type) = 'client'
   ) THEN
     RETURN NEW;
   END IF;
@@ -243,6 +252,8 @@ BEGIN
     USING ERRCODE = '42501', CONSTRAINT = 'chat_channel_no_consultant';
 END
 $$;
+--> statement-breakpoint
+GRANT SELECT ("updated_at") ON "participants" TO "pm_chat";
 --> statement-breakpoint
 CREATE TRIGGER "chat_channel_writing_guard_insert" BEFORE INSERT ON "chat_message_revision"
   FOR EACH ROW EXECUTE FUNCTION "chat_channel_writing_guard"();
