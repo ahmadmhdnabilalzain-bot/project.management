@@ -123,32 +123,35 @@ CREATE TABLE "workflow_delegation" (
   "starts_on" date NOT NULL,
   "ends_on" date NOT NULL,
   "template_key" text,
-  "scope_project_id" uuid NOT NULL,
+  "project_id" uuid NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   "revoked_at" timestamp with time zone,
   CONSTRAINT "workflow_delegation_dates" CHECK ("starts_on" <= "ends_on"),
   CONSTRAINT "workflow_delegation_not_self" CHECK ("delegator_user_id" <> "delegate_user_id"),
-  CONSTRAINT "workflow_delegation_project_fk" FOREIGN KEY ("tenant_id", "scope_project_id")
+  CONSTRAINT "workflow_delegation_project_fk" FOREIGN KEY ("tenant_id", "project_id")
     REFERENCES "public"."projects"("tenant_id", "id") ON DELETE restrict
 );
 --> statement-breakpoint
 CREATE INDEX "workflow_delegation_in_force_idx" ON "workflow_delegation"
-  USING btree ("tenant_id", "scope_project_id", "owner_org_id", "ends_on");
+  USING btree ("tenant_id", "project_id", "owner_org_id", "ends_on");
 --> statement-breakpoint
 ALTER TABLE "workflow_delegation" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "workflow_delegation" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
-CREATE POLICY "tenant_scope" ON "workflow_delegation" AS PERMISSIVE FOR ALL TO "pm_app"
-  USING ("tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid)
-  WITH CHECK ("tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);
+CREATE POLICY "tenant_project_scope" ON "workflow_delegation" AS PERMISSIVE FOR ALL TO "pm_app"
+  USING ("tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND "project_id" = nullif(current_setting('app.project_id', true), '')::uuid)
+  WITH CHECK ("tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND "project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "workflow_delegation" AS RESTRICTIVE FOR ALL TO "pm_app"
   USING ("owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid)
   WITH CHECK ("owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "definer_scope" ON "workflow_delegation" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer"
-  USING ("tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);
+  USING ("tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND "project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "workflow_delegation" TO "pm_app";
 --> statement-breakpoint
@@ -165,19 +168,20 @@ AS $$
   SELECT d.delegator_user_id, d.delegate_user_id, d.template_key
     FROM public.workflow_delegation d
    WHERE d.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-     AND d.scope_project_id = nullif(current_setting('app.project_id', true), '')::uuid
+     AND d.project_id = nullif(current_setting('app.project_id', true), '')::uuid
      AND d.owner_org_id = p_org AND d.revoked_at IS NULL
      AND p_on BETWEEN d.starts_on AND d.ends_on
-     -- A delegate who has left is nobody's stand-in: no work item could be opened for them.
-     AND EXISTS (
-       SELECT 1 FROM public.project_members m
+     -- Both still take part: nobody stands in for a person who has left, or after leaving.
+     AND (
+       SELECT count(DISTINCT m.user_id) FROM public.project_members m
          JOIN public.participants p ON p.tenant_id = m.tenant_id AND p.id = m.participant_id
          JOIN public.users u ON u.tenant_id = m.tenant_id AND u.id = m.user_id
-        WHERE m.tenant_id = d.tenant_id AND m.project_id = d.scope_project_id
-          AND m.user_id = d.delegate_user_id AND m.deleted_at IS NULL AND u.deleted_at IS NULL
+        WHERE m.tenant_id = d.tenant_id AND m.project_id = d.project_id
+          AND m.user_id IN (d.delegator_user_id, d.delegate_user_id)
+          AND m.deleted_at IS NULL AND u.deleted_at IS NULL
           AND p.organisation_id = p_org AND p.status = 'active' AND p.access_mode = 'user'
           AND p.deleted_at IS NULL
-     )
+     ) = 2
 $$;
 --> statement-breakpoint
 -- ALTER FUNCTION ... OWNER TO needs CREATE on the schema for the new owner, taken straight back.

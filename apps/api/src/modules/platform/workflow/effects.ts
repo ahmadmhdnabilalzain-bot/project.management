@@ -21,7 +21,7 @@ import {
   type WorkflowState,
 } from './domain/index.js';
 import { flattenSteps } from './domain/definition.js';
-import { eligibleOf } from './domain/rules.js';
+import { barredFrom, eligibleOf } from './domain/rules.js';
 import type { DelegationRepository } from './persistence/delegation-repository.js';
 import type { WorkItemGateway } from './persistence/work-item-gateway.js';
 import type { ClassKey } from './persistence/tables.js';
@@ -195,12 +195,13 @@ export class EffectApplier {
     const step = stepOf(after, stepId);
     const entry = flattenSteps(definition).find((found) => found.step.key === step.key);
     const today = dubaiDateOf(this.clock.now());
+    const isBarred = entry === undefined ? undefined : barredFrom(after, entry);
     const standIns: Candidate[] = [];
     for (const organisationId of new Set(step.candidates.map((c) => c.organisationId))) {
       const links = await this.delegations.inForce(tx, organisationId, today, after.templateKey);
       for (const candidate of step.candidates) {
         if (candidate.organisationId !== organisationId) continue;
-        for (const userId of delegatesOf(links, candidate.userId)) {
+        for (const userId of delegatesOf(links, candidate.userId, isBarred)) {
           standIns.push({ userId, organisationId });
         }
       }

@@ -73,6 +73,7 @@ export class DelegationRepository {
   /** Ends the delegator's own delegation, or null when there is none of theirs still running. */
   async revoke(
     tx: TenantTransaction,
+    projectId: string,
     id: string,
     delegatorUserId: string,
     at: Date,
@@ -83,6 +84,7 @@ export class DelegationRepository {
       .where(
         and(
           eq(workflowDelegation.id, id),
+          eq(workflowDelegation.projectId, projectId),
           eq(workflowDelegation.delegatorUserId, delegatorUserId),
           isNull(workflowDelegation.revokedAt),
         ),

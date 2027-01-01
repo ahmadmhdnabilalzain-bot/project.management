@@ -19,7 +19,9 @@ import {
   withdrawReturned,
 } from './domain/index.js';
 import { actingForOf } from './domain/delegation.js';
-import type { DeemedWithheldReason, StepState } from './domain/state.js';
+import { flattenSteps } from './domain/definition.js';
+import { barredFrom } from './domain/rules.js';
+import type { DeemedWithheldReason, StepState, WorkflowState } from './domain/state.js';
 import type { ActorContext } from './ports.js';
 import { dubaiDateOf } from '../../../platform/calendar/index.js';
 import { DelegationRepository } from './persistence/delegation-repository.js';
@@ -204,7 +206,7 @@ export class WorkflowEngineService {
         actorId: command.actor.userId,
         actingForId: await this.actingFor(
           tx,
-          state.templateKey,
+          state,
           state.steps.find((step) => step.id === command.stepId),
           command.actor,
         ),
@@ -223,8 +225,8 @@ export class WorkflowEngineService {
    */
   async actingFor(
     tx: TenantTransaction,
-    templateKey: string,
-    step: Pick<StepState, 'candidates'> | undefined,
+    state: WorkflowState,
+    step: Pick<StepState, 'key' | 'candidates'> | undefined,
     actor: Pick<ActorContext, 'userId' | 'organisationId'>,
   ): Promise<string | null> {
     const candidateIds = (step?.candidates ?? [])
@@ -234,8 +236,20 @@ export class WorkflowEngineService {
       return null;
     }
     const today = dubaiDateOf(this.clock.now());
-    const links = await this.delegations.inForce(tx, actor.organisationId, today, templateKey);
-    return actingForOf(links, candidateIds, actor.userId);
+    const { delegations, options } = this;
+    const links = await delegations.inForce(tx, actor.organisationId, today, state.templateKey);
+    if (links.length === 0) {
+      return null;
+    }
+    const { definition } = await options.templates.load(
+      tx,
+      state.templateKey,
+      state.templateVersion,
+    );
+    const entry = flattenSteps(definition).find((found) => found.step.key === step?.key);
+    return entry === undefined
+      ? null
+      : actingForOf(links, candidateIds, actor.userId, barredFrom(state, entry));
   }
 
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
@@ -243,7 +257,7 @@ export class WorkflowEngineService {
     let detail: AuditDetail | undefined;
     const run = async (loaded: LoadedInstance, template: StoredTemplate, deps: EngineDeps) => {
       const step = loaded.state.steps.find((candidate) => candidate.id === command.stepId);
-      const actingForId = await this.actingFor(tx, loaded.state.templateKey, step, command.actor);
+      const actingForId = await this.actingFor(tx, loaded.state, step, command.actor);
       detail =
         actingForId === null
           ? undefined
@@ -279,7 +293,7 @@ export class WorkflowEngineService {
     let actingForId: string | null = null;
     const ask = async (loaded: LoadedInstance, template: StoredTemplate, deps: EngineDeps) => {
       const step = loaded.state.steps.find((candidate) => candidate.id === command.stepId);
-      actingForId = await this.actingFor(tx, loaded.state.templateKey, step, command.actor);
+      actingForId = await this.actingFor(tx, loaded.state, step, command.actor);
       return requestClarification(
         loaded.state,
         template.definition,

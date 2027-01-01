@@ -178,3 +178,8 @@ export function eligibleCandidates(
   }
   return eligibleOf(state, entry, step.candidates);
 }
+
+/** Whom maker-checker keeps off a step, for a walk along a delegation chain. */
+export function barredFrom(state: WorkflowState, entry: FlatStep): (userId: string) => boolean {
+  return (userId) => violatedRule(state, entry, userId) !== null;
+}

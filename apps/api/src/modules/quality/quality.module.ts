@@ -52,7 +52,7 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
                 candidate.userId === userId && candidate.organisationId === organisationId,
             );
             // A delegate sees the step they stand in for as theirs to decide.
-            if (own || (await engine.actingFor(tx, state.templateKey, one, actor)) !== null) {
+            if (own || (await engine.actingFor(tx, state, one, actor)) !== null) {
               step = one;
               break;
             }

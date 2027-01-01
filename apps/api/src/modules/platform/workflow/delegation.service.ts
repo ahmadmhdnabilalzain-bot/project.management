@@ -9,7 +9,7 @@ import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import { actingForOf, delegatesOf } from './domain/delegation.js';
 import { flattenSteps } from './domain/definition.js';
-import { eligibleOf } from './domain/rules.js';
+import { barredFrom } from './domain/rules.js';
 import type { StepState, WorkflowState } from './domain/state.js';
 import type {
   DelegationRepository,
@@ -81,7 +81,7 @@ export class DelegationService {
       startsOn: body.startsOn,
       endsOn: body.endsOn,
       templateKey: body.templateKey ?? null,
-      scopeProjectId: projectId,
+      projectId,
     });
     await audit.record(tx, {
       actorType: 'user',
@@ -107,7 +107,7 @@ export class DelegationService {
     this.assertMayDelegate(request);
     const { actor, projectId } = request;
     const { delegations, audit, clock } = this.dependencies;
-    const row = await delegations.revoke(tx, id, actor.userId, clock.now());
+    const row = await delegations.revoke(tx, projectId, id, actor.userId, clock.now());
     if (row === null) {
       throw notFound();
     }
@@ -158,7 +158,7 @@ export class DelegationService {
         const { state, step } = await this.stepOf(tx, item);
         if (step === undefined || !(await this.holdsStep(tx, actor, state, step))) continue;
         if (row.templateKey !== null && row.templateKey !== state.templateKey) continue;
-        if (!(await this.mayTake(tx, state, step.key, actor.organisationId, userId))) {
+        if (!(await this.mayTake(tx, actor, state, step.key, userId))) {
           continue;
         }
         await workItems.open(tx, {
@@ -195,7 +195,27 @@ export class DelegationService {
       today,
       state.templateKey,
     );
-    return actingForOf(links, candidateIds, actor.userId) !== null;
+    const isBarred = barredFrom(state, await this.entryOf(tx, state, step.key));
+    return actingForOf(links, candidateIds, actor.userId, isBarred) !== null;
+  }
+
+  /** Whether a chain to this person passes nobody who is barred, and they are not barred. */
+  private async mayTake(
+    tx: TenantTransaction,
+    actor: ActorContext,
+    state: WorkflowState,
+    stepKey: string,
+    userId: string,
+  ): Promise<boolean> {
+    const today = dubaiDateOf(this.dependencies.clock.now());
+    const links = await this.dependencies.delegations.inForce(
+      tx,
+      actor.organisationId,
+      today,
+      state.templateKey,
+    );
+    const isBarred = barredFrom(state, await this.entryOf(tx, state, stepKey));
+    return delegatesOf(links, actor.userId, isBarred).includes(userId);
   }
 
   /** The delegate, and whoever the delegate has in turn delegated to (R-36). */
@@ -226,7 +246,10 @@ export class DelegationService {
         const candidateIds = step.candidates.map((candidate) => candidate.userId);
         if (candidateIds.includes(userId)) continue;
         const links = await delegations.inForce(tx, actor.organisationId, today, state.templateKey);
-        if (actingForOf(links, candidateIds, userId) !== null) continue;
+        const isBarred = barredFrom(state, await this.entryOf(tx, state, step.key));
+        if (!isBarred(userId) && actingForOf(links, candidateIds, userId, isBarred) !== null) {
+          continue;
+        }
         // A submitter's own item, such as a question to answer, stays.
         if (state.submitterId === userId) continue;
         await workItems.close(tx, item.stepId, 'cancelled', userId);
@@ -234,20 +257,18 @@ export class DelegationService {
     }
   }
 
-  private async mayTake(
-    tx: TenantTransaction,
-    state: WorkflowState,
-    stepKey: string,
-    organisationId: string,
-    userId: string,
-  ): Promise<boolean> {
+  /** The step in its definition, which holds who maker-checker keeps off it. */
+  private async entryOf(tx: TenantTransaction, state: WorkflowState, stepKey: string) {
     const template = await this.dependencies.templates.load(
       tx,
       state.templateKey,
       state.templateVersion,
     );
     const entry = flattenSteps(template.definition).find((found) => found.step.key === stepKey);
-    return entry !== undefined && eligibleOf(state, entry, [{ userId, organisationId }]).length > 0;
+    if (entry === undefined) {
+      throw new Error(`Template ${state.templateKey} has no step ${stepKey}.`);
+    }
+    return entry;
   }
 
   private async stepOf(tx: TenantTransaction, item: OpenStepItem) {

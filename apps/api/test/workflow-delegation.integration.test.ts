@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DelegationRepository } from '../src/modules/platform/workflow/persistence/delegation-repository.js';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import {
   actor,
@@ -47,7 +48,7 @@ const delegate = (dates: { from?: string; to?: string; template?: string } = {})
   rows(
     `insert into workflow_delegation
        (tenant_id, owner_org_id, delegator_user_id, delegate_user_id, starts_on, ends_on,
-        template_key, scope_project_id)
+        template_key, project_id)
      values ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       IDS.tenantA,
@@ -116,6 +117,39 @@ describe('a step that opens while a delegation runs', () => {
     );
 
     expect(await holders(ids)).toEqual([IDS.userAuthor]);
+  });
+
+  it('gives nothing once the delegator has left the project', async () => {
+    await delegate();
+    const leave = (at: string | null) =>
+      rows(`update project_members set deleted_at = $1 where user_id = $2 and project_id = $3`, [
+        at,
+        IDS.userReviewer,
+        IDS.projectA1,
+      ]);
+    const ids = await submitted();
+    await leave(NOW.toISOString());
+    try {
+      await expect(approve(ids)).rejects.toMatchObject({ rule: 'NOT_ASSIGNEE' });
+    } finally {
+      await leave(null);
+    }
+  });
+
+  it('cannot be ended from another project', async () => {
+    await delegate();
+    const [row] = await rows<{ id: string }>('select id from workflow_delegation', []);
+    const end = (projectId: string) =>
+      inScope(
+        harness,
+        actor.reviewer,
+        (tx) =>
+          new DelegationRepository().revoke(tx, projectId, row?.id ?? '', IDS.userReviewer, NOW),
+        projectId,
+      );
+
+    expect(await end(IDS.projectA2)).toBeNull();
+    expect(await end(IDS.projectA1)).not.toBeNull();
   });
 
   it.each([

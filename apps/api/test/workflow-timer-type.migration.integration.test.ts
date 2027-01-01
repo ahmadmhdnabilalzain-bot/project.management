@@ -105,12 +105,19 @@ beforeAll(async () => {
          add column remaining_business_ms bigint, add column clarifications jsonb`,
     );
   }
+  // No delegations exist in an old release; the engine asks for them at every step it opens.
+  await upgrade.admin.query(
+    `create function workflow_delegations_in_force(uuid, date)
+       returns table (delegator_user_id uuid, delegate_user_id uuid, template_key text)
+       language sql as 'select null::uuid, null::uuid, null::text where false'`,
+  );
   await publishSlaTemplate(harness);
   await instanceWithTimer(postgres, harness, 'wsh', randomUUID());
   const conRecord = randomUUID();
   harness.module.register(conRecord, { recordClass: 'con', contractId: IDS.contract });
   await joinContract(postgres, IDS.participantContractor);
   await instanceWithTimer(postgres, harness, 'con', conRecord);
+  await upgrade.admin.query('drop function workflow_delegations_in_force(uuid, date)');
   await upgrade.admin.query('alter table workflow_template_version drop column scope_project_id');
   for (const table of stepTables) {
     await upgrade.admin.query(

@@ -16,6 +16,20 @@ describe('delegation chains', () => {
     expect(delegatesOf([link('a', 'b'), link('b', 'a')], 'a')).toEqual(['b']);
   });
 
+  it('lets nobody who is barred pass a step on, at any place in the chain', () => {
+    const through = [link('boss', 'maker'), link('maker', 'friend')];
+    const barred = (id: string): boolean => id === 'maker';
+
+    expect(actingForOf(through, ['boss'], 'friend', barred)).toBeNull();
+    expect(delegatesOf(through, 'boss', barred)).toEqual([]);
+  });
+
+  it('acts for a candidate who is not barred when there is a choice', () => {
+    const links = [link('maker', 'deputy'), link('boss', 'deputy')];
+
+    expect(actingForOf(links, ['maker', 'boss'], 'deputy', (id) => id === 'maker')).toBe('boss');
+  });
+
   it('names whom a delegate acts for, and nobody for an assignee', () => {
     const links = [link('boss', 'deputy'), link('other', 'boss')];
 
