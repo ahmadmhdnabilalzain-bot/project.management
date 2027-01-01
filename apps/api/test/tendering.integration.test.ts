@@ -193,9 +193,9 @@ describe.each(['developer', 'pmc', 'consultant', 'otherContractor'] as const)(
       );
 
       const list = await outsider.browser.request('GET', tendersUrl());
-      // Another main contractor may list its own tenders; the rest hold no tender permission.
-      if (key === 'otherContractor') expect(list.json()).toMatchObject({ data: [] });
-      else expect(list.statusCode).toBe(403);
+      // Each may list the tenders it is on; a subcontract tender of another company is none.
+      expect(list.statusCode).toBe(200);
+      expect(list.json()).toMatchObject({ data: [] });
     });
   },
 );
@@ -228,7 +228,10 @@ describe.each(['tenant_admin', 'read_only_auditor'])(
       expect(answer(changed)).toEqual(
         answer(await patch(holder, unknown, { titleEn: 'Mine' }, '"1"')),
       );
-      expect((await holder.browser.request('GET', tendersUrl())).statusCode).toBe(403);
+      // The seat of the developer lets it list its own tenders; the company role adds none.
+      expect((await holder.browser.request('GET', tendersUrl())).json()).toMatchObject({
+        data: [],
+      });
     });
   },
 );
