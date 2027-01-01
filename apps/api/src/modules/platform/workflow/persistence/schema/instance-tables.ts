@@ -301,6 +301,10 @@ const stepChecks = (prefix: string, table: StepColumns) => [
   // One row per step of a cycle: a resubmission opens new rows under a higher cycle number.
   unique(`${prefix}_cycle_key_uq`).on(table.tenantId, table.instanceId, table.cycle, table.stepKey),
   index(`${prefix}_instance_idx`).on(table.tenantId, table.instanceId, table.cycle),
+  // The ball in court reads the open steps of one project; decided steps are the many.
+  index(`${prefix}_open_idx`)
+    .on(table.tenantId, table.projectId, table.instanceId)
+    .where(sql`${table.status} = 'open'`),
 ];
 
 export const workflowStep = pgTable('workflow_step', stepColumns(), (table) => [
