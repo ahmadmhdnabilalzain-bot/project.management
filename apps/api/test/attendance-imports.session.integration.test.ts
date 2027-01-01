@@ -334,6 +334,41 @@ describe('importing a terminal’s file', () => {
     expect(unknownWorker.json(), unknownWorker.body).toMatchObject({ code: 'REFERENCE_INVALID' });
   });
 
+  it('lets a gate owner map only their own workers, and names nobody else to the uploader', async () => {
+    const theirs = randomUUID();
+    await run(
+      `insert into worker (id, tenant_id, owner_org_id, employer_org_id, full_name)
+       values ($1, $2, $3, $3, 'Another Firm Person')`,
+      [theirs, TENANT, otherContractor.organisationId],
+    );
+    await run(
+      `insert into project_person (tenant_id, project_id, owner_org_id, employer_org_id, worker_id,
+         trade_id, from_date, status)
+       select $1, $2, $3, $3, $4, t.id, '2020-01-01', 'active' from trade t where t.tenant_id = $1 limit 1`,
+      [TENANT, PROJECT, otherContractor.organisationId, theirs],
+    );
+    const admin = await signedIn(security);
+
+    const mapped = await admin.request(
+      'PUT',
+      `${BASE}/devices/${DEVICE}/worker-map`,
+      headers(),
+      undefined,
+      { entries: [{ externalPersonId: 'B-9', workerId: theirs }] },
+    );
+    const uploaded = await upload(
+      await signedIn(typist),
+      await setMapping(admin),
+      file(`81,${theirs},09/03/2026 07:00,IN`),
+    );
+
+    expect(mapped.json(), mapped.body).toMatchObject({ code: 'REFERENCE_INVALID' });
+    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    expect(uploaded.json()).toMatchObject({ rowCount: 1 });
+    expect(uploaded.body).not.toContain('Another Firm Person');
+    expect(uploaded.body).not.toContain(theirs);
+  });
+
   it('refuses an infected file and another content type', async () => {
     const mappingId = await setMapping(await signedIn(security));
     const browser = await signedIn(typist);

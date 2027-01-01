@@ -111,7 +111,7 @@ export class DeviceMappings {
     map: WorkerMap,
   ): Promise<WorkerMap> {
     await this.ownDevice(tx, caller, projectId, deviceId);
-    const known = await this.rosterIds(tx, projectId);
+    const known = await this.ownRosterIds(tx, caller, projectId);
     if (map.entries.some((entry) => !known.has(entry.workerId))) {
       throw new ImportError(IMPORT_ERROR_REASONS.workerUnknown);
     }
@@ -167,11 +167,18 @@ export class DeviceMappings {
       .orderBy(attendanceDeviceWorkerMap.externalPersonId);
   }
 
-  async rosterIds(tx: TenantTransaction, projectId: string): Promise<Set<string>> {
+  /** A gate owner maps only their own workers; another company's is as unknown as a missing one. */
+  private async ownRosterIds(
+    tx: TenantTransaction,
+    caller: ImportCaller,
+    projectId: string,
+  ): Promise<Set<string>> {
     const people = await tx
       .select({ workerId: projectPeople.workerId })
       .from(projectPeople)
-      .where(eq(projectPeople.projectId, projectId));
+      .where(
+        and(eq(projectPeople.projectId, projectId), eq(projectPeople.ownerOrgId, caller.orgId)),
+      );
     return new Set(people.map((person) => person.workerId));
   }
 }
