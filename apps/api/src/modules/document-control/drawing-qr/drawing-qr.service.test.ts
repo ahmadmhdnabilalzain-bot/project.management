@@ -1,6 +1,6 @@
 /** The checks of a scan that need no database; the rest runs through real sessions. */
 import { describe, expect, it, vi } from 'vitest';
-import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { DrawingScanService, type DrawingScanDependencies } from './drawing-qr.service.js';
 import { newScanToken } from './scan-token.js';
 
@@ -16,7 +16,7 @@ function service(seatCompany: string) {
   const deps: DrawingScanDependencies = {
     database: { withTenant: (_tenant, work) => work({} as never), withScope },
     seatOf: () => Promise.resolve({ principal: { orgId: seatCompany } } as never),
-    audit: {} as AuditWriter,
+    audit: new AuditWriter(),
     policy: {},
     logger: { warn },
   };
