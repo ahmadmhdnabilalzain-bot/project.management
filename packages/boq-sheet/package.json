@@ -1,0 +1,35 @@
+{
+  "name": "@pm/boq-sheet",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The one reader of bill-of-quantities files and the exact arithmetic of quantities and fils (design bill-of-quantities.md section 4).",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@pm/config": "workspace:*",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
