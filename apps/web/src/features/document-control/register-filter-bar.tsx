@@ -2,6 +2,8 @@ import { DRAWING_CONTAINERS, DRAWING_TYPES } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, PHONE_QUERY, Select, useMediaQuery } from '../../components/ui';
+import { cx } from '../../components/ui/class-names';
+import { STICKY_TOOLS } from '../../components/ui/sticky-tools';
 import { DISCIPLINE_CODES, disciplineOf, DISCIPLINES } from './disciplines';
 import type { RegisterFilters } from './register-filters';
 import { SearchField } from './search-field';
@@ -24,7 +26,10 @@ export function RegisterFilterBar({ filters, onChange }: FilterProps) {
   };
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="register-filters">
+    <div
+      className={cx('mb-4 flex flex-wrap items-center gap-2', STICKY_TOOLS)}
+      data-testid="register-filters"
+    >
       <SearchField
         label={t('filter.search')}
         applied={filters.q ?? ''}

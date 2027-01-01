@@ -868,9 +868,10 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "DEMO_WEB_ORIGIN": "https://web.smoke.invalid",
             "DEMO_API_HOSTPORT": "api.smoke.invalid:3000",
             "DEMO_OIDC_CLIENT_SECRET": password["oidc_client"],
-            "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],
             "DEMO_PASSWORD_CONTRACTOR": password["demo_user"],
+            "DEMO_PASSWORD_MANAGER": password["demo_user"],
+            "DEMO_PASSWORD_CLIENT": password["demo_user"],
         },
     )
 

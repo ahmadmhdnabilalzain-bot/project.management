@@ -3,6 +3,8 @@ import { issuedMinutesSchema, meetingMinutesSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   BASE,
+  asCompany,
+  client,
   consultant,
   contractor,
   drafted,
@@ -99,6 +101,42 @@ describe('minutes of a meeting whose company was suspended since', () => {
       expect(problem.detail).toMatch(/^Item 2: Org .*Choose another company\.$/);
     },
   );
+});
+
+describe('the companies that were given no copy', () => {
+  const rows = 'select organisation_id from meeting_minute_no_copies where minutes_id = ';
+
+  it('are_named_only_to_the_company_that_runs_the_series', async () => {
+    const stopped = await party('main_contractor', 'project_manager');
+    const orgId = stopped.person.organisationId;
+    const held = await meeting('HID', { alsoInvite: [stopped] });
+    await setStanding(stopped, 'suspended');
+    const issued = await issuedOf(held.id, [
+      note('For everybody'),
+      note('For the suspended one', { visibility: 'restricted', taggedOrganisationIds: [orgId] }),
+    ]);
+
+    const seenBy = async (who: Party) =>
+      issuedMinutesSchema.parse((await read(who, `${BASE}/minutes/${issued.id}`)).json())
+        .withoutCopy;
+
+    // Who else was to get a copy, and how it stands, is no business of another reader.
+    expect(await seenBy(contractor)).toEqual([]);
+    expect(await seenBy(client)).toEqual([]);
+    expect(parsed(await read(contractor, minutesUrl(held.id))).issued?.withoutCopy).toEqual([]);
+    // The company that runs the series is told, also a person of it who may give nothing.
+    await setStanding(consultant, 'suspended');
+    const readOnly = await seenBy(consultant);
+    await setStanding(consultant, 'active');
+    expect(readOnly).toEqual([
+      expect.objectContaining({ organisationId: orgId, reason: 'suspended', mayGive: false }),
+    ]);
+
+    const query = `${rows}'${issued.id}'`;
+    expect(await asCompany(consultant, query)).toEqual([{ organisation_id: orgId }]);
+    expect(await asCompany(contractor, query)).toEqual([]);
+    expect(await asCompany(client, query)).toEqual([]);
+  });
 });
 
 describe('an action for a company without a login', () => {

@@ -18,6 +18,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view'],
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
   },
+  project_position: {
+    permissions: ['org_chart:view', 'position:create', 'position:edit', 'position:remove'],
+    reason: 'A seat on the organisation chart belongs to a company: no trade and no area.',
+  },
   meeting: {
     permissions: [
       'meeting:view',
@@ -39,9 +43,14 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: 'One set of reporting times applies to the whole project.',
   },
   drawing_register: {
-    permissions: ['drawing:view'],
+    permissions: ['drawing:view', 'drawing_pin:view'],
     reason:
       'The register names every drawing to everyone on the project; a revision needs a grant.',
+  },
+  drawing_options: {
+    permissions: ['drawing:create'],
+    reason:
+      'The choices of the add-drawing form name no drawing; the trade and area chosen are judged when it is created.',
   },
   form_template: {
     permissions: ['form_template:view'],
@@ -54,6 +63,18 @@ export const TYPES_WITHOUT_DIMENSIONS = {
   tender: {
     permissions: ['tender_package:view', 'tender_package:create', 'tender_package:edit'],
     reason: 'A tender is read by the participants on it, not by a discipline or place.',
+  },
+  progress_plan: {
+    permissions: [
+      'wbs:view',
+      'wbs:edit',
+      'schedule:view',
+      'schedule:import',
+      'schedule:baseline',
+      'baseline:approve',
+      'baseline:acknowledge',
+    ],
+    reason: 'The weights and the baseline programme are of the whole project, across every trade.',
   },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],

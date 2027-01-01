@@ -1,4 +1,5 @@
 {
+  "switchPerson": "Switch person",
   "skipToContent": "Skip to main content",
   "language": {
     "switchTo": "Switch language to {{language}}",
@@ -22,12 +23,19 @@
     "quality": "Quality",
     "open": "Menu",
     "submittals": "Submittals",
-    "meetings": "Meetings"
+    "meetings": "Meetings",
+    "contracts": "Contracts",
+    "blockers": "Blockers",
+    "siteWeather": "Site weather",
+    "siteSettings": "Site settings",
+    "rfis": "Requests for information",
+    "orgChart": "Organisation"
   },
   "projects": {
     "none": "No project selected",
     "select": "Switch project",
-    "loading": "Loading projects…"
+    "loading": "Loading projects…",
+    "listMissing": "The list could not be loaded. Load the page again once you have a signal."
   },
   "theme": {
     "label": "Colour theme",
@@ -43,13 +51,20 @@
     "role": "Role on this project",
     "sections": "Sections",
     "noSections": "No section of this project is open to you yet.",
-    "hello": "Welcome, {{name}}"
+    "hello": "Welcome, {{name}}",
+    "partMissing": "This part could not be loaded. Load the page again once you have a signal."
   },
   "section": {
     "documentControl": "Drawings and their revisions.",
     "quality": "Inspection requests and their results.",
     "submittals": "Materials and shop drawings sent for review.",
-    "meetings": "Meetings, agendas and who attended."
+    "meetings": "Meetings, agendas and who attended.",
+    "contracts": "Who is engaged, under which contract, and until when.",
+    "blockers": "Who holds up whom on site, and until when.",
+    "siteWeather": "The weather of each day, and the days that reached your limits.",
+    "siteSettings": "Reporting times and who reports.",
+    "rfis": "Questions on the drawings and specifications, and their answers.",
+    "orgChart": "Companies, seats and who holds them."
   },
   "partyType": {
     "developer": "Developer",

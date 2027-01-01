@@ -1,6 +1,9 @@
+import documents from 'demo-seed:03-documents-submittals-rfis.yaml';
 import { describe, expect, it } from 'vitest';
-import type { MaterialStatus } from './model';
+import materialsFile from './data/materials.yaml';
+import { type MaterialStatus, submittalsFileSchema } from './model';
 import {
+  mayOpenSubmittal,
   daysOfCover,
   delayDays,
   deliveryState,
@@ -102,5 +105,33 @@ describe('a delivery day', () => {
     ['2026-12-24', false, '2026-12-24'],
   ])('is never a Sunday or 1 January: %s', (day, isPast, expected) => {
     expect(workingDay(day, isPast)).toBe(expected);
+  });
+});
+
+describe('the way from a material to its submittal', () => {
+  const submittals = new Map(
+    submittalsFileSchema.parse(documents).submittals.map((each) => [each.id, each]),
+  );
+  const { materials } = materialsFile as {
+    materials: { id: string; submittal: string | null; responsible_company: string }[];
+  };
+  const withContractor = ['draft', 'submitted', 'contractor_check', 'returned_incomplete'];
+
+  it.each([
+    { side: 'client', companyId: 'dev-cedar-plateau' },
+    { side: 'consultant', companyId: 'lead-alder-finch' },
+    { side: 'contractor', companyId: 'gc-ironbark' },
+  ] as const)('is_a_link_for_the_$side_only_where_the_register_holds_it', (viewer) => {
+    let plain = 0;
+    for (const material of materials) {
+      const submittal = submittals.get(material.submittal ?? '');
+      if (!submittal) continue;
+      const stillOut =
+        withContractor.includes(submittal.status) &&
+        material.responsible_company !== viewer.companyId;
+      expect(mayOpenSubmittal(material, submittal, viewer), material.id).toBe(!stillOut);
+      plain += stillOut ? 1 : 0;
+    }
+    expect(plain).toBeGreaterThan(0);
   });
 });

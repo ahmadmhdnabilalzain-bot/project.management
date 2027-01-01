@@ -23,12 +23,23 @@ async function standIn(name: string, script: string): Promise<string> {
 }
 
 const LIMITS = { maxMemoryBytes: 256 * 2 ** 20, timeoutMs: 1_000 };
+const read = (options: QpdfOptions) =>
+  withRewrite(new Uint8Array([1]), options, ({ rewritten }) => readFile(rewritten));
+/** A stand-in is a shell script, which writes where it likes: it is started as it is. */
 const rewrite = (qpdfPath: string, options: Partial<QpdfOptions> = {}) =>
-  withRewrite(new Uint8Array([1]), { ...LIMITS, qpdfPath, ...options }, ({ rewritten }) =>
-    readFile(rewritten),
-  );
+  read({
+    ...LIMITS,
+    qpdfPath,
+    launch: (program, args) => ({ command: program, args: [...args] }),
+    ...options,
+  });
 
 describe('the qpdf process', () => {
+  it('is confined: a script put in its place cannot even start its shell', async () => {
+    const qpdfPath = await standIn('confined', 'echo done > out.pdf');
+    await expect(read({ ...LIMITS, qpdfPath })).rejects.toMatchObject({ code: 'FAILED' });
+  });
+
   it('is given no environment variable', async () => {
     vi.stubEnv('PM_CANARY', 'not-for-the-parser');
     const out = await rewrite(await standIn('env', '/usr/bin/env > out.pdf'));
@@ -102,5 +113,22 @@ describe('the qpdf process', () => {
       caller.abort(new Error('caller left'));
     }, 100);
     await expect(running).rejects.toThrow('caller left');
+  });
+
+  it('does not write through a link left where its listing goes', async () => {
+    const victim = join(folder, 'victim');
+    await writeFile(victim, 'untouched');
+    // The first run, which rewrites, leaves the link; the second would write the listing into it.
+    const planted = await standIn('planted', `echo x > out.pdf; ln -sf ${victim} xref.txt`);
+
+    await expect(rewrite(planted)).rejects.toMatchObject({ code: 'FAILED' });
+    await expect(readFile(victim, 'utf8')).resolves.toBe('untouched');
+  });
+
+  it.each([
+    ['a link', 'ln -sf /proc/self/environ out.pdf'],
+    ['a pipe', '/usr/bin/mkfifo out.pdf 2>/dev/null; exit 0'],
+  ])('takes nothing where the rewritten file is %s', async (_what, script) => {
+    await expect(rewrite(await standIn('left', script))).rejects.toMatchObject({ code: 'FAILED' });
   });
 });

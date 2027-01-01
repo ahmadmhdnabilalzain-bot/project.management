@@ -126,7 +126,7 @@ The wordmark is "Mubin" in Montserrat Bold and "Flow" in Montserrat Light, writt
 - **Minimum size:** the wordmark is never narrower than 96 px. Below that, use the monogram.
 - **Never:** change the weights, the case or the spacing, recolour it outside the variants above, add effects, stretch it, or place it on a busy background.
 - **In the Arabic interface:** the Latin wordmark stays as it is. Only the descriptor beside it is translated. There is no Arabic wordmark.
-- **The lockup:** `Lockup` (`src/components/ui/wordmark.tsx`) is the only way the two are set together: the wordmark, an en dash and the descriptor on one baseline, the capitals of both at one height. It stands in the top bar (also when a page is printed), on the screens before sign-in and, drawn by the sign-in theme, on the pages of the identity provider.
+- **The lockup:** `Lockup` (`src/components/ui/wordmark.tsx`) is the only way the two are set together: the wordmark, an en dash and the descriptor on one baseline and at one scale. "Projects" is drawn in the letters of "Flow" (Montserrat Light, SIL Open Font License), so the three read as one logo (L-097); the Arabic word, or the descriptor of a client's own copy, is type of the same size in Alexandria. It stands in the top bar (also when a page is printed), on the screens before sign-in and, drawn by the sign-in theme, on the pages of the identity provider.
 - **Open items from MubinFlow:** the Montserrat licence text is to be confirmed before registration, and no trademark clearance has been done for the UAE register.
 
 ### Product naming

@@ -5,12 +5,20 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { PDFName } from '@cantoo/pdf-lib';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { addStandIn, buildCompositor } from '../../../../test/support/overlay-build.js';
 import { overlayPdf, seenText, sourcePdf } from '../../../../test/support/overlay-fixtures.js';
+import type * as Confine from '../../process/confine.js';
+import { confined } from '../../process/confine.js';
 import { permissionFlags } from './permissions.js';
 import { createOverlayCompositor, type OverlayCompositor } from './sandbox.js';
 import { ABANDONED_AFTER_MS } from './workspace.js';
+
+// The real launcher, watched: that the process is started through it shows nowhere else.
+vi.mock('../../process/confine.js', async (load) => {
+  const real = await load<typeof Confine>();
+  return { ...real, confined: vi.fn(real.confined) };
+});
 
 const MiB = 1024 * 1024;
 /** The limits a process is given with its request. */
@@ -58,6 +66,16 @@ describe('the overlay compositor process', () => {
       pageNumbers: [1],
     });
     expect((await seenText(out)).map((item) => item.text)).toContain('ANCHOR');
+  });
+
+  it('starts the process confined, with nothing to write', async () => {
+    vi.mocked(confined).mockClear();
+    await compositor.pageFrames(await onePage());
+
+    expect(confined).toHaveBeenCalledOnce();
+    const [program, , confinement] = vi.mocked(confined).mock.calls[0] ?? [];
+    expect(program).toBe(process.execPath);
+    expect(confinement?.write).toBeUndefined();
   });
 
   it('gives the process no file, network, program or environment variable', async () => {

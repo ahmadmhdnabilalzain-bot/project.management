@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, Inject, Param, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   AllowedWhileSuspended,
@@ -7,7 +7,6 @@ import {
   RequirePermission,
 } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
-import { nextLink } from '../../platform/http/next-link.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
@@ -21,10 +20,6 @@ import {
   appointCompanyRoleSchema,
   appointRoleRoute,
   type CompanyMember,
-  type CompanyMemberList,
-  listMembersQuerySchema,
-  type ListMembersQuery,
-  listMembersRoute,
   membershipIdParamSchema,
   organisationIdParamSchema,
   removeRoleRoute,
@@ -44,31 +39,13 @@ function actorOf(request: FastifyRequest): CompanyActor {
   return { tenantId: principal.tenantId, userId: principal.userId, orgId: principal.orgId };
 }
 
-/** HTTP transport for the members of a company and their staff roles. */
+/** HTTP transport for the staff roles of a company's members. */
 @Controller()
 export class CompanyRoleController {
   constructor(
     @Inject(CompanyRoleService) private readonly service: CompanyRoleService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
-
-  @Route(listMembersRoute)
-  @CompanyRoute()
-  @RequirePermission('user:view', companyMembersResource)
-  async list(
-    @Req() request: FastifyRequest,
-    @Res({ passthrough: true }) reply: FastifyReply,
-    @Param('organisationId', organisationPipe) organisationId: string,
-    @Query(new ZodValidationPipe(listMembersQuerySchema)) query: ListMembersQuery,
-  ): Promise<CompanyMemberList> {
-    const list = await this.service.list(actorOf(request), query);
-    const { limit, nextCursor } = list.page;
-    if (nextCursor !== null) {
-      const path = listMembersRoute.path.replace('{organisationId}', organisationId);
-      reply.header('link', nextLink(path, { limit, cursor: nextCursor }));
-    }
-    return list;
-  }
 
   @Route(appointRoleRoute)
   @CompanyRoute()

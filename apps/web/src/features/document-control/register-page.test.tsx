@@ -24,6 +24,13 @@ afterEach(() => {
 });
 
 describe('drawing register', () => {
+  it('shows_the_number_printed_on_the_sheet_beside_ours', async () => {
+    await open({ pages: [[drawing({ sheetNumber: 'HV-220/7' })]] });
+
+    expect(await screen.findByText('HV-220/7')).toBeInTheDocument();
+    expect(screen.getByText(drawing().ref)).toBeInTheDocument();
+  });
+
   it('lists_each_drawing_with_the_revision_that_is_current', async () => {
     await open();
     const table = await screen.findByRole('table', { name: 'Drawing register' });
