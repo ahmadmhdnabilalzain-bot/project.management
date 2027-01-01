@@ -35,15 +35,19 @@ interface Shown {
   readonly revision: DrawingRevision | undefined;
 }
 
+/** Only a revision that is or was published can carry a pin. */
+const hasPins = (revision: DrawingRevision): boolean =>
+  revision.container === 'published' || revision.container === 'archived';
+
 /** A pin goes on the current published revision of a drawing that stands. */
 const takesPins = (drawing: DrawingDetail, revision: DrawingRevision | undefined): boolean =>
   drawing.status !== 'void' &&
-  revision?.container === 'published' &&
+  revision !== undefined &&
   drawing.currentRevision?.id === revision.id;
 
 export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const can = useCan();
-  const maySee = revision !== undefined && can(PIN_VIEW);
+  const maySee = revision !== undefined && hasPins(revision) && can(PIN_VIEW);
   const isCurrent = takesPins(drawing, revision);
   const [mode, setMode] = useState<PinMode>(IDLE);
   const [showClosed, setShowClosed] = useState(false);

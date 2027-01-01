@@ -272,10 +272,6 @@ describe('pins on a drawing', () => {
   it.each([
     ['a_void_drawing', detail({ status: 'void' })],
     ['a_revision_that_is_not_the_current_one', detail({ currentRevision: null })],
-    [
-      'a_current_revision_that_is_not_published',
-      detail({ revisions: [revision({ container: 'shared' })] }),
-    ],
   ])('offers_no_change_on_%s', async (_case, shown) => {
     const { user } = await open({ detail: shown });
 
@@ -285,6 +281,18 @@ describe('pins on a drawing', () => {
     expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a pin' })).not.toBeInTheDocument();
   });
+
+  // A pin stands only on a published revision, so one that never was has none to speak of.
+  it.each(['wip', 'shared'] as const)(
+    'says_nothing_of_pins_on_a_%s_revision',
+    async (container) => {
+      const fake = fakePins({ detail: detail({ revisions: [revision({ container })] }) });
+      await renderApp({ path: base, apiClient: fake.client, permissions: ALL });
+
+      expect(await screen.findByRole('heading', { name: 'Revisions' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Pins' })).not.toBeInTheDocument();
+    },
+  );
 
   it('shows_the_pins_of_closed_blockers_only_when_asked', async () => {
     const closed = pin({ record: { ...pin().record, closed: true } });
