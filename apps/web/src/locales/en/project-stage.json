@@ -1,0 +1,32 @@
+{
+  "title": "Project stage",
+  "position": "Stage {{at}} of {{of}}",
+  "next": "Next: {{stage}}.",
+  "move": "Move the stage",
+  "who": "Moved by a person of the developer or its project manager with the role “Employer's representative on tenders”, or, on a project without them, by the “Design manager (lead consultant)” of the lead consultant that hosts it. It can be moved once.",
+  "notShown": "The stage is shown to people seated on this project. Give the person who moves it the role “Employer's representative on tenders”. Nobody can give it to themselves. That person moves it from the Home page of the project.",
+  "once": "This can be done only once, and cannot be undone here. Choose the stage the project is really at.",
+  "to": "Move to",
+  "choose": "Choose…",
+  "reason": "Why the project is at that stage",
+  "confirm": "Move",
+  "missingStage": "Choose a stage.",
+  "missingReason": "Say why.",
+  "name": {
+    "appointment": "Appointment",
+    "design": "Design",
+    "tender": "Tender",
+    "award": "Award",
+    "construction": "Construction",
+    "handover": "Handover"
+  },
+  "opens": {
+    "design": "Drawings open, and tenders can be prepared.",
+    "tender": "The tender goes to the bidders. Nothing else opens until the award.",
+    "award": "Submittals, requests for information, inspection plans, subcontracts and the programme open.",
+    "construction": "Site records open: daily reports, blockers, inspections, variations and payment claims.",
+    "handover": "The programme and new tenders close. Site records stay open."
+  },
+  "cancel": "Cancel",
+  "failed": "The change was not made"
+}

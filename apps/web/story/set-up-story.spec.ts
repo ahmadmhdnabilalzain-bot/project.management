@@ -27,7 +27,10 @@ const HOST = 'contracts.client';
 const CONSULTANT = 'contracts.consultant';
 const CONTRACTOR = 'contracts.main';
 const ENGINEER = 'story.manager';
-type Person = typeof HOST | typeof CONSULTANT | typeof CONTRACTOR | typeof ENGINEER;
+/** A second person of the host, who may be given what opens money. */
+const REPRESENTATIVE = 'contracts.second';
+type Person =
+  typeof HOST | typeof CONSULTANT | typeof CONTRACTOR | typeof ENGINEER | typeof REPRESENTATIVE;
 
 const HOST_COMPANY = 'Creek Developments';
 const BUILDER_AR = 'الخليج للبناء';
@@ -247,6 +250,62 @@ test("the host imports the project's work packages and places from files", async
   });
 });
 
+test('the stage is moved by the representative, once, after a question', async ({ browser }) => {
+  const host = pageOf(HOST);
+  await host.setViewportSize(DESK);
+  await host.goto(projectPath);
+  const section = host.getByRole('region', { name: 'Project stage' });
+
+  await test.step('an administrator without a seat on the project is told who sees it', async () => {
+    await expect(section).toContainText('people seated on this project');
+    await expect(section.getByRole('button')).toHaveCount(0);
+  });
+
+  let representative: Page;
+  await test.step('they give the role to a second person of theirs, who signs in', async () => {
+    await host.goto('/set-up/companies');
+    await host.getByRole('link', { name: HOST_COMPANY }).click();
+    await host.getByRole('button', { name: 'Invite a person' }).click();
+    const link = await linkFor(host, 'Rana Saleh', `${REPRESENTATIVE}@example.com`);
+    representative = await accept(browser, REPRESENTATIVE, link);
+
+    await host.goto(projectPath);
+    await host.getByRole('link', { name: HOST_COMPANY }).click();
+    await host.getByRole('button', { name: 'Add a person' }).click();
+    const dialog = dialogOf(host);
+    await dialog
+      .getByLabel('Person', { exact: false })
+      .first()
+      .selectOption({ label: 'Rana Saleh' });
+    await dialog
+      .getByRole('checkbox', { name: "Employer's representative on tenders", exact: true })
+      .check();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('the move asks for a stage and a reason, then cannot be repeated', async () => {
+    const theirs = representative.getByRole('region', { name: 'Project stage' });
+    await representative.setViewportSize(DESK);
+    await representative.goto('/');
+    await expect(theirs).toContainText('Stage 2 of 6');
+    await theirs.getByRole('button', { name: 'Move the stage' }).click();
+    await expect(dialogOf(representative)).toContainText('only once');
+    await dialogOf(representative).getByLabel('Move to').selectOption({ label: 'Construction' });
+    await dialogOf(representative).getByLabel('Why the project').fill('The works are on site.');
+    await looksRight(representative, 'stage-move');
+    await dialogOf(representative).getByRole('button', { name: 'Move', exact: true }).click();
+    await expect(dialogOf(representative)).toBeHidden();
+    // Nothing is left to move: the card goes, and the page's own line says the stage.
+    await expect(theirs).toHaveCount(0);
+    await expect(representative.getByText('Stage: Construction')).toBeVisible();
+    await looksRight(representative, 'stage-moved');
+    await switchToArabic(representative);
+    await expect(representative.getByText('المرحلة: التنفيذ')).toBeVisible();
+    await looksRight(representative, 'stage-ar');
+  });
+});
+
 test('the project reads in Arabic with the company names in Arabic', async () => {
   const host = pageOf(HOST);
   await host.setViewportSize(DESK);
@@ -279,6 +338,28 @@ test('who may not set up is refused, on the screens and by the server', async ()
     await own(CONSULTANT, projectPath);
     await expect(consultant.getByRole('button', { name: 'Appoint a company' })).toHaveCount(0);
     await expect(consultant.getByText(BUILDER)).toHaveCount(0);
+  });
+
+  await test.step('the contractor cannot move the stage by a request', async () => {
+    const contractor = await own(CONTRACTOR, projectPath);
+    const projectId = projectPath.split('/').at(-1) ?? '';
+    const status = await contractor.evaluate(async (id) => {
+      const answer = await fetch(`/api/v1/projects/${id}/stage/open`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-PM-CSRF': '1',
+          'Idempotency-Key': `"${crypto.randomUUID()}"`,
+        },
+        body: JSON.stringify({
+          stage: 'handover',
+          reason: 'Not mine to say.',
+          evidence: { kind: 'project', id },
+        }),
+      });
+      return answer.status;
+    }, projectId);
+    expect([403, 404]).toContain(status);
   });
 
   await test.step('the contractor cannot import, on the screen or by a request', async () => {

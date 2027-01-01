@@ -8,6 +8,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useIsModuleEnabled } from '../../shell/module-switches';
 import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
+import { StageToMove } from '../project-stage/stage-section';
 import { SUBMITTAL_PERMISSIONS } from '../submittals/permissions';
 import { DRAWINGS_PATH, DrawingsPanel } from './drawings-panel';
 import { Figures, type Figure } from './figures';
@@ -276,6 +277,7 @@ export function ProjectOverview({
           />
         )}
       </Hero>
+      {can('project_stage:admin') && <StageToMove projectId={projectId} />}
       <Figures label={t('figures')} figures={tiles} exhibits={EXHIBITS[side]} />
       <ShowcaseMyTasks />
       {failed.map((query) => (

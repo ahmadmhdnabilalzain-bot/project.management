@@ -60,3 +60,13 @@ renames, never removes, and is for the host's administrator alone.
    read; renewing to another address may still be refused, and the refusal says why.
 2. One company or one project by id. The screens read the list and find it.
 3. Removing a company from a project: it comes with the hand-over of records.
+
+## The stage of a project
+
+- The set-up page of a project shows where it stands and what the next stage opens. The same section
+  is on the project's Home page while the reader may still move the stage, because the set-up pages
+  open for the installation's administrator and auditor only, and a role that opens money, such as
+  the employer's representative on tenders, cannot be given to oneself.
+- The move is the one-time opening: a later stage and a reason, asked in a dialog that says it cannot
+  be repeated. No record is picked; the change is recorded against the project itself, and the reason
+  and the person are what justify it.
