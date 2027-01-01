@@ -89,9 +89,13 @@ export class AuthorityRegisterService {
       noExpiryReason: input.noExpiryReason,
       correctionReason: input.correctionReason,
     });
-    if (!isUsableFile(await repository.fileOf(tx, projectId, id, input.attachmentId))) {
-      throw referenceInvalid('attachmentId');
+    const scan = await repository.fileOf(tx, projectId, id, input.attachmentId);
+    if (scan === 'infected') {
+      throw new RequestValidationError([
+        { path: 'attachmentId', message: 'This file failed the virus check. Upload another one.' },
+      ]);
     }
+    if (!isUsableFile(scan)) throw referenceInvalid('attachmentId');
     await this.assertDependenciesMet(tx, projectId, row);
     const filed = await repository.documents(tx, projectId, id);
     const previous = filed.find((one) => one.document.status === 'current')?.document;
