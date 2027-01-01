@@ -157,7 +157,7 @@ const list = async (who: Party) => {
 
 const lists = async (): Promise<Record<string, unknown>> => {
   const entries = OUTSIDE.map(async (who) => [who, await list(who)] as const);
-  return Object.fromEntries(await Promise.all(entries)) as Record<string, unknown>;
+  return Object.fromEntries(await Promise.all(entries));
 };
 
 beforeAll(async () => {
