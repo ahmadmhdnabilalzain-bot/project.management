@@ -385,6 +385,35 @@ describe('certificates', () => {
   });
 });
 
+describe('acceptance', () => {
+  it('is by the consultant, of the file they were shown', async () => {
+    // No entry of the demo pack asks for acceptance, so one row is told to.
+    const slug = 'demo_civil_protection_design_approval';
+    await run(
+      `update authority_requirements set needs_acceptance = true
+         where project_id = $1 and requirement_key = $2`,
+      [PROJECT, slug],
+    );
+    await ok(file(contractor, slug));
+    const waiting = await item(consultant, slug);
+    expect(waiting).toMatchObject({ state: 'awaiting_acceptance' });
+    const url = `/authority-requirements/${waiting.id}/accept`;
+
+    await ok(send(contractor, 'POST', url, undefined, waiting.rowVersion), 403);
+    await ok(send(bystander, 'POST', url, undefined, waiting.rowVersion), 404);
+    await ok(send(stranger, 'POST', url, undefined, waiting.rowVersion), 404);
+    await ok(send(consultant, 'POST', url), 428);
+
+    // A newer file arrives: the version the consultant read no longer accepts anything.
+    await ok(file(contractor, slug));
+    await ok(send(consultant, 'POST', url, undefined, waiting.rowVersion), 409);
+
+    const fresh = await item(consultant, slug);
+    await ok(send(consultant, 'POST', url, undefined, fresh.rowVersion));
+    expect((await item(contractor, slug)).state).toBe('met');
+  });
+});
+
 describe('the obtainer and the applicability', () => {
   it('are changed by the host within what the rule allows', async () => {
     const row = await item(host, 'demo_final_design_approval');
@@ -424,6 +453,18 @@ describe('the obtainer and the applicability', () => {
     const applies = await item(host, 'demo_utility_connection_noc');
     const drop = { applicability: 'not_applicable', applicabilityReason: 'Not needed.' };
     await ok(send(contractor, 'PATCH', url, drop, applies.rowVersion), 403);
+  });
+
+  it('refuse the obtaining company that drops its own settled item', async () => {
+    const shoring = await item(contractor, 'demo_shoring_permit');
+    expect(shoring).toMatchObject({
+      applicability: 'applies',
+      obtainedByOrgId: contractor.organisationId,
+    });
+    expect(shoring.may.answerApplicability).toBe(false);
+    const drop = { applicability: 'not_applicable', applicabilityReason: 'Not needed.' };
+    const url = `/authority-requirements/${shoring.id}`;
+    await ok(send(contractor, 'PATCH', url, drop, shoring.rowVersion), 403);
   });
 
   it('let the host answer a conditional item, never drop a required one', async () => {
