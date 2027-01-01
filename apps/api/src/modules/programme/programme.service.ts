@@ -8,9 +8,11 @@ import type {
   CreateProgramme,
   Programme,
   ProgrammeActivity,
+  ProgrammeCalendar,
   ProgrammeReceipt,
 } from '@pm/contracts';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
+import type { ProjectCalendarRepository } from '../../platform/calendar/index.js';
 import { readCalendar } from '../../platform/calendar/calendar-admin.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -27,6 +29,7 @@ export interface ProgrammeCaller {
 
 export interface ProgrammeDeps {
   readonly repository: ProgrammeRepository;
+  readonly calendars: ProjectCalendarRepository;
   readonly participants: Pick<ProgressRepository, 'participation'>;
   readonly audit: Pick<AuditWriter, 'record'>;
 }
@@ -40,7 +43,7 @@ export class ProgrammeService {
     return {
       projectId,
       ...row,
-      calendars: await repository.calendars(tx, projectId),
+      calendars: await this.calendarsOf(tx, projectId),
       activities: await repository.activities(tx, projectId),
       links: await repository.links(tx, projectId),
     };
@@ -61,13 +64,15 @@ export class ProgrammeService {
     });
     if (!made) throw new ProgrammeError('exists', 'The project has a programme already.');
     const company = await readCalendar(tx);
-    await this.deps.repository.upsertCalendars(tx, scope, [
+    await this.writeCalendars(tx, scope, [
       {
         id: randomUUID(),
         name: 'Site week',
         weekdaysOff: [...company.weekendDays],
         holidays: company.holidays.map((holiday) => holiday.date),
         extraWorkingDays: [],
+        // Our default (design §7.1); the planner changes it. Only file conversion reads it.
+        hoursPerDay: 8,
       },
     ]);
     await this.record(tx, caller, 'programme.created', projectId, {
@@ -119,7 +124,7 @@ export class ProgrammeService {
     row: ProgrammeRow,
   ): Promise<{ state: ProgrammeState; stored: ReadonlyMap<string, ProgrammeActivity> }> {
     const { repository } = this.deps;
-    const calendars = await repository.calendars(tx, projectId);
+    const calendars = await this.calendarsOf(tx, projectId);
     const activities = await repository.activities(tx, projectId);
     const links = await repository.links(tx, projectId);
     const { rowVersion: _version, projectFinish: _finish, ...settings } = row;
@@ -179,14 +184,38 @@ export class ProgrammeService {
       scope.projectId,
       gone(before.activities, after.activities).map(([id]) => id),
     );
-    await repository.upsertCalendars(tx, scope, differs(before.calendars, after.calendars));
+    await this.writeCalendars(tx, scope, differs(before.calendars, after.calendars));
     await repository.upsertActivities(tx, scope, activities);
-    await repository.removeCalendars(
+    await this.deps.calendars.remove(
       tx,
       scope.projectId,
+      'schedule',
       gone(before.calendars, after.calendars).map(([id]) => id),
     );
     await repository.upsertLinks(tx, scope, differs(before.links, after.links));
+  }
+
+  private async calendarsOf(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<ProgrammeCalendar[]> {
+    const rows = await this.deps.calendars.list(tx, projectId, 'schedule');
+    return rows.map((row) => ({
+      ...row,
+      weekdaysOff: [...row.weekdaysOff],
+      holidays: [...row.holidays],
+      extraWorkingDays: [...row.extraWorkingDays],
+    }));
+  }
+
+  private async writeCalendars(
+    tx: TenantTransaction,
+    scope: { tenantId: string; projectId: string },
+    calendars: readonly ProgrammeCalendar[],
+  ): Promise<void> {
+    if (!(await this.deps.calendars.upsert(tx, scope, 'schedule', calendars))) {
+      throw new ProgrammeError('referenceInvalid', 'A calendar id is in use for another kind.');
+    }
   }
 
   private async require(

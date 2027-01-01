@@ -33,7 +33,17 @@ const empty: ProgrammeState = {
     lagCalendar: 'predecessor',
   },
   calendars: new Map([
-    [CAL, { id: CAL, name: 'Site', weekdaysOff: [7], holidays: [], extraWorkingDays: [] }],
+    [
+      CAL,
+      {
+        id: CAL,
+        name: 'Site',
+        weekdaysOff: [7],
+        holidays: [],
+        extraWorkingDays: [],
+        hoursPerDay: 8,
+      },
+    ],
   ]),
   activities: new Map(),
   links: new Map(),

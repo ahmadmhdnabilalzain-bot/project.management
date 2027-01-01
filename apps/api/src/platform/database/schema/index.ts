@@ -48,6 +48,7 @@ export {
 } from './progress-ledger.js';
 export * from './progress-import.js';
 export * from './progress-plan.js';
+export * from './calendar.js';
 export * from './programme.js';
 export {
   PROGRESS_METHODS,

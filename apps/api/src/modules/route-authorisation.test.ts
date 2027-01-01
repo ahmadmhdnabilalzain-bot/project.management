@@ -345,6 +345,9 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.newAttempt',
   'InspectionController.submit',
   'LocationController.list',
+  // The programme is a site record too.
+  'ProgrammeController.change',
+  'ProgrammeController.create',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

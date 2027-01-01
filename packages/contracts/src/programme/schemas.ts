@@ -29,12 +29,19 @@ const calendarShape = {
   weekdaysOff: z.array(z.int().min(1).max(7)).max(6),
   holidays: z.array(civilDate).max(PROGRAMME_CHANGE_LIMITS.calendarDates),
   extraWorkingDays: z.array(civilDate).max(PROGRAMME_CHANGE_LIMITS.calendarDates),
+  /** Used only to convert the hours of a file; the calculation counts days. */
+  hoursPerDay: z.number().min(0.25).max(24).multipleOf(0.01),
 };
 
 const activityShape = {
   id: z.uuid(),
   wbsNodeId: z.uuid(),
-  code: z.string().regex(/^[A-Za-z0-9._/-]{1,40}$/),
+  code: moneyFreeText(
+    z
+      .string()
+      .max(40)
+      .regex(/^[A-Za-z0-9._/-]{1,40}$/),
+  ),
   nameEn: name(200),
   nameAr: name(200).nullable(),
   kind: z.enum(ACTIVITY_KINDS),

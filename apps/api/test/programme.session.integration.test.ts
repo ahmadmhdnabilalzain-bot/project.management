@@ -1,142 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import type { Programme, ProgrammeReceipt } from '@pm/contracts';
+import type { ProgrammeReceipt } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
-import { type Person, seatsOn } from './support/seats.js';
+  activity,
+  BASE,
+  FOREIGN_NODE,
+  people,
+  PROJECT,
+  read,
+  run,
+  send,
+  signedIn,
+  startProgrammeApp,
+  stopProgrammeApp,
+  TENANT,
+} from './support/programme-app.js';
 
 /** The programme as signed-in browsers of each party reach it. */
-let fixture: MigratedPostgres;
-let app: StartedAuthApp;
-const people = {} as Record<Party, Person>;
-
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const OTHER_PROJECT = randomUUID();
-const NODE = randomUUID();
-const FOREIGN_NODE = randomUUID();
-const BASE = `/api/v1/projects/${PROJECT}/programme`;
-
-const PARTIES = {
-  main: ['main_contractor', 'project_manager'],
-  consultant: ['supervision_consultant', 'resident_engineer'],
-  developer: ['developer', 'developer_representative'],
-  otherContractor: ['enabling_contractor', 'project_manager'],
-  outsider: ['main_contractor', 'project_manager'],
-} as const;
-type Party = keyof typeof PARTIES;
-
-const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
-
-beforeAll(async () => {
-  fixture = await startMigratedPostgres();
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await run(
-    `insert into projects (id, tenant_id, name, code)
-     values ($1, $3, 'Tower', 'TWR'), ($2, $3, 'Villa', 'VIL')`,
-    [PROJECT, OTHER_PROJECT, TENANT],
-  );
-  // Site status is written from construction on (the stage gate of the schedule resource).
-  await run(
-    `insert into project_stage_transitions
-       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
-        evidence_id)
-     values ($1, $2, 'appointment', 'construction', 'opening', 'Work', 'contract', $3)`,
-    [TENANT, PROJECT, randomUUID()],
-  );
-  const seats = seatsOn(run, TENANT);
-  for (const [party, [partyType, role]] of Object.entries(PARTIES)) {
-    const person = await seats.seat(party === 'outsider' ? OTHER_PROJECT : PROJECT);
-    await run(`update organisations set party_types = array[$2::text] where id = $1`, [
-      person.organisationId,
-      partyType,
-    ]);
-    await run(`update participants set party_type = $2 where id = $1`, [
-      person.participantId,
-      partyType,
-    ]);
-    await run(
-      `update project_member_roles set role_key = $2
-        where project_member_id in (select id from project_members where participant_id = $1)`,
-      [person.participantId, role],
-    );
-    people[party as Party] = person;
-  }
-  for (const [id, project] of [
-    [NODE, PROJECT],
-    [FOREIGN_NODE, OTHER_PROJECT],
-  ]) {
-    await run(
-      `insert into wbs_nodes
-         (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
-       values ($1, $2, $3, 'project', 'ROOT', 'Root', '/ROOT', 0, $4, $4)`,
-      [id, TENANT, project, people.main.userId],
-    );
-  }
-  app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
-});
-
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
-
-async function signedIn(party: Party): Promise<Browser> {
-  const browser = new Browser(app);
-  await browser.signIn(people[party].subject);
-  return browser;
-}
-
-const send = (
-  browser: Browser,
-  url: string,
-  payload: object,
-  options: { ifMatch?: number; key?: string } = {},
-) =>
-  browser.request(
-    'POST',
-    url,
-    {
-      'x-pm-csrf': '1',
-      origin: ORIGIN,
-      'idempotency-key': `"${options.key ?? randomUUID()}"`,
-      ...(options.ifMatch === undefined ? {} : { 'if-match': `"${options.ifMatch}"` }),
-    },
-    undefined,
-    payload,
-  );
-
-const read = async (browser: Browser): Promise<Programme> => {
-  const response = await browser.request('GET', BASE);
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<Programme>();
-};
-
-const activity = (id: string, code: string, calendarId: string, more: object = {}) => ({
-  id,
-  wbsNodeId: NODE,
-  code,
-  nameEn: code,
-  nameAr: null,
-  kind: 'task',
-  durationDays: 3,
-  calendarId,
-  startNoEarlierThan: null,
-  startNoLaterThan: null,
-  finishNoEarlierThan: null,
-  finishNoLaterThan: null,
-  actualStart: null,
-  actualFinish: null,
-  remainingDays: null,
-  responsibleOrgId: null,
-  ...more,
-});
+beforeAll(startProgrammeApp);
+afterAll(stopProgrammeApp);
 
 const codeOf = (response: { json: () => unknown }) => (response.json() as { code: string }).code;
 
@@ -253,6 +135,58 @@ describe('the programme through a real session', () => {
     expect(audited.rows).toEqual([{ n: 4 }]);
   });
 
+  it.each(['code', 'nameEn', 'nameAr'])(
+    'takes no amount in the %s of an activity',
+    async (field) => {
+      const main = await signedIn('main');
+      const [calendar] = (await read(main)).calendars;
+      const priced = activity(randomUUID(), 'A40', calendar?.id ?? '', { [field]: 'AED5000' });
+      const refused = await send(
+        main,
+        `${BASE}/changes`,
+        { upsertActivities: [priced] },
+        { ifMatch: 4 },
+      );
+      expect(codeOf(refused)).toBe('MONEY_IN_TEXT');
+      expect(refused.body).not.toContain('5000');
+    },
+  );
+
+  it('keeps its calendars in the calendar table of spec 01, apart from other kinds', async () => {
+    const main = await signedIn('main');
+    const other = randomUUID();
+    await run(
+      `insert into calendar
+         (tenant_id, project_id, id, kind, name, weekdays_off, holidays, extra_working_days,
+          hours_per_day)
+       values ($1, $2, $3, 'project', 'Office', '{7}', '{}', '{}', 8)`,
+      [TENANT, PROJECT, other],
+    );
+    expect((await read(main)).calendars.map((c) => [c.name, c.hoursPerDay])).toEqual([
+      ['Site week', 8],
+    ]);
+    const taken = await send(
+      main,
+      `${BASE}/changes`,
+      {
+        upsertCalendars: [
+          {
+            id: other,
+            name: 'Taken',
+            weekdaysOff: [],
+            holidays: [],
+            extraWorkingDays: [],
+            hoursPerDay: 10,
+          },
+        ],
+      },
+      { ifMatch: 4 },
+    );
+    expect(codeOf(taken)).toBe('REFERENCE_INVALID');
+    const kept = await run(`select name, kind from calendar where id = $1`, [other]);
+    expect(kept.rows).toEqual([{ name: 'Office', kind: 'project' }]);
+  });
+
   it.each(['consultant', 'developer'] as const)('lets the %s read and not write', async (party) => {
     const browser = await signedIn(party);
     expect((await read(browser)).activities).toHaveLength(1);
@@ -277,6 +211,25 @@ describe('the programme through a real session', () => {
     );
     expect([403, 404]).toContain(write.statusCode);
     expect((await read(await signedIn('main'))).rowVersion).toBe(4);
+  });
+
+  it('lets a suspended main contractor read and not write', async () => {
+    const status = (value: string) =>
+      run(`update participants set status = $2 where id = $1`, [people.main.participantId, value]);
+    await status('suspended');
+    try {
+      const main = await signedIn('main');
+      expect((await read(main)).rowVersion).toBe(4);
+      const write = await send(
+        main,
+        `${BASE}/changes`,
+        { removeActivityIds: [SECOND] },
+        { ifMatch: 4 },
+      );
+      expect(write.statusCode, write.body).toBe(403);
+    } finally {
+      await status('active');
+    }
   });
 
   it('does not tell a company outside the project that there is one', async () => {

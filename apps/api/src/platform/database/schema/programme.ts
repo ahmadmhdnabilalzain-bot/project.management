@@ -10,12 +10,12 @@ import {
   integer,
   pgTable,
   primaryKey,
-  smallint,
   text,
   timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { calendar } from './calendar.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
@@ -65,31 +65,6 @@ const ofProgramme = (name: string, table: { tenantId: AnyPgColumn; projectId: An
     foreignColumns: [programme.tenantId, programme.projectId],
   }).onDelete('restrict');
 
-export const programmeCalendar = pgTable(
-  'programme_calendar',
-  {
-    ...scope,
-    id: uuid('id').notNull(),
-    name: text('name').notNull(),
-    weekdaysOff: smallint('weekdays_off').array().notNull(),
-    holidays: date('holidays').array().notNull(),
-    extraWorkingDays: date('extra_working_days').array().notNull(),
-  },
-  (table) => [
-    // The id comes from the client: unique within the project only, so it tells nothing of others.
-    primaryKey({
-      name: 'programme_calendar_pk',
-      columns: [table.tenantId, table.projectId, table.id],
-    }),
-    ofProgramme('programme_calendar_programme_fk', table),
-    check(
-      'programme_calendar_week',
-      sql`${table.weekdaysOff} <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[] and cardinality(${table.weekdaysOff}) <= 6`,
-    ),
-    projectScopePolicy(table),
-  ],
-).enableRLS();
-
 export const programmeActivity = pgTable(
   'programme_activity',
   {
@@ -101,7 +76,7 @@ export const programmeActivity = pgTable(
     nameAr: text('name_ar'),
     kind: text('kind').notNull(),
     durationDays: integer('duration_days').notNull(),
-    calendarId: uuid('calendar_id').notNull(),
+    calendarRef: uuid('calendar_ref').notNull(),
     startNoEarlierThan: date('start_no_earlier_than'),
     startNoLaterThan: date('start_no_later_than'),
     finishNoEarlierThan: date('finish_no_earlier_than'),
@@ -134,12 +109,8 @@ export const programmeActivity = pgTable(
     }).onDelete('restrict'),
     foreignKey({
       name: 'programme_activity_calendar_fk',
-      columns: [table.tenantId, table.projectId, table.calendarId],
-      foreignColumns: [
-        programmeCalendar.tenantId,
-        programmeCalendar.projectId,
-        programmeCalendar.id,
-      ],
+      columns: [table.tenantId, table.projectId, table.calendarRef],
+      foreignColumns: [calendar.tenantId, calendar.projectId, calendar.id],
     }).onDelete('restrict'),
     index('programme_activity_node_idx').on(table.tenantId, table.projectId, table.wbsNodeId),
     check(
