@@ -2,7 +2,7 @@
 
 What is still to be built, as of 23 December 2026. This is the full list behind the short one in `docs/HANDOVER.md`. The leader sorted every slice of `docs/product/r1-build-plan.md` by looking at the code, the migrations and the open pull requests. It is a careful reading, not a test: check a slice in the code before you start it.
 
-**Release 1:** 174 slices. 55 are on `main`, 16 are built in part, 5 sit in an open pull request, 4 were replaced by something else, and 94 are not started. Slices differ a lot in size, so this is not a percentage of the work.
+**Release 1:** 174 slices. 52 are on `main`, 21 are built in part, 5 sit in an open pull request, 4 were replaced by something else, and 92 are not started (corrected against the code on 1 January 2027). Slices differ a lot in size, so this is not a percentage of the work.
 
 The demo shows areas that are not built as **example pages**: quality, safety, permits, authority approvals, materials, tender, claims, variations, decisions, handover, chat and more. They have no database and no routes. Anything sold on the strength of those pages, or of the two brochures (L-094, L-096), has to be built first.
 
@@ -20,7 +20,7 @@ One worker for each lane. The step does not hold up the others (audit of the pla
 | Meetings | #411, then #500, then #506: minutes, actions, screens | M06-3a, M06-4a, M06-5b |
 | Site | #494 daily report; the screen of who answers for what | M06-6a, M05-4b |
 | Inspections | #495 screens, #501 files, then hold points, demo data and timers | M07-2a |
-| Set-up of an installation | #490 screens, #505 import, #348 hand-over of records, then one command for the lists | P-INSTALL |
+| Set-up of an installation | #490 screens, #505 import, #348 hand-over of records | P-INSTALL |
 | Documents of people | #503 | M11-7b |
 | Drawings | #502 DXF, #449 notes, pins on the screen | none in the build plan |
 | Rules | #416 the regulation reference | none in the build plan |
@@ -127,7 +127,7 @@ On main: P-HOT, P-MIG, P-CAT, P-WEB2, P-NUM, P-NTF1, P-NTF2, P-DOC1, P-GRT, P-CO
 | P-ENG2 | Engine slice 2: decision routes under `/v1/projects/{id}`, delegation, clarification, project template publish, the `WorkItem` read for My Work, first consumer registration (the M02 submittal template) | Part built | Decision routes, reassignment, timers and My Work are there. Delegation, the clarification pause and publishing a project template are not |
 | P-NTF3 | ADR-0015 slices 7 and 8: `EmailTransport`, SMTP adapter, sandbox-only mail for the demo (T-22 of demo design), EN and AR templates | Part built | Mail to a subcontractor goes through a port that is off by default. Mail for notifications, and the templates in English and Arabic, are missing |
 | P-DOC2 | ADR-0017 S4 and S5: job tables, routes, worker, `ExportWriter` | Part built | The copy of a PDF, the stamped file and the review sheet run as jobs. The general export (PDF, XLSX) is missing |
-| P-INSTALL | Set-up of an installation after its first administrator: companies, people, project roles and invitations through routes; the trades, the staff document list and the site checklists by one repeatable command; the seed runner, which refuses any installation that is not marked a demo; the check at start that production storage has object lock (ADR-0007 Amendment 1, decision 6); the decision whether stored objects need per-tenant encryption or the encryption of the storage provider is enough | Part built | Commands and routes are there. Left: the screens (#490), the import on screen (#505), one command that sets up trades, staff documents and checklists, the mark that an installation is a demo, replacing a lost administrator, one person with two logins |
+| P-INSTALL | Set-up of an installation after its first administrator: companies, people, project roles and invitations through routes; the trades, the staff document list and the site checklists by one repeatable command; the seed runner, which refuses any installation that is not marked a demo; the check at start that production storage has object lock (ADR-0007 Amendment 1, decision 6); the decision whether stored objects need per-tenant encryption or the encryption of the storage provider is enough | Part built | Commands and routes are there. Left: the screens (#490), the import on screen (#505), the mark that an installation is a demo, replacing a lost administrator, one person with two logins |
 
 ### From the decisions of the owner
 
@@ -136,7 +136,7 @@ On main: L62-PAY-a, L61-PEOPLE, L59-ONE, L59-SWITCH, L59-VERSION.
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
 | L61-PORTAL | Three portals (client side, consultant, main contractor) with their navigation, landing dashboard and widget set from the module registry, and the party-first sign-in page with the wrong-party message and redirect. The party choice never reaches an authorisation decision | Part built | Home, menu and rights follow the party. The party-first sign-in page with the wrong-party message is missing |
-| L61-RECORD | Record-only subcontractors and suppliers: remove their logins and catalogue roles, move their document and device rights to the main contractor in the same PR, and update the seed, the seed checker and the demo personas | Not started | All of it |
+| L61-RECORD | Record-only subcontractors and suppliers: remove their logins and catalogue roles, move their document and device rights to the main contractor in the same PR, and update the seed, the seed checker and the demo personas | Part built | Companies on record get no users. Their roles in the catalogue, the move of document and device rights, and the example data are left |
 | L62-PAY-b | Tracker screens per portal and the demo story of a late claim | Not started | All of it |
 | L61-VISIT | Authority visit window: the two columns, the booking rule, the three notices and the overdue report item (authority design, AC-AA-44 and 45). Ships inside M12 inspections | Not started | All of it |
 | L61-FINE | Light fines in R1, pulled forward from M12-4a: cause, authority, responsible party and amount, with the amount in `authority_penalty_amounts` (GRT), closed to the consultant | Not started | All of it |
@@ -169,7 +169,7 @@ On main: M02-1, M02-2a, M02-3a, M02-4a, M02-5a, M02-9a, M02-11b, M02-12b.
 
 ### M03 Signatures and stamps
 
-On main: M03-1, M03-2, M03-3a, M03-4a.
+On main: M03-1, M03-2, M03-3a. In part: M03-4a (the signature and its history work; the routes that check a signature or a file, and the evidence bundle, are missing).
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ On main: M04-1, M04-2a, M04-3a.
 
 ### M05 Site blockers and who answers for what
 
-On main: M05-1a, M05-2a, M05-3a.
+On main: M05-1a, M05-3a. In part: M05-2a (a blocker is raised, cleared and confirmed in its own way; its path through the approval engine, work items, the summary, the list for an activity and the job for lateness are missing).
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
@@ -257,18 +257,18 @@ On main: M10-1, M10-2a.
 
 ### M11 Workers and staff documents
 
-On main: M11-1a, M11-2a, M11-4a, M11-6a.
+On main: M11-1a, M11-2a, M11-4a, M11-6a. Missing in M11-2a: the routes to reveal a document number, to attach a scan, to offboard and to delete a draft.
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
-| M11-3a | `project_person` roster (WSH), `person_induction_state` (GRT), refresh functions, counts with the 5-person threshold | Not started | All of it |
+| M11-3a | `project_person` roster (WSH), `person_induction_state` (GRT), refresh functions, counts with the 5-person threshold | Part built | The roster of people on a project and the counts with the five-person threshold are there. The state of an induction is missing |
 | M11-5a | Expiry items, sweep, alerts, PRO role, cases, share action | Not started | All of it |
 | M11-7b | Document register, expiry calendar, PRO inbox, chart screen | Open pull request | #503 (company and staff documents). The expiry calendar and the inbox of the PRO are missing |
 | M11-8a | Seed files 06 and 07 loaded through the contributor | Not started | All of it |
 
 ### M12 Authority approvals and inspections
 
-On main: M12-1a.
+On main: M12-1a. Nothing calls its job that refreshes the requirements: M12-2a connects it.
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
@@ -371,7 +371,7 @@ On main: M18-1, M18-2.
 
 ### M23 Specified against submitted, dates, sending, action checks
 
-On main: M23-4a, M23-4b, M23-6b.
+On main: M23-4b, M23-6b. In part: M23-4a (the dates and the filter for late ones are there; moving a date, asking for and granting an extension, the history of dates and the job for late resubmissions are missing).
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
@@ -381,7 +381,7 @@ On main: M23-4a, M23-4b, M23-6b.
 | M23-2b | Offer form and comparison panel on the review page, differences between revisions | Not started | All of it |
 | M23-3a | `requirements` baseline item, change bases, tender PDF | Not started | All of it |
 | M23-5a | Submission schedule: table, import, views, screen | Not started | All of it |
-| M23-6a | Subcontractor contacts with a second-person check, send with attachments, print pack, transmittal, job | Part built | Sending an answer to a subcontractor is on main. The second-person check of a contact and the transmittal are missing |
+| M23-6a | Subcontractor contacts with a second-person check, send with attachments, print pack, transmittal, job | Part built | Sending an answer to a subcontractor is on main. The second-person check of a contact is there. The print pack and the transmittal are missing |
 | M23-7a | Check day, checker, recorded checks, flag, assign now, filters | Not started | All of it |
 | M23-7b | Actions page and check dialog | Not started | All of it |
 

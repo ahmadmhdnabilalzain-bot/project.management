@@ -694,7 +694,8 @@ half an hour after the first.
 - Owner, about 15:20: check the handover, audit the plan, and open as many sub sessions as needed to finish the project perfectly (L-100).
 - Owner, about 15:25: remove the sub sessions that are done or irrelevant (L-101). Leader: the twenty of 21 to 23 December are archived. The leader first said that none held unsaved work; the results then showed a mark for unpushed work on eighteen, and the leader corrected that to the owner.
 - Leader, 15:29: eleven workers started. The plan was corrected: step 1 no longer holds up the lanes that need nothing from it, and the dashboards come before the screens that use them.
-- Owner, about 15:30 and 15:33: take the project off Render, and spend nothing there until it is fully done (L-102, L-103). Leader: the ten services are suspended. The database has to be deleted by the owner in the dashboard; no tool here can do it.
+- Owner, about 15:30 and 15:33: take the project off Render, and spend nothing there until it is fully done (L-102, L-103). Leader: the ten services are suspended. The database could only be deleted in the dashboard. The owner asked how, got the steps, and deleted the whole project; the leader checked that nothing of the demo is left.
+- Leader, the audit of the plan: nine things the owner had asked for had no slice and have one now; nine states in the list of pending builds were wrong against the code and are corrected; releases 2 to 5 are cut into slices.
 
 ## Arabic wording that needs a native reader
 

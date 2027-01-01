@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and eleven workers run since 15:29. The demo on Render is switched off (L-102).
+**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and eleven workers run since 15:29. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-103), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -28,7 +28,7 @@ brought up to date every 30 minutes (L-067).
 ### The demo is off until the product is finished
 
 - **The owner spends nothing on Render until the project is fully done (L-102, L-103).** Deploy nothing there and switch nothing on.
-- **Its ten services were suspended on 1 January 2027 at about 15:30 UTC.** The pause planned for 24 December had not happened, so they had run since 23 December. The database `pm-demo-db` cannot be suspended or deleted with the tools of a session: the owner deletes the project `mubinflow-project-management` in the Render dashboard. Until then the database and a 1 GB disk may still cost money. Touch nothing else in that Render account.
+- **The demo is deleted.** The owner deleted the project `mubinflow-project-management` on 1 January 2027; the leader checked that no `pm-demo-*` service, database or project is left. The pause planned for 24 December had not happened, so it had run since 23 December. Touch nothing else in that Render account.
 - The version that ran was `853e0159`; the whole story had passed on the real address (#483). All its data is invented, so nothing is lost with it. `render_up.py` builds a demo again from nothing.
 - **Update 1 was built and never deployed:** branch `claude/p4-demo-host-final`, `db538b88` (the one-piece logo, the photo-like building, two corrections on Home and Progress). Its full checks have not run on that head.
 - **For the presenter:** `docs/runbooks/demo-presenter.md`. A laptop of 1440 px is best. Print the saved stamped drawing, not the page.
@@ -144,7 +144,7 @@ Every session named in this repository is closed or out of reach. Their work is 
 
 ### Open owner actions
 
-1. Delete the project `mubinflow-project-management` in the Render dashboard, database included (asked on 1 January 2027).
+1. Nothing about Render: the demo is deleted, and a new one waits for the finished product (L-102).
 2. After the meeting: about 20 real AutoCAD drawings, to try the free converter on. They never go into the repository.
 3. Not urgent, for a session with admin rights: part C of `docs/research/local-session-brief.md` (old branches, scan settings).
 4. Before the first client installation: the leader tells the owner from which server size on the virus scanner costs nothing extra (L-064), and proposes the host in the UAE.
