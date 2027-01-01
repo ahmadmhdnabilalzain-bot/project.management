@@ -7,7 +7,9 @@ import { clientFolderProblem } from '../client-folder-check.js';
 
 const folder = process.argv[2];
 const problem =
-  folder === undefined ? 'usage: check-client-folder <folder>' : clientFolderProblem(resolve(folder));
+  folder === undefined
+    ? 'usage: check-client-folder <folder>'
+    : clientFolderProblem(resolve(folder));
 if (problem !== undefined) {
   process.stderr.write(`${problem}\n`);
   process.exitCode = 1;
