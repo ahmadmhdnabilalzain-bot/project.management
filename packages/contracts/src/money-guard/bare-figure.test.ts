@@ -5,6 +5,17 @@ import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // A lone mark keeps a unit or a reference word from excusing the figure.
+  'Price 45000 - days to be confirmed',
+  'The price is code - 45000',
+  // Punctuation written tight before the figure.
+  'cost,45000',
+  'cost.45000',
+  'cost;45000',
+  // Unseen characters beside punctuation, and figures that fold into digits.
+  'cost,\u316445000',
+  'cost 45000/-\u3164only',
+  'cost\u200b⁴⁵⁰⁰⁰',
   // Invisible characters used both ways in one text.
   'co\u200bst\u200b45000',
   'co\u200bst\u200bis 45000',

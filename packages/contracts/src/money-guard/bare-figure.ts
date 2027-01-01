@@ -43,7 +43,8 @@ const BEFORE_YEAR = words('in since year عام سنة');
 const ABBREVIATIONS = words('approx no ref incl excl dwg ch');
 
 /** Runs of anything that is not a space or a mark that separates a figure from what is round it. */
-const TOKEN = /[^\s:=()[\]{}|`±≃≅≈∼≤≥]+|\n/g;
+// Punctuation written tight between a word and a figure ("cost,45000") separates them too.
+const TOKEN = /(?:(?!(?<=\p{L})[.,;،؛](?=\p{Nd}))[^\s:=()[\]{}|`±≃≅≈∼≤≥])+|\n/gu;
 /** Marks that decorate a word or a figure, the "/-" that closes an amount included. */
 const DECORATION: ReadonlySet<string> = new Set('"\'*_~<>#+-−–—―.,!?;،؛؟/');
 /** A sentence ends on one of these, whatever closing marks follow it. */
@@ -64,6 +65,8 @@ function undecorated(raw: string): { core: string; lead: number; suffix: string 
 
 interface Token {
   readonly core: string;
+  /** A lone mark, such as a dash, stood between this token and the one before. */
+  readonly apart: boolean;
   readonly endsSentence: boolean;
   readonly start: number;
   readonly end: number;
@@ -77,20 +80,24 @@ function closesSentence(suffix: string): boolean {
 
 const unmarked = (core: string): string => core.replaceAll(INVISIBLE_MARK, '');
 
-/** Marks that are no word, such as a lone dash, are left out unless they end a sentence. */
+/** Marks that are no word, such as a lone dash, are not counted unless they end a sentence. */
 function tokensOf(text: string): readonly Token[] {
-  return Array.from(text.matchAll(TOKEN), (found) => {
+  const tokens: Token[] = [];
+  let apart = false;
+  for (const found of text.matchAll(TOKEN)) {
     const raw = found[0];
     const { core, lead, suffix } = undecorated(raw);
-    return {
-      core,
-      endsSentence:
-        raw === '\n' ||
-        (closesSentence(suffix) && !ABBREVIATIONS.has(unmarked(core).toLowerCase())),
-      start: found.index + lead,
-      end: found.index + lead + core.length,
-    };
-  }).filter((token) => token.core !== '' || token.endsSentence);
+    const endsSentence =
+      raw === '\n' || (closesSentence(suffix) && !ABBREVIATIONS.has(unmarked(core).toLowerCase()));
+    if (core === '' && !endsSentence) {
+      apart = true;
+      continue;
+    }
+    const start = found.index + lead;
+    tokens.push({ core, apart, endsSentence, start, end: start + core.length });
+    apart = false;
+  }
+  return tokens;
 }
 
 /** Longer than any price word with its prefixes and ending. */
@@ -116,13 +123,17 @@ function isPriceWord(core: string): boolean {
 const isReference = (core: string): boolean =>
   REFERENCE_WORDS.has(unmarked(core).toLowerCase().replace(/^ال/, ''));
 
-function isPrice(before: Token, figure: Token, after: Token | undefined): boolean {
-  if (!FIGURE.test(figure.core) || isReference(before.core)) return false;
-  if (YEAR.test(figure.core) && BEFORE_YEAR.has(unmarked(before.core).toLowerCase())) return false;
-  return (
-    figure.endsSentence || after === undefined || !UNITS.has(unmarked(after.core).toLowerCase())
-  );
+function isExcused(before: Token, figure: Token, after: Token | undefined): boolean {
+  const left = unmarked(before.core).toLowerCase();
+  if (!figure.apart && (isReference(left) || (YEAR.test(figure.core) && BEFORE_YEAR.has(left)))) {
+    return true;
+  }
+  if (figure.endsSentence || after === undefined || after.apart) return false;
+  return UNITS.has(unmarked(after.core).toLowerCase());
 }
+
+const isPrice = (before: Token, figure: Token, after: Token | undefined): boolean =>
+  FIGURE.test(figure.core) && !isExcused(before, figure, after);
 
 /** What renders as nothing: the default ignorables, and control characters but tabs and breaks. */
 const UNSEEN = /(?:\p{Default_Ignorable_Code_Point}|[^\P{Cc}\t\n\v\f\r\u0085])+/gu;
@@ -146,9 +157,11 @@ function readable(input: string): string {
   });
 }
 
-/** The half-open range of the ORIGINAL text holding a price word and its figure, or undefined. */
-export function findBareFigure(input: string): { start: number; end: number } | undefined {
-  const normalised = normaliseForMoneyScan(readable(input), new Set(letterFormsIn(input)));
+function findIn(
+  reading: string,
+  forms: ReturnType<typeof letterFormsIn>,
+): { start: number; end: number } | undefined {
+  const normalised = normaliseForMoneyScan(reading, new Set(forms));
   if (!/\d/.test(normalised.text)) return undefined;
   const tokens = tokensOf(normalised.text);
   for (const [at, word] of tokens.entries()) {
@@ -165,4 +178,16 @@ export function findBareFigure(input: string): { start: number; end: number } | 
     }
   }
   return undefined;
+}
+
+/**
+ * The half-open range of the ORIGINAL text holding a price word and its figure, or undefined.
+ * A text with unseen characters is read a second time with each of them as a space; either
+ * reading refuses.
+ */
+export function findBareFigure(input: string): { start: number; end: number } | undefined {
+  const forms = letterFormsIn(input);
+  const spaced = input.replace(UNSEEN, (run) => ' '.repeat(run.length));
+  const found = findIn(readable(input), forms);
+  return found ?? (spaced === input ? undefined : findIn(spaced, forms));
 }
