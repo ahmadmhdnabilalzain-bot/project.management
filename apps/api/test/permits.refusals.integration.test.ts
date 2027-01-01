@@ -8,6 +8,9 @@ import {
   asTime,
   asked,
   colleague,
+  decide,
+  file,
+  read,
   developer,
   holder,
   HOUR,
@@ -126,5 +129,50 @@ describe('a command the person or the company may not give', () => {
     const got = await send(narrowed, 'POST', '/permits', body);
     // Hidden or refused, by how far the person's places reach.
     expect([403, 404], got.body).toContain(got.statusCode);
+  });
+});
+
+describe('what a request may not ask for', () => {
+  const asks = async (changes: object) => ({ ...(await requestBody({})), ...changes });
+  const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
+
+  it('is longer than a day, already over, or short of its notice', async () => {
+    const post = async (changes: object, code: string) =>
+      refused(send(holder, 'POST', '/permits', await asks(changes)), 422, code);
+    await post({ validFrom: at(1), validTo: at(30) }, 'PTW_VALIDITY_EXCEEDED');
+    await post({ validFrom: at(-9), validTo: at(-1) }, 'PTW_PAST_VALIDITY');
+    await post({ type: 'lifting', validFrom: at(0), validTo: at(8) }, 'PTW_LEAD_TIME_NOT_MET');
+  });
+
+  it('comes from somebody without the right to ask', async () => {
+    await refused(send(adviser, 'POST', '/permits', await requestBody({})), 403);
+    await refused(send(developer, 'POST', '/permits', await requestBody({})), 403);
+  });
+
+  it('names a file that is not this permit’s own', async () => {
+    const id = await asked();
+    const other = await file(await asked());
+    await refused(act(holder, id, '', { files: { rams: other } }, 'PATCH'), 422, 'files.rams');
+  });
+});
+
+describe('a decision the approval step does not take', () => {
+  const issueStep = async (id: string) => {
+    const { openStep } = await read(issuer, id);
+    if (openStep === null) throw new Error('No open step for the issuer.');
+    return openStep;
+  };
+
+  it('is any answer but approval or return', async () => {
+    const id = await sent();
+    await refused(decide(issuer, id, 'rejected', 'No.'), 422, 'OUTCOME_NOT_ALLOWED');
+    expect((await read(issuer, id)).status).toBe('pending_checks');
+  });
+
+  it('is one on a permit that has moved on under the step', async () => {
+    const id = await sent();
+    await issueStep(id);
+    await asTime(`update ptw_permits set status = 'issued' where id = '${id}'`);
+    await refused(decide(issuer, id), 422, 'PTW_NOT_PENDING_CHECKS');
   });
 });
