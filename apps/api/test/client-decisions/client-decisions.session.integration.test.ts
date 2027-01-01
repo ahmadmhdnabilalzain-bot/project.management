@@ -48,7 +48,8 @@ async function draft(who: Person = 'manager', overrides: Record<string, unknown>
 const read = async (who: Person, id: string) =>
   (await call(who, 'GET', `${BASE}/${id}`)).json<DecisionDetail>();
 
-const codeOf = (response: { json: <T>() => T }) => response.json<{ code: string }>().code;
+const codeOf = (response: Awaited<ReturnType<typeof call>>) =>
+  response.json<{ code: string }>().code;
 
 const withOption = async (id: string, body: Record<string, unknown> = {}) => {
   const response = await call('manager', 'POST', `${BASE}/${id}/options`, {
@@ -59,6 +60,17 @@ const withOption = async (id: string, body: Record<string, unknown> = {}) => {
 };
 
 const OTHERS = ['resident', 'developer', 'stranger'] as const;
+
+const ROLES_OF = `select id from project_members where user_id = $1`;
+
+/** Limits the project manager's role to the given trades (`'"all"'` lifts the limit). */
+const limit = (disciplines: string) =>
+  run(
+    `update project_member_roles set abac_conditions = jsonb_build_object(
+       'disciplines', $2::jsonb, 'locations', 'all')
+      where role_key = 'project_manager' and project_member_id in (${ROLES_OF})`,
+    [userOf('manager'), disciplines],
+  );
 
 describe('a draft decision request', () => {
   it('is not raised by a role that may only read or only decide', async () => {
@@ -296,6 +308,95 @@ describe('a draft decision request', () => {
   });
 });
 
+describe('a role limited to one trade', () => {
+  it('raises nothing in another trade, and moves nothing into it', async () => {
+    await limit('["MEP"]');
+    try {
+      const outside = await create('manager', { disciplineCode: 'ARC' });
+      expect(outside.statusCode, outside.body).toBe(403);
+
+      const { id } = await draft('manager', { disciplineCode: 'MEP' });
+      const moved = await call('manager', 'PATCH', `${BASE}/${id}`, {
+        body: { disciplineCode: 'ARC' },
+        version: 1,
+      });
+      expect(moved.statusCode, moved.body).toBe(403);
+    } finally {
+      await limit('"all"');
+    }
+  });
+
+  it('neither reads nor lists a decision of another trade', async () => {
+    const { id } = await draft('manager', { disciplineCode: 'ARC', category: 'scope_choice' });
+    await limit('["MEP"]');
+    try {
+      expect((await call('manager', 'GET', `${BASE}/${id}`)).statusCode).toBe(404);
+      const list = await call('manager', 'GET', `${BASE}?category=scope_choice`);
+      expect(list.json<DecisionListResponse>().data).toEqual([]);
+    } finally {
+      await limit('"all"');
+    }
+  });
+
+  it('reads, and does not write, what another of the person’s roles shows', async () => {
+    const { id } = await draft('manager', { disciplineCode: 'ARC' });
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'site_engineer', '{"disciplines": "all", "locations": "all"}'
+         from project_members where user_id = $1`,
+      [userOf('manager')],
+    );
+    await limit('["MEP"]');
+    try {
+      expect((await read('manager', id)).actions).toEqual([]);
+      const option = await call('manager', 'POST', `${BASE}/${id}/options`, {
+        body: { labelEn: 'Tile', lang: 'en' },
+      });
+      expect(option.statusCode, option.body).toBe(403);
+    } finally {
+      await limit('"all"');
+      await run(
+        `delete from project_member_roles
+          where role_key = 'site_engineer' and project_member_id in (${ROLES_OF})`,
+        [userOf('manager')],
+      );
+    }
+  });
+});
+
+describe('what a decision does not hold', () => {
+  it('is an unknown company, source or part', async () => {
+    const consultant = await create('resident', {
+      affectedOrganisationId: IDS.outsider,
+      addressedOrganisationId: IDS.client,
+    });
+    expect(codeOf(consultant)).toBe('REFERENCE_INVALID');
+
+    const { id } = await draft();
+    const renamedSource = await call('manager', 'PATCH', `${BASE}/${id}`, {
+      body: { sourceKind: 'rfi', sourceRefId: randomUUID() },
+      version: 1,
+    });
+    expect(codeOf(renamedSource)).toBe('REFERENCE_INVALID');
+
+    const missing = randomUUID();
+    const requests = [
+      call('manager', 'PATCH', `${BASE}/${id}/options/${missing}`, {
+        body: { labelEn: 'Tile' },
+        version: 1,
+      }),
+      call('manager', 'DELETE', `${BASE}/${id}/options/${missing}`),
+      call('manager', 'DELETE', `${BASE}/${id}/links/${missing}`),
+      call('manager', 'DELETE', `${BASE}/${id}/files/${missing}`),
+    ];
+    for (const [index, request] of requests.entries()) {
+      const response = await request;
+      expect(response.statusCode, `route ${index}: ${response.body}`).toBe(404);
+    }
+    expect((await read('manager', id)).rowVersion).toBe(1);
+  });
+});
+
 describe('the options of a decision', () => {
   it('are numbered, and only one is recommended', async () => {
     const { id } = await draft();
@@ -420,13 +521,6 @@ describe('the links of a decision', () => {
 
   it('refuse a record outside the trade the person is limited to', async () => {
     const source = await rfi();
-    const limit = (disciplines: string) =>
-      run(
-        `update project_member_roles set abac_conditions = jsonb_build_object(
-           'disciplines', $2::jsonb, 'locations', 'all')
-          where project_member_id in (select id from project_members where user_id = $1)`,
-        [userOf('manager'), disciplines],
-      );
     await limit('["MEP"]');
     try {
       const { id } = await draft('manager', { disciplineCode: 'MEP' });
@@ -488,6 +582,16 @@ describe('the files of a decision', () => {
 
     expect((await upload('manager', id)).statusCode).toBe(201);
     for (const who of OTHERS) expect((await upload(who, id)).statusCode, who).toBeGreaterThan(399);
+  });
+
+  it('are not added once the request has been sent', async () => {
+    const { id } = await draft();
+    await run(`update client_decisions set status = 'open' where id = $1`, [id]);
+
+    const response = await upload('manager', id);
+
+    expect(response.statusCode, response.body).toBeGreaterThan(399);
+    expect(response.statusCode).toBeLessThan(500);
   });
 
   it('take a role once, and a priced file takes none', async () => {
