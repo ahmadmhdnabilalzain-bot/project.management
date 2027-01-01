@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 16:50 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Nothing is merged today and nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 17:15 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Nothing is merged today and nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §34), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -220,35 +220,41 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 
 The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of them carry a mark that some local commits were never pushed. The ones looked at belong to slices that are on `main` or in an open pull request; not every branch was compared.
 
-### State of the reviews on 1 January 2027, 16:50 UTC
+### State of the reviews on 1 January 2027, 17:15 UTC
 
 The exact points of each FIX were sent to the worker's session. "FIX sent" means the worker is on them; look at the top of the pull request for the newest head.
 
 | PR | What | Result |
 | --- | --- | --- |
-| #411 | Minutes of a meeting, server | **MERGE** (`c54eb63a`, later only two test dates). Holds migration number **0102**. Before the merge: number it, walk it, whole API suite (W3) |
+| #411 | Minutes of a meeting, server | **MERGE** (`d9e3934a`). Numbered **0102**, walked as every party, whole API suite passed except the converter that its machine lacks. Left: merge main, all checks of GitHub on that head (W3) |
+| #526, then #495 | Spelling of a discipline; inspection screens | **MERGE** (`28f92c5c`, `1f2c1dba`; #495 moved to `e2cc3ae2` for two small corrections that the leader reads). Left: the walk, main, checks (W2) |
+| #533 | Kinds of tender owner | **MERGE** (`0175ea6b`; `690b3334` changes one message). Left: the walk with the roles of #490, main, checks (W21) |
+| #539 | Library updates | **MERGE** (`a0336f33`; `a049e393` adds one check). Proven with old data on the new images. Left: main, checks (W27) |
+| #535 | Browser checks wait until a pull request is ready | Approved by the leader, merged into #520; close it after #520 |
+| #490 | Set-up screens | **MERGE** (`53dea833`), walked in five steps from empty. One more push with small corrections that the leader reads, then main and checks (W1) |
+| #554 | The page with the state of the system refused everybody | Found by W37, review runs |
+| #527, #531 | Dashboards, server; templates | Answered (`970bb5ef`), second look runs. The worst case takes 2 and 4 seconds (W9) |
+| #553 | Reading and writing Primavera and MS Project files | First review runs (W28) |
 | #416 | Reference of construction rules | FIX sent: a false "another emirate" on every project, and a rule without a test (W19). Rulings: §34 |
-| #449 | Notes on drawings, server | FIX sent: proof as client and consultant; an old tab can share the wrong layer (W6) |
-| #495, #526 | Inspection screens; spelling of a discipline | Answered (`1f2c1dba`, `28f92c5c`), second look runs. #526 first (W2) |
-| #503 | Staff document screens | FIX sent: names of a removed company, proof with the real sign-in; answered in part at `94ea5bf7` (W5) |
+| #449 | Notes on drawings, server | FIX again at `f84b12ff`: share and save must name the layer and its version; no test as client or consultant (W6) |
+| #503 | Staff document screens | FIX again at `d86b5e84`: "nothing was saved" although a draft stays; a green licence that expired; an old form overwrites; the list on a phone (W5) |
 | #521 | Design of the bill of quantities | FIX: parties that could read prices; its worker is archived, the points stand below |
-| #522, #525 | Design and calculation of the programme | FIX sent, third look: the import file is private to its company; two constraints at most on an activity; eight rules of the calculation without a test (W28) |
+| #522, #525, #550 | Design, calculation and routes of the programme | FIX sent to #522 and #525, answered at `965fc333`; a look at the new heads is due, #550 needs its first review (W28) |
 | #524 | Export to PDF and XLSX, server | FIX sent: links live 60 seconds, limits on requests, a download ends when rights became narrower (W7) |
-| #527 | Dashboards, server | FIX sent: returned submittals missing, hidden rows empty a card, ball in court per design (W9) |
-| #529 | Progress curves, server | FIX sent: too slow for 2,000 activities; certified progress counts by the day of the decision (W11) |
-| #532, #544 | Forms, server and screens | First review runs (W10) |
-| #533 | Kinds of tender owner | Answered (`0175ea6b`), second look runs (W21) |
+| #529, #536 | Progress curves; alerts | FIX sent: too slow for 2,000 activities; certified progress counts by the day of the decision (W11) |
+| #532, #544 | Forms, server and screens | FIX sent: people limited to a discipline or a place cannot fill in a form; typing during a save is lost; photos wipe answers; errors unseen on a phone (W10) |
+| #547 | Checklists of inspections from form templates | FIX sent: the host cannot have its own general list; rules of a list vanish without a word (W10), after #532 |
 | #534 | Checking a signature, server | FIX sent, second look: the evidence bundle only for the signer's company; a damaged record answers "invalid" (W26) |
-| #535 | Browser checks wait until a pull request is ready; three parts | Approved by the leader, merged into #520 |
 | #538 | Variations, server | FIX sent: the database let a submitted variation go back to draft (W12) |
-| #539 | Library updates | Answered (`a0336f33`), second look runs. The stack was proven with old data on the new images (W27) |
-| #540 | Releases and client copies | FIX sent: five faults, among them a fix lost in an upgrade and files of one client in another copy (W27) |
+| #540 | Releases and client copies | FIX answered, proof of install, upgrade and way back still runs (W27) |
 | #541 | Base of the assistant | FIX sent: two guards without a test; no leak (W19) |
 | #543 | Chat, who may reach whom | FIX sent: a suspended company still writes; an outsider learns who is in a direct message (W18) |
-| #546 | Close-out package, server | First review runs (W16) |
-| #547 | Checklists of inspections from form templates | First review runs (W10), after #532 |
+| #546 | Close-out package, server | FIX sent: a contractor chooses who accepts its evidence; limited consultants are locked out (W16) |
+| #548 | Authority documents and gates | FIX sent: one person uploads and accepts; a file is accepted before its virus scan; rights of the host missing (W14) |
+| #549 | Non-conformance reports | FIX sent: closes with open comments; an inspection of another trade closes it; spelling of a discipline; history can grow after closing (W22) |
+| #555, #557, #558 | NestJS and Fastify together; kinds of submittal and the specification index; a wrong message on the blocker page | READY FOR REVIEW, a review is due (W27, W13, W37) |
 
-**Written, not ready for a review yet:** #490, #494, #500, #501, #502, #505, #506, #523 (delegation), #528 (proof of `main`), #530 (pins on screen), #531 (dashboard templates), #536 (programme alerts), #537 (expiry dates), #542 (transmittals), #545 (who is on site), #548 (authority documents).
+**Written, not ready for a review yet:** #494 (daily report), #500, #501, #502, #505, #506, #523 (delegation), #528 (proof of `main`), #530 (pins on screen), #537 (expiry dates), #542 (transmittals), #545 (who is on site), #551 (permits to work), #552 (search), #556 (remove a draft, reveal a number).
 
 **Decided by the leader on 1 January, binding for the slices named:**
 
@@ -261,6 +267,13 @@ The exact points of each FIX were sent to the worker's session. "FIX sent" means
 - Tender: a consultant host may run the tender of a developer without a login. The party model does not allow such a developer yet: L61-RECORD (W20).
 - Submittals get an optional location, so that a reviewer limited to places can decide (found by W37; W13 builds it).
 - The stage of a project gets a screen; until it is moved a new project takes no submittals (found by W37; W1 builds it).
+- Forms: consultants and the client side read submitted inspection and safety forms, never drafts; other checklists stay with the company (M18-3a).
+- Close-out: a provider asks for a new due date and does not set it; only its own as-built revisions count as its evidence (M15-1a, M15-2a).
+- Non-conformance: with two main contractors, who raises a report against a subcontractor chooses which of them answers. M07-7a is merged together with #549.
+- Authorities: two different people upload and accept, also within one company. Who marks a comment as done never confirms it (M12-2a, M12-3a).
+- Permits to work: a contractor never lifts the stop of a consultant or of the client side. Another contractor reads number, kind, place, time, state and holder only. Inductions are "declared by the holder" until M11-3a (M08-1a).
+- Daily report by location: the discipline limit does not count, the limit by place does (M06-6a).
+- Material inspections are built on #495, without waiting for it (M07-3a).
 - Assistant: nothing goes to an outside model before personal data is taken out; it uses the reference of rules within RULINGS §34 (M19-2a, M19-5a).
 
 **What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
