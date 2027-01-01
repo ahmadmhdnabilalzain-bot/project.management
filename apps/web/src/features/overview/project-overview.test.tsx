@@ -164,6 +164,7 @@ function server({ refused, ...answers }: Answers = {}) {
         earlyWorks: false,
         mayOpen: answers.mayOpen ?? false,
         mayMarkEarlyWorks: false,
+        submissionsOpen: true,
       });
     }
     if (operationId === listMeetingsRoute.operationId) {
