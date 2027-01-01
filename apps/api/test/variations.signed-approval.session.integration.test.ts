@@ -14,6 +14,8 @@ import { seatsOn } from './support/seats.js';
 import {
   BASE,
   call,
+  command,
+  price,
   PROJECT,
   read,
   run,
@@ -52,7 +54,12 @@ async function openStep(person: typeof who.director, id: string) {
 /** A variation the consultant has agreed, waiting for the owner. */
 async function awaitingOwner(): Promise<VariationDetail> {
   const sent = await submitted();
-  const step = await openStep(who.consultantQs, sent.id);
+  return assess(sent.id);
+}
+
+/** The consultant agrees it. */
+async function assess(id: string): Promise<VariationDetail> {
+  const step = await openStep(who.consultantQs, id);
   const answer = await call(
     who.consultantQs,
     'POST',
@@ -63,7 +70,42 @@ async function awaitingOwner(): Promise<VariationDetail> {
     },
   );
   expect(answer.statusCode, answer.body).toBe(200);
-  return read(who.director, sent.id);
+  return read(who.director, id);
+}
+
+/** The owner signs in again, asks for the challenge and decides with the signature. */
+async function signed(
+  variation: VariationDetail,
+  outcome: string,
+  intentCode: string,
+  comment?: string,
+): Promise<void> {
+  const step = await openStep(who.director, variation.id);
+  await stepUp(who.director);
+  const said = comment === undefined ? {} : { comment };
+  const issued = await call(who.director, 'POST', `${BASE}/signatures/challenges`, {
+    body: {
+      recordType: 'variation',
+      recordId: variation.id,
+      stepId: step.stepId,
+      intentCode,
+      outcome,
+      ...said,
+    },
+    version: variation.rowVersion,
+  });
+  expect(issued.statusCode, issued.body).toBe(201);
+  const { challengeId } = issued.json<SignatureChallengeResponse>();
+  const decided = await call(
+    who.director,
+    'POST',
+    `${BASE}/workflow/steps/${step.stepId}/decisions`,
+    {
+      body: { outcome, ...said, signature: signatureOf(challengeId) },
+      version: step.rowVersion,
+    },
+  );
+  expect(decided.statusCode, decided.body).toBe(200);
 }
 
 const count = async (table: string, recordId: string): Promise<number> => {
@@ -207,5 +249,24 @@ describe('the owner signs an approval', () => {
       `${BASE}/signatures/${(rows[0] as { id: string }).id}/verify`,
     );
     expect(checked.statusCode, checked.body).toBe(404);
+  });
+
+  it('still checks the signature of an earlier round after the record came back', async () => {
+    const variation = await awaitingOwner();
+    await signed(variation, 'revise_and_resubmit', 'return_record', 'Show the quantities.');
+    await price(variation.id, 400_000, 1);
+    const again = await command(who.surveyor, variation.id, 'submit');
+    expect(again.statusCode, again.body).toBe(200);
+    await signed(await assess(variation.id), 'approved', 'approve_record');
+
+    const { rows } = await run(`select id from signature_event where record_id = $1`, [
+      variation.id,
+    ]);
+    expect(rows).toHaveLength(2);
+    for (const { id } of rows as { id: string }[]) {
+      const checked = await call(who.manager, 'POST', `${BASE}/signatures/${id}/verify`);
+      expect(checked.statusCode, checked.body).toBe(200);
+      expect(checked.json<SignatureVerification>().verdict).toBe('valid');
+    }
   });
 });
