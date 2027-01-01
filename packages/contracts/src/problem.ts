@@ -279,6 +279,14 @@ export const PROBLEM_CODES = {
   baselineNotLocked: 'BASELINE_NOT_LOCKED',
   /** 422: the company has already recorded its receipt. */
   baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
+  /** 422: the file is not a PNG within the limits of a stamp image, or the scanner found it harmful. */
+  stampImageInvalid: 'STAMP_IMAGE_INVALID',
+  /** 409: the company already has a stamp of this purpose that is not revoked. */
+  stampPurposeTaken: 'STAMP_PURPOSE_TAKEN',
+  /** 422: the stamp, version or signatory is not in a state that allows this. */
+  stampStateInvalid: 'STAMP_STATE_INVALID',
+  /** 422: a stamp is put into use only when somebody may apply it. */
+  stampNeedsSignatory: 'STAMP_NEEDS_SIGNATORY',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

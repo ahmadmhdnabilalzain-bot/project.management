@@ -12,6 +12,7 @@ import {
   readinessRoute,
 } from './routes.js';
 import { SIGNATURE_ROUTES } from './signatures/signing.js';
+import { STAMP_ROUTES } from './signatures/stamps.js';
 import { WORKFLOW_ROUTES } from './workflow/decision.js';
 
 /**
@@ -26,6 +27,7 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   disabledModulesRoute,
   ...AUTH_ROUTES,
   ...SIGNATURE_ROUTES,
+  ...STAMP_ROUTES,
   ...WORKFLOW_ROUTES,
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,

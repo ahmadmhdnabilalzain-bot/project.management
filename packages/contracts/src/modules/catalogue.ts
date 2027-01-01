@@ -190,7 +190,10 @@ export const PRODUCT_MODULES = {
       'site_weather_entry',
     ],
   },
-  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),
+  signatures: core('Platform: approvals and stamps are sealed with it.', [
+    'signature',
+    'stamp',
+  ]),
   'staff-documents': {
     kind: 'switchable',
     requires: [],

@@ -86,6 +86,11 @@ export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export {
+  orgStampSignatories,
+  orgStamps,
+  orgStampVersions,
+} from '../../../modules/signatures/stamps/stamp.schema.js';
+export {
   grtSignatureChallenge,
   grtSignatureEvent,
   grtSignatureSupersession,
