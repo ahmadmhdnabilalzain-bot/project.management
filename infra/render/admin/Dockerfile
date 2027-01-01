@@ -1,6 +1,6 @@
 # pm-demo-admin of the hosted demo (render.yaml): psql and the demo's database scripts, for the
 # one-off jobs of scripts/demo/demo.py. It serves nothing. Never part of a client's installation.
-FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 AS os-fixes
+FROM postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS os-fixes
 
 # Fixes published after the pinned image was made; never taken from a cache (docker-bake.hcl).
 RUN apk upgrade --no-cache

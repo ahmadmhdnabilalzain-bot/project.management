@@ -11,6 +11,8 @@ import {
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { lockBaseline } from './baseline-lock.js';
 import type { ProgressRepository } from './progress.repository.js';
+import { rebuildLeaf } from './series/series-build.js';
+import { SeriesRepository } from './series/series.repository.js';
 
 /** The work packages of the demo tower: `docs/design/demo-seed/01-project.yaml`, checked by test. */
 export const DEMO_PACKAGES = [
@@ -84,12 +86,16 @@ export async function seedDemoProgress(
     .limit(1);
   if (seeded !== undefined) return;
 
+  const series = new SeriesRepository();
   await seedConfiguration(tx, context);
   const weightSetId = await seedWeights(tx, context);
   await seedBaseline(tx, context, weightSetId);
   for (const item of DEMO_PACKAGES) {
     if (item.actualPct === 0) continue;
     await seedCertifiedClaim(tx, repository, { tenantId, projectId }, context, item);
+    // The seed writes no events, so it builds the stored S-curve rows itself.
+    const key = { tenantId, projectId, wbsNodeId: context.nodeIdOf(item.key) };
+    await rebuildLeaf(tx, key, series);
   }
 }
 

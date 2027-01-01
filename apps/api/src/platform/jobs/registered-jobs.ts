@@ -1,8 +1,10 @@
+import { aiBudgetSweepJob } from '../../modules/assistant/budget/budget-sweep.job.js';
 import { attachmentRescanJob } from '../../modules/attachments/attachment.rescan.job.js';
 import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
 import { exportCleanupJob } from '../../modules/exports/export.cleanup.job.js';
 import { contactErasureJob } from '../../modules/document-control/sends/contact-erasure.job.js';
 import { paymentClaimReminderJob } from '../../modules/payment-claims/payment-claim.reminder.job.js';
+import { seriesReconcileJob } from '../../modules/progress/series/series-reconcile.job.js';
 import { workflowTimerSweepJob } from '../../modules/platform/workflow/timer-sweep.job.js';
 import { meetingGenerationJob } from '../../modules/site/meetings/meeting-generation.job.js';
 import { auditVerificationJob } from '../audit/audit-verification.job.js';
@@ -14,6 +16,7 @@ import type { JobDefinition } from './define-job.js';
  * `registered-jobs.test.ts` fails on one that is missing.
  */
 export const REGISTERED_JOBS: readonly JobDefinition[] = [
+  aiBudgetSweepJob,
   attachmentOrphanSweepJob,
   attachmentRescanJob,
   contactErasureJob,
@@ -23,4 +26,5 @@ export const REGISTERED_JOBS: readonly JobDefinition[] = [
   auditVerificationJob,
   idempotencyPurgeJob,
   meetingGenerationJob,
+  seriesReconcileJob,
 ];

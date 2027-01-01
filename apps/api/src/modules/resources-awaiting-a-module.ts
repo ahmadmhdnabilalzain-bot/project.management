@@ -5,11 +5,9 @@
  */
 export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   actual
-  ai_assistant
   ai_document
   ai_hint
   ai_platform
-  ai_settings
   api_key
   approval_step
   approved_sample
@@ -26,12 +24,7 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   calendar
   camp
   cashflow_forecast
-  chat_channel
-  chat_dm
-  chat_hold
-  chat_message
   client_decision
-  closeout
   cobie
   code_basis
   commitment
@@ -78,10 +71,8 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   man_hours
   margin
   material_check
-  meeting_action
   midday_schedule
   milestone
-  minutes
   mobilisation
   mr
   my_work
@@ -129,7 +120,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   tc
   tender
   timesheet
-  toc
   tp
   trn
   user_session
