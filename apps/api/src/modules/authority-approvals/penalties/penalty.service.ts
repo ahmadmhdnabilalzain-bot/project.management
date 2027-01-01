@@ -53,7 +53,8 @@ export class AuthorityPenaltyService {
   ): Promise<string> {
     const { penalties, numbering, moneyGuard, audit, outbox } = this.deps;
     const { projectId, principal } = caller;
-    const visit = await this.visit(tx, projectId, inspectionId);
+    // Locked: two filings at once must not both find one notice unclaimed.
+    const visit = await this.visit(tx, projectId, inspectionId, { lock: true });
     if (!mayRecordPenalty(caller, visit)) throw forbidden();
     if (!takesPenalty(visit)) throw visitNotOpen();
     if (input.issuedOn > dubaiDateOf(this.deps.clock.now())) throw inTheFuture('issuedOn');
@@ -228,8 +229,13 @@ export class AuthorityPenaltyService {
     }
   }
 
-  private async visit(tx: TenantTransaction, projectId: string, id: string): Promise<VisitRow> {
-    const visit = await this.deps.visits.find(tx, projectId, id);
+  private async visit(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    options: { readonly lock?: boolean } = {},
+  ): Promise<VisitRow> {
+    const visit = await this.deps.visits.find(tx, projectId, id, options);
     if (visit === null) throw requirementNotFound();
     return visit;
   }

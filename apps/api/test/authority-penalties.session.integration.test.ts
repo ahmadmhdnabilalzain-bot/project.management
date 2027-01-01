@@ -365,6 +365,21 @@ describe('recording a penalty', () => {
   });
 });
 
+describe('two filings of one notice at once', () => {
+  it('lets only one company be named by it', async () => {
+    for (let round = 0; round < 4; round += 1) {
+      const visitId = await decidedVisit();
+      const notice = await noticeFor(visitId);
+      const both = await Promise.all(
+        [enabling, liaison].map((to) =>
+          status(create(liaison, visitId, input(notice, { issuedToOrgId: to.organisationId }))),
+        ),
+      );
+      expect(both.sort(), `round ${String(round)}`).toEqual([201, 422]);
+    }
+  });
+});
+
 describe('the amount (AC-AA-27)', () => {
   let visitId: string;
   let penalty: AuthorityPenalty;
