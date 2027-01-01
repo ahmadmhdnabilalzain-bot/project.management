@@ -663,6 +663,11 @@ States are the `container` values. Transitions:
 
 **QR status** (`describe` for target kind `drawing_revision`, R-34 and R-35). Computed from the revision: `published` and it is the current revision means `Current`; `archived` with `archive_reason = superseded` means `Superseded by <code>` with the date; `archived` with `project_closed` means `Archived at project closeout`; `archived` with `withdrawn` means `Withdrawn`. A `wip` or `shared` revision is not a printable target and returns the uniform not-valid response. The adapter is called only after the platform resolver has authenticated the user and the policy service has allowed `qr_code:scan` and `drawing:view` for the drawing (ADR-0010 D2). A denial returns no drawing data. A scan of a superseded revision offers the current revision only if the policy service allows the user to view it.
 
+**As built (M02-15).** The drawing codes are rows of `drawing_scan_tokens`, owned by this module,
+because no other kind of code exists yet; the platform `qr_tokens` of spec 01 R-24, with its signed
+payload, revocation and rate limit, is still to be built when gate and site-object codes arrive. The
+status is not computed by an adapter: the scan opens the drawing's page, which already shows it.
+
 **Port `DrawingCurrency.status(drawingRef, revision)`** (P-03): implemented as a pure read over `drawing_revisions`, authorised as the caller. Spec 04 calls it. It returns `current`, `superseded`, `withdrawn`, `archived` or `unknown` (a hidden drawing returns `unknown`, never a different answer for hidden and missing).
 
 ### 3.3 Submittal (all kinds)

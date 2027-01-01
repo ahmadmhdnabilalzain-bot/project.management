@@ -101,6 +101,23 @@ none: the issuing company's first print asks for it.
 | `422 DRAWING_PRINT_UNAVAILABLE`        | Not a PDF, the copy failed, or the drawing is too large. The detail says which.                                           |
 | `503 DRAWING_PRINT_BUSY`               | Too many at once.                                                                                                         |
 
+## The QR code on a printed copy (`drawing-qr/`)
+
+The code holds `<web origin>/q/<token>`: 128 random bits that name no project or drawing. Every
+print has its own token; only its SHA-256 is kept, in `drawing_scan_tokens`, written with the print's
+audit entry. The web page at that address posts the token to `POST /v1/me/drawing-scans` and opens
+the drawing on the printed revision, whose page says whether it is current.
+
+Only a signed-in person whose role holds `qr_code:scan` and `drawing:view`, acting for a company that
+holds a grant on the revision, is answered (ledger L-033). An unknown code and one that is not the
+reader's get the same 404. A permitted scan is a `qr.scanned` audit entry; any other is a
+`qr.verification_failed` security event, which never carries the token.
+
+| Symptom                               | Cause and fix                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A scan answers 404 for a known person | Find `qr.verification_failed` by user. `unknown`: not our code. `denied`: role or grant. |
+| A code printed before this slice      | It holds the drawing's full address and still opens it after sign-in.                    |
+
 ## Run and test
 
 ```sh
