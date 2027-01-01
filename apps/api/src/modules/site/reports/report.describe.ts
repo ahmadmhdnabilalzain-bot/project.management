@@ -1,15 +1,10 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
-import {
-  dailySiteReports,
-  locationNodes,
-  projects,
-} from '../../../platform/database/schema/index.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
 import { mayOnReport } from './report.access.js';
+import { ReportRepository } from './report.repository.js';
 
 const TYPE_LABELS = { en: 'Daily report', ar: 'التقرير اليومي' } as const;
 
@@ -22,49 +17,31 @@ export function describeReports(
   logger: Pick<EventLogger, 'warn'>,
 ): DescribeRecords {
   const seatOf = seatReader(logger);
+  const reports = new ReportRepository();
 
   const within = (seat: SeatPrincipal, ids: readonly string[], locale: 'en' | 'ar') =>
     database.withScope(seat.scope, async (tx) => {
       const projectId = seat.scope.projectId ?? '';
       const { orgId } = seat.principal;
-      const rows = await tx
-        .select({
-          id: dailySiteReports.id,
-          ref: dailySiteReports.ref,
-          status: dailySiteReports.status,
-          reportDate: dailySiteReports.reportDate,
-          ownerOrgId: dailySiteReports.ownerOrgId,
-          locationPath: locationNodes.path,
-          projectName: projects.name,
-        })
-        .from(dailySiteReports)
-        .innerJoin(projects, eq(projects.id, dailySiteReports.projectId))
-        .leftJoin(locationNodes, eq(locationNodes.id, dailySiteReports.locationId))
-        .where(
-          and(
-            eq(dailySiteReports.projectId, projectId),
-            inArray(dailySiteReports.id, [...ids]),
-            sql`(${dailySiteReports.submissionNo} > 0 or ${dailySiteReports.ownerOrgId} = ${orgId})`,
-          ),
-        );
+      const rows = await reports.visibleAmong(tx, projectId, { orgId }, ids);
       return rows
-        .filter((row) =>
+        .filter(({ report, locationPath, ownSection }) =>
           mayOnReport(seat.principal, 'dsr:view', projectId, {
-            ownerOrgId: row.ownerOrgId,
-            ...(row.locationPath === null ? {} : { locationPath: row.locationPath }),
+            ownerOrgId: ownSection ? orgId : report.ownerOrgId,
+            ...(locationPath === null ? {} : { locationPath }),
           }),
         )
-        .map((row) => {
+        .map(({ report, projectName }) => {
           const presentation: RecordPresentation = {
             typeLabel: TYPE_LABELS[locale],
-            reference: row.ref,
-            projectName: row.projectName,
-            title: `${TYPE_LABELS[locale]} ${row.reportDate}`,
-            status: row.status,
+            reference: report.ref,
+            projectName,
+            title: `${TYPE_LABELS[locale]} ${report.reportDate}`,
+            status: report.status,
             dueDate: null,
-            deepLink: `/projects/${projectId}/site/reports/${row.id}`,
+            deepLink: `/projects/${projectId}/site/reports/${report.id}`,
           };
-          return [row.id, presentation] as const;
+          return [report.id, presentation] as const;
         });
     });
 

@@ -1,36 +1,12 @@
 import { inArray } from 'drizzle-orm';
-import type pg from 'pg';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import { attachments } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DSR_RECORD_TYPE } from './report.chain.js';
+import type { DueReport } from './report.engine.repository.js';
 import { reportHash } from './report.hash.js';
 import type { ReportFamily, ReportRepository } from './report.repository.js';
-
-export interface DueReport {
-  readonly tenantId: string;
-  readonly projectId: string;
-  readonly reportId: string;
-  readonly ownerOrgId: string;
-}
-
-/** The reports whose time is up, listed with the `pm_timer` login, which sees nothing else. */
-export async function dueReports(
-  pool: Pick<pg.Pool, 'query'>,
-  limit: number,
-): Promise<DueReport[]> {
-  const result = await pool.query<DueReport>(
-    `select tenant_id as "tenantId", project_id as "projectId", id as "reportId",
-            owner_org_id as "ownerOrgId"
-       from daily_site_reports
-      where status in ('submitted', 'countersigned') and lock_due_at <= now()
-      order by lock_due_at, id
-      limit $1`,
-    [limit],
-  );
-  return result.rows;
-}
 
 /** The hash of a stored report, as the lock computes it: for the lock and for whoever checks it. */
 export async function storedReportHash(

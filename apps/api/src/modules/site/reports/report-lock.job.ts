@@ -1,7 +1,8 @@
 /** The lock of daily reports as a recurring job (design 03 section 3.2.2). */
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { defineJob, type JobRun } from '../../../platform/jobs/define-job.js';
-import { dueReports, type DueReport, lockReport } from './report-lock.js';
+import { type DueReport, dueReports } from './report.engine.repository.js';
+import { lockReport } from './report-lock.js';
 import { ReportRepository } from './report.repository.js';
 
 /** Most reports one run locks. After an outage the overdue ones are worked off at this pace. */

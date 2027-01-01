@@ -1,12 +1,6 @@
 import type { Permission, Principal } from '@pm/policy';
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
-import {
-  dailySiteReports,
-  locationNodes,
-  participants,
-  projectMembers,
-  users,
-} from '../../../platform/database/schema/index.js';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { participants, projectMembers, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
 import type {
@@ -27,7 +21,14 @@ import {
 import type { WorkflowRegistration } from '../../platform/workflow/workflow-registry.js';
 import { mayOnReport } from './report.access.js';
 import { DSR_RECORD_TYPE } from './report.chain.js';
+import {
+  lockReportRow,
+  markCountersigned,
+  markReturned,
+  reportAttributes,
+} from './report.engine.repository.js';
 import { ReportNotFoundError } from './report.errors.js';
+import { ReportRepository } from './report.repository.js';
 
 /** The consultant offices that counter-sign a daily report. */
 const COUNTERSIGNERS = ['supervision_consultant', 'lead_consultant'];
@@ -45,18 +46,15 @@ interface Current {
  * take a step, and what a return or the counter-signature does to it.
  */
 export class ReportWorkflow implements WorkflowModulePort, AssigneeResolver {
+  private readonly reports = new ReportRepository();
+
   constructor(
     private readonly participations: Pick<ParticipationRepository, 'loadParticipation'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
-    const rows = await tx
-      .select({ id: dailySiteReports.id })
-      .from(dailySiteReports)
-      .where(eq(dailySiteReports.id, record.id))
-      .for('update');
-    if (rows.length === 0) throw new ReportNotFoundError();
+    if (!(await lockReportRow(tx, record.id))) throw new ReportNotFoundError();
   }
 
   classify(): Promise<{ readonly recordClass: 'wsh'; readonly contractId: null }> {
@@ -69,16 +67,10 @@ export class ReportWorkflow implements WorkflowModulePort, AssigneeResolver {
     record: RecordRef,
     actor: ActorContext,
   ): Promise<void> {
-    const rows = await tx
-      .select({ id: dailySiteReports.id })
-      .from(dailySiteReports)
-      .where(
-        and(
-          eq(dailySiteReports.id, record.id),
-          sql`(${dailySiteReports.submissionNo} > 0 or ${dailySiteReports.ownerOrgId} = ${actor.organisationId})`,
-        ),
-      );
-    if (rows.length === 0) throw new ReportNotFoundError();
+    const projectId = await reportAttributes(tx, record.id).then((found) => found?.projectId);
+    const visibility = { orgId: actor.organisationId };
+    const found = projectId && (await this.reports.find(tx, projectId, visibility, record.id));
+    if (!found) throw new ReportNotFoundError();
   }
 
   async policyResource(tx: TenantTransaction, record: RecordRef): Promise<RecordPolicyAttributes> {
@@ -115,50 +107,17 @@ export class ReportWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
-    await tx
-      .update(dailySiteReports)
-      .set({ status: 'returned', lockDueAt: null, updatedAt: sql`now()` })
-      .where(
-        and(eq(dailySiteReports.id, event.record.id), eq(dailySiteReports.status, 'submitted')),
-      );
+    await markReturned(tx, event.record.id);
   }
 
-  /** Counter-signed. After the lock only the date of the signature is added (design 03 section 3.2). */
+  /** Counter-signed. */
   async onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
     if (event.outcome !== 'approved') return;
-    const at = this.now();
-    const signed = await tx
-      .update(dailySiteReports)
-      .set({ status: 'countersigned', countersignedAt: at, updatedAt: sql`now()` })
-      .where(
-        and(eq(dailySiteReports.id, event.record.id), eq(dailySiteReports.status, 'submitted')),
-      )
-      .returning({ id: dailySiteReports.id });
-    if (signed.length > 0) return;
-    await tx
-      .update(dailySiteReports)
-      .set({ countersignedAt: at })
-      .where(
-        and(
-          eq(dailySiteReports.id, event.record.id),
-          eq(dailySiteReports.status, 'locked'),
-          isNull(dailySiteReports.countersignedAt),
-        ),
-      );
+    await markCountersigned(tx, event.record.id, this.now());
   }
 
   private async current(tx: TenantTransaction, reportId: string): Promise<Current> {
-    const [row] = await tx
-      .select({
-        tenantId: dailySiteReports.tenantId,
-        projectId: dailySiteReports.projectId,
-        ownerOrgId: dailySiteReports.ownerOrgId,
-        createdBy: dailySiteReports.createdBy,
-        locationPath: locationNodes.path,
-      })
-      .from(dailySiteReports)
-      .leftJoin(locationNodes, eq(locationNodes.id, dailySiteReports.locationId))
-      .where(eq(dailySiteReports.id, reportId));
+    const row = await reportAttributes(tx, reportId);
     if (row === undefined) throw new ReportNotFoundError();
     return row;
   }

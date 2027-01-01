@@ -2,11 +2,8 @@ import { dsrSchema, type Dsr } from '@pm/contracts';
 import pg from 'pg';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  dueReports,
-  lockReport,
-  storedReportHash,
-} from '../src/modules/site/reports/report-lock.js';
+import { dueReports } from '../src/modules/site/reports/report.engine.repository.js';
+import { lockReport, storedReportHash } from '../src/modules/site/reports/report-lock.js';
 import { ReportRepository } from '../src/modules/site/reports/report.repository.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { PROJECT_A1, TENANT_A } from './support/project-structure-fixture.js';

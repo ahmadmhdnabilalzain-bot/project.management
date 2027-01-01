@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import {
   dailySiteReports,
   dsrEvidence,
@@ -107,6 +107,27 @@ export class ReportRepository {
         ),
       );
     return row;
+  }
+
+  /** Of the reports asked for, those the company may read, with what names them to a person. */
+  async visibleAmong(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: ReportVisibility,
+    reportIds: readonly string[],
+  ): Promise<readonly (ListedReport & { readonly projectName: string })[]> {
+    return tx
+      .select({ ...withPath(visibility.orgId), projectName: projects.name })
+      .from(dailySiteReports)
+      .innerJoin(projects, eq(projects.id, dailySiteReports.projectId))
+      .leftJoin(locationNodes, eq(locationNodes.id, dailySiteReports.locationId))
+      .where(
+        and(
+          eq(dailySiteReports.projectId, projectId),
+          inArray(dailySiteReports.id, [...reportIds]),
+          visibleTo(visibility),
+        ),
+      );
   }
 
   async reportIdOfSection(tx: TenantTransaction, sectionId: string): Promise<string | undefined> {
