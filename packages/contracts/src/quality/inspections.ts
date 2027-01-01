@@ -137,10 +137,12 @@ export const inspectionChoicesSchema = z.object({
   /** `false`: the caller does not raise requests, and the lists are empty. */
   canCreate: z.boolean(),
   /**
-   * The discipline codes to offer: the caller's own where they are limited, else those the
-   * project's appointments name. `null`: nothing limits or names them.
+   * The caller's own discipline codes where they are limited, else the spellings the project's
+   * appointments use, which need not cover every discipline.
    */
-  disciplines: z.array(z.string()).nullable(),
+  disciplines: z.array(z.string()),
+  /** The caller has no discipline limit, so may raise one that `disciplines` does not name. */
+  anyDiscipline: z.boolean(),
   locations: z.array(inspectionNodeSchema),
   workPackages: z.array(inspectionNodeSchema),
 });

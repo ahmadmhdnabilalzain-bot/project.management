@@ -160,7 +160,10 @@ export class InspectionReads {
     const resource = anywhereResource(principal, projectId, 'wir:create');
     const canCreate =
       raises && decide({ principal, permission: 'wir:create', resource }).effect === 'allow';
-    if (!canCreate) return { canCreate, disciplines: [], locations: [], workPackages: [] };
+    if (!canCreate) {
+      const none = { disciplines: [], anyDiscipline: false, locations: [], workPackages: [] };
+      return { canCreate, ...none };
+    }
     const appointed = await this.repository.appointedDisciplines(tx, projectId);
     const nodes = await projectNodes(tx, projectId);
     // Only places the caller's own trade and area reach; the write checks the trade again.
@@ -178,7 +181,7 @@ export class InspectionReads {
       list.filter((one) => one.isNamable).slice(0, INSPECTION_LIMITS.choices);
     return {
       canCreate,
-      disciplines: raisableDisciplines(principal, projectId, appointed),
+      ...raisableDisciplines(principal, projectId, appointed),
       locations: namable(nodes.locations.filter((one) => mayRaiseAt(one.path))).map((x) => x.node),
       workPackages: namable(nodes.workPackages).map((one) => one.node),
     };

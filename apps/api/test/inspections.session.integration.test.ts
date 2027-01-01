@@ -291,6 +291,7 @@ describe('a work inspection, from draft to result', () => {
     expect(await choicesOf(inspector)).toEqual({
       canCreate: false,
       disciplines: [],
+      anyDiscipline: false,
       locations: [],
       workPackages: [],
     });
@@ -348,9 +349,16 @@ describe('a work inspection, from draft to result', () => {
       inspectionChoicesSchema
         .strict()
         .parse((await (await as(person)).request('GET', `${BASE}/inspection-choices`)).json());
-    expect((await choicesOf(limited)).disciplines).toEqual(['MEP']);
-    // Whoever is not limited is offered the codes the appointments use.
-    expect((await choicesOf(engineer)).disciplines).toContain('MEP');
+    expect(await choicesOf(limited)).toMatchObject({
+      disciplines: ['MEP'],
+      anyDiscipline: false,
+    });
+    // A colleague's limit narrows nobody else: the unlimited engineer may still raise any.
+    expect(await choicesOf(engineer)).toMatchObject({
+      disciplines: expect.arrayContaining(['MEP']) as string[],
+      anyDiscipline: true,
+    });
+    await draft({ disciplineCode: 'civil' });
     const body = {
       wbsNodeId: activity,
       locationNodeId: place,
@@ -359,12 +367,13 @@ describe('a work inspection, from draft to result', () => {
       lang: 'en',
     };
     await ok(
-      send(limited, 'POST', '/inspection-requests', { ...body, disciplineCode: 'mep' }),
+      send(limited, 'POST', '/inspection-requests', { ...body, disciplineCode: 'civil' }),
       403,
     );
+    // Their own discipline, however it is typed.
     const made = await send(limited, 'POST', '/inspection-requests', {
       ...body,
-      disciplineCode: 'MEP',
+      disciplineCode: 'mep',
     });
     expect(made.statusCode, made.body).toBe(201);
     const { id } = made.json<InspectionDetail>();

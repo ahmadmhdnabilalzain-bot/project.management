@@ -1,6 +1,7 @@
 import {
   decide,
   disciplineKey,
+  distinctDisciplines,
   type Permission,
   type Principal,
   type ResourceContext,
@@ -149,15 +150,15 @@ export function reachOf(
 }
 
 /**
- * The discipline codes to offer someone who raises a request. A policy limit matches a code
- * exactly, so a limited caller is offered their own codes; anyone else the codes the project's
- * appointments use, so that an inspector limited to one can take the request.
+ * What to offer someone who raises a request. A limited caller gets their own codes. Anyone else may
+ * raise any discipline: they get the codes the project's appointments use as well, to be offered in
+ * those spellings.
  */
 export function raisableDisciplines(
   principal: Principal,
   projectId: string,
   projectCodes: readonly string[],
-): string[] | null {
+): { disciplines: string[]; anyDiscipline: boolean } {
   const raises = (discipline: string): boolean =>
     [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])].some(
       (locationPath) =>
@@ -174,7 +175,7 @@ export function raisableDisciplines(
   const listed = principal.assignments.flatMap((a) =>
     a.disciplines === 'all' ? [] : (a.disciplines ?? []),
   );
-  const isLimited = !raises(ANOTHER_DISCIPLINE);
-  const codes = [...new Set(isLimited ? listed.filter(raises) : projectCodes)].sort();
-  return codes.length === 0 && !isLimited ? null : codes;
+  const anyDiscipline = raises(ANOTHER_DISCIPLINE);
+  const codes = anyDiscipline ? projectCodes : listed.filter(raises);
+  return { disciplines: distinctDisciplines(codes).sort(), anyDiscipline };
 }

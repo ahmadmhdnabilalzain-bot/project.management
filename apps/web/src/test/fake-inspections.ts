@@ -23,6 +23,7 @@ const CONSULTANT = { nameEn: 'Harbour Consult', nameAr: null };
 export const CHOICES: InspectionChoices = {
   canCreate: true,
   disciplines: ['CIVIL', 'MEP'],
+  anyDiscipline: false,
   locations: [PLACE],
   workPackages: [PACKAGE],
 };

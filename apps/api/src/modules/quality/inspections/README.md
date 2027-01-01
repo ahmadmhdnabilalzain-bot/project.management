@@ -4,14 +4,14 @@ Design: `docs/design/04-quality.md` §2.4 and §3.1. The API is under
 `/v1/projects/{projectId}/inspection-requests`; the result is a decision of the
 approval engine on the step named in `openStep`.
 
-| State | What moves it |
-| --- | --- |
-| `draft` | The contractor sends it with a time (`submit`) |
-| `submitted` | The consultant accepts the time, or proposes one the contractor confirms |
-| `scheduled` | The inspector decides: approved, approved with comments, rejected, or returned |
-| `returned`, `rejected` | The contractor starts a new attempt (`attempts`), which is a draft again |
-| `approved_with_comments` | Becomes `approved` when the inspector has accepted every action |
-| `cancelled` | By the contractor, before any result |
+| State                    | What moves it                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `draft`                  | The contractor sends it with a time (`submit`)                                 |
+| `submitted`              | The consultant accepts the time, or proposes one the contractor confirms       |
+| `scheduled`              | The inspector decides: approved, approved with comments, rejected, or returned |
+| `returned`, `rejected`   | The contractor starts a new attempt (`attempts`), which is a draft again       |
+| `approved_with_comments` | Becomes `approved` when the inspector has accepted every action                |
+| `cancelled`              | By the contractor, before any result                                           |
 
 Who sees what: the contractor sees all of its request. Nobody else sees a
 draft, the new attempt after a rejection included. A sent request is read in

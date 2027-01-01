@@ -2,8 +2,8 @@ import type { CreateInspectionRequest, InspectionChoices } from '@pm/contracts';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Select, TextArea } from '../../components/ui';
-import { DISCIPLINE_CODES, DISCIPLINES, disciplineOf } from '../document-control/disciplines';
 import { CommandError } from './command-error';
+import { offeredDisciplines } from './discipline-options';
 import { useNames } from './names';
 
 export interface RequestValues {
@@ -72,8 +72,7 @@ export function RequestDialog({
 
   const nodes = (list: InspectionChoices['locations']) =>
     list.map((node) => ({ value: node.id, label: path(node) }));
-  // The server's codes; without any, the usual spelling of each discipline.
-  const offered = choices.disciplines ?? DISCIPLINES.map((key) => DISCIPLINE_CODES[key][0]);
+  const disciplines = offeredDisciplines(choices, (key) => t(`document-control:discipline.${key}`));
 
   return (
     <Dialog
@@ -98,13 +97,7 @@ export function RequestDialog({
             value={values.disciplineCode}
             error={missing('disciplineCode')}
             placeholder={t('inspection.choose')}
-            options={offered.map((code) => {
-              const known = disciplineOf(code);
-              return {
-                value: code,
-                label: known ? t(`document-control:discipline.${known}`) : code,
-              };
-            })}
+            options={disciplines}
             onChange={set('disciplineCode')}
           />
         )}
