@@ -13,7 +13,7 @@ import {
   versionIdParamSchema,
   type VersionReasonRequest,
   versionReasonRequestSchema,
-} from './form-version.contract.js';
+} from '@pm/contracts';
 import { FormVersionService, type StatusAction } from './form-version.service.js';
 import { commandRequest } from './idempotent-create.js';
 import { actorOf } from './request-actor.js';

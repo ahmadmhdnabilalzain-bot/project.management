@@ -5,7 +5,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { formNotFound, versionNotPublished, versionRevoked } from './form-template.errors.js';
 import { toVersion } from './form-template.mapper.js';
 import type { Actor, FormTemplateRepository, VersionRow } from './form-template.repository.js';
-import type { FormVersionResponse } from './form-version.contract.js';
+import type { FormVersionResponse } from '@pm/contracts';
 
 export type StatusAction = 'retire' | 'revoke';
 

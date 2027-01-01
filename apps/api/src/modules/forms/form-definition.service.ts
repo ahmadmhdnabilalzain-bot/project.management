@@ -18,11 +18,11 @@ import type {
   FormDraftResponse,
   LintReportResponse,
   ListDefinitionsQuery,
-} from './form-definition.contract.js';
+} from '@pm/contracts';
 import { FORM_LINT_OPTIONS } from './form-catalogue.js';
 import { formNotFound, keyTaken } from './form-template.errors.js';
 import { omittedIssues, reportedIssues } from './reported-issues.js';
-import { toDefinition, toDraft, toVersionSummary } from './form-template.mapper.js';
+import { toDefinition, toDraft, toListItem, toVersionSummary } from './form-template.mapper.js';
 import type { Actor, DefinitionRow, FormTemplateRepository } from './form-template.repository.js';
 import { earlierDefinitions } from './published-definitions.js';
 import { assertNoMoney } from './template-text.js';
@@ -75,7 +75,7 @@ export class FormDefinitionService {
     const rows = await this.database.withTenant(actor.tenantId, (tx) =>
       this.repository.listDefinitions(tx, actor, { limit: query.limit + 1, after: query.cursor }),
     );
-    return listPage(rows, query.limit, toDefinition);
+    return listPage(rows, query.limit, toListItem);
   }
 
   get(actor: Actor, id: string): Promise<FormDefinitionDetailResponse> {

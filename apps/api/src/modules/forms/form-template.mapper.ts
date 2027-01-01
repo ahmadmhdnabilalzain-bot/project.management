@@ -1,12 +1,18 @@
-import type { FormDefinitionResponse, FormDraftResponse } from './form-definition.contract.js';
+import type {
+  FormDefinitionListItem,
+  FormDefinitionResponse,
+  FormDraftResponse,
+  FormVersionResponse,
+  FormVersionSummaryResponse,
+} from '@pm/contracts';
 import type {
   DefinitionRow,
   DraftRow,
+  ListedDefinitionRow,
   ResolvedRow,
   VersionRow,
   VersionSummaryRow,
 } from './form-template.repository.js';
-import type { FormVersionResponse, FormVersionSummaryResponse } from './form-version.contract.js';
 import type { ProjectFormResponse } from './project-form.contract.js';
 
 const HASH_PREFIX = 'sha256:';
@@ -21,6 +27,21 @@ export const toDefinition = (row: DefinitionRow): FormDefinitionResponse => ({
   ownerOrgId: row.ownerOrgId,
   ownerIsHost: row.ownerIsHost,
   createdAt: row.createdAt.toISOString(),
+});
+
+/** A draft is stored unfinished, so its title may be missing or not yet two texts. */
+const titleOf = (value: unknown): FormDefinitionListItem['title'] => {
+  const { en, ar } = (value ?? {}) as Partial<Record<'en' | 'ar', unknown>>;
+  return { en: typeof en === 'string' ? en : '', ar: typeof ar === 'string' ? ar : '' };
+};
+
+export const toListItem = (row: ListedDefinitionRow): FormDefinitionListItem => ({
+  ...toDefinition(row),
+  title: titleOf(row.title),
+  latestVersion:
+    row.latestNumber === null || row.latestStatus === null
+      ? null
+      : { number: row.latestNumber, status: row.latestStatus },
 });
 
 export const toDraft = (row: DraftRow): FormDraftResponse => ({

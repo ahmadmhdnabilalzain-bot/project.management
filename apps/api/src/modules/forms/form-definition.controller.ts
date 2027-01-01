@@ -33,11 +33,11 @@ import {
   type SaveDocumentRequest,
   saveDocumentRequestSchema,
   saveDraftRoute,
-} from './form-definition.contract.js';
+} from '@pm/contracts';
 import { FormDefinitionService } from './form-definition.service.js';
 import { FormPublishService } from './form-publish.service.js';
 import { definitionResource, formTemplateResource } from './form-template.resource.js';
-import type { FormVersionResponse } from './form-version.contract.js';
+import type { FormVersionResponse } from '@pm/contracts';
 import { FormVersionService } from './form-version.service.js';
 import { createOnce } from './idempotent-create.js';
 import { actorOf } from './request-actor.js';

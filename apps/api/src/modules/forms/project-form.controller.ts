@@ -4,12 +4,9 @@ import { nextLink } from '../../platform/http/next-link.js';
 import { RequirePermission } from '../../platform/authz/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
-import {
-  listDefinitionsQuerySchema,
-  type ListDefinitionsQuery,
-} from './form-definition.contract.js';
+import { listDefinitionsQuerySchema, type ListDefinitionsQuery } from '@pm/contracts';
 import { projectFormsResource } from './form-template.resource.js';
-import { type FormVersionResponse, versionIdParamSchema } from './form-version.contract.js';
+import { type FormVersionResponse, versionIdParamSchema } from '@pm/contracts';
 import {
   getProjectFormRoute,
   listProjectFormsRoute,

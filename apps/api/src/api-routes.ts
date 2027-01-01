@@ -166,12 +166,12 @@ import {
   listDefinitionsRoute,
   publishDraftRoute,
   saveDraftRoute,
-} from './modules/forms/form-definition.contract.js';
+} from '@pm/contracts';
 import {
   getVersionRoute,
   retireVersionRoute,
   revokeVersionRoute,
-} from './modules/forms/form-version.contract.js';
+} from '@pm/contracts';
 import {
   getProjectFormRoute,
   listProjectFormsRoute,

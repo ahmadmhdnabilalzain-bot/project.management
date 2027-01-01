@@ -1,3 +1,4 @@
+import { FORM_KEY_PATTERN } from '@pm/contracts';
 import { DEFAULT_FORM_LIMITS } from '@pm/forms';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 
@@ -16,7 +17,6 @@ export const MAX_DOCUMENT_DEPTH = 16;
 /** Bounds the paths a refusal names. The DSL's own names and keys are far shorter. */
 export const MAX_NAME_LENGTH = 128;
 const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
-export const KEY_PATTERN = /^[a-z][a-z0-9_.]{0,63}$/;
 const KIND_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 
 const refuse = (path: string, message: string): RequestValidationError =>
@@ -103,7 +103,7 @@ export function parseDraftDocument(document: Readonly<Record<string, unknown>>):
     );
   }
   const { key, kind } = document;
-  if (typeof key !== 'string' || !KEY_PATTERN.test(key)) {
+  if (typeof key !== 'string' || !FORM_KEY_PATTERN.test(key)) {
     throw refuse('document.key', 'A definition key looks like "quality.wir.rebar".');
   }
   if (typeof kind !== 'string' || !KIND_PATTERN.test(kind)) {
