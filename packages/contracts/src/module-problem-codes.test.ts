@@ -5,6 +5,7 @@ import {
   DOCUMENT_CONTROL_PROBLEM_CODES,
   DOCUMENT_CONTROL_PROBLEM_STATUS,
 } from './document-control/problem-codes.js';
+import { HANDOVER_PROBLEM_CODES, HANDOVER_PROBLEM_STATUS } from './handover/problem-codes.js';
 import {
   PAYMENT_CLAIM_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_STATUS,
@@ -20,6 +21,7 @@ describe.each([
   ['authority', AUTHORITY_PROBLEM_CODES, AUTHORITY_PROBLEM_STATUS],
   ['contract', CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS],
   ['document control', DOCUMENT_CONTROL_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_STATUS],
+  ['handover', HANDOVER_PROBLEM_CODES, HANDOVER_PROBLEM_STATUS],
   ['payment claims', PAYMENT_CLAIM_PROBLEM_CODES, PAYMENT_CLAIM_PROBLEM_STATUS],
   ['quality', QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS],
 ] as const)('%s problem codes', (_name, codes, statuses) => {

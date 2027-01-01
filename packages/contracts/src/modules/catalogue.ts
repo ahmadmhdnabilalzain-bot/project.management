@@ -36,6 +36,12 @@ const core = (reason: string, resources: readonly string[] = []): ProductModule 
 });
 
 export const PRODUCT_MODULES = {
+  assistant: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['ai_assistant', 'ai_settings'],
+    recordTypes: ['ai_budget_reservation', 'ai_feature_settings', 'ai_project_feature_settings'],
+  },
   attachments: {
     ...core('Every record carries attachments (L-016).'),
     resources: ['attachment', 'document'],
@@ -65,6 +71,12 @@ export const PRODUCT_MODULES = {
       'authority_penalty_notice',
       'authority_requirement',
     ],
+  },
+  chat: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['chat_channel', 'chat_dm', 'chat_hold', 'chat_message'],
+    recordTypes: [],
   },
   contracts: {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
@@ -116,6 +128,12 @@ export const PRODUCT_MODULES = {
   health: {
     ...core('Liveness and readiness probes, and what is installed.'),
     resources: ['tenant'],
+  },
+  handover: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['closeout', 'toc'],
+    recordTypes: ['closeout_item', 'toc'],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
@@ -197,6 +215,7 @@ export const PRODUCT_MODULES = {
       'site_weather_entry',
     ],
   },
+  search: core('One search over every module; it reads only what those that are on give it.'),
   signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),
   'staff-documents': {
     kind: 'switchable',
