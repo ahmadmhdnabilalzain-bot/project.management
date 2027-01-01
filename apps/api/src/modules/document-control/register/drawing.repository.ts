@@ -22,6 +22,7 @@ import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
 import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
+import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /**
  * The register's queries. Every method runs in the caller's `withScope` transaction, so row
@@ -91,11 +92,7 @@ export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter)
   const wanted: (SQL | undefined)[] = [
     filter.disciplineCodes === undefined
       ? undefined
-      : // A project writes its codes in any case; `ARC` and `arc` are one discipline.
-        inArray(
-          sql`lower(${drawings.disciplineCode})`,
-          filter.disciplineCodes.map((code) => code.toLowerCase()),
-        ),
+      : inDisciplines(drawings.disciplineCode, filter.disciplineCodes),
     filter.drawingTypes === undefined
       ? undefined
       : inArray(drawings.drawingType, [...filter.drawingTypes]),

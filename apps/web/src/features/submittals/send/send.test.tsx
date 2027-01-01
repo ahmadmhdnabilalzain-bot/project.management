@@ -10,7 +10,7 @@ import {
   type Send,
   type SubmittalDetail,
 } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { CallOptions } from '../../../api/client';
@@ -167,6 +167,31 @@ describe('sending the answer to a subcontractor', () => {
       note: 'For your action',
     });
     expect(asked(createSendRoute)[0]?.idempotencyKey).toBeDefined();
+  });
+
+  it('asks_before_escape_throws_away_a_note_also_after_preview_and_back', async () => {
+    const { user } = await open();
+    const dialog = await openDialog(user);
+    await user.selectOptions(
+      await within(dialog).findByRole('combobox', { name: 'Send to' }),
+      contact().id,
+    );
+    await user.type(within(dialog).getByRole('textbox', { name: /Message/ }), 'For your action');
+    await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    const escape = () => fireEvent(step(), new Event('cancel', { cancelable: true }));
+
+    // On the preview, which holds no field of its own.
+    escape();
+    expect(within(step()).getByRole('alert')).toHaveTextContent('Discard what you entered?');
+    await user.click(within(step()).getByRole('button', { name: 'Keep editing' }));
+    // The preview has no field to go back to: the focus stays in the dialog.
+    expect(step()).toContainElement(document.activeElement as HTMLElement);
+    await user.click(within(step()).getByRole('button', { name: 'Back' }));
+
+    escape();
+
+    expect(within(step()).getByRole('alert')).toHaveTextContent('Discard what you entered?');
+    expect(within(step()).getByRole('textbox', { name: /Message/ })).toHaveValue('For your action');
   });
 
   it.each([

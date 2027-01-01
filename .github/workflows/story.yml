@@ -5,6 +5,8 @@ name: Demo story
 # (docs/runbooks/story-stack.md). It is not a required check yet.
 on:
   pull_request:
+    # A draft waits: machines are short. Marking it ready starts the run (the job's `if` below).
+    types: [opened, synchronize, reopened, ready_for_review]
     # Docs-only pull requests cannot change the product. Not a required check, so a skipped run
     # cannot block a merge.
     paths-ignore:
@@ -25,6 +27,7 @@ concurrency:
 jobs:
   story:
     name: ${{ matrix.name }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     strategy:
       fail-fast: false
       matrix:
