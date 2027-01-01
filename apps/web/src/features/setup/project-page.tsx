@@ -137,6 +137,9 @@ function Participants({ projectId }: { readonly projectId: string }) {
           </Button>
         </div>
       )}
+      {companies.error && companies.data === undefined && (
+        <ErrorState error={companies.error} onRetry={() => void companies.refetch()} />
+      )}
       {activate.error !== null && (
         <ErrorState title={t('failed')} error={activate.error} headingLevel={2} />
       )}

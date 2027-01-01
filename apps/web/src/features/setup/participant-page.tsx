@@ -83,9 +83,9 @@ function Seats({
   const [adding, setAdding] = useState<{ readonly seat?: ListedSeat }>();
   const [confirming, setConfirming] = useState<Confirming>();
   const seated = new Set(seats.data?.map((seat) => seat.userId));
-  const candidates = members.data?.filter(
-    (one) => one.status === 'active' && !seated.has(one.userId),
-  );
+  // Nobody is offered before both lists are here: a seated person would be offered again.
+  const candidates =
+    seats.data && members.data?.filter((one) => one.status === 'active' && !seated.has(one.userId));
   const close = () => {
     setConfirming(undefined);
     change.reset();
@@ -171,6 +171,9 @@ function Seats({
             {t('seats.add')}
           </Button>
         </div>
+      )}
+      {members.error && members.data === undefined && (
+        <ErrorState error={members.error} onRetry={() => void members.refetch()} />
       )}
       {seats.error && seats.data === undefined ? (
         <ErrorState error={seats.error} onRetry={() => void seats.refetch()} />

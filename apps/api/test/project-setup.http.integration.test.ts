@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fillInstallationLists } from '../src/installation-setup/installation-lists.js';
 import { inviteFirstAdministrator } from '../src/modules/tenancy/provisioning/first-administrator.js';
 import { UserService } from '../src/modules/tenancy/services/user.service.js';
@@ -689,6 +689,39 @@ describe('who seats whom (RULINGS 32)', () => {
     const seat = await del(rivalAdmin, seatPath(person.seat));
 
     expect([given.statusCode, role.statusCode, seat.statusCode]).toEqual([403, 200, 200]);
+  });
+
+  it('lists what oneself may be given while one is being removed, without a deadlock', async () => {
+    const { rows } = await admin.query<{ id: string }>(
+      'select id from memberships where user_id = $1 and organisation_id = $2',
+      [hostAdmin.userId, hostCompany],
+    );
+    // A removal takes the company's turn first and writes the membership after.
+    const removal = await admin.connect();
+    try {
+      await removal.query('begin');
+      await removal.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `pm.company.members:${hostCompany}`,
+      ]);
+      const listed = get(hostAdmin, assignable(hostParticipant, hostAdmin.userId));
+      const answered = Promise.resolve(listed);
+      await vi.waitFor(
+        async () => {
+          const waiting = await admin.query(
+            `select 1 from pg_stat_activity where wait_event_type = 'Lock'`,
+          );
+          expect(waiting.rowCount).toBeGreaterThan(0);
+        },
+        { timeout: 15_000, interval: 50 },
+      );
+      await removal.query('set local lock_timeout = 5000');
+      await removal.query('update memberships set status = status where id = $1', [rows[0]?.id]);
+      await removal.query('commit');
+      expect((await answered).statusCode).toBe(200);
+    } finally {
+      await removal.query('rollback');
+      removal.release();
+    }
   });
 
   it('lets the only administrator of the host seat themselves, and no longer once there are two', async () => {
