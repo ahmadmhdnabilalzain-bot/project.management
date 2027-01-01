@@ -129,6 +129,67 @@ describe('verify one signature', () => {
   });
 });
 
+describe('a signature whose sealed statement can no longer be read', () => {
+  let damaged: string;
+
+  beforeAll(async () => {
+    damaged = await signatureOf(await signedReturn());
+    // Only an owner of the database can do this: the digest column is changed with the bytes.
+    await run(`alter table grt_signature_event disable trigger all`, []);
+    await run(
+      `with cut as (
+         select id, convert_to((convert_from(statement_json, 'UTF8')::jsonb - 'context')::text,
+                               'UTF8') as statement
+           from grt_signature_event where id = $1
+       ), resealed as (
+         select e.id, cut.statement,
+                convert_to(jsonb_set(convert_from(e.envelope_json, 'UTF8')::jsonb,
+                  '{statementSha256}', to_jsonb(encode(sha256(cut.statement), 'hex')))::text,
+                  'UTF8') as envelope
+           from grt_signature_event e join cut on cut.id = e.id
+       )
+       update grt_signature_event e
+          set statement_json = resealed.statement,
+              statement_sha256 = encode(sha256(resealed.statement), 'hex'),
+              envelope_json = resealed.envelope,
+              evidence_sha256 = encode(sha256(resealed.envelope), 'hex')
+         from resealed where e.id = resealed.id`,
+      [damaged],
+    );
+    await run(`alter table grt_signature_event enable trigger all`, []);
+  });
+
+  it('answers “invalid” to whoever may check it, and records the failure', async () => {
+    const before = await audited('signature.verification_failed', 'checker');
+
+    const response = await verify('checker', damaged);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ verdict: 'invalid' });
+    expect(await audited('signature.verification_failed', 'checker')).toBe(before + 1);
+  });
+
+  it('is still not there for a company outside the record', async () => {
+    expect((await verify('rival', damaged)).statusCode).toBe(404);
+  });
+
+  it('is still found from its file, so that it can be checked', async () => {
+    const response = await checkFile('checker', COPY_SHA);
+
+    expect(response.statusCode, response.body).toBe(200);
+    const ids = response.json<SignatureFileCheck>().matches.map((match) => match.signatureId);
+    expect(ids).toContain(damaged);
+    expect(ids).toContain(signatureId);
+  });
+
+  it('gives its signer’s company no bundle, and says that the record is damaged', async () => {
+    const response = await evidence('controller', damaged);
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'SIGNATURE_EVIDENCE_DAMAGED' });
+  });
+});
+
 describe('find the signatures behind a file', () => {
   const matches = async (who: Person, sha256: string) => {
     const response = await checkFile(who, sha256);
@@ -189,7 +250,7 @@ describe('find the signatures behind a file', () => {
 
 describe('take the evidence of a signature away', () => {
   it('gives a bundle that verifies offline against the tenant’s key', async () => {
-    const response = await evidence('checker');
+    const response = await evidence('controller');
 
     expect(response.statusCode, response.body).toBe(200);
     const bundle = response.json<SignatureEvidenceBundle>();
@@ -210,7 +271,17 @@ describe('take the evidence of a signature away', () => {
     expect(result.verdict, JSON.stringify(result.findings)).toBe('indeterminate');
     expect(result.findings.filter((finding) => finding.severity === 'integrity')).toEqual([]);
     expect(bundle.anchor.verdict).toBe('match');
-    expect(await audited('signature.evidence_exported', 'checker')).toBe(1);
+    expect(await audited('signature.evidence_exported', 'controller')).toBe(1);
+  });
+
+  // The bundle holds the signer's login identifiers, so it stays with the signer's company.
+  it('keeps the evidence from another company that may check the same signature', async () => {
+    const theirs = await evidence('checker');
+
+    expect(theirs.statusCode, theirs.body).toBe(403);
+    expect(theirs.json()).toMatchObject({ code: 'FORBIDDEN' });
+    expect((await verify('checker')).json()).toMatchObject({ verdict: 'valid' });
+    expect(await audited('signature.evidence_exported', 'checker')).toBe(0);
   });
 
   it('refuses a person who holds no signature:verify', async () => {
@@ -312,13 +383,13 @@ describe('a signature of a step whose result stays with its company', () => {
   });
 
   it('is not given away inside the evidence of a later signature', async () => {
-    const mine = await evidence('checker', answered);
-    const theirs = await evidence('controller', answered);
+    // The signer's own company: the chain before its signature holds the other one's step.
+    const signers = await evidence('controller', answered);
 
-    expect(mine.statusCode, mine.body).toBe(200);
-    expect(mine.json<SignatureEvidenceBundle>().chain).toHaveLength(1);
-    expect(theirs.statusCode, theirs.body).toBe(422);
-    expect(theirs.json()).toMatchObject({ code: 'SIGNATURE_SUBJECT_NOT_VISIBLE' });
+    expect(signers.statusCode, signers.body).toBe(422);
+    expect(signers.json()).toMatchObject({ code: 'SIGNATURE_SUBJECT_NOT_VISIBLE' });
+    expect((await evidence('checker', internal)).statusCode).toBe(200);
+    expect((await evidence('checker', answered)).statusCode).toBe(403);
     // Verification needs no envelope to leave the server, so it still answers.
     expect((await verify('controller', answered)).statusCode).toBe(200);
   });

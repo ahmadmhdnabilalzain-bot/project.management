@@ -99,7 +99,7 @@ const problemResponse = (description: string) => ({
 const REFUSALS = {
   400: problemResponse('The path or the body is not valid.'),
   401: problemResponse('No authenticated caller.'),
-  403: problemResponse('The caller may not check signatures.'),
+  403: problemResponse('The caller may not check signatures, or take this evidence away.'),
   429: problemResponse('More than thirty checks by this person in a minute; see Retry-After.'),
 } as const;
 
@@ -138,7 +138,9 @@ export const getSignatureEvidenceRoute = defineRoute({
     200: { description: 'The evidence bundle.', schema: signatureEvidenceBundleSchema },
     ...REFUSALS,
     404: problemResponse('No such signature, or not one the caller may read.'),
-    422: problemResponse('The evidence would include a step the caller may not read.'),
+    422: problemResponse(
+      'The evidence would include a step the caller may not read, or the stored evidence is damaged.',
+    ),
   },
 });
 

@@ -106,6 +106,7 @@
     "OUTCOME_NOT_ALLOWED": "هذا القرار غير مسموح في هذه الخطوة.",
     "SIGNATURE_REQUIRED": "التوقيع مطلوب.",
     "SIGNATURE_SUBJECT_NOT_VISIBLE": "جزء من هذا السجل محجوب عنكم، لذا لا يمكنكم التوقيع عليه.",
+    "SIGNATURE_EVIDENCE_DAMAGED": "الأدلة المحفوظة لهذا التوقيع تالفة. تحققوا منه لمعرفة الخلل.",
     "SIGNATURE_CHALLENGE_EXPIRED": "انتهت صلاحية طلب التوقيع. ابدؤوا التوقيع من جديد.",
     "SIGNATURE_CHALLENGE_USED": "سبق استخدام طلب التوقيع هذا.",
     "SIGNATURE_KEY_UNAVAILABLE": "التوقيع غير متاح حاليًا. لم يُسجَّل شيء.",

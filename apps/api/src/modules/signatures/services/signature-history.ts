@@ -56,6 +56,10 @@ export class SignatureHistory {
     if (stored === undefined) throw new Error(`Signature ${signatureId} cannot be read back.`);
     const { event } = stored;
     const context = statedStepOf(event.statement);
+    // The list names the step and outcome of each entry, which a damaged statement cannot give.
+    if (context === undefined) {
+      throw new Error(`The sealed statement of signature ${signatureId} is damaged.`);
+    }
     const minimumAcr = question.steps.get(context.stepId);
     if (minimumAcr === undefined) return undefined;
     const result = await verifyRecorded(tx, this.dependencies, stored, {

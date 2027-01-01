@@ -23,11 +23,19 @@ export function statesFile(
 
 /**
  * Where in a workflow a signature was made, as its sealed statement says. Every signature made so
- * far is of a step decision, so a statement without one is an error and not an empty answer.
+ * far is of a step decision, so `undefined` means a damaged record: the caller must not guess the
+ * step, and a check of it answers `invalid`.
  */
-export function statedStepOf(statement: Buffer): {
-  readonly stepId: string;
-  readonly outcome: string;
-} {
-  return stated.parse(JSON.parse(statement.toString('utf8'))).context;
+export function statedStepOf(
+  statement: Buffer,
+): { readonly stepId: string; readonly outcome: string } | undefined {
+  return stated.safeParse(jsonOf(statement)).data?.context;
+}
+
+function jsonOf(bytes: Buffer): unknown {
+  try {
+    return JSON.parse(bytes.toString('utf8')) as unknown;
+  } catch {
+    return undefined; // Not JSON: as damaged as a wrong shape.
+  }
 }

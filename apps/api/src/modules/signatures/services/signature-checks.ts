@@ -53,7 +53,8 @@ export interface SignatureChecksDependencies extends RecordedVerificationDepende
 interface Opened {
   readonly stored: StoredSignature;
   readonly reading: SignatureReading;
-  readonly stepId: string;
+  /** Undefined when the sealed statement is damaged. */
+  readonly stepId: string | undefined;
 }
 
 type Found = Awaited<ReturnType<typeof signaturesCovering>>[number] & {
@@ -62,6 +63,48 @@ type Found = Awaited<ReturnType<typeof signaturesCovering>>[number] & {
 
 const mayVerify = ({ principal }: CheckCaller, reading: SignatureReading) =>
   decide({ principal, permission: 'signature:verify', resource: reading.resource });
+
+/**
+ * Whether the caller reads the step a signature says it was made on. A damaged statement names
+ * none: whoever reads a result of the record may then learn that it is damaged.
+ */
+function readsStep(reading: SignatureReading, statement: Buffer): boolean {
+  const at = statedStepOf(statement);
+  return at === undefined ? reading.steps.size > 0 : reading.steps.has(at.stepId);
+}
+
+const damaged = (cause?: unknown) =>
+  new SignatureRefusedError(
+    'evidenceDamaged',
+    'The stored evidence of this signature is damaged. Verify it to see what is wrong.',
+    cause === undefined ? undefined : { cause },
+  );
+
+/** The stored documents as they are; one that cannot be passed on refuses the whole bundle. */
+async function bundleOf(
+  tx: TenantTransaction,
+  stored: StoredSignature,
+): Promise<SignatureEvidenceBundle> {
+  const { event, key, earlierEnvelopes } = stored;
+  if (key === null) throw damaged();
+  const document = (bytes: Buffer): unknown => {
+    try {
+      return JSON.parse(bytes.toString('utf8')) as unknown;
+    } catch (error) {
+      throw damaged(error);
+    }
+  };
+  return buildBundle({
+    statement: document(event.statement),
+    statementSha256: event.statementSha256,
+    envelope: document(event.envelope),
+    evidenceSha256: event.evidenceSha256,
+    sealSignature: event.sealSignature,
+    chain: earlierEnvelopes.map((bytes) => ({ envelope: document(bytes) })),
+    publicKeys: [key],
+    anchor: { verdict: await anchorOf(tx, stored), evidenceSha256: event.evidenceSha256 },
+  });
+}
 
 /**
  * Checking signatures after they were made. Each answer is for one person: which records they read
@@ -76,7 +119,7 @@ export class SignatureChecks {
       const result = await verifyRecorded(tx, this.dependencies, stored, {
         organisationId: caller.principal.orgId,
         // A step that is read is listed with its level.
-        minimumAcr: reading.steps.get(stepId) ?? 'pm-mfa',
+        minimumAcr: (stepId === undefined ? undefined : reading.steps.get(stepId)) ?? 'pm-mfa',
       });
       const { recordType, recordId } = stored.event;
       const after = { signatureId, verdict: result.verdict };
@@ -112,25 +155,13 @@ export class SignatureChecks {
 
   evidenceBundle(caller: CheckCaller, signatureId: string): Promise<SignatureEvidenceBundle> {
     return this.run(caller, async (tx) => {
-      const { stored, reading } = await this.open(tx, caller, signatureId);
-      const { event, key, earlierEnvelopes } = stored;
+      const { stored, reading, stepId } = await this.open(tx, caller, signatureId);
+      const { event } = stored;
+      // The bundle carries the signer's login identifiers: it stays with the signer's company.
+      if (event.signerOrganisationId !== caller.principal.orgId) throw forbidden();
+      if (stepId === undefined) throw damaged();
       await this.assertChainReadable(tx, caller, stored, reading);
-      if (key === null) throw new Error(`The seal key ${event.sealKid} is not recorded.`);
-      const bundle = buildBundle({
-        statement: JSON.parse(event.statement.toString('utf8')) as unknown,
-        statementSha256: event.statementSha256,
-        envelope: JSON.parse(event.envelope.toString('utf8')) as unknown,
-        evidenceSha256: event.evidenceSha256,
-        sealSignature: event.sealSignature,
-        chain: earlierEnvelopes.map((bytes) => ({
-          envelope: JSON.parse(bytes.toString('utf8')) as unknown,
-        })),
-        publicKeys: [key],
-        anchor: {
-          verdict: await anchorOf(tx, stored),
-          evidenceSha256: event.evidenceSha256,
-        },
-      });
+      const bundle = await bundleOf(tx, stored);
       const { recordType, recordId } = event;
       await this.record(
         tx,
@@ -185,14 +216,13 @@ export class SignatureChecks {
     if (stored?.event.projectId !== caller.projectId) throw notFound();
     const { recordType, recordId, statement } = stored.event;
     const reading = await this.reading(tx, caller, recordType, recordId);
-    const { stepId } = statedStepOf(statement);
-    if (!reading?.steps.has(stepId)) throw notFound();
+    if (reading === undefined || !readsStep(reading, statement)) throw notFound();
     const decision = mayVerify(caller, reading);
     if (decision.effect === 'deny') {
       if (decision.visibility === 'hidden') throw notFound();
       throw forbidden();
     }
-    return { stored, reading, stepId };
+    return { stored, reading, stepId: statedStepOf(statement)?.stepId };
   }
 
   private reading(
@@ -220,7 +250,8 @@ export class SignatureChecks {
     const unread = onRecord.some(
       (other) =>
         other.signedAt.getTime() < event.signedAt.getTime() &&
-        !reading.steps.has(statedStepOf(other.statement).stepId),
+        // A damaged one names no step, so it is not one the caller is known to read.
+        !reading.steps.has(statedStepOf(other.statement)?.stepId ?? ''),
     );
     if (unread) {
       throw new SignatureRefusedError(
@@ -245,9 +276,7 @@ export class SignatureChecks {
         readings.set(record, await this.reading(tx, caller, found.recordType, found.recordId));
       }
       const reading = readings.get(record);
-      if (!reading?.steps.has(statedStepOf(found.statement).stepId)) {
-        continue;
-      }
+      if (reading === undefined || !readsStep(reading, found.statement)) continue;
       if (mayVerify(caller, reading).effect === 'deny') continue;
       matches.set(found.signatureId, {
         signatureId: found.signatureId,
@@ -278,7 +307,7 @@ export class SignatureChecks {
         });
         found.push(
           ...onRecord
-            .filter((row) => statedStepOf(row.statement).stepId === file.stepId)
+            .filter((row) => statedStepOf(row.statement)?.stepId === file.stepId)
             // An upload counts only where the signature lists the copy that was made from it.
             .filter(
               (row) => file.signedAs === undefined || statesFile(row.statement, file.signedAs),

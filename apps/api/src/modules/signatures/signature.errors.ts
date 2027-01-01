@@ -10,6 +10,7 @@ const UNAVAILABLE = 503;
 export const SIGNATURE_REFUSALS = {
   challengeExpired: { code: PROBLEM_CODES.signatureChallengeExpired, status: UNPROCESSABLE },
   challengeUsed: { code: PROBLEM_CODES.signatureChallengeUsed, status: UNPROCESSABLE },
+  evidenceDamaged: { code: PROBLEM_CODES.signatureEvidenceDamaged, status: UNPROCESSABLE },
   keyUnavailable: { code: PROBLEM_CODES.signatureKeyUnavailable, status: UNAVAILABLE },
   notFound: { code: PROBLEM_CODES.notFound, status: NOT_FOUND },
   referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },

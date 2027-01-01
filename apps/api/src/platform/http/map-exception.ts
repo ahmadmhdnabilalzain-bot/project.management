@@ -177,6 +177,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.outcomeNotAllowed]: 'Outcome Not Allowed',
   [PROBLEM_CODES.signatureRequired]: 'Signature Required',
   [PROBLEM_CODES.signatureSubjectNotVisible]: 'Signature Subject Not Visible',
+  [PROBLEM_CODES.signatureEvidenceDamaged]: 'Signature Evidence Damaged',
   [PROBLEM_CODES.signatureChallengeExpired]: 'Signing Request Expired',
   [PROBLEM_CODES.signatureChallengeUsed]: 'Signing Request Used',
   [PROBLEM_CODES.signatureKeyUnavailable]: 'Signing Unavailable',

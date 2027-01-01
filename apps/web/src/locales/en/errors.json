@@ -106,6 +106,7 @@
     "OUTCOME_NOT_ALLOWED": "That decision is not allowed at this step.",
     "SIGNATURE_REQUIRED": "A signature is required.",
     "SIGNATURE_SUBJECT_NOT_VISIBLE": "Part of this record is hidden from you, so you cannot sign it.",
+    "SIGNATURE_EVIDENCE_DAMAGED": "The stored evidence of this signature is damaged. Verify it to see what is wrong.",
     "SIGNATURE_CHALLENGE_EXPIRED": "The signing request expired. Start signing again.",
     "SIGNATURE_CHALLENGE_USED": "This signing request was already used.",
     "SIGNATURE_KEY_UNAVAILABLE": "Signing is not available right now. Nothing was recorded.",

@@ -39,10 +39,14 @@ export async function verifyRecorded(
   asked: { readonly organisationId: string; readonly minimumAcr: AcrLevel },
 ): Promise<VerificationResult> {
   const { event } = stored;
-  const { stepId } = statedStepOf(event.statement);
-  const files = await records
-    .find(event.recordType)
-    ?.storedFiles?.(tx, { recordId: event.recordId, stepId });
+  const stepId = statedStepOf(event.statement)?.stepId;
+  // A damaged statement names no step, so no files can be set against it.
+  const files =
+    stepId === undefined
+      ? undefined
+      : await records
+          .find(event.recordType)
+          ?.storedFiles?.(tx, { recordId: event.recordId, stepId });
   const result = await verifyStored(stored, {
     organisationId: asked.organisationId,
     columnKey: columnKeyFrom(personKeys, tx),

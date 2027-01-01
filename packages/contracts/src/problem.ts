@@ -174,6 +174,8 @@ export const PROBLEM_CODES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   /** 422: a field of the record being signed is hidden from the signer. */
   signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
+  /** The stored evidence is damaged: no bundle can be made from it. A check answers `invalid`. */
+  signatureEvidenceDamaged: 'SIGNATURE_EVIDENCE_DAMAGED',
   /** 422: the signing challenge is older than five minutes. */
   signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
   /** 422: the signing challenge was already used. */

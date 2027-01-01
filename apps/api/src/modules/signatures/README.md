@@ -81,6 +81,13 @@ The browser hashes the file, so the file is never uploaded. The bundle is refuse
 `SIGNATURE_SUBJECT_NOT_VISIBLE`) when an earlier signature of the record is of a step the caller does
 not read, because its envelope would say that the step was signed, and when.
 
+The bundle holds the signer's login identifiers, so only the signer's company takes it (403 for
+another company, which can still verify on the server).
+
+A damaged record verifies as `invalid`, with the failing findings, for whoever may check it; its
+bundle is refused (422 `SIGNATURE_EVIDENCE_DAMAGED`). A statement that no longer says which step it
+was made on also makes the record's signature list fail, and the log names the signature.
+
 Every check is one `signature.verification_run` audit event, and one that is refused after the route
 admitted the caller is one `signature.verification_refused` event with the problem code. Thirty of the
 two together a minute is the limit for one person. An `invalid` verdict adds `signature.verification_failed`, and a bundle
