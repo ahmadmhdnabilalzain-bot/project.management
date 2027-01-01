@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { BARE_FIGURE_RULE } from './bare-figure.js';
+import { scanForMoney } from './scan.js';
+
+/** A price word with a figure and no currency: the form a wall for prices let through. */
+const REFUSED = [
+  'The cost is 45000. Days were lost',
+  'Reduce the quotation to 987654000 please',
+  'The cost is 45,000',
+  'Price it at 12500 instead',
+  'The fee: 7500',
+  'Agreed value=125000.50',
+  'Rate approx. 4500 was offered',
+  'Our quotes are 12000/- each time',
+  'Price was reduced by -4500',
+  'خفضوا السعر إلى 987654',
+  'التكلفة ٤٥٬٠٠٠',
+  'عرض السعر ٩٨٧٦٥٤',
+  'وقيمتها 125000',
+  'المبلغ المطلوب 45000',
+];
+
+const PASSED = [
+  'The cost of that new door 4500',
+  'Cost code 4500',
+  'Price schedule item 12.3',
+  'Rate of flow 1200 l/s',
+  'Amount of concrete 1500 m3',
+  'Amount of concrete 1500 m³',
+  'The value at level 3',
+  'Quotation ref QT-2026-0045',
+  'Quotation ref. 4500',
+  'Cost impact noted on 12/03/2027',
+  'Cost report issued in 2026',
+  'منسوب 12500 مم',
+  'البند رقم 4500 في جدول الأسعار',
+  'قيمة المقاومة 2500 كغ',
+  'We discussed the price. 12500 drawings follow',
+  'The price of the door is not yet agreed for gridline 4500',
+  'Price\n4500 blocks delivered',
+  'Level 12500 has no price',
+];
+
+describe('a figure after a price word', () => {
+  it.each(REFUSED)('refuses %j', (text) => {
+    expect(scanForMoney(text)).toMatchObject({
+      clean: false,
+      match: { ruleId: BARE_FIGURE_RULE },
+    });
+  });
+
+  it.each(PASSED)('lets %j through', (text) => {
+    expect(scanForMoney(text)).toEqual({ clean: true });
+  });
+
+  it('points at the price word and the figure in the original text', () => {
+    const text = 'Please: the cost is ٤٥٬٠٠٠ today';
+    const result = scanForMoney(text);
+
+    if (result.clean) throw new Error('expected a refusal');
+    expect(text.slice(result.match.start, result.match.end)).toBe('cost is ٤٥٬٠٠٠');
+  });
+
+  it('reads a long text of near misses quickly', () => {
+    const text = 'price of the 123 '.repeat(580);
+    const before = performance.now();
+
+    expect(scanForMoney(text)).toEqual({ clean: true });
+    expect(performance.now() - before).toBeLessThan(1000);
+  });
+});

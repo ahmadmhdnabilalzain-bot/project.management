@@ -1,3 +1,4 @@
+import { BARE_FIGURE_RULE, findBareFigure } from './bare-figure.js';
 import { GUARD_TABLE, type GuardRow } from './guard-table.js';
 import { MAGNITUDES, type MagnitudeRow } from './magnitudes.js';
 import { hideable, MARK } from './hideable.js';
@@ -299,8 +300,19 @@ export function createMoneyScanner(
   };
 }
 
-/** The shipped scanner: the whole `GUARD_TABLE`. */
-export const scanForMoney: MoneyScanner = createMoneyScanner(GUARD_TABLE);
+const scanTable = createMoneyScanner(GUARD_TABLE);
+
+/** The shipped scanner: the whole `GUARD_TABLE`, then a figure that follows a price word. */
+export const scanForMoney: MoneyScanner = (text) => {
+  const result = scanTable(text);
+  if (!result.clean) {
+    return result;
+  }
+  const bare = findBareFigure(text);
+  return bare === undefined
+    ? result
+    : { clean: false, match: { ruleId: BARE_FIGURE_RULE, ...bare } };
+};
 
 /** True when the text holds no amount the guard can recognise. */
 export const isMoneyFree = (text: string): boolean => scanForMoney(text).clean;
