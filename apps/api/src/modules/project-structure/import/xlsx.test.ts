@@ -1,8 +1,8 @@
 /** A workbook comes from outside: what a hostile one may cost, and what is never read from it. */
 import { readFileSync } from 'node:fs';
-import { strToU8, zipSync, type Zippable } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { CsvFault } from './csv.js';
+import { CsvFault, readCsv } from './csv.js';
 import { MAX_ROWS, readStructureFile, readStructureRecords } from './structure-file.js';
 import { readXlsx } from './xlsx.js';
 
@@ -27,20 +27,19 @@ function book(parts: Record<string, string> = {}): Uint8Array {
 }
 
 const MEGABYTE = 1024 * 1024;
-const NOT_A_WORKBOOK = new CsvFault(1, 'The file is not an Excel workbook (.xlsx).');
+const NOT_A_WORKBOOK = new CsvFault(1, 'The file is not an Excel workbook (.xlsx).', 'notWorkbook');
 
 describe('readXlsx with a workbook saved by LibreOffice', () => {
   // Arabic, a numeric code, two formulas and empty cells.
   const saved = readFileSync(new URL('fixtures/libreoffice.xlsx', import.meta.url));
 
-  it('reads every row as it shows in the program', () => {
+  it('reads what was typed as text, and refuses the code typed as a number', () => {
     const { rows, faults } = readStructureRecords(() => readXlsx(saved));
 
-    expect(faults).toEqual([]);
     expect(rows).toMatchObject([
       { line: 2, key: 'P1', nameEn: 'Plot one & two', nameAr: 'القطعة الأولى' },
-      { line: 3, key: 'P1/101', nameEn: 'Tower A', nameAr: null },
     ]);
+    expect(faults).toMatchObject([{ line: 3, column: 'code', code: 'NOT_TEXT' }]);
   });
 });
 
@@ -87,7 +86,7 @@ describe('readXlsx with a hostile file', () => {
     });
 
     expect(() => readXlsx(file)).toThrow(
-      new CsvFault(2, 'A cell holds more than 1000 characters.'),
+      new CsvFault(2, 'A cell holds more than 1000 characters.', 'cellTooLong'),
     );
   });
 
@@ -102,7 +101,7 @@ describe('readXlsx with a hostile file', () => {
     const sheet = sheetOf(row(HEADER.map(text)) + row(['<c t="e"><f>A0</f><v>#REF!</v></c>']));
 
     expect(() => readXlsx(book({ 'xl/worksheets/sheet1.xml': sheet }))).toThrow(
-      new CsvFault(2, 'A cell holds a formula error.'),
+      new CsvFault(2, 'A cell holds a formula error.', 'formulaError'),
     );
   });
 
@@ -125,5 +124,110 @@ describe('a CSV header made to cost', () => {
     expect(performance.now() - started).toBeLessThan(2000);
     expect(faults.map((one) => one.code)).toContain('UNKNOWN_COLUMN');
     expect(faults[0]?.message.length).toBeLessThan(500);
+  });
+});
+
+describe('readXlsx with codes Excel has turned into numbers', () => {
+  // Excel keeps 1.1 as 1.1000000000000001, 001 as 1 and a date as its day number.
+  const numberCell = (stored: string) => `<c><v>${stored}</v></c>`;
+  // As a program writes them: each cell says where it is, and an empty one is left out.
+  const placed = (cells: readonly string[]) =>
+    cells.map((cell, at) => cell.replace('<c', `<c r="${'ABCD'.charAt(at)}2"`));
+  const sheetWith = (...cells: string[]) =>
+    book({ 'xl/worksheets/sheet1.xml': sheetOf(row(HEADER.map(text)) + row(placed(cells))) });
+  const faultsOf = (file: Uint8Array) =>
+    readStructureRecords(() => readXlsx(file)).faults.map(({ line, column, code }) => ({
+      line,
+      column,
+      code,
+    }));
+
+  it.each([
+    ['a number', numberCell('1.1000000000000001')],
+    ['a number with its type written', '<c t="n"><v>1</v></c>'],
+    ['a date', '<c s="3"><v>46388</v></c>'],
+    ['a true or false', '<c t="b"><v>1</v></c>'],
+  ])('refuses %s as a code, naming the row and the column', (_, cell) => {
+    const file = sheetWith(cell, '', text('Plot'), text('plot'));
+
+    expect(faultsOf(file)).toEqual([{ line: 2, column: 'code', code: 'NOT_TEXT' }]);
+  });
+
+  it('refuses a number as a parent code too', () => {
+    const file = sheetWith(text('B1'), numberCell('1'), text('Tower'), text('building'));
+
+    expect(faultsOf(file)).toEqual([{ line: 2, column: 'parent_code', code: 'NOT_TEXT' }]);
+  });
+
+  it('takes a number where a number does no harm: a name', () => {
+    const file = sheetWith(text('P1'), '', numberCell('12'), text('plot'));
+
+    expect(readStructureRecords(() => readXlsx(file)).rows[0]?.nameEn).toBe('12');
+  });
+});
+
+describe('readXlsx with prefixed tags', () => {
+  it('reads a workbook whose elements carry a namespace prefix', () => {
+    const cell = (value: string) => `<x:c t="inlineStr"><x:is><x:t>${value}</x:t></x:is></x:c>`;
+    const line = (cells: readonly string[]) => `<x:row>${cells.map(cell).join('')}</x:row>`;
+    const file = book({
+      'xl/workbook.xml':
+        '<x:workbook xmlns:x="m" xmlns:d="r"><x:sheets><x:sheet name="S" d:id="rId1"/></x:sheets></x:workbook>',
+      'xl/worksheets/sheet1.xml': `<x:worksheet><x:sheetData>${line(HEADER)}${line(['P1', '', 'Plot', 'plot'])}</x:sheetData></x:worksheet>`,
+    });
+
+    expect(readStructureRecords(() => readXlsx(file)).rows).toMatchObject([{ key: 'P1' }]);
+  });
+});
+
+describe('why a file cannot be read', () => {
+  it.each([
+    ['notWorkbook', () => readXlsx(strToU8('PK nonsense'))],
+    [
+      'formulaError',
+      () =>
+        readXlsx(
+          book({
+            'xl/worksheets/sheet1.xml': sheetOf(row(['<c t="e"><v>#REF!</v></c>'])),
+          }),
+        ),
+    ],
+    ['badQuoting', () => readCsv('a,"b')],
+  ] as const)('says %s', (reason, read) => {
+    expect(readStructureRecords(read).faults).toMatchObject([
+      { code: 'UNREADABLE', params: { reason } },
+    ]);
+  });
+});
+
+describe('codes kept as typed', () => {
+  const codesOf = (url: URL) => readStructureRecords(() => readXlsx(readFileSync(url)));
+
+  it('are read from a LibreOffice workbook whose code columns are text', () => {
+    const { rows, faults } = codesOf(new URL('fixtures/libreoffice-text.xlsx', import.meta.url));
+
+    expect(faults).toEqual([]);
+    expect(rows.map((one) => one.key)).toEqual(['001', '001/1.10']);
+  });
+
+  // The file the set-up screen offers (scripts/make_structure_template.py).
+  const template = new URL(
+    '../../../../../web/public/templates/work-packages-and-places.xlsx',
+    import.meta.url,
+  );
+
+  it("are what the screen's template asks for: its columns are read, its examples left out", () => {
+    expect(codesOf(template)).toEqual({ rows: [], faults: [], exampleRows: 5 });
+  });
+
+  it("stay text in the screen's template", () => {
+    const parts = unzipSync(readFileSync(template));
+    const part = (name: string) => strFromU8(parts[name] ?? new Uint8Array());
+
+    expect(part('xl/styles.xml')).toMatch(
+      /<cellXfs count="2"><xf numFmtId="0"[^>]*\/><xf numFmtId="49"/,
+    );
+    expect(part('xl/worksheets/sheet1.xml')).toMatch(/<col min="1" max="1"[^>]*style="1"\/>/);
+    expect(part('xl/worksheets/sheet1.xml')).toMatch(/<col min="2" max="2"[^>]*style="1"\/>/);
   });
 });

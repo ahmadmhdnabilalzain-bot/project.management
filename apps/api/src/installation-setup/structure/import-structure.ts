@@ -90,12 +90,15 @@ export async function importStructure({
   const sha256 = sha256Of(file);
 
   try {
-    if (!execute) {
-      return await previewStructure(app, project, read, { sha256, audit, isCommand: true });
-    }
-    return await app.withScope({ tenantId, projectId: project.id }, (tx) =>
-      importInto(tx, project, read, { execute, sha256, audit, isCommand: true }),
-    );
+    const options = { sha256, audit, isCommand: true };
+    const outcome = execute
+      ? await app.withScope({ tenantId, projectId: project.id }, (tx) =>
+          importInto(tx, project, read, { ...options, execute }),
+        )
+      : await previewStructure(app, project, read, options);
+    // The rows are for the screen: the command prints counts alone.
+    const { entries: _entries, exampleRows: _exampleRows, ...report } = outcome;
+    return report;
   } finally {
     logger.info({ tenantId, projectId: project.id, execute }, 'Structure import finished');
   }

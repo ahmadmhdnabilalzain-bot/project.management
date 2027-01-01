@@ -1,7 +1,8 @@
 /**
  * The first sheet of an Excel workbook (.xlsx) as the records a CSV would give, so that one set
- * of rules reads both. Values only: no formula is evaluated, the stored result is read. A number
- * is read as it is stored, so a code typed as a number loses its leading zeros.
+ * of rules reads both. Values only: no formula is evaluated, the stored result is read. A cell
+ * that holds a number is marked as one: what it stores is not what was typed (001 is kept as 1,
+ * 1.1 as 1.1000000000000001), so the rules refuse it where that matters.
  */
 import { strFromU8, unzipSync } from 'fflate';
 import { SaxesParser } from 'saxes';
@@ -14,6 +15,12 @@ const MAX_COLUMNS = 64;
 /** Far above any value of this file. One shared string can stand in thousands of cells. */
 const MAX_CELL_LENGTH = 1000;
 const NOT_A_WORKBOOK = 'The file is not an Excel workbook (.xlsx).';
+const notAWorkbook = () => new CsvFault(1, NOT_A_WORKBOOK, 'notWorkbook');
+/** Cell types that hold text. Every other one (a number, a date, true or false) is not as typed. */
+const TEXT_TYPES = new Set(['s', 'str', 'inlineStr']);
+
+/** `x:row` is `row`: some programs write the main namespace with a prefix. */
+const localName = (name: string): string => name.slice(name.indexOf(':') + 1);
 
 /** A workbook is a ZIP archive; a CSV never starts like one. */
 export const isZip = (bytes: Uint8Array): boolean => bytes[0] === 0x50 && bytes[1] === 0x4b;
@@ -32,8 +39,10 @@ function walk(
   },
 ): void {
   const parser = new SaxesParser();
-  parser.on('opentag', (tag) => on.open?.({ name: tag.name, attributes: tag.attributes }));
-  parser.on('closetag', (tag) => on.close?.(tag.name));
+  parser.on('opentag', (tag) =>
+    on.open?.({ name: localName(tag.name), attributes: tag.attributes }),
+  );
+  parser.on('closetag', (tag) => on.close?.(localName(tag.name)));
   parser.on('text', (text) => on.text?.(text));
   parser.write(xml).close();
 }
@@ -49,7 +58,7 @@ function unpack(bytes: Uint8Array): (name: string) => string | undefined {
       filter: (file) => {
         if (file.name !== name) return false;
         found += 1;
-        if (found > 1 || file.originalSize > MAX_PART_BYTES) throw new CsvFault(1, NOT_A_WORKBOOK);
+        if (found > 1 || file.originalSize > MAX_PART_BYTES) throw notAWorkbook();
         return true;
       },
     });
@@ -62,7 +71,10 @@ function firstSheetPath(part: (name: string) => string | undefined): string {
   let id: string | undefined;
   walk(part('xl/workbook.xml') ?? '<none/>', {
     open: ({ name, attributes }) => {
-      if (name === 'sheet') id ??= attributes['r:id'];
+      // The id of the relationship: the one attribute of `sheet` whose name ends in `:id`.
+      if (name === 'sheet') {
+        id ??= Object.entries(attributes).find(([key]) => key.endsWith(':id'))?.[1];
+      }
     },
   });
   let target: string | undefined;
@@ -71,7 +83,7 @@ function firstSheetPath(part: (name: string) => string | undefined): string {
       if (name === 'Relationship' && attributes['Id'] === id) target = attributes['Target'];
     },
   });
-  if (target === undefined) throw new CsvFault(1, NOT_A_WORKBOOK);
+  if (target === undefined) throw notAWorkbook();
   return target.startsWith('/') ? target.slice(1) : `xl/${target}`;
 }
 
@@ -106,10 +118,11 @@ function columnOf(reference: string): number {
 
 /** What a cell holds, from its stored value: text, a shared string, or a formula's last result. */
 function cellValue(line: number, type: string, value: string, strings: readonly string[]): string {
-  if (type === 'e') throw new CsvFault(line, 'A cell holds a formula error.');
+  if (type === 'e') throw new CsvFault(line, 'A cell holds a formula error.', 'formulaError');
   const text = type === 's' ? (strings[Number(value)] ?? '') : value;
   if (text.length > MAX_CELL_LENGTH) {
-    throw new CsvFault(line, `A cell holds more than ${String(MAX_CELL_LENGTH)} characters.`);
+    const message = `A cell holds more than ${String(MAX_CELL_LENGTH)} characters.`;
+    throw new CsvFault(line, message, 'cellTooLong');
   }
   return text;
 }
@@ -118,7 +131,8 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
   const records: CsvRecord[] = [];
   let line = 0;
   let fields: string[] = [];
-  let column = 0;
+  let numeric = new Set<number>();
+  let column = -1;
   let type = '';
   let value = '';
   let isValue = false;
@@ -129,10 +143,13 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
       if (name === 'row') {
         line = Number(attributes['r'] ?? line + 1);
         fields = [];
+        numeric = new Set();
+        column = -1;
       }
       if (name === 'c') {
-        column = columnOf(attributes['r'] ?? '');
-        if (column < 0) column = fields.length;
+        // Without a reference a cell is the next one, whether or not the last held anything.
+        const referred = columnOf(attributes['r'] ?? '');
+        column = referred < 0 ? column + 1 : referred;
         type = attributes['t'] ?? '';
         value = '';
       }
@@ -146,10 +163,11 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
       if (name === 'c' && value !== '' && column < MAX_COLUMNS) {
         while (fields.length < column) fields.push('');
         fields[column] = cellValue(line, type, value, strings);
+        if (!TEXT_TYPES.has(type)) numeric.add(column);
       }
       // A row with nothing in it is not a record.
       if (name === 'row' && records.length < MAX_ROWS + 2) {
-        if (fields.some((field) => field.trim() !== '')) records.push({ line, fields });
+        if (fields.some((field) => field.trim() !== '')) records.push({ line, fields, numeric });
       }
     },
   });
@@ -161,16 +179,19 @@ export function readXlsx(bytes: Uint8Array): CsvRecord[] {
   try {
     const part = unpack(bytes);
     const sheet = part(firstSheetPath(part));
-    if (sheet === undefined) throw new CsvFault(1, NOT_A_WORKBOOK);
+    if (sheet === undefined) throw notAWorkbook();
     records = sheetRecords(sheet, sharedStrings(part('xl/sharedStrings.xml') ?? '<sst/>'));
   } catch (error) {
     if (error instanceof CsvFault) throw error;
-    throw new CsvFault(1, NOT_A_WORKBOOK);
+    throw notAWorkbook();
   }
   // Excel leaves trailing empty cells out: each row is as wide as the header at least.
   const width = records[0]?.fields.length ?? 0;
-  return records.map(({ line, fields }) => ({
-    line,
-    fields: [...fields, ...Array<string>(Math.max(width - fields.length, 0)).fill('')],
+  return records.map((record) => ({
+    ...record,
+    fields: [
+      ...record.fields,
+      ...Array<string>(Math.max(width - record.fields.length, 0)).fill(''),
+    ],
   }));
 }

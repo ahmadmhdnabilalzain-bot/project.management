@@ -17,7 +17,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { ProjectStructureError, STRUCTURE_ERROR_REASONS } from './project-structure.errors.js';
 import { parseInput, translateIntegrityError } from './tree-service-errors.js';
 import type { ActorContext, Desired, VersionPrecondition } from './project-structure.types.js';
-import type { NodeRecord, TreeStore } from './tree.repository.js';
+import type { NewNodeWithId, NodeNames, NodeRecord, TreeStore } from './tree.repository.js';
 import {
   ancestorPaths,
   assertNestingAllowed,
@@ -25,8 +25,12 @@ import {
   assertNoCycle,
   childPlacement,
   planRelocation,
+  type NodeRef,
   type Relocation,
 } from './tree-rules.js';
+
+/** A node to create, with the id it will have. */
+export type PlannedNode = CreateNodeInput & { readonly id: string };
 
 /**
  * One per-project tree (WBS or LBS): create, move, rename, archive and read
@@ -77,14 +81,7 @@ export class TreeService {
     projectId: string,
     input: CreateNodeInput,
   ): Promise<StructureNode> {
-    const data = this.parse(createNodeInputSchema, input);
-    if (this.kind === 'location' && data.costCodeId !== null) {
-      throw new ProjectStructureError(
-        STRUCTURE_ERROR_REASONS.invalidInput,
-        'Only WBS nodes carry a cost code.',
-      );
-    }
-    assertNodeType(this.kind, data.nodeType);
+    const data = this.parseNew(input);
 
     return this.translatingIntegrityErrors(async () => {
       await this.lockProject(tx, projectId);
@@ -92,12 +89,7 @@ export class TreeService {
       assertNestingAllowed(this.kind, parent, data.nodeType);
       if (parent === null && this.kind === 'wbs') {
         const roots = await this.store.findRoots(tx, projectId);
-        if (roots.length > 0) {
-          throw new ProjectStructureError(
-            STRUCTURE_ERROR_REASONS.rootExists,
-            'The project already has a WBS root.',
-          );
-        }
+        if (roots.length > 0) throw rootExists();
       }
       const placement = childPlacement(parent, data.code);
       await this.assertPathFree(tx, projectId, placement.path);
@@ -116,6 +108,82 @@ export class TreeService {
         actorUserId: ctx.actorUserId,
       });
     });
+  }
+
+  /**
+   * `createNodeIn` for many nodes: the same rules, checked against one read of the tree, and
+   * one write. Each node names its own id, so that a later one can stand under it. All or none.
+   */
+  async createManyIn(
+    tx: TenantTransaction,
+    ctx: ActorContext,
+    projectId: string,
+    nodes: readonly PlannedNode[],
+  ): Promise<readonly NewNodeWithId[]> {
+    if (nodes.length === 0) return [];
+    return this.translatingIntegrityErrors(async () => {
+      await this.lockProject(tx, projectId);
+      const tree = await this.store.findByProject(tx, projectId);
+      const byId = new Map<string, NodeRef>(tree.map((node) => [node.id, node]));
+      const paths = new Set(tree.map((node) => node.path));
+      let hasRoot = tree.some((node) => node.parentId === null);
+      const made = nodes.map((node) => {
+        const data = this.parseNew(node);
+        const parent = data.parentId === null ? null : byId.get(data.parentId);
+        if (parent === undefined) throw missingParent();
+        assertNestingAllowed(this.kind, parent, data.nodeType);
+        if (parent === null && this.kind === 'wbs') {
+          if (hasRoot) throw rootExists();
+          hasRoot = true;
+        }
+        const placement = childPlacement(parent, data.code);
+        if (paths.has(placement.path)) throw duplicateCode(placement.path);
+        paths.add(placement.path);
+        byId.set(node.id, { id: node.id, nodeType: data.nodeType, ...placement });
+        return {
+          ...data,
+          ...placement,
+          id: node.id,
+          tenantId: ctx.tenantId,
+          projectId,
+          costCodeId: this.kind === 'wbs' ? data.costCodeId : null,
+          actorUserId: ctx.actorUserId,
+        };
+      });
+      await this.store.insertMany(tx, made);
+      return made;
+    });
+  }
+
+  /**
+   * New names for many nodes of one project, each at the version read. A stale one refuses all
+   * (409). Codes and places do not change, so no path does.
+   */
+  async renameManyIn(
+    tx: TenantTransaction,
+    ctx: ActorContext,
+    projectId: string,
+    renames: readonly NodeNames[],
+  ): Promise<void> {
+    if (renames.length === 0) return;
+    for (const { nameEn, nameAr } of renames) {
+      this.parse(renameNodeInputSchema, { nameEn, nameAr });
+    }
+    await this.lockProject(tx, projectId);
+    const nodes = await this.store.findByProject(tx, projectId);
+    const versions = new Map(nodes.map((node) => [node.id, node.rowVersion]));
+    for (const { id, expectedRowVersion } of renames) {
+      const current = versions.get(id);
+      if (current === undefined) {
+        throw new ProjectStructureError(STRUCTURE_ERROR_REASONS.nodeNotFound, 'Node not found.');
+      }
+      assertRowVersionMatches(expectedRowVersion, current);
+    }
+    const changed = await this.store.renameMany(tx, renames, ctx.actorUserId);
+    if (changed !== renames.length) {
+      // The versions matched under the lock, so only a writer outside the service can get here.
+      throw new Error(`Renamed ${String(changed)} of ${String(renames.length)} nodes.`);
+    }
   }
 
   /** Moves a node and its whole subtree under `newParentId` (null = to the root level). */
@@ -394,12 +462,7 @@ export class TreeService {
       return null;
     }
     const parent = await this.store.findById(tx, parentId);
-    if (parent?.projectId !== projectId) {
-      throw new ProjectStructureError(
-        STRUCTURE_ERROR_REASONS.referenceInvalid,
-        'The parent node does not exist in this project.',
-      );
-    }
+    if (parent?.projectId !== projectId) throw missingParent();
     return parent;
   }
 
@@ -409,15 +472,40 @@ export class TreeService {
     projectId: string,
     path: string,
   ): Promise<void> {
-    if ((await this.store.findByPath(tx, projectId, path)) !== null) {
+    if ((await this.store.findByPath(tx, projectId, path)) !== null) throw duplicateCode(path);
+  }
+
+  private parseNew(input: CreateNodeInput) {
+    const data = this.parse(createNodeInputSchema, input);
+    if (this.kind === 'location' && data.costCodeId !== null) {
       throw new ProjectStructureError(
-        STRUCTURE_ERROR_REASONS.duplicateCode,
-        `A sibling with the code at ${path} already exists.`,
+        STRUCTURE_ERROR_REASONS.invalidInput,
+        'Only WBS nodes carry a cost code.',
       );
     }
+    assertNodeType(this.kind, data.nodeType);
+    return data;
   }
 
   private parse<T>(schema: ZodType<T>, value: unknown): T {
     return parseInput(schema, value);
   }
 }
+
+const missingParent = () =>
+  new ProjectStructureError(
+    STRUCTURE_ERROR_REASONS.referenceInvalid,
+    'The parent node does not exist in this project.',
+  );
+
+const rootExists = () =>
+  new ProjectStructureError(
+    STRUCTURE_ERROR_REASONS.rootExists,
+    'The project already has a WBS root.',
+  );
+
+const duplicateCode = (path: string) =>
+  new ProjectStructureError(
+    STRUCTURE_ERROR_REASONS.duplicateCode,
+    `A sibling with the code at ${path} already exists.`,
+  );

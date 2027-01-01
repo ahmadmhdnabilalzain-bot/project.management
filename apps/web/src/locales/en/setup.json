@@ -252,7 +252,7 @@
   "structure": {
     "open": "Import work packages and places",
     "title": "Work packages and places",
-    "lead": "Add them from a CSV or Excel file. Nothing is written until you confirm, and an import never removes anything.",
+    "lead": "Add them from a CSV or Excel file. Nothing is written until you confirm, and an import never removes anything. The Excel template keeps codes as you type them; rows whose name starts with “(example)” are not imported.",
     "template": "Download the template",
     "choose": "Choose a CSV or Excel file",
     "noFile": "No file chosen",
@@ -274,7 +274,7 @@
     "nothing": "The file changes nothing: the project already has all of it.",
     "confirm": "Import",
     "confirmNote": "This adds and renames as shown above.",
-    "done": "Imported: {{added}} new, {{renamed}} renamed.",
+    "done": "Imported: {{added}} new, {{renamed}} renamed, {{companiesSet}} work packages given a company.",
     "again": "Import another file",
     "fault": {
       "unreadable": "The file cannot be read. Use the template, saved as CSV UTF-8 or .xlsx.",
@@ -299,7 +299,34 @@
       "ambiguousCompany": "More than one company on the project has this name.",
       "notContractor": "Only a contractor carries out work packages.",
       "measuredCompany": "Progress is recorded on {{node}}, so its company cannot change.",
-      "measuredParent": "Progress is recorded on {{node}}, so nothing can be added under it."
+      "measuredParent": "Progress is recorded on {{node}}, so nothing can be added under it.",
+      "notText": "This cell holds a number or a date. Format the column as text and type the code again."
+    },
+    "code": "Code",
+    "name": "Name",
+    "whatHappens": "What happens",
+    "entriesCaption": "Codes as they will be stored",
+    "showMore": "Show more",
+    "change": {
+      "added": "New",
+      "renamed": "Renamed",
+      "company": "Company given",
+      "none": "No change"
+    },
+    "exampleRows": "{{count}} example rows of the template are not imported.",
+    "checked": "The file was checked.",
+    "checkedFaults": "The file has problems.",
+    "lookingUp": "No answer arrived. Looking up whether the file was imported…",
+    "wasDone": "The import was done: the project has everything in the file.",
+    "notDone": "No answer arrived, and the project does not have it yet. You can import again; nothing is done twice.",
+    "unknown": "No answer arrived, and it is not known whether the file was imported. Check the file again in a moment.",
+    "unreadable": {
+      "notUtf8": "The file is not saved as UTF-8. In Excel, save it as “CSV UTF-8” or as .xlsx.",
+      "notWorkbook": "This is not an Excel workbook (.xlsx) that can be read.",
+      "tooLarge": "The file is too large.",
+      "formulaError": "A cell holds a formula error. Correct it and save the file again.",
+      "cellTooLong": "A cell holds more than 1,000 characters.",
+      "badQuoting": "A quotation mark is out of place in the CSV file."
     }
   }
 }

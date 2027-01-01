@@ -25,13 +25,14 @@ export interface Importer {
 }
 
 function recordsOf(bytes: Buffer): CsvRecord[] {
-  if (bytes.length > MAX_STRUCTURE_UPLOAD_BYTES) throw new CsvFault(1, 'The file is too large.');
+  if (bytes.length > MAX_STRUCTURE_UPLOAD_BYTES)
+    throw new CsvFault(1, 'The file is too large.', 'tooLarge');
   if (isZip(bytes)) return readXlsx(bytes);
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    throw new CsvFault(1, 'The file is not UTF-8. In Excel, save it as "CSV UTF-8".');
+    throw new CsvFault(1, 'The file is not UTF-8. In Excel, save it as "CSV UTF-8".', 'notUtf8');
   }
   return readCsv(text);
 }
@@ -94,7 +95,8 @@ export class StructureImport {
         sha256: sha256Of(bytes),
         audit: this.audit,
       });
-      return { ...counts(report), faults: [], faultCount: 0 };
+      const { entries, exampleRows } = report;
+      return { ...counts(report), entries: [...entries], exampleRows, faults: [], faultCount: 0 };
     } catch (error) {
       if (!(error instanceof StructureRefused)) throw error;
       const faults = error.faults.slice(0, MAX_FAULTS_SHOWN).map((found) => ({
@@ -103,7 +105,7 @@ export class StructureImport {
         code: found.code,
         params: { ...found.params },
       }));
-      return { ...clean, faults, faultCount: error.faults.length };
+      return { ...clean, entries: [], exampleRows: 0, faults, faultCount: error.faults.length };
     }
   }
 

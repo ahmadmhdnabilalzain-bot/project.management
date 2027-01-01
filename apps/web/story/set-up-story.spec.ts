@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { outsideTheViewport, seriousViolations, switchToArabic } from '../e2e/support';
 import { picture } from './acts';
@@ -9,7 +8,10 @@ import {
   CONSULTING,
   countOf,
   csvFile,
-  WORKBOOK,
+  NUMBERED_WORKBOOK,
+  TEXT_WORKBOOK,
+  HEADER as HEADER_LINE,
+  importByKeyboard,
   WORKS,
   WRONG,
 } from './set-up-files';
@@ -207,16 +209,15 @@ test("the host imports the project's work packages and places from files", async
   await host.getByRole('link', { name: 'Import work packages and places' }).click();
   await expect(heading(host)).toHaveText('Work packages and places');
 
-  await test.step('the downloaded template is read as it is', async () => {
+  await test.step('the downloaded template is read, and its example rows stay out', async () => {
     const [download] = await Promise.all([
       host.waitForEvent('download'),
-      host.getByRole('button', { name: 'Download the template' }).click(),
+      host.getByRole('link', { name: 'Download the template' }).click(),
     ]);
-    const text = await readFile(await download.path(), 'utf8');
-    await check(host, csvFile(download.suggestedFilename(), text));
-    await expect(countOf(host, 'New entries')).toHaveText('5');
-    await host.getByRole('button', { name: 'Import', exact: true }).click();
-    await expect(host.getByRole('status')).toHaveText('Imported: 5 new, 0 renamed.');
+    expect(download.suggestedFilename()).toBe('work-packages-and-places.xlsx');
+    await check(host, await download.path());
+    await expect(host.getByText('5 example rows of the template are not imported.')).toBeVisible();
+    await expect(host.getByText('The file changes nothing')).toBeVisible();
   });
 
   await test.step('a wrong file is explained row by row and imports nothing', async () => {
@@ -233,17 +234,39 @@ test("the host imports the project's work packages and places from files", async
     await expect(countOf(host, 'New entries')).toHaveText('3');
     await looksRight(host, 'import-preview');
     await host.getByRole('button', { name: 'Import', exact: true }).click();
-    await expect(host.getByRole('status')).toHaveText('Imported: 3 new, 0 renamed.');
+    await expect(host.getByRole('status')).toHaveText(
+      /^Imported: 3 new, 0 renamed, \d+ work packages given a company\.$/,
+    );
     await check(host, csvFile('works.csv', WORKS));
     await expect(host.getByText('The file changes nothing')).toBeVisible();
   });
 
-  await test.step('a workbook of a spreadsheet program is read', async () => {
-    await check(host, WORKBOOK);
-    await expect(host.getByText('What the file would do')).toBeVisible();
+  await test.step('a code a spreadsheet turned into a number is refused', async () => {
+    await check(host, NUMBERED_WORKBOOK);
+    const fault = host.getByRole('row').filter({ hasText: 'Format the column as text' });
+    await expect(fault).toContainText('code');
+    await expect(host.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+  });
+
+  await test.step('codes kept as text are shown as they will be stored', async () => {
+    await check(host, TEXT_WORKBOOK);
+    await expect(host.getByRole('cell', { name: '001/1.10', exact: true })).toBeVisible();
+    await looksRight(host, 'import-codes');
     await host.getByRole('button', { name: 'Import', exact: true }).click();
-    await expect(host.getByRole('status')).toHaveText(/^Imported: \d+ new, \d+ renamed\.$/);
-    process.stdout.write(`workbook: ${await host.getByRole('status').innerText()}\n`);
+    await expect(host.getByRole('status')).toHaveText(
+      'Imported: 2 new, 0 renamed, 0 work packages given a company.',
+    );
+  });
+
+  await test.step('the keyboard alone does all of it, narrow and wide', async () => {
+    for (const [at, width] of [PHONE_WIDTH, DESK_WIDTH].entries()) {
+      await host.setViewportSize({ width, height: HEIGHT });
+      const code = `KEY${String(at)}`;
+      await importByKeyboard(
+        host,
+        csvFile(`${code}.csv`, [HEADER_LINE, `${code},,Plot,,plot,`].join('\r\n')),
+      );
+    }
   });
 });
 
