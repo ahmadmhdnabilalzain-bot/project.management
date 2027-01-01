@@ -168,7 +168,7 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
       reasonCategory: 'preceding_work',
       titleEn: 'Ceiling not ready',
       locationId: towerA,
-      neededBy: '2027-01-10',
+      neededBy: '2099-01-01',
       impactLevel: 'high',
       source: { kind: 'manual' },
       ...overrides,
