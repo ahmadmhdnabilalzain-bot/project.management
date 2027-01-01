@@ -357,6 +357,8 @@ Indexes: `(tenant_id, project_id, status, scheduled_start)`, `(tenant_id, projec
 
 **Visit window notices (L-061).** The client side, the consultant and the main contractor are notified when a visit is booked, when its window opens and a set number of days before the window ends (project setting, default 3). A visit with an exact time sends the booking notice only, in addition to the existing calendar reminders.
 
+As built (L61-VISIT): the two date notices go out only inside the period, once for each pair of dates; a period shorter than the setting sends both on its opening day. The booking notice is not sent for a visit recorded after it happened.
+
 #### 2.6.2 `authority_inspection_attendees` (class WSH)
 
 `inspection_id`, `side` (`contractor`, `consultant`, `authority`, `other`), `org_id` NULL, `user_id` NULL, `role_label` text (for example "Building inspector"), `attended` boolean NULL. For the authority side no account exists and **no person's name is stored**: only the role label. The report is the record. For the contractor and consultant sides the row names the organisation and, where known, the user. `CHECK (org_id IS NOT NULL OR role_label IS NOT NULL)`. A DDA structural request needs the contractor's and the consultant's engineers to attend (research section 6.1), so the inspection type entry can list `requiredAttendeeSides`, and `record-result` warns when a required side is not listed.

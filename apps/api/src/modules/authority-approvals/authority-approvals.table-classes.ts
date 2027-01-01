@@ -12,4 +12,5 @@ export const tableClasses: Readonly<Record<string, TableClass>> = {
   authority_inspections: 'WSH',
   authority_project_profiles: 'WSH',
   authority_requirements: 'WSH',
+  authority_visit_notices: 'WSH',
 };

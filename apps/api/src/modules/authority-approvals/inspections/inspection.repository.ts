@@ -2,7 +2,7 @@
  * Storage of visits, attendees and actions. Every method takes the caller's scoped transaction, so
  * the WSH policies keep each statement inside the tenant and the project.
  */
-import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql, ne } from 'drizzle-orm';
 import {
   attachments,
   authorityInspectionActions,
@@ -37,6 +37,7 @@ export interface VisitFilter {
   readonly to?: string | undefined;
   readonly locationNodeId?: string | undefined;
   readonly requirementId?: string | undefined;
+  readonly reportOverdue?: boolean | undefined;
 }
 
 /** The day a visit is booked for, as the calendar of the UAE reads it. */
@@ -69,8 +70,18 @@ export class AuthorityVisitRepository {
       filter.status === undefined ? undefined : eq(t.status, filter.status),
       filter.authorityKey === undefined ? undefined : eq(t.authorityKey, filter.authorityKey),
       filter.inspectionType === undefined ? undefined : eq(t.inspectionType, filter.inspectionType),
-      filter.from === undefined ? undefined : sql`${bookedDay} >= ${filter.from}`,
-      filter.to === undefined ? undefined : sql`${bookedDay} <= ${filter.to}`,
+      // A visit booked for a period matches when the period touches the asked days.
+      filter.from === undefined
+        ? undefined
+        : sql`coalesce(${bookedDay}, ${t.windowEnd}) >= ${filter.from}`,
+      filter.to === undefined
+        ? undefined
+        : sql`coalesce(${bookedDay}, ${t.windowStart}) <= ${filter.to}`,
+      filter.reportOverdue === undefined
+        ? undefined
+        : filter.reportOverdue
+          ? eq(t.status, 'held')
+          : ne(t.status, 'held'),
       filter.locationNodeId === undefined ? undefined : eq(t.locationNodeId, filter.locationNodeId),
       filter.requirementId === undefined ? undefined : eq(t.requirementId, filter.requirementId),
     ];

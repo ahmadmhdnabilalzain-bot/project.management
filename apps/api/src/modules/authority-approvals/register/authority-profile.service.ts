@@ -29,6 +29,7 @@ import type { AuthorityRequirementGenerator } from '../authority-requirement.gen
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import { DEFAULT_VISIT_NOTICE_DAYS } from '../domain/visit-window.js';
 import type { RefreshAuthorityRequirementsJob } from '../refresh-requirements.job.js';
 import { type Caller, isHostOfficer } from './authority.access.js';
 import { forbidden, profileMissing, reasonRequired } from './authority.errors.js';
@@ -45,6 +46,7 @@ const toProfile = (row: ProfileRow): AuthorityProfile => ({
 const toView = (row: ProfileRow | null): AuthorityProfileView => ({
   profile: row === null ? null : toProfile(row),
   rowVersion: row?.rowVersion ?? 0,
+  visitNoticeDays: row?.visitNoticeDays ?? DEFAULT_VISIT_NOTICE_DAYS,
 });
 
 /** Each zod issue as the problem's field error, under the part of the body it came from. */
@@ -105,7 +107,7 @@ export class AuthorityProfileService {
     tx: TenantTransaction,
     caller: Caller,
     expected: number | undefined,
-    { reason, ...profile }: AuthorityProfileSave,
+    { reason, visitNoticeDays, ...profile }: AuthorityProfileSave,
   ): Promise<AuthorityProfileView> {
     this.assertHost(caller);
     const { jurisdiction, attributes } = parseProfile(profile);
@@ -126,6 +128,8 @@ export class AuthorityProfileService {
       emirate: jurisdiction.level === 'federal' ? '' : jurisdiction.emirate,
       freeZone: jurisdiction.level === 'free_zone' ? jurisdiction.code : null,
       attributes,
+      // Left out, the stored setting stays.
+      ...(visitNoticeDays === undefined ? {} : { visitNoticeDays }),
       updatedBy: principal.userId,
     };
     const row = await repository.saveProfile(tx, values, { first: stored === null });

@@ -57,18 +57,28 @@ const authorityKey = z
   .max(60)
   .regex(/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/, 'A key of a rule pack.');
 
+/** When a visit is booked: the exact time, or the period the authority gave (L-061). */
 const slot = {
-  scheduledStart: instant,
+  scheduledStart: instant.optional(),
   scheduledEnd: instant.optional(),
+  windowStart: day.optional(),
+  windowEnd: day.optional(),
 };
-const inOrder = (value: {
+interface Slot {
   scheduledStart?: string | undefined;
   scheduledEnd?: string | undefined;
-}) =>
+  windowStart?: string | undefined;
+  windowEnd?: string | undefined;
+}
+const inOrder = (value: Slot) =>
   value.scheduledEnd === undefined ||
   (value.scheduledStart !== undefined &&
     Date.parse(value.scheduledEnd) >= Date.parse(value.scheduledStart));
 const ORDER_ERROR = { error: 'The visit ends after it starts.', path: ['scheduledEnd'] };
+const wholeWindow = (value: Slot) =>
+  (value.windowStart === undefined) === (value.windowEnd === undefined) &&
+  (value.windowStart === undefined || (value.windowEnd ?? '') >= value.windowStart);
+const WINDOW_ERROR = { error: 'A period has a first day and a last one.', path: ['windowEnd'] };
 
 export const authorityVisitCreateSchema = z
   .strictObject({
@@ -80,10 +90,10 @@ export const authorityVisitCreateSchema = z
     requirementId: uuid.optional(),
     /** An unannounced visit is recorded with the time it happened, and starts as scheduled. */
     initiator: z.enum(['requested', 'unannounced']).default('requested'),
-    scheduledStart: instant.optional(),
-    scheduledEnd: instant.optional(),
+    ...slot,
   })
   .refine(inOrder, ORDER_ERROR)
+  .refine(wholeWindow, WINDOW_ERROR)
   .refine((visit) => visit.inspectionType !== 'other' || visit.inspectionTypeNote !== undefined, {
     error: 'Say what kind of visit it is.',
     path: ['inspectionTypeNote'],
@@ -94,7 +104,14 @@ export const authorityVisitCreateSchema = z
   });
 export type AuthorityVisitCreate = z.infer<typeof authorityVisitCreateSchema>;
 
-export const authorityVisitScheduleSchema = z.strictObject(slot).refine(inOrder, ORDER_ERROR);
+export const authorityVisitScheduleSchema = z
+  .strictObject(slot)
+  .refine(inOrder, ORDER_ERROR)
+  .refine(wholeWindow, WINDOW_ERROR)
+  .refine((visit) => visit.scheduledStart !== undefined || visit.windowStart !== undefined, {
+    error: 'Give the time of the visit, or the period the authority gave.',
+    path: ['scheduledStart'],
+  });
 export type AuthorityVisitSchedule = z.infer<typeof authorityVisitScheduleSchema>;
 
 export const authorityVisitCancelSchema = z.strictObject({ reason });
@@ -190,6 +207,10 @@ export const authorityVisitSchema = z.object({
   reportAttachmentId: uuid.nullable(),
   scheduledStart: instant.nullable(),
   scheduledEnd: instant.nullable(),
+  windowStart: day.nullable(),
+  windowEnd: day.nullable(),
+  /** The visit was held and the authority's report is still missing (AC-AA-45). */
+  reportOverdue: z.boolean(),
   hostOrgId: uuid,
   locationNodeId: uuid,
   requirementId: uuid.nullable(),
@@ -227,6 +248,10 @@ export const listAuthorityVisitsQuerySchema = z.strictObject({
   status: z.enum(AUTHORITY_VISIT_STATUSES).optional(),
   authorityKey: authorityKey.optional(),
   inspectionType: slug.optional(),
+  reportOverdue: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
   /** Days of the scheduled start, UAE time. */
   from: day.optional(),
   to: day.optional(),

@@ -68,6 +68,8 @@ export type AuthorityProfile = z.infer<typeof authorityProfileSchema>;
  */
 export const authorityProfileSaveSchema = authorityProfileSchema.extend({
   reason: z.string().trim().min(1).max(500).optional(),
+  /** How many days before the end of a visit's period its notice goes out. Default 3. */
+  visitNoticeDays: z.number().int().min(1).max(30).optional(),
 });
 export type AuthorityProfileSave = z.infer<typeof authorityProfileSaveSchema>;
 
@@ -75,6 +77,7 @@ export const authorityProfileViewSchema = z.object({
   profile: authorityProfileSchema.nullable(),
   /** The version to send in `If-Match`; `0` when nothing is set yet, and then none is sent. */
   rowVersion: z.number().int(),
+  visitNoticeDays: z.number().int(),
 });
 export type AuthorityProfileView = z.infer<typeof authorityProfileViewSchema>;
 

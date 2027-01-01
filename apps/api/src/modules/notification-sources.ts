@@ -6,7 +6,11 @@ import { Database } from '../platform/database/database.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MODULE_SWITCHES } from '../platform/modules/module-switches.token.js';
-import { describeAuthorityActions } from './authority-approvals/inspections/inspection.describe.js';
+import {
+  describeAuthorityActions,
+  describeAuthorityVisits,
+} from './authority-approvals/inspections/inspection.describe.js';
+import { authorityVisitNotifications } from './authority-approvals/inspections/visit.notifications.js';
 import { authorityRemovedFromGateNotification } from './authority-approvals/register/authority.notifications.js';
 import { describeAuthorityRequirements } from './authority-approvals/register/authority.describe.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
@@ -67,6 +71,7 @@ export function notificationSources(
       workflowRecordClosed,
       workflowRecordWithdrawn,
       authorityRemovedFromGateNotification(logger),
+      ...authorityVisitNotifications(logger),
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
@@ -90,6 +95,7 @@ export function notificationSources(
       ],
       [
         ['authority_requirement', describeAuthorityRequirements(database, logger)],
+        ['authority_inspection', describeAuthorityVisits(database, logger)],
         ['authority_inspection_action', describeAuthorityActions(database, logger)],
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
