@@ -6,7 +6,9 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { Decision } from './decision';
 import { Facts } from './facts';
+import { ItemActions } from './item-actions';
 import { PageState } from './page-state';
 import { inProject, ITEMS_PATH } from './paths';
 import { useItem } from './queries';
@@ -33,6 +35,33 @@ export function ItemPage() {
             ]}
             subtitle={<ItemStatusBadge status={item.data.status} />}
           />
+          <div className="mb-5 flex flex-col gap-5">
+            <ItemActions projectId={projectId} item={item.data} />
+            {item.data.review && (
+              <Decision
+                projectId={projectId}
+                title={t('yourStep.review')}
+                step={item.data.review}
+                outcomes={['approved', 'revise_and_resubmit']}
+              />
+            )}
+            {item.data.waiverDecision && (
+              <Decision
+                projectId={projectId}
+                title={t('yourStep.waiver')}
+                step={item.data.waiverDecision}
+                outcomes={['approved', 'rejected']}
+              />
+            )}
+            {item.data.dueDateDecision && (
+              <Decision
+                projectId={projectId}
+                title={t('yourStep.dueDate')}
+                step={item.data.dueDateDecision}
+                outcomes={['approved', 'rejected']}
+              />
+            )}
+          </div>
           <Record item={item.data} />
         </>
       )}

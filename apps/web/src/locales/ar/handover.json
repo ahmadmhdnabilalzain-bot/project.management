@@ -139,5 +139,81 @@
   "noCertificatesBody": "يعدّها المقاول الرئيسي عند اقتراب إنجاز الأعمال.",
   "conditions": "الشروط",
   "outstanding": "ما يزال مفتوحًا",
-  "nothingOutstanding": "لا شيء مدرج على أنه مفتوح."
+  "nothingOutstanding": "لا شيء مدرج على أنه مفتوح.",
+  "cancel": "إلغاء",
+  "needed": "هذا مطلوب.",
+  "reason": "السبب",
+  "comment": "التعليق",
+  "note": "ملاحظة",
+  "newDueDate": "تاريخ الاستحقاق الجديد",
+  "commandFailed": "لم يتم ذلك",
+  "unconfirmed": "لا يُعرف إن كان قد تم",
+  "overtaken": "تغيّر هذا السجل في الأثناء. أغلق وانظر إليه مجددًا.",
+  "refused": "رفض الخادم الطلب.",
+  "unconfirmedBody": "لم يصل الرد. إعادة الإرسال آمنة.",
+  "decide": {
+    "approved": "اعتماد",
+    "rejected": "رفض",
+    "revise_and_resubmit": "إعادة للتصحيح"
+  },
+  "yourStep": {
+    "review": "مراجعتك",
+    "waiver": "قرارك في الإعفاء",
+    "dueDate": "قرارك في التاريخ الجديد",
+    "inspect": "معاينتك",
+    "recommend": "توصيتك",
+    "certify": "الاعتماد"
+  },
+  "action": {
+    "edit": "تغيير تاريخ الاستحقاق",
+    "submit": "تقديم للمراجعة",
+    "set_not_applicable": "لا ينطبق",
+    "restore": "ينطبق من جديد",
+    "request_waiver": "طلب إعفاء",
+    "request_due_date": "طلب تاريخ جديد",
+    "reopen": "إعادة فتح"
+  },
+  "actionHint": {
+    "edit": "يُحفظ كل تغيير للتاريخ على البند.",
+    "set_not_applicable": "لا يعود البند محتسبًا في التسليم.",
+    "restore": "يعود البند محتسبًا في التسليم.",
+    "request_waiver": "يقرر صاحب العمل.",
+    "request_due_date": "يقرر المراجع. يبقى التاريخ إلى حين ذلك.",
+    "reopen": "تبقى الجولة المقبولة محفوظة، وتلزم جولة جديدة."
+  },
+  "files": "ملفات هذه الجولة",
+  "beingChecked": "قيد الفحص",
+  "addFile": "إضافة ملف",
+  "uploading": "جارٍ الرفع…",
+  "uploadFailed": "لم يُرفع الملف",
+  "asBuilt": "مخططات حسب التنفيذ المنشورة",
+  "noAsBuilt": "لا يوجد مخطط منشور يناسب هذا البند.",
+  "priceFree": "لا يظهر سعر في أي ملف من هذه الجولة.",
+  "chooseFiles": "اختر ملفًا أو مخططًا واحدًا على الأقل.",
+  "declarePriceFree": "أكّد أن أي ملف لا يظهر سعرًا.",
+  "certificateAction": {
+    "edit": "تغيير الشروط",
+    "request": "طلب الشهادة",
+    "withdraw": "سحب",
+    "record_completion": "تسجيل تاريخ الإنجاز"
+  },
+  "certificateHint": {
+    "edit": "الشروط المرافقة للشهادة.",
+    "request": "تبدأ المعاينة والتوصية والاعتماد.",
+    "withdraw": "تنتهي هذه الشهادة. يمكن إعداد أخرى.",
+    "record_completion": "اليوم الذي اكتملت فيه الأعمال."
+  },
+  "sign": {
+    "approved": "اعتماد وتوقيع",
+    "revise_and_resubmit": "إعادة وتوقيع",
+    "check": "عرض ما سيُوقَّع",
+    "title": "التوقيع",
+    "confirm": "وقّع الآن",
+    "markNeeded": "ضع علامتك أولًا."
+  },
+  "attestations": "إقرارات صاحب العمل",
+  "attest": "إقرار",
+  "revoke": "سحب الإقرار",
+  "draftCertificate": "إعداد شهادة",
+  "generate": "إنشاء قائمة البنود"
 }

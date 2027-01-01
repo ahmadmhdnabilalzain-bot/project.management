@@ -1,10 +1,11 @@
-import { CLOSEOUT_CATEGORIES, type CloseoutItem } from '@pm/contracts';
+import { CLOSEOUT_CATEGORIES, generateCloseoutItemsRoute, type CloseoutItem } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, EmptyState, PageHeader } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { CommandError, useCommand } from './commands';
 import { PageState } from './page-state';
 import { ITEM_PATH } from './paths';
 import { useItemList } from './queries';
@@ -18,10 +19,31 @@ export function ItemsPage() {
   const projectId = useProjectId() ?? '';
   const list = useItemList(useSignedInUser(), projectId);
   const items = list.data?.pages.flatMap((page) => page.data) ?? [];
+  const command = useCommand(projectId);
+  const generate = () => {
+    command.mutate(async (client, key) =>
+      client.call(generateCloseoutItemsRoute, {
+        params: { projectId },
+        idempotencyKey: key(['generate', items.length]),
+      }),
+    );
+  };
   return (
     <>
-      <PageHeader title={t('packageTitle')} />
+      <PageHeader
+        title={t('packageTitle')}
+        {...(list.data?.pages[0]?.mayGenerate === true
+          ? {
+              actions: (
+                <Button variant="secondary" isLoading={command.isPending} onClick={generate}>
+                  {t('generate')}
+                </Button>
+              ),
+            }
+          : {})}
+      />
       <HandoverTabs projectId={projectId} current="package" />
+      <CommandError error={command.error} />
       <PageState title={t('packageTitle')} query={list}>
         {list.data && items.length === 0 && (
           <EmptyState headingLevel={2} title={t('noItemsTitle')} description={t('noItemsBody')} />

@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { act as act_, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Language } from '../../i18n/resources';
 import { seriousViolations } from '../../test/axe';
@@ -107,5 +108,192 @@ describe('the certificates', () => {
     await open(`${ROOT}/certificates`, { certificates: [] });
 
     expect(await screen.findByRole('heading', { name: 'No certificate yet' })).toBeDefined();
+  });
+});
+
+async function act(path: string, server: FakeHandover) {
+  const handover = fakeHandover(server);
+  await renderApp({
+    path,
+    permissions: ['closeout:view', 'toc:view', 'toc:create'],
+    apiClient: handover.client,
+  });
+  const sent = (operationId: string) =>
+    handover.call.mock.calls
+      .filter(([route]) => route.operationId === operationId)
+      .map(([, options]) => options);
+  return { sent, user: userEvent.setup() };
+}
+
+describe('acting on an item', () => {
+  it('offers only what the server allows', async () => {
+    await act(ITEM, { item: handoverItem({ actions: ['request_due_date'] }) });
+
+    expect(await screen.findByRole('button', { name: 'Ask for a new date' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
+  });
+
+  it('asks for a new date only with a day and a reason', async () => {
+    const { sent, user } = await act(ITEM, {
+      item: handoverItem({ actions: ['request_due_date'] }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ask for a new date' }));
+    const dialog = screen.getByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ask for a new date' }));
+    expect(within(dialog).getAllByText('This is needed.')).toHaveLength(2);
+    expect(sent('requestCloseoutDueDate')).toEqual([]);
+
+    await user.type(within(dialog).getByLabelText(/New due date/), '2027-05-01');
+    await user.type(within(dialog).getByLabelText(/Reason/), 'The supplier is late.');
+    await user.click(within(dialog).getByRole('button', { name: 'Ask for a new date' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(sent('requestCloseoutDueDate')[0]?.body).toEqual({
+      dueOn: '2027-05-01',
+      reason: 'The supplier is late.',
+    });
+  });
+
+  it('keeps the window open and says why when the server refuses', async () => {
+    const { user } = await act(ITEM, {
+      item: handoverItem({ actions: ['reopen'] }),
+      command: refusal(409, 'STALE_VERSION', 'reopenCloseoutItem'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Reopen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Reason/), 'A page is wrong.');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
+
+    expect(await within(dialog).findByRole('alert')).toBeDefined();
+    expect(dialog.textContent).toContain('changed meanwhile');
+  });
+
+  it('submits only with a file and the word that it shows no price', async () => {
+    const { sent, user } = await act(ITEM, { item: handoverItem({ actions: ['submit'] }) });
+    await user.click(await screen.findByRole('button', { name: 'Submit for review' }));
+    const dialog = screen.getByRole('dialog');
+    const send = () =>
+      user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
+
+    await send();
+    expect(within(dialog).getByText('Choose at least one file or drawing.')).toBeDefined();
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'manual.pdf' }));
+    await send();
+    expect(within(dialog).getByText('Confirm that no file shows a price.')).toBeDefined();
+    expect(sent('submitCloseoutItem')).toEqual([]);
+
+    await user.click(within(dialog).getByRole('checkbox', { name: /shows a price/ }));
+    await send();
+
+    await waitFor(() => {
+      expect(sent('submitCloseoutItem')).toHaveLength(1);
+    });
+    expect(sent('submitCloseoutItem')[0]?.body).toMatchObject({
+      attachmentIds: [expect.any(String)],
+      drawingRevisionIds: [],
+      priceFreeDeclared: true,
+    });
+  });
+
+  it('lets the reviewer return it only with a comment, on the step and its version', async () => {
+    const step = { stepId: '00000000-0000-4000-8000-000000000030', rowVersion: 7 };
+    const { sent, user } = await act(ITEM, { item: handoverItem({ review: step }) });
+    await user.click(await screen.findByRole('button', { name: 'Return for correction' }));
+    const dialog = screen.getByRole('dialog');
+    const send = () =>
+      user.click(within(dialog).getByRole('button', { name: 'Return for correction' }));
+
+    await send();
+    expect(sent('decideWorkflowStep')).toEqual([]);
+    await user.type(within(dialog).getByLabelText(/Comment/), 'Page 4 is missing.');
+    await send();
+
+    await waitFor(() => {
+      expect(sent('decideWorkflowStep')).toHaveLength(1);
+    });
+    expect(sent('decideWorkflowStep')[0]).toMatchObject({
+      ifMatch: 7,
+      body: { outcome: 'revise_and_resubmit', comment: 'Page 4 is missing.' },
+    });
+  });
+});
+
+describe('acting on a certificate', () => {
+  it('drafts one where none is under way', async () => {
+    const { sent, user } = await act(`${ROOT}/certificates`, { certificates: [] });
+
+    await user.click(await screen.findByRole('button', { name: 'Draft a certificate' }));
+
+    await waitFor(() => {
+      expect(sent('createToc')).toHaveLength(1);
+    });
+  });
+
+  it('offers no second draft while one is under way', async () => {
+    await act(`${ROOT}/certificates`, {});
+
+    await screen.findByRole('link', { name: 'TOC-0001' });
+
+    expect(screen.queryByRole('button', { name: 'Draft a certificate' })).toBeNull();
+  });
+});
+
+describe('signing a step of a certificate', () => {
+  it('shows what the server fixed and sends the mark with the decision', async () => {
+    const step = { stepId: '00000000-0000-4000-8000-000000000031', stepKey: 'recommend' };
+    const one = certificate({ step: { ...step, rowVersion: 4 }, rowVersion: 2 });
+    const { sent, user } = await act(`${ROOT}/certificates/${one.id}`, { certificate: one });
+
+    await user.click(await screen.findByRole('button', { name: 'Approve and sign' }));
+    await user.click(screen.getByRole('button', { name: 'See what is signed' }));
+    expect(await screen.findByText('I recommend it.')).toBeDefined();
+    expect(sent('createSignatureChallenge')[0]).toMatchObject({
+      ifMatch: 2,
+      body: { recordType: 'toc', recordId: one.id, intentCode: 'approve_record' },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Sign now' }));
+    expect(screen.getByText('Make your mark first.')).toBeDefined();
+    expect(sent('decideWorkflowStep')).toEqual([]);
+
+    await user.type(screen.getByRole('textbox'), 'R. Engineer');
+    await user.click(screen.getByRole('button', { name: 'Sign now' }));
+
+    await waitFor(() => {
+      expect(sent('decideWorkflowStep')).toHaveLength(1);
+    });
+    expect(sent('decideWorkflowStep')[0]).toMatchObject({
+      ifMatch: 4,
+      body: { outcome: 'approved', signature: { mark: { kind: 'typed' } } },
+    });
+  });
+});
+
+describe('the statements of the employer', () => {
+  it('are offered only to who may state them', async () => {
+    await act(ROOT, { mayAttest: true });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Statements of the employer' }),
+    ).toBeDefined();
+    expect(screen.getAllByRole('button', { name: 'State it' })).toHaveLength(3);
+  });
+
+  it('are not shown to others when none was given', async () => {
+    const { sent } = await act(ROOT, {});
+
+    await screen.findByRole('link', { name: 'Pump manual' });
+    await waitFor(() => {
+      expect(sent('listHandoverAttestations')).toHaveLength(1);
+    });
+    // Let the answer reach the card before looking for it.
+    await act_(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.queryByRole('heading', { name: 'Statements of the employer' })).toBeNull();
   });
 });

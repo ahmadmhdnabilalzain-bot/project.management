@@ -6,6 +6,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { Attestations } from './attestations';
 import { PageState } from './page-state';
 import { ITEM_PATH } from './paths';
 import { useMeter } from './queries';
@@ -25,7 +26,12 @@ export function MeterPage() {
       <PageHeader title={t('title')} />
       <HandoverTabs projectId={projectId} current="readiness" />
       <PageState title={t('title')} query={meter}>
-        {meter.data && <Reading projectId={projectId} meter={meter.data} />}
+        {meter.data && (
+          <div className="flex flex-col gap-5">
+            <Reading projectId={projectId} meter={meter.data} />
+            <Attestations projectId={projectId} />
+          </div>
+        )}
       </PageState>
     </>
   );

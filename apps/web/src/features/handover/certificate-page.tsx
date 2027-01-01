@@ -5,6 +5,7 @@ import { Card, PageHeader } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { CertificateActions } from './certificate-actions';
 import { Facts } from './facts';
 import { PageState } from './page-state';
 import { CERTIFICATES_PATH, inProject, ITEM_PATH } from './paths';
@@ -30,6 +31,9 @@ export function CertificatePage() {
             ]}
             subtitle={<CertificateStatusBadge status={toc.data.status} />}
           />
+          <div className="mb-5 flex flex-col gap-5">
+            <CertificateActions projectId={projectId} toc={toc.data} />
+          </div>
           <Record projectId={projectId} toc={toc.data} />
         </>
       )}

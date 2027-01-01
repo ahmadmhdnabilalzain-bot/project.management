@@ -9,7 +9,7 @@ import {
   type TocDetail,
 } from '@pm/contracts';
 import { vi } from 'vitest';
-import type { ApiClient } from '../api/client';
+import type { ApiClient, CallOptions } from '../api/client';
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const contractor = { organisationId: ID(1), name: 'Gulf Build', nameAr: 'بناء الخليج' };
@@ -126,10 +126,30 @@ export interface FakeHandover {
   readonly item?: CloseoutItemDetail | Error;
   readonly certificates?: readonly TocDetail[];
   readonly certificate?: TocDetail | Error;
+  readonly mayAttest?: boolean;
+  /** What every change answers; an error refuses it. */
+  readonly command?: Error;
 }
 
 export function fakeHandover(server: FakeHandover = {}) {
   const answers: Record<string, () => unknown> = {
+    createSignatureChallenge: () => ({
+      challengeId: ID(40),
+      ref: 'TOC-0001',
+      intent: {
+        code: 'approve_record',
+        version: 1,
+        textEn: 'I recommend it.',
+        textAr: 'أوصي بها.',
+      },
+      outcome: 'approved',
+      comment: null,
+      signer: { nameEn: 'R. Engineer', nameAr: null, roleKey: 'resident_engineer' },
+    }),
+    listHandoverAttestations: () => ({ items: [], mayAttest: server.mayAttest ?? false }),
+    listAttachments: () => ({
+      items: [{ id: ID(11), filename: 'manual.pdf', status: 'clean' }],
+    }),
     [getHandoverMeterRoute.operationId]: () => server.meter ?? handoverMeter(),
     [listCloseoutItemsRoute.operationId]: () => {
       const items = server.items ?? [handoverItem()];
@@ -146,8 +166,9 @@ export function fakeHandover(server: FakeHandover = {}) {
     [listTocsRoute.operationId]: () => ({ data: server.certificates ?? [certificate()] }),
     [getTocRoute.operationId]: () => server.certificate ?? certificate(),
   };
-  const call = vi.fn((route: { operationId: string }) => {
-    const answer = answers[route.operationId]?.();
+  const call = vi.fn((route: { operationId: string }, _options: CallOptions = {}) => {
+    // A change answers with an empty success unless the test says otherwise.
+    const answer = answers[route.operationId]?.() ?? server.command ?? {};
     if (answer instanceof Error) return Promise.reject(answer);
     return Promise.resolve({ status: 200, data: answer });
   });

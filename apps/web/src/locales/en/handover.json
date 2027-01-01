@@ -135,5 +135,81 @@
   "noCertificatesBody": "The main contractor drafts one when the works are near completion.",
   "conditions": "Conditions",
   "outstanding": "Still open",
-  "nothingOutstanding": "Nothing is listed as open."
+  "nothingOutstanding": "Nothing is listed as open.",
+  "cancel": "Cancel",
+  "needed": "This is needed.",
+  "reason": "Reason",
+  "comment": "Comment",
+  "note": "Note",
+  "newDueDate": "New due date",
+  "commandFailed": "That was not done",
+  "unconfirmed": "It is not known whether that was done",
+  "overtaken": "This record changed meanwhile. Close and look at it again.",
+  "refused": "The server refused it.",
+  "unconfirmedBody": "The answer did not arrive. Sending it again is safe.",
+  "decide": {
+    "approved": "Approve",
+    "rejected": "Refuse",
+    "revise_and_resubmit": "Return for correction"
+  },
+  "yourStep": {
+    "review": "Your review",
+    "waiver": "Your decision on the waiver",
+    "dueDate": "Your decision on the new date",
+    "inspect": "Your inspection",
+    "recommend": "Your recommendation",
+    "certify": "Certification"
+  },
+  "action": {
+    "edit": "Change due date",
+    "submit": "Submit for review",
+    "set_not_applicable": "Does not apply",
+    "restore": "Applies again",
+    "request_waiver": "Ask for a waiver",
+    "request_due_date": "Ask for a new date",
+    "reopen": "Reopen"
+  },
+  "actionHint": {
+    "edit": "Every move of the date is kept on the item.",
+    "set_not_applicable": "The item no longer counts towards the handover.",
+    "restore": "The item counts towards the handover again.",
+    "request_waiver": "The employer decides.",
+    "request_due_date": "The reviewer decides. The date stays until then.",
+    "reopen": "The accepted round is kept; a new one is needed."
+  },
+  "files": "Files of this round",
+  "beingChecked": "Being checked",
+  "addFile": "Add a file",
+  "uploading": "Uploading…",
+  "uploadFailed": "The file was not uploaded",
+  "asBuilt": "Published as-built drawings",
+  "noAsBuilt": "No published as-built drawing fits this item.",
+  "priceFree": "No file of this round shows a price.",
+  "chooseFiles": "Choose at least one file or drawing.",
+  "declarePriceFree": "Confirm that no file shows a price.",
+  "certificateAction": {
+    "edit": "Change conditions",
+    "request": "Request the certificate",
+    "withdraw": "Withdraw",
+    "record_completion": "Record completion date"
+  },
+  "certificateHint": {
+    "edit": "The conditions that go with the certificate.",
+    "request": "The inspection, recommendation and certification begin.",
+    "withdraw": "This certificate ends. A new one can be drafted.",
+    "record_completion": "The day the works were complete."
+  },
+  "sign": {
+    "approved": "Approve and sign",
+    "revise_and_resubmit": "Return and sign",
+    "check": "See what is signed",
+    "title": "Sign",
+    "confirm": "Sign now",
+    "markNeeded": "Make your mark first."
+  },
+  "attestations": "Statements of the employer",
+  "attest": "State it",
+  "revoke": "Withdraw statement",
+  "draftCertificate": "Draft a certificate",
+  "generate": "Build the checklist"
 }
