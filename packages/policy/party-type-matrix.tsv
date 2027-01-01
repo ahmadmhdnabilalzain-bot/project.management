@@ -10,7 +10,7 @@ attendance_review:view	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ball_in_court:read	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
 client_decision:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:close	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-client_decision:create	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+client_decision:create	x	x	-	x	x	-	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:edit	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:submit	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:view	x	x	-	x	x	x	x	x	x	-	-	-	-	-	x	x	-	-	-	-	-	-

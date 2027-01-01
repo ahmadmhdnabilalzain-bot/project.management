@@ -1,5 +1,5 @@
 -- M17-1a: the client decisions log (design client-decisions-and-owner-brief §2). Generated from
--- decisions/decision.schema.ts, then the grants and triggers. Restore: drop the six tables and the
+-- decisions/decision.schema.ts, then the grants and triggers. Restore: drop the six tables, the constraint grt_attachments_parent_uq and the
 -- function client_decision_updates_append_only.
 CREATE TABLE "client_decision_files" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -45,6 +45,7 @@ CREATE TABLE "client_decision_options" (
 	"recommended" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_by" uuid NOT NULL,
+	CONSTRAINT "client_decision_options_decision_id_uq" UNIQUE("tenant_id","decision_id","id"),
 	CONSTRAINT "client_decision_options_no_uq" UNIQUE("tenant_id","decision_id","option_no"),
 	CONSTRAINT "client_decision_options_no_valid" CHECK ("client_decision_options"."option_no" between 1 and 10),
 	CONSTRAINT "client_decision_options_label_present" CHECK (coalesce(btrim("client_decision_options"."label_en"), '') <> '' or coalesce(btrim("client_decision_options"."label_ar"), '') <> ''),
@@ -156,7 +157,9 @@ CREATE TABLE "client_decisions" (
 ALTER TABLE "client_decisions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "client_decision_files" ADD CONSTRAINT "client_decision_files_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "client_decision_files" ADD CONSTRAINT "client_decision_files_decision_fk" FOREIGN KEY ("tenant_id","project_id","decision_id") REFERENCES "public"."client_decisions"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "client_decision_files" ADD CONSTRAINT "client_decision_files_option_fk" FOREIGN KEY ("option_id") REFERENCES "public"."client_decision_options"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_attachments" ADD CONSTRAINT "grt_attachments_parent_uq" UNIQUE("tenant_id","record_id","id");--> statement-breakpoint
+ALTER TABLE "client_decision_files" ADD CONSTRAINT "client_decision_files_attachment_fk" FOREIGN KEY ("tenant_id","decision_id","attachment_id") REFERENCES "public"."grt_attachments"("tenant_id","record_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "client_decision_files" ADD CONSTRAINT "client_decision_files_option_fk" FOREIGN KEY ("tenant_id","decision_id","option_id") REFERENCES "public"."client_decision_options"("tenant_id","decision_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "client_decision_files" ADD CONSTRAINT "client_decision_files_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "client_decision_links" ADD CONSTRAINT "client_decision_links_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "client_decision_links" ADD CONSTRAINT "client_decision_links_decision_fk" FOREIGN KEY ("tenant_id","project_id","decision_id") REFERENCES "public"."client_decisions"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
