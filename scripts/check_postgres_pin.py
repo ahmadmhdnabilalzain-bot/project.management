@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the dev stack's Postgres tag equals the integration test's.
+"""Check that the dev stack's Postgres equals the integration test's and the deployed image's.
 
 The integration tests (Testcontainers) must run against the same Postgres major
 and minor as the dev stack and, later, the deployment targets. A bump of one
@@ -11,12 +11,14 @@ What it compares (digest suffixes are ignored, only the tag counts):
   * apps/api/test/support/postgres-image.ts: the
     `export const POSTGRES_IMAGE = 'postgres:<tag>'` constant that every
     integration-test harness imports.
+  * infra/render/admin/Dockerfile: an image that is deployed, so the WHOLE
+    reference, tag and digest, equals the dev stack's, and the digest is mandatory.
 It also refuses any other `postgres:<tag>` literal under apps/api/test, so a
 harness cannot start a container on a second, unchecked pin.
 
 Exit status:
-  0  both tags are equal
-  1  the tags differ
+  0  the pins agree
+  1  the tags differ, or the deployed image is not the dev stack's
   2  a file or a pin could not be read (missing file, no pin, more than one pin),
      or a second pin exists under apps/api/test
 
@@ -32,9 +34,13 @@ from pathlib import Path
 COMPOSE_FILE = "infra/docker/docker-compose.yml"
 TEST_FILE = "apps/api/test/support/postgres-image.ts"
 TEST_DIR = "apps/api/test"
+ADMIN_FILE = "infra/render/admin/Dockerfile"
 
 COMPOSE_PIN = re.compile(r"^\s*image:\s*['\"]?postgres:([^@\s'\"]+)(?:@\S+)?['\"]?\s*$", re.MULTILINE)
 TEST_PIN = re.compile(r"""POSTGRES_IMAGE\s*=\s*['"]postgres:([^@\s'"]+)(?:@[^'"]*)?['"]""")
+# Tag and digest together.
+COMPOSE_REFERENCE = re.compile(r"^\s*image:\s*['\"]?postgres:([^\s'\"]+@sha256:[0-9a-f]{64})", re.MULTILINE)
+ADMIN_REFERENCE = re.compile(r"^FROM\s+postgres:([^\s]+@sha256:[0-9a-f]{64})", re.MULTILINE)
 STRAY_PIN = re.compile(r"""['"`]postgres:\d""")
 
 
@@ -79,11 +85,19 @@ def check(root: Path) -> tuple[str, str]:
     return compose_tag, test_tag
 
 
+def deployed_references(root: Path) -> tuple[str, str]:
+    return (
+        read_single_pin(root, COMPOSE_FILE, COMPOSE_REFERENCE),
+        read_single_pin(root, ADMIN_FILE, ADMIN_REFERENCE),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     root = Path(args[0]) if args else Path(__file__).resolve().parent.parent
     try:
         compose_tag, test_tag = check(root)
+        compose_image, admin_image = deployed_references(root)
     except PinError as exc:
         print(f"postgres-pin: cannot read pins: {exc}", file=sys.stderr)
         return 2
@@ -92,6 +106,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {COMPOSE_FILE} uses postgres:{compose_tag}", file=sys.stderr)
         print(f"  {TEST_FILE} uses postgres:{test_tag}", file=sys.stderr)
         print("  Upgrade the dev stack, the integration test and the deployment targets together.", file=sys.stderr)
+        return 1
+    if compose_image != admin_image:
+        print("postgres-pin: FAILED", file=sys.stderr)
+        print(f"  {COMPOSE_FILE} uses postgres:{compose_image}", file=sys.stderr)
+        print(f"  {ADMIN_FILE} uses postgres:{admin_image}", file=sys.stderr)
         return 1
     print(f"postgres-pin: OK (postgres:{compose_tag})")
     return 0
