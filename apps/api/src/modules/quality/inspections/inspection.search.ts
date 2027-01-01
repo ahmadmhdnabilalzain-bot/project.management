@@ -1,11 +1,4 @@
-import { and, eq } from 'drizzle-orm';
-import { inspectionAttempts, inspectionRequests } from '../../../platform/database/schema/index.js';
-import {
-  childWords,
-  type SearchRecord,
-  type SearchSource,
-  storedWords,
-} from '../../../platform/search/index.js';
+import type { SearchRecord, SearchSource } from '../../../platform/search/index.js';
 import { reachOf, visibilityOf } from './inspection.access.js';
 import { readingOf } from './inspection.read.js';
 import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
@@ -52,29 +45,15 @@ export function inspectionSearchSource(repository: InspectionRepository): Search
     kind: 'inspection',
     recordType: 'wir',
     find: async (tx, { principal, projectId }, match) => {
-      const candidates = await tx
-        .select({ id: inspectionRequests.id })
-        .from(inspectionRequests)
-        .where(
-          and(
-            eq(inspectionRequests.projectId, projectId),
-            match(
-              inspectionRequests.ref,
-              storedWords(inspectionRequests),
-              childWords(
-                inspectionAttempts,
-                eq(inspectionAttempts.requestId, inspectionRequests.id),
-              ),
-            ),
-          ),
-        );
-      if (candidates.length === 0) return [];
       const places = await repository.places(tx, projectId);
+      const reach = reachOf(principal, projectId, places);
+      const candidates = await repository.matchingIds(tx, projectId, reach, match);
+      if (candidates.length === 0) return [];
       const rows = await repository.list(
         tx,
         projectId,
-        reachOf(principal, projectId, places),
-        { ids: candidates.map((row) => row.id) },
+        reach,
+        { ids: candidates },
         candidates.length,
       );
       if (rows.length === 0) return [];

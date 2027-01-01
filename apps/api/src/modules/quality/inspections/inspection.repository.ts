@@ -13,6 +13,13 @@ import {
   type InstantPosition,
 } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  childWords,
+  referenceWords,
+  SEARCH_LIMITS,
+  type SearchMatch,
+  storedWords,
+} from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
 import type { InspectionReach } from './inspection.access.js';
 
@@ -76,6 +83,41 @@ export class InspectionRepository {
     }
     const [row] = await this.requests(tx).where(eq(inspectionRequests.id, id));
     return row ? { ...row.request, locationPath: row.locationPath } : null;
+  }
+
+  /**
+   * Search's prefilter, inside the caller's reach. Of a request whose status alone they read (the
+   * client side, neither its writer nor its inspector) only the reference is matched.
+   */
+  async matchingIds(
+    tx: TenantTransaction,
+    projectId: string,
+    reach: InspectionReach,
+    match: SearchMatch,
+  ): Promise<readonly string[]> {
+    const { id, ref, ownerOrgId, counterpartOrgId, status, createdAt } = inspectionRequests;
+    const words = match(
+      ref,
+      storedWords(inspectionRequests),
+      childWords(inspectionAttempts, eq(inspectionAttempts.requestId, id)),
+    );
+    const readsWords = or(
+      eq(ownerOrgId, reach.organisationId),
+      and(eq(counterpartOrgId, reach.organisationId), ne(status, 'draft')),
+    );
+    const rows = await tx
+      .select({ id })
+      .from(inspectionRequests)
+      .where(
+        and(
+          eq(inspectionRequests.projectId, projectId),
+          withinReach(reach),
+          reach.clientSide ? or(and(readsWords, words), match(ref, referenceWords(ref))) : words,
+        ),
+      )
+      .orderBy(desc(createdAt))
+      .limit(SEARCH_LIMITS.candidatesPerKind);
+    return rows.map((row) => row.id);
   }
 
   async list(

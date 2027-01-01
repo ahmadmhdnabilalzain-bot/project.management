@@ -1,21 +1,26 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
+import { SEARCH_LIMITS } from './limits.js';
+import { searchableText } from './searchable-text.js';
 import type { SearchMatch, SearchPart, SearchRecord } from './search-source.js';
-
-/** PostgreSQL refuses a tsvector of 1 MB; this keeps far below it. */
-const MAX_INDEXED_CHARACTERS = 200_000;
 
 const queryOf = (q: string): SQL =>
   sql`websearch_to_tsquery('public.pm_search', public.search_text_v1(${q}))`;
 
 const vectorOf = (text: SQL): SQL =>
-  sql`to_tsvector('public.pm_search', public.search_text_v1(left(${text}, ${sql.raw(String(MAX_INDEXED_CHARACTERS))})))`;
+  sql`to_tsvector('public.pm_search', public.search_text_v1(left(${text}, ${sql.raw(String(SEARCH_LIMITS.indexedCharacters))})))`;
 
 /** The words the database keeps of a row of `table` (its generated `search_words` column). */
 export const storedWords =
   (table: SQLWrapper): SearchPart =>
   (anyWord) =>
     sql`${table}.search_words @@ ${anyWord}`;
+
+/** The words of the reference alone, for a record of which the caller reads nothing else. */
+export const referenceWords =
+  (reference: SQLWrapper): SearchPart =>
+  (anyWord) =>
+    sql`to_tsvector('public.pm_search', public.search_text_v1(${reference})) @@ ${anyWord}`;
 
 /**
  * The same for the rows of `table` that belong to a record. Row by row, never joined into one:
@@ -30,8 +35,9 @@ export const childWords =
  * The prefilter sees text the caller may not read, so it must only ever narrow by what more text
  * cannot turn false: it keeps a record that holds any one word the query asks for. A `-word` is
  * never applied here, because a hidden word would then drop a record and so be told to the caller;
- * `querytree` leaves the negations out, and answers `T` when nothing is left to narrow by. The
- * whole query is applied later, to the readable text alone.
+ * `querytree` leaves the negations out, and answers `T` when nothing is left to narrow by: such a
+ * query (`-word`, also `word or -other`) finds nothing by words, so that it cannot be used to load
+ * a whole project. The whole query is applied later, to the readable text alone.
  */
 export function searchMatch(q: string): SearchMatch {
   const tree = sql`(select querytree(${queryOf(q)}))`;
@@ -42,7 +48,7 @@ export function searchMatch(q: string): SearchMatch {
       parts.map((part) => part(anyWord)),
       sql` or `,
     );
-    return sql`(case ${tree} when 'T' then true when '' then false else ${held} end
+    return sql`(case ${tree} when 'T' then false when '' then false else ${held} end
       or public.search_code_match_v1(${reference}, ${q}))`;
   };
 }
@@ -70,7 +76,7 @@ export async function rankRecords(
     i,
     ref: record.reference ?? '',
     head: [record.reference, record.titleEn, record.titleAr].filter(Boolean).join(' '),
-    body: record.body.filter(Boolean).join(' '),
+    body: searchableText(record.body.filter(Boolean).join(' '), SEARCH_LIMITS.indexedCharacters),
     at: record.updatedAt.toISOString(),
   }));
   const ranked = await tx.execute(sql`

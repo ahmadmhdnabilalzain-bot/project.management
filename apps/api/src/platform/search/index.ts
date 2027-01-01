@@ -6,6 +6,9 @@ export {
   rankRecords,
   searchMatch,
   childWords,
+  referenceWords,
   storedWords,
 } from './search-sql.js';
+export { SEARCH_LIMITS } from './limits.js';
+export { WINDOW_COUNTER, type WindowCounter } from './window-counter.js';
 export { snippetOf, wordsOf } from './snippet.js';

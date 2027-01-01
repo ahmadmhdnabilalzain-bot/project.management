@@ -63,6 +63,8 @@ export const searchRoute = defineRoute({
     400: problem('The query is too short or too long.'),
     401: problem('Not signed in.'),
     404: problem('No such project for this caller.'),
+    422: problem('The query holds a NUL character.'),
+    429: problem('Too many searches by this person or in this tenant; `Retry-After` says when.'),
   },
 });
 

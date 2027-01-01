@@ -18,11 +18,14 @@ import {
   type SearchViewer,
   snippetOf,
   wordsOf,
+  type WindowCounter,
 } from '../../platform/search/index.js';
+import { admit, takeTenantPlace } from './search.guard.js';
 
 export interface SearchDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly sources: Pick<SearchSourceRegistry, 'all'>;
+  readonly counter: WindowCounter | undefined;
   readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
   /** Counts and timing only: never the words searched or found. */
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
@@ -40,10 +43,12 @@ export class SearchService {
     scope: RequestScope,
     { q, kind, limit }: SearchQuery,
   ): Promise<SearchResponse> {
-    const { database, logger } = this.dependencies;
+    const { database, logger, counter } = this.dependencies;
+    await admit(counter, viewer.principal.userId, Date.now());
     const startedAt = performance.now();
     const sources = this.sourcesFor(kind);
     const groups = await database.withScope(scope, async (tx) => {
+      await takeTenantPlace(tx, viewer.principal.tenantId);
       const found: SearchResponse['groups'] = [];
       // One after another: they share the transaction's one connection.
       for (const source of sources) {

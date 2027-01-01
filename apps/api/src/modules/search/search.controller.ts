@@ -1,4 +1,4 @@
-import { Controller, Inject, Param, Query, Req } from '@nestjs/common';
+import { Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   PROBLEM_CODES,
   type SearchQuery,
@@ -6,7 +6,7 @@ import {
   type SearchResponse,
   searchRoute,
 } from '@pm/contracts';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   AuthorisedInService,
@@ -16,6 +16,7 @@ import {
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
+import { SearchRateLimitedError } from './search.guard.js';
 import { SearchService } from './search.service.js';
 
 @Controller()
@@ -28,10 +29,11 @@ export class SearchController {
    */
   @Route(searchRoute)
   @AuthorisedInService()
-  search(
+  async search(
     @Param('projectId', new ZodValidationPipe(z.uuid())) projectId: string,
     @Query(new ZodValidationPipe(searchQuerySchema)) query: SearchQuery,
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<SearchResponse> {
     const principal = getRequestPrincipal(request);
     const scope = getRequestScope(request);
@@ -40,6 +42,21 @@ export class SearchController {
       throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
     }
     if (scope === undefined) throw new Error('A project route has no request scope.');
-    return this.service.search({ principal, projectId }, scope, query);
+    // The database takes no NUL in a text, and no record holds one.
+    if (query.q.includes('\u0000')) {
+      throw new DomainError(
+        PROBLEM_CODES.validationFailed,
+        422,
+        'The query holds a NUL character.',
+      );
+    }
+    try {
+      return await this.service.search({ principal, projectId }, scope, query);
+    } catch (error) {
+      if (error instanceof SearchRateLimitedError) {
+        void reply.header('retry-after', String(error.retryAfterSeconds));
+      }
+      throw error;
+    }
   }
 }
