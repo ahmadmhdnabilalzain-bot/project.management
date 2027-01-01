@@ -2,10 +2,18 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as Confine from '../../process/confine.js';
+import { confined } from '../../process/confine.js';
 import { buildTextReader } from '../../../../test/support/text-build.js';
 import { plainText } from './pages.js';
 import { createTextReader, DEFAULT_TEXT_LIMITS, type TextReader } from './reader.js';
+
+// The real launcher, watched: it shows when a process is started.
+vi.mock('../../process/confine.js', async (load) => {
+  const real = await load<typeof Confine>();
+  return { ...real, confined: vi.fn(real.confined) };
+});
 
 const ARABIC_FONT = fileURLToPath(
   new URL(
@@ -81,6 +89,42 @@ describe('the text of a PDF', () => {
     const read = await limited.read(await pdf('waterproofing'));
 
     expect(read).toMatchObject({ truncated: true, pages: [{ pageNo: 1, text: 'water' }] });
+  });
+
+  it('cuts the file at its total text limit and says so', async () => {
+    const limited = createTextReader({
+      entry,
+      limits: { ...DEFAULT_TEXT_LIMITS, maxTotalChars: 5 },
+    });
+
+    const read = await limited.read(await pdf('one', 'two', 'three'));
+
+    expect(read).toMatchObject({
+      truncated: true,
+      pages: [
+        { pageNo: 1, text: 'one' },
+        { pageNo: 2, text: 'tw' },
+      ],
+    });
+  });
+
+  it('reads one file at a time, also after one that failed', async () => {
+    const order: string[] = [];
+    const { confined: start } = await vi.importActual<typeof Confine>('../../process/confine.js');
+    vi.mocked(confined).mockImplementation((...args) => {
+      order.push('start');
+      return start(...args);
+    });
+    const document = await pdf('Podium');
+    const one = createTextReader({ entry });
+
+    await Promise.allSettled(
+      [Buffer.from('not a pdf'), document].map((source) =>
+        one.read(source).finally(() => order.push('end')),
+      ),
+    );
+
+    expect(order).toEqual(['start', 'end', 'start', 'end']);
   });
 
   it.each([

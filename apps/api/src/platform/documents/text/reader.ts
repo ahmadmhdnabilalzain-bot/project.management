@@ -22,6 +22,7 @@ export const DEFAULT_TEXT_LIMITS: TextLimits = {
   maxSourceBytes: 256 * 1024 * 1024,
   maxPages: 2_000,
   maxPageChars: 100_000,
+  maxTotalChars: 5_000_000,
 };
 
 export class TextReadError extends Error {
@@ -53,53 +54,63 @@ export function createTextReader({
   limits = DEFAULT_TEXT_LIMITS,
   entry = new URL('./text-child.js', import.meta.url),
 }: TextReaderOptions = {}): TextReader {
-  return {
-    async read(source, caller) {
-      caller?.throwIfAborted();
-      if (source.length > limits.maxSourceBytes) throw new TextReadError('SOURCE_TOO_LARGE');
-      const deadline = AbortSignal.timeout(limits.timeoutMs);
-      const stop = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
-      // The entry's folder and the watchdog it shares with the compositor.
-      const shared = fileURLToPath(new URL('../overlay/', entry));
-      const readable = [...readablePaths(entry), shared];
-      const { command, args } = confined(
-        process.execPath,
-        [...permissionFlags(entry, [shared]), fileURLToPath(entry)],
-        // '/proc/self': its own memory use, which the watchdog reads.
-        { read: [programFolder(process.execPath), ...readable, '/proc/self'] },
-      );
-      const child = spawn(command, args, {
-        env: {},
-        serialization: 'advanced',
-        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-      });
-
-      return new Promise((resolve, reject) => {
-        let response: TextResponse | undefined;
-        const kill = (): void => {
-          child.kill('SIGKILL');
-        };
-        stop.addEventListener('abort', kill, { once: true });
-        child.on('message', (message) => {
-          response = message as TextResponse;
-        });
-        child.on('error', () => {
-          kill();
-          stop.removeEventListener('abort', kill);
-          reject(new TextReadError('FAILED'));
-        });
-        child.on('close', (code, signal) => {
-          stop.removeEventListener('abort', kill);
-          if (response?.ok === true) resolve(response.value);
-          else if (response !== undefined) reject(new TextReadError(response.code));
-          else if (caller?.aborted === true) reject(caller.reason as Error);
-          else if (deadline.aborted) reject(new TextReadError('TIME_LIMIT'));
-          else reject(new TextReadError(unanswered(code, signal)));
-        });
-        const request: TextRequest = { ...limits, source };
-        // A process that ends before it reads the request is reported by `close`.
-        child.send(request, () => undefined);
-      });
-    },
+  // One file at a time, however many ask: each run may take the whole memory limit.
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const mine = last.then(run);
+    // A failure is its caller's alone: the next run starts all the same.
+    last = mine.catch(() => undefined);
+    return mine;
   };
+
+  async function readNow(source: Uint8Array, caller?: AbortSignal): Promise<DocumentText> {
+    // A caller that gave up while it waited starts nothing.
+    caller?.throwIfAborted();
+    if (source.length > limits.maxSourceBytes) throw new TextReadError('SOURCE_TOO_LARGE');
+    const deadline = AbortSignal.timeout(limits.timeoutMs);
+    const stop = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
+    // The entry's folder and the watchdog it shares with the compositor.
+    const shared = fileURLToPath(new URL('../overlay/', entry));
+    const readable = [...readablePaths(entry), shared];
+    const { command, args } = confined(
+      process.execPath,
+      [...permissionFlags(entry, [shared]), fileURLToPath(entry)],
+      // '/proc/self': its own memory use, which the watchdog reads.
+      { read: [programFolder(process.execPath), ...readable, '/proc/self'] },
+    );
+    const child = spawn(command, args, {
+      env: {},
+      serialization: 'advanced',
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+
+    return new Promise((resolve, reject) => {
+      let response: TextResponse | undefined;
+      const kill = (): void => {
+        child.kill('SIGKILL');
+      };
+      stop.addEventListener('abort', kill, { once: true });
+      child.on('message', (message) => {
+        response = message as TextResponse;
+      });
+      child.on('error', () => {
+        kill();
+        stop.removeEventListener('abort', kill);
+        reject(new TextReadError('FAILED'));
+      });
+      child.on('close', (code, signal) => {
+        stop.removeEventListener('abort', kill);
+        if (response?.ok === true) resolve(response.value);
+        else if (response !== undefined) reject(new TextReadError(response.code));
+        else if (caller?.aborted === true) reject(caller.reason as Error);
+        else if (deadline.aborted) reject(new TextReadError('TIME_LIMIT'));
+        else reject(new TextReadError(unanswered(code, signal)));
+      });
+      const request: TextRequest = { ...limits, source };
+      // A process that ends before it reads the request is reported by `close`.
+      child.send(request, () => undefined);
+    });
+  }
+
+  return { read: (source, signal) => inTurn(() => readNow(source, signal)) };
 }

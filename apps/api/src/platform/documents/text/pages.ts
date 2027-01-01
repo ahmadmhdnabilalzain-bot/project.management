@@ -19,7 +19,7 @@ export function plainText(items: readonly Item[]): string {
 
 export async function readPages(
   source: Uint8Array,
-  { maxPages, maxPageChars }: TextLimits,
+  { maxPages, maxPageChars, maxTotalChars }: TextLimits,
 ): Promise<DocumentText> {
   const task = getDocument({
     // A copy as a plain array: the library refuses a Node Buffer, which is what storage gives.
@@ -32,13 +32,21 @@ export async function readPages(
     const document = await task.promise;
     const pages: PageText[] = [];
     let truncated = document.numPages > maxPages;
-    for (let pageNo = 1; pageNo <= Math.min(document.numPages, maxPages); pageNo += 1) {
+    let left = maxTotalChars;
+    const last = Math.min(document.numPages, maxPages);
+    for (let pageNo = 1; pageNo <= last; pageNo += 1) {
+      if (left <= 0) {
+        truncated = true;
+        break;
+      }
       const page = await document.getPage(pageNo);
       const { items } = await page.getTextContent();
       // Marked-content entries carry no text.
       const text = plainText(items.flatMap((item) => ('str' in item ? [item] : [])));
-      truncated ||= text.length > maxPageChars;
-      if (text !== '') pages.push({ pageNo, text: text.slice(0, maxPageChars) });
+      const kept = text.slice(0, Math.min(maxPageChars, left));
+      truncated ||= kept.length < text.length;
+      left -= kept.length;
+      if (kept !== '') pages.push({ pageNo, text: kept });
       page.cleanup();
     }
     return { pageCount: document.numPages, pages, truncated };

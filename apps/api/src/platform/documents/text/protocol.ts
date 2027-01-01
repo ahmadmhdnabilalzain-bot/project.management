@@ -7,6 +7,8 @@ export interface TextLimits {
   /** ADR-0016 section 4: pages read of one file, and characters kept of one page. */
   readonly maxPages: number;
   readonly maxPageChars: number;
+  /** Characters kept of the whole file: the caller's process holds them. */
+  readonly maxTotalChars: number;
 }
 
 export interface PageText {

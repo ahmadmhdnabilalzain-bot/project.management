@@ -3,7 +3,8 @@
 `createTextReader().read(bytes)` answers the text layer of a PDF page by page. An uploaded file is
 untrusted, so each file is read in a process of its own with no environment, no network and no file
 beside its own code (`platform/process/confine` and Node's permissions), under the limits of
-`DEFAULT_TEXT_LIMITS`.
+`DEFAULT_TEXT_LIMITS` (pages, text of a page and of the whole file, size, time, memory). One reader
+reads one file at a time.
 
 A scan without a text layer gives no pages: reading scans is a later slice.
 
