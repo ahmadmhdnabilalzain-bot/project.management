@@ -36,6 +36,13 @@ const person = (tail: string, fullName: string, papers: object) => ({
   rowVersion: 1,
   papers,
 });
+const imran = () =>
+  person('0b001', 'Imran Qureshi', {
+    onFile: 2,
+    expired: 1,
+    expiringSoon: 1,
+    next: { documentTypeId: id('0d001'), expiryDate: inDays(-12) },
+  });
 const paper = (tail: string, typeId: string, expiryDate: string) => ({
   id: id(tail),
   personId: PERSON,
@@ -99,8 +106,9 @@ async function open(page: Page) {
               nameAr: null,
               own: true,
               current: true,
+              licenceExpiry: null,
             },
-            { ...SUB, own: false, current: true },
+            { ...SUB, own: false, current: true, licenceExpiry: null },
           ],
         }
       : path.endsWith('/document-types')
@@ -125,11 +133,16 @@ async function open(page: Page) {
             ])
           : path.endsWith('/people')
             ? page1([
-                person('0b001', 'Imran Qureshi', { onFile: 2, expired: 1, expiringSoon: 1 }),
-                person('0b002', 'Ravi Nair', { onFile: 4, expired: 0, expiringSoon: 0 }),
+                imran(),
+                person('0b002', 'Ravi Nair', {
+                  onFile: 4,
+                  expired: 0,
+                  expiringSoon: 0,
+                  next: { documentTypeId: id('0d002'), expiryDate: inDays(400) },
+                }),
               ])
             : path.endsWith(`/people/${PERSON}`)
-              ? person('0b001', 'Imran Qureshi', { onFile: 2, expired: 1, expiringSoon: 1 })
+              ? imran()
               : path.endsWith('/documents')
                 ? page1([
                     paper('0c001', id('0d001'), inDays(-12)),
@@ -225,6 +238,6 @@ test('a paper is renewed with its new expiry date, by keyboard from the person',
   await dialog.getByRole('button', { name: 'Save and submit' }).click();
   await expect(dialog).toBeHidden();
 
-  expect(sent.map((one) => one.path.split('/').at(-1))).toEqual(['renewals', 'submit']);
-  expect(sent[0]?.body).toMatchObject({ expiryDate: '2031-05-01' });
+  expect(sent.map((one) => one.path.split('/').at(-1))).toEqual(['renewals']);
+  expect(sent[0]?.body).toMatchObject({ expiryDate: '2031-05-01', submit: true });
 });

@@ -1,23 +1,15 @@
-import type { PersonRecordResponse } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
-import { FormDialog } from './form-dialog';
-import { JobFields, type Job, isComplete } from './job-fields';
+import { EditJob } from './edit-job';
 import { PaperDialog, type PaperRequest } from './paper-dialog';
 import { PaperTable } from './paper-table';
 import { NamesError, ShowMore, Stack, useFocusWhenOpenerGone } from './parts';
 import { PEOPLE_PATH } from './paths';
-import {
-  useChangePerson,
-  useCompany,
-  usePaperChanges,
-  usePerson,
-  usePersonPapers,
-} from './queries';
+import { useCompany, usePaperChanges, usePerson, usePersonPapers } from './queries';
 import { usePaperWords } from './words';
 
 export function PersonPage() {
@@ -50,7 +42,10 @@ function Person({ personId }: { readonly personId: string }) {
     );
   }
   const record = person.data;
-  const mayCreate = may('person_document:create') && record.status !== 'offboarded';
+  const hasCompanyLeft = words.hasLeft(record.employerOrganisationId);
+  // A record of somebody who left, or whose company left, is kept as it is.
+  const isClosed = record.status === 'offboarded' || hasCompanyLeft;
+  const mayCreate = may('person_document:create') && !isClosed;
   const job = [
     words.companyName(record.employerOrganisationId),
     record.staffRoleId === null ? t('people.noJob') : words.roleName(record.staffRoleId),
@@ -66,7 +61,7 @@ function Person({ personId }: { readonly personId: string }) {
         description={job}
         actions={
           <>
-            {may('worker:edit') && (
+            {may('worker:edit') && !isClosed && (
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -90,6 +85,7 @@ function Person({ personId }: { readonly personId: string }) {
         }
       />
       <NamesError />
+      {hasCompanyLeft && <p className="text-sm text-text-muted">{t('person.companyLeft')}</p>}
       {papers.isPending ? (
         <Skeleton />
       ) : papers.data === undefined ? (
@@ -113,7 +109,7 @@ function Person({ personId }: { readonly personId: string }) {
             papers={papers.rows}
             changes={changes}
             mayCreate={mayCreate}
-            mayEdit={may('person_document:edit')}
+            mayEdit={may('person_document:edit') && !isClosed}
             onRenew={(paper) => {
               changes.renew.reset();
               setRequest({ renews: paper });
@@ -141,40 +137,5 @@ function Person({ personId }: { readonly personId: string }) {
         />
       )}
     </Stack>
-  );
-}
-
-function EditJob({
-  record,
-  onClose,
-}: {
-  readonly record: PersonRecordResponse;
-  readonly onClose: () => void;
-}) {
-  const { t } = useTranslation('company-papers');
-  const change = useChangePerson(record.id);
-  const [job, setJob] = useState<Job>({
-    staffRoleId: record.staffRoleId ?? '',
-    emirateProfile: record.emirateProfile ?? '',
-    residencyRegime: record.residencyRegime ?? '',
-  });
-  const [isMissing, setMissing] = useState(false);
-  return (
-    <FormDialog
-      title={t(record.staffRoleId === null ? 'person.complete' : 'person.change')}
-      submitLabel={t('paper.saveDraft')}
-      isSaving={change.isPending}
-      error={change.error}
-      onClose={onClose}
-      onSubmit={() => {
-        if (!isComplete(job)) {
-          setMissing(true);
-          return;
-        }
-        change.mutate({ body: job, rowVersion: record.rowVersion }, { onSuccess: onClose });
-      }}
-    >
-      <JobFields job={job} onChange={setJob} isMissing={isMissing} />
-    </FormDialog>
   );
 }

@@ -1,8 +1,11 @@
-import { useId, type SubmitEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState } from '../../components/ui';
 
-/** A short form in a dialog. The server's refusal stays beside what was typed. */
+/**
+ * A short form in a dialog. The server's refusal stays beside what was typed, and what was typed
+ * is not dropped without a question: not by Escape, a click beside the dialog, or a reload.
+ */
 export function FormDialog({
   title,
   description,
@@ -11,6 +14,7 @@ export function FormDialog({
   error,
   onSubmit,
   onClose,
+  isBlocked = false,
   children,
 }: {
   readonly title: string;
@@ -20,30 +24,74 @@ export function FormDialog({
   readonly error: unknown;
   readonly onSubmit: () => void;
   readonly onClose: () => void;
-  readonly children: ReactNode;
+  /** Saving is held back until something in the form is decided. */
+  readonly isBlocked?: boolean;
+  readonly children?: ReactNode;
 }) {
   const { t } = useTranslation('company-papers');
   const form = useId();
+  const [isTyped, setTyped] = useState(false);
+  const [isAsking, setAsking] = useState(false);
+  const question = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (!isTyped) return;
+    const hold = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', hold);
+    return () => {
+      window.removeEventListener('beforeunload', hold);
+    };
+  }, [isTyped]);
+  useEffect(() => {
+    if (isAsking) question.current?.focus();
+  }, [isAsking]);
+
+  /** Escape, the backdrop, the close button and Cancel all come here. */
+  const leave = () => {
+    if (!isTyped) onClose();
+    else setAsking(!isAsking);
+  };
+
   return (
     <Dialog
       isOpen
-      onClose={onClose}
+      onClose={leave}
       title={title}
       {...(description === undefined ? {} : { description })}
       footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t('paper.cancel')}
-          </Button>
-          <Button type="submit" form={form} disabled={isSaving}>
-            {submitLabel}
-          </Button>
-        </>
+        isAsking ? (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              {t('paper.discard')}
+            </Button>
+            <Button
+              onClick={() => {
+                setAsking(false);
+              }}
+            >
+              {t('paper.keepEditing')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={leave}>
+              {t('paper.cancel')}
+            </Button>
+            <Button type="submit" form={form} disabled={isSaving || isBlocked}>
+              {submitLabel}
+            </Button>
+          </>
+        )
       }
     >
       <form
         id={form}
         className="flex flex-col gap-3"
+        onChange={() => {
+          setTyped(true);
+        }}
         onSubmit={(event: SubmitEvent) => {
           event.preventDefault();
           onSubmit();
@@ -59,6 +107,11 @@ export function FormDialog({
           />
         )}
       </form>
+      {isAsking && (
+        <p ref={question} tabIndex={-1} className="font-medium">
+          {t('paper.discardAsk')}
+        </p>
+      )}
     </Dialog>
   );
 }

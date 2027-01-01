@@ -51,7 +51,11 @@
       "expatriate": "وافد",
       "uae_national": "مواطن إماراتي",
       "gcc_national": "مواطن خليجي"
-    }
+    },
+    "companyLeft": "غادرت شركته المشروع. هذا السجل للقراءة فقط.",
+    "outdated": "عدّل شخص آخر هذا السجل أثناء فتحه لديك.",
+    "nowIs": "{{field}}: أصبح {{value}}",
+    "saveMine": "حفظ تعديلاتي"
   },
   "company": {
     "title": "وثائق الشركات",
@@ -87,8 +91,17 @@
       "soon": "تستحق قريباً",
       "expired": "منتهية",
       "superseded": "جُدّدت",
-      "archived": "مؤرشفة"
-    }
+      "archived": "مؤرشفة",
+      "undated": "لا يوجد تاريخ مسجل"
+    },
+    "remove": "حذف",
+    "removeNamed": "حذف مسودة {{type}}",
+    "removeTitle": "حذف هذه المسودة: {{type}}؟",
+    "removeBody": "لم تُقدَّم هذه الوثيقة قط. لا يمكن التراجع عن الحذف.",
+    "removeConfirm": "حذف المسودة",
+    "discardAsk": "هل تريد تجاهل ما أدخلته؟",
+    "discard": "تجاهل",
+    "keepEditing": "متابعة التعديل"
   },
   "expiry": {
     "title": "الانتهاء والتجديد",

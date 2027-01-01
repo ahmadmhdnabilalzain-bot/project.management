@@ -1,7 +1,8 @@
 import { EXPIRY_HORIZON_DAYS } from '@pm/contracts';
 import type { BadgeTone } from '../../components/ui';
 
-export type PaperState = 'draft' | 'valid' | 'soon' | 'expired' | 'superseded' | 'archived';
+export type PaperState =
+  'draft' | 'valid' | 'soon' | 'expired' | 'undated' | 'superseded' | 'archived';
 
 const DAY_MS = 86_400_000;
 const inDubai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' });
@@ -22,11 +23,25 @@ export function paperState(
   return days <= EXPIRY_HORIZON_DAYS ? 'soon' : 'valid';
 }
 
+/**
+ * A paper whose expiry is kept on the company's record (a trade licence). Without a date there
+ * nothing is claimed: it is never shown as valid.
+ */
+export function companyDatedState(
+  state: string,
+  licenceExpiry: string | null,
+  now = new Date(),
+): PaperState {
+  if (state === 'submitted' && licenceExpiry === null) return 'undated';
+  return paperState({ state, expiryDate: licenceExpiry }, now);
+}
+
 export const STATE_TONE: Readonly<Record<PaperState, BadgeTone>> = {
   draft: 'neutral',
   valid: 'success',
   soon: 'warning',
   expired: 'danger',
+  undated: 'neutral',
   superseded: 'neutral',
   archived: 'neutral',
 };

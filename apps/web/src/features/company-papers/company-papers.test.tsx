@@ -48,7 +48,7 @@ describe('staff papers', () => {
           id: paperId('0b002'),
           fullName: 'Ravi Nair',
           staffRoleId: null,
-          papers: { onFile: 0, expired: 0, expiringSoon: 0 },
+          papers: { onFile: 0, expired: 0, expiringSoon: 0, next: null },
         }),
       ],
     });
@@ -123,8 +123,10 @@ describe('staff papers', () => {
     expect(server.sent('renewPersonDocument')[0]?.body).toMatchObject({
       number: 'Y1234567',
       expiryDate: '2031-05-01',
+      submit: true,
     });
-    expect(server.sent('submitPersonDocument')[0]?.ifMatch).toBe(1);
+    // One request, so a refusal leaves no draft behind.
+    expect(server.sent('submitPersonDocument')).toHaveLength(0);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

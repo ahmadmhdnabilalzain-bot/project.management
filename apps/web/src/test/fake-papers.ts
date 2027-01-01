@@ -39,7 +39,12 @@ export const person = (changes: Partial<PersonRecordResponse> = {}): PersonRecor
   emirateProfile: 'dubai',
   status: 'active',
   rowVersion: 2,
-  papers: { onFile: 3, expired: 1, expiringSoon: 1 },
+  papers: {
+    onFile: 3,
+    expired: 1,
+    expiringSoon: 1,
+    next: { documentTypeId: PASSPORT_TYPE, expiryDate: '2020-06-01' },
+  },
   ...changes,
 });
 
@@ -86,6 +91,12 @@ export interface FakePapers {
   readonly papers?: readonly PersonDocumentResponse[];
   /** The person's papers once something was submitted. */
   readonly papersAfterSubmit?: readonly PersonDocumentResponse[];
+  /** The person as read again once a change was tried: somebody else changed it meanwhile. */
+  readonly personAfterChange?: PersonRecordResponse;
+  /** The person as it stands at each read, for a change made elsewhere at any moment. */
+  readonly personNow?: () => PersonRecordResponse;
+  /** The trade licence expiry on the caller's own company record. */
+  readonly licenceExpiry?: string | null;
   /** The held subcontractor has left the project. */
   readonly subcontractorHasLeft?: boolean;
   readonly company?: readonly CompanyDocumentResponse[];
@@ -134,7 +145,9 @@ export function fakePapers(server: FakePapers = {}) {
       case 'getPersonRecord':
         return answer(
           200,
-          people.find((p) => p.id === options.params?.['personId']),
+          server.personNow?.() ??
+            (sent('updatePersonRecord').length > 0 ? server.personAfterChange : undefined) ??
+            people.find((p) => p.id === options.params?.['personId']),
         );
       case 'updatePersonRecord':
         return answer(200, people[0]);
@@ -144,7 +157,7 @@ export function fakePapers(server: FakePapers = {}) {
         return answer(
           200,
           page(
-            (sent('submitPersonDocument').length > 0 ? server.papersAfterSubmit : undefined) ??
+            (hasSubmitted() ? server.papersAfterSubmit : undefined) ??
               server.papers ?? [passport()],
           ),
         );
@@ -168,6 +181,7 @@ export function fakePapers(server: FakePapers = {}) {
               nameAr: null,
               own: true,
               current: true,
+              licenceExpiry: server.licenceExpiry ?? null,
             },
             {
               organisationId: SUB_ID,
@@ -175,6 +189,7 @@ export function fakePapers(server: FakePapers = {}) {
               nameAr: 'دلتا للحديد',
               own: false,
               current: server.subcontractorHasLeft !== true,
+              licenceExpiry: null,
             },
           ],
         });
@@ -212,6 +227,9 @@ export function fakePapers(server: FakePapers = {}) {
         return answer(201, passport({ state: 'draft', rowVersion: 1 }));
       case 'createCompanyDocument':
         return answer(201, licence({ state: 'draft', rowVersion: 1 }));
+      case 'removePersonDocument':
+      case 'removeCompanyDocument':
+        return answer(200, { documentId: options.params?.['documentId'] });
       case 'submitPersonDocument':
       case 'submitCompanyDocument':
         return answer(200, passport());
@@ -227,5 +245,14 @@ export function fakePapers(server: FakePapers = {}) {
     call.mock.calls
       .filter(([route]) => route.operationId === operationId)
       .map(([, options]) => options);
+  /** A paper was submitted, by its own call or together with its creation. */
+  function hasSubmitted() {
+    return (
+      sent('submitPersonDocument').length > 0 ||
+      [...sent('createPersonDocument'), ...sent('renewPersonDocument')].some(
+        (options) => (options?.body as { submit?: boolean }).submit === true,
+      )
+    );
+  }
   return { client, sent };
 }

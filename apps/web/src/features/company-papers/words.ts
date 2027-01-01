@@ -40,6 +40,12 @@ export function usePaperWords() {
       if (company === undefined) return '';
       return isArabic ? (company.nameAr ?? company.name) : company.name;
     },
+    licenceExpiry: (organisationId: string) =>
+      companies.data?.find((each) => each.organisationId === organisationId)?.licenceExpiry ?? null,
+    /** The company has left the project: what is held stays readable and takes no change. */
+    hasLeft: (organisationId: string) =>
+      companies.data?.some((each) => each.organisationId === organisationId && !each.current) ??
+      false,
     day: (date: string | null) => (date === null ? '—' : format.date(new Date(date))),
   };
 }

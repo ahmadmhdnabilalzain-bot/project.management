@@ -39,7 +39,11 @@
       "expatriate": "Expatriate",
       "uae_national": "UAE national",
       "gcc_national": "GCC national"
-    }
+    },
+    "companyLeft": "Their company has left the project. This record is read only.",
+    "outdated": "Somebody else changed this record while you had it open.",
+    "nowIs": "{{field}}: now {{value}}",
+    "saveMine": "Save my changes"
   },
   "company": {
     "title": "Company papers",
@@ -75,8 +79,17 @@
       "soon": "Due soon",
       "expired": "Expired",
       "superseded": "Renewed",
-      "archived": "Archived"
-    }
+      "archived": "Archived",
+      "undated": "No date on record"
+    },
+    "remove": "Remove",
+    "removeNamed": "Remove {{type}} draft",
+    "removeTitle": "Remove this draft: {{type}}?",
+    "removeBody": "It was never submitted. Removing it cannot be undone.",
+    "removeConfirm": "Remove draft",
+    "discardAsk": "Discard what you typed?",
+    "discard": "Discard",
+    "keepEditing": "Keep editing"
   },
   "expiry": {
     "title": "Expiry and renewals",

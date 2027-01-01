@@ -27,7 +27,7 @@ function Papers() {
   const changes = usePaperChanges('company');
   const [request, setRequest] = useState<PaperRequest>();
   // Nothing new is recorded for a company that left the project; what is held stays readable.
-  const hasLeft = words.companies.some((each) => each.organisationId === company && !each.current);
+  const hasLeft = words.hasLeft(company);
   const mayCreate = may('company_document:create') && !hasLeft;
   const list = useFocusWhenOpenerGone(request !== undefined);
   return (
@@ -88,7 +88,7 @@ function Papers() {
             papers={papers.rows}
             changes={changes}
             mayCreate={mayCreate}
-            mayEdit={may('company_document:edit')}
+            mayEdit={may('company_document:edit') && !hasLeft}
             onRenew={(paper) => {
               changes.renew.reset();
               setRequest({ renews: paper });
