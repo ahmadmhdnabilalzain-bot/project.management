@@ -64,7 +64,7 @@ describe('the chat preview', () => {
     expect(await screen.findByText('Camera power supply schedule.xlsx')).toBeInTheDocument();
     expect(screen.getByText('ACT-LH-103')).toBeInTheDocument();
     const record = screen.getByRole('link', { name: /CCTV cameras and network video recorder/ });
-    expect(record.getAttribute('href')).toContain('/document-control/submittals?q=');
+    expect(record.getAttribute('href')).toContain('/document-control/submittals?view=all&q=');
     expect(await seriousViolations()).toEqual([]);
   });
 

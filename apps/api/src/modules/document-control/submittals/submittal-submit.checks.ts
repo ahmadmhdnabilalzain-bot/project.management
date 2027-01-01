@@ -7,6 +7,9 @@ import {
   canonicalCopyReadiness,
 } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { pointsUnanswered } from '../closeout/closeout.errors.js';
+import { loadPoints, unansweredOf } from '../closeout/closeout.points.js';
+import { CloseoutRepository } from '../closeout/closeout.repository.js';
 import { drawingRevisions, drawings } from '../register/drawings.schema.js';
 import type { Submittal } from './submittal.model.js';
 
@@ -79,4 +82,13 @@ export async function assertNamesItsSheets(tx: TenantTransaction, draft: Submitt
   throw new DomainError(DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch, 422, message, {
     fieldErrors: [{ path: 'drawingRef', message }],
   });
+}
+
+const pointRepository = new CloseoutRepository();
+
+/** A revision is not sent while a point of an earlier one has no answer (U-46). */
+export async function assertPointsAnswered(tx: TenantTransaction, draft: Submittal): Promise<void> {
+  const points = await loadPoints(tx, pointRepository, draft.id, draft.revisionNo);
+  const open = unansweredOf(points, draft.revisionNo);
+  if (open > 0) throw pointsUnanswered(open);
 }

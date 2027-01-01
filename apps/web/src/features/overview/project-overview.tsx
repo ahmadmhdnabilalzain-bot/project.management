@@ -62,7 +62,7 @@ export function ProjectOverview({
   /** The greeting and the name of the project, which stand before the page has its figures. */
   readonly intro: ReactNode;
 }) {
-  const { t } = useTranslation(['overview', 'document-control']);
+  const { t } = useTranslation('overview');
   const format = useFormatters();
   const percent = usePercent();
   const user = useSignedInUser();
@@ -239,7 +239,7 @@ export function ProjectOverview({
         items={mine}
         showHolder={false}
         allTo={{}}
-        emptyText={t('document-control:submittals.nothingWaitingTitle')}
+        emptyText={t('hero.none')}
       />
     ),
     side !== 'contractor' && latePanel,

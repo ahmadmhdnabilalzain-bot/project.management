@@ -23,12 +23,14 @@ import { FilesCard } from './files-card';
 import { ReviewNotes } from './markup/notes';
 import { MarkupProvider } from './markup/provider';
 import { reviewStrip } from './review-steps';
+import { SentCard } from './send/sent-card';
 import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
 import { useSubmittal, useWatchCopies } from './submittal-queries';
 import { TurnLine } from './turn-line';
 import { useWorkPackageName } from './work-packages';
+import { PointsCard } from './points/points-card';
 import { SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
 
 const REGISTER_PATH = '/projects/$projectId/document-control/submittals';
@@ -160,6 +162,7 @@ function Submittal({
           <div id="decision-area" className="contents">
             <DecisionArea projectId={projectId} submittal={submittal} />
           </div>
+          <PointsCard key={submittal.revisionId} projectId={projectId} submittal={submittal} />
           <ReviewNotes />
           {/* The words of the answer are at the top of the page. */}
           <DecisionComments
@@ -179,6 +182,7 @@ function Submittal({
             shownId={chosenId}
             onShow={show}
           />
+          <SentCard projectId={projectId} submittal={submittal} />
           <DatesCard submittal={submittal} />
           <Card>
             <Heading level={2} className="mb-3 text-lg">

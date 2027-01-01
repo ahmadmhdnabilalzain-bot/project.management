@@ -78,6 +78,19 @@ export const registerResource: ResourceResolver = (request) => {
   };
 };
 
+/** The choices of the form that adds or sends a drawing: they belong to no trade and no area. */
+export const drawingOptionsResource: ResourceResolver = (request) => {
+  const at = target(request);
+  if (at === null) return undefined;
+  return {
+    tenantId: at.principal.tenantId,
+    projectId: at.projectId,
+    ownerOrgId: at.principal.orgId,
+    dimensions: 'none',
+    resourceType: 'drawing_options',
+  };
+};
+
 /** A resolver has no injector: the module hands it the database at start. */
 let database: Pick<Database, 'withScope'> | undefined;
 

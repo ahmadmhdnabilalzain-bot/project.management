@@ -10,8 +10,8 @@ export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = 'en';
 
 /**
- * The namespaces every screen needs, owned by the shell and bundled into the initial JavaScript:
- * keep them small. Only the shell edits `common.json`; a module puts its strings in its own
+ * The namespaces every screen needs, owned by the shell and bundled into the initial JavaScript
+ * in English: keep them small. Arabic travels apart (`arabic.ts`). Only the shell edits `common.json`; a module puts its strings in its own
  * namespace file `locales/{en,ar}/<namespace>.json`, which loads with the module's lazy route
  * (see `lazy-namespace.tsx`) so the initial bundle does not grow with every module.
  * English is the source of truth for key types.
@@ -27,16 +27,13 @@ export type ShellNamespaces = {
 };
 
 // The glob pattern must be a literal for Vite, so it names the shell namespaces once.
-const shellFiles = import.meta.glob('../locales/{en,ar}/{auth,common,errors,shell,ui}.json', {
+const shellFiles = import.meta.glob('../locales/en/{auth,common,errors,shell,ui}.json', {
   eager: true,
   import: 'default',
 });
 const grouped = groupByLanguage(shellFiles as Record<string, object>);
 
-export const resources = grouped as unknown as {
-  readonly en: ShellNamespaces;
-  readonly ar: ShellNamespaces;
-};
+export const resources = { en: grouped.en as unknown as ShellNamespaces };
 
 export const NAMESPACES = Object.keys(grouped.en).sort() as readonly (keyof ShellNamespaces)[];
 

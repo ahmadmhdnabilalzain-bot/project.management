@@ -231,7 +231,8 @@
     "tender_runner": "مسؤول إدارة المناقصة",
     "tender_evaluator": "مقيّم العطاءات",
     "subcontract_tender_runner": "مسؤول مناقصات الباطن",
-    "tender_employer_representative": "ممثل صاحب العمل في المناقصات"
+    "tender_employer_representative": "ممثل صاحب العمل في المناقصات",
+    "verifier_lead": "مسؤول جهة التحقق"
   },
   "discipline": {
     "architecture": "العمارة",

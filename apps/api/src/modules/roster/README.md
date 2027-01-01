@@ -12,6 +12,9 @@ section 2.5 and [`named-people-privacy.md`](../../../../../docs/design/named-peo
 | `worker`         | PRV   | Name, employer, status. No wage, no identity number     |
 | `project_person` | PRV   | A worker on a project, in a trade, from a date          |
 
+The database makes a `person_record` with every new `worker` (staff documents, M11-2a), so HR
+completes that record and nobody enters a person twice.
+
 | Route (under `/v1/projects/{projectId}`) | Permission                  | Answers                             |
 | ---------------------------------------- | --------------------------- | ----------------------------------- |
 | `GET /people`                            | `worker:view`               | The caller's own people, with names |

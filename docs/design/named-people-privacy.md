@@ -10,15 +10,15 @@ with.
 
 ## 1. Where named people are
 
-| Table                                          | Exists | Class                 | Holds                             | Rule                                |
-| ---------------------------------------------- | ------ | --------------------- | --------------------------------- | ----------------------------------- |
-| `attendance_ingest`                            | yes    | WSH                   | worker reference, time, direction | No process reads the person columns |
-| `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | Holder only. See §6                 |
-| `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
-| `worker`, `project_person`                     | yes    | PRV                   | name, roster                      | Holder only                         |
-| `attendance_event`                             | yes    | GRT                   | presence                          | Grant guard, §3                     |
-| `attendance_day`, `_review`                    | no     | GRT                   | presence                          | Grant guard, §3                     |
-| `person_site_status`, `person_induction_state` | no     | GRT                   | status                            | Grant guard, §3                     |
+| Table                                          | Exists | Class | Holds                             | Rule                                |
+| ---------------------------------------------- | ------ | ----- | --------------------------------- | ----------------------------------- |
+| `attendance_ingest`                            | yes    | WSH   | worker reference, time, direction | No process reads the person columns |
+| `person_data_key`                              | yes    | TEN   | opaque subject id, wrapped key    | Holder only. See §6                 |
+| `person_record`, `person_document`             | yes    | PRV   | identity and documents            | Holder only                         |
+| `worker`, `project_person`                     | yes    | PRV   | name, roster                      | Holder only                         |
+| `attendance_event`                             | yes    | GRT   | presence                          | Grant guard, §3                     |
+| `attendance_day`, `_review`                    | no     | GRT   | presence                          | Grant guard, §3                     |
+| `person_site_status`, `person_induction_state` | no     | GRT   | status                            | Grant guard, §3                     |
 
 ## 2. Row security rests on who holds the record
 
@@ -89,18 +89,18 @@ person column, keyed by day, employer and trade, and written when the named rows
 It reads `attendance_headcount` only, so no request by any party can turn it into a list of
 people.
 
-| Field        | Meaning                                                                    |
-| ------------ | -------------------------------------------------------------------------- |
-| `day`        | The project day counted                                                    |
-| `state`      | `current`, or `updating` while a recount is pending; no old figure then    |
-| `companies`  | One per published employer: `organisationId`, the three counts, `trades`   |
-| `trades`     | Per company: `tradeCode` (`null` for other trades) and the three counts    |
-| `others`     | The pooled small employers: the three counts, or absent                    |
-| `total`      | The sum of `companies` and `others`                                        |
-| `incomplete` | `true` when people are left out; their number is never given               |
+| Field        | Meaning                                                                  |
+| ------------ | ------------------------------------------------------------------------ |
+| `day`        | The project day counted                                                  |
+| `state`      | `current`, or `updating` while a recount is pending; no old figure then  |
+| `companies`  | One per published employer: `organisationId`, the three counts, `trades` |
+| `trades`     | Per company: `tradeCode` (`null` for other trades) and the three counts  |
+| `others`     | The pooled small employers: the three counts, or absent                  |
+| `total`      | The sum of `companies` and `others`                                      |
+| `incomplete` | `true` when people are left out; their number is never given             |
 
 The three counts are on site now, present today and deployed. A consultant or client gets
-*not found* from every route that returns a person.
+_not found_ from every route that returns a person.
 
 ### As built for the roster (M11-4b)
 
@@ -126,10 +126,10 @@ has more than one holder when two main contractors hold people of one record-onl
 The rule is the same for every line:
 
 - **A company** that passes it has a line, and its total is exact.
-- **A trade** of that company that does not pass goes into *other trades*. That pool takes the
+- **A trade** of that company that does not pass goes into _other trades_. That pool takes the
   next smallest trades until it passes too, which is always possible because the company does.
   No person is lost from the total and no hidden cell can be worked out.
-- **Companies without a line** fold into *other employers* (spec 06 AC-56). It has no trades,
+- **Companies without a line** fold into _other employers_ (spec 06 AC-56). It has no trades,
   and is shown only if it passes. Record-only companies are held by a main contractor.
 - A project total is the sum of the published lines. When people are left out, the screen says
   so without giving the number.
@@ -142,19 +142,19 @@ The rule is the same for every line:
 
 Worked example:
 
-| Company | Deployed by trade                             | Published                    |
-| ------- | --------------------------------------------- | ---------------------------- |
-| A (14)  | masons 7, carpenters 4, steel 2, painters 1   | masons 7, other trades 7     |
-| B (12)  | masons 9, steel 2, painters 1                 | other trades 12              |
-| C (3)   | painters 3                                    | in *other employers*         |
-| D (4)   | steel 4                                       | in *other employers*         |
-| E (4)   | carpenters 4                                  | in *other employers*         |
+| Company | Deployed by trade                           | Published                |
+| ------- | ------------------------------------------- | ------------------------ |
+| A (14)  | masons 7, carpenters 4, steel 2, painters 1 | masons 7, other trades 7 |
+| B (12)  | masons 9, steel 2, painters 1               | other trades 12          |
+| C (3)   | painters 3                                  | in _other employers_     |
+| D (4)   | steel 4                                     | in _other employers_     |
+| E (4)   | carpenters 4                                | in _other employers_     |
 
-Here each company holds its own people. The screen shows A 14, B 12, *other employers* 11 and a
+Here each company holds its own people. The screen shows A 14, B 12, _other employers_ 11 and a
 total of 37. In B, the three small trades hold only 3, so the pool takes the masons too. Without
-company E, *other employers* would hold 7 and company C could subtract its 3 to learn that D has
+company E, _other employers_ would hold 7 and company C could subtract its 3 to learn that D has
 4: it is not shown, the total is 26, and the screen says some people are not counted. Were C and
-D record-only and held by one main contractor, *other employers* would show their 7.
+D record-only and held by one main contractor, _other employers_ would show their 7.
 
 ## 6. What this slice enforces now
 
@@ -163,6 +163,7 @@ still to come (the third slice of M10-2a).
 
 The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
 tables of §1 marked "no" do not exist yet. M11-4b added the deployed counts and their route (section 4).
+M11-2a created `person_record` and `person_document` with the policies of §2.
 
 The attendance table with named workers gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.

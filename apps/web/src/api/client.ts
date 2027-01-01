@@ -1,4 +1,5 @@
 import {
+  ACTING_AS_HEADER,
   PROBLEM_CODES,
   PROBLEM_CONTENT_TYPE,
   problemDetailsSchema,
@@ -58,6 +59,8 @@ export interface CallOptions {
   readonly ifMatch?: number;
   /** One per operation the person asks for, and the same one on its retries (section 4). */
   readonly idempotencyKey?: string;
+  /** Whoever wrote it, as `userId:organisationId`, for a request written earlier and sent now. */
+  readonly actingAs?: string;
   /** Asked by a timer, not by the person: it must not keep their session alive. */
   readonly isBackground?: boolean;
 }
@@ -68,8 +71,16 @@ export const CSRF_HEADER = 'X-PM-CSRF';
 /** A request with it does not extend the session's idle window (ADR-0011 D5). */
 export const BACKGROUND_HEADER = 'X-PM-Background';
 
+/** A success answer that is a file, not JSON. */
+export interface FileAnswer {
+  readonly blob: Blob;
+  readonly headers: Headers;
+}
+
 export interface ApiClient {
   call<T extends RouteContract>(route: T, options?: CallOptions): Promise<RouteResult<T>>;
+  /** A route whose success is a file. Every other answer is an {@link ApiError}. */
+  file(route: RouteContract, options?: CallOptions): Promise<FileAnswer>;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -91,45 +102,66 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const newRequestId = options.newRequestId ?? (() => crypto.randomUUID());
   const log = options.log ?? logger;
 
-  return {
-    async call<T extends RouteContract>(
-      route: T,
-      callOptions: CallOptions = {},
-    ): Promise<RouteResult<T>> {
-      const path = `${expandPath(route, callOptions.params ?? {})}${queryString(callOptions.query)}`;
-      const requestId = newRequestId();
-      const startedAt = performance.now();
-      try {
-        const limitMs = callOptions.timeoutMs ?? timeoutMs;
-        const timeout = timeoutSignal(limitMs);
-        const unreachable = (cause: unknown) =>
-          transportError(route.operationId, requestId, timeout, limitMs, cause);
-        const response = await send(route, path, requestId, timeout, callOptions).catch(
-          (cause: unknown) => {
-            throw unreachable(cause);
-          },
-        );
-        // The connection can drop, or the time run out, after the headers have arrived.
-        const text = await response.text().catch((cause: unknown) => {
+  /** One request and the reading of its answer, with the reactions every failure has. */
+  async function exchange<T>(
+    route: RouteContract,
+    callOptions: CallOptions,
+    read: (response: Response, requestId: string) => Promise<T>,
+  ): Promise<T> {
+    const path = `${expandPath(route, callOptions.params ?? {})}${queryString(callOptions.query)}`;
+    const requestId = newRequestId();
+    const startedAt = performance.now();
+    try {
+      const limitMs = callOptions.timeoutMs ?? timeoutMs;
+      const timeout = timeoutSignal(limitMs);
+      const unreachable = (cause: unknown) =>
+        transportError(route.operationId, requestId, timeout, limitMs, cause);
+      const response = await send(route, path, requestId, timeout, callOptions).catch(
+        (cause: unknown) => {
           throw unreachable(cause);
+        },
+      );
+      // The connection can drop, or the time run out, after the headers have arrived.
+      return await read(response, requestId).catch((cause: unknown) => {
+        throw cause instanceof ApiError ? cause : unreachable(cause);
+      });
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : undefined;
+      const needsStepUp = apiError?.code === PROBLEM_CODES.stepUpRequired;
+      if (apiError && !needsStepUp && apiError.status === 401) options.onUnauthorized?.(apiError);
+      log.warn('API call failed.', {
+        operation: route.operationId,
+        requestId: apiError?.requestId ?? requestId,
+        durationMs: Math.round(performance.now() - startedAt),
+        ...(apiError ? { code: apiError.code, status: apiError.status } : describeError(error)),
+      });
+      if (apiError && needsStepUp)
+        await options.onStepUpRequired?.(apiError, {
+          keepsInput: callOptions.keepsInput === true,
         });
-        return readResponse(route, response, text, requestId);
-      } catch (error) {
-        const apiError = error instanceof ApiError ? error : undefined;
-        const needsStepUp = apiError?.code === PROBLEM_CODES.stepUpRequired;
-        if (apiError && !needsStepUp && apiError.status === 401) options.onUnauthorized?.(apiError);
-        log.warn('API call failed.', {
+      throw error;
+    }
+  }
+
+  return {
+    call<T extends RouteContract>(route: T, callOptions: CallOptions = {}) {
+      return exchange(route, callOptions, async (response, requestId) =>
+        readResponse(route, response, await response.text(), requestId),
+      );
+    },
+    file(route: RouteContract, callOptions: CallOptions = {}) {
+      return exchange(route, callOptions, async (response, requestId) => {
+        if (response.ok) return { blob: await response.blob(), headers: response.headers };
+        // Throws the problem the server answered.
+        readResponse(route, response, await response.text(), requestId);
+        throw new ApiError({
+          code: API_CLIENT_ERROR.unexpectedStatus,
+          message: `${route.operationId} returned unexpected status ${String(response.status)}.`,
           operation: route.operationId,
-          requestId: apiError?.requestId ?? requestId,
-          durationMs: Math.round(performance.now() - startedAt),
-          ...(apiError ? { code: apiError.code, status: apiError.status } : describeError(error)),
+          status: response.status,
+          requestId,
         });
-        if (apiError && needsStepUp)
-          await options.onStepUpRequired?.(apiError, {
-            keepsInput: callOptions.keepsInput === true,
-          });
-        throw error;
-      }
+      });
     },
   };
 
@@ -138,7 +170,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     path: string,
     requestId: string,
     timeout: AbortSignal,
-    { signal, body, ifMatch, idempotencyKey, isBackground }: CallOptions,
+    { signal, body, ifMatch, idempotencyKey, actingAs, isBackground }: CallOptions,
   ): Promise<Response> {
     const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
@@ -148,6 +180,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     // Both are quoted: an entity tag, and a structured field string.
     if (ifMatch !== undefined) headers.set('If-Match', `"${String(ifMatch)}"`);
     if (idempotencyKey !== undefined) headers.set('Idempotency-Key', `"${idempotencyKey}"`);
+    if (actingAs !== undefined) headers.set(ACTING_AS_HEADER, actingAs);
     return fetchFn(`${options.baseUrl}${path}`, {
       method,
       headers,

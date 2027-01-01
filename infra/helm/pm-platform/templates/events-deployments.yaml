@@ -182,6 +182,8 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.objectStorage.sweepCredentialsSecretRef.name }}
                   key: {{ $.Values.objectStorage.sweepCredentialsSecretRef.secretAccessKeyKey }}
+            {{- include "pm.contactSealingEnv" $ | nindent 12 }}
+            {{- include "pm.mailServerEnv" $ | nindent 12 }}
             # The renderer of the documents made for a record.
             - name: RENDERER_URL
               value: http://{{ include "pm.fullname" $ }}-renderer:3000

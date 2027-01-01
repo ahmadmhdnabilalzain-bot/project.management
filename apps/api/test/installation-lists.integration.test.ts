@@ -79,6 +79,7 @@ const counts = async () =>
               (select count(*) from staff_role)::int as roles,
               (select count(*) from document_requirement)::int as requirements,
               (select count(*) from form_version)::int as checklists,
+              (select count(*) from position_requirement)::int as positions,
               (select count(*) from outbox_event)::int as events,
               (select count(*) from audit_event)::int as audit`,
     )
@@ -90,6 +91,7 @@ const filled = {
   roles: SEED_CATALOGUE.staffRoles.length,
   requirements: SEED_CATALOGUE.requirements.length,
   checklists: SYSTEM_CHECKLISTS.length,
+  positions: 5,
 };
 
 describe('filling the lists of an installation', () => {

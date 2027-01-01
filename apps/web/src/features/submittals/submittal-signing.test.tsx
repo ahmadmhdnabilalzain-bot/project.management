@@ -33,6 +33,7 @@ const TO_SIGN = submittal({
       signatureRequired: true,
       choices: [
         { outcome: 'approved', outcomeCode: 'A', commentRequired: false },
+        { outcome: 'approved_with_comments', outcomeCode: 'B', commentRequired: true },
         { outcome: 'revise_and_resubmit', outcomeCode: 'C', commentRequired: true },
       ],
     }),
@@ -169,6 +170,16 @@ describe('signing a decision', () => {
     const { sent } = await open({ signing: RETURNED });
     await prepareReturn();
     expect(await screen.findByText(/are not saved yet/)).toBeVisible();
+    expect(sent(createSignatureChallengeRoute)).toHaveLength(0);
+  });
+
+  it('asks_for_the_comments_of_an_approval_with_comments_before_anything_is_signed', async () => {
+    const { sent } = await open();
+    await userEvent.click(screen.getByRole('radio', { name: /B · / }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review and sign' }));
+    const comments = screen.getByRole('textbox', { name: /Comments for the contractor/ });
+    expect(comments).toBeRequired();
+    expect(comments).toHaveAccessibleDescription('Write your comments for the contractor.');
     expect(sent(createSignatureChallengeRoute)).toHaveLength(0);
   });
 

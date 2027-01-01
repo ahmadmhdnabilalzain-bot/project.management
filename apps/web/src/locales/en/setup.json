@@ -231,7 +231,8 @@
     "tender_runner": "Tender administrator",
     "tender_evaluator": "Tender evaluator",
     "subcontract_tender_runner": "Subcontract tender administrator",
-    "tender_employer_representative": "Employer's representative on tenders"
+    "tender_employer_representative": "Employer's representative on tenders",
+    "verifier_lead": "Verifier lead"
   },
   "discipline": {
     "architecture": "Architecture",

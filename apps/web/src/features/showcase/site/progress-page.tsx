@@ -12,27 +12,32 @@ import { Matrix } from './matrix';
 import { sitePage, useSite, type Site } from './page';
 
 function Curve({ site }: { readonly site: Site }) {
-  const { t, activities, data, percent, date, today } = site;
+  const { t, activities, data, percent, planDate } = site;
   const chart = useChartSetup(site);
+  // The programme's figures are those of the day they were taken, not of the day they are read.
+  const asOf = planDate(0);
+  const labels = { ...chart.labels, today: t('programme.today', { date: asOf }) };
   const points = useMemo(() => curve(activities, data.project), [activities, data.project]);
   const finish = points.at(-1)?.day ?? 0;
   const now = progressOf(activities);
   const caption = t('progress.caption', {
     actual: percent(now?.actual ?? 0),
     planned: percent(now?.planned ?? 0),
-    date: date(finish),
+    date: planDate(finish),
+    asOf,
   });
   return (
     <Card title={t('progress.curve')}>
       <ChartSuspense loadingLabel={t('progress.loading')} aspectRatio={2.6}>
         <LazySCurveChart
           {...chart}
+          labels={labels}
           caption={caption}
           aspectRatio={2.6}
-          today={today}
-          forecast={{ date: site.isoDay(finish), value: 100 }}
+          today={site.isoPlanDay(0)}
+          forecast={{ date: site.isoPlanDay(finish), value: 100 }}
           points={points.map((p) => ({
-            date: site.isoDay(p.day),
+            date: site.isoPlanDay(p.day),
             planned: p.planned,
             actual: p.actual,
           }))}
@@ -105,7 +110,7 @@ function Packages({ site }: { readonly site: Site }) {
 }
 
 function LookAhead({ site }: { readonly site: Site }) {
-  const { t, activities, nameIn, nameOf, date, percent } = site;
+  const { t, activities, nameIn, nameOf, planDate, percent } = site;
   const next = lookAhead(activities);
   const weeks = [
     { key: 'thisWeek', from: -Infinity, to: 7 },
@@ -138,8 +143,8 @@ function LookAhead({ site }: { readonly site: Site }) {
                     </span>
                   ),
                 },
-                { key: 'start', header: t('progress.start'), cell: (a) => date(a.start) },
-                { key: 'finish', header: t('progress.finish'), cell: (a) => date(a.finish) },
+                { key: 'start', header: t('progress.start'), cell: (a) => planDate(a.start) },
+                { key: 'finish', header: t('progress.finish'), cell: (a) => planDate(a.finish) },
                 {
                   key: 'progress',
                   header: t('activity.progress'),
@@ -156,7 +161,7 @@ function LookAhead({ site }: { readonly site: Site }) {
 }
 
 function Delays({ site }: { readonly site: Site }) {
-  const { t, data, nameOf, date, format, activities, nameIn } = site;
+  const { t, data, nameOf, date, planDate, format, activities, nameIn } = site;
   const open = data.blockers.filter((b) => b.status === 'open');
   const late = activities.filter((a) => (a.float ?? 0) < 0);
   return (
@@ -214,9 +219,13 @@ function Delays({ site }: { readonly site: Site }) {
           {
             key: 'baseline',
             header: t('activity.plannedFinish'),
-            cell: (a) => date(a.planned_finish_day),
+            cell: (a) => planDate(a.planned_finish_day),
           },
-          { key: 'forecast', header: t('activity.forecastFinish'), cell: (a) => date(a.finish) },
+          {
+            key: 'forecast',
+            header: t('activity.forecastFinish'),
+            cell: (a) => planDate(a.finish),
+          },
           {
             key: 'float',
             header: t('programme.float'),

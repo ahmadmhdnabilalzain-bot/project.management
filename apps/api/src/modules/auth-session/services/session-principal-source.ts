@@ -10,6 +10,7 @@ import type { Database } from '../../../platform/database/database.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
 import { checkCsrf } from '../domain/csrf.js';
+import { requireSameWriter } from '../domain/same-writer.js';
 import { ipHashOf } from '../domain/ids.js';
 import { companySeatFor } from '../domain/company.js';
 import { activeOrganisation } from '../domain/organisation.js';
@@ -101,6 +102,11 @@ export class SessionPrincipalSource implements PrincipalSource {
   ) {}
 
   async authenticate(request: PrincipalRequest, route: RouteKind): Promise<void> {
+    await this.identify(request, route);
+    requireSameWriter(request);
+  }
+
+  private async identify(request: PrincipalRequest, route: RouteKind): Promise<void> {
     const { ownData, company, reference } = route;
     // The bearer path is not built. It must never fall through to the cookie (D8).
     if (request.headers.authorization !== undefined) {
