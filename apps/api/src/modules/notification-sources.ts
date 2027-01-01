@@ -6,6 +6,7 @@ import { Database } from '../platform/database/database.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MODULE_SWITCHES } from '../platform/modules/module-switches.token.js';
+import { describeAuthorityRequirements } from './authority-approvals/register/authority.describe.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
 import {
   blockerChangeNotifications,
@@ -85,6 +86,7 @@ export function notificationSources(
         ]),
       ],
       [
+        ['authority_requirement', describeAuthorityRequirements(database, logger)],
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],

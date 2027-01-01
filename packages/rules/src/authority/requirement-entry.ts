@@ -127,6 +127,15 @@ const ATTRIBUTE_VALUES: Readonly<Record<ProjectAttributeName, z.ZodType>> = {
   buildingUse: z.enum(BUILDING_USES),
   authorityArea: z.enum(AUTHORITY_AREAS),
 };
+/**
+ * What a host may say about a project: every fact the rules ask about, each one optional. `null`
+ * is "not answered", and an unknown fact or a value of another type is refused.
+ */
+export const projectAttributesSchema = z.strictObject(
+  Object.fromEntries(
+    PROJECT_ATTRIBUTES.map((name) => [name, ATTRIBUTE_VALUES[name].nullable().optional()]),
+  ),
+);
 const NUMERIC_ATTRIBUTES: ReadonlySet<ProjectAttributeName> = new Set([
   'storeysAboveGround',
   'basementLevels',

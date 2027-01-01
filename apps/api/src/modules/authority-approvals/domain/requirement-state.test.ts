@@ -29,11 +29,7 @@ const TABLE: readonly (readonly [string, Partial<RequirementFacts>, string])[] =
     'not_applicable',
   ],
   ['unanswered', { applicability: 'unanswered' }, 'unanswered'],
-  [
-    'unanswered even with a file',
-    { applicability: 'unanswered', document: doc() },
-    'unanswered',
-  ],
+  ['unanswered even with a file', { applicability: 'unanswered', document: doc() }, 'unanswered'],
   ['unanswered though waived', { applicability: 'unanswered', decision: 'waived' }, 'unanswered'],
   ['waived', { decision: 'waived' }, 'waived'],
   ['waived with an expired file', { decision: 'waived', document: doc('2000-01-01') }, 'waived'],
@@ -46,17 +42,9 @@ const TABLE: readonly (readonly [string, Partial<RequirementFacts>, string])[] =
   ['a file still being scanned', { document: doc(null, false, false) }, 'in_progress'],
   ['a file that ends today', { document: doc(TODAY) }, 'met'],
   ['a file that ended yesterday', { document: doc('2026-06-14') }, 'expired'],
-  [
-    'awaiting acceptance',
-    { needsAcceptance: true, document: doc() },
-    'awaiting_acceptance',
-  ],
+  ['awaiting acceptance', { needsAcceptance: true, document: doc() }, 'awaiting_acceptance'],
   ['accepted', { needsAcceptance: true, document: doc(null, true) }, 'met'],
-  [
-    'accepted but expired',
-    { needsAcceptance: true, document: doc('2026-06-14', true) },
-    'expired',
-  ],
+  ['accepted but expired', { needsAcceptance: true, document: doc('2026-06-14', true) }, 'expired'],
   [
     'expired before it was accepted',
     { needsAcceptance: true, document: doc('2026-06-14') },

@@ -149,6 +149,7 @@ export class AuthorityRequirementRepository implements RequirementStore {
       appliesWhen: row.appliesWhen,
       applicability: row.applicability,
       obtainedByPartyType: row.obtainedByPartyType,
+      obtainedByAllowed: [...row.obtainedByAllowed],
       obtainedByOrgId: row.obtainedByOrgId,
       packId: row.pin.packId,
       packVersion: row.pin.packVersion,

@@ -86,6 +86,11 @@ export const authorityRequirements = pgTable(
     applicabilityReason: text('applicability_reason'),
     applicabilityBy: uuid('applicability_by'),
     obtainedByPartyType: text('obtained_by_party_type').notNull(),
+    /** Who else the rule lets obtain it, copied with its pin. */
+    obtainedByAllowed: text('obtained_by_allowed')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Null means unassigned: none, or several, organisations of the party type (the host picks). */
     obtainedByOrgId: uuid('obtained_by_org_id'),
     obtainedByReason: text('obtained_by_reason'),

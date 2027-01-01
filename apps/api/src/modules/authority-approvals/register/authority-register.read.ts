@@ -1,0 +1,270 @@
+/**
+ * The register as a caller sees it. The state of each item is computed here from stored facts by
+ * the one domain function, every time: no stored copy of a state exists to go stale.
+ */
+import type {
+  AuthorityDocument,
+  AuthorityGate,
+  AuthorityGateResult,
+  AuthorityRequirement,
+  ListAuthorityRequirementsQuery,
+} from '@pm/contracts';
+import { AUTHORITY_GATES } from '@pm/contracts';
+import type { Clock } from '../../../platform/events/clock.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { evaluateGate } from '../domain/gate.js';
+import { computeState, countsAsMet, type RequirementState } from '../domain/requirement-state.js';
+import {
+  type Caller,
+  isHostAdmin,
+  isResponsibleParty,
+  may,
+  speaksFor,
+} from './authority.access.js';
+import { requirementNotFound } from './authority.errors.js';
+import type {
+  AuthorityRegisterRepository,
+  CurrentDocument,
+  DocumentRow,
+  RequirementRow,
+} from './authority-register.repository.js';
+
+/** The open waiver step of a workflow instance, if this person may decide it. */
+export type OpenStepOf = (
+  tx: TenantTransaction,
+  instanceId: string,
+  organisationId: string,
+  userId: string,
+) => Promise<{ readonly stepId: string; readonly rowVersion: number } | null>;
+
+/** One requirement with everything its state is judged from. */
+export interface Judged {
+  readonly row: RequirementRow;
+  readonly current: CurrentDocument | null;
+  readonly state: RequirementState;
+}
+
+export const toDocument = (row: DocumentRow): AuthorityDocument => ({
+  id: row.id,
+  referenceNo: row.referenceNo,
+  issueDate: row.issueDate,
+  expiryDate: row.expiryDate,
+  noExpiryReason: row.noExpiryReason,
+  uploadedByOrgId: row.uploadedByOrgId,
+  attachmentId: row.attachmentId,
+  status: row.status as AuthorityDocument['status'],
+  acceptedAt: row.acceptedAt?.toISOString() ?? null,
+  createdAt: row.createdAt.toISOString(),
+});
+
+export const isWaiverPending = (row: RequirementRow): boolean =>
+  row.decision === 'open' && row.waiverRequestedBy !== null;
+
+export class AuthorityRegisterReads {
+  constructor(
+    private readonly repository: AuthorityRegisterRepository,
+    private readonly openStepOf: OpenStepOf,
+    private readonly clock: Clock,
+  ) {}
+
+  /** Every item of the project with its state, in the order of its number. */
+  async judged(
+    tx: TenantTransaction,
+    projectId: string,
+    filter: ListAuthorityRequirementsQuery = {},
+  ): Promise<Judged[]> {
+    const { state, ...stored } = filter;
+    const rows = await this.repository.list(tx, projectId, stored);
+    const documents = new Map(
+      (await this.repository.currentDocuments(tx, projectId)).map((one) => [
+        one.document.requirementId,
+        one,
+      ]),
+    );
+    const today = dubaiDateOf(this.clock.now());
+    const judged = rows.map((row) => judge(row, documents.get(row.id) ?? null, today));
+    return state === undefined ? judged : judged.filter((item) => item.state === state);
+  }
+
+  async list(
+    tx: TenantTransaction,
+    caller: Caller,
+    filter: ListAuthorityRequirementsQuery,
+  ): Promise<AuthorityRequirement[]> {
+    return this.views(tx, caller, await this.judged(tx, caller.projectId, filter));
+  }
+
+  async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<AuthorityRequirement> {
+    const row = await this.repository.find(tx, caller.projectId, id);
+    if (row === null) throw requirementNotFound();
+    const documents = await this.repository.currentDocuments(tx, caller.projectId);
+    const current = documents.find((one) => one.document.requirementId === id) ?? null;
+    const judged = judge(row, current, dubaiDateOf(this.clock.now()));
+    const [view] = await this.views(tx, caller, [judged]);
+    if (view === undefined) throw requirementNotFound();
+    return view;
+  }
+
+  async documents(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+  ): Promise<AuthorityDocument[]> {
+    if ((await this.repository.find(tx, projectId, id)) === null) throw requirementNotFound();
+    return (await this.repository.documentsOf(tx, projectId, id)).map(toDocument);
+  }
+
+  async gate(
+    tx: TenantTransaction,
+    projectId: string,
+    gate: AuthorityGate,
+  ): Promise<AuthorityGateResult> {
+    return gateOf(gate, await this.judged(tx, projectId));
+  }
+
+  async gates(tx: TenantTransaction, projectId: string): Promise<AuthorityGateResult[]> {
+    const judged = await this.judged(tx, projectId);
+    return AUTHORITY_GATES.map((gate) => gateOf(gate, judged));
+  }
+
+  private async views(
+    tx: TenantTransaction,
+    caller: Caller,
+    items: readonly Judged[],
+  ): Promise<AuthorityRequirement[]> {
+    const names = await this.repository.companyNames(
+      tx,
+      items.flatMap(({ row }) => (row.obtainedByOrgId === null ? [] : [row.obtainedByOrgId])),
+    );
+    const views: AuthorityRequirement[] = [];
+    for (const item of items) {
+      views.push(
+        toView(item, {
+          caller,
+          names,
+          waiverStep: await this.waiverStep(tx, caller, item.row),
+        }),
+      );
+    }
+    return views;
+  }
+
+  private waiverStep(tx: TenantTransaction, { principal }: Caller, row: RequirementRow) {
+    return isWaiverPending(row) && row.waiverInstanceId !== null
+      ? this.openStepOf(tx, row.waiverInstanceId, principal.orgId, principal.userId)
+      : Promise.resolve(null);
+  }
+}
+
+function judge(row: RequirementRow, current: CurrentDocument | null, today: string): Judged {
+  const state = computeState(
+    {
+      // The CHECK constraints keep these columns inside their lists.
+      decision: row.decision as 'open' | 'waived' | 'withdrawn',
+      applicability: row.applicability as 'applies' | 'not_applicable' | 'unanswered',
+      needsAcceptance: row.needsAcceptance,
+      reapprovalOpen: false,
+      document:
+        current === null
+          ? null
+          : {
+              expiresOn: current.document.expiryDate,
+              accepted: current.document.acceptedAt !== null,
+              ready: current.fileStatus === 'clean',
+            },
+    },
+    today,
+  );
+  return { row, current, state };
+}
+
+interface ViewContext {
+  readonly caller: Caller;
+  readonly names: ReadonlyMap<string, string>;
+  readonly waiverStep: AuthorityRequirement['waiverStep'];
+}
+
+/** What the screen may offer. The commands check the same rules again for themselves. */
+function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequirement['may'] {
+  const open = row.decision === 'open';
+  const speaks = speaksFor(caller, row.obtainedByOrgId);
+  return {
+    upload:
+      open &&
+      row.evidenceKind !== 'inspection' &&
+      isResponsibleParty(caller, row.obtainedByOrgId) &&
+      may(caller, 'noc:create'),
+    accept:
+      open &&
+      row.needsAcceptance &&
+      current !== null &&
+      current.document.acceptedAt === null &&
+      may(caller, 'noc:accept'),
+    answerApplicability:
+      open && speaks && (row.ruleStatus !== 'required' || row.applicability === 'unanswered'),
+    assignObtainer: open && isHostAdmin(caller),
+    requestWaiver: open && speaks && !isWaiverPending(row) && !countsAsMet(state),
+  };
+}
+
+function toView(item: Judged, { caller, names, waiverStep }: ViewContext): AuthorityRequirement {
+  const { row, current, state } = item;
+  return {
+    id: row.id,
+    ref: row.ref,
+    requirementKey: row.requirementKey,
+    title: { en: row.titleEn, ar: row.titleAr },
+    authorityKey: row.authorityKey,
+    kind: row.kind as AuthorityRequirement['kind'],
+    evidenceKind: row.evidenceKind as AuthorityRequirement['evidenceKind'],
+    stage: row.stage as AuthorityRequirement['stage'],
+    gate: row.gateKey as AuthorityRequirement['gate'],
+    ruleStatus: row.ruleStatus as AuthorityRequirement['ruleStatus'],
+    state,
+    applicability: row.applicability as AuthorityRequirement['applicability'],
+    applicabilityReason: row.applicabilityReason,
+    obtainedByPartyType: row.obtainedByPartyType,
+    obtainedByOrgId: row.obtainedByOrgId,
+    obtainedByOrgName:
+      row.obtainedByOrgId === null ? null : (names.get(row.obtainedByOrgId) ?? null),
+    waiverPending: isWaiverPending(row),
+    waiverReason: row.waiverReason,
+    waiverStep,
+    referenceRequired: row.referenceRequired,
+    needsAcceptance: row.needsAcceptance,
+    validityMonths: row.validityMonths,
+    dependsOn: row.dependsOnKeys,
+    source:
+      row.sourceTitle === null || row.sourceUrl === null
+        ? null
+        : { title: row.sourceTitle, link: row.sourceUrl, verified: row.sourceVerified },
+    currentDocument: current === null ? null : toDocument(current.document),
+    may: allowed(item, caller),
+    rowVersion: row.rowVersion,
+  };
+}
+
+function gateOf(gate: AuthorityGate, judged: readonly Judged[]): AuthorityGateResult {
+  const items = judged.filter(({ row }) => row.gateKey === gate);
+  return {
+    gate,
+    ...evaluateGate(
+      items.map(({ row, state }) => ({
+        requirementKey: row.requirementKey,
+        state,
+        informational: row.ruleStatus === 'informational',
+        assigned: row.obtainedByOrgId !== null,
+        verified: row.sourceVerified,
+      })),
+    ),
+    items: items.map(({ row, state }) => ({
+      requirementId: row.id,
+      requirementKey: row.requirementKey,
+      title: { en: row.titleEn, ar: row.titleAr },
+      state,
+      informational: row.ruleStatus === 'informational',
+      obtainedByOrgId: row.obtainedByOrgId,
+    })),
+  };
+}

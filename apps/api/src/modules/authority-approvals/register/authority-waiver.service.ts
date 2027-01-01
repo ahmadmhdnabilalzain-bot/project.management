@@ -1,0 +1,87 @@
+/** Asks the developer to waive a requirement. The answer arrives through the approval engine. */
+import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import type { MoneyGuard } from '../../../platform/money-guard/index.js';
+import type { ActorContext } from '../../platform/workflow/ports.js';
+import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
+import { countsAsMet } from '../domain/requirement-state.js';
+import { type Caller, speaksFor } from './authority.access.js';
+import { forbidden, notOpen, requirementNotFound } from './authority.errors.js';
+import { type AuthorityRegisterReads, isWaiverPending } from './authority-register.read.js';
+import type { AuthorityRegisterRepository } from './authority-register.repository.js';
+import { ensureWaiverChain, WAIVER_TEMPLATE_KEY } from './authority-waiver.chain.js';
+import { AUTHORITY_REQUIREMENT_RECORD_TYPE } from './authority-waiver.registration.js';
+
+export interface WaiverDependencies {
+  readonly repository: AuthorityRegisterRepository;
+  readonly reads: Pick<AuthorityRegisterReads, 'judged'>;
+  readonly engine: Pick<WorkflowEngineService, 'submit'>;
+  readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly audit: Pick<AuditWriter, 'record'>;
+  readonly clock: Clock;
+}
+
+export class AuthorityWaiverService {
+  constructor(private readonly deps: WaiverDependencies) {}
+
+  async request(
+    tx: TenantTransaction,
+    caller: Caller,
+    change: {
+      readonly id: string;
+      readonly expectedRowVersion: number;
+      readonly actor: ActorContext;
+    },
+    reason: string,
+  ): Promise<void> {
+    const { repository, engine, moneyGuard, audit } = this.deps;
+    const { principal, projectId } = caller;
+    const row = await repository.find(tx, projectId, change.id, { lock: true });
+    if (row === null) throw requirementNotFound();
+    if (!speaksFor(caller, row.obtainedByOrgId)) throw forbidden();
+    assertRowVersionMatches(change.expectedRowVersion, row.rowVersion);
+    const state = (await this.deps.reads.judged(tx, projectId)).find(
+      (item) => item.row.id === row.id,
+    )?.state;
+    if (
+      row.decision !== 'open' ||
+      isWaiverPending(row) ||
+      state === undefined ||
+      countsAsMet(state)
+    ) {
+      throw notOpen();
+    }
+    moneyGuard.checkAll({ reason });
+    // Before the engine: it asks who may approve, which reads who asked.
+    await repository.update(
+      tx,
+      row.id,
+      {
+        waiverReason: reason,
+        waiverRequestedBy: principal.userId,
+        waiverRequestedByOrgId: principal.orgId,
+      },
+      principal.userId,
+    );
+    await ensureWaiverChain(tx, row.tenantId);
+    const snapshot = await engine.submit(tx, {
+      actor: change.actor,
+      record: { type: AUTHORITY_REQUIREMENT_RECORD_TYPE, id: row.id },
+      templateKey: WAIVER_TEMPLATE_KEY,
+      factsPublic: { requirementId: row.id },
+      extraConstraints: [{ stepKey: 'approve', actorNot: ['instance.submitter'] }],
+      ...(row.waiverInstanceId === null ? {} : { previousInstanceId: row.waiverInstanceId }),
+    });
+    await repository.update(tx, row.id, { waiverInstanceId: snapshot.state.id }, principal.userId);
+    await audit.record(tx, {
+      actorType: 'user',
+      actorId: principal.userId,
+      action: 'authority_requirement.waiver_requested',
+      recordType: AUTHORITY_REQUIREMENT_RECORD_TYPE,
+      recordId: row.id,
+      after: { instanceId: snapshot.state.id },
+    });
+  }
+}

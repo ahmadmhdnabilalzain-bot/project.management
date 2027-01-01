@@ -35,7 +35,8 @@ function coverageOf(items: readonly GateRequirement[]): GateSummary['coverage'] 
 export function evaluateGate(items: readonly GateRequirement[]): GateSummary {
   const counted = items.filter((item) => !item.informational);
   const unmet = counted.filter((item) => !countsAsMet(item.state));
-  const inState = (state: RequirementState) => counted.filter((item) => item.state === state).length;
+  const inState = (state: RequirementState) =>
+    counted.filter((item) => item.state === state).length;
   const expired = inState('expired');
   const openActions = inState('open_actions');
   const unanswered = inState('unanswered');

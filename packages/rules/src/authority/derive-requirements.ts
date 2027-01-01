@@ -83,6 +83,8 @@ export interface NewRequirement {
   readonly appliesWhen: readonly Predicate[];
   readonly applicability: Applicability;
   readonly obtainedByPartyType: ObtainerPartyType;
+  /** Who else the rule lets obtain it: a person reassigns only within these. */
+  readonly obtainedByAllowed: readonly ObtainerPartyType[];
   /** The one organisation of the default party type, or `null` when none or several (the host picks). */
   readonly obtainedByOrgId: string | null;
   readonly pin: PackPin;
@@ -156,6 +158,7 @@ function toRow(rule: RuleRequirement, input: DeriveInput): NewRequirement {
     appliesWhen: entry.appliesWhen,
     applicability: deriveApplicability(entry, input.attributes),
     obtainedByPartyType: entry.obtainedBy.default,
+    obtainedByAllowed: entry.obtainedBy.allowed,
     obtainedByOrgId: resolveObtainer(entry.obtainedBy.default, input.organisationsByPartyType),
     pin: rule.pin,
     source: rule.source,

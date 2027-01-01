@@ -2,12 +2,11 @@ import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
 import {
-  authorityApplicabilityRequestSchema,
   authorityDocumentRequestSchema,
   authorityDocumentSchema,
   authorityGateListSchema,
   authorityGateSchema,
-  authorityObtainerRequestSchema,
+  authorityRequirementPatchSchema,
   authorityProfileSchema,
   authorityProfileViewSchema,
   authorityRefreshResultSchema,
@@ -51,7 +50,7 @@ export const putAuthorityProfileRoute = defineRoute({
   operationId: 'putAuthorityProfile',
   method: 'put',
   path: `${PROJECT}/authority-profile`,
-  summary: 'The host sets the jurisdiction and project facts. `If-Match: "0"` the first time.',
+  summary: 'The host sets the jurisdiction and project facts. `If-Match` once they are set.',
   tags,
   request: { body: authorityProfileSchema },
   responses: {
@@ -61,14 +60,14 @@ export const putAuthorityProfileRoute = defineRoute({
     404: hidden,
     409: problem('Changed since it was read'),
     422: problem('Not a jurisdiction or a fact the rules know'),
-    428: problem('`If-Match` is missing'),
+    428: problem('`If-Match` is missing on a change'),
   },
 });
 
 export const refreshAuthorityRequirementsRoute = defineRoute({
   operationId: 'refreshAuthorityRequirements',
   method: 'post',
-  path: `${ROWS}:refresh`,
+  path: `${ROWS}/refresh`,
   summary: 'Derive the requirements from the rule pack. Safe to repeat.',
   tags,
   responses: {
@@ -119,23 +118,14 @@ export const listAuthorityDocumentsRoute = defineRoute({
   },
 });
 
-export const assignAuthorityObtainerRoute = defineRoute({
-  operationId: 'assignAuthorityObtainer',
-  method: 'put',
-  path: `${ONE}/obtainer`,
-  summary: 'The host names who obtains the item, within what the rule allows.',
+export const patchAuthorityRequirementRoute = defineRoute({
+  operationId: 'patchAuthorityRequirement',
+  method: 'patch',
+  path: ONE,
+  summary:
+    'Names who obtains the item, or says whether it applies. One of the two, with `If-Match`.',
   tags,
-  request: { body: authorityObtainerRequestSchema },
-  responses: written,
-});
-
-export const answerAuthorityApplicabilityRoute = defineRoute({
-  operationId: 'answerAuthorityApplicability',
-  method: 'put',
-  path: `${ONE}/applicability`,
-  summary: 'Says whether a conditional item applies.',
-  tags,
-  request: { body: authorityApplicabilityRequestSchema },
+  request: { body: authorityRequirementPatchSchema },
   responses: written,
 });
 
@@ -152,7 +142,7 @@ export const uploadAuthorityDocumentRoute = defineRoute({
 export const acceptAuthorityDocumentRoute = defineRoute({
   operationId: 'acceptAuthorityDocument',
   method: 'post',
-  path: `${ONE}:accept`,
+  path: `${ONE}/accept`,
   summary: 'The consultant accepts the current file of an item that needs it.',
   tags,
   responses: written,
@@ -161,7 +151,7 @@ export const acceptAuthorityDocumentRoute = defineRoute({
 export const requestAuthorityWaiverRoute = defineRoute({
   operationId: 'requestAuthorityWaiver',
   method: 'post',
-  path: `${ONE}:request-waiver`,
+  path: `${ONE}/request-waiver`,
   summary: 'Asks the developer to waive the item, with a reason.',
   tags,
   request: { body: authorityWaiverRequestSchema },
@@ -194,8 +184,7 @@ export const AUTHORITY_ROUTES = [
   listAuthorityRequirementsRoute,
   getAuthorityRequirementRoute,
   listAuthorityDocumentsRoute,
-  assignAuthorityObtainerRoute,
-  answerAuthorityApplicabilityRoute,
+  patchAuthorityRequirementRoute,
   uploadAuthorityDocumentRoute,
   acceptAuthorityDocumentRoute,
   requestAuthorityWaiverRoute,

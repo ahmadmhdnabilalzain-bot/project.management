@@ -64,7 +64,7 @@ export type AuthorityProfile = z.infer<typeof authorityProfileSchema>;
 
 export const authorityProfileViewSchema = z.object({
   profile: authorityProfileSchema.nullable(),
-  /** The version to send in `If-Match`; `0` when nothing is set yet. */
+  /** The version to send in `If-Match`; `0` when nothing is set yet, and then none is sent. */
   rowVersion: z.number().int(),
 });
 export type AuthorityProfileView = z.infer<typeof authorityProfileViewSchema>;
@@ -122,7 +122,7 @@ export const authorityRequirementSchema = z.object({
   validityMonths: z.number().int().nullable(),
   dependsOn: z.array(z.string()),
   /** The source the rule cites. `verified: false` is shown as not verified, never as a fact. */
-  source: z.object({ title: z.string(), url: z.string(), verified: z.boolean() }).nullable(),
+  source: z.object({ title: z.string(), link: z.string(), verified: z.boolean() }).nullable(),
   currentDocument: authorityDocumentSchema.nullable(),
   /** What the caller may do on this row, so the screen offers nothing it would refuse. */
   may: z.object({
@@ -152,19 +152,16 @@ export const listAuthorityRequirementsQuerySchema = z.strictObject({
 });
 export type ListAuthorityRequirementsQuery = z.infer<typeof listAuthorityRequirementsQuerySchema>;
 
-export const authorityObtainerRequestSchema = z.strictObject({
-  obtainedByOrgId: z.uuid(),
-  reason: words,
-});
-export type AuthorityObtainerRequest = z.infer<typeof authorityObtainerRequestSchema>;
-
-export const authorityApplicabilityRequestSchema = z
-  .strictObject({ applicability: z.enum(['applies', 'not_applicable']), reason: words.optional() })
-  .refine((body) => body.applicability === 'applies' || body.reason !== undefined, {
-    path: ['reason'],
-    message: 'A reason is required for "not applicable".',
-  });
-export type AuthorityApplicabilityRequest = z.infer<typeof authorityApplicabilityRequestSchema>;
+/**
+ * One change to a requirement (design §6.2): either who obtains it, or whether it applies to this
+ * project. Each needs its reason, except "it applies".
+ */
+export const authorityRequirementPatchSchema = z.union([
+  z.strictObject({ obtainedByOrgId: z.uuid(), obtainedByReason: words }),
+  z.strictObject({ applicability: z.literal('applies'), applicabilityReason: words.optional() }),
+  z.strictObject({ applicability: z.literal('not_applicable'), applicabilityReason: words }),
+]);
+export type AuthorityRequirementPatch = z.infer<typeof authorityRequirementPatchSchema>;
 
 export const authorityWaiverRequestSchema = z.strictObject({ reason: words });
 export type AuthorityWaiverRequest = z.infer<typeof authorityWaiverRequestSchema>;
@@ -177,9 +174,9 @@ export const authorityDocumentRequestSchema = z
     noExpiryReason: words.optional(),
     attachmentId: z.uuid(),
   })
-  .refine((body) => body.expiryDate === undefined || body.noExpiryReason === undefined, {
+  .refine((body) => (body.expiryDate === undefined) !== (body.noExpiryReason === undefined), {
     path: ['noExpiryReason'],
-    message: 'Give an expiry date or the reason there is none, not both.',
+    message: 'Give an expiry date or the reason there is none, and only one of them.',
   });
 export type AuthorityDocumentRequest = z.infer<typeof authorityDocumentRequestSchema>;
 

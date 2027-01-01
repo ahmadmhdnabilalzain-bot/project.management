@@ -1,29 +1,56 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { createRuleRegistry, DEMO_AUTHORITY_PACK, type RuleRegistry } from '@pm/rules';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
+import { systemClock } from '../../platform/events/clock.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { ParticipationRepository } from '../auth-session/index.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
 import { AuthorityRequirementGenerator } from './authority-requirement.generator.js';
 import { AuthorityRequirementRepository } from './authority-requirement.repository.js';
 import { RefreshAuthorityRequirementsJob } from './refresh-requirements.job.js';
-import { NoEvidenceRecordedYet, RequirementEvidenceProbe } from './requirement-evidence.js';
+import { authorityAttachments } from './register/authority.attachments.js';
+import { AuthorityController } from './register/authority.controller.js';
+import { DocumentEvidenceProbe } from './register/authority-evidence.probe.js';
+import { AuthorityProfileService } from './register/authority-profile.service.js';
+import { AuthorityRegisterCommands } from './register/authority-register.commands.js';
+import { AuthorityRegisterReads } from './register/authority-register.read.js';
+import { AuthorityRegisterRepository } from './register/authority-register.repository.js';
+import { AuthorityRegisterService } from './register/authority-register.service.js';
+import { authorityWaiverRegistration } from './register/authority-waiver.registration.js';
+import { AuthorityWaiverService } from './register/authority-waiver.service.js';
+import { AuthorityWaiverWorkflow } from './register/authority-waiver.workflow.js';
+import { HandoverGate, StageGate } from './register/stage-gate.ports.js';
+import { RequirementEvidenceProbe } from './requirement-evidence.js';
 
 /** The rule registry of the authority module. A distinct token: other modules may hold their own. */
 export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
 
 /**
- * Authority approvals, slice AA-1: the generator and its job. No controller yet.
+ * Authority approvals: the register of what the emirate asks of a project (`register/`), its stage
+ * gates and waivers, and the generator that derives the list from the rule pack.
  *
  * The registry loads the synthetic demo pack outside production and nothing in production: no
  * verified real pack exists yet, so a production project gets no authority rows (coverage `none`)
  * rather than invented ones.
  */
 @Module({
+  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  controllers: [AuthorityController],
   providers: [
     AuthorityRequirementRepository,
-    { provide: RequirementEvidenceProbe, useClass: NoEvidenceRecordedYet },
+    { provide: RequirementEvidenceProbe, useClass: DocumentEvidenceProbe },
     {
       provide: AUTHORITY_RULE_REGISTRY,
       inject: [APP_CONFIG],
@@ -68,7 +95,116 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
       useFactory: (database: Database, generator: AuthorityRequirementGenerator) =>
         new RefreshAuthorityRequirementsJob(database, generator),
     },
+    { provide: AuthorityRegisterRepository, useFactory: () => new AuthorityRegisterRepository() },
+    {
+      provide: AuthorityRegisterReads,
+      inject: [AuthorityRegisterRepository, WorkflowEngineService],
+      useFactory: (repository: AuthorityRegisterRepository, engine: WorkflowEngineService) =>
+        new AuthorityRegisterReads(
+          repository,
+          async (tx, instanceId, organisationId, userId) => {
+            const { state } = await engine.get(tx, instanceId);
+            const step = state.steps.find(
+              (one) =>
+                one.status === 'open' &&
+                one.candidates.some(
+                  (candidate) =>
+                    candidate.userId === userId && candidate.organisationId === organisationId,
+                ),
+            );
+            return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
+          },
+          systemClock,
+        ),
+    },
+    {
+      provide: AuthorityProfileService,
+      inject: [AuthorityRegisterRepository, Database, RefreshAuthorityRequirementsJob, AuditWriter],
+      useFactory: (
+        repository: AuthorityRegisterRepository,
+        database: Database,
+        job: RefreshAuthorityRequirementsJob,
+        audit: AuditWriter,
+      ) => new AuthorityProfileService({ repository, database, job, audit }),
+    },
+    {
+      provide: AuthorityRegisterService,
+      inject: [AuthorityRegisterRepository, AuthorityRegisterReads, MoneyGuard, AuditWriter],
+      useFactory: (
+        repository: AuthorityRegisterRepository,
+        reads: AuthorityRegisterReads,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ) =>
+        new AuthorityRegisterService({
+          repository,
+          reads,
+          moneyGuard,
+          audit,
+          clock: systemClock,
+        }),
+    },
+    {
+      provide: AuthorityWaiverService,
+      inject: [
+        AuthorityRegisterRepository,
+        AuthorityRegisterReads,
+        WorkflowEngineService,
+        MoneyGuard,
+        AuditWriter,
+      ],
+      useFactory: (
+        repository: AuthorityRegisterRepository,
+        reads: AuthorityRegisterReads,
+        engine: WorkflowEngineService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ) =>
+        new AuthorityWaiverService({
+          repository,
+          reads,
+          engine,
+          moneyGuard,
+          audit,
+          clock: systemClock,
+        }),
+    },
+    {
+      provide: AuthorityRegisterCommands,
+      inject: [AuthorityRegisterReads, IdempotencyService],
+      useFactory: (reads: AuthorityRegisterReads, idempotency: IdempotencyService) =>
+        new AuthorityRegisterCommands(reads, idempotency),
+    },
+    {
+      provide: AuthorityWaiverWorkflow,
+      inject: [AuthorityRegisterRepository, AuditWriter],
+      useFactory: (repository: AuthorityRegisterRepository, audit: AuditWriter) =>
+        new AuthorityWaiverWorkflow(repository, new ParticipationRepository(), audit, systemClock),
+    },
+    {
+      provide: StageGate,
+      inject: [AuthorityRegisterReads],
+      useFactory: (reads: AuthorityRegisterReads) => new StageGate(reads),
+    },
+    {
+      provide: HandoverGate,
+      inject: [StageGate],
+      useFactory: (gates: StageGate) => new HandoverGate(gates),
+    },
   ],
-  exports: [RefreshAuthorityRequirementsJob],
+  exports: [RefreshAuthorityRequirementsJob, StageGate, HandoverGate],
 })
-export class AuthorityApprovalsModule {}
+export class AuthorityApprovalsModule implements OnModuleInit {
+  constructor(
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(AuthorityWaiverWorkflow) private readonly waivers: AuthorityWaiverWorkflow,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(Database) private readonly database: Database,
+    @Inject(AuthorityRegisterRepository) private readonly repository: AuthorityRegisterRepository,
+  ) {}
+
+  onModuleInit(): void {
+    this.workflows.register(authorityWaiverRegistration(this.waivers));
+    this.attachable.register(authorityAttachments(this.database, this.repository));
+  }
+}

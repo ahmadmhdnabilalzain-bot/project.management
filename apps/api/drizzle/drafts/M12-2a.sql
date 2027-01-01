@@ -56,6 +56,7 @@ CREATE TABLE "authority_project_profiles" (
 --> statement-breakpoint
 ALTER TABLE "authority_project_profiles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "authority_project_profiles" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "authority_requirements" ADD COLUMN "obtained_by_allowed" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
 ALTER TABLE "authority_requirements" ADD COLUMN "source_title" text;--> statement-breakpoint
 ALTER TABLE "authority_requirements" ADD COLUMN "source_url" text;--> statement-breakpoint
 ALTER TABLE "authority_requirements" ADD COLUMN "source_verified" boolean DEFAULT false NOT NULL;--> statement-breakpoint
