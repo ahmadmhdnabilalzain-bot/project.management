@@ -162,6 +162,7 @@ describe('one decision', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
     // A file with no role is not part of the decision, so a reader is not shown it.
+    expect(await screen.findByText('No files')).toBeInTheDocument();
     expect(screen.queryByText('stone.pdf')).not.toBeInTheDocument();
   });
 
