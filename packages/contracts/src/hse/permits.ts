@@ -116,7 +116,13 @@ export type PutHseLimits = z.infer<typeof putHseLimitsSchema>;
 
 export const hseLimitListSchema = z.object({
   items: z.array(
-    z.object({ key: z.enum(HSE_LIMIT_KEYS), value: z.number(), sourceNote: z.string() }),
+    z.object({
+      key: z.enum(HSE_LIMIT_KEYS),
+      value: z.number(),
+      sourceNote: z.string(),
+      /** The caller’s company’s stricter limit; otherwise the project’s. */
+      own: z.boolean(),
+    }),
   ),
 });
 export type HseLimitList = z.infer<typeof hseLimitListSchema>;
@@ -375,7 +381,7 @@ export const listHseLimitsRoute = defineRoute({
   operationId: 'listHseLimits',
   method: 'get',
   path: `${PROJECT}/hse-limits`,
-  summary: 'The gas limits this project has set.',
+  summary: 'The gas limits of the project, and the stricter ones of the caller’s company.',
   tags,
   responses: limits,
 });
@@ -383,7 +389,15 @@ export const putHseLimitsRoute = defineRoute({
   operationId: 'putHseLimits',
   method: 'put',
   path: `${PROJECT}/hse-limits`,
-  summary: 'Set gas limits, each with where it comes from.',
+  summary: 'The project’s limits, set by the host’s safety role.',
+  tags,
+  responses: limits,
+});
+export const putOwnHseLimitsRoute = defineRoute({
+  operationId: 'putOwnHseLimits',
+  method: 'put',
+  path: `${PROJECT}/hse-limits/own`,
+  summary: 'A contractor’s stricter limits for its own permits.',
   tags,
   responses: limits,
 });
@@ -405,4 +419,5 @@ export const PERMIT_ROUTES = [
   closePermitRoute,
   listHseLimitsRoute,
   putHseLimitsRoute,
+  putOwnHseLimitsRoute,
 ] as const;

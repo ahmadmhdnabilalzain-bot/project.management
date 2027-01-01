@@ -6,7 +6,6 @@ import {
   type AddPermitReading,
   type CreatePermit,
   type EditPermit,
-  type HseLimitKey,
   type PtwFileRole,
   type PtwTypeKey,
   type PutPermitTeam,
@@ -21,6 +20,7 @@ import { RequestValidationError } from '../../../platform/errors/request-validat
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { NumberingService } from '../../../platform/numbering/index.js';
 import { rosterEmployers } from '../../roster/index.js';
+import { effectiveLimits } from '../limits/domain.js';
 import type { HseLimitRepository } from '../limits/hse-limit.repository.js';
 import { gasWithinLimit } from './domain/checks.js';
 import { isOver, leadTimeMet, validityAllowed } from './domain/lifecycle.js';
@@ -203,9 +203,11 @@ export class PermitService {
       ]);
     }
     moneyGuard.checkAll({ instrumentRef: input.instrumentRef });
-    const limits = Object.fromEntries(
-      (await this.deps.limits.list(tx, permit.projectId)).map((limit) => [limit.key, limit.value]),
-    ) as Partial<Record<HseLimitKey, number>>;
+    const stored = await this.deps.limits.list(tx, permit.projectId, permit.ownerOrgId);
+    const limits = effectiveLimits(
+      stored.filter((limit) => !limit.own),
+      stored.filter((limit) => limit.own),
+    );
     const value = input.value ?? null;
     await repository.addReading(tx, {
       tenantId: permit.tenantId,

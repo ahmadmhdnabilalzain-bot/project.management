@@ -265,6 +265,9 @@ export function usePermitWorld(): void {
     issuer = await colleague(holder, 'permit_issuer');
     authoriser = await colleague(holder, 'permit_authoriser');
     adviser = await company('lead_consultant', 'consultant_hse_adviser');
+    // The consultant hosts this project: its safety role sets the gas limits.
+    // The database fixes the mark when the participant is created, so it is written past that.
+    await asTime(`update participants set is_host = true where id = '${adviser.participantId}'`);
     developer = await company('developer', 'developer_representative');
     rival = await company('enabling_contractor', 'hse_officer');
     app = await startAuthApp({}, undefined, database);

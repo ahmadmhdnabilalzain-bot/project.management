@@ -2,6 +2,7 @@ import {
   type HseLimitList,
   listHseLimitsRoute,
   putHseLimitsRoute,
+  putOwnHseLimitsRoute,
   putHseLimitsSchema,
   type PutHseLimits,
 } from '@pm/contracts';
@@ -35,12 +36,12 @@ export class HseLimitController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<HseLimitList> {
-    const { scope } = this.callerOf(request);
-    return this.database.withScope(scope, (tx) => this.service.list(tx, projectId));
+    const { principal, scope } = this.callerOf(request);
+    return this.database.withScope(scope, (tx) => this.service.list(tx, principal, projectId));
   }
 
   @Route(putHseLimitsRoute)
-  @RequirePermission('ptw:authorise', permitRoute('ptw:authorise'))
+  @RequirePermission('ptw:suspend', permitRoute('ptw:suspend'))
   put(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
@@ -48,6 +49,19 @@ export class HseLimitController {
   ): Promise<HseLimitList> {
     const { principal, scope } = this.callerOf(request);
     return this.database.withScope(scope, (tx) => this.service.put(tx, principal, projectId, body));
+  }
+
+  @Route(putOwnHseLimitsRoute)
+  @RequirePermission('ptw:authorise', permitRoute('ptw:authorise'))
+  putOwn(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Body(new ZodValidationPipe(putHseLimitsSchema)) body: PutHseLimits,
+  ): Promise<HseLimitList> {
+    const { principal, scope } = this.callerOf(request);
+    return this.database.withScope(scope, (tx) =>
+      this.service.putOwn(tx, principal, projectId, body),
+    );
   }
 
   private callerOf(request: FastifyRequest) {

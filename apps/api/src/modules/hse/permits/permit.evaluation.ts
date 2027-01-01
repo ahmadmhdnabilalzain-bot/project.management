@@ -8,6 +8,7 @@ import {
   type PtwTypeKey,
 } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { effectiveLimits } from '../limits/domain.js';
 import type { HseLimitRepository } from '../limits/hse-limit.repository.js';
 import { evaluatePermitChecks, type CheckResult } from './domain/checks.js';
 import { isIncompatible, sharesPlace } from './domain/lifecycle.js';
@@ -95,7 +96,7 @@ export class PermitEvaluation {
     const { repository } = this;
     const available = await repository.availableFiles(tx, permit.id);
     const readings = await repository.readings(tx, permit.id);
-    const limits = await this.limits.list(tx, permit.projectId);
+    const limits = await this.limits.list(tx, permit.projectId, permit.ownerOrgId);
     const conflicts = await this.conflicts(tx, permit, now);
     // Before any renewal, the running period began when the permit did.
     const periodStart =
@@ -117,7 +118,10 @@ export class PermitEvaluation {
           withinLimit: reading.withinLimit,
           takenAt: reading.takenAt,
         })),
-        limits: Object.fromEntries(limits.map((limit) => [limit.key, limit.value])),
+        limits: effectiveLimits(
+          limits.filter((limit) => !limit.own),
+          limits.filter((limit) => limit.own),
+        ),
         unacknowledgedConflicts: conflicts.filter((one) => !one.acknowledged).length,
         // A renewal asks for the confirmations of the running period; a lift, of the stop.
         confirmedSince: later(phase === 'renew' ? periodStart : null, permit.suspendedAt),

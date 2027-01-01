@@ -193,6 +193,8 @@ export const projectHseLimits = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     tenantId: tenantIdColumn(),
     projectId: uuid('project_id').notNull(),
+    /** Null: the project’s limit. A company: its stricter limit for its own permits. */
+    ownerOrgId: uuid('owner_org_id'),
     limitKey: text('limit_key').notNull(),
     value: numeric('value', { precision: 10, scale: 3, mode: 'number' }).notNull(),
     sourceNote: text('source_note').notNull(),
@@ -200,7 +202,14 @@ export const projectHseLimits = pgTable(
     setAt: instant('set_at').notNull(),
   },
   (table) => [
-    unique('project_hse_limits_key_uq').on(table.tenantId, table.projectId, table.limitKey),
+    unique('project_hse_limits_key_uq')
+      .on(table.tenantId, table.projectId, table.limitKey, table.ownerOrgId)
+      .nullsNotDistinct(),
+    foreignKey({
+      name: 'project_hse_limits_owner_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'project_hse_limits_project_fk',
       columns: [table.tenantId, table.projectId],

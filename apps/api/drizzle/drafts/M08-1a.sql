@@ -5,12 +5,13 @@ CREATE TABLE "project_hse_limits" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid,
 	"limit_key" text NOT NULL,
 	"value" numeric(10, 3) NOT NULL,
 	"source_note" text NOT NULL,
 	"set_by" uuid NOT NULL,
 	"set_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "project_hse_limits_key_uq" UNIQUE("tenant_id","project_id","limit_key"),
+	CONSTRAINT "project_hse_limits_key_uq" UNIQUE NULLS NOT DISTINCT("tenant_id","project_id","limit_key","owner_org_id"),
 	CONSTRAINT "project_hse_limits_key_valid" CHECK ("project_hse_limits"."limit_key" in ('gas.oxygen.min', 'gas.oxygen.max', 'gas.flammable.max', 'gas.hydrogen_sulphide.max', 'gas.carbon_monoxide.max', 'gas.max_age_minutes'))
 );
 --> statement-breakpoint
@@ -159,6 +160,7 @@ CREATE TABLE "ptw_team_members" (
 ALTER TABLE "ptw_team_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ptw_checks" ADD CONSTRAINT "ptw_checks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ptw_checks" ADD CONSTRAINT "ptw_checks_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ptw_conflict_acks" ADD CONSTRAINT "ptw_conflict_acks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint

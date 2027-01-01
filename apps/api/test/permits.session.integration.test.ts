@@ -101,8 +101,8 @@ describe('a permit to work, from request to closing', () => {
       ['gas.max_age_minutes', 60],
     ].map(([key, value]) => ({ key, value, sourceNote: 'Project HSE plan, rev 2.' }));
     await refused(send(holder, 'PUT', '/hse-limits', { limits }), 403);
-    await refused(send(adviser, 'PUT', '/hse-limits', { limits }), 403);
-    await ok(send(authoriser, 'PUT', '/hse-limits', { limits }));
+    await refused(send(authoriser, 'PUT', '/hse-limits', { limits }), 403);
+    await ok(send(adviser, 'PUT', '/hse-limits', { limits }));
     for (const [kind, value] of [
       ['oxygen', 20.9],
       ['flammable', 0],
