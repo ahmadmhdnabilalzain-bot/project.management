@@ -6,7 +6,7 @@ import type { MilestoneRepository } from '../milestones/milestone.repository.js'
 import type { ProgressReadRepository } from '../progress-read.repository.js';
 import type { LeafVisibility } from '../progress.resource.js';
 import { leafIdsOf } from './alert-readers.js';
-import { alertVisibility } from './alert-visibility.js';
+import { alertVisibility, mayViewMilestones } from './alert-visibility.js';
 import type { AlertRepository, AlertRow } from './alert.repository.js';
 
 const MAX_ALERTS = 500;
@@ -17,6 +17,10 @@ export interface AlertReadDependencies {
   readonly reads: ProgressReadRepository;
   readonly alerts: AlertRepository;
   readonly milestones: MilestoneRepository;
+  readonly mainContractors: (
+    tx: TenantTransaction,
+    projectId: string,
+  ) => Promise<readonly string[]>;
 }
 
 interface Named {
@@ -36,7 +40,13 @@ export class AlertReadService {
     const where = { tenantId: principal.tenantId, projectId };
     return this.deps.database.withScope(where, async (tx) => {
       const names = await this.subjects(tx, projectId);
-      const maySee = alertVisibility(principal, mayView, names.leafIds);
+      const mainContractors = await this.deps.mainContractors(tx, projectId);
+      const viewer = {
+        principal,
+        mayViewLeaf: mayView,
+        mayViewMilestones: mayViewMilestones(principal, projectId, mainContractors),
+      };
+      const maySee = alertVisibility(viewer, names.leafIds);
       const visible = (await this.deps.alerts.open(tx, projectId)).filter(maySee);
       const sorted = visible.toSorted((a, b) => RANK[a.severity] - RANK[b.severity]);
       const shown = sorted.slice(0, MAX_ALERTS);

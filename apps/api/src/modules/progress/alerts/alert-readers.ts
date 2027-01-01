@@ -7,7 +7,7 @@ import type { ScopedDatabase } from '../../../platform/database/deferred-databas
 import { ProgressReadRepository } from '../progress-read.repository.js';
 import { visibleLeavesOf } from '../progress.resource.js';
 import { ProgressRepository } from '../progress.repository.js';
-import { alertVisibility } from './alert-visibility.js';
+import { alertVisibility, mayViewMilestones } from './alert-visibility.js';
 
 /** The activities of a project: the nodes below the root that have nothing below them. */
 export function leafIdsOf(nodes: readonly { id: string; parentId: string | null }[]): string[] {
@@ -21,10 +21,14 @@ export function alertReaders(database: ScopedDatabase) {
 
   return async (tenantId: string, projectId: string) => {
     const where = { tenantId, projectId };
-    const { leafIds, attributes } = await database.withScope(where, async (tx) => ({
-      leafIds: leafIdsOf(await reads.nodes(tx, projectId)),
-      attributes: [...(await reads.leafAttributes(tx, projectId))],
-    }));
+    const { leafIds, attributes, mainContractors } = await database.withScope(
+      where,
+      async (tx) => ({
+        leafIds: leafIdsOf(await reads.nodes(tx, projectId)),
+        attributes: [...(await reads.leafAttributes(tx, projectId))],
+        mainContractors: await repository.mainContractors(tx, projectId),
+      }),
+    );
     const companies = new Map<string, { takesPart: boolean; oversees: ReadonlySet<string> }>();
     const companyOf = async (orgId: string) => {
       const known = companies.get(orgId);
@@ -45,7 +49,12 @@ export function alertReaders(database: ScopedDatabase) {
         ...leaf,
         actsForRecordOnly: oversees.has(leaf.responsibleOrgId ?? ''),
       }));
-      return alertVisibility(principal, visibleLeavesOf(principal, projectId, leaves), leafIds);
+      const viewer = {
+        principal,
+        mayViewLeaf: visibleLeavesOf(principal, projectId, leaves),
+        mayViewMilestones: mayViewMilestones(principal, projectId, mainContractors),
+      };
+      return alertVisibility(viewer, leafIds);
     };
   };
 }
