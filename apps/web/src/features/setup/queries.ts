@@ -38,7 +38,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
-import { useOperationKey } from '../../api/use-operation-key';
+import { useOperationKey, useOperationKeys } from '../../api/use-operation-key';
 
 const PAGE = '100';
 
@@ -332,7 +332,7 @@ export type SeatChange =
 
 export function useSeatChange(scope: ProjectScope, projectId: string, participantId: string) {
   const client = useApiClient();
-  const keyFor = useOperationKey();
+  const { keyFor, forget } = useOperationKeys();
   const refresh = useRefresh(scope);
   return useMutation({
     mutationFn: async (change: SeatChange): Promise<void> => {
@@ -361,6 +361,7 @@ export function useSeatChange(scope: ProjectScope, projectId: string, participan
         });
       }
     },
+    onSuccess: forget,
     onSettled: refresh,
   });
 }

@@ -4,7 +4,8 @@
  * holds it. Each project is read in the company's own scope, where its work items are visible.
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, notExists } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { conWorkItem, workItem } from '../../platform/workflow/index.js';
@@ -48,13 +49,7 @@ export class OpenReviewSteps {
     const scope = { tenantId, projectId, participantId, partyOrgId: companyId };
     await this.database.withScope(scope, async (tx) => {
       for (const table of [workItem, conWorkItem]) {
-        const holders = await tx
-          .selectDistinct({ userId: table.ownerUserId })
-          .from(table)
-          .where(and(inArray(table.ownerUserId, [...userIds]), eq(table.status, 'open')));
-        for (const { userId } of holders) {
-          if (await holdsAlone(tx, table, userId)) alone.add(userId);
-        }
+        for (const userId of await soleHolders(tx, table, userIds)) alone.add(userId);
       }
     });
     return alone;
@@ -69,7 +64,7 @@ export class OpenReviewSteps {
       const scope = { tenantId, projectId, participantId, partyOrgId: companyId };
       const isAlone = await this.database.withScope(scope, async (tx) => {
         for (const table of [workItem, conWorkItem]) {
-          if (await holdsAlone(tx, table, userId)) return true;
+          if ((await soleHolders(tx, table, [userId])).length > 0) return true;
         }
         return false;
       });
@@ -83,22 +78,33 @@ export class OpenReviewSteps {
   }
 }
 
-async function holdsAlone(
+/** Which of these people hold an open step that nobody else holds, in one read. */
+async function soleHolders(
   tx: TenantTransaction,
   table: typeof workItem | typeof conWorkItem,
-  userId: string,
-): Promise<boolean> {
-  const held = await tx
-    .select({ stepId: table.stepId })
+  userIds: readonly string[],
+): Promise<string[]> {
+  const other = alias(table, 'other_holder');
+  const rows = await tx
+    .selectDistinct({ userId: table.ownerUserId })
     .from(table)
-    .where(and(eq(table.ownerUserId, userId), eq(table.status, 'open')));
-  for (const { stepId } of held) {
-    const [other] = await tx
-      .select({ id: table.id })
-      .from(table)
-      .where(and(eq(table.stepId, stepId), eq(table.status, 'open'), ne(table.ownerUserId, userId)))
-      .limit(1);
-    if (other === undefined) return true;
-  }
-  return false;
+    .where(
+      and(
+        inArray(table.ownerUserId, [...userIds]),
+        eq(table.status, 'open'),
+        notExists(
+          tx
+            .select({ id: other.id })
+            .from(other)
+            .where(
+              and(
+                eq(other.stepId, table.stepId),
+                eq(other.status, 'open'),
+                ne(other.ownerUserId, table.ownerUserId),
+              ),
+            ),
+        ),
+      ),
+    );
+  return rows.map((row) => row.userId);
 }

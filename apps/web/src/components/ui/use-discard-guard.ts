@@ -1,4 +1,4 @@
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 
 /**
  * Asks before a person's entries are thrown away by Escape, the backdrop or the close button.
@@ -26,6 +26,13 @@ export function useDiscardGuard({
     setWasOpen(isOpen);
     setAsking(false);
   }
+
+  // Nothing of a closed dialog is kept: not the fields, and not the elements in memory.
+  useEffect(() => {
+    if (isOpen) return;
+    changed.current.clear();
+    last.current = null;
+  }, [isOpen]);
 
   const holdsEntries = () =>
     isOn && (hasEntries || [...changed.current].some((field) => field.isConnected));

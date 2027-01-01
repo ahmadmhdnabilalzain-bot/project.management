@@ -471,6 +471,8 @@ export class ProjectSetupService {
     return this.database.withTenant(actor.tenantId, async (tx) => {
       const participant = await this.requireParticipant(tx, projectId, participantId);
       requireOwnCompany(actor, participant.organisationId, 'Participant');
+      // The company's turn before any row of a membership: a removal takes them in that order.
+      await lockMembers(tx, participant.organisationId);
       const subject = { organisationId: participant.organisationId, participantId, userId };
       const givable = await this.givableRoles(tx, actor, subject);
       return { data: givable.map((roleKey) => ({ roleKey, ...roleConditions(roleKey) })) };

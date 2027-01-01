@@ -129,7 +129,7 @@ export function SeatDialog({
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 text-sm font-medium">{t('seatForm.roles')}</legend>
             {isLimited && <p className="text-sm text-text-muted">{t('seatForm.everywhere')}</p>}
-            <div className="grid max-h-56 grid-cols-1 gap-x-4 overflow-y-auto sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
               {offered.data.map((role) => (
                 <label key={role.roleKey} className="flex min-h-11 items-center gap-2 text-sm">
                   <input
