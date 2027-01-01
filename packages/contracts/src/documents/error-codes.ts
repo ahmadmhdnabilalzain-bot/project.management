@@ -9,6 +9,8 @@ export const DOCUMENT_GENERATION_ERROR_CODES = {
   docgenPdfaNoncompliant: 'DOCGEN_PDFA_NONCOMPLIANT',
   docgenExportTooLarge: 'DOCGEN_EXPORT_TOO_LARGE',
   docgenCancelled: 'DOCGEN_CANCELLED',
+  /** The job was never finished and will not be tried again (ADR-0017 D6). */
+  docgenStalled: 'DOCGEN_STALLED',
   /** A character has no glyph in the bundled fonts: nothing is rendered. */
   docgenGlyphMissing: 'DOCGEN_GLYPH_MISSING',
   /** The PDF does not hold all of the page's text, or draws it with another font. */

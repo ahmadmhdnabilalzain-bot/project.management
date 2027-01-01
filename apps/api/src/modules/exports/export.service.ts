@@ -17,6 +17,7 @@ import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
+import { forbidden } from '../../platform/authz/authz-errors.js';
 import type { Outbox } from '../../platform/events/outbox.js';
 import {
   fingerprintRequest,
@@ -27,11 +28,14 @@ import {
 import type { ObjectStorage } from '../../platform/storage/index.js';
 import type { ExportDataset, ExportDatasets, ExportSeat } from './export-dataset.js';
 import { CONTENT_TYPES } from './export-file.js';
+import { rightsOf } from './export-rights.js';
 import { exportNotFound, exportNotReady } from './export.errors.js';
+import { assertWithinLimits, type ExportLoad, loadElsewhere, loadIn } from './export.limits.js';
 import { documentExportJobs } from './export.schema.js';
 
 const ACCEPTED = 202;
-const LINK_SECONDS = 120;
+/** RULINGS, "Links to files". */
+const LINK_SECONDS = 60;
 
 export interface ExportServiceDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -72,6 +76,7 @@ export class ExportService {
     const dataset = await this.permitted(seat, input.dataset);
     dataset.checkFilters(input.filters);
     const { principal, projectId } = seat;
+    const elsewhere = await loadElsewhere(this.deps.database, seat, this.deps.clock.now());
     return this.deps.idempotency.execute(
       {
         tenantId: principal.tenantId,
@@ -88,15 +93,17 @@ export class ExportService {
       async (tx) => ({
         status: ACCEPTED,
         headers: { 'content-type': 'application/json' },
-        body: toExportJob(await this.queue(tx, seat, input)),
+        body: toExportJob(await this.queue(tx, seat, input, elsewhere)),
       }),
     );
   }
 
-  get(seat: ExportSeat, exportId: string): Promise<ExportJob> {
-    return this.deps.database.withScope(seat.scope, async (tx) =>
-      toExportJob(await this.own(tx, seat, exportId)),
+  async get(seat: ExportSeat, exportId: string): Promise<ExportJob> {
+    const job = await this.deps.database.withScope(seat.scope, (tx) =>
+      this.own(tx, seat, exportId),
     );
+    await this.permitted(seat, job.dataset);
+    return toExportJob(job);
   }
 
   /** The right is asked again: a file made yesterday is not a right that stays (ADR-0017 D7). */
@@ -105,9 +112,14 @@ export class ExportService {
       this.own(tx, seat, exportId),
     );
     await this.permitted(seat, job.dataset);
-    const { objectKey, expiresAt, format, createdAt } = job;
-    if (job.status !== 'succeeded' || objectKey === null) throw exportNotReady();
-    if (expiresAt === null || expiresAt <= this.deps.clock.now()) throw exportNotFound();
+    // A suspended company reads its screens and takes no copy with it.
+    if (seat.principal.suspended === true) throw forbidden();
+    const { objectKey, expiresAt, format, createdAt, rightsSha256 } = job;
+    if (job.status !== 'succeeded') throw exportNotReady();
+    if (expiresAt === null || expiresAt <= this.deps.clock.now() || objectKey === null) {
+      throw exportNotFound();
+    }
+    if (rightsSha256 !== rightsOf(seat.principal)) throw forbidden();
     await this.deps.database.withScope(seat.scope, (tx) =>
       this.deps.audit.record(tx, {
         actorType: 'user',
@@ -115,7 +127,7 @@ export class ExportService {
         action: 'export.downloaded',
         recordType: 'document_export',
         recordId: job.id,
-        after: { suspended: seat.principal.suspended === true },
+        after: {},
       }),
     );
     const name = `${job.dataset}-${dubaiDateOf(createdAt)}.${format}`;
@@ -150,8 +162,14 @@ export class ExportService {
     return row;
   }
 
-  private async queue(tx: TenantTransaction, seat: ExportSeat, input: CreateExport): Promise<Row> {
+  private async queue(
+    tx: TenantTransaction,
+    seat: ExportSeat,
+    input: CreateExport,
+    elsewhere: ExportLoad,
+  ): Promise<Row> {
     const { principal, projectId } = seat;
+    assertWithinLimits(await loadIn(tx, seat, this.deps.clock.now()), elsewhere);
     const [row] = await tx
       .insert(documentExportJobs)
       .values({

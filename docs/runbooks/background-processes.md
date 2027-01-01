@@ -84,6 +84,7 @@ are written again within a minute.
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
+| `exports.cleanup` | 15 minutes | 5 min | Deletes the files of expired exports and marks failed the jobs never finished: [the module](../../apps/api/src/modules/exports/README.md) |
 | `site.meeting-generation` | 1 day | 10 min | Makes the next meeting of a recurring series that has none ahead: [below](#meeting-series) |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's

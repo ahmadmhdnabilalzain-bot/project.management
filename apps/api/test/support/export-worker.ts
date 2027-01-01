@@ -5,7 +5,8 @@
 import { createHash } from 'node:crypto';
 import { exportDatasets } from '../../src/modules/export-datasets.js';
 import type { ExportDataset, ExportDatasets } from '../../src/modules/exports/index.js';
-import { exportConsumers } from '../../src/modules/exports/register-consumers.js';
+import { exportConsumer } from '../../src/modules/exports/export.consumer.js';
+import { ParticipationRepository } from '../../src/modules/auth-session/index.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { deferredDatabase } from '../../src/platform/database/deferred-database.js';
 import { deferredDocumentJobs } from '../../src/platform/documents/jobs/deferred-document-jobs.js';
@@ -14,7 +15,8 @@ import { runConsumerDelivery } from '../../src/platform/events/consumers/run-con
 import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
-import { switchesWithOff } from './module-switches.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { cleanUpExports } from '../../src/modules/exports/export.cleanup.js';
 
 type Query = (text: string, values: unknown[]) => Promise<{ rows: unknown[] }>;
 
@@ -48,6 +50,8 @@ export function exportWorker(query: Query) {
     jobId: string,
     /** Makes the lists of this run hold no more than this, to reach the refusal of a long one. */
     listLimit?: number,
+    /** The most bytes a file of this run may have. */
+    maxBytes?: number,
   ): Promise<string> {
     const deferred = deferredDatabase();
     deferred.bind(database);
@@ -65,16 +69,19 @@ export function exportWorker(query: Query) {
         });
       },
     });
-    const [consumer] = exportConsumers(
-      switchesWithOff(),
-      deferred,
-      documents,
-      limited(
+    const consumer = exportConsumer({
+      database: deferred,
+      participations: new ParticipationRepository(),
+      datasets: limited(
         exportDatasets({ database: deferred, logger, policy: {}, clock: systemClock }),
         listLimit,
       ),
-    );
-    if (consumer === undefined) throw new Error('No export consumer.');
+      renderer: documents.renderer,
+      storage: documents.storage,
+      audit: new AuditWriter(),
+      clock: systemClock,
+      ...(maxBytes === undefined ? {} : { maxBytes }),
+    });
     const { rows } = await query(
       `select id, tenant_id, project_id, aggregate_id, aggregate_type, payload, actor_id
          from outbox_event
@@ -110,5 +117,11 @@ export function exportWorker(query: Query) {
     return bytes;
   }
 
-  return { storage, run, file };
+  /** The cleanup as its job runs it, at a time of the test's choosing. */
+  function cleanUp(database: Database, tenantId: string, now = new Date()) {
+    const deps = { database, storage, audit: new AuditWriter(), clock: { now: () => now } };
+    return cleanUpExports(deps, tenantId, new AbortController().signal);
+  }
+
+  return { storage, run, file, cleanUp };
 }

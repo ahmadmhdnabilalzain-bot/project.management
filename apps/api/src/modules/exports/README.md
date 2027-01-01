@@ -8,10 +8,28 @@ A list as a file (P-DOC2, ADR-0017). Every export is a job of the person who ask
    filters, writes the job, an audit line and `document.export_requested.v1`.
 2. The consumer `documents.export` reads the person's seat again, as sign-in does, then reads the
    list with the screen's own code, writes the file and stores it.
-3. `GET .../{exportId}/download` asks for the right again and gives a link that lasts 2 minutes.
-   The file expires after 7 days.
+3. `GET .../{exportId}` and `.../download` ask for the right again. The download gives a link that
+   lasts 60 seconds. It is refused (`403`) to a suspended company, and once the person's roles or
+   limits are no longer those the file was made with.
+4. The file expires after 7 days. The job `exports.cleanup` (every 15 minutes) deletes it, and marks
+   failed a job that was not finished within an hour.
 
 A job is visible to its requester only. Anyone else gets `404`.
+
+## Limits
+
+| Limit                                     | Value            |
+| ----------------------------------------- | ---------------- |
+| Requests of one person in an hour (`429`) | 30               |
+| Waiting jobs of one company (`429`)       | 50               |
+| Rows, XLSX and PDF                        | 50,000 and 1,000 |
+| File size                                 | 100 MB           |
+| Exports a worker makes at once            | 1                |
+
+The counts are read project by project, before the insert: two requests at the very same moment may
+both pass. Measured on 4 cores: 50,000 rows of the request register took 20 s and about 450 MB of
+memory above the worker's own, which is why a worker makes one export at a time (its limit is
+1280 MiB).
 
 ## Adding a list
 
@@ -24,10 +42,11 @@ A job is visible to its requester only. Anyone else gets `404`.
 
 `document_export_jobs.failure_code` says why.
 
-| Code | Meaning |
-| --- | --- |
-| `EXPORT_ACCESS_LOST` | The person lost the seat or the right before the worker came. |
-| `DOCGEN_EXPORT_TOO_LARGE` | More rows than the format holds (XLSX 50,000, PDF 1,000). Filter the list. |
-| `SOURCE_GONE` | The job row is gone. |
+| Code                      | Meaning                                                       |
+| ------------------------- | ------------------------------------------------------------- |
+| `EXPORT_ACCESS_LOST`      | The person lost the seat or the right before the worker came. |
+| `DOCGEN_STALLED`          | Not finished within an hour; every retry has run. Ask again.  |
+| `DOCGEN_EXPORT_TOO_LARGE` | More rows or bytes than an export holds. Filter the list.     |
+| `SOURCE_GONE`             | The job row is gone.                                          |
 
 Other codes come from the renderer or storage; the job id is the correlation id.

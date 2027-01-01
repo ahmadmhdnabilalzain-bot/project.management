@@ -47,6 +47,8 @@ export const documentExportJobs = pgTable(
     sha256: text('sha256'),
     sizeBytes: integer('size_bytes'),
     rowCount: integer('row_count'),
+    /** The roles and limits the file was made with (`export-rights.ts`). */
+    rightsSha256: text('rights_sha256'),
     createdAt: instant('created_at').notNull().defaultNow(),
     expiresAt: instant('expires_at'),
   },
@@ -72,6 +74,10 @@ export const documentExportJobs = pgTable(
       check('document_export_jobs_locale_valid', sql`${table.locale} in ('en', 'ar')`),
       check('document_export_jobs_dataset_format', sql`${table.dataset} ~ '^[a-z][a-z-]{1,62}$'`),
       check('document_export_jobs_sha256_format', sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
+      check(
+        'document_export_jobs_rights_sha256_format',
+        sql`${table.rightsSha256} ~ '^[0-9a-f]{64}$'`,
+      ),
       check(
         'document_export_jobs_failure_code_format',
         sql`${table.failureCode} ~ '^[A-Z][A-Z0-9_]{2,63}$'`,

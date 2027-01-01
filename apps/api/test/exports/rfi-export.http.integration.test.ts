@@ -3,8 +3,9 @@
  * file holds what the person's register shows, and an export is nobody's but its requester's.
  */
 import { randomUUID } from 'node:crypto';
-import type { ExportDownload, ExportJob, RfiDetail } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ExportDownload, ExportJob, ModuleSwitches, RfiDetail } from '@pm/contracts';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MODULE_SWITCHES } from '../../src/platform/modules/module-switches.token.js';
 import { ObjectStorage } from '../../src/platform/storage/index.js';
 import {
   call,
@@ -17,9 +18,12 @@ import {
 } from '../document-control/submittal-story.fixture.js';
 import { IDS } from '../grants/grants-fixture.js';
 import { exportWorker } from '../support/export-worker.js';
+import { switchesWithOff } from '../support/module-switches.js';
 import { rowsOf } from '../support/workbook.js';
 
 const worker = exportWorker((text, values) => fixture.postgres.adminPool.query(text, values));
+/** The installation's switches, which one test turns. */
+let switches = switchesWithOff();
 const SENT = '=HYPERLINK("http://example.test") clashes on L7';
 const DRAFT = 'Draft that only its company reads';
 
@@ -57,6 +61,12 @@ const subjects = async (job: ExportJob): Promise<string[]> =>
 beforeAll(async () => {
   await startStoryWith((builder) => {
     builder.overrideProvider(ObjectStorage).useValue(worker.storage);
+    // Every member forwards to the switches of the moment.
+    builder.overrideProvider(MODULE_SWITCHES).useValue(
+      new Proxy({} as ModuleSwitches, {
+        get: (_, name) => Reflect.get(switches, name, switches) as unknown,
+      }),
+    );
   });
   const sent = await raise(SENT);
   const { rowVersion } = (await call('engineer', 'GET', `/rfis/${sent}`)).json<RfiDetail>();
@@ -150,6 +160,7 @@ describe('rights that change after an export is asked for', () => {
 
     const response = await call('manager', 'GET', `/exports/${id}/download`);
     expect(response.statusCode, response.body).toBe(403);
+    expect((await call('manager', 'GET', `/exports/${id}`)).statusCode).toBe(403);
   });
 
   it('makes no file for a right lost before the worker came', async () => {
@@ -194,6 +205,182 @@ describe('a list longer than the file holds', () => {
     expect(await outcomeOf(id)).toEqual([
       { status: 'failed', failure_code: 'DOCGEN_EXPORT_TOO_LARGE', object_key: null },
     ]);
+  });
+});
+
+const HOUR_MS = 3_600_000;
+
+describe('how long a link lives', () => {
+  it('is sixty seconds at most', async () => {
+    const { id } = await exported('engineer');
+    const before = Date.now();
+
+    const { expiresAt } = (
+      await call('engineer', 'GET', `/exports/${id}/download`)
+    ).json<ExportDownload>();
+
+    expect(Date.parse(expiresAt) - before).toBeLessThanOrEqual(61_000);
+  });
+});
+
+describe('how much may be asked for', () => {
+  // Rows of the engineer's, as old as the test wants them, so the limits are reached at once.
+  const seed = (n: number, status: string, ageMs: number, who: Person = 'engineer') =>
+    run(
+      `insert into document_export_jobs (id, tenant_id, project_id, owner_org_id, requested_by,
+         dataset, format, locale, filters, status, created_at)
+       select gen_random_uuid(), $1, $2, $3, $4, 'rfis', 'xlsx', 'en', '{}', $6,
+         now() - ($7::bigint * interval '1 millisecond')
+       from generate_series(1, $5)`,
+      [IDS.tenantA, IDS.projectA1, IDS.contractor, userOf(who), n, status, ageMs],
+    );
+  const clear = () => run(`delete from document_export_jobs`, []);
+
+  beforeEach(clear);
+  afterAll(clear);
+
+  it('is thirty requests of one person in an hour', async () => {
+    await seed(29, 'succeeded', 0);
+    expect((await ask('engineer')).statusCode).toBe(202);
+
+    const response = await ask('engineer');
+
+    expect(response.statusCode, response.body).toBe(429);
+    expect((await ask('checker')).statusCode).toBe(202);
+  });
+
+  it('forgets the requests of more than an hour ago', async () => {
+    await seed(30, 'succeeded', HOUR_MS + 60_000);
+
+    expect((await ask('engineer')).statusCode).toBe(202);
+  });
+
+  it('is fifty waiting jobs of one company, whoever asked', async () => {
+    await seed(50, 'queued', 0, 'checker');
+
+    const response = await ask('engineer');
+
+    expect(response.statusCode, response.body).toBe(429);
+    expect((await ask('resident')).statusCode).toBe(202);
+  });
+
+  it('does not count a job that will never run', async () => {
+    await seed(50, 'queued', HOUR_MS + 60_000, 'checker');
+
+    expect((await ask('engineer')).statusCode).toBe(202);
+  });
+
+  it('counts what the company has waiting on its other projects', async () => {
+    await seed(50, 'queued', 0, 'checker');
+    await run(`update document_export_jobs set project_id = $1`, [IDS.projectA2]);
+
+    expect((await ask('engineer')).statusCode).toBe(429);
+  });
+});
+
+describe('what is left of exports', () => {
+  it('deletes the file of an expired one, and only that', async () => {
+    const old = (await exported('engineer')).id;
+    const kept = (await exported('engineer')).id;
+    await run(
+      `update document_export_jobs set expires_at = now() - interval '1 minute' where id = $1`,
+      [old],
+    );
+
+    await worker.cleanUp(fixture.database, IDS.tenantA);
+
+    expect(() => worker.file(old)).toThrow();
+    expect(worker.file(kept).length).toBeGreaterThan(0);
+    expect(await outcomeOf(old)).toEqual([
+      { status: 'succeeded', failure_code: null, object_key: null },
+    ]);
+    expect((await call('engineer', 'GET', `/exports/${old}/download`)).statusCode).toBe(404);
+  });
+
+  it('marks a job that was never finished as failed, and leaves a young one', async () => {
+    const stuck = (await ask('engineer')).json<ExportJob>().id;
+    const young = (await ask('engineer')).json<ExportJob>().id;
+    await run(
+      `update document_export_jobs set created_at = now() - interval '61 minutes' where id = $1`,
+      [stuck],
+    );
+
+    await worker.cleanUp(fixture.database, IDS.tenantA);
+
+    expect(await outcomeOf(stuck)).toEqual([
+      { status: 'failed', failure_code: 'DOCGEN_STALLED', object_key: null },
+    ]);
+    expect(await outcomeOf(young)).toEqual([
+      { status: 'queued', failure_code: null, object_key: null },
+    ]);
+  });
+});
+
+describe('a suspended company', () => {
+  const suspend = (status: 'suspended' | 'active') =>
+    run(`update participants set status = $2 where organisation_id = $1`, [IDS.contractor, status]);
+  afterAll(() => suspend('active'));
+
+  it('asks for no export and fetches none, and gets no file made', async () => {
+    const made = (await exported('engineer')).id;
+    const waiting = (await ask('engineer')).json<ExportJob>().id;
+
+    await suspend('suspended');
+
+    expect((await ask('engineer')).statusCode).toBe(403);
+    expect((await call('engineer', 'GET', `/exports/${made}/download`)).statusCode).toBe(403);
+    await expect(worker.run(fixture.database, waiting)).rejects.toThrow();
+    expect(await outcomeOf(waiting)).toEqual(LOST);
+  });
+});
+
+describe('a role limited to one discipline', () => {
+  const limit = (disciplines: string) =>
+    run(
+      `update project_member_roles set abac_conditions = $2
+        where project_member_id in (select id from project_members where user_id = $1)`,
+      [userOf('developer'), `{"disciplines": ${disciplines}, "locations": "all"}`],
+    );
+  afterAll(() => limit('"all"'));
+
+  it('gets the rows of that discipline, as on its screen, and no earlier file', async () => {
+    const made = (await exported('developer')).id;
+
+    await limit('["STR"]');
+
+    const screen = (await call('developer', 'GET', '/rfis')).json<{ data: unknown[] }>().data;
+    expect(screen).toEqual([]);
+    expect(await subjects(await exported('developer'))).toEqual([]);
+    expect((await call('developer', 'GET', `/exports/${made}/download`)).statusCode).toBe(403);
+  });
+});
+
+describe('a list whose module is switched off', () => {
+  afterAll(() => {
+    switches = switchesWithOff();
+  });
+
+  it('does not exist: not to ask for, not to look at, not to fetch', async () => {
+    const { id } = await exported('engineer');
+
+    switches = switchesWithOff('document-control', 'quality');
+
+    expect((await ask('engineer')).statusCode).toBe(404);
+    expect((await call('engineer', 'GET', `/exports/${id}`)).statusCode).toBe(404);
+    expect((await call('engineer', 'GET', `/exports/${id}/download`)).statusCode).toBe(404);
+  });
+});
+
+describe('a file larger than an export may be', () => {
+  it('is not kept', async () => {
+    const { id } = (await ask('engineer')).json<ExportJob>();
+
+    await expect(worker.run(fixture.database, id, undefined, 100)).rejects.toThrow();
+
+    expect(await outcomeOf(id)).toEqual([
+      { status: 'failed', failure_code: 'DOCGEN_EXPORT_TOO_LARGE', object_key: null },
+    ]);
+    expect(() => worker.file(id)).toThrow();
   });
 });
 

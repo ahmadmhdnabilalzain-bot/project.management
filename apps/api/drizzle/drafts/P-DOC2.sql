@@ -20,12 +20,14 @@ CREATE TABLE "document_export_jobs" (
 	"sha256" text,
 	"size_bytes" integer,
 	"row_count" integer,
+	"rights_sha256" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"expires_at" timestamp with time zone,
 	CONSTRAINT "document_export_jobs_status_valid" CHECK ("document_export_jobs"."status" in ('queued', 'running', 'succeeded', 'failed')),
 	CONSTRAINT "document_export_jobs_format_valid" CHECK ("document_export_jobs"."format" in ('xlsx', 'pdf')),
 	CONSTRAINT "document_export_jobs_locale_valid" CHECK ("document_export_jobs"."locale" in ('en', 'ar')),
 	CONSTRAINT "document_export_jobs_dataset_format" CHECK ("document_export_jobs"."dataset" ~ '^[a-z][a-z-]{1,62}$'),
+	CONSTRAINT "document_export_jobs_rights_sha256_format" CHECK ("document_export_jobs"."rights_sha256" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "document_export_jobs_sha256_format" CHECK ("document_export_jobs"."sha256" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "document_export_jobs_failure_code_format" CHECK ("document_export_jobs"."failure_code" ~ '^[A-Z][A-Z0-9_]{2,63}$')
 );
@@ -38,4 +40,4 @@ CREATE POLICY "tenant_project_scope" ON "document_export_jobs" AS PERMISSIVE FOR
 CREATE POLICY "prv_owner_org" ON "document_export_jobs" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("document_export_jobs"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("document_export_jobs"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 -- What was asked for is written once; only the worker's progress and result change.
 GRANT SELECT, INSERT ON "document_export_jobs" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("status", "lease_token", "lease_until", "expired_leases", "failure_code", "object_key", "sha256", "size_bytes", "row_count", "expires_at") ON "document_export_jobs" TO "pm_app";
+GRANT UPDATE ("status", "lease_token", "lease_until", "expired_leases", "failure_code", "object_key", "sha256", "size_bytes", "row_count", "rights_sha256", "expires_at") ON "document_export_jobs" TO "pm_app";

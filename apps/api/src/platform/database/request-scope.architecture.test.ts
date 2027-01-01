@@ -96,6 +96,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/sends/send.service.ts',
   // Erasure of retired contacts, one company at a time.
   'modules/document-control/sends/contact-erasure.ts',
+  // Limits of exports: the company's other projects, each counted in that company's scope.
+  'modules/exports/export.limits.ts',
+  // Cleanup of exports, one company at a time.
+  'modules/exports/export.cleanup.ts',
   // The handover marker, in the scope of the company the send acts as.
   'modules/document-control/sends/send.consumer.ts',
   // Closing out review points: the scope of the route, as markup takes it.
@@ -230,6 +234,9 @@ const WITH_SCOPE_CALLERS = [
 ];
 
 const PARTY_BINDING_FILES = [
+  // The limits count, and the cleanup deletes, one company's export jobs at a time.
+  'modules/exports/export.limits.ts',
+  'modules/exports/export.cleanup.ts',
   // The provisioning of the hosted demo, as above.
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
