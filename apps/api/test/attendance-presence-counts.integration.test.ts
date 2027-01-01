@@ -247,6 +247,24 @@ describe('presence counts by company', () => {
     });
   });
 
+  it('keeps a removed employer’s people out of the other employers’ line', async () => {
+    const projectId = await newProject();
+    const orgId = await companyOn(projectId);
+    // Two employers too small for lines of their own, so there is a line for the others.
+    const first = await deploy(projectId, orgId, 4, await recordOnlyOn(projectId));
+    const second = await deploy(projectId, orgId, 4, await recordOnlyOn(projectId));
+    const gone = await recordOnlyOn(projectId);
+    const theirs = await deploy(projectId, orgId, 6, gone);
+    await arrive(projectId, orgId, [...first, ...second, ...theirs], '2027-01-10T07:00:00+04:00');
+    await admin(
+      `update participants set status = 'removed' where project_id = $1 and organisation_id = $2`,
+      [projectId, gone],
+    );
+
+    const rows = await countsAt(projectId, '2027-01-10T08:00:00+04:00');
+    expect(line(rows, null)).toEqual({ onSite: 8, today: 8 });
+  });
+
   it('leaves out the people of an employer that was removed from the project', async () => {
     const projectId = await newProject();
     const orgId = await companyOn(projectId);

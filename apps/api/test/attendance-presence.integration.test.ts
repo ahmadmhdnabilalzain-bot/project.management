@@ -121,6 +121,18 @@ describe('the muster', () => {
     expect(workersOn(seen.accountedFor)).toEqual([WORKERS.consultant]);
   });
 
+  it('counts as the gate owner’s own only the people it holds', async () => {
+    const reads = readsAt(dubai('12', '08:00'));
+
+    // Four are on its gate; the consultant's worker is one of them and is not its own. The night
+    // shift came in the day before, so it is inside but did not arrive today.
+    expect((await reads.muster(as(MAIN), PROJECT_A1)).accountedFor).toHaveLength(4);
+    expect(await reads.ownCounts(as(MAIN), PROJECT_A1)).toEqual({
+      onSiteNow: 3,
+      presentToday: 2,
+    });
+  });
+
   it('drops an arrival after the longest shift', async () => {
     const muster = await readsAt(dubai('12', '14:01')).muster(as(MAIN), PROJECT_A1);
 
