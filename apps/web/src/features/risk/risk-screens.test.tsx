@@ -139,7 +139,9 @@ describe('the risk register', () => {
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: /Impact/ }), '3');
     await userEvent.click(dialog.getByRole('button', { name: 'Record risk' }));
 
-    await waitFor(() => expect(app.sent(createRiskRoute)).toHaveLength(1));
+    await waitFor(() => {
+      expect(app.sent(createRiskRoute)).toHaveLength(1);
+    });
     expect(app.sent(createRiskRoute)[0]?.body).toEqual({
       title: 'Late steel',
       category: 'design',
@@ -170,7 +172,9 @@ describe('one risk', () => {
     await userEvent.click(dialog.getByRole('checkbox', { name: 'Cedar' }));
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(app.sent(shareRiskRoute)).toHaveLength(1));
+    await waitFor(() => {
+      expect(app.sent(shareRiskRoute)).toHaveLength(1);
+    });
     expect(app.sent(shareRiskRoute)[0]?.body).toEqual({
       organisationIds: [CLIENT.organisationId],
     });
@@ -203,7 +207,9 @@ describe('one risk', () => {
     await userEvent.clear(impact);
     await userEvent.type(impact, '1,250.50');
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(app.sent(putRiskCostRoute)).toHaveLength(1));
+    await waitFor(() => {
+      expect(app.sent(putRiskCostRoute)).toHaveLength(1);
+    });
     expect(app.sent(putRiskCostRoute)[0]).toMatchObject({
       ifMatch: 2,
       body: { currency: 'AED', costImpactMinor: 125_050, contingencyMinor: 1_000_000 },
