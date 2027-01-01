@@ -25,6 +25,10 @@ const isWorded = (code: string): code is Refusal => Object.hasOwn(WORDS, code);
 export const refusalOf = (error: unknown): (typeof WORDS)[Refusal] | undefined =>
   error instanceof ApiError && isWorded(error.code) ? WORDS[error.code] : undefined;
 
+/** A colleague changed the drafts of the company since they were shown. */
+export const isDraftsChanged = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === PROBLEM_CODES.reviewDraftsChanged;
+
 /** Why nothing was signed, and what to do about it. */
 export function SigningError({ error }: { readonly error: unknown }) {
   const { t } = useTranslation('document-control');

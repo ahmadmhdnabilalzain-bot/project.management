@@ -28,7 +28,7 @@ export function NotificationBell() {
   return (
     <>
       <Link
-        to="/"
+        to="/my-work"
         hash={UPDATES_ANCHOR}
         aria-label={name}
         className="relative flex size-11 items-center justify-center rounded-control text-text transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 md:size-9"

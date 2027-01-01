@@ -54,7 +54,9 @@ h2{font-size:7.5pt;font-weight:700;color:var(--muted);text-transform:uppercase;m
 .verdict h3{font-size:14pt;line-height:1.25;color:var(--stamp);text-transform:uppercase}
 :lang(ar) .verdict h3{text-transform:none}
 .verdict .condition{margin-block-start:1mm;font-weight:700}
-.verdict dl{display:grid;grid-template-columns:fit-content(32mm) minmax(0,1fr);column-gap:3mm;margin-block-start:2.5mm}
+.verdict .again{display:inline-block;margin-block-start:2mm;border:1.2pt solid var(--stamp);border-radius:1.5mm;padding:1mm 3mm;color:var(--stamp);font-weight:700;font-size:10.5pt}
+.verdict .again strong{font-size:12.5pt}
+.verdict dl{display:grid;grid-template-columns:fit-content(40mm) minmax(0,1fr);column-gap:3mm;margin-block-start:2.5mm}
 .verdict dt{color:var(--muted)}
 .seal{text-align:center;color:var(--stamp);min-width:0}
 .seal img{display:block;max-width:38mm;max-height:32mm;margin:0 auto}
@@ -112,3 +114,10 @@ export function longNumberCss(number: string, locale: DocumentLocale): string {
 .signature-slot p{max-width:100%;text-align:center}
 .signature-slot p *{white-space:normal;overflow-wrap:anywhere}`;
 }
+
+/**
+ * The signed statement is a sentence, so it wraps inside the signature place. Added to a signed
+ * sheet only: an unsigned one is drawn byte for byte as it was (ADR-0017 D5).
+ */
+export const SIGNED_CSS = `\n.signature-slot{padding:0 4mm}
+.signature-slot p{max-width:100%;text-align:center;white-space:normal;overflow-wrap:anywhere}`;

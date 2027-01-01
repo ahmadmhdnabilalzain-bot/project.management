@@ -1,9 +1,11 @@
 /**
- * Where the worker's document jobs find the render instance (ADR-0017 D1). Optional: without it
- * the worker starts, and the jobs stay queued until it is set (docs/design/document-jobs.md §5).
- * The API never renders, so it has none of this.
+ * Where the worker's document jobs find the render instance (ADR-0017 D1). The production profile
+ * does not start without it while document control is on; elsewhere the worker starts without,
+ * and the jobs stay queued until it is set (docs/design/document-jobs.md §5). The API never
+ * renders, so it has none of this.
  */
 import { z } from 'zod';
+import { ConfigValidationError } from './config-error.js';
 import { DEV_DEFAULT_RENDERER_SECRETS } from '../platform/redaction/development-defaults.js';
 import { MIN_REDACTABLE_LENGTH } from '../platform/redaction/registered-values.js';
 
@@ -68,4 +70,24 @@ export function toWorkerRenderer(env: WorkerRendererEnv): RendererConnection | n
   return url === undefined || username === undefined || password === undefined
     ? null
     : { baseUrl: new URL(url), username, password };
+}
+
+/**
+ * The production profile needs a renderer while document control is on: without one every review
+ * sheet and stamp would wait for ever. Checked once the module switches are known, which come
+ * from the environment or from the client folder.
+ */
+export function assertRendererSet(
+  renderer: RendererConnection | null,
+  { production, documentsOn }: { readonly production: boolean; readonly documentsOn: boolean },
+): RendererConnection | null {
+  if (renderer === null && production && documentsOn) {
+    throw new ConfigValidationError(
+      NAMES.map((variable) => ({
+        variable,
+        problem: 'is required while document control is on: review sheets and stamps need it',
+      })),
+    );
+  }
+  return renderer;
 }

@@ -69,14 +69,45 @@ not supported, hatches and line weights approximate at small scales.
 | **QCAD Professional** (`dwg2pdf`) | Proprietary. Shipping it needs one resold licence for each installation; a server licence covers our own web service only (**Read**) | Price not confirmed | Possible, poor fit |
 | **Autodesk Platform Services** | Cloud only. The drawing leaves the server; no UAE region found (**Search**) | Free monthly allowance, then about USD 3 to 9 for a small pack of jobs (**Search**) | Only with the client's written yes; never on a closed server |
 
-The leader chooses. Whatever is chosen plugs into the same port as DXF: input file, output PDF, and a
-list of what could not be drawn.
+**Decided (leader, 23 December):** LibreDWG (`dwg2dxf`) as a separate program behind the same port as
+DXF, in an image of its own, **off by default**. Before it is built, its licence and its list of
+unsupported objects are read at the source, what we must hand to a client with it is written down, and
+it is measured on public test files. An object that was not read reaches the uploader by name: a
+drawing that silently lacks a wall is worse than no conversion. No paid licence is bought.
+
+The port is the same for both: input file, output PDF, and a list of what could not be drawn.
+
+**Measured, 23 December, LibreDWG 0.15** (the GNU release, signature verified, built from source)
+over the 142 DWG files of its own tests, then our converter:
+
+| Result | Files |
+| --- | --- |
+| A PDF, and every object of the DWG found in the DXF | 123 |
+| A PDF, with objects lost between DWG and DXF | 10 |
+| No PDF | 9 (a helix or an old block only, and one file of a newer object) |
+| Crash or timeout | 0 |
+
+- Lost without a word from LibreDWG: helixes, custom objects (25 in one file of a Chinese
+  architecture add-on), and single lines in files older than AutoCAD 12. So the product must compare
+  what the DWG lists with what the DXF holds, and name the difference.
+- These are small sample files, not building drawings, and nothing independent says how they should
+  look. **It does not answer whether it holds up.** Real drawings do:
+  `apps/api/cad-converter/tools/check_dwg.py` runs a folder of them and says what each lost.
+- **Read at the source:** GPL version 3 or later. The release notes of 0.15 list many memory faults
+  fixed in that release, so it is run confined, as the DXF converter is, and kept current.
+- **With a client:** an image that holds it holds a GPL program. We must give the source of exactly
+  that version, with how it is built, or a written offer of it. A lawyer confirms this before the
+  first client gets it.
 
 ### 3.3 RVT
 
 No free or open program reads Revit files. The two routes are Autodesk's cloud and the Alliance's
 BimRv extension (USD 6,250 on the Sustaining membership, **Read**). The fidelity of BimRv's sheets is
-**not confirmed**. For R1 the engineer exports from Revit (PDF for the sheets, DWG or IFC if needed).
+**not confirmed**.
+
+**Decided:** no RVT conversion. The engineer uploads the PDF, the RVT, IFC or DWG is kept beside it as
+the source file, and the upload screen says in one sentence how to export the PDF from Revit
+(File, Export, PDF).
 
 ### 3.4 IFC
 
@@ -92,6 +123,12 @@ We keep the IFC as a file; a 3D viewer stays in R3 (design 02 §1.2).
 - The original is kept and never altered. The PDF is a generated file beside it.
 - The result lists every missing reference, image and replaced font, and every kind of object not
   drawn. The uploader sees the list before the revision can go out.
+- A converted PDF is **marked as converted**. The person who uploaded the drawing confirms that they
+  compared the PDF with it before the revision can go out for review, and the consultant sees the mark.
+- No client drawing goes into the repository, not even as a test file: the tests write their own.
+
+The DXF converter is `apps/api/cad-converter`. The kernel filter refuses it sockets and new programs
+before it reads the file. A paragraph that holds Arabic is drawn on one line and not wrapped.
 
 ## 5. Printing
 
@@ -138,7 +175,7 @@ printing.
 
 | Point | Who |
 | --- | --- |
-| DWG converter (§3.2) | Leader; a paid licence is the owner's yes |
+| LibreDWG on real files (§3.2) with `check_dwg.py`, then the build; a paid licence would be the owner's yes | Leader |
 | 20 real client drawings to test DWG and DXF fidelity | Owner |
 | Ask the Alliance whether our web product needs Sustaining | Leader or owner |
 | Controlled print of a superseded revision needs its file, which the register does not open today | Built with the print: the print is the marked copy that R-19 asks for |

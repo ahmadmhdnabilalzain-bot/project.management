@@ -1,0 +1,12 @@
+# The showcase's own tiny example (docs/design/demo-showcase.md). Invented.
+items:
+  - id: '999-EX-01'
+    title: 'Window sample seen on {date:-3}'
+    status: 'open'
+    due_day: -3
+    amount_aed: 1200
+  - id: '999-EX-02'
+    title: 'Door hardware schedule'
+    status: 'closed'
+    due_day: 5
+    amount_aed: 800

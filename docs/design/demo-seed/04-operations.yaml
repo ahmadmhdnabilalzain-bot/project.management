@@ -2,9 +2,225 @@
 # A blocker names the blocked work and the blocking work as collection:id refs.
 # The Arabic texts are drafts for a native reader.
 meetings:
+  - id: 'mtg-001'
+    number: 'MOM-LH-WPM-001'
+    title: 'Weekly progress meeting no. 1'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 1'
+    status: 'held'
+    held_day: -93
+    scheduled_day: -93
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+      - 'u-omar'
+  - id: 'mtg-002'
+    number: 'MOM-LH-WPM-002'
+    title: 'Weekly progress meeting no. 2'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 2'
+    status: 'held'
+    held_day: -86
+    scheduled_day: -86
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+  - id: 'mtg-003'
+    number: 'MOM-LH-WPM-003'
+    title: 'Weekly progress meeting no. 3'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 3'
+    status: 'held'
+    held_day: -79
+    scheduled_day: -79
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-omar'
+  - id: 'mtg-004'
+    number: 'MOM-LH-WPM-004'
+    title: 'Weekly progress meeting no. 4'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 4'
+    status: 'held'
+    held_day: -72
+    scheduled_day: -72
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+  - id: 'mtg-005'
+    number: 'MOM-LH-WPM-005'
+    title: 'Weekly progress meeting no. 5'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 5'
+    status: 'held'
+    held_day: -65
+    scheduled_day: -65
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+      - 'u-omar'
+  - id: 'mtg-006'
+    number: 'MOM-LH-WPM-006'
+    title: 'Weekly progress meeting no. 6'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 6'
+    status: 'held'
+    held_day: -58
+    scheduled_day: -58
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+  - id: 'mtg-007'
+    number: 'MOM-LH-WPM-007'
+    title: 'Weekly progress meeting no. 7'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 7'
+    status: 'held'
+    held_day: -51
+    scheduled_day: -51
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+      - 'u-omar'
+  - id: 'mtg-008'
+    number: 'MOM-LH-WPM-008'
+    title: 'Weekly progress meeting no. 8'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 8'
+    status: 'held'
+    held_day: -44
+    scheduled_day: -44
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+  - id: 'mtg-009'
+    number: 'MOM-LH-WPM-009'
+    title: 'Weekly progress meeting no. 9'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 9'
+    status: 'held'
+    held_day: -37
+    scheduled_day: -37
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-omar'
+  - id: 'mtg-010'
+    number: 'MOM-LH-WPM-010'
+    title: 'Weekly progress meeting no. 10'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 10'
+    status: 'held'
+    held_day: -30
+    scheduled_day: -30
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+  - id: 'mtg-011'
+    number: 'MOM-LH-WPM-011'
+    title: 'Weekly progress meeting no. 11'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 11'
+    status: 'held'
+    held_day: -23
+    scheduled_day: -23
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
+      - 'u-omar'
+  - id: 'mtg-012'
+    number: 'MOM-LH-WPM-012'
+    title: 'Weekly progress meeting no. 12'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 12'
+    status: 'held'
+    held_day: -16
+    scheduled_day: -16
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
   - id: 'mtg-013'
     number: 'MOM-LH-WPM-013'
     title: 'Weekly progress meeting no. 13'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 13'
     status: 'held'
     held_day: -9
     scheduled_day: -9
@@ -21,6 +237,7 @@ meetings:
   - id: 'mtg-014'
     number: 'MOM-LH-WPM-014'
     title: 'Weekly progress meeting no. 14'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 14'
     status: 'held'
     held_day: -2
     scheduled_day: -2
@@ -39,6 +256,7 @@ meetings:
   - id: 'mtg-015'
     number: 'MOM-LH-WPM-015'
     title: 'Weekly progress meeting no. 15'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 15'
     status: 'scheduled'
     held_day: null
     scheduled_day: 5
@@ -53,19 +271,29 @@ meetings:
       - 'u-reema'
       - 'u-dina'
       - 'u-tomas'
+  - id: 'mtg-017'
+    number: 'MOM-LH-WPM-016'
+    title: 'Weekly progress meeting no. 16'
+    title_ar: 'اجتماع التقدم الأسبوعي رقم 16'
+    status: 'scheduled'
+    held_day: null
+    scheduled_day: 12
+    minutes_status: null
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-dina'
+      - 'u-tomas'
+      - 'u-anouk'
 actions:
-  - id: 'act-101'
-    code: 'ACT-LH-101'
-    title: 'Resolve ceiling height conflict at the L7 corridor (RFI-LH-029)'
-    origin_meeting: 'mtg-014'
-    owner: 'u-anouk'
-    due_day: -1
-    priority: 'high'
-    status: 'open'
-    closed_day: null
   - id: 'act-102'
     code: 'ACT-LH-102'
     title: 'Complete the services in the L7 to L9 corridor ceiling voids and book the inspection'
+    title_ar: 'إكمال الخدمات في فراغ سقف الممرات من الطابق 7 إلى 9 وحجز الفحص'
     inspection: 'wir-204'
     origin_meeting: 'mtg-014'
     owner: 'u-reema'
@@ -76,33 +304,27 @@ actions:
   - id: 'act-103'
     code: 'ACT-LH-103'
     title: 'Resubmit the CCTV material submittal after the ceiling clarification'
+    title_ar: 'إعادة تقديم مستند مادة الكاميرات بعد توضيح السقف'
     origin_meeting: 'mtg-014'
     owner: 'u-tomas'
     due_day: 8
     priority: 'medium'
     status: 'open'
     closed_day: null
-  - id: 'act-104'
-    code: 'ACT-LH-104'
-    title: 'Chase the late delivery of ELV conduit and trunking'
-    origin_meeting: 'mtg-014'
-    owner: 'u-moussa'
-    due_day: 2
-    priority: 'high'
-    status: 'open'
-    closed_day: null
   - id: 'act-105'
     code: 'ACT-LH-105'
     title: 'Issue the revised facade programme'
+    title_ar: 'إصدار برنامج الواجهة المعدل'
     origin_meeting: 'mtg-013'
     owner: 'u-omar'
     due_day: -3
     priority: 'medium'
-    status: 'closed'
-    closed_day: -3
+    status: 'open'
+    closed_day: null
   - id: 'act-106'
     code: 'ACT-LH-106'
     title: 'Chase the answer to RFI-LH-033'
+    title_ar: 'متابعة الرد على RFI-LH-033'
     origin_meeting: 'mtg-013'
     owner: 'u-faris'
     due_day: -8
@@ -112,17 +334,158 @@ actions:
   - id: 'act-107'
     code: 'ACT-LH-107'
     title: 'Update the recovery plan for building enclosure'
+    title_ar: 'تحديث خطة تعويض إغلاق الواجهة'
     origin_meeting: 'mtg-014'
     owner: 'u-omar'
     due_day: 4
     priority: 'medium'
     status: 'open'
     closed_day: null
+  - id: 'act-108'
+    code: 'ACT-LH-108'
+    title: 'Close the edge protection gaps at the ramp'
+    title_ar: 'إغلاق فتحات حماية الحواف عند المنحدر'
+    origin_meeting: 'mtg-001'
+    owner: 'u-faris'
+    due_day: -92
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -92
+  - id: 'act-109'
+    code: 'ACT-LH-109'
+    title: 'Submit the door frame material submittal'
+    title_ar: 'تقديم مستند مادة حلوق الأبواب'
+    origin_meeting: 'mtg-001'
+    owner: 'u-faris'
+    due_day: -83
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -85
+  - id: 'act-110'
+    code: 'ACT-LH-110'
+    title: 'Deliver the second slab formwork set'
+    title_ar: 'توريد مجموعة القوالب الثانية'
+    origin_meeting: 'mtg-002'
+    owner: 'u-faris'
+    due_day: -79
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -77
+  - id: 'act-111'
+    code: 'ACT-LH-111'
+    title: 'Interlock and tag the hoist landing gates'
+    title_ar: 'قفل أبواب رافعة المواد ووسمها'
+    origin_meeting: 'mtg-003'
+    owner: 'u-faris'
+    due_day: -76
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -76
+  - id: 'act-112'
+    code: 'ACT-LH-112'
+    title: 'Introduce the sleeve check sheet before each pour'
+    title_ar: 'اعتماد قائمة فحص الأكمام قبل كل صبة'
+    origin_meeting: 'mtg-003'
+    owner: 'u-reema'
+    due_day: -72
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -73
+  - id: 'act-113'
+    code: 'ACT-LH-113'
+    title: 'Return the bracket fabrication drawings'
+    title_ar: 'إعادة رسومات تصنيع الكتائف'
+    origin_meeting: 'mtg-004'
+    owner: 'u-anouk'
+    due_day: -65
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -61
+  - id: 'act-114'
+    code: 'ACT-LH-114'
+    title: 'Prepare the lobby floor sample board'
+    title_ar: 'تجهيز لوحة عينات أرضية الردهة'
+    origin_meeting: 'mtg-004'
+    owner: 'u-faris'
+    due_day: -58
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -58
+  - id: 'act-115'
+    code: 'ACT-LH-115'
+    title: 'Propose a second lintel supplier'
+    title_ar: 'اقتراح مورد ثان للأعتاب'
+    origin_meeting: 'mtg-005'
+    owner: 'u-dina'
+    due_day: -58
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -59
+  - id: 'act-116'
+    code: 'ACT-LH-116'
+    title: 'Repair and retest the basement construction joints'
+    title_ar: 'إصلاح فواصل صب القبو وإعادة اختبارها'
+    origin_meeting: 'mtg-006'
+    owner: 'u-dina'
+    due_day: -48
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -49
+  - id: 'act-117'
+    code: 'ACT-LH-117'
+    title: 'Issue the level 7 coordination drawing'
+    title_ar: 'إصدار رسم تنسيق الطابق 7'
+    origin_meeting: 'mtg-007'
+    owner: 'u-tomas'
+    due_day: -41
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -30
+  - id: 'act-118'
+    code: 'ACT-LH-118'
+    title: 'Issue the facade recovery plan'
+    title_ar: 'إصدار خطة تعويض الواجهة'
+    origin_meeting: 'mtg-008'
+    owner: 'u-omar'
+    due_day: -37
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -35
+  - id: 'act-119'
+    code: 'ACT-LH-119'
+    title: 'Design the chiller spreader plinth'
+    title_ar: 'تصميم قاعدة المبرد الموزعة'
+    origin_meeting: 'mtg-009'
+    owner: 'u-anouk'
+    due_day: -23
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -24
+  - id: 'act-120'
+    code: 'ACT-LH-120'
+    title: 'Arrange the finishes sample review on site'
+    title_ar: 'تنظيم مراجعة عينات التشطيبات في الموقع'
+    origin_meeting: 'mtg-010'
+    owner: 'u-faris'
+    due_day: -23
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -24
+  - id: 'act-121'
+    code: 'ACT-LH-121'
+    title: 'Book the ceiling void inspection for L7 to L9'
+    title_ar: 'حجز فحص فراغ السقف للطوابق 7 إلى 9'
+    origin_meeting: 'mtg-011'
+    owner: 'u-reema'
+    due_day: -13
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -12
 inspections:
   - id: 'wir-201'
     number: 'WIR-LH-201'
     activity: 'bla-005'
-    title: 'Roof plant slab reinforcement'
+    title: 'Roof plant plinth reinforcement'
     status: 'closed'
     requested_by: 'u-dina'
     inspector: 'u-salma'
@@ -243,7 +606,7 @@ deliveries:
         line_state: 'expected'
         mir: null
   - id: 'dl-003'
-    material: 'Curtain wall brackets, batch 2'
+    material: 'Glazed bay brackets, batch 2'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
     expected_day: 4
@@ -256,8 +619,8 @@ deliveries:
     delivery_note_no: null
     lines:
       - id: 'dln-003'
-        description: 'Curtain wall brackets, batch 2'
-        description_ar: 'كتائف الحائط الستائري، الدفعة 2'
+        description: 'Glazed bay brackets, batch 2'
+        description_ar: 'كتائف الواجهة الزجاجية، الدفعة 2'
         uom: 'nos'
         expected_qty: 860
         received_qty: null

@@ -9,4 +9,9 @@ import type { Duration } from './definition.js';
 export interface BusinessCalendar {
   /** The moment `duration` of business time after `start`. */
   addBusinessTime(start: Date, duration: Duration): Date;
+  /**
+   * The end of that moment's day in the UAE, or of the next working day when it is a weekend or a
+   * public holiday: for a due date people read as a day.
+   */
+  endOfWorkingDayFrom(moment: Date): Date;
 }

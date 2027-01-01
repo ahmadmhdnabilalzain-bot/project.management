@@ -1,0 +1,19 @@
+/* Printing a daily report prints the sheet alone: what is neither the sheet nor around it goes. */
+@media print {
+  body:has(.site-sheet) *:not(:has(.site-sheet), .site-sheet, .site-sheet *) {
+    display: none !important;
+  }
+
+  body:has(.site-sheet) *:has(.site-sheet) {
+    display: block !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .site-sheet {
+    max-width: none;
+    border: 0;
+    box-shadow: none;
+  }
+}

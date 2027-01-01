@@ -1,3 +1,4 @@
+import type { WorkKind } from '@pm/contracts';
 import {
   ParticipationRepository,
   principalFor,
@@ -6,7 +7,12 @@ import {
 import type { Database } from '../../../../platform/database/database.js';
 import { openWorkItems, type OpenWorkItem, type WorkItemPosition } from '../../workflow/index.js';
 import { presentationOf, type PresentDependencies, visibleRecords } from '../feed/present.js';
-import type { NotificationViewer, RecordPresentation } from '../ports.js';
+import type {
+  NotificationViewer,
+  RecordPresentation,
+  WorkCandidate,
+  WorkSource,
+} from '../ports.js';
 
 export const BADGE_CAP = 99;
 /** A count looks at no more items than this (ADR-0015 D2), so past it the number is a floor. */
@@ -22,7 +28,7 @@ export interface MyWorkFilters {
 export interface MyWorkItem {
   readonly id: string;
   readonly projectId: string;
-  readonly stepKey: string;
+  readonly kind: WorkKind;
   readonly dueAt: string | null;
   readonly overdue: boolean;
   readonly since: Date;
@@ -43,10 +49,23 @@ export interface Badge {
 export interface MyWorkDependencies extends Omit<PresentDependencies, 'types'> {
   readonly database: Pick<Database, 'withTenant' | 'withScope'>;
   readonly clock: { readonly now: () => Date };
+  readonly workSources: readonly WorkSource[];
 }
 
+/** The steps that have a kind of their own; any other step is just a step. */
+const KIND_OF_STEP: ReadonlyMap<string, WorkKind> = new Map<string, WorkKind>([
+  ['contractorCheck', 'contractorCheck'],
+  ['consultantReview', 'consultantReview'],
+]);
+
+const asCandidate = ({ stepKey, ...item }: OpenWorkItem): WorkCandidate => ({
+  ...item,
+  kind: KIND_OF_STEP.get(stepKey) ?? 'step',
+  actionable: true,
+});
+
 /** Due date first and none last, then the id: the order the database gives within a project. */
-function inWorkingOrder(a: OpenWorkItem, b: OpenWorkItem): number {
+function inWorkingOrder(a: WorkCandidate, b: WorkCandidate): number {
   if (a.dueAt !== b.dueAt) {
     if (a.dueAt === null) return 1;
     if (b.dueAt === null) return -1;
@@ -56,8 +75,8 @@ function inWorkingOrder(a: OpenWorkItem, b: OpenWorkItem): number {
 }
 
 /**
- * What waits for one person (ADR-0015 D2), over the engine's work items. Items are private to a
- * project, so each of the person's projects is read in its own scope, the seat a request of theirs
+ * What waits for one person (ADR-0015 D2): the engine's work items and what modules add as work
+ * sources. Items are private to a project, so each of the person's projects is read in its own scope, the seat a request of theirs
  * would have. An item whose record they may no longer open is neither listed nor counted.
  */
 export class MyWork {
@@ -98,7 +117,7 @@ export class MyWork {
     now: Date,
     limit: number,
     after?: WorkItemPosition,
-  ): Promise<readonly OpenWorkItem[]> {
+  ): Promise<readonly WorkCandidate[]> {
     const recordTypes = [...this.deps.describers.keys()].filter(
       (type) =>
         this.deps.switches.isRecordTypeEnabled(type) &&
@@ -107,13 +126,18 @@ export class MyWork {
     const dueBy = [filters.dueBy, filters.overdueOnly ? now.toISOString() : undefined]
       .filter((at) => at !== undefined)
       .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-    const found: OpenWorkItem[] = [];
+    const sources = this.deps.workSources.filter((source) =>
+      recordTypes.includes(source.recordType),
+    );
+    const found: WorkCandidate[] = [];
     for (const seat of await this.seats(viewer, filters.project)) {
-      found.push(
-        ...(await this.deps.database.withScope(seat.scope, (tx) =>
-          openWorkItems(tx, { userId: viewer.userId, recordTypes, after, dueBy, limit }),
-        )),
-      );
+      await this.deps.database.withScope(seat.scope, async (tx) => {
+        const query = { userId: viewer.userId, recordTypes, after, dueBy, limit };
+        found.push(...(await openWorkItems(tx, query)).map(asCandidate));
+        for (const source of sources) {
+          found.push(...(await source.waiting(tx, seat, { after, dueBy, limit })));
+        }
+      });
     }
     return found.sort(inWorkingOrder).slice(0, limit);
   }
@@ -136,19 +160,20 @@ export class MyWork {
 
   private async visible(
     viewer: NotificationViewer,
-    items: readonly OpenWorkItem[],
+    candidates: readonly WorkCandidate[],
     now: Date,
   ): Promise<readonly MyWorkItem[]> {
+    const items = candidates.filter((item) => item.actionable);
     const records = await visibleRecords(this.deps, viewer, items);
     return items.flatMap((item) => {
       const record = records.get(`${item.recordType}:${item.recordId}`);
       if (record === undefined) return [];
-      const { id, projectId, stepKey, dueAt, recordType, recordId, createdAt } = item;
+      const { id, projectId, kind, dueAt, recordType, recordId, createdAt } = item;
       return [
         {
           id,
           projectId,
-          stepKey,
+          kind,
           dueAt,
           overdue: dueAt !== null && Date.parse(dueAt) < now.getTime(),
           since: new Date(createdAt),

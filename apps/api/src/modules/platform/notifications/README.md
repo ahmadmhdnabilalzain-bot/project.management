@@ -32,8 +32,12 @@ counted only if the `describe` port of its record type shows the record to them 
 due date first, none last, then id, so overdue items lead and a page cannot move when one becomes
 overdue. A count looks at the first 100 items and stops at 99 (`capped`).
 
-Not built yet: acknowledge, delegation, "waiting on others", items of modules other than the
-engine, and the rebuild and drift job (slice 6).
+Work that is no engine step comes through a `WorkSource` port (`ports.ts`), which the owning module
+supplies in `modules/notification-sources.ts`: a submittal sent back waits for those of the
+submitting company who may resubmit (`submittals/returned-work.ts`).
+
+Not built yet: acknowledge, delegation, "waiting on others", due dates of returned records, and the
+rebuild and drift job (slice 6).
 
 ## Rules a type must keep
 

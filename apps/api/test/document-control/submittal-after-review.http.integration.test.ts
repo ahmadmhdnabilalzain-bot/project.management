@@ -263,7 +263,9 @@ describe('an earlier revision', () => {
     expect(attached.statusCode, attached.body).toBe(200);
 
     expect((await revisionOf('resident', id, second.revisionId)).statusCode).toBe(404);
-    expect((await revisionOf('developer', id, first.revisionId)).statusCode).toBe(404);
+    // The developer reads what reached the consultant, and no round that has not yet.
+    expect((await revisionOf('developer', id, first.revisionId)).statusCode).toBe(200);
+    expect((await revisionOf('developer', id, second.revisionId)).statusCode).toBe(404);
     expect((await revisionOf('stranger', id, first.revisionId)).statusCode).toBe(404);
     expect((await revisionOf('engineer', randomUUID(), first.revisionId)).statusCode).toBe(404);
     const own = await revisionOf('engineer', id, second.revisionId);

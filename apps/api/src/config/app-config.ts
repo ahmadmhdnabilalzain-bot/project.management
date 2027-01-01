@@ -6,6 +6,11 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import {
+  type ContactSealingConfig,
+  contactSealingEnvShape,
+  toContactSealing,
+} from './mail-config.js';
 import { blankToUndefined } from './env-values.js';
 import {
   certificateCheckEnvShape,
@@ -78,6 +83,9 @@ const commaSeparatedList = z
   )
   .pipe(z.array(z.string()).min(1));
 
+/** A DXF drawing, accepted only where the installation converts drawings. */
+const DXF_MEDIA_TYPE = 'image/vnd.dxf';
+
 /** Content types accepted for attachments unless `ATTACHMENT_ALLOWED_CONTENT_TYPES` overrides them. */
 const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
   'application/pdf',
@@ -149,6 +157,8 @@ const baseEnvSchema = z.object({
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
   S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
+  /** A DXF drawing may be uploaded and is converted to PDF. Needs the converter in the worker. */
+  DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
@@ -160,6 +170,7 @@ const baseEnvSchema = z.object({
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
+  ...contactSealingEnvShape,
   ...scannerEnvShape,
   ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
@@ -656,6 +667,8 @@ export interface AttachmentConfig {
   readonly maxSizeBytes: number;
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
+  /** `DRAWING_CONVERSION_ENABLED`: DXF uploads are accepted and converted. */
+  readonly drawingConversion: boolean;
   /** Upload links. Read links are capped at 60 seconds: see `attachment-link-lifetime.ts`. */
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
@@ -704,6 +717,8 @@ export interface AppConfig extends InstallationIdentity {
   readonly attachments: AttachmentConfig;
   /** Device attendance ingest (ADR-0010, L-053). */
   readonly attendance: AttendanceConfig;
+  /** Seals the addresses of contacts; `null`: none can be added. */
+  readonly contactSealing: ContactSealingConfig | null;
   /** Which modules this installation has off (L-059, L-060). */
   readonly moduleSwitches: ModuleSwitches;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
@@ -782,7 +797,11 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
 function toAttachments(env: Env): AttachmentConfig {
   return {
     maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
-    allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    allowedContentTypes:
+      env.DRAWING_CONVERSION_ENABLED === 'true'
+        ? [...env.ATTACHMENT_ALLOWED_CONTENT_TYPES, DXF_MEDIA_TYPE]
+        : env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    drawingConversion: env.DRAWING_CONVERSION_ENABLED === 'true',
     urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
     scan: toScanConfig(env, effectiveProfile(env)),
@@ -857,6 +876,7 @@ export function toAppConfig(
     auth: toAuth(env),
     attachments: toAttachments(env),
     attendance: toAttendanceConfig(env),
+    contactSealing: toContactSealing(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

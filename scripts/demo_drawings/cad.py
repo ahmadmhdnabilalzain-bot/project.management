@@ -100,6 +100,11 @@ class Sheet:
         layout.page_setup(size=(SHEET_W, SHEET_H), margins=(0, 0, 0, 0), units="mm")
         self.paper = Canvas(self, layout, (0.0, 0.0), 1.0)
         self._views = 0
+        self.scale_bars = False
+        self.view_scales: list[str] = []
+        self.tables: dict[str, list] = {}
+        self.floors: list[tuple[str, ...]] = []
+        self.pump_sets: list[tuple[str, ...]] = []
 
     def view(self, scale: float, paper_rect, centre) -> "Canvas":
         """A view at 1:`scale` shown in `paper_rect` (x, y, w, h); `centre` is the model point in
@@ -341,6 +346,7 @@ class Canvas:
 
     def title(self, at, number, name, scale_label, width=90):
         """The view title under a view: bubble, name, scale."""
+        self.sheet.view_scales.append(scale_label)
         x, y = at
         r = self.mm(4.2)
         self.circle((x + r, y), r, "A-SECT-IDEN")
@@ -348,6 +354,22 @@ class Canvas:
         self.line((x + 2 * r, y), (x + self.mm(width), y), "A-SECT-IDEN", 50)
         self.text((x + 2 * r + self.mm(2), y + self.mm(3)), name, 3.2, bold=True)
         self.text((x + 2 * r + self.mm(2), y - self.mm(2.8)), f"SCALE {scale_label}", 2.0)
+        if self.sheet.scale_bars and scale_label.startswith("1:"):
+            self.scale_bar((x + 2 * r + self.mm(24), y - self.mm(3.8)), float(scale_label[2:]))
+
+    def scale_bar(self, at, scale):
+        """Five alternate blocks on the paper, each a round length on site."""
+        step = next(n for n in (20, 50, 100, 200, 500, 1000, 2000, 5000) if n / scale >= 7)
+        w, h = step / scale, 1.4
+        x, y = at
+        for i in range(5):
+            self.rect(x + i * w, y, x + (i + 1) * w, y + h, "A-ANNO-SYMB")
+            if i % 2 == 0:
+                self.solid([(x + i * w, y), (x + (i + 1) * w, y), (x + (i + 1) * w, y + h), (x + i * w, y + h)], "A-ANNO-SYMB")
+        total = step * 5
+        label = f"{total / 1000:g} m" if total >= 1000 else f"{total} mm"
+        self.text((x, y - 1.8), "0", 1.5, "MC")
+        self.text((x + 5 * w, y - 1.8), label, 1.5, "MC")
 
     def cloud(self, x1, y1, x2, y2, label=None):
         """A revision cloud round a rectangle, with the delta mark of the revision."""
@@ -369,6 +391,8 @@ class Canvas:
 
     def table(self, at, widths, rows, row_h=4.6, size=1.9, title=None, header=True):
         """A schedule with its top-left corner at `at` (paper only). Returns its height."""
+        if title:
+            self.sheet.tables[title] = [list(row) for row in rows]
         x, y = at
         total = sum(widths)
         if title:

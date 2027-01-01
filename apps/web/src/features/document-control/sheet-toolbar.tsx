@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
   ChevronIcon,
+  CloseIcon,
+  ExpandIcon,
   IconButton,
   MinusIcon,
   MoreIcon,
@@ -20,6 +23,12 @@ interface SheetToolbarProps {
   readonly onTurn: (step: number) => void;
   readonly onZoom: (step: number) => void;
   readonly onFit: () => void;
+  /** As a multiple of "fit the width". */
+  readonly zoom: number;
+  /** The tools of what lies on the sheet, at the start of the same bar. */
+  readonly tools?: ReactNode;
+  /** Where the sheet can fill the window, so as to draw on it. */
+  readonly expand?: { readonly isExpanded: boolean; readonly toggle: () => void } | undefined;
 }
 
 /** Controls that act on one thing stand together, as on a drawing tool. */
@@ -29,13 +38,18 @@ const TOOL = 'min-w-9 px-2 max-md:min-w-11';
 
 /** Pages and zoom. On a phone they are one row, and fitting the width is under a menu button. */
 export function SheetToolbar(props: SheetToolbarProps) {
-  const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit } = props;
+  const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit, expand, tools } = props;
+  const percent = `${String(Math.round(props.zoom * 100))}%`;
+  const isFitted = percent === '100%';
+  const hasTools = tools !== undefined;
   const { t } = useTranslation('document-control');
   const isPhone = useMediaQuery(PHONE_QUERY);
-  return (
+  const bar = (
     <Toolbar
       label={t('viewer.controls')}
-      className="flex items-center gap-1 border-b border-divider bg-surface-2 p-1.5 md:gap-2"
+      className={`flex items-center gap-1 ${
+        hasTools ? 'grow' : 'border-b border-divider bg-surface-2 p-1.5 md:gap-2'
+      }`}
       data-testid="sheet-toolbar"
     >
       {pages > 1 && (
@@ -53,7 +67,7 @@ export function SheetToolbar(props: SheetToolbarProps) {
             <ChevronIcon className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100" />
           </Button>
           <span className="px-1 text-sm whitespace-nowrap tabular-nums">
-            {isPhone ? (
+            {isPhone || hasTools ? (
               <>
                 <span aria-hidden="true">{t('viewer.pageShort', { page, pages })}</span>
                 <span className="sr-only">{t('viewer.page', { page, pages })}</span>
@@ -77,7 +91,7 @@ export function SheetToolbar(props: SheetToolbarProps) {
         </span>
       )}
       {/* Placed by the page's direction; plus and minus themselves do not mirror. */}
-      <span className="ms-auto">
+      <span className={hasTools ? undefined : 'ms-auto'}>
         <span className={GROUP} dir="ltr" data-testid="sheet-zoom">
           <Button
             variant="ghost"
@@ -92,13 +106,16 @@ export function SheetToolbar(props: SheetToolbarProps) {
             <MinusIcon />
           </Button>
           {!isPhone && (
+            // Once the sheet is not fitted the button says how close it is, and fits it again.
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-none border-x-divider whitespace-nowrap"
+              className="rounded-none border-x-divider whitespace-nowrap tabular-nums"
+              aria-label={isFitted ? undefined : `${percent} ${t('viewer.fit')}`}
+              title={isFitted ? undefined : t('viewer.fit')}
               onClick={onFit}
             >
-              {t('viewer.fit')}
+              {isFitted ? t('viewer.fit') : percent}
             </Button>
           )}
           <Button
@@ -115,8 +132,24 @@ export function SheetToolbar(props: SheetToolbarProps) {
           </Button>
         </span>
       </span>
+      {expand && (
+        <IconButton
+          label={t(expand.isExpanded ? 'viewer.shrink' : 'viewer.expand')}
+          title={t(expand.isExpanded ? 'viewer.shrink' : 'viewer.expand')}
+          icon={expand.isExpanded ? <CloseIcon /> : <ExpandIcon />}
+          className={hasTools ? 'ms-auto' : undefined}
+          onClick={expand.toggle}
+        />
+      )}
       {isPhone && <MoreMenu onFit={onFit} />}
     </Toolbar>
+  );
+  if (!hasTools) return bar;
+  return (
+    <div className="flex flex-wrap items-center gap-1 border-b border-divider bg-surface-2 px-1 py-1.5">
+      {tools}
+      {bar}
+    </div>
   );
 }
 

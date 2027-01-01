@@ -34,6 +34,7 @@ interface YamlSubmittal {
   status: string;
   review_code: string | null;
   subcontractor_company: string | null;
+  register_only?: boolean;
 }
 
 const yaml = parse(
@@ -174,7 +175,7 @@ const STANDS: Record<string, [string, string | null, string | null]> = {
 describe('the demo submittals', () => {
   it('are the records of the seed file that the module can produce', () => {
     const expected = yaml.submittals
-      .filter(({ id }) => !NOT_YET.includes(id))
+      .filter(({ id, register_only }) => register_only !== true && !NOT_YET.includes(id))
       .map(({ id, kind, title, status, subcontractor_company }) => ({
         key: id,
         kind: kind === 'MAS' ? 'mas' : kind,
@@ -228,7 +229,8 @@ describe('the demo submittals', () => {
       { version: 1, by_a_person: true },
       { version: 2, by_a_person: false },
     ]);
-  });
+    // It enters the whole example through the product, twice.
+  }, 120_000);
 
   it('asks a signature of what is still open and invents none for what was answered', async () => {
     const { rows } = await fixture.postgres.adminPool.query<{ version: number; state: string }>(

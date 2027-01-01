@@ -2,11 +2,13 @@ import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
 import type { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
 import { assertStageAllows } from '../../../platform/authz/stage-check.js';
 import type { ModuleSwitches } from '@pm/contracts';
+import { and, eq } from 'drizzle-orm';
 import { companyRolesFor, decide, type Permission, type Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import type { ParticipationRepository } from '../../auth-session/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import { WorkflowRuleError } from './domain/errors.js';
 import type { StepState, WorkflowState } from './domain/state.js';
@@ -91,6 +93,11 @@ export class StepReassignService {
       this.logRefusal(request, 'RECORD_NOT_READABLE');
       throw error instanceof DomainError && error.status === 404 ? notFound() : error;
     }
+    if (await this.holdsCopyOnly(tx, record, request.actor.organisationId)) {
+      // A `copy` grant reads and never writes (row policies), whatever the person's role.
+      this.logRefusal(request, 'COMPANY_ONLY_READS_THE_RECORD');
+      throw forbidden();
+    }
     const step = await this.findStep(tx, ref, state, request.stepId);
     const organisationId = await this.organisationOf(tx, state, step);
     const hostAdmin = await this.isHostAdmin(tx, request, state);
@@ -157,6 +164,25 @@ export class StepReassignService {
       }
       throw error;
     }
+  }
+
+  /** Only a GRT record has grants; a company holds at most one on it. */
+  private async holdsCopyOnly(
+    tx: TenantTransaction,
+    record: { readonly type: string; readonly id: string },
+    organisationId: string,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ role: recordPartyGrant.grantRole })
+      .from(recordPartyGrant)
+      .where(
+        and(
+          eq(recordPartyGrant.recordType, record.type),
+          eq(recordPartyGrant.recordId, record.id),
+          eq(recordPartyGrant.orgId, organisationId),
+        ),
+      );
+    return rows[0]?.role === 'copy';
   }
 
   /**

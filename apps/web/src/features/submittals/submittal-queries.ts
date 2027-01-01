@@ -32,14 +32,14 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { MIN_SEARCH_LENGTH } from '../document-control/register-filters';
-import { useOperationKey } from './operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 import type { RegisterView } from './register-view';
 
 /** How often the record is read while a copy is being made. */
 const COPY_POLL_MS = 4_000;
 
 /** Under the project's key, so it is dropped with the project's own answers. */
-const submittalsKey = (scope: ProjectScope, projectId: string) =>
+export const submittalsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'submittals'] as const;
 
 export function useSubmittalRegister(scope: ProjectScope, projectId: string, view: RegisterView) {
@@ -52,8 +52,9 @@ export function useSubmittalRegister(scope: ProjectScope, projectId: string, vie
         signal,
         params: { projectId },
         query: {
-          'filter[waitingOn]': view.view === 'all' ? undefined : 'me',
+          'filter[waitingOn]': view.view === undefined ? 'me' : undefined,
           'filter[state]': view.view === 'all' ? view.state : undefined,
+          'filter[review]': view.view === 'late' ? 'late' : undefined,
           q: view.q !== undefined && view.q.length >= MIN_SEARCH_LENGTH ? view.q : undefined,
           cursor: pageParam,
         },

@@ -30,6 +30,9 @@ import { PartyShortCodes } from '../../src/platform/numbering/party-short-codes.
 import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
 import { makeCopy } from '../support/made-copies.js';
 
+/** A second contractor with no part in the first one's submittals. `addRival` puts it there. */
+const RIVAL = 'd7d7d7d7-d7d7-4d7d-8d7d-d7d7d7d7d7d7';
+
 /** The people of the story: who prepares, who checks for the contractor, who reviews. */
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
@@ -37,6 +40,7 @@ const PEOPLE = {
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   developer: { org: IDS.client, role: 'developer_representative' },
   manager: { org: IDS.contractor, role: 'project_manager' },
+  rival: { org: RIVAL, role: 'contractor_document_controller' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -125,11 +129,28 @@ export async function seat(name: Person): Promise<void> {
   };
 }
 
+export async function addRival(): Promise<void> {
+  await fixture.postgres.adminPool.query(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Rival Contracting', '{enabling_contractor}')`,
+    [RIVAL, IDS.tenantA],
+  );
+  await fixture.postgres.adminPool.query(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     values ($1, $2, $3, 'enabling_contractor', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, RIVAL],
+  );
+  await seat('rival');
+}
+
 async function start(publishChain: boolean): Promise<void> {
   // Two transactions at once, as two people would have.
   fixture = await startGrantsFixture({ poolMax: 4 });
   await Promise.all(
-    (Object.keys(PEOPLE) as Person[]).filter((name) => name !== 'manager').map(seat),
+    (Object.keys(PEOPLE) as Person[])
+      .filter((name) => name !== 'manager' && name !== 'rival')
+      .map(seat),
   );
 
   templates = new TemplateRepository();

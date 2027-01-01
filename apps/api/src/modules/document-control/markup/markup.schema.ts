@@ -27,7 +27,11 @@ import { currentTenantId } from '../../../platform/database/schema/current-tenan
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { tenants } from '../../../platform/database/schema/tenants.js';
 import { users } from '../../../platform/database/schema/users.js';
-import { grtChildPolicies, grtWritePolicies } from '../../../platform/grants/grt-table.js';
+import {
+  grtChildPolicies,
+  grtCopyReadsOnlyPolicies,
+  grtWritePolicies,
+} from '../../../platform/grants/grt-table.js';
 import { INTERNAL_STEP_KEYS } from '../submittals/domain/review-chain.js';
 import { ENDED_STATES } from '../submittals/domain/review-view.js';
 import {
@@ -122,7 +126,7 @@ const commentChecks = (
 ];
 
 /** PRV: the writing company alone, and only while it may write at all. */
-function draftPolicies(table: RowColumns & { readonly ownerOrgId: AnyPgColumn }) {
+export function draftPolicies(table: RowColumns & { readonly ownerOrgId: AnyPgColumn }) {
   const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
   const own = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
   return [
@@ -147,7 +151,7 @@ const quoted = (values: Iterable<string>): SQL =>
  * (`mayReadResult`, which the service also applies), here in the database so that no query can forget it. A company writes sealed
  * rows only in its own name.
  */
-function sealedPolicies(
+export function sealedPolicies(
   table: RowColumns & {
     readonly id: AnyPgColumn;
     readonly workflowStepId: AnyPgColumn;
@@ -182,6 +186,10 @@ function sealedPolicies(
       { ...table, parentId: table.submittalRevisionId },
       SUBMITTAL_REVISION_RECORD_TYPE,
     ),
+    ...grtCopyReadsOnlyPolicies(table, {
+      type: SUBMITTAL_REVISION_RECORD_TYPE,
+      id: table.submittalRevisionId,
+    }),
     pgPolicy('sealed_released', {
       as: 'restrictive',
       for: 'select',

@@ -10,7 +10,7 @@
 
 ## 1. Purpose and outcomes
 
-Finance in this product is **project-centric**. It is not a replacement for the customer's corporate general ledger (VISION non-goal). It gives every party the money view of the project they are entitled to see, produces compliant tax documents from certified commercial events, and posts clean journals to the customer's ERP.
+Finance in this product is **project-centric**. The company's own general ledger is part of the product from R4 (L-091). It gives every party the money view of the project they are entitled to see, produces compliant tax documents from certified commercial events, and posts clean journals to the customer's ERP.
 
 | Party | Outcome | Measure |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Requirement IDs follow `docs/product/README.md`: `BP-12.2.1a` is the first neste
 | PDC lifecycle events (deposit, clear, bounce, replace), bank clearance calendar | BP-12.3.2 | **R2** (core), **R4** (bank-file import) | |
 | Cash-flow forecast inputs (IPC certification and payment dates, PDC maturities, subcontract payment terms) | U-24 | **R2** | Owned by spec 05, supplied by this spec |
 | ERP posting interface: canonical journal batch, mapping tables, idempotent export, acknowledgement | BP-17.3.1 (consumer of §12) | **R2** (generic CSV and JSON), **R4** (SAP, Oracle Fusion, Dynamics 365, Odoo connectors) | Blueprint 17.3.1 is owned by spec 01. Finance defines the journal contract |
-| Native general ledger | VISION non-goal | **Decision gate in R4** | Options analysed in section 13. Default is no native GL |
+| Native general ledger, payables, receivables, bank and statements | L-091 | **R4** | Decided by the owner: no party needs another tool. Section 13 lists the options; the design comes before R4 |
 | JV partner share in cost and revenue | U-26 | **R4** | Model carries `jv_share` hooks from R2; no logic |
 | Developer escrow drawdown and unit-sale collections | BP-16.0.1 (spec 05) | Out of scope | Escrow (L-055) and unit sales (L-049) |
 

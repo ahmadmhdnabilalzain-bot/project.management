@@ -1,11 +1,13 @@
 import { SUBMITTAL_STATES } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
+import { cx } from '../../components/ui/class-names';
+import { STICKY_TOOLS } from '../../components/ui/sticky-tools';
 import { useSignedInUser } from '../auth/session-context';
 import { SearchField } from '../document-control/search-field';
 import { DraftDialog } from './draft-dialog';
@@ -15,7 +17,7 @@ import { RegisterTable } from './register-table';
 import { useNameList } from './submittal-text';
 import { readView, type RegisterView } from './register-view';
 import { useSubmittalRegister } from './submittal-queries';
-import { oldestFirst } from './timing';
+import { mostOverdueFirst, oldestFirst } from './timing';
 
 /** The submittal register. It opens on what waits for the caller's company. */
 export function RegisterPage() {
@@ -29,13 +31,29 @@ export function RegisterPage() {
   const [isCreating, setCreating] = useState(false);
   const register = useSubmittalRegister(user, projectId, view);
   const rows = register.data?.pages.flatMap((page) => page.data) ?? [];
-  const isQueue = view.view !== 'all';
-  // The server lists newest first, so the oldest wait is known only once every page is read.
+  const isQueue = view.view === undefined;
+  const isLate = view.view === 'late';
+  // The server lists newest first, so the oldest wait and the most overdue review are known only
+  // once every page is read.
   const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = register;
-  const hasMoreToRead = isQueue && hasNextPage && !isFetchNextPageError;
+  const hasMoreToRead = (isQueue || isLate) && hasNextPage && !isFetchNextPageError;
   useEffect(() => {
     if (hasMoreToRead && !isFetchingNextPage) void fetchNextPage();
   }, [hasMoreToRead, isFetchingNextPage, fetchNextPage]);
+  // A company that only reads has nothing waiting for it, ever: on arrival it gets the whole
+  // register, not an empty queue (ledger L-083). The tab still opens the queue afterwards.
+  const arrived = useRef(false);
+  const isRead = register.isSuccess && !hasNextPage;
+  const opensOnAll =
+    view.view === undefined &&
+    view.q === undefined &&
+    rows.length === 0 &&
+    !can(SUBMITTAL_PERMISSIONS.create);
+  useEffect(() => {
+    if (arrived.current || !isRead) return;
+    arrived.current = true;
+    if (opensOnAll) void navigate({ to: '.', search: { view: 'all' }, replace: true });
+  }, [isRead, opensOnAll, navigate]);
   const now = new Date();
 
   const apply = (next: RegisterView) => {
@@ -44,6 +62,8 @@ export function RegisterPage() {
 
   const empty = view.q ? (
     <EmptyState headingLevel={2} title={t('register.noMatchTitle')} />
+  ) : view.view === 'late' ? (
+    <EmptyState headingLevel={2} title={t('submittals.review.noneLate')} />
   ) : view.view === 'all' ? (
     <EmptyState
       headingLevel={2}
@@ -83,7 +103,7 @@ export function RegisterPage() {
           )
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className={cx('mb-4 flex flex-wrap items-center gap-3', STICKY_TOOLS)}>
         <ViewTabs view={view} />
         <SearchField
           label={t('submittals.searchLabel')}
@@ -120,8 +140,8 @@ export function RegisterPage() {
       {!isQueue && (!register.error || rows.length > 0) && (
         <RegisterTable
           projectId={projectId}
-          rows={rows}
-          isLoading={register.isPending}
+          rows={isLate ? mostOverdueFirst(rows) : rows}
+          isLoading={register.isPending || (isLate && hasMoreToRead)}
           empty={empty}
           footer={
             rows.length > 0 && (
@@ -202,8 +222,9 @@ function ViewTabs({ view }: { readonly view: RegisterView }) {
   const q = view.q === undefined ? {} : { q: view.q };
   return (
     <nav aria-label={t('submittals.views')} className="flex gap-1">
-      {tab(t('submittals.waiting'), q, view.view !== 'all')}
+      {tab(t('submittals.waiting'), q, view.view === undefined)}
       {tab(t('submittals.all'), { ...q, view: 'all' }, view.view === 'all')}
+      {tab(t('submittals.review.late'), { ...q, view: 'late' }, view.view === 'late')}
     </nav>
   );
 }

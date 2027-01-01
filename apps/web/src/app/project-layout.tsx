@@ -1,23 +1,42 @@
+import { PageTitle } from '../components/ui/page-title';
 import { partyTypeSchema } from '@pm/contracts';
 import { Outlet } from '@tanstack/react-router';
-import { lazy, Suspense } from 'react';
+import { Suspense, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/errors';
 import { ErrorState, Skeleton } from '../components/ui';
 import { useSignedInUser } from '../features/auth/session-context';
 import { NotFoundPage } from '../routes/not-found-page';
+import { lazyPart } from '../shell/lazy-part';
 import { useDocumentTitle } from '../shell/use-document-title';
 import { useVisibleEntries } from '../shell/visible-entries';
+import type { Facts, Overview } from '../features/overview/overview.lazy';
 import { useCurrentProject } from './current-project';
+import { DraftSender } from './draft-sender';
 import { RoutePending } from './route-pending';
 
 // The figures of the project travel apart from the frame: they are the heavier half of the page.
-const ProjectOverview = lazy(async () => ({
-  default: (await import('../features/overview/overview.lazy')).Overview,
-}));
-const ProjectFacts = lazy(async () => ({
-  default: (await import('../features/overview/overview.lazy')).Facts,
-}));
+const ProjectOverview = lazyPart<ComponentProps<typeof Overview>>(
+  async () => (await import('../features/overview/overview.lazy')).Overview,
+  OverviewMissing,
+);
+const ProjectFacts = lazyPart<ComponentProps<typeof Facts>>(
+  async () => (await import('../features/overview/overview.lazy')).Facts,
+  () => null,
+);
+
+/** Who the caller is on the project stays; what is going on says why it is not there. */
+function OverviewMissing({ intro }: { readonly intro?: ReactNode }) {
+  const { t } = useTranslation('shell');
+  return (
+    <div className="flex flex-col gap-4">
+      {intro}
+      <p role="status" className="text-text-muted">
+        {t('project.partMissing')}
+      </p>
+    </div>
+  );
+}
 
 /** Every page of a project is shown only once the server has said the person has a seat on it. */
 export function ProjectLayout() {
@@ -36,6 +55,7 @@ export function ProjectLayout() {
           </p>
         )}
         <Outlet />
+        <DraftSender />
       </>
     );
   }
@@ -75,31 +95,40 @@ export function ProjectHomePage() {
       : []),
   ];
 
+  const intro = (
+    <header className="flex flex-col gap-3">
+      {user.displayName && (
+        <p className="text-text-muted">{t('project.hello', { name: user.displayName })}</p>
+      )}
+      <PageTitle>{project.name}</PageTitle>
+      <Suspense fallback={<div className="min-h-6" />}>
+        <ProjectFacts project={project} />
+      </Suspense>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        {seat.map(({ label, value }) => (
+          <div key={label}>
+            <dt className="text-xs text-text-muted">{label}</dt>
+            <dd className="font-medium">
+              <bdi>{value}</bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </header>
+  );
+
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div>
-          <h1 className="text-2xl">
-            <bdi>{project.name}</bdi>
-          </h1>
-          <Suspense fallback={<div className="min-h-6" />}>
-            <ProjectFacts project={project} />
-          </Suspense>
-        </div>
-        <dl className="flex flex-wrap gap-x-8 gap-y-2">
-          {seat.map(({ label, value }) => (
-            <div key={label}>
-              <dt className="text-xs text-text-muted">{label}</dt>
-              <dd className="font-medium">
-                <bdi>{value}</bdi>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </header>
       <NoSection />
-      <Suspense fallback={<Skeleton />}>
-        <ProjectOverview project={project} />
+      <Suspense
+        fallback={
+          <>
+            {intro}
+            <Skeleton />
+          </>
+        }
+      >
+        <ProjectOverview project={project} intro={intro} />
       </Suspense>
     </>
   );

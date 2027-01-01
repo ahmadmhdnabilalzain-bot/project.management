@@ -16,6 +16,26 @@ export const MARKUP_LIMITS = {
   page: 2_000,
 } as const;
 
+/**
+ * How a mark is drawn, shared by the canvas and the marked copy so that both look the same. Sizes
+ * are in sheet units, in which the shorter side of the page is `shortSide`.
+ */
+export const MARKUP_DRAWING = {
+  shortSide: 1_000,
+  line: 2.6,
+  cloudRadius: 11,
+  arrowHead: 18,
+  highlightOpacity: 0.22,
+  text: {
+    size: 16,
+    lineHeight: 1.25,
+    paddingX: 6.4,
+    paddingY: 3.2,
+    border: 1.56,
+    washOpacity: 0.6,
+  },
+} as const;
+
 const coordinate = z.number().int().min(0).max(MARKUP_UNIT);
 const size = z.number().int().min(1).max(MARKUP_UNIT);
 const point = z.tuple([coordinate, coordinate]);

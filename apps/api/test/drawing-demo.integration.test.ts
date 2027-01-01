@@ -21,6 +21,7 @@ import { IDS, startGrantsFixture, type GrantsFixture } from './grants/grants-fix
 import { createCapturingLogger } from './support/capturing-logger.js';
 
 interface YamlDocument {
+  register_only?: boolean;
   kind: string;
   number: string;
   title: string;
@@ -35,7 +36,10 @@ const yaml = parse(
     'utf8',
   ),
 ) as { documents: YamlDocument[] };
-const sheets = yaml.documents.filter((document) => document.kind === 'drawing');
+// `register_only` records are loaded through the API for the showcase, not by this seed.
+const sheets = yaml.documents.filter(
+  (document) => document.kind === 'drawing' && document.register_only !== true,
+);
 const DISCIPLINES: Record<string, string> = {
   architecture: 'ARC',
   structure: 'STR',

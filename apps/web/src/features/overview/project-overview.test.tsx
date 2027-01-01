@@ -10,7 +10,7 @@ import {
   type RouteContract,
   type SubmittalDetail,
 } from '@pm/contracts';
-import { configure, screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -66,6 +66,7 @@ const drawings = (nextCursor: string | null): DrawingPage => ({
       originatorOrgId: TEST_ORGANISATION_ID,
       originatorName: 'Gulf Build',
       status: 'published',
+      sheetNumber: null,
       currentRevision: {
         id: id('0d101'),
         code: 'C02',
@@ -118,7 +119,9 @@ const progress = (certifiedBp: number | null): ProgressOverview => ({
   ...figures(certifiedBp),
   weightSetVersion: 1,
   baselineVersion: null,
-  packages: [{ wbsNodeId: id('0c001'), code: '03', name: 'Concrete', ...figures(certifiedBp) }],
+  packages: [
+    { wbsNodeId: id('0c001'), code: '03', name: 'Concrete', nameAr: null, ...figures(certifiedBp) },
+  ],
 });
 
 interface Answers {
@@ -182,9 +185,6 @@ function server({ refused, ...answers }: Answers = {}) {
   return { client: { call } as unknown as ApiClient, call };
 }
 
-// The page is a lazy chunk and asks several routes: on a loaded machine that takes over a second.
-configure({ asyncUtilTimeout: 5000 });
-
 const figure = (name: RegExp) => screen.findByRole('link', { name });
 
 describe('project overview', () => {
@@ -213,7 +213,12 @@ describe('project overview', () => {
 
   it('opens_the_register_filtered_by_the_state_that_was_counted', async () => {
     const api = server();
-    const { router } = await renderApp({ path, permissions: ALL, apiClient: api.client });
+    const { router } = await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('developer'),
+      apiClient: api.client,
+    });
 
     const states = await screen.findByRole('region', { name: 'Submittals by state' });
     const link = within(states).getByRole('link', { name: /Approved\s*1/ });
@@ -233,6 +238,18 @@ describe('project overview', () => {
     );
     await userEvent.click(screen.getByRole('link', { name: /Show every state/ }));
     expect(await screen.findByRole('link', { name: 'MT-SHD-AR-021' })).toBeInTheDocument();
+  });
+
+  it('gives_the_contractor_the_late_ones_beside_the_drawings_in_place_of_the_states', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('main_contractor'),
+      apiClient: server().client,
+    });
+
+    expect(await screen.findByRole('region', { name: 'Late with other companies' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Submittals by state' })).toBeNull();
   });
 
   it('shows_the_newest_drawings_and_certified_progress', async () => {
@@ -338,6 +355,25 @@ describe('project overview', () => {
     );
   });
 
+  it('names_a_package_in_arabic_where_it_has_an_arabic_name_and_as_written_elsewhere', async () => {
+    const overview = progress(3500);
+    const packages = overview.packages.flatMap((concrete) => [
+      { ...concrete, nameAr: 'الهيكل الخرساني' },
+      { ...concrete, wbsNodeId: id('0c002'), name: 'Blockwork' },
+    ]);
+    await renderApp({
+      path,
+      language: 'ar',
+      permissions: ALL,
+      apiClient: server({ progress: { ...overview, packages } }).client,
+    });
+
+    const panel = await screen.findByRole('region', { name: 'الإنجاز' });
+    expect(within(panel).getByText('الهيكل الخرساني')).toHaveAttribute('lang', 'ar');
+    expect(within(panel).getByText('Blockwork')).toHaveAttribute('lang', 'en');
+    expect(within(panel).queryByText('Concrete')).toBeNull();
+  });
+
   it('gives_the_developer_its_decisions_the_handover_and_who_is_late', async () => {
     await renderApp({
       path,
@@ -347,19 +383,35 @@ describe('project overview', () => {
     });
 
     await figure(/Days to contract completion/);
+    // The figures the project is judged by stand first and large, the index after them.
     expect(await tiles()).toEqual([
-      'Waiting for your decision',
-      'Days to contract completion',
+      'Certified progress',
       'Late with others',
+      'Days to contract completion',
+      'Submittals for your decision',
       'Submittals in review',
     ]);
-    expect(screen.getByRole('region', { name: 'Waiting for your decision' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Submittals for your decision' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Delays: who has to act' })).toHaveTextContent(
       'Gulf Design',
     );
     expect(await screen.findByText(/Last meeting: 16 Dec 2026/)).toBeInTheDocument();
     // No amount of money anywhere on the page (L-062).
     expect(screen.getByRole('main')).not.toHaveTextContent(/AED|درهم/);
+  });
+
+  it('says_that_no_submittal_waits_and_not_that_nothing_does', async () => {
+    const { client } = server({ submittals: [approved] });
+    await renderApp({ path, permissions: ALL, projects: seat('developer'), apiClient: client });
+
+    // Other parts of the page may well have something for the reader: only submittals were counted.
+    // The head of the page and its list say it alike.
+    await waitFor(() => {
+      expect(screen.getAllByText('No submittal waits for you')).toHaveLength(2);
+    });
+    expect(screen.queryByText(/Nothing (is waiting|waits) for you/)).not.toBeInTheDocument();
   });
 
   it('gives_the_consultant_what_waits_for_its_review', async () => {
@@ -371,9 +423,30 @@ describe('project overview', () => {
     });
 
     await figure(/Certified progress|Drawings/);
-    expect((await tiles())[0]).toBe('Waiting for your review');
+    expect(await tiles()).toContain('Waiting for your review');
+    expect(screen.getByRole('link', { name: 'See what waits' })).toHaveAttribute(
+      'href',
+      `${path}/document-control/submittals`,
+    );
+    expect(screen.getByRole('img', { name: 'Stage: Construction' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Waiting for your review' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Days to contract completion/ })).toBeNull();
+  });
+
+  it('never_cuts_the_name_of_a_figure_and_keeps_the_numbers_of_a_row_in_line', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('lead_consultant'),
+      apiClient: server().client,
+    });
+
+    const tile = await figure(/Waiting for your review/);
+    const name = within(tile).getByText('Waiting for your review');
+    expect(name).not.toHaveClass('truncate');
+    // A name on two lines moves every number of its row down with it.
+    expect(tile).toHaveClass('grid-rows-subgrid', 'row-span-3');
+    expect(tile.closest('li')).toHaveClass('grid-rows-subgrid', 'row-span-3');
   });
 
   it('gives_the_contractor_what_came_back_first', async () => {
@@ -392,9 +465,18 @@ describe('project overview', () => {
     });
 
     await figure(/Came back to you\s*1/);
-    expect((await tiles())[0]).toBe('Came back to you');
+    expect(await tiles()).toContain('Came back to you');
+    expect(
+      screen.getByRole('heading', { name: '1 submittal came back to you' }),
+    ).toBeInTheDocument();
     const back = screen.getByRole('region', { name: 'Came back to you' });
     expect(within(back).getByRole('link', { name: 'Pump room layout' })).toBeInTheDocument();
+    // What came back is the only thing the head speaks of, and its button leads to it.
+    const head = screen.getByRole('heading', { name: '1 submittal came back to you' });
+    expect(head.parentElement).not.toHaveTextContent(/is late|Nothing is late/);
+    const href = screen.getByRole('link', { name: /See what waits/ }).getAttribute('href') ?? '';
+    const search = new URL(href, 'http://localhost').searchParams;
+    expect([search.get('view'), search.get('state')]).toEqual(['all', 'returned,rejected']);
   });
 
   it('says_how_many_days_are_left', async () => {

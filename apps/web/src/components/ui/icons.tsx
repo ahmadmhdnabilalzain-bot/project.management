@@ -82,6 +82,24 @@ export function SubmittalIcon({ className = small }: IconProps) {
   );
 }
 
+export function ContractIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 3h10l4 4v14H5z" />
+      <path d="M9 9h4M9 13h6M9 17c1-2 2 1 3-.5s2 .5 3 0" />
+    </Svg>
+  );
+}
+
+export function RfiIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M10 9.5a2 2 0 1 1 2.7 1.9c-.5.2-.7.6-.7 1.1M12 14.5v.01" />
+    </Svg>
+  );
+}
+
 export function BellIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
@@ -195,10 +213,45 @@ export function AlertIcon({ className = large }: IconProps) {
   );
 }
 
+export function WeatherIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M7 19h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 10.5 4.3 4.3 0 0 0 7 19z" />
+    </Svg>
+  );
+}
+
+export function SlidersIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <path d="M16 5v4M8 15v4" />
+    </Svg>
+  );
+}
+
 export function SpinnerIcon({ className = 'size-4 shrink-0 motion-safe:animate-spin' }: IconProps) {
   return (
     <Svg className={className}>
       <path d="M12 3a9 9 0 1 0 9 9" />
+    </Svg>
+  );
+}
+
+export function CalendarIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 5h14v15H5zM5 10h14" />
+      <path d="M8 3v4M16 3v4" />
+    </Svg>
+  );
+}
+
+/** Four corners pulled apart: fill the window. */
+export function ExpandIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
     </Svg>
   );
 }

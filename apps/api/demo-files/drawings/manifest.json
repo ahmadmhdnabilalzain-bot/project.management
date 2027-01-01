@@ -113,7 +113,9 @@
     "number": "ARC-SD-502",
     "revision": "A",
     "title": "Ceiling grid layout, L5 and L6",
-    "documents": [],
+    "documents": [
+      "doc-arc-sd-502-a"
+    ],
     "submittal": "sub-003"
   },
   {
@@ -122,7 +124,372 @@
     "number": "STR-SD-101",
     "revision": "C",
     "title": "Roof plant plinth and parapet reinforcement",
-    "documents": [],
+    "documents": [
+      "doc-str-sd-101-c"
+    ],
     "submittal": "sub-010"
+  },
+  {
+    "file": "MEP-EL-001-B.pdf",
+    "cad": "MEP-EL-001-B.dxf",
+    "number": "MEP-EL-001",
+    "revision": "B",
+    "title": "Electrical single line diagram",
+    "documents": [
+      "doc-mep-el-001-b"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-002-B.pdf",
+    "cad": "MEP-EL-002-B.dxf",
+    "number": "MEP-EL-002",
+    "revision": "B",
+    "title": "Substation and LV room, layout and section",
+    "documents": [
+      "doc-mep-el-002-b"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-003-A.pdf",
+    "cad": "MEP-EL-003-A.dxf",
+    "number": "MEP-EL-003",
+    "revision": "A",
+    "title": "Main distribution board, elevation and schedule",
+    "documents": [
+      "doc-mep-el-003-a"
+    ],
+    "submittal": "sub-034"
+  },
+  {
+    "file": "MEP-EL-004-A.pdf",
+    "cad": "MEP-EL-004-A.dxf",
+    "number": "MEP-EL-004",
+    "revision": "A",
+    "title": "Floor distribution board schedule, L1 to L10",
+    "documents": [
+      "doc-mep-el-004-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-005-A.pdf",
+    "cad": "MEP-EL-005-A.dxf",
+    "number": "MEP-EL-005",
+    "revision": "A",
+    "title": "Standby generator and transfer switch",
+    "documents": [
+      "doc-mep-el-005-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-101-A.pdf",
+    "cad": "MEP-EL-101-A.dxf",
+    "number": "MEP-EL-101",
+    "revision": "A",
+    "title": "Lighting layout, typical floor",
+    "documents": [
+      "doc-mep-el-101-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-102-A.pdf",
+    "cad": "MEP-EL-102-A.dxf",
+    "number": "MEP-EL-102",
+    "revision": "A",
+    "title": "Small power layout, typical floor",
+    "documents": [
+      "doc-mep-el-102-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-103-B.pdf",
+    "cad": "MEP-EL-103-B.dxf",
+    "number": "MEP-EL-103",
+    "revision": "B",
+    "title": "Cable containment, typical floor",
+    "documents": [
+      "doc-mep-el-103-b"
+    ],
+    "submittal": "sub-037"
+  },
+  {
+    "file": "MEP-EL-201-A.pdf",
+    "cad": "MEP-EL-201-A.dxf",
+    "number": "MEP-EL-201",
+    "revision": "A",
+    "title": "Earthing and lightning protection",
+    "documents": [
+      "doc-mep-el-201-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ELV-DA-301-A.pdf",
+    "cad": "ELV-DA-301-A.dxf",
+    "number": "ELV-DA-301",
+    "revision": "A",
+    "title": "Data, intercom and access control",
+    "documents": [
+      "doc-elv-da-301-a"
+    ],
+    "submittal": "sub-035"
+  },
+  {
+    "file": "ELV-FA-301-B.pdf",
+    "cad": "ELV-FA-301-B.dxf",
+    "number": "ELV-FA-301",
+    "revision": "B",
+    "title": "Fire alarm riser and layout",
+    "documents": [
+      "doc-elv-fa-301-b"
+    ],
+    "submittal": "sub-036"
+  },
+  {
+    "file": "MEP-PL-001-B.pdf",
+    "cad": "MEP-PL-001-B.dxf",
+    "number": "MEP-PL-001",
+    "revision": "B",
+    "title": "Cold and hot water riser diagram",
+    "documents": [
+      "doc-mep-pl-001-b"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-PL-101-B.pdf",
+    "cad": "MEP-PL-101-B.dxf",
+    "number": "MEP-PL-101",
+    "revision": "B",
+    "title": "Typical bathroom, plan and isometric",
+    "documents": [
+      "doc-mep-pl-101-b"
+    ],
+    "submittal": "sub-040"
+  },
+  {
+    "file": "MEP-PL-002-A.pdf",
+    "cad": "MEP-PL-002-A.dxf",
+    "number": "MEP-PL-002",
+    "revision": "A",
+    "title": "Water pump room and ground tank",
+    "documents": [
+      "doc-mep-pl-002-a"
+    ],
+    "submittal": "sub-032"
+  },
+  {
+    "file": "MEP-PL-003-A.pdf",
+    "cad": "MEP-PL-003-A.dxf",
+    "number": "MEP-PL-003",
+    "revision": "A",
+    "title": "Drainage riser diagram",
+    "documents": [
+      "doc-mep-pl-003-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-PL-201-A.pdf",
+    "cad": "MEP-PL-201-A.dxf",
+    "number": "MEP-PL-201",
+    "revision": "A",
+    "title": "Roof drainage",
+    "documents": [
+      "doc-mep-pl-201-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-AC-101-A.pdf",
+    "cad": "MEP-AC-101-A.dxf",
+    "number": "MEP-AC-101",
+    "revision": "A",
+    "title": "Extract and fresh air duct layout",
+    "documents": [
+      "doc-mep-ac-101-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-AC-001-B.pdf",
+    "cad": "MEP-AC-001-B.dxf",
+    "number": "MEP-AC-001",
+    "revision": "B",
+    "title": "Chilled water riser diagram",
+    "documents": [
+      "doc-mep-ac-001-b"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-AC-002-B.pdf",
+    "cad": "MEP-AC-002-B.dxf",
+    "number": "MEP-AC-002",
+    "revision": "B",
+    "title": "Roof plant layout",
+    "documents": [
+      "doc-mep-ac-002-b"
+    ],
+    "submittal": "sub-038"
+  },
+  {
+    "file": "MEP-AC-601-A.pdf",
+    "cad": "MEP-AC-601-A.dxf",
+    "number": "MEP-AC-601",
+    "revision": "A",
+    "title": "Schedule of mechanical equipment",
+    "documents": [
+      "doc-mep-ac-601-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-FF-101-B.pdf",
+    "cad": "MEP-FF-101-B.dxf",
+    "number": "MEP-FF-101",
+    "revision": "B",
+    "title": "Sprinkler layout, typical floor",
+    "documents": [
+      "doc-mep-ff-101-b"
+    ],
+    "submittal": "sub-039"
+  },
+  {
+    "file": "MEP-FF-001-A.pdf",
+    "cad": "MEP-FF-001-A.dxf",
+    "number": "MEP-FF-001",
+    "revision": "A",
+    "title": "Wet riser and sprinkler riser diagram",
+    "documents": [
+      "doc-mep-ff-001-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-FF-002-A.pdf",
+    "cad": "MEP-FF-002-A.dxf",
+    "number": "MEP-FF-002",
+    "revision": "A",
+    "title": "Fire pump room",
+    "documents": [
+      "doc-mep-ff-002-a"
+    ],
+    "submittal": "sub-033"
+  },
+  {
+    "file": "STR-FD-101-B.pdf",
+    "cad": "STR-FD-101-B.dxf",
+    "number": "STR-FD-101",
+    "revision": "B",
+    "title": "Foundation and pile plan",
+    "documents": [
+      "doc-str-fd-101-b"
+    ],
+    "submittal": "sub-031"
+  },
+  {
+    "file": "STR-CO-201-B.pdf",
+    "cad": "STR-CO-201-B.dxf",
+    "number": "STR-CO-201",
+    "revision": "B",
+    "title": "Column schedule",
+    "documents": [
+      "doc-str-co-201-b"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "STR-SL-302-A.pdf",
+    "cad": "STR-SL-302-A.dxf",
+    "number": "STR-SL-302",
+    "revision": "A",
+    "title": "Typical floor slab reinforcement",
+    "documents": [
+      "doc-str-sl-302-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "STR-CW-401-A.pdf",
+    "cad": "STR-CW-401-A.dxf",
+    "number": "STR-CW-401",
+    "revision": "A",
+    "title": "Core wall, plan and details",
+    "documents": [
+      "doc-str-cw-401-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "STR-ST-402-A.pdf",
+    "cad": "STR-ST-402-A.dxf",
+    "number": "STR-ST-402",
+    "revision": "A",
+    "title": "Staircase, plan and section",
+    "documents": [
+      "doc-str-st-402-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-EL-201-A.pdf",
+    "cad": "ARC-EL-201-A.dxf",
+    "number": "ARC-EL-201",
+    "revision": "A",
+    "title": "South elevation",
+    "documents": [
+      "doc-arc-el-201-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-SE-202-A.pdf",
+    "cad": "ARC-SE-202-A.dxf",
+    "number": "ARC-SE-202",
+    "revision": "A",
+    "title": "Building section",
+    "documents": [
+      "doc-arc-se-202-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-FL-220-A.pdf",
+    "cad": "ARC-FL-220-A.dxf",
+    "number": "ARC-FL-220",
+    "revision": "A",
+    "title": "Floor finish and tile setting out, typical floor",
+    "documents": [
+      "doc-arc-fl-220-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-SC-601-A.pdf",
+    "cad": "ARC-SC-601-A.dxf",
+    "number": "ARC-SC-601",
+    "revision": "A",
+    "title": "Door and window schedule",
+    "documents": [
+      "doc-arc-sc-601-a"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-LS-420-A.pdf",
+    "cad": "ARC-LS-420-A.dxf",
+    "number": "ARC-LS-420",
+    "revision": "A",
+    "title": "Lift shaft, plan and section",
+    "documents": [
+      "doc-arc-ls-420-a"
+    ],
+    "submittal": null
   }
 ]

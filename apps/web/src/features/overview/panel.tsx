@@ -28,7 +28,7 @@ export function Panel({
         className,
       )}
     >
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-divider px-4 md:px-5">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-b border-divider px-4 md:px-5">
         <Heading level={2} id={headingId} className="text-lg">
           {title}
         </Heading>
@@ -40,4 +40,4 @@ export function Panel({
 }
 
 export const PANEL_LINK =
-  'inline-flex min-h-11 items-center text-sm font-medium text-accent-text underline-offset-4 hover:underline max-md:underline';
+  'inline-flex min-h-11 items-center md:min-h-10 text-sm font-medium text-accent-text underline-offset-4 hover:underline max-md:underline';

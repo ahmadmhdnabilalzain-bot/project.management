@@ -1,7 +1,18 @@
+import { waitFor } from '@testing-library/react';
 import axe from 'axe-core';
+
+/**
+ * A page sets its title in an effect, a moment after its heading shows. The real app starts with
+ * the title of `index.html`, jsdom with none, so a check in between would blame the page.
+ */
+const titleIsSet = () =>
+  waitFor(() => {
+    if (document.title === '') throw new Error('The page has no title.');
+  });
 
 /** Serious and critical axe violations on the whole document, as `rule: selectors` lines. */
 export async function seriousViolations(): Promise<string[]> {
+  await titleIsSet();
   const results = await axe.run(document.documentElement, {
     runOnly: {
       type: 'tag',

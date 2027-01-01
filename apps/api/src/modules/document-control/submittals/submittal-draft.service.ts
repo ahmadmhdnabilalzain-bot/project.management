@@ -12,6 +12,7 @@ import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { WorkflowEngineService } from '../../platform/workflow/index.js';
@@ -158,6 +159,7 @@ export class SubmittalDraftService {
       disciplineCodes: query['filter[disciplineCode]'],
       search: query.q,
       waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
+      reviewLateOn: query['filter[review]'] === 'late' ? dubaiDateOf(this.clock.now()) : undefined,
     };
     let after = from;
     return this.inScope(caller, projectId, async (tx) => {

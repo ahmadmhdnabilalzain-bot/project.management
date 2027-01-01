@@ -17,8 +17,8 @@ export function SideNav() {
     <nav
       aria-label={t('nav.label')}
       className={cx(
-        'border-e border-divider bg-surface max-md:hidden md:shrink-0 print:hidden',
-        isCollapsed ? 'md:w-16' : 'md:w-56',
+        'max-md:hidden md:shrink-0 print:hidden',
+        isCollapsed ? 'md:w-16' : 'md:w-56 md:max-lg:text-sm lg:w-64',
       )}
     >
       {/* Stays in reach on a long page; its top clears the demo notice, which is pinned too. */}

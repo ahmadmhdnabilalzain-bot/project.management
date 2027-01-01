@@ -43,7 +43,7 @@ export const INTERNAL_STEP_KEYS: ReadonlySet<string> = new Set(['contractorCheck
 
 export const DEFAULT_SUBMITTAL_CHAIN = {
   // Raise it with every change below, or no tenant that holds the chain gets the change.
-  revision: 2,
+  revision: 3,
   stages: [
     {
       step: {
@@ -72,6 +72,8 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         // the step overdue; nothing is ever decided because a date passed.
         sla: {
           due: { unit: 'calendar_days', amount: 14 },
+          // The days begin when the record reaches the consultant; a day off moves the date on.
+          dueOnWorkingDay: true,
           reminders: [{ fraction: 0.8 }],
         },
         outcomes: [

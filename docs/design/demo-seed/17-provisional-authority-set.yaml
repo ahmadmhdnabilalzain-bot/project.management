@@ -3,7 +3,7 @@
 # U-67: the drawings the authority stamped at the start of the project form the approved baseline (L-045).
 # Each set hangs on an approval of 08-provisional-approvals.yaml and repeats its reference and decision day.
 # `register_document` is the drawing in 03-documents-submittals-rfis.yaml that carries the same sheet today, so a
-# later revision may exist. The consultant (u-anouk) opens the curtain wall bracket shop drawing (sub-008) and sees
+# later revision may exist. The consultant (u-anouk) opens the glazed bay bracket shop drawing (sub-008) and sees
 # the stamped facade sheet beside it. References are obviously fake (999- prefix).
 provisional_approved_sets:
   sets:

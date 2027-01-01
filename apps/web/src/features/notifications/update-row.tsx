@@ -27,7 +27,11 @@ export function UpdateRow({ update, canOpen, now, onRead }: UpdateRowProps) {
   };
 
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-divider py-3 last:border-b-0 @lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+    <li
+      data-row={update.id}
+      tabIndex={-1}
+      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-divider py-3 last:border-b-0 @lg:grid-cols-[auto_minmax(0,1fr)_auto]"
+    >
       <span
         aria-hidden="true"
         className={`mt-2 size-2 rounded-full ${isUnread ? 'bg-accent' : ''}`}

@@ -29,13 +29,13 @@ const items = () => [
   testWorkItem(1, { overdue: true, dueAt: '2026-12-18T06:00:00.000000Z' }),
   // 21:00 UTC on the 21st is already today on site, and still ahead of 14:00 there.
   testWorkItem(2, { dueAt: '2026-12-22T15:00:00.000000Z' }),
-  testWorkItem(3, { dueAt: '2026-12-23T06:00:00.000000Z', stepKey: 'contractorCheck' }),
-  testWorkItem(4, { stepKey: 'someLaterStep' }),
+  testWorkItem(3, { dueAt: '2026-12-23T06:00:00.000000Z', kind: 'contractorCheck' }),
+  testWorkItem(4, { kind: 'step' }),
 ];
 
 describe('what waits for me', () => {
   it('groups_the_items_overdue_first_by_the_day_in_dubai', async () => {
-    await renderApp({ work: fakeWork(items()) });
+    await renderApp({ path: '/my-work', work: fakeWork(items()) });
 
     expect(await group(/^Overdue/)).toHaveLength(1);
     expect(await group(/^Today/)).toHaveLength(1);
@@ -52,7 +52,7 @@ describe('what waits for me', () => {
   });
 
   it('says_in_a_verb_what_to_do_and_names_the_record', async () => {
-    await renderApp({ work: fakeWork(items()) });
+    await renderApp({ path: '/my-work', work: fakeWork(items()) });
 
     const late = await first(/^Overdue/);
     const link = within(late).getByRole('link', { name: 'Review: Stone sample 1' });
@@ -70,8 +70,63 @@ describe('what waits for me', () => {
     expect(other).toHaveTextContent('Act on your step: Stone sample 4');
   });
 
+  it('says_what_to_do_with_a_record_sent_back', async () => {
+    await renderApp({
+      path: '/my-work',
+      work: fakeWork([
+        testWorkItem(1, { kind: 'resubmitReturned' }),
+        testWorkItem(2, { kind: 'resubmitRejected' }),
+      ]),
+    });
+
+    const rows = await group(/^No due date/);
+    expect(rows[0]).toHaveTextContent('Revise and resubmit: Stone sample 1');
+    expect(rows[1]).toHaveTextContent('Rejected, send a new revision: Stone sample 2');
+  });
+
+  it('keeps_a_title_in_its_own_direction_inside_the_sentence', async () => {
+    await renderApp({
+      path: '/my-work',
+      language: 'ar',
+      work: fakeWork([testWorkItem(1, { record: { title: 'Door set (FD60) - 2' } })]),
+    });
+
+    const title = await screen.findByText('Door set (FD60) - 2');
+    expect(title.tagName).toBe('BDI');
+    expect(title.closest('a')).toHaveAccessibleName('راجعوا: Door set (FD60) - 2');
+  });
+
+  it('reads_on_when_every_item_of_the_first_page_is_hidden', async () => {
+    const work = fakeWork([testWorkItem(1)]);
+    work.pageSize = 2;
+    work.hiddenFirst = 4;
+    await renderApp({ path: '/my-work', work });
+
+    expect(await group(/^No due date/)).toHaveLength(1);
+    expect(
+      screen.queryByRole('heading', { name: 'Nothing waits for you' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps_the_focus_when_there_is_no_more_to_show', async () => {
+    const user = userEvent.setup();
+    const work = fakeWork(items());
+    work.pageSize = 2;
+    await renderApp({ path: '/my-work', work });
+    await group(/^Overdue/);
+
+    await user.click(screen.getByRole('button', { name: 'Show more work' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Show more work' })).not.toBeInTheDocument();
+    });
+    // The first of what came: the reader goes on where they were.
+    expect(screen.getByRole('link', { name: 'Check and forward: Stone sample 3' })).toHaveFocus();
+  });
+
   it('offers_no_link_to_a_record_without_a_screen', async () => {
     await renderApp({
+      path: '/my-work',
       work: fakeWork([
         testWorkItem(1, {
           record: { deepLink: `/projects/${TEST_PROJECT.projectId}/rfis/1` },
@@ -85,13 +140,13 @@ describe('what waits for me', () => {
   });
 
   it('says_how_many_wait_and_how_many_are_overdue', async () => {
-    await renderApp({ work: fakeWork(items()) });
+    await renderApp({ path: '/my-work', work: fakeWork(items()) });
 
     expect(await screen.findByText('4 waiting, 1 overdue')).toBeInTheDocument();
   });
 
   it('says_that_nothing_waits', async () => {
-    await renderApp({ work: fakeWork([]) });
+    await renderApp({ path: '/my-work', work: fakeWork([]) });
 
     expect(
       await screen.findByRole('heading', { name: 'Nothing waits for you' }),
@@ -101,7 +156,7 @@ describe('what waits for me', () => {
   it('shows_that_it_is_loading', async () => {
     const work = fakeWork([]);
     work.isListSilent = true;
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
 
     expect(await screen.findByText('Loading your work…')).toHaveAttribute('role', 'status');
   });
@@ -114,7 +169,7 @@ describe('what waits for me', () => {
       'INTERNAL_ERROR',
       listWorkItemsRoute.operationId,
     );
-    await renderApp({ work, updates: fakeUpdates([testUpdate(1)]) });
+    await renderApp({ path: '/my-work', work, updates: fakeUpdates([testUpdate(1)]) });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Your work could not be loaded');
     expect(await screen.findByRole('list', { name: 'Updates' })).toBeInTheDocument();
@@ -130,7 +185,7 @@ describe('what waits for me', () => {
     for (const route of [listWorkItemsRoute, countWorkItemsRoute]) {
       work.failures[route.operationId] = refusal(403, 'FORBIDDEN', route.operationId);
     }
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
 
     expect(
       await screen.findByRole('heading', { name: 'You cannot see a work list' }),
@@ -142,7 +197,7 @@ describe('what waits for me', () => {
     const user = userEvent.setup();
     const work = fakeWork(items());
     work.pageSize = 2;
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
     expect(await group(/^Overdue/)).toHaveLength(1);
     expect(screen.queryByRole('region', { name: /^Coming up/ })).not.toBeInTheDocument();
 
@@ -154,7 +209,7 @@ describe('what waits for me', () => {
   it('is_read_again_when_something_new_arrives', async () => {
     const work = fakeWork([]);
     const updates = fakeUpdates([]);
-    const app = await renderApp({ work, updates });
+    const app = await renderApp({ path: '/my-work', work, updates });
     await screen.findByRole('heading', { name: 'Nothing waits for you' });
 
     work.items = [testWorkItem(1)];
@@ -169,7 +224,7 @@ describe('what waits for me', () => {
   });
 
   it('asks_the_server_in_the_language_of_the_screen', async () => {
-    const app = await renderApp({ language: 'ar', work: fakeWork(items()) });
+    const app = await renderApp({ path: '/my-work', language: 'ar', work: fakeWork(items()) });
 
     expect(await screen.findByRole('region', { name: /^متأخرة/ })).toBeInTheDocument();
     expect(screen.getByText('4 بانتظاركم، 1 متأخرة')).toBeInTheDocument();
@@ -180,7 +235,11 @@ describe('what waits for me', () => {
   });
 
   it('has_no_serious_accessibility_violation', async () => {
-    await renderApp({ work: fakeWork(items()), updates: fakeUpdates([testUpdate(1)]) });
+    await renderApp({
+      path: '/my-work',
+      work: fakeWork(items()),
+      updates: fakeUpdates([testUpdate(1)]),
+    });
     await group(/^Overdue/);
     await screen.findByRole('list', { name: 'Updates' });
 

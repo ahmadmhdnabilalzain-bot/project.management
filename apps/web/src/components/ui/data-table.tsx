@@ -1,6 +1,8 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from './class-names';
+import { keepTight } from './tight';
+import { useStacked } from './use-stacked';
 import { EmptyState } from './empty-state';
 import { SortIcon } from './icons';
 import { Skeleton } from './skeleton';
@@ -20,6 +22,8 @@ export interface DataTableColumn<Row> {
   readonly isSortable?: boolean;
   /** `end` is for numbers and money; it mirrors in RTL. */
   readonly align?: 'start' | 'end';
+  /** Classes of the header and every cell, such as one that hides the column on a narrow screen. */
+  readonly className?: string;
 }
 
 export interface DataTableProps<Row> {
@@ -68,6 +72,10 @@ export function DataTable<Row>({
 }: DataTableProps<Row>) {
   const { t } = useTranslation(['ui', 'common']);
   const captionId = useId();
+  // A register of many columns gives up a little room between them before it cuts one off.
+  const pad = columns.length > 7 ? 'px-2' : 'px-3';
+  const region = useRef<HTMLDivElement>(null);
+  const isStacked = useStacked(region);
   const alignClass = (column: DataTableColumn<Row>): string =>
     column.align === 'end' ? 'text-end' : 'text-start';
   const stickyClass = (index: number, surface: string): string | false =>
@@ -76,19 +84,23 @@ export function DataTable<Row>({
   return (
     // A scrollable region must be keyboard-focusable (WCAG 2.1.1), and it is named by the caption.
     <div
+      ref={region}
       role="region"
       aria-labelledby={captionId}
       tabIndex={0}
-      className="overflow-x-auto rounded-card border border-card-line bg-surface text-text shadow-elev-1"
+      className="overflow-x-auto border-b border-divider-strong text-text"
     >
-      <table className="w-full border-collapse text-sm" aria-busy={isLoading ? true : undefined}>
+      <table
+        className={cx('w-full border-collapse text-sm', isStacked && 'stack-rows')}
+        aria-busy={isLoading ? true : undefined}
+      >
         <caption
           id={captionId}
           className={cx('text-start text-lg font-medium', isCaptionHidden ? 'sr-only' : 'p-3')}
         >
           {caption}
         </caption>
-        <thead className="bg-surface-2">
+        <thead className="border-b border-ink">
           <tr>
             {columns.map((column, index) => {
               const direction = sort?.key === column.key ? sort.direction : undefined;
@@ -98,9 +110,11 @@ export function DataTable<Row>({
                   scope="col"
                   aria-sort={column.isSortable ? (direction ?? 'none') : undefined}
                   className={cx(
-                    'px-3 py-2 font-medium text-text-muted',
+                    pad,
+                    'py-2 text-xs font-medium text-text-faint',
                     alignClass(column),
-                    stickyClass(index, 'bg-surface-2'),
+                    column.className,
+                    stickyClass(index, 'bg-canvas'),
                   )}
                 >
                   {column.isSortable && onSortChange ? (
@@ -133,7 +147,7 @@ export function DataTable<Row>({
             Array.from({ length: loadingRowCount }, (_, rowIndex) => (
               <tr key={`loading-${String(rowIndex)}`} className="border-t border-divider">
                 {columns.map((column) => (
-                  <td key={column.key} className="px-3 py-3">
+                  <td key={column.key} className={cx('px-3 py-3', column.className)}>
                     <Skeleton />
                   </td>
                 ))}
@@ -141,14 +155,18 @@ export function DataTable<Row>({
             ))}
           {!isLoading &&
             rows.map((row) => (
-              <tr key={getRowId(row)} className="border-t border-divider">
+              <tr key={getRowId(row)} className="border-t border-divider hover:bg-surface">
                 {columns.map((column, index) => (
                   <td
                     key={column.key}
+                    ref={keepTight}
+                    data-label={column.header}
                     className={cx(
-                      'px-3 py-2',
+                      pad,
+                      'py-3',
                       alignClass(column),
-                      stickyClass(index, 'bg-surface'),
+                      column.className,
+                      stickyClass(index, 'bg-canvas'),
                     )}
                   >
                     {column.cell(row)}

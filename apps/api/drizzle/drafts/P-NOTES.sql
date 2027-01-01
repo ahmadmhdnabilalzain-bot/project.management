@@ -1,10 +1,7 @@
 -- P-NOTES: notes and marks on a drawing outside a review (docs/design/markup-and-stamps.md §2b).
 -- A private layer is PRV; sharing copies it into a GRT child of the drawing revision, which only
 -- gains rows. Generated from drawing-notes.schema.ts, then the triggers. Forward only; before any
--- layer is shared it is undone by dropping the two tables, the two functions and the constraint
--- `drawing_revisions_tenant_project_id_uq`.
--- The foreign keys of the two tables need this first.
-ALTER TABLE "drawing_revisions" ADD CONSTRAINT "drawing_revisions_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id");--> statement-breakpoint
+-- layer is shared it is undone by dropping the two tables and the two functions.
 CREATE TABLE "drawing_note_drafts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,

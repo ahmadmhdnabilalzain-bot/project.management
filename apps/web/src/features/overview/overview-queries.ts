@@ -1,6 +1,8 @@
 import {
   getProgressOverviewRoute,
   getProjectContractDatesRoute,
+  getStageRoute,
+  type StageView,
   listMeetingsRoute,
   listDrawingsRoute,
   listSubmittalsRoute,
@@ -148,6 +150,23 @@ export function useLastMeeting(scope: ProjectScope, projectId: string, enabled: 
       const list: MeetingListResponse = answer.data;
       // A page short of the end does not hold the latest one.
       return list.nextCursor === null ? (list.items.at(-1)?.date ?? null) : null;
+    },
+  });
+}
+
+/** The stage the project is at, for a person who may see it. */
+export function useProjectStage(scope: ProjectScope, projectId: string, enabled: boolean) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...projectQueryKeys.detail(scope, projectId), 'stage'],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const answer: RouteResult<typeof getStageRoute> = await client.call(getStageRoute, {
+        signal,
+        params: { projectId },
+      });
+      const view: StageView = answer.data;
+      return view.stage;
     },
   });
 }

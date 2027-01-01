@@ -58,6 +58,8 @@ export interface FakeServer {
   /** `null`: no session. `'revoked'`: the server ended it. An error: the call fails. */
   user?: SignedInUser | null | 'revoked' | Error;
   projects?: readonly FakeProject[];
+  /** The project list fails with this until `state.listFailure` is taken away. */
+  listFailure?: Error;
   /** `never`: the project route does not answer. */
   projectFailure?: 'never';
   /** What signing out says about the identity provider's session. */
@@ -82,6 +84,9 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
     projects: server.projects ?? [TEST_PROJECT],
     /** Set during a test to make the project route refuse or fail from now on. */
     projectFailure: undefined as Error | undefined,
+    listFailure: server.listFailure,
+    /** Set during a test: the project list is asked for and does not answer. */
+    listPending: false,
   };
   const updates = server.updates ?? fakeUpdates();
   const work = server.work ?? fakeWork();
@@ -106,6 +111,8 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
         return ok({ organisationId });
       }
       case listProjectsRoute.operationId:
+        if (state.listPending) return new Promise(() => undefined);
+        if (state.listFailure) return Promise.reject(state.listFailure);
         return ok({
           projects: state.projects
             .filter(
@@ -139,5 +146,6 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
         );
     }
   });
-  return { client: { call } as unknown as ApiClient, call, state };
+  const file: ApiClient['file'] = (route, options) => rest.file(route, options);
+  return { client: { call, file } as unknown as ApiClient, call, state };
 }

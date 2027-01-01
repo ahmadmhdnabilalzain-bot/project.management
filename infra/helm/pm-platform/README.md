@@ -23,7 +23,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
 | `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
 | `pm_relay` | event relay | As `pm_app`; table privileges come from the migrations |
-| `pm_timer` | worker, for the workflow timers | A login; read-only on the timer tables; member of no other role; no `BYPASSRLS` |
+| `pm_timer` | worker, for the workflow timers and the payment claim reminders (`WORKFLOW_TIMERS=off` stops both) | A login; read-only on the timer tables and a few claim columns; member of no other role; no `BYPASSRLS` |
 | `pm_auditor` | worker, for the daily audit verification | A login; reads the audit log and writes nothing; member of no other role; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
@@ -110,7 +110,9 @@ Create four storage identities, each with its own access key, and attach to each
 
 **Audit anchors.** Set `objectStorage.auditAnchorBucket` to a second bucket, created with object lock (it can only be switched on at creation; AWS: `aws s3api create-bucket --object-lock-enabled-for-bucket`), and give a further identity [`infra/storage/anchor-policy.json`](../../storage/anchor-policy.json) on it: it writes and reads anchors and deletes nothing. It is required before the first client goes live. Without it the worker still verifies the audit chain and warns that nothing is anchored ([runbook](../../../docs/runbooks/audit-chain-verification.md)).
 
-**The virus scanner.** Every installation runs ClamAV in its own pod (`virusScanner`), and the API does not start without it. It needs about 1 GiB of memory at rest and has a hard limit of 2.5 GiB; it reaches its signature source on port 443 and nothing else. On OpenShift set `virusScanner.podSecurityContext: {}`. See [the runbook](../../../docs/runbooks/virus-scanner.md).
+**The virus scanner.** Every installation runs ClamAV in its own pod (`virusScanner`), and the API does not start without it. It needs about 1 GiB of memory at rest and has a hard limit of 2.5 GiB; it reaches its signature source on port 443 and nothing else. On OpenShift set `virusScanner.podSecurityContext: null` (an empty `{}` changes nothing: Helm merges it into the default). See [the runbook](../../../docs/runbooks/virus-scanner.md).
+
+**The renderer.** The chart always runs it in its own pod (`renderer`) and always needs its Secret, whatever modules are on. The production worker does not start without it while document control is on. Create the Secret of `renderer.credentialsSecretRef` with your own tooling: a user name and a password of at least 6 random characters that only the worker and the renderer hold. It reaches nothing, and only the worker reaches it. On OpenShift set `renderer.podSecurityContext: null` (an empty `{}` changes nothing: Helm merges it into the default). See [the runbook](../../../docs/runbooks/renderer.md).
 
 **The upload limit.** The API and the worker both read `ATTACHMENT_MAX_SIZE_BYTES` (default 100 MiB; at most 2000 MiB, the largest file the scanner takes). The chart does not set it. If you set it yourself, set it on the API and the worker alike: a worker with the lower limit ends an accepted upload as `SOURCE_TOO_LARGE`.
 
@@ -192,6 +194,9 @@ Without the call, a session ended at the provider stays usable until the API nex
 - Use `route.enabled: true` (edge TLS, plain HTTP redirected) instead of `ingress`. They are alternatives.
 - Do not add a custom SCC or `anyuid`. The chart needs none.
 - Images must be pullable from the cluster: set `image.pullSecrets`, or mirror them to the internal registry.
+- The nodes need Landlock (`landlock` in `lsm=`; RHEL 9 has it from some minor releases only, so
+  check the node), and the pod's seccomp profile must allow it. Without it, files are not processed:
+  see "Programs that read uploaded files" in `docs/runbooks/background-processes.md`.
 - DNS inside OpenShift answers on 5353 behind port 53; both are allowed by default (`networkPolicy.dnsPorts`).
 
 ## Upgrade and rollback

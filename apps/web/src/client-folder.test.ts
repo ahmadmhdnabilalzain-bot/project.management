@@ -8,6 +8,7 @@ import { PRODUCT_MODULES } from '@pm/contracts';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clientFolder, DEFAULT_CLIENT_DIR, masterBranding } from '../vite-plugins/client-folder';
+import { showcase } from '../vite-plugins/showcase';
 
 const WEB = resolve(import.meta.dirname, '..');
 const REPOSITORY = resolve(WEB, '..', '..');
@@ -62,6 +63,7 @@ async function buildWith(dir: string): Promise<{ text: string; files: string[] }
     logLevel: 'silent',
     plugins: [
       clientFolder(dir),
+      showcase(false),
       (await import('@vitejs/plugin-react')).default(),
       (await import('@tailwindcss/vite')).default(),
     ],

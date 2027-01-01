@@ -1,0 +1,22 @@
+[
+  {
+    "id": "cd-015",
+    "companyId": "sup-keystone",
+    "type": "O-TRADE",
+    "number": "999-TRADE-015",
+    "day": 319
+  },
+  {
+    "id": "cd-016",
+    "companyId": "sup-keystone",
+    "type": "O-VAT",
+    "number": "999-VAT-016"
+  },
+  {
+    "id": "cd-017",
+    "companyId": "sup-keystone",
+    "type": "O-INS-PI",
+    "number": "999-INS-PI-017",
+    "day": -38
+  }
+]

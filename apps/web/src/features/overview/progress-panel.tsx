@@ -68,7 +68,7 @@ export function ProgressPanel({
   readonly id: string;
   readonly overview: ProgressOverview;
 }) {
-  const { t } = useTranslation('overview');
+  const { t, i18n } = useTranslation('overview');
   const format = useFormatters();
   const percent = usePercent();
   const [isTable, setTable] = useState(false);
@@ -76,16 +76,42 @@ export function ProgressPanel({
   const nodes = [overview, ...overview.packages];
   // A series nobody has a figure for is not shown: an empty one reads as nothing done.
   const series = SERIES.filter(({ key }) => nodes.some((node) => node[key] !== null));
+  const isArabic = i18n.resolvedLanguage === 'ar';
   const rows = [
-    { id: 'total', name: t('wholeProject'), node: overview as ProgressFigures },
-    ...overview.packages.map((node) => ({ id: node.wbsNodeId, name: node.name, node })),
+    {
+      id: 'total',
+      name: t('wholeProject'),
+      lang: undefined,
+      node: overview as ProgressFigures,
+    },
+    // A name is shown as somebody wrote it: the Arabic one where the node has it.
+    ...overview.packages.map((node) => ({
+      id: node.wbsNodeId,
+      ...(isArabic && node.nameAr
+        ? { name: node.nameAr, lang: 'ar' }
+        : { name: node.name, lang: 'en' }),
+      node,
+    })),
   ];
 
   return (
     <Panel
       id={id}
       title={t('progressTitle')}
-      aside={<span className="text-sm text-text-muted">{t('asOf', { date: asOf })}</span>}
+      aside={
+        <span className="flex flex-wrap items-center justify-end gap-x-4">
+          <span className="text-sm text-text-muted">{t('asOf', { date: asOf })}</span>
+          <button
+            type="button"
+            className={PANEL_LINK}
+            onClick={() => {
+              setTable((shown) => !shown);
+            }}
+          >
+            {isTable ? t('chart.hideTable') : t('chart.showTable')}
+          </button>
+        </span>
+      }
     >
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('chartCaption')}</caption>
@@ -94,7 +120,7 @@ export function ProgressPanel({
             <th scope="col" className="px-4 pt-3 pb-1 text-start font-normal md:px-5">
               {t('chart.package')}
             </th>
-            {!isTable && <td className="w-2/5 max-sm:hidden" />}
+            {!isTable && <td className="w-1/3 max-sm:hidden" />}
             {series.map(({ id: name }) => (
               <th
                 key={name}
@@ -120,11 +146,11 @@ export function ProgressPanel({
               <th
                 scope="row"
                 className={cx(
-                  'px-4 py-1.5 text-start md:px-5',
+                  'px-4 py-0.5 text-start md:px-5',
                   row.id !== 'total' && 'font-normal',
                 )}
               >
-                <bdi>{row.name}</bdi>
+                <bdi lang={row.lang}>{row.name}</bdi>
               </th>
               {!isTable && (
                 <td className="px-2 max-sm:hidden">
@@ -147,17 +173,6 @@ export function ProgressPanel({
           ))}
         </tbody>
       </table>
-      <div className="border-t border-divider px-4 md:px-5">
-        <button
-          type="button"
-          className={PANEL_LINK}
-          onClick={() => {
-            setTable((shown) => !shown);
-          }}
-        >
-          {isTable ? t('chart.hideTable') : t('chart.showTable')}
-        </button>
-      </div>
     </Panel>
   );
 }

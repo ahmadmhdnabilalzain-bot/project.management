@@ -91,6 +91,8 @@ export const grtDocumentRenderJobs = pgTable(
     /** The first time it was asked for and every time it was asked again. */
     requests: integer('requests').notNull().default(1),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    /** How often each company asked again, by organisation id: the limit is each company's own. */
+    asksByOrg: jsonb('asks_by_org').$type<Record<string, number>>().notNull().default({}),
   },
   (table) => [
     foreignKey({

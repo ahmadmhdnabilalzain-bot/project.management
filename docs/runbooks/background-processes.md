@@ -8,10 +8,10 @@ PostgreSQL.
 
 Each process serves two routes on its health port (relay `3001`, worker `3002`).
 
-| Request | 200 means | 503 means |
-| --- | --- | --- |
-| `GET /healthz` | A restart would not help | The relay loop stopped. The platform restarts the process. |
-| `GET /readyz` | Database, Valkey and (relay) the publishing loop are fine | The body names the check that is `down`. |
+| Request        | 200 means                                                 | 503 means                                                  |
+| -------------- | --------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /healthz` | A restart would not help                                  | The relay loop stopped. The platform restarts the process. |
+| `GET /readyz`  | Database, Valkey and (relay) the publishing loop are fine | The body names the check that is `down`.                   |
 
 Logs are one JSON object per line with `service` `relay` or `worker`. A healthy
 start logs `relay started` or `worker started`.
@@ -22,13 +22,13 @@ The relay is not ready until its first cycle got through, and again after three 
 in a row or 30 seconds without progress. The chart stops the old relay before it starts the new
 one, so a release that cannot publish leaves events waiting in PostgreSQL: roll back or fix it.
 
-| Check | Look at | Do |
-| --- | --- | --- |
-| `database` | Is PostgreSQL reachable? Did the role of this process change? | The relay accepts only `pm_relay`; neither process may hold a superuser, `BYPASSRLS`, table-owner or engine role. |
-| `valkey` | Reachability, `maxmemory-policy`, `maxmemory` | Restore `noeviction` with a memory limit. Nothing is lost while it is down. |
-| `timerDatabase` | The worker's `WORKFLOW_TIMER_DATABASE_URL` | It accepts only `pm_timer`, with no other role. |
-| `relayDatabase` | With `--with-relay` only: the relay's own login, next to the worker's `database` | As for `database`, for `EVENTS_RELAY_DATABASE_URL`. |
-| `relay` | `relay tick failed`, `lease too short` or `VALKEY_POLICY_INVALID` in the log | No cycle that made progress for 30 seconds: fix the database or Valkey error the log names, then restart if it stays. |
+| Check           | Look at                                                                          | Do                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `database`      | Is PostgreSQL reachable? Did the role of this process change?                    | The relay accepts only `pm_relay`; neither process may hold a superuser, `BYPASSRLS`, table-owner or engine role.     |
+| `valkey`        | Reachability, `maxmemory-policy`, `maxmemory`                                    | Restore `noeviction` with a memory limit. Nothing is lost while it is down.                                           |
+| `timerDatabase` | The worker's `WORKFLOW_TIMER_DATABASE_URL`                                       | It accepts only `pm_timer`, with no other role.                                                                       |
+| `relayDatabase` | With `--with-relay` only: the relay's own login, next to the worker's `database` | As for `database`, for `EVENTS_RELAY_DATABASE_URL`.                                                                   |
+| `relay`         | `relay tick failed`, `lease too short` or `VALKEY_POLICY_INVALID` in the log     | No cycle that made progress for 30 seconds: fix the database or Valkey error the log names, then restart if it stays. |
 
 ## The relay is stuck
 
@@ -84,6 +84,7 @@ are written again within a minute.
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
+| `site.meeting-generation` | 1 day | 10 min | Makes the next meeting of a recurring series that has none ahead: [below](#meeting-series) |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
@@ -92,12 +93,12 @@ rescan and 3 minutes for the workflow timers. The rule files do not
 exist yet (ADR-0018 slice 8); until then, set this rule up in the client's alerting. A job that is
 switched off records nothing and must be left out.
 
-| `outcome` | Meaning |
-| --- | --- |
+| `outcome`   | Meaning                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
 | `succeeded` | Done. `complete: 0` means it stopped part way; the next run goes on from there, and its counts include this one's. |
-| `failed` | `cause` names the error class. It runs again at the next interval; consumers are not affected. |
-| `timed_out` | Over its time limit and abandoned. Find what hangs: the store or the database. |
-| `skipped` | The abandoned run is still going in this process. Restart the worker if it stays. |
+| `failed`    | `cause` names the error class. It runs again at the next interval; consumers are not affected.                     |
+| `timed_out` | Over its time limit and abandoned. Find what hangs: the store or the database.                                     |
+| `skipped`   | The abandoned run is still going in this process. Restart the worker if it stays.                                  |
 
 If a worker dies during a run, the job pauses for about a minute, then the interrupted run is
 repeated on another worker.
@@ -156,13 +157,13 @@ A run fires at most 100 timers, one after the other. Its line counts `fired`, `d
 `noAccess`, `notDue`, `moduleOff`, `busy` and `failed`. `more: 1` means the batch was full: after an
 outage the backlog is worked off at 100 a minute. `more: 1` on every run for an hour means the job does not keep up.
 
-| Log line (`event`) | Meaning | Do |
-| --- | --- | --- |
-| `workflow.timer_failed` | A try failed. It is tried again later, up to 8 times. | Nothing, unless it repeats; `errorCode` says what failed. |
-| `workflow.timer_parked` | **The deadline action did not happen** and is not tried again (`workflow_timers_parked_total`). | Fix the cause, then put the timer back: "Timers that fail" in the [workflow README](../../apps/api/src/modules/platform/workflow/README.md). |
-| `workflow.timer_blocked` | The company cannot see the record any more (`workflow_timers_blocked_total`). Tried hourly. | As above: fix the grant or contract membership. |
-| `workflow.deemed_withheld` | A deemed outcome was not granted: `reason` is `late`, `access_lost` or `restored`. | A person decides the step. |
-| `workflow.timer_gauge_failed` | The age of the oldest due timer could not be read. | Check the `pm_timer` login and the database. |
+| Log line (`event`)            | Meaning                                                                                         | Do                                                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workflow.timer_failed`       | A try failed. It is tried again later, up to 8 times.                                           | Nothing, unless it repeats; `errorCode` says what failed.                                                                                    |
+| `workflow.timer_parked`       | **The deadline action did not happen** and is not tried again (`workflow_timers_parked_total`). | Fix the cause, then put the timer back: "Timers that fail" in the [workflow README](../../apps/api/src/modules/platform/workflow/README.md). |
+| `workflow.timer_blocked`      | The company cannot see the record any more (`workflow_timers_blocked_total`). Tried hourly.     | As above: fix the grant or contract membership.                                                                                              |
+| `workflow.deemed_withheld`    | A deemed outcome was not granted: `reason` is `late`, `access_lost` or `restored`.              | A person decides the step.                                                                                                                   |
+| `workflow.timer_gauge_failed` | The age of the oldest due timer could not be read.                                              | Check the `pm_timer` login and the database.                                                                                                 |
 
 The lines carry the timer, tenant and project ids only.
 
@@ -198,14 +199,25 @@ worker reaches no further than the job needs: the timer job alone is handed the 
 which writes nothing and reads only what "The workflow timers" lists, and the audit verification
 alone the `pm_auditor` login, which reads the audit log and writes nothing.
 
+### Meeting series
+
+A meeting that is closed or cancelled makes the next one at once. This job catches the series
+whose meetings nobody closed. It works as the company that runs the series, so a company that is
+suspended or removed is not visited.
+
+The log line counts `companies`, `series`, `generated` and `failed`. Each failure also logs
+`MEETING_GENERATION_FAILED` with the project, the series and the error class; the other series
+are not held up, and the next run tries again. A common cause is a project without a code.
+
 ## Documents made for a record (review sheets and stamped drawings)
 
 The worker makes them (consumer `documents.render`) while the `document-control` module is on.
 
 - It needs the render instance: `RENDERER_URL`, `RENDERER_USERNAME` and `RENDERER_PASSWORD`, all
-  three or none. Without them the worker starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay
-  `queued`. Locally: `make dev-up`, then `http://localhost:3001` with the development login of
-  `infra/renderer/compose.yaml`. **The Helm chart does not ship a renderer yet.**
+  three or none. The production worker does not start without them while the module is on;
+  elsewhere it starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay `queued`. The Helm chart runs
+  one ([renderer](renderer.md)). Locally: `make dev-up`, then `http://localhost:3001` with the
+  development login of `infra/renderer/compose.yaml`.
 - It files the PDF with the document jobs' storage identity (below). A stamped drawing also needs
   `qpdf` and the memory of the compositor, as a canonical copy does; the two run one at a time.
 - A job's state is in `grt_document_render_jobs`: `failure_code`, and for a content error
@@ -214,6 +226,47 @@ The worker makes them (consumer `documents.render`) while the `document-control`
   five minutes, is put back when somebody who may read the document asks again (consumer
   `documents.render-again`; `requests` counts, six at most). Audit action:
   `submittal.documents_asked_again`.
+
+## Programs that read uploaded files
+
+`qpdf`, the PDF compositor and the DXF converter are started confined: each gets its own files, no
+connection and no other process. **The server needs Linux 5.13 or later with Landlock enabled**:
+`landlock` in the kernel's `lsm=` list (`cat /sys/kernel/security/lsm`), and a container profile
+that allows the Landlock and seccomp system calls (Docker's default does).
+
+**Before an installation or a move to another host**, run in the API image on that host:
+
+```sh
+perl confine/confine.pl -- /usr/bin/true && echo confined
+```
+
+Where it fails, nothing that reads an upload is run:
+
+- The worker's `/readyz` shows `confinement: down`, so a rollout stops there. Its other jobs run.
+- The worker logs `CONFINEMENT_UNAVAILABLE` at start, with the reason and the jobs it holds back:
+  canonical copies, DXF conversions, and renderings (review sheets and stamped drawings). They stay
+  queued and spend no attempt. Put the server right and restart the worker.
+- The API logs the same code at start, and refuses print copies. It stays ready.
+
+## The PDF of a DXF drawing
+
+The worker makes it (consumer `documents.dxf-conversion`). It is **off** unless the installation
+asks for it:
+
+- Build the API image with `--build-arg DRAWING_CONVERTER=true`: it adds Python and the pinned
+  libraries under `/opt/pm-cad`. The default image has neither.
+- Set `DRAWING_CONVERSION_ENABLED=true` on the API **and** the worker. The API then accepts
+  `image/vnd.dxf` uploads; the worker converts them after they pass the virus scan.
+- **Give the worker 2 GiB of memory** (Helm: `worker.resources.limits.memory: 2Gi`): the converter
+  runs beside the compositor and the other jobs.
+- One file at a time per worker, in a confined process of its own (above): two minutes, 1 GiB of
+  address space, 300,000 drawn entities (every copy of a block counts) and 1,000,000 strokes
+  (every dash and hatch line). A larger drawing is refused as `TOO_LARGE`; 120,000 separate lines
+  fit. The uploader splits the drawing or uploads a PDF.
+- A job's state, failure code and the list of what could not be drawn are in
+  `grt_conversion_jobs`. A `failed` file is not tried again: the company uploads a PDF, or a
+  corrected DXF. Audit action of the uploader's check: `drawing.conversion_confirmed`.
+- Switching it off again keeps the PDFs already made. A job still queued stays queued.
 
 ## The canonical copy of an uploaded PDF
 
@@ -282,13 +335,13 @@ event **without** a job row is dead-lettered (`HANDLER_NON_RETRYABLE`; the worke
 `--since` no earlier than the release that began writing its jobs. A dry run cannot tell which
 events have a job.
 
-| Flag | Meaning |
-| --- | --- |
-| `--consumer <name>` | Required. An unknown name prints the registered ones. |
-| `--since <time>` | Required. ISO time with offset, by when the event was written. |
-| `--until <time>` | Default: the start of the run. |
-| `--execute` | Without it the command only counts and changes nothing. |
-| `--reason <code>` | Required with `--execute`: `consumer-added`, `queue-data-lost`, `rollback` or `handler-fixed`. |
+| Flag                | Meaning                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `--consumer <name>` | Required. An unknown name prints the registered ones.                                          |
+| `--since <time>`    | Required. ISO time with offset, by when the event was written.                                 |
+| `--until <time>`    | Default: the start of the run.                                                                 |
+| `--execute`         | Without it the command only counts and changes nothing.                                        |
+| `--reason <code>`   | Required with `--execute`: `consumer-added`, `queue-data-lost`, `rollback` or `handler-fixed`. |
 
 Run it without `--execute` first and read `eligible`. `tooOld` (over 33 days, which no consumer
 accepts) and `quarantined` rows are not sent. Each tenant's audit log gets one
@@ -343,15 +396,15 @@ The command is `processes/dead-letters.js`, with the relay's login, the applicat
 Valkey, and no signing key. It reads by default and changes something only with `--execute`. It
 shows ids and codes, never a payload. Its log lines are the record of what was done.
 
-| Arguments | What it does |
-| --- | --- |
-| `list` | Dead letters per consumer, and the number of quarantined rows |
-| `list --consumer <name>` | The dead letters of one consumer, oldest first |
-| `replay --consumer <name> --all` (or `--event <id>`) | Moves them back to waiting. The inbox applies each once. `--limit N` (default 50) |
+| Arguments                                                  | What it does                                                                       |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `list`                                                     | Dead letters per consumer, and the number of quarantined rows                      |
+| `list --consumer <name>`                                   | The dead letters of one consumer, oldest first                                     |
+| `replay --consumer <name> --all` (or `--event <id>`)       | Moves them back to waiting. The inbox applies each once. `--limit N` (default 50)  |
 | `discard --consumer <name> --event <id> --reason "<text>"` | Removes one for good. The reason is logged: no names, amounts or document contents |
-| `quarantine-list` | Quarantined rows, oldest first |
-| `quarantine-release --event <id>` | The relay claims the row again |
-| `copy-restart --attachment <id>` | Asks again for one canonical copy that stays queued |
+| `quarantine-list`                                          | Quarantined rows, oldest first                                                     |
+| `quarantine-release --event <id>`                          | The relay claims the row again                                                     |
+| `copy-restart --attachment <id>`                           | Asks again for one canonical copy that stays queued                                |
 
 - A replay refuses `INVALID_ENVELOPE_SIGNATURE`, a security signal, unless `--force` is given.
 - `UNKNOWN_EVENT_VERSION` in the failed set: no running worker knows the event. Upgrade the
@@ -413,3 +466,44 @@ is too small for the load or a query hangs. Look at `db.client.connection.count`
 `pm.db.pool.role`: all connections `used` while `db.client.operation.duration` records few
 completions means queries are stuck, so look for locks and long statements in PostgreSQL. Many
 completions mean load: raise the pool size. Only the API exports these metrics today.
+
+## Sending documents by email
+
+The worker hands to the mail server what a person sends to a subcontractor
+([design](../design/send-to-subcontractor.md)). It is off until these are set.
+
+| Variable | Process | Meaning |
+| --- | --- | --- |
+| `MAIL_ADDRESS_SEALING_KEY` | API and worker | 32 random bytes, base64, from the secret manager. Without it no contact can be added |
+| `MAIL_ADDRESS_SEALING_KEY_ID` | API and worker | Name of the key, `v1` by default |
+| `MAIL_ADDRESS_EARLIER_KEYS` | API and worker | `id:base64` pairs, by commas: keys that only read |
+| `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT` | worker | The mail server. Without a host a send fails with "not set up" |
+| `MAIL_SMTP_SECURE` | worker | `true` for TLS from the start; otherwise the connection is upgraded or refused |
+| `MAIL_SMTP_USERNAME`, `MAIL_SMTP_PASSWORD` | worker | Both or neither |
+| `MAIL_FROM` | worker | The sender's address of the installation |
+
+- **Losing the key** makes every stored address unreadable: back it up with the other keys. Such a
+  contact is listed without its address; retire it and add it again.
+- The worker reads the files with its document storage identity, so it needs one.
+- A send gets eight tries, over about twenty minutes. After the last one it ends as not sent, "the
+  mail server could not be reached", and replaying its dead letter does nothing: the sender sends
+  anew. A dead letter of a send that is still waiting (another fault) is not sent either once the
+  same files have been sent to that contact again, or after 24 hours.
+- "Not sure it arrived": the server may or may not have taken the message. Look for the
+  `Message-ID` (`documents.send.<send id>`) in the mail server's log before anyone sends again.
+- Half-set mail settings: `/readyz` of the worker is down on `mail` and the log has
+  `MAIL_HALF_SET` with the variable. A worker that is not ready holds a rolling update.
+- The job `documents.erase-retired-contacts` runs every six hours.
+
+**Rotate the sealing key.**
+
+1. Make 32 new random bytes and give them a new id, for example `v2`.
+2. Set `MAIL_ADDRESS_EARLIER_KEYS` to the old `id:base64` (keep those already listed),
+   `MAIL_ADDRESS_SEALING_KEY_ID` to the new id and `MAIL_ADDRESS_SEALING_KEY` to the new key, on the
+   API and the worker together.
+3. Keep the old key in the list as long as a contact it sealed is in use. Nothing re-seals a
+   contact: retiring and adding it again moves it to the new key.
+
+**Kubernetes.** `documentMail.enabled: true`, `documentMail.sealingKey.secretRef`, and the server
+under `smtp`. Off by default. The API is given the sealing key and no mail server setting. The story
+compose file passes the same variables through from the shell, empty by default.

@@ -21,10 +21,16 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './auth-session-harness.js';
+import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { makeCopy } from './made-copies.js';
 import { switchesWithOff } from './module-switches.js';
 
 export const SECOND_CONTRACTOR = randomUUID();
+/** A second consultant office. A test that needs it adds the company, then `join`s. */
+export const SUPERVISOR = randomUUID();
+/** Two design offices, one for the trade a test names and one for another. */
+export const DESIGNER = randomUUID();
+export const OTHER_DESIGNER = randomUUID();
 export const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer', disciplines: 'all' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller', disciplines: 'all' },
@@ -32,8 +38,13 @@ export const PEOPLE = {
   mechanical: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['MEP'] },
   // Seated on request with `join`: a project manager could also take the contractor's check.
   manager: { org: IDS.contractor, role: 'project_manager', disciplines: 'all' },
+  controller: { org: IDS.consultant, role: 'consultant_document_controller', disciplines: 'all' },
+  successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
+  supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
+  designer: { org: DESIGNER, role: 'resident_engineer', disciplines: 'all' },
+  otherDesigner: { org: OTHER_DESIGNER, role: 'resident_engineer', disciplines: 'all' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -107,7 +118,20 @@ async function addSecondContractor(): Promise<void> {
   );
 }
 
-export async function startWorld(): Promise<void> {
+/** Seated by the test that needs them: their roles would change who holds a step elsewhere. */
+const JOIN_LATER: ReadonlySet<Person> = new Set([
+  'manager',
+  'controller',
+  'successor',
+  'supervisor',
+  'designer',
+  'otherDesigner',
+]);
+
+/** No parameter of its own: it is handed to `beforeAll` as it is. */
+export const startWorld = (): Promise<void> => startWorldWith({});
+
+export async function startWorldWith(env: Record<string, string>): Promise<void> {
   keys.rotateTo('k1');
   fixture = await startGrantsFixture({ poolMax: 6 });
   await addSecondContractor();
@@ -129,9 +153,9 @@ export async function startWorld(): Promise<void> {
       publishedBy: randomUUID(),
     }),
   );
-  app = await startAuthApp({}, undefined, fixture.database);
+  app = await startAuthApp(env, undefined, fixture.database);
   for (const name of Object.keys(PEOPLE) as Person[]) {
-    if (name !== 'manager') await join(name);
+    if (!JOIN_LATER.has(name)) await join(name);
   }
 }
 
@@ -142,6 +166,30 @@ export async function join(name: Person): Promise<void> {
   browsers.set(name, browser);
 }
 
+/** A fresh sign-in, followed through the fake identity provider as the browser would. */
+export async function stepUp(who: Person): Promise<void> {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  const start = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/sign');
+  expect(start.statusCode, start.body).toBe(302);
+  const target = new URL(String(start.headers.location));
+  const code = app.idp.issueCode({
+    sub: who,
+    nonce: target.searchParams.get('nonce') ?? '',
+    challenge: target.searchParams.get('code_challenge') ?? '',
+    acr: 'pm-mfa',
+  });
+  const back = await browser.request(
+    'GET',
+    `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,
+  );
+  expect(back.statusCode, back.body).toBe(302);
+}
+
+/** The database as the application sees it for one company. */
+export const asCompany = <T>(orgId: string, work: (tx: TenantTransaction) => Promise<T>) =>
+  fixture.asParty(orgId, work);
+
 export async function stopWorld(): Promise<void> {
   await closeAuthApps();
   await fixture.stop();
@@ -149,7 +197,7 @@ export async function stopWorld(): Promise<void> {
 
 export function call(
   who: Person,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
   options: { body?: object; version?: number } = {},
 ) {
@@ -185,7 +233,8 @@ async function uploaded(revisionId: string): Promise<string> {
       IDS.contractor,
       userOf('engineer'),
       FILE_BYTES,
-      `test/protected-${id}`,
+      // The form a download signs a link for.
+      `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
     ],
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
@@ -269,17 +318,23 @@ export async function sent(): Promise<string> {
   return id;
 }
 
-async function completeAndSend(id: string, revisionId: string): Promise<void> {
+/** Names the two files a material submittal needs on the draft that is open. */
+export async function upload(id: string, revisionId?: string): Promise<void> {
+  const on = revisionId ?? (await read('engineer', id)).revisionId;
   for (const role of ['datasheet', 'compliance_statement']) {
     const { rowVersion } = await read('engineer', id);
     const named = await call(
       'engineer',
       'PUT',
-      `${BASE}/submittals/${id}/files/${await uploaded(revisionId)}`,
+      `${BASE}/submittals/${id}/files/${await uploaded(on)}`,
       { body: { role }, version: rowVersion },
     );
     expect(named.statusCode, named.body).toBe(200);
   }
+}
+
+export async function completeAndSend(id: string, revisionId: string): Promise<void> {
+  await upload(id, revisionId);
   const response = await call('engineer', 'POST', `${BASE}/submittals/${id}/submit`, {
     version: (await read('engineer', id)).rowVersion,
   });

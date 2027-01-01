@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { LANGUAGE_STORAGE_KEY } from '../i18n/language-preference';
 import type { Language } from '../i18n/resources';
 import { seriousViolations } from '../test/axe';
+import { TEST_PROJECT } from '../test/fake-ids';
 import { renderApp } from '../test/render-app';
 
 describe.each([
@@ -13,7 +14,7 @@ describe.each([
   'app shell in $language ($dir)',
   ({ language, dir }) => {
     it('sets_html_lang_and_dir', async () => {
-      await renderApp({ language });
+      await renderApp({ path: '/my-work', language });
       await screen.findByRole('main');
       expect(document.documentElement.lang).toBe(language);
       expect(document.documentElement.dir).toBe(dir);
@@ -31,7 +32,7 @@ describe.each([
     );
 
     it('has_one_main_landmark_one_h1_and_a_labelled_navigation', async () => {
-      await renderApp({ language });
+      await renderApp({ path: '/my-work', language });
       const main = await screen.findByRole('main');
 
       expect(screen.getAllByRole('main')).toHaveLength(1);
@@ -43,7 +44,7 @@ describe.each([
 
 describe('keyboard and focus', () => {
   it('makes_the_skip_link_the_first_tab_stop_and_moves_focus_to_main', async () => {
-    await renderApp();
+    await renderApp({ path: '/my-work' });
     const skip = await screen.findByRole('link', { name: 'Skip to main content' });
 
     await userEvent.tab();
@@ -54,10 +55,10 @@ describe('keyboard and focus', () => {
   });
 
   it('reaches_every_control_with_the_keyboard_in_a_sensible_order', async () => {
-    await renderApp();
+    await renderApp({ path: '/my-work' });
     await screen.findByRole('main');
     const order: string[] = [];
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       await userEvent.tab();
       const element = document.activeElement;
       order.push(element?.getAttribute('aria-label') ?? element?.textContent.trim() ?? '');
@@ -68,6 +69,7 @@ describe('keyboard and focus', () => {
       'Menu',
       'MubinFlow - Projects',
       'Switch project',
+      'Switch language to العربية',
       'Updates',
       'Account menu for Dev User',
       'Collapsible navigation',
@@ -77,9 +79,10 @@ describe('keyboard and focus', () => {
 
 describe('language switch', () => {
   it('flips_to_arabic_rtl_updates_the_text_and_persists_the_choice', async () => {
-    await renderApp();
-    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Switch language to العربية/ }));
+    await renderApp({ path: '/my-work' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Switch language to العربية/ }),
+    );
 
     await waitFor(() => {
       expect(document.documentElement.dir).toBe('rtl');
@@ -90,7 +93,7 @@ describe('language switch', () => {
   });
 
   it('flips_back_to_english_ltr', async () => {
-    await renderApp({ language: 'ar' });
+    await renderApp({ path: '/my-work', language: 'ar' });
     await userEvent.click(await screen.findByRole('button', { name: /قائمة الحساب/ }));
     await userEvent.click(screen.getByRole('button', { name: /English/ }));
 
@@ -113,23 +116,25 @@ describe('phone menu', () => {
     await userEvent.click(within(panel).getByRole('link', { name: 'Home' }));
 
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(await screen.findByRole('heading', { level: 1, name: 'My work' })).toBeInTheDocument();
+    // Home is the page of the one project this person has.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: TEST_PROJECT.name }),
+    ).toBeInTheDocument();
   });
 });
 
 describe('user menu', () => {
-  it('holds_the_theme_and_language_controls', async () => {
-    await renderApp();
+  it('holds_the_theme_and_the_header_holds_the_language', async () => {
+    await renderApp({ path: '/my-work' });
     await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
 
     expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Switch language to/ })).toBeInTheDocument();
     expect(screen.getByText('Theme')).toBeInTheDocument();
-    expect(screen.getByText('Language')).toBeInTheDocument();
   });
 
   it('opens_closes_with_escape_returning_focus_and_signs_out', async () => {
-    const { api, assign } = await renderApp();
+    const { api, assign } = await renderApp({ path: '/my-work' });
     const trigger = await screen.findByRole('button', { name: /Account menu for Dev User/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
@@ -148,7 +153,7 @@ describe('user menu', () => {
   });
 
   it('closes_when_the_user_clicks_elsewhere', async () => {
-    await renderApp();
+    await renderApp({ path: '/my-work' });
     const trigger = await screen.findByRole('button', { name: /Account menu/ });
     await userEvent.click(trigger);
 

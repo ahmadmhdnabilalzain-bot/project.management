@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-meadowlark-ceilings-pm",
+    "nationality": "IN",
+    "startDay": -352,
+    "inductionDay": -352,
+    "attendance": "PPPPPPPPAPPPPPPPPPPPPPPPPLPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0238",
+        "day": 489
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0239",
+        "day": 526
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0240",
+        "day": 563
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0241",
+        "day": 600
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0242",
+        "day": 14
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0243",
+        "day": 674
+      }
+    ]
+  },
+  {
+    "id": "pos-meadowlark-ceilings-foreman",
+    "nationality": "IN",
+    "startDay": -229,
+    "inductionDay": -229,
+    "attendance": "PPAPPPPPPPPLPPPPPPPPPAPLPPLPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0244",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0245",
+        "day": 108
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0246",
+        "day": 145
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0247",
+        "day": 11
+      }
+    ]
+  }
+]

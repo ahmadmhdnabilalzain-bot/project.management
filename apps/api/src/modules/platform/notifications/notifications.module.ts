@@ -21,10 +21,11 @@ import { NOTIFICATION_SOURCES, type NotificationSources } from './registration.j
       useFactory: (
         database: Database,
         logger: PinoLogger,
-        { switches, describers }: NotificationSources,
+        { switches, describers, workSources }: NotificationSources,
       ): MyWork => {
         logger.setContext(MyWork.name);
-        return new MyWork({ database, switches, describers, logger, clock: systemClock });
+        const clock = systemClock;
+        return new MyWork({ database, switches, describers, workSources, logger, clock });
       },
     },
     {
