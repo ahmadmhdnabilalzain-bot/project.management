@@ -32,7 +32,8 @@ test('signs in and returns to the page asked for, then signs out', async ({ page
   await page.getByRole('button', { name: 'Sign in' }).click();
   // The account is a main contractor's: picking another portal is said, and changes nothing else.
   await page.getByRole('button', { name: 'Consultant' }).click();
-  await expect(page.getByRole('status')).toContainText(
+  // A page that is still loading has a status line of its own.
+  await expect(page.getByRole('status').filter({ hasText: 'You picked' })).toContainText(
     'You picked the Consultant portal. Your account belongs to the Main contractor portal',
   );
 });

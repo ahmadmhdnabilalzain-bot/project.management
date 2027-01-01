@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "paymentClaims": "Payment claims"
+    "paymentClaims": "Payment claims",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",

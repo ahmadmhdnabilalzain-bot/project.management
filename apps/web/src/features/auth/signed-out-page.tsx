@@ -13,16 +13,18 @@ import { sanitizeReturnTo } from './return-to';
  */
 export function SignedOutPage() {
   const { t } = useTranslation('auth');
-  const { apiBasePath, assign, storage } = useAuthPlatform();
+  const { apiBasePath, assign, storage, hasSignInCards = false } = useAuthPlatform();
   const search = useRouterState({ select: (state) => state.location.searchStr });
   const params = new URLSearchParams(search);
   useDocumentTitle(t('signedOut.title'));
   const reason = params.get('reason');
   // Whoever picks up the device types the password; the way back is checked like any other.
   const hasExpired = reason === 'expired';
+  // Without cards our own page asks for the party first; a card is that choice by itself (L-080).
+  const firstPage = hasSignInCards ? loginUrl(apiBasePath, '/') : '/sign-in';
   const signIn = hasExpired
     ? loginUrl(apiBasePath, sanitizeReturnTo(params.get('return_to')), { isFresh: true })
-    : '/sign-in';
+    : firstPage;
 
   return (
     <AuthScreen>

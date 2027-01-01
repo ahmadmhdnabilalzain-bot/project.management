@@ -20,6 +20,7 @@ import { StepUpPrompt } from './step-up-prompt';
 import { useSessionQuery, type SessionState } from './session';
 import { usePageHeading } from './use-page-heading';
 import { useSignOut } from './use-sign-out';
+import { Waiting } from './waiting';
 
 /**
  * Renders its children only for a signed-in person acting for a company. Anyone else is sent to
@@ -185,16 +186,5 @@ function SessionUnavailable({
       onRetry={onRetry}
       headingLevel={1}
     />
-  );
-}
-
-function Waiting({ message }: { readonly message: 'signingIn' | 'redirecting' }) {
-  const { t } = useTranslation('auth');
-  return (
-    <AuthScreen>
-      <p role="status" className="text-text-muted">
-        {t(message)}
-      </p>
-    </AuthScreen>
   );
 }
