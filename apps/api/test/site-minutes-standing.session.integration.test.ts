@@ -3,6 +3,7 @@ import { issuedMinutesSchema, meetingMinutesSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   BASE,
+  alsoSeat,
   asCompany,
   client,
   consultant,
@@ -101,6 +102,52 @@ describe('minutes of a meeting whose company was suspended since', () => {
       expect(problem.detail).toMatch(/^Item 2: Org .*Choose another company\.$/);
     },
   );
+});
+
+describe('a company with more than one place', () => {
+  const held = (id: string) => `select id from meeting_minutes where id = '${id}'`;
+
+  it.each([
+    ['invited', { status: 'invited' }],
+    ['suspended', { status: 'suspended' }],
+  ] as const)('is_no_reader_because_of_a_%s_place_of_a_reading_kind', async (name, place) => {
+    const other = await party('main_contractor', 'project_manager');
+    await alsoSeat(other.person.organisationId, 'supervision_consultant', place);
+    const found = await meeting(`TWO${name.slice(0, 3).toUpperCase()}`);
+    const issued = await issuedOf(found.id, [note('Progress')]);
+
+    expect(await textsFor(other, issued.id)).toBe(404);
+    expect(await asCompany(other, held(issued.id))).toEqual([]);
+  });
+
+  it('is_given_nothing_while_its_place_with_a_login_is_suspended', async () => {
+    const stopped = await party('main_contractor', 'project_manager');
+    const orgId = stopped.person.organisationId;
+    await alsoSeat(orgId, 'domestic_subcontractor', { accessMode: 'record_only' });
+    const found = await meeting('TWOSTP', { alsoInvite: [stopped] });
+    await setStanding(stopped, 'suspended');
+    const issued = await issuedOf(found.id, [note('Progress')]);
+
+    expect(issued.withoutCopy).toEqual([
+      expect.objectContaining({ organisationId: orgId, reason: 'suspended', mayGive: false }),
+    ]);
+    expect(await asCompany(stopped, held(issued.id))).toEqual([]);
+  });
+
+  it('has_no_login_once_its_place_with_one_has_ended', async () => {
+    const gone = await party('main_contractor', 'project_manager');
+    const orgId = gone.person.organisationId;
+    await alsoSeat(orgId, 'domestic_subcontractor', { accessMode: 'record_only' });
+    const found = await meeting('TWOEND', { alsoInvite: [gone] });
+    await setStanding(gone, 'removed');
+    const issued = await issuedOf(found.id, [task('Repaint', { organisationId: orgId })]);
+
+    // The main contractor carries its action, as for any company without a login (L-061).
+    expect(issued.items[0]?.action?.organisationId).not.toBe(orgId);
+    expect(issued.items[0]?.action?.forOrganisationName).not.toBeNull();
+    expect(issued.withoutCopy).toEqual([]);
+    expect(await asCompany(gone, held(issued.id))).toEqual([]);
+  });
 });
 
 describe('the companies that were given no copy', () => {

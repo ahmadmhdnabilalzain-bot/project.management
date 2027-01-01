@@ -10,7 +10,10 @@ export interface Company {
   readonly hasLogin: boolean;
   /** A login on any place it has or had: counts only for naming a copy that was held back. */
   readonly hadLogin: boolean;
-  /** The party types of its places that are not ended. */
+  /**
+   * The kinds of its places with a login that give it its standing. A reader that is given a copy
+   * is so by an active place; a suspended one is only named as held back.
+   */
   readonly partyTypes: readonly string[];
 }
 
@@ -30,28 +33,43 @@ const standingOf = ({ status, deleted }: Place): Standing => {
   return status === 'invited' ? 'not_joined' : 'left';
 };
 
-/** One company per organisation, from every place it has or had: the best of them counts. */
-export function companiesOf(places: readonly Place[]): ReadonlyMap<string, Company> {
-  const byCompany = new Map<string, Place[]>();
-  for (const place of places) {
-    byCompany.set(place.organisationId, [...(byCompany.get(place.organisationId) ?? []), place]);
-  }
-  return new Map([...byCompany].map(([id, own]) => [id, companyOf(id, own)]));
-}
+const best = (places: readonly Place[]): Standing =>
+  places
+    .map(standingOf)
+    .reduce((found, next) => (ORDER.indexOf(next) < ORDER.indexOf(found) ? next : found), 'left');
 
+/**
+ * The places with a login decide for a company that has one: a place without a login never makes
+ * a stopped company take part. Once all its places with a login have ended, a company that still
+ * has a place without one is a company without a login (L-061).
+ */
 function companyOf(organisationId: string, places: readonly Place[]): Company {
-  const standing = ORDER[Math.min(...places.map((place) => ORDER.indexOf(standingOf(place))))];
-  if (standing === undefined) throw new Error('A company has at least one place.');
-  const login = (place: Place) => place.accessMode === 'user';
+  const signsIn = places.filter((place) => place.accessMode === 'user');
+  const without = places.filter((place) => place.accessMode !== 'user');
+  const login = best(signsIn);
+  const usesLogin = signsIn.length > 0 && (login !== 'left' || best(without) === 'left');
+  const standing = usesLogin ? login : best(without);
   return {
     organisationId,
     standing,
-    hasLogin: standing !== 'left' && places.some((p) => standingOf(p) === standing && login(p)),
-    hadLogin: places.some(login),
-    partyTypes: places
-      .filter((place) => standingOf(place) !== 'left')
-      .map((place) => place.partyType),
+    hasLogin: usesLogin && standing !== 'left',
+    hadLogin: signsIn.length > 0,
+    partyTypes:
+      standing === 'left'
+        ? []
+        : signsIn.filter((p) => standingOf(p) === standing).map((p) => p.partyType),
   };
+}
+
+/** One company per organisation, from every place it has or had on the project. */
+export function companiesOf(places: readonly Place[]): ReadonlyMap<string, Company> {
+  const byCompany = new Map<string, Place[]>();
+  for (const place of places) {
+    const found = byCompany.get(place.organisationId);
+    if (found) found.push(place);
+    else byCompany.set(place.organisationId, [place]);
+  }
+  return new Map([...byCompany].map(([id, own]) => [id, companyOf(id, own)]));
 }
 
 /** Whether a record is meant to reach the company: now, or once what holds it back is over. */

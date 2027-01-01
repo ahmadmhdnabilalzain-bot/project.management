@@ -66,6 +66,19 @@ export const setStanding = async (who: Party, status: 'active' | 'suspended' | '
   ]);
 };
 
+/** A further place of a company on the project, beside the one it signs in with. */
+export const alsoSeat = async (
+  organisationId: string,
+  partyType: string,
+  { status = 'active', accessMode = 'user' } = {},
+): Promise<void> => {
+  await fixtureRun(
+    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status, access_mode)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [randomUUID(), TENANT, PROJECT, organisationId, partyType, status, accessMode],
+  );
+};
+
 /** Runs `work` while the administrator holds a row, so that requests queue behind it. */
 export const holding = async <T>(
   text: string,
