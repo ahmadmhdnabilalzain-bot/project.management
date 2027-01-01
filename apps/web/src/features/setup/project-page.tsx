@@ -15,7 +15,7 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { AppointDialog } from './appoint-dialog';
 import { useParticipantName } from './company-name';
@@ -36,7 +36,7 @@ export function ProjectPage() {
   const projects = useRegisteredProjects(user);
   const project = projects.data?.find((one) => one.id === projectId);
   const title = project?.name ?? t('projects.title');
-  useDocumentTitle(title);
+  useRefusableTitle(title, projects.error);
   const breadcrumbs = [{ label: t('projects.title'), to: '/set-up/projects' }, { label: title }];
 
   if (projects.isPending) return <Skeleton />;

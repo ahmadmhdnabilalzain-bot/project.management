@@ -13,7 +13,7 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { useParticipantName } from './company-name';
 import { ConfirmDialog } from './confirm-dialog';
@@ -39,7 +39,7 @@ export function ParticipantPage() {
   const project = projects.data?.find((one) => one.id === projectId);
   const participation = participations.data?.find((one) => one.participantId === participantId);
   const title = participation ? nameOf(participation) : t('projects.title');
-  useDocumentTitle(title);
+  useRefusableTitle(title, participations.error, projects.error);
   const breadcrumbs = [
     { label: t('projects.title'), to: '/set-up/projects' },
     { label: project?.name ?? '', to: `/set-up/projects/${projectId}` },

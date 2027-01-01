@@ -16,7 +16,7 @@ import {
 } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { useCompanyName } from './company-name';
 import { ConfirmDialog } from './confirm-dialog';
@@ -31,7 +31,7 @@ export function CompanyPage() {
   const nameOf = useCompanyName();
   const company = companies.data?.find((one) => one.id === companyId);
   const title = company ? nameOf(company) : t('companies.title');
-  useDocumentTitle(title);
+  useRefusableTitle(title, companies.error);
 
   const breadcrumbs = [{ label: t('company.back'), to: '/set-up/companies' }, { label: title }];
   if (companies.isPending) return <Skeleton />;

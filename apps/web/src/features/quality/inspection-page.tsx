@@ -4,7 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isRefusal } from '../../api/errors';
 import { Badge, Button, ErrorState, PageHeader, Skeleton } from '../../components/ui';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { CancelDialog } from './cancel-dialog';
@@ -35,7 +35,7 @@ export function InspectionPage() {
   const { inspectionId = '' }: { inspectionId?: string } = useParams({ strict: false });
   const user = useSignedInUser();
   const query = useInspection(user, projectId, inspectionId);
-  useDocumentTitle(query.data?.ref ?? t('inspections.title'));
+  useRefusableTitle(query.data?.ref ?? t('inspections.title'), query.error);
 
   if (query.isPending) return <Skeleton />;
   if (isRefusal(query.error)) return <NotFoundPage />;

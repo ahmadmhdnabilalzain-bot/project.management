@@ -12,7 +12,7 @@ import {
   Select,
   Skeleton,
 } from '../../components/ui';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { attemptRef, STATUS_TONE, useNames } from './names';
@@ -27,7 +27,6 @@ export const INSPECTION_PATH = '/projects/$projectId/quality/inspections/$inspec
 /** The work inspection requests the caller's company may see, newest first. */
 export function InspectionsPage() {
   const { t } = useTranslation('quality');
-  useDocumentTitle(t('inspections.title'));
   const projectId = useProjectId() ?? '';
   const user = useSignedInUser();
   const navigate = useNavigate();
@@ -36,6 +35,7 @@ export function InspectionsPage() {
   const [status, setStatus] = useState<InspectionStatus>();
   const [isCreating, setCreating] = useState(false);
   const list = useInspectionList(user, projectId, status);
+  useRefusableTitle(t('inspections.title'), list.error);
   const choices = useInspectionChoices(user, projectId);
   const create = useCreateInspection(user, projectId);
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];

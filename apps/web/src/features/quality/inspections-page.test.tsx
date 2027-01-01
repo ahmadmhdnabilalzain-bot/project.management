@@ -279,3 +279,28 @@ describe('a person the server refuses', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('the tab of a refused page', () => {
+  it.each([
+    ['the register', LIST],
+    ['a record', `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+  ])('stays_not_found_on_%s_after_the_language_changes', async (_page, path) => {
+    await renderApp({
+      path,
+      apiClient: {
+        call: vi.fn(() =>
+          Promise.reject(
+            new ApiError({ code: 'NOT_FOUND', message: 'refused', operation: 'x', status: 404 }),
+          ),
+        ),
+      } as unknown as ApiClient,
+    });
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch language to العربية' }));
+
+    await waitFor(() => {
+      expect(document.title).toContain('الصفحة غير موجودة');
+    });
+  });
+});

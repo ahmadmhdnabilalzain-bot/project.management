@@ -193,3 +193,23 @@ describe('a projects page the server refuses', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('the tab of a refused page', () => {
+  it.each([
+    ['the list', '/set-up/projects'],
+    ['a project', projectPage],
+  ])('stays_not_found_on_%s_after_the_language_changes', async (_page, path) => {
+    await renderApp({
+      path,
+      user: HOST_ADMINISTRATOR,
+      apiClient: fakeSetup({ readRefusal: refusal(404, 'NOT_FOUND', 'listProjects') }).client,
+    });
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch language to العربية' }));
+
+    await waitFor(() => {
+      expect(document.title).toContain('الصفحة غير موجودة');
+    });
+  });
+});

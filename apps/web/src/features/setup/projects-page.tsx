@@ -12,7 +12,7 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { ProjectDialog } from './project-dialog';
 import { useCompanies, useRegisteredProjects } from './queries';
@@ -21,10 +21,10 @@ import { NotFoundPage } from '../../routes/not-found-page';
 
 export function ProjectsPage() {
   const { t } = useTranslation('setup');
-  useDocumentTitle(t('projects.title'));
   const can = useCompanyCan();
   const user = useSignedInUser();
   const projects = useRegisteredProjects(user);
+  useRefusableTitle(t('projects.title'), projects.error);
   const companies = useCompanies(user);
   const [isAdding, setAdding] = useState(false);
   const host = companies.data?.find((company) => company.isHost);
