@@ -160,7 +160,8 @@ export class RiskService {
       ),
     );
     // A company that has since left keeps its grant until it is taken away: only new ones are checked.
-    if ([...wanted].some((id) => !held.has(id) && !allowed.has(id))) throw riskShareCompanyInvalid();
+    if ([...wanted].some((id) => !held.has(id) && !allowed.has(id)))
+      throw riskShareCompanyInvalid();
     const record = { recordType: RISK_RECORD_TYPE, recordId: riskId };
     for (const id of wanted) {
       if (!held.has(id)) {

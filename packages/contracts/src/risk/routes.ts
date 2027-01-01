@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute, } from '../route-contract.js';
 import { riskCostSchema, riskDetailSchema, riskListSchema } from './schemas.js';
 
-const problem = (description: string): ResponseContract => ({
+// Not annotated as `ResponseContract`: that would widen every route's answer to `unknown` for a client.
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,

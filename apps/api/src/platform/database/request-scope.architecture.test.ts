@@ -209,6 +209,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   'modules/payment-claims/payment-claim.controller.ts',
+  // Risk register: each route binds the scope the seat factory built for the caller.
+  'modules/risk/risk.controller.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
   'modules/payment-claims/payment-claim.describe-record.ts',
   // Who is told of a claim: the scope of the contractor the signed event names; only reads.

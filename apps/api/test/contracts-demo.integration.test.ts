@@ -4,6 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { DEMO_CLAIMS } from '../src/modules/payment-claims/demo-claims.js';
 import { seedDemoPaymentClaims } from '../src/modules/payment-claims/demo-seed.js';
+import { DEMO_RISKS } from '../src/modules/risk/demo-risks.js';
+import { seedDemoRisks } from '../src/modules/risk/demo-seed.js';
+import { systemClock } from '../src/platform/events/clock.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { CalendarService } from '../src/platform/calendar/calendar.service.js';
 import { DrizzleCalendarSettings } from '../src/platform/calendar/drizzle-calendar-settings.js';
@@ -120,6 +123,7 @@ interface SeedContract {
 
 let world: Awaited<ReturnType<typeof startContractApp>>;
 let seed: () => Promise<void>;
+let organisations: ReadonlyMap<string, string>;
 let companyOfParticipant: ReadonlyMap<string, string>;
 
 /** The numbers the register would have given them in this order, on the project's code. */
@@ -150,6 +154,7 @@ beforeAll(async () => {
       [id, TENANT, PROJECT, partyType, accessMode],
     );
   }
+  organisations = organisationIds;
   companyOfParticipant = new Map([...organisationIds].map(([reference, id]) => [id, reference]));
   seed = () =>
     seedDemoContracts(
@@ -362,5 +367,44 @@ describe('the demo payment claims', () => {
       'select count(*)::int as n from payment_claim_amount',
     );
     expect(amounts?.n).toBe(DEMO_CLAIMS.length);
+  });
+});
+
+describe('the demo risk registers', () => {
+  it('are seeded once, each in its own company, with costs only where one is kept', async () => {
+    const audit = new AuditWriter();
+    const seedRisks = () =>
+      seedDemoRisks(
+        {
+          database: world.database,
+          grants: new RecordGrantService(audit),
+          audit,
+          moneyGuard: new MoneyGuard({ warn: () => undefined }),
+          clock: systemClock,
+        },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: organisations,
+        },
+      );
+
+    await seedRisks();
+    await seedRisks();
+
+    const [counts] = await world.rows<Record<string, number>>(
+      `select (select count(*) from risk)::int as risks,
+              (select count(*) from risk where status = 'closed')::int as closed,
+              (select count(*) from risk_cost)::int as costs,
+              (select count(*) from record_party_grant
+                where record_type = 'risk' and grant_role = 'copy')::int as shares`,
+    );
+    expect(counts).toEqual({
+      risks: DEMO_RISKS.length,
+      closed: DEMO_RISKS.filter((spec) => spec.closeNote).length,
+      costs: DEMO_RISKS.filter((spec) => spec.cost).length,
+      shares: DEMO_RISKS.flatMap((spec) => spec.sharedWith ?? []).length,
+    });
   });
 });

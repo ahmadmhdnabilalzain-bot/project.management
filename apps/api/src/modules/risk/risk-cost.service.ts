@@ -11,12 +11,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import { riskCost, RISK_RECORD_TYPE } from './persistence/schema.js';
 import type { RiskCaller, RiskDecisions } from './risk.decisions.js';
-import {
-  redactedCostError,
-  riskClosed,
-  riskCostNotEntered,
-  riskNotFound,
-} from './risk.errors.js';
+import { redactedCostError, riskClosed, riskCostNotEntered, riskNotFound } from './risk.errors.js';
 import * as repository from './risk.repository.js';
 import type { StoredRisk } from './risk.repository.js';
 

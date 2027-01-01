@@ -1,6 +1,6 @@
 /**
  * `node dist/demo-host/seed-records.js`, in the API's container of the hosted demo: the calendar,
- * contracts, completion date and responsibility matrix of the demo, written by the modules' own seeds. Not the site
+ * contracts, completion date, responsibility matrix and risk registers of the demo, written by the modules' own seeds. Not the site
  * roster: its trades are an installation list that nothing fills yet.
  * The companies, project and work packages are those of `infra/render/demo/seed.sql`, which runs
  * first. A second run adds nothing.
@@ -23,8 +23,13 @@ import {
   seedDemoContracts,
 } from '../modules/contracts/index.js';
 import { seedDemoResponsibility } from '../modules/platform/responsibility/index.js';
+import { seedDemoRisks } from '../modules/risk/index.js';
+import { AuditWriter } from '../platform/audit/audit-writer.js';
 import { DEMO_CALENDAR_SETTINGS, seedTenantCalendar } from '../platform/calendar/index.js';
 import { Database } from '../platform/database/database.js';
+import { systemClock } from '../platform/events/clock.js';
+import { RecordGrantService } from '../platform/grants/record-grant.service.js';
+import { MoneyGuard } from '../platform/money-guard/index.js';
 import {
   contract,
   participants,
@@ -78,7 +83,19 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
-    process.stdout.write('Demo calendar, contracts, dates and responsibilities are there.\n');
+    await seedDemoRisks(
+      {
+        database,
+        grants: app.get(RecordGrantService, { strict: false }),
+        audit: app.get(AuditWriter, { strict: false }),
+        moneyGuard: app.get(MoneyGuard, { strict: false }),
+        clock: systemClock,
+      },
+      { tenantId, projectId, actorId, organisationIds },
+    );
+    process.stdout.write(
+      'Demo calendar, contracts, dates, responsibilities and risks are there.\n',
+    );
   } finally {
     await app.close();
   }

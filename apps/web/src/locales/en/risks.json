@@ -1,0 +1,95 @@
+{
+  "title": "Risks",
+  "new": "New risk",
+  "register": {
+    "caption": "Risk register",
+    "intro": "The risks of your company, and those others have shown you.",
+    "owner": "Kept by",
+    "yours": "Your company · {{number}}",
+    "emptyTitle": "No risks yet",
+    "emptyBody": "Risks appear here once your company records one or another company shows one to you.",
+    "errorTitle": "The risk register could not be loaded",
+    "truncated": "Only the first {{count}} risks are shown."
+  },
+  "field": {
+    "title": "Risk",
+    "category": "Category",
+    "probability": "Probability",
+    "impact": "Impact",
+    "score": "Rating",
+    "status": "Status",
+    "description": "Description",
+    "mitigation": "Mitigation",
+    "reviewOn": "Review on",
+    "closedOn": "Closed on",
+    "closeNote": "Why it was closed"
+  },
+  "category": {
+    "design": "Design",
+    "procurement": "Procurement",
+    "construction": "Construction",
+    "safety": "Safety",
+    "commercial": "Commercial",
+    "authority": "Authorities",
+    "other": "Other"
+  },
+  "status": {
+    "open": "Open",
+    "closed": "Closed"
+  },
+  "level": {
+    "high": "High, {{score}}",
+    "medium": "Medium, {{score}}",
+    "low": "Low, {{score}}"
+  },
+  "detail": {
+    "title": "Details",
+    "about": "About this risk",
+    "number": "Risk {{number}}",
+    "edit": "Edit",
+    "close": "Close risk",
+    "reopen": "Open again",
+    "nothingMore": "Nothing more is written.",
+    "errorTitle": "The risk could not be loaded"
+  },
+  "share": {
+    "cardTitle": "Who else sees it",
+    "title": "Show this risk to",
+    "private": "Only your company sees this risk.",
+    "change": "Choose companies",
+    "hint": "They can read it and cannot change it. The cost is never shown to them.",
+    "noCompanies": "No other company on this project has a login yet."
+  },
+  "cost": {
+    "title": "Cost",
+    "impact": "Cost impact",
+    "contingency": "Contingency",
+    "impactIn": "Cost impact ({{currency}})",
+    "contingencyIn": "Contingency ({{currency}})",
+    "none": "No cost is recorded yet.",
+    "record": "Record the cost",
+    "change": "Change the cost",
+    "onlyYours": "Only your company sees this.",
+    "preview": "Will be saved as ⁨{{amount}}⁩.",
+    "badAmount": "Enter an amount such as 125000.00, with a point before any decimals.",
+    "errorTitle": "The cost could not be loaded"
+  },
+  "form": {
+    "choose": "Choose…",
+    "required": "This is needed.",
+    "private": "Only your company sees a new risk until you show it to others.",
+    "noAmounts": "Write no amount here. Record it as the cost.",
+    "probabilityHint": "1 is unlikely, 5 almost certain.",
+    "impactHint": "1 is minor, 5 severe.",
+    "create": "Record risk",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "command": {
+    "failed": "The change was not made",
+    "refused": "Check what is written below and try again.",
+    "overtaken": "The risk changed while you were working. Close this, look at it again and repeat the change.",
+    "unconfirmed": "No answer arrived",
+    "unconfirmedBody": "The change may or may not have been saved. Try again: it will not be made twice."
+  }
+}

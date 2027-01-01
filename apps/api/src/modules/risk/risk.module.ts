@@ -46,11 +46,8 @@ import { RiskService } from './risk.service.js';
     {
       provide: RiskCommands,
       inject: [RiskService, IdempotencyService, RiskDecisions],
-      useFactory: (
-        risks: RiskService,
-        idempotency: IdempotencyService,
-        decisions: RiskDecisions,
-      ) => new RiskCommands(risks, idempotency, decisions),
+      useFactory: (risks: RiskService, idempotency: IdempotencyService, decisions: RiskDecisions) =>
+        new RiskCommands(risks, idempotency, decisions),
     },
   ],
 })
