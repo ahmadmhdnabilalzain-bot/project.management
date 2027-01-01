@@ -1,4 +1,5 @@
 import {
+  CLIENT_DECISION_PROBLEM_CODES,
   CONTRACT_PROBLEM_CODES,
   DOCUMENT_CONTROL_PROBLEM_CODES,
   PROBLEM_CODES,
@@ -13,9 +14,12 @@ const failure = (code: string, status: number) =>
   new ApiError({ code, status, message: 'x', operation: 'x' });
 
 describe('the words for a failure', () => {
-  const codes = [PROBLEM_CODES, CONTRACT_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_CODES].flatMap(
-    (set) => Object.values(set),
-  );
+  const codes = [
+    PROBLEM_CODES,
+    CLIENT_DECISION_PROBLEM_CODES,
+    CONTRACT_PROBLEM_CODES,
+    DOCUMENT_CONTROL_PROBLEM_CODES,
+  ].flatMap((set) => Object.values(set));
 
   it.each(codes)('has words for %s in both languages', (code) => {
     expect(problemTextKey(failure(code, 422))).toBe(`code.${code}`);
