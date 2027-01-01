@@ -94,6 +94,7 @@ export class ProgrammeRepository {
         parentId: wbsNodes.parentId,
         code: wbsNodes.code,
         nameEn: wbsNodes.nameEn,
+        nameAr: wbsNodes.nameAr,
       })
       .from(wbsNodes)
       .where(and(eq(wbsNodes.projectId, projectId), isNull(wbsNodes.deletedAt)))

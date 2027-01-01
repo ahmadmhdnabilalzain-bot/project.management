@@ -7,6 +7,7 @@ import type {
   ApplyProgrammeImport,
   CreateProgrammeImport,
   ProgrammeImport,
+  ProgrammeImportList,
   ProgrammeImportReport,
 } from '@pm/contracts';
 import {
@@ -87,6 +88,11 @@ export class ProgrammeImportService {
       createdBy: caller.userId,
     });
     return toImport(row);
+  }
+
+  async list(tx: TenantTransaction, projectId: string): Promise<ProgrammeImportList> {
+    const rows = await this.deps.imports.latestApplied(tx, projectId);
+    return { imports: rows.map(toImport) };
   }
 
   async get(tx: TenantTransaction, projectId: string, id: string): Promise<ProgrammeImport> {

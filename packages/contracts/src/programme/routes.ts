@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
-import { programmeReceiptSchema, programmeSchema } from './schemas.js';
+import { programmeNodesSchema, programmeReceiptSchema, programmeSchema } from './schemas.js';
 
 const problem = (description: string): ResponseContract => ({
   description,
@@ -95,7 +95,20 @@ export const exportProgrammeMspRoute = fileRoute(
   'application/xml',
 );
 
+export const listProgrammeNodesRoute = defineRoute({
+  operationId: 'listProgrammeNodes',
+  method: 'get',
+  path: '/v1/projects/{projectId}/programme/nodes',
+  summary: 'The work breakdown of the project, for placing activities',
+  tags: ['programme'],
+  responses: {
+    200: { description: 'The nodes, parents before children.', schema: programmeNodesSchema },
+    ...readProblems,
+  },
+});
+
 export const PROGRAMME_ROUTES = [
+  listProgrammeNodesRoute,
   exportProgrammeXerRoute,
   exportProgrammeMspRoute,
   getProgrammeRoute,

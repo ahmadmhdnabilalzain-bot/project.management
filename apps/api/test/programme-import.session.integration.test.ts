@@ -1,6 +1,12 @@
 /** Import and write-back of a programme file through real sessions (design programme.md §7). */
 import { randomUUID } from 'node:crypto';
-import type { Programme, ProgrammeActivity, ProgrammeImport } from '@pm/contracts';
+import type {
+  Programme,
+  ProgrammeActivity,
+  ProgrammeImport,
+  ProgrammeImportList,
+  ProgrammeNodes,
+} from '@pm/contracts';
 import {
   type FileActivity,
   type FileProgramme,
@@ -176,6 +182,11 @@ describe('a programme file through a real session', () => {
       expect(programme.activities.map((a) => a.wbsNodeId)).toEqual([NODE, NODE]);
       expect(programme.calendars).toHaveLength(1);
 
+      const listed = await main.request('GET', IMPORTS);
+      expect(listed.json<ProgrammeImportList>().imports[0]?.id).toBe(done.id);
+      const nodes = await main.request('GET', `${BASE}/nodes`);
+      expect(nodes.json<ProgrammeNodes>().nodes.map((n) => n.id)).toEqual([NODE]);
+
       const back = await exported(main, done.id);
       expect(back.statusCode, back.body).toBe(200);
       expect(back.headers['content-disposition']).toBe(
@@ -276,7 +287,8 @@ describe('a programme file through a real session', () => {
         { ifMatch: 1 },
       ),
       await exported(session, done.id),
+      await session.request('GET', IMPORTS),
     ];
-    expect(answers.map((a) => a.statusCode)).toEqual([status, status, status, status]);
+    expect(answers.map((a) => a.statusCode)).toEqual(Array<number>(5).fill(status));
   });
 });

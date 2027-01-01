@@ -101,6 +101,20 @@ export const programmeSchema = z.object({
   links: z.array(programmeLinkSchema),
 });
 
+/** A node of the work breakdown an activity may stand under. */
+export const programmeNodesSchema = z.object({
+  nodes: z.array(
+    z.object({
+      id: z.uuid(),
+      parentId: z.uuid().nullable(),
+      code: z.string(),
+      nameEn: z.string(),
+      nameAr: z.string().nullable(),
+    }),
+  ),
+});
+export type ProgrammeNodes = z.infer<typeof programmeNodesSchema>;
+
 /** What a write answers: the new version. The programme itself is read with `getProgramme`. */
 export const programmeReceiptSchema = z.object({
   projectId: z.uuid(),

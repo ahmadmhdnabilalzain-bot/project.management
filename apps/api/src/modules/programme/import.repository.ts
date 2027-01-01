@@ -1,11 +1,13 @@
 /** Storage of the programme imports. Every method runs inside the caller's scoped transaction. */
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { attachments, programmeImport } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 export const IMPORT_RECORD_TYPE = 'programme_import';
 
 export type ProgrammeImportRow = typeof programmeImport.$inferSelect;
+
+const LISTED = 5;
 
 export class ProgrammeImportRepository {
   async insert(
@@ -15,6 +17,15 @@ export class ProgrammeImportRepository {
     const [row] = await tx.insert(programmeImport).values(values).returning();
     if (row === undefined) throw new Error('The import insert returned no row.');
     return row;
+  }
+
+  async latestApplied(tx: TenantTransaction, projectId: string): Promise<ProgrammeImportRow[]> {
+    return tx
+      .select()
+      .from(programmeImport)
+      .where(and(eq(programmeImport.projectId, projectId), eq(programmeImport.status, 'applied')))
+      .orderBy(desc(programmeImport.createdAt), desc(programmeImport.id))
+      .limit(LISTED);
   }
 
   /** `lock`: held to commit, so that one import is applied once. */

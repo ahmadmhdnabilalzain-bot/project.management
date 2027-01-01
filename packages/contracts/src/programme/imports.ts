@@ -34,6 +34,9 @@ export const programmeImportSchema = z.object({
   report: programmeImportReportSchema.nullable(),
 });
 
+export const programmeImportListSchema = z.object({ imports: z.array(programmeImportSchema) });
+export type ProgrammeImportList = z.infer<typeof programmeImportListSchema>;
+
 export type CreateProgrammeImport = z.infer<typeof createProgrammeImportSchema>;
 export type ApplyProgrammeImport = z.infer<typeof applyProgrammeImportSchema>;
 export type ProgrammeImportReport = z.infer<typeof programmeImportReportSchema>;
@@ -60,6 +63,18 @@ export const createProgrammeImportRoute = defineRoute({
   summary: 'Open an import; the file is then attached to it as `text/plain`',
   tags: ['programme'],
   responses: { 201: stored, ...problems },
+});
+
+export const listProgrammeImportsRoute = defineRoute({
+  operationId: 'listProgrammeImports',
+  method: 'get',
+  path: BASE,
+  summary: 'The latest applied imports, newest first; their files can be written back',
+  tags: ['programme'],
+  responses: {
+    200: { description: 'At most 5 imports.', schema: programmeImportListSchema },
+    ...problems,
+  },
 });
 
 export const getProgrammeImportRoute = defineRoute({
@@ -104,6 +119,7 @@ export const exportImportedProgrammeRoute = defineRoute({
 
 export const PROGRAMME_IMPORT_ROUTES = [
   createProgrammeImportRoute,
+  listProgrammeImportsRoute,
   getProgrammeImportRoute,
   applyProgrammeImportRoute,
   exportImportedProgrammeRoute,

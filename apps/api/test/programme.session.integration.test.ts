@@ -243,6 +243,7 @@ describe('the programme through a real session', () => {
     const session = await signedIn(party);
     const xer = await session.request('GET', `${BASE}/export.xer`);
     const xml = await session.request('GET', `${BASE}/export.xml`);
+    expect((await session.request('GET', `${BASE}/nodes`)).statusCode).toBe(status);
     expect([xer.statusCode, xml.statusCode], xer.body).toEqual([status, status]);
     if (status !== 200) return;
     expect(xer.headers['content-disposition']).toBe('attachment; filename="programme.xer"');
