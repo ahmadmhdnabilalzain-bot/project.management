@@ -14,7 +14,8 @@ export const ASSISTANT_PROCESSING_LOCATION = 'outside the UAE';
 export const ASSISTANT_LIMITS = {
   defaultRetentionDays: 30,
   maxRetentionDays: 365,
-  defaultMonthlyBudgetMicroUsd: 150_000_000,
+  /** Nothing is spent until an administrator sets an amount. */
+  defaultMonthlyBudgetMicroUsd: 0,
   maxMonthlyBudgetMicroUsd: 100_000_000_000,
   questionLength: 2_000,
   toolCallsPerTurn: 8,

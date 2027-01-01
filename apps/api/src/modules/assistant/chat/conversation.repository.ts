@@ -2,8 +2,12 @@
  * Data access for conversations. Every method runs in a transaction bound to the asker's tenant,
  * project, company and participant, so row security answers with their own rows and nobody else's.
  */
-import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
-import { assistantConversations, assistantTurns } from '../../../platform/database/schema/index.js';
+import { and, asc, desc, eq, lt, ne, sql } from 'drizzle-orm';
+import {
+  assistantConversations,
+  assistantTurns,
+  REFUSED_TURN,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
 export type ConversationRow = typeof assistantConversations.$inferSelect;
@@ -80,11 +84,21 @@ export class ConversationRepository {
     return rows.length;
   }
 
+  /** A question that was never asked of the model: not shown, and its key is free again. */
+  async refuse(tx: TenantTransaction, id: string): Promise<void> {
+    await tx.update(assistantTurns).set({ status: REFUSED_TURN }).where(eq(assistantTurns.id, id));
+  }
+
   async turns(tx: TenantTransaction, conversationId: string): Promise<TurnRow[]> {
     return tx
       .select()
       .from(assistantTurns)
-      .where(eq(assistantTurns.conversationId, conversationId))
+      .where(
+        and(
+          eq(assistantTurns.conversationId, conversationId),
+          ne(assistantTurns.status, REFUSED_TURN),
+        ),
+      )
       .orderBy(asc(assistantTurns.seq));
   }
 
@@ -109,7 +123,9 @@ export class ConversationRepository {
     const [row] = await tx
       .select()
       .from(assistantTurns)
-      .where(eq(assistantTurns.requestKey, requestKey));
+      .where(
+        and(eq(assistantTurns.requestKey, requestKey), ne(assistantTurns.status, REFUSED_TURN)),
+      );
     return row;
   }
 
@@ -131,7 +147,7 @@ export class ConversationRepository {
     return (row?.last ?? 0) + 1;
   }
 
-  /** `undefined`: the person already has a question running, on this or another project. */
+  /** `undefined`: the person already has a question running from this seat, or the key is taken. */
   async start(tx: TenantTransaction, values: NewTurn): Promise<TurnRow | undefined> {
     const [row] = await tx.insert(assistantTurns).values(values).onConflictDoNothing().returning();
     return row;

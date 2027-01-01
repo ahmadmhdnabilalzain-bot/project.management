@@ -270,3 +270,45 @@ describe('a deadline that passes while the switches are read', () => {
     expect(budget.settle).toHaveBeenCalledWith(TURN, 110);
   });
 });
+
+describe('a turn that must not be shown as finished', () => {
+  it('treats a reply cut off at the token limit as unavailable, and still books it', async () => {
+    const model = scripted(() =>
+      Promise.resolve(reply({ text: 'half a sen', stop: 'max_tokens', toolCalls: [toolCall] })),
+    );
+    const { dependencies, budget, read } = deps(model);
+
+    const result = await runTurn(dependencies, TURN, 'Open RFIs?');
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'invalid_output' });
+    expect(read).not.toHaveBeenCalled();
+    expect(budget.settle).toHaveBeenCalledWith(TURN, result.costMicroUsd);
+    expect(result.costMicroUsd).toBeGreaterThan(0);
+  });
+
+  it('ends at its deadline while a tool hangs, and a late result changes nothing', async () => {
+    let answer: (value: ReturnType<typeof reading>) => void = () => undefined;
+    const hanging = vi.fn(
+      () =>
+        new Promise<ReturnType<typeof reading>>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const model = scripted(() =>
+      Promise.resolve(reply({ toolCalls: [toolCall], stop: 'tool_use' })),
+    );
+    const { dependencies, budget, onModelError } = deps(model, {
+      tools: [tool(hanging)],
+      turnTimeoutMs: 30,
+    });
+
+    const result = await runTurn(dependencies, TURN, 'Open RFIs?');
+    answer(reading([record('1')]));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'timeout' });
+    expect(budget.settle).toHaveBeenCalledTimes(1);
+    expect(onModelError).toHaveBeenCalledTimes(1);
+    expect(result.trace).toEqual([{ tool: 'list_rfis', outcome: 'timed_out', records: 0 }]);
+  });
+});

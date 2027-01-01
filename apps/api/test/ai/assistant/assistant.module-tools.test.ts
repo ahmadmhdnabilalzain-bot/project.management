@@ -7,6 +7,8 @@ import { blockerListTool } from '../../../src/modules/blockers/blocker.assistant
 import { rfiListTool } from '../../../src/modules/document-control/rfis/rfi.assistant-tool.js';
 import { submittalListTool } from '../../../src/modules/document-control/submittals/submittal.assistant-tool.js';
 import { inspectionListTool } from '../../../src/modules/quality/inspections/inspection.assistant-tool.js';
+import type { AssistantTool } from '../../../src/platform/assistant-tools/tool.js';
+import type { z } from 'zod';
 import { context } from './support.js';
 
 const ASKER = context();
@@ -129,5 +131,65 @@ describe('the register tools', () => {
     );
     expect(reading.records[0]).toMatchObject({ recordType: 'wir', ref: 'WIR-001' });
     expect(reading.records[0]?.path).toBeUndefined();
+  });
+});
+
+/** One value that narrows, for every filter a tool can have. */
+const NARROWING: Record<string, Record<string, unknown>> = {
+  list_blockers: { role: 'blocked', late: true },
+  list_rfis: { overdue: true, waitingOnMe: true },
+  list_submittals: { kind: 'mas', waitingOnMe: true, reviewLate: true, search: 'marble' },
+  list_inspections: { status: 'approved' },
+};
+
+const empty = () => vi.fn().mockResolvedValue({ items: [], next: null });
+const TOOLS: readonly AssistantTool[] = [
+  blockerListTool({ list: empty() }, database as never),
+  rfiListTool({ list: empty() }),
+  submittalListTool({ list: empty() }),
+  inspectionListTool({ list: empty() }, database as never),
+];
+
+const scopeFor = async (tool: AssistantTool, args: object) =>
+  (await tool.read(ASKER, tool.argsSchema.parse(args))).scope;
+
+describe.each(TOOLS)('what $name says it looked at (L-078)', (tool) => {
+  const filters = Object.keys((tool.argsSchema as unknown as z.ZodObject).shape);
+
+  it('has words for every filter the tool takes', () => {
+    expect(Object.keys(NARROWING[tool.name] ?? {})).toEqual(filters);
+  });
+
+  it.each(filters)('names the filter %s in both languages', async (filter) => {
+    const all = await scopeFor(tool, {});
+
+    const narrowed = await scopeFor(tool, { [filter]: NARROWING[tool.name]?.[filter] });
+
+    expect(narrowed.en).toMatch(new RegExp(`^${all.en} \\(.+\\)$`));
+    expect(narrowed.ar).toMatch(new RegExp(`^${all.ar} \\(.+\\)$`));
+  });
+});
+
+describe('the words of a narrowed reading', () => {
+  it('names all filters used, and never repeats what the model searched for', async () => {
+    const [, , submittals] = TOOLS;
+    if (!submittals) throw new Error('No submittal tool.');
+
+    const scope = await scopeFor(submittals, { waitingOnMe: true, search: 'call 0501234567' });
+
+    expect(scope.en).toBe(
+      'submittals (waiting for your company, found by a search of the reference or title)',
+    );
+    expect(scope.ar).not.toContain('0501234567');
+  });
+
+  it.each([
+    ['list_blockers', { role: 'all', late: false }],
+    ['list_rfis', { overdue: false, waitingOnMe: false }],
+  ])('names nothing for values that narrow nothing (%s)', async (name, args) => {
+    const tool = TOOLS.find((one) => one.name === name);
+    if (!tool) throw new Error(`No tool ${name}.`);
+
+    expect(await scopeFor(tool, args)).toEqual(await scopeFor(tool, {}));
   });
 });

@@ -8,6 +8,7 @@ import {
   aiBudgetPeriods,
   aiBudgetReservations,
   aiFeatureSettings,
+  aiProjectFeatureSettings,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
@@ -23,18 +24,46 @@ const ofTurn = (turnId: string) => eq(aiBudgetReservations.turnId, turnId);
 
 export class AiBudgetRepository {
   /**
-   * Whether money may be spent now. The month's row outlives a switch-off, so it is the setting
-   * that decides; the share lock makes a switch-off wait for this reservation.
+   * The monthly budget as set now, or `undefined` while nothing may be spent. The month's row
+   * outlives a change of the setting, so the setting decides; the share lock makes a switch-off or
+   * a lower budget wait for this reservation.
    */
-  async isOpen(tx: TenantTransaction): Promise<boolean> {
-    const rows = await tx
-      .select({ feature: aiFeatureSettings.feature })
+  async openBudget(tx: TenantTransaction): Promise<number | undefined> {
+    const [row] = await tx
+      .select({ budget: aiFeatureSettings.monthlyBudgetMicroUsd })
       .from(aiFeatureSettings)
       .where(
         and(
           eq(aiFeatureSettings.feature, ASSISTANT_FEATURE),
           eq(aiFeatureSettings.enabled, true),
           eq(aiFeatureSettings.statementVersion, ASSISTANT_STATEMENT_VERSION),
+        ),
+      )
+      .for('share');
+    return row?.budget;
+  }
+
+  /**
+   * Whether the project still has the assistant on, held until the transaction ends. A project
+   * without a row is on; the row is made here so that a first switch-off has something to wait for.
+   */
+  async isProjectOpen(
+    tx: TenantTransaction,
+    tenantId: string,
+    projectId: string,
+  ): Promise<boolean> {
+    await tx
+      .insert(aiProjectFeatureSettings)
+      .values({ tenantId, projectId, feature: ASSISTANT_FEATURE, enabled: true })
+      .onConflictDoNothing();
+    const rows = await tx
+      .select({ enabled: aiProjectFeatureSettings.enabled })
+      .from(aiProjectFeatureSettings)
+      .where(
+        and(
+          eq(aiProjectFeatureSettings.projectId, projectId),
+          eq(aiProjectFeatureSettings.feature, ASSISTANT_FEATURE),
+          eq(aiProjectFeatureSettings.enabled, true),
         ),
       )
       .for('share');
@@ -65,15 +94,23 @@ export class AiBudgetRepository {
     return row?.id;
   }
 
-  /** `false`: the amount does not fit into what is left, overshoot counted. */
-  async take(tx: TenantTransaction, periodId: string, amount: number): Promise<boolean> {
+  /**
+   * `false`: the amount does not fit into what is left, overshoot counted. The period's limit can
+   * stand above the budget after a reduction, so what is released must not be spendable again.
+   */
+  async take(
+    tx: TenantTransaction,
+    periodId: string,
+    amount: number,
+    budget: number,
+  ): Promise<boolean> {
     const rows = await tx
       .update(aiBudgetPeriods)
       .set({ reservedMicroUsd: sql`${aiBudgetPeriods.reservedMicroUsd} + ${amount}` })
       .where(
         and(
           eq(aiBudgetPeriods.id, periodId),
-          sql`${aiBudgetPeriods.reservedMicroUsd} + ${aiBudgetPeriods.spentMicroUsd} + ${aiBudgetPeriods.overshootMicroUsd} + ${amount} <= ${aiBudgetPeriods.limitMicroUsd}`,
+          sql`${aiBudgetPeriods.reservedMicroUsd} + ${aiBudgetPeriods.spentMicroUsd} + ${aiBudgetPeriods.overshootMicroUsd} + ${amount} <= least(${aiBudgetPeriods.limitMicroUsd}, ${budget}::bigint)`,
         ),
       )
       .returning({ id: aiBudgetPeriods.id });

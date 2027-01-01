@@ -1,8 +1,14 @@
 /** The assistant's read of the submittal register: the register's own list, as the asker. */
 import { ASSISTANT_LIMITS, SUBMITTAL_KINDS } from '@pm/contracts';
 import { z } from 'zod';
-import { fact, projectRecord, titleOf } from '../../../platform/assistant-tools/records.js';
-import type { AssistantTool } from '../../../platform/assistant-tools/tool.js';
+import {
+  fact,
+  type FilterTexts,
+  projectRecord,
+  scopeOf,
+  titleOf,
+} from '../../../platform/assistant-tools/records.js';
+import type { AssistantTool, Bilingual } from '../../../platform/assistant-tools/tool.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalDraftService } from './submittal-draft.service.js';
 
@@ -16,9 +22,29 @@ const argsSchema = z.strictObject({
   search: z.string().trim().min(2).max(100).optional(),
 });
 
+type Args = z.infer<typeof argsSchema>;
+
+const KINDS: Readonly<Record<(typeof SUBMITTAL_KINDS)[number], Bilingual>> = {
+  mas: { en: 'material approvals only', ar: 'اعتماد المواد فقط' },
+  shop_drawing: { en: 'shop drawings only', ar: 'المخططات التنفيذية فقط' },
+};
+
+const FILTERS: FilterTexts<Args> = {
+  kind: (kind) => KINDS[kind],
+  waitingOnMe: (waiting) =>
+    waiting ? { en: 'waiting for your company', ar: 'بانتظار شركتكم' } : undefined,
+  reviewLate: (late) =>
+    late ? { en: 'late in review only', ar: 'المتأخرة في المراجعة فقط' } : undefined,
+  // The words searched for were written by the model, so they are not repeated to the reader.
+  search: () => ({
+    en: 'found by a search of the reference or title',
+    ar: 'حسب بحث في الرقم المرجعي أو العنوان',
+  }),
+};
+
 export function submittalListTool(
   register: Pick<SubmittalDraftService, 'list'>,
-): AssistantTool<z.infer<typeof argsSchema>> {
+): AssistantTool<Args> {
   return {
     name: 'list_submittals',
     description:
@@ -39,7 +65,7 @@ export function submittalListTool(
         },
       );
       return {
-        scope: { en: 'submittals', ar: 'طلبات الاعتماد' },
+        scope: scopeOf({ en: 'submittals', ar: 'طلبات الاعتماد' }, FILTERS, args),
         more: page.next !== null,
         records: page.items.map((submittal) =>
           projectRecord({

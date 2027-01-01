@@ -229,7 +229,7 @@ export class AssistantAskService {
         },
         ...(this.deps.now ? { now: this.deps.now } : {}),
       },
-      { tenantId, turnId: row.id, userId },
+      { tenantId, turnId: row.id, userId, projectId },
       row.question,
     );
   }
@@ -238,15 +238,7 @@ export class AssistantAskService {
     await this.own(asker, async (tx) => {
       if (startedConversation) await this.deps.conversations.remove(tx, row.conversationId);
       else {
-        await this.deps.conversations.finish(tx, row.id, {
-          status: 'unavailable',
-          unavailableReason: 'provider_error',
-          answer: null,
-          toolCalls: 0,
-          inputTokens: 0,
-          outputTokens: 0,
-          costMicroUsd: 0,
-        });
+        await this.deps.conversations.refuse(tx, row.id);
       }
     });
   }

@@ -19,6 +19,7 @@ import {
   type ModelRequest,
   ModelUnavailableError,
   type ModelUsage,
+  type ToolCall,
 } from '../model/model.port.js';
 import { type ExecutorDependencies, ToolExecutor, type ToolTrace } from '../tools/tool-executor.js';
 import { SYSTEM_PROMPT } from './system-prompt.js';
@@ -101,6 +102,8 @@ class Conversation {
         return { reason: 'budget' };
       }
       if (reply.stop === 'refusal') return { reason: 'refusal' };
+      // A reply cut off in the middle is not a finished answer, and its tool calls are not whole.
+      if (reply.stop === 'max_tokens') return { reason: 'invalid_output' };
       if (reply.toolCalls.length === 0) return { draft: reply.text };
       await this.runTools(reply);
     }
@@ -144,10 +147,30 @@ class Conversation {
     return reply;
   }
 
+  /** A tool that hangs must not hold the turn, or its reservation, past the turn's deadline. */
+  private async read(call: ToolCall): Promise<string> {
+    const late = (): ModelUnavailableError =>
+      new ModelUnavailableError('timeout', {
+        cause: new Error(`The tool ${call.name} did not answer before the turn's deadline.`),
+      });
+    if (this.deadline.aborted) throw late();
+    const reading = this.executor.run(call, this.deadline);
+    const aborted = new Promise<never>((_resolve, reject) => {
+      this.deadline.addEventListener(
+        'abort',
+        () => {
+          reject(late());
+        },
+        { once: true },
+      );
+    });
+    return Promise.race([reading, aborted]);
+  }
+
   private async runTools(reply: ModelReply): Promise<void> {
     const results: { callId: string; content: string }[] = [];
     for (const call of reply.toolCalls) {
-      results.push({ callId: call.id, content: await this.executor.run(call) });
+      results.push({ callId: call.id, content: await this.read(call) });
     }
     this.messages.push(
       {
