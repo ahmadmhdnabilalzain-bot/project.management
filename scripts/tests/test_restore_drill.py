@@ -70,6 +70,31 @@ class ComposeFileTests(unittest.TestCase):
         )
 
 
+class DatabaseSetUpTests(unittest.TestCase):
+    def test_the_drill_runs_every_set_up_script_of_the_database(self) -> None:
+        override = drill.OVERRIDE.read_text(encoding="utf-8")
+        scripts = sorted(path.name for path in (ROOT / "infra/docker/postgres/init").iterdir())
+        self.assertTrue(scripts)
+        for name in scripts:
+            self.assertIn(f"../docker/postgres/init/{name}:/docker-entrypoint-initdb.d/{name}:ro", override)
+
+
+class WorthRestoringTests(unittest.TestCase):
+    def fingerprint(self, names: list[str], users: int) -> dict:
+        return {"objects": dict.fromkeys(names), "identity": {"users": users}}
+
+    def test_files_anchors_and_users_must_all_be_there(self) -> None:
+        both = ["pm-files/a", "pm-audit-anchors/b"]
+        drill.require_something_to_lose(self.fingerprint(both, 1))
+        for names, users, missing in (
+            (both[1:], 1, "pm-files"),
+            (both[:1], 1, "pm-audit-anchors"),
+            (both, 0, "no user"),
+        ):
+            with self.subTest(missing), self.assertRaisesRegex(SystemExit, missing):
+                drill.require_something_to_lose(self.fingerprint(names, users))
+
+
 class ClockTests(unittest.TestCase):
     def test_the_time_to_restore_is_the_sum_of_its_steps(self) -> None:
         ticks = iter([0, 5, 10, 22, 30, 31])

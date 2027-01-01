@@ -4,7 +4,11 @@
 
 services:
   postgres:
-    volumes:
+    volumes: !override
+      # One file at a time: a file cannot be mounted into the read-only folder of the others.
+      - postgres_data:/var/lib/postgresql
+      - ../docker/postgres/init/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+      - ../docker/postgres/init/02-grants.sql:/docker-entrypoint-initdb.d/02-grants.sql:ro
       - ./drill-keycloak.sql:/docker-entrypoint-initdb.d/03-keycloak.sql:ro
 
   keycloak:

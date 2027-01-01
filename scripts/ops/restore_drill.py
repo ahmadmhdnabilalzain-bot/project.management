@@ -96,6 +96,19 @@ def unexpected_role_errors(stderr: str) -> list[str]:
     ]  # fmt: skip
 
 
+def require_something_to_lose(fingerprint: dict) -> None:
+    """A drill that backs up nothing passes whatever the restore does."""
+    empty = [
+        f"no object in {bucket}"
+        for bucket in BUCKETS
+        if not any(name.startswith(f"{bucket}/") for name in fingerprint["objects"])
+    ]
+    if not fingerprint["identity"]["users"]:
+        empty.append("no user of the identity provider")
+    if empty:
+        raise SystemExit("the drill would prove nothing: " + ", ".join(empty))
+
+
 class Clock:
     def __init__(self, now: Callable[[], float] = time.monotonic) -> None:
         self.now = now
@@ -282,6 +295,7 @@ def drill(work: Path) -> int:
         with clock.step("backup: stop the product and take a fingerprint"):
             installation.stack.compose("stop", *PRODUCT, "keycloak")
             before = installation.fingerprint(objects)
+        require_something_to_lose(before)
         since = "2000-01-01T00:00:00Z"
         with clock.step("backup: databases, files and keys"):
             installation.back_up(backup, objects)
@@ -293,10 +307,7 @@ def drill(work: Path) -> int:
             installation.restore_databases(backup)
         with clock.step("restore 3: files"):
             installation.restore_objects(objects)
-        with clock.step("restore 4: identity provider, queues and product"):
-            installation.stack.compose("up", "-d", "--wait", "keycloak", "valkey", "session-valkey",
-                                       "renderer")  # fmt: skip
-            rehearse.republish(installation.stack, values, since)
+        # Before anything of the product runs: from then on a restored installation writes.
         with clock.step("check: compare with the fingerprint"):
             after = installation.fingerprint(objects)
             problems = [
@@ -305,6 +316,10 @@ def drill(work: Path) -> int:
                 *differences(before["identity"], after["identity"]),
             ]
             unlocked = objects.unlocked(objects.listing())
+        with clock.step("restore 4: identity provider, queues and product"):
+            installation.stack.compose("up", "-d", "--wait", "keycloak", "valkey", "session-valkey",
+                                       "renderer")  # fmt: skip
+            rehearse.republish(installation.stack, values, since)
         with clock.step("restore 5: start and sign in"):
             installation.stack.start()
         with clock.step("check: audit chain and anchors"):

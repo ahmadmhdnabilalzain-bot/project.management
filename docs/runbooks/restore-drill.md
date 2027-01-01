@@ -13,7 +13,8 @@ python3 scripts/ops/restore_drill.py --work ~/pm-drill/$(date +%F)
 ```
 
 The folder must be empty and outside the repository: it receives the keys and the backups. The
-drill removes the story stack's volumes. Delete the folder when the result has been read.
+drill removes the story stack's volumes and leaves the restored installation running. When the result
+has been read, stop it with `python3 scripts/story/run.py down` and delete the folder.
 
 ## What it does
 
@@ -25,11 +26,12 @@ drill removes the story stack's volumes. Delete the folder when the result has b
 3. Backs up the roles and both databases (logical export, D3), copies both buckets to a second
    object store (D4) and copies the keys (D5).
 4. Removes every volume and the keys.
-5. Restores in the order of D5.4: keys, databases, files, then the identity provider, an empty
-   queue filled again from the outbox (D11), and the product.
-6. Compares what came back with the fingerprint, checks that the audit anchors are still locked,
-   runs the audit chain verification against them, and reads the signed record back in a browser as
-   the contractor and the consultant, who sign in with the restored accounts.
+5. Restores keys, databases and files, in the order of D5.4.
+6. Before anything of the product runs, compares what came back with the fingerprint and checks
+   that the audit anchors are still locked.
+7. Starts the identity provider, an empty queue filled again from the outbox (D11) and the
+   product, runs the audit chain verification against the anchors, and reads the signed record back
+   in a browser as the contractor and the consultant, who sign in with the restored accounts.
 
 ## Read the result
 
@@ -58,3 +60,9 @@ Keep `drill.json` as the evidence of the drill. It holds no key and no personal 
 The order is the one the drill walks. Two rules hold on top of it (ADR-0019): restore to a **new**
 instance and never over the broken one, and set the sweep of orphaned files to `dry-run` or `off`
 until someone has looked, because the database can be older than the file store.
+
+## Last run
+
+1 January 2027, on a cloud container, with 159 tables, 332 rows, 12 objects and 8 users:
+everything fingerprinted came back and the audit anchor matched. Backup 32 s, restore 57 s, of
+which databases 9 s, files 10 s, identity provider and product 35 s and start 3 s.
