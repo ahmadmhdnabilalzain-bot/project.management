@@ -14,7 +14,7 @@ import {
   TODAY,
 } from './support/progress-demo.js';
 import { deliverProgressEvents } from './support/series-delivery.js';
-import { ORG, PEOPLE, PROJECT, TENANT } from './support/progress-scenario.js';
+import { ORG, PEOPLE, TENANT } from './support/progress-scenario.js';
 
 let harness: DemoHarness;
 
@@ -47,8 +47,6 @@ const deliverEvents = () =>
   deliverProgressEvents({
     adminPool: harness.postgres.adminPool,
     database: harness.database,
-    tenantId: TENANT,
-    projectId: PROJECT,
   });
 
 /** The scenario holds two tenants, and an installation one: the test names its own. */
@@ -247,6 +245,37 @@ describe('the nightly reconcile', () => {
 
     expect(counts).toMatchObject({ projects: 0, leaves: 0 });
     expect(logger.lines.join('\n')).toContain('no single tenant');
+  });
+
+  it('stops between two activities when told to, and goes on from there', async () => {
+    const whole = await reconcile();
+    const run = seriesReconcileRun(harness.database, recordingLogger(), {
+      findTenant: () => Promise.resolve(TENANT),
+    });
+    let cursor: string | undefined;
+    const state = {
+      read: () => Promise.resolve(cursor),
+      write: (value: string | undefined) => {
+        cursor = value;
+        return Promise.resolve();
+      },
+    };
+    let looks = 0;
+    const signal = {
+      get aborted() {
+        looks += 1;
+        return looks > 5;
+      },
+    } as AbortSignal;
+
+    const first = await run({ signal, state });
+    const second = await run({ signal: new AbortController().signal, state });
+
+    const leaves = (counts: unknown) => (counts as { leaves: number }).leaves;
+    expect(leaves(first)).toBeGreaterThan(0);
+    expect(leaves(first)).toBeLessThan(leaves(whole));
+    expect(leaves(first) + leaves(second)).toBe(leaves(whole));
+    expect(cursor).toBeUndefined();
   });
 
   it('builds a row that is missing without calling it drift', async () => {

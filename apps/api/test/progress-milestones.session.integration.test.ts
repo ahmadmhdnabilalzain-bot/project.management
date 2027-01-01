@@ -188,11 +188,11 @@ describe('a missed milestone', () => {
   });
 
   const notification = async () => {
-    const [raised] = await world.run<{ id: string; actor_id: string | null; payload: object }>(
-      `select id, actor_id, payload from outbox_event where payload ->> 'subject_id' = $1`,
-      [missed.id],
+    const [raised] = await world.run<{ payload: object }>(
+      `select payload from outbox_event
+        where event_type = 'progress_alert_run.recorded.v1' order by seq desc limit 1`,
     );
-    if (raised === undefined) throw new Error('The alert told no event.');
+    if (raised === undefined) throw new Error('The run told no event.');
     const event = {
       envelope: { tenantId: TENANT, projectId: PROJECT, actor: { type: 'system' } },
       payload: raised.payload,
@@ -216,19 +216,19 @@ describe('a missed milestone', () => {
   });
 
   it('shows the notified record only to whoever may read the alert now', async () => {
-    const [alert] = (await alerts('planner')).filter((one) => one.subjectId === missed.id);
+    const count = (await alerts('developer')).length;
     const describeRecords = describeProgressAlerts(world.database, recordingLogger());
     const seenBy = async (who: CastKey) => {
       const { userId, organisationId } = world.members[who];
       const viewer = { tenantId: TENANT, userId, organisationId, locale: 'en' as const };
       const shown = await describeRecords(viewer, [
-        { type: 'progress_alert', id: alert?.id ?? '', projectId: PROJECT },
+        { type: 'progress_alert', id: PROJECT, projectId: PROJECT },
       ]);
       return [...shown.values()];
     };
 
     await expect(seenBy('developer')).resolves.toMatchObject([
-      { reference: 'LATE', title: 'Milestone LATE', status: 'missed', projectName: 'Tower' },
+      { title: `Open delay alerts: ${String(count)}`, status: 'missed', projectName: 'Tower' },
     ]);
     await expect(seenBy('otherPlanner')).resolves.toEqual([]);
     await expect(seenBy('resident')).resolves.toEqual([]);

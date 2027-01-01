@@ -77,7 +77,10 @@ export const getProgressSeriesRoute = defineRoute({
   summary: 'Planned, claimed and certified progress week by week',
   tags: ['progress'],
   responses: {
-    200: { description: 'The curve of the project or of one package.', schema: progressSeriesSchema },
+    200: {
+      description: 'The curve of the project or of one package.',
+      schema: progressSeriesSchema,
+    },
     ...readProblems,
   },
 });

@@ -42,8 +42,9 @@ was taken by the end of that day in Dubai, in the curve and in the overview alik
   certification, so a repeated or late event changes nothing.
 - The job `progress.series-reconcile` rebuilds every leaf each day. It builds missing rows (there is
   no backfill in the migration).
-- `PROGRESS_READMODEL_DRIFT` in the log: a row was wrong although the consumer had nothing left to
-  apply for it. It is repaired; find out how it was written wrong.
+- `PROGRESS_READMODEL_DRIFT` in the log: a row was wrong and the change behind it was over an hour
+  old, or there was none. It is repaired. It is a hint, not a proof of a fault: look at the
+  consumer's backlog and dead letters first, then at how the row was written.
 - `PROGRESS_RECONCILE_FAILED`: one leaf could not be rebuilt. The next run tries again.
 - A curve that lags a claim by more than a few seconds: look at the outbox and the dead letters of
   the consumer.

@@ -11,7 +11,7 @@ import {
   meetingChangedV1,
   rfiChangedV1,
   paymentClaimReminderDueV1,
-  progressAlertRaisedV1,
+  progressAlertRunRecordedV1,
   paymentClaimSteppedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
@@ -49,7 +49,7 @@ describe('registeredConsumers', () => {
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
-      progressAlertRaisedV1.type,
+      progressAlertRunRecordedV1.type,
     ]);
   });
 

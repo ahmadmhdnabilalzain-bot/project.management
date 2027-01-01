@@ -43,6 +43,7 @@ CREATE TABLE "progress_alert" (
 	"responsible_org_id" uuid,
 	"facts" jsonb NOT NULL,
 	"raised_at" timestamp with time zone NOT NULL,
+	"notified_at" timestamp with time zone NOT NULL,
 	"cleared_at" timestamp with time zone,
 	"clear_streak" integer DEFAULT 0 NOT NULL,
 	"last_clean_on" date,
@@ -96,6 +97,6 @@ GRANT UPDATE ("name_en", "name_ar", "stage_key", "planned_date", "forecast_date"
 	"certified_by", "certified_at", "row_version", "updated_at") ON "milestone" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("severity", "state", "responsible_org_id", "facts", "cleared_at", "clear_streak",
-	"last_clean_on", "row_version") ON "progress_alert" TO "pm_app";
+	"last_clean_on", "row_version", "notified_at") ON "progress_alert" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "milestone_activity" TO "pm_app";
