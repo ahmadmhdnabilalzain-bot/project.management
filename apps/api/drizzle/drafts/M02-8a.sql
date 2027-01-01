@@ -1,5 +1,6 @@
--- M02-8a: transmittals (design 02 §2.8). Three GRT tables; forward only.
--- Restore: DROP TABLE "transmittal_recipients", "transmittal_items", "transmittals" and the four
+-- M02-8a: transmittals (design 02 §2.8). Three GRT tables and two PRV tables; forward only.
+-- Restore: DROP TABLE "distribution_list_members", "distribution_lists",
+-- "transmittal_recipients", "transmittal_items", "transmittals" and the four
 -- "transmittal_*" functions. Grants of record type 'transmittal' stay and name nothing.
 CREATE TABLE "transmittal_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -397,3 +398,67 @@ CREATE POLICY "transmittal_changed_by_sender" ON "transmittals" AS RESTRICTIVE F
 --> statement-breakpoint
 CREATE POLICY "transmittal_recipient_starts_unread" ON "transmittal_recipients" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("transmittal_recipients"."first_viewed_at" is null and "transmittal_recipients"."acknowledged_at" is null
         and "transmittal_recipients"."acknowledged_by" is null);
+--> statement-breakpoint
+-- Distribution lists (class PRV): only the company that made one reads or writes it.
+CREATE TABLE "distribution_lists" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"doc_types" text[] NOT NULL,
+	"disciplines" text[] NOT NULL,
+	"purpose_default" text NOT NULL,
+	"row_version" integer DEFAULT 1 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_by" uuid NOT NULL,
+	"retired_at" timestamp with time zone,
+	CONSTRAINT "distribution_lists_scope_uq" UNIQUE("tenant_id","id"),
+	CONSTRAINT "distribution_lists_name_length" CHECK (char_length("distribution_lists"."name") between 1 and 120),
+	CONSTRAINT "distribution_lists_doc_types_valid" CHECK ("distribution_lists"."doc_types" <@ array['drawing_revision', 'submittal_revision']::text[]),
+	CONSTRAINT "distribution_lists_purpose_valid" CHECK ("distribution_lists"."purpose_default" in ('for_information', 'for_approval', 'for_construction', 'for_record'))
+);
+--> statement-breakpoint
+CREATE TABLE "distribution_list_members" (
+	"list_id" uuid NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"participant_id" uuid NOT NULL,
+	"kind" text NOT NULL,
+	CONSTRAINT "distribution_list_members_pk" PRIMARY KEY("tenant_id","list_id","participant_id"),
+	CONSTRAINT "distribution_list_members_kind_valid" CHECK ("distribution_list_members"."kind" in ('to', 'cc'))
+);
+--> statement-breakpoint
+ALTER TABLE "distribution_lists" ADD CONSTRAINT "distribution_lists_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "distribution_lists" ADD CONSTRAINT "distribution_lists_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "distribution_lists" ADD CONSTRAINT "distribution_lists_updated_by_fk" FOREIGN KEY ("tenant_id","updated_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "distribution_list_members" ADD CONSTRAINT "distribution_list_members_list_fk" FOREIGN KEY ("tenant_id","list_id") REFERENCES "public"."distribution_lists"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "distribution_lists" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "distribution_lists" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "distribution_lists" AS PERMISSIVE FOR ALL TO "pm_app" USING ("distribution_lists"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "distribution_lists"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("distribution_lists"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "distribution_lists"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "distribution_lists" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("distribution_lists"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("distribution_lists"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+ALTER TABLE "distribution_list_members" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "distribution_list_members" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "distribution_list_members" AS PERMISSIVE FOR ALL TO "pm_app" USING ("distribution_list_members"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "distribution_list_members"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("distribution_list_members"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "distribution_list_members"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "distribution_list_members" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("distribution_list_members"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("distribution_list_members"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "distribution_lists" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("name", "doc_types", "disciplines", "purpose_default", "row_version", "updated_at", "updated_by", "retired_at") ON "distribution_lists" TO "pm_app";
+--> statement-breakpoint
+-- The members are replaced with the list; the transmittal made from them keeps its own.
+GRANT SELECT, INSERT, DELETE ON "distribution_list_members" TO "pm_app";

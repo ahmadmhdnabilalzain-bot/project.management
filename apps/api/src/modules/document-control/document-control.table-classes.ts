@@ -28,6 +28,8 @@ export const tableClasses: AreaTableClasses = {
   submittal_send_files: 'PRV',
   submittal_sends: 'PRV',
   submittals: 'GRT',
+  distribution_list_members: 'PRV',
+  distribution_lists: 'PRV',
   transmittal_items: 'GRT',
   transmittal_recipients: 'GRT',
   transmittals: 'GRT',

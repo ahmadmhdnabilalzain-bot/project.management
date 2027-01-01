@@ -196,6 +196,7 @@ const WITH_SCOPE_CALLERS = [
   // The register as the screen and its export read it: tenant, project and the caller's company.
   'modules/document-control/rfis/rfi.list.ts',
   'modules/document-control/rfis/rfi.service.ts',
+  'modules/document-control/transmittals/distribution-list.service.ts',
   'modules/document-control/transmittals/transmittal.service.ts',
   // Shares requests with a company that became active: each active company passes on only what
   // it asked itself.

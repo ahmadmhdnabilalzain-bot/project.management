@@ -147,6 +147,10 @@ export {
   transmittals,
 } from '../../../modules/document-control/transmittals/transmittal.schema.js';
 export {
+  distributionListMembers,
+  distributionLists,
+} from '../../../modules/document-control/transmittals/distribution-list.schema.js';
+export {
   markupAnnotations,
   markupDrafts,
   markupLayers,

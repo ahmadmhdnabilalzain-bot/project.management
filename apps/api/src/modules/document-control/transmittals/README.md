@@ -32,6 +32,13 @@ acknowledgement in any name but that of the person the request acts for
 The first `GET` of the detail by the company addressed writes `first_viewed_at`; a suspended
 company only reads. An acknowledgement is written once, and audited once.
 
+## Distribution lists
+
+`/distribution-lists` (`distribution-list.service.ts`): a company's own list of whom it sends what,
+class PRV, so no other company sees it. Reading and changing need `transmittal:create`. A member is
+another company of the project that is active and signs in (`addressees.ts`). A list is retired,
+never deleted; its members are replaced with each change.
+
 ## When a hand-off fails
 
 A `500` on a submit or a decision with `WORKFLOW_HOOK_FAILED` and `hook` `onStepOpened`,

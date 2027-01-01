@@ -1,13 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   check,
   customType,
   foreignKey,
   integer,
-  pgPolicy,
-  pgRole,
-  type PgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -16,13 +12,9 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import {
-  currentPartyOrgId,
-  currentProjectId,
-} from '../../../platform/database/schema/current-scope.js';
-import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { projects } from '../../../platform/database/schema/projects.js';
+import { prvOwnerPolicies } from '../../../platform/database/schema/prv-policies.js';
 import { users } from '../../../platform/database/schema/users.js';
 import { leasedJobColumns } from '../../../platform/events/consumers/leased-job-store.js';
 
@@ -32,36 +24,11 @@ import { leasedJobColumns } from '../../../platform/events/consumers/leased-job-
  * sends reads them, so no other party sees an address or that anything was sent.
  */
 
-const pmApp = pgRole('pm_app').existing();
-
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => 'bytea',
   toDriver: (value) => Buffer.from(value),
   fromDriver: (value) => new Uint8Array(value),
 });
-
-type Scoped = Record<'tenantId' | 'projectId' | 'ownerOrgId', AnyPgColumn>;
-
-function ownerPolicies(table: Scoped): PgPolicy[] {
-  const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
-  const owner = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
-  return [
-    pgPolicy('tenant_project_scope', {
-      as: 'permissive',
-      for: 'all',
-      to: pmApp,
-      using: scope,
-      withCheck: scope,
-    }),
-    pgPolicy('prv_owner_org', {
-      as: 'restrictive',
-      for: 'all',
-      to: pmApp,
-      using: owner,
-      withCheck: owner,
-    }),
-  ];
-}
 
 const scopeColumns = () => ({
   tenantId: uuid('tenant_id').notNull(),
@@ -139,7 +106,7 @@ export const subcontractorContacts = pgTable(
       'subcontractor_contacts_second_person',
       sql`${table.confirmedBy} is distinct from ${table.createdBy} and (${table.confirmedBy} is null) = (${table.confirmedAt} is null) and (${table.state} <> 'confirmed' or ${table.confirmedBy} is not null) and (${table.state} <> 'unconfirmed' or ${table.confirmedBy} is null)`,
     ),
-    ...ownerPolicies(table),
+    ...prvOwnerPolicies(table),
   ],
 ).enableRLS();
 
@@ -187,7 +154,7 @@ export const submittalSends = pgTable(
       'submittal_sends_failure_code_format',
       sql`${table.failureCode} ~ '^[A-Z][A-Z0-9_]{2,63}$'`,
     ),
-    ...ownerPolicies(table),
+    ...prvOwnerPolicies(table),
   ],
 ).enableRLS();
 
@@ -218,6 +185,6 @@ export const submittalSendFiles = pgTable(
     }).onDelete('restrict'),
     check('submittal_send_files_kind_valid', sql`${table.kind} in ('stamped', 'sheet')`),
     check('submittal_send_files_sha256_format', sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
-    ...ownerPolicies(table),
+    ...prvOwnerPolicies(table),
   ],
 ).enableRLS();

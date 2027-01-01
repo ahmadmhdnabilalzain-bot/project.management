@@ -1,3 +1,5 @@
+import { DistributionListController } from './transmittals/distribution-list.controller.js';
+import { DistributionListService } from './transmittals/distribution-list.service.js';
 import { TransmittalController } from './transmittals/transmittal.controller.js';
 import { TransmittalRepository } from './transmittals/transmittal.repository.js';
 import { TransmittalService } from './transmittals/transmittal.service.js';
@@ -114,6 +116,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   ],
   controllers: [
     TransmittalController,
+    DistributionListController,
     CloseoutController,
     DrawingController,
     LocationController,
@@ -125,6 +128,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     WorkPackageController,
   ],
   providers: [
+    {
+      provide: DistributionListService,
+      inject: [Database, AuditWriter, CLOCK],
+      useFactory: (database: Database, audit: AuditWriter, clock: Clock) =>
+        new DistributionListService({ database, audit, clock }),
+    },
     {
       provide: TransmittalService,
       inject: [Database, AuditWriter, CLOCK],
