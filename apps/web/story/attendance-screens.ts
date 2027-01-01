@@ -57,7 +57,10 @@ export async function walkScreens(
 
       const today = await opened(page, PROJECT_PAGES, words.today);
       await expect(page.getByRole('table').first()).toBeVisible();
-      expect(today.includes(words.onSite), tag).toBe(reader !== 'counts');
+      // The words are also a headcount label: only the list has them as a heading.
+      await expect(page.getByRole('heading', { name: words.onSite }), tag).toHaveCount(
+        reader === 'counts' ? 0 : 1,
+      );
       for (const name of names)
         expect(today.includes(name), `${tag} ${name}`).toBe(reader === 'holder');
       await shot(page, `${tag}-today`);
