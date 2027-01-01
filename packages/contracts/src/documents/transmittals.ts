@@ -38,6 +38,10 @@ export const transmittalSchema = z.object({
   trigger: z.enum(HAND_OFF_TRIGGERS).nullable(),
   from: z.object(organisation),
   issuedAt: z.iso.datetime().nullable(),
+  /** The day an answer is wanted by, when the sender asked for one. */
+  responseRequiredBy: z.iso.date().nullable(),
+  /** The earlier transmittal this one corrects. */
+  correctsTransmittalId: z.uuid().nullable(),
   /** The submittal whose revision was passed on, when one was. */
   submittal: z
     .object({
@@ -80,6 +84,55 @@ export const listTransmittalsQuerySchema = z.strictObject({
   'filter[submittalId]': z.uuid().optional(),
 });
 export type ListTransmittalsQuery = z.infer<typeof listTransmittalsQuerySchema>;
+
+export const MAX_TRANSMITTAL_ITEMS = 50;
+export const MAX_TRANSMITTAL_RECIPIENTS = 100;
+
+export const transmittalAddresseeSchema = z.strictObject({
+  participantId: z.uuid(),
+  kind: z.enum(['to', 'cc']),
+});
+export type TransmittalAddressee = z.infer<typeof transmittalAddresseeSchema>;
+
+/** Whether every entry is named once. */
+export const namedOnce = <T>(items: readonly T[], key: (item: T) => string): boolean =>
+  new Set(items.map(key)).size === items.length;
+
+/** A file of a submittal revision or of a drawing revision, by the id of the file. */
+const items = z
+  .array(z.strictObject({ attachmentId: z.uuid() }))
+  .min(1)
+  .max(MAX_TRANSMITTAL_ITEMS)
+  .refine((list) => namedOnce(list, (item) => item.attachmentId), {
+    error: 'Each file may be named once.',
+  });
+
+const sending = {
+  items,
+  responseRequiredBy: z.iso.date().optional(),
+  correctsTransmittalId: z.uuid().optional(),
+};
+
+export const sendTransmittalSchema = z.strictObject({
+  ...sending,
+  purpose: z.enum(TRANSMITTAL_PURPOSES),
+  recipients: z
+    .array(transmittalAddresseeSchema)
+    .min(1)
+    .max(MAX_TRANSMITTAL_RECIPIENTS)
+    .refine((list) => namedOnce(list, (recipient) => recipient.participantId), {
+      error: 'Each recipient may be named once.',
+    }),
+});
+export type SendTransmittal = z.infer<typeof sendTransmittalSchema>;
+
+export const sendFromListSchema = z.strictObject({
+  ...sending,
+  distributionListId: z.uuid(),
+  /** The list's own when left out. */
+  purpose: z.enum(TRANSMITTAL_PURPOSES).optional(),
+});
+export type SendFromList = z.infer<typeof sendFromListSchema>;
 
 export const transmittalListSchema = z.object({
   data: z.array(transmittalSchema),
@@ -137,7 +190,38 @@ export const acknowledgeTransmittalRoute = defineRoute({
   },
 });
 
+const sendResponses = {
+  201: { description: 'The transmittal.', schema: transmittalDetailSchema },
+  400: problem('Bad body or `Idempotency-Key`.'),
+  409: problem('The same `Idempotency-Key` is still in progress.'),
+  422: problem(
+    'An item or a recipient the caller may not use, or a company that may not read an item ' +
+      '(`TRANSMITTAL_RECIPIENT_NOT_ENTITLED`).',
+  ),
+  ...readProblems,
+};
+
+export const sendTransmittalRoute = defineRoute({
+  operationId: 'sendTransmittal',
+  method: 'post',
+  path: BASE,
+  summary: 'Send files the companies addressed may already read (`Idempotency-Key`)',
+  tags,
+  responses: sendResponses,
+});
+
+export const sendTransmittalFromListRoute = defineRoute({
+  operationId: 'sendTransmittalFromList',
+  method: 'post',
+  path: `${BASE}/from-list`,
+  summary: 'Send files to a distribution list (`Idempotency-Key`)',
+  tags,
+  responses: sendResponses,
+});
+
 export const TRANSMITTAL_ROUTES = [
+  sendTransmittalRoute,
+  sendTransmittalFromListRoute,
   listTransmittalsRoute,
   getTransmittalRoute,
   acknowledgeTransmittalRoute,

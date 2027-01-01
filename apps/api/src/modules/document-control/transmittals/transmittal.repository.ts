@@ -1,6 +1,8 @@
 /** Reads of transmittals and the two receipts a recipient writes. Row security decides the rows. */
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import {
+  drawingRevisions,
+  drawings,
   grtAttachments,
   locationNodes,
   organisations,
@@ -41,8 +43,8 @@ const selection = {
   titleEn: submittalRevisions.titleEn,
   titleAr: submittalRevisions.titleAr,
   revisionNo: submittalRevisions.revisionNo,
-  disciplineCode: submittalRevisions.disciplineCode,
-  locationPath: locationNodes.path,
+  responseRequiredBy: transmittals.responseRequiredBy,
+  correctsTransmittalId: transmittals.correctsTransmittalId,
   cursorAt: exactInstant(transmittals.createdAt),
 };
 
@@ -56,7 +58,6 @@ export class TransmittalRepository {
       .innerJoin(organisations, eq(organisations.id, transmittals.ownerOrgId))
       .leftJoin(submittalRevisions, eq(submittalRevisions.id, transmittals.submittalRevisionId))
       .leftJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
-      .leftJoin(locationNodes, eq(locationNodes.id, submittalRevisions.locationNodeId))
       .where(
         and(
           eq(transmittals.projectId, projectId),
@@ -95,6 +96,29 @@ export class TransmittalRepository {
       .innerJoin(organisations, eq(organisations.id, transmittalRecipients.orgId))
       .where(inArray(transmittalRecipients.transmittalId, [...ids]))
       .orderBy(asc(organisations.legalNameEn), asc(transmittalRecipients.id));
+  }
+
+  /** Where each listed record belongs, for a reader's discipline and location limits. */
+  itemScopes(tx: TenantTransaction, ids: readonly string[]) {
+    const discipline = sql<
+      string | null
+    >`coalesce(${submittalRevisions.disciplineCode}, ${drawings.disciplineCode})`;
+    return tx
+      .selectDistinct({
+        transmittalId: transmittalItems.transmittalId,
+        disciplineCode: discipline,
+        locationPath: locationNodes.path,
+      })
+      .from(transmittalItems)
+      .leftJoin(submittalRevisions, eq(submittalRevisions.id, transmittalItems.recordId))
+      .leftJoin(drawingRevisions, eq(drawingRevisions.id, transmittalItems.recordId))
+      .leftJoin(drawings, eq(drawings.id, drawingRevisions.drawingId))
+      .leftJoin(
+        locationNodes,
+        sql`${locationNodes.id} =
+          coalesce(${submittalRevisions.locationNodeId}, ${drawings.locationNodeId})`,
+      )
+      .where(inArray(transmittalItems.transmittalId, [...ids]));
   }
 
   items(tx: TenantTransaction, id: string) {

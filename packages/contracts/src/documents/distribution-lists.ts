@@ -5,23 +5,11 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
-import { TRANSMITTAL_PURPOSES } from './transmittals.js';
+import { namedOnce, TRANSMITTAL_PURPOSES, transmittalAddresseeSchema } from './transmittals.js';
 
 export const DISTRIBUTION_DOCUMENT_TYPES = ['drawing_revision', 'submittal_revision'] as const;
 export const MAX_DISTRIBUTION_MEMBERS = 100;
 export const MAX_DISTRIBUTION_LISTS = 200;
-
-export const transmittalAddresseeSchema = z.strictObject({
-  participantId: z.uuid(),
-  kind: z.enum(['to', 'cc']),
-});
-export type TransmittalAddressee = z.infer<typeof transmittalAddresseeSchema>;
-
-const oncePer = <T>(key: (item: T) => string) => ({
-  check: (items: readonly T[]) => new Set(items.map(key)).size === items.length,
-  message: 'Each entry may be named once.',
-});
-const members = oncePer((member: TransmittalAddressee) => member.participantId);
 
 export const saveDistributionListSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
@@ -34,7 +22,9 @@ export const saveDistributionListSchema = z.strictObject({
     .array(transmittalAddresseeSchema)
     .min(1)
     .max(MAX_DISTRIBUTION_MEMBERS)
-    .refine(members.check, { error: members.message }),
+    .refine((list) => namedOnce(list, (member) => member.participantId), {
+      error: 'Each member may be named once.',
+    }),
 });
 export type SaveDistributionList = z.infer<typeof saveDistributionListSchema>;
 

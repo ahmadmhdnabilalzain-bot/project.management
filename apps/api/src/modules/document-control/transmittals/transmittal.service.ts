@@ -59,7 +59,8 @@ export class TransmittalService {
           after,
           limit: BATCH,
         });
-        visible.push(...page.filter((row) => reader.access.mayView(row)));
+        const scopesOf = await this.scopes(tx, page);
+        visible.push(...page.filter((row) => reader.access.mayView(scopesOf(row.id))));
         const end = page.at(-1);
         after = end && { at: end.cursorAt, id: end.id };
         if (visible.length > limit || page.length < BATCH) break;
@@ -94,7 +95,7 @@ export class TransmittalService {
       const row = await this.find(tx, reader, id);
       const recipients = await repository.recipients(tx, [id]);
       const addressed = recipients.some((entry) => entry.organisationId === reader.orgId);
-      if (!addressed || !reader.access.mayAcknowledge(row)) {
+      if (!addressed || !reader.access.mayAcknowledge((await this.scopes(tx, [row]))(row.id))) {
         throw new DomainError(PROBLEM_CODES.forbidden, 403, 'You may not acknowledge this.');
       }
       const at = clock.now();
@@ -134,11 +135,22 @@ export class TransmittalService {
     id: string,
   ): Promise<TransmittalRow> {
     const [row] = await this.deps.repository.page(tx, reader.projectId, { id, limit: 1 });
-    if (row === undefined || !reader.access.mayView(row)) throw notFound();
+    if (row === undefined) throw notFound();
+    const scopesOf = await this.scopes(tx, [row]);
+    if (!reader.access.mayView(scopesOf(row.id))) throw notFound();
     return row;
   }
 
-  private async detail(
+  private async scopes(tx: TenantTransaction, rows: readonly TransmittalRow[]) {
+    const found = await this.deps.repository.itemScopes(
+      tx,
+      rows.map((row) => row.id),
+    );
+    return (id: string) => found.filter((scope) => scope.transmittalId === id);
+  }
+
+  /** For a writer too: what it answers with is what the reader would see. */
+  async detail(
     tx: TenantTransaction,
     reader: TransmittalReader,
     id: string,
@@ -150,7 +162,9 @@ export class TransmittalService {
     return {
       ...toTransmittal(row, recipients),
       items: await repository.items(tx, id),
-      canAcknowledge: own?.acknowledgedAt === null && reader.access.mayAcknowledge(row),
+      canAcknowledge:
+        own?.acknowledgedAt === null &&
+        reader.access.mayAcknowledge((await this.scopes(tx, [row]))(id)),
     };
   }
 }

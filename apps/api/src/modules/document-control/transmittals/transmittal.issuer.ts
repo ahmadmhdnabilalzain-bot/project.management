@@ -13,7 +13,12 @@ import type {
 } from '../../../platform/grants/record-grant.service.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
 import { seriesOf } from '../document-control.numbering.js';
-import { autoKeyOf, PURPOSE_OF, type HandOffTrigger } from './domain/hand-off.js';
+import {
+  autoKeyOf,
+  PURPOSE_OF,
+  type HandOffTrigger,
+  type TransmittalPurpose,
+} from './domain/hand-off.js';
 import { TRANSMITTAL_RECORD_TYPE } from './transmittal.schema.js';
 
 export interface TransmittalItem {
@@ -47,6 +52,27 @@ export interface AutomaticHandOff {
   /** Exactly the versions sent, and only those the recipient may view. */
   readonly items: readonly TransmittalItem[];
   readonly recipients: readonly TransmittalRecipient[];
+}
+
+/** One a person sends: no hand-off behind it, and any number of companies. */
+export interface SendByHand {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly origin: 'manual' | 'from_list';
+  readonly fromOrgId: string;
+  readonly purpose: TransmittalPurpose;
+  readonly responseRequiredBy?: string | undefined;
+  readonly correctsTransmittalId?: string | undefined;
+  readonly items: readonly TransmittalItem[];
+  readonly recipients: readonly TransmittalRecipient[];
+}
+
+interface Written extends Omit<SendByHand, 'origin'> {
+  /** What the row holds beyond the columns every transmittal has. */
+  readonly columns: Partial<typeof transmittals.$inferInsert> & {
+    readonly origin: 'automatic' | 'manual' | 'from_list';
+  };
+  readonly action: 'transmittal.issued_automatic' | 'transmittal.issued';
 }
 
 export interface IssuedTransmittal {
@@ -90,18 +116,48 @@ export class TransmittalIssuer {
       .where(eq(transmittals.autoKey, autoKey));
     if (existing !== undefined) return { id: existing.id, created: false };
 
-    const id = await this.insert(tx, actor, handOff, autoKey);
+    const { tenantId, projectId, trigger, toOrgId, subject, items, recipients } = handOff;
+    const id = await this.insert(tx, actor, {
+      tenantId,
+      projectId,
+      fromOrgId: handOff.fromOrgId,
+      purpose: PURPOSE_OF[trigger],
+      items,
+      recipients,
+      action: 'transmittal.issued_automatic',
+      columns: {
+        origin: 'automatic',
+        trigger,
+        recipientOrgId: toOrgId,
+        workflowStepId: handOff.workflowStepId ?? null,
+        ...subject,
+        autoKey,
+      },
+    });
     return { id, created: true };
+  }
+
+  /** One a person sends. Whether they may send these items to these companies is checked first. */
+  issueByHand(tx: TenantTransaction, actor: GrantActor, send: SendByHand): Promise<string> {
+    const { origin, ...rest } = send;
+    return this.insert(tx, actor, {
+      ...rest,
+      action: 'transmittal.issued',
+      columns: {
+        origin,
+        correctsTransmittalId: send.correctsTransmittalId ?? null,
+        responseRequiredBy: send.responseRequiredBy ?? null,
+      },
+    });
   }
 
   private async insert(
     tx: TenantTransaction,
     actor: GrantActor | 'system',
-    handOff: AutomaticHandOff,
-    autoKey: string,
+    written: Written,
   ): Promise<string> {
     const { numbering, grants, audit, clock } = this.deps;
-    const { tenantId, projectId, fromOrgId, toOrgId, subject } = handOff;
+    const { tenantId, projectId, fromOrgId, columns, items, recipients } = written;
     const now = clock.now();
     const userId = actor === 'system' ? null : actor.userId;
     const { formatted: ref } = await numbering.allocateNumber(tx, {
@@ -110,27 +166,23 @@ export class TransmittalIssuer {
     });
     const id = crypto.randomUUID();
     await tx.insert(transmittals).values({
+      ...columns,
       id,
       tenantId,
       projectId,
       ownerOrgId: fromOrgId,
       ref,
-      purpose: PURPOSE_OF[handOff.trigger],
+      purpose: written.purpose,
       state: 'issued',
-      origin: 'automatic',
-      trigger: handOff.trigger,
-      recipientOrgId: toOrgId,
-      workflowStepId: handOff.workflowStepId ?? null,
-      ...subject,
-      autoKey,
       issuedAt: now,
       issuedBy: userId,
       createdBy: userId,
     });
+    const addressed = [...new Set(recipients.map((recipient) => recipient.orgId))];
     for (const [orgId, grantRole] of [
-      [fromOrgId, 'originator'],
-      [toOrgId, 'addressee'],
-    ] as const) {
+      [fromOrgId, 'originator'] as const,
+      ...addressed.map((orgId) => [orgId, 'addressee'] as const),
+    ]) {
       await grants.grant(tx, actor, {
         recordType: TRANSMITTAL_RECORD_TYPE,
         recordId: id,
@@ -139,9 +191,9 @@ export class TransmittalIssuer {
       });
     }
     const part = { tenantId, projectId, transmittalId: id };
-    await tx.insert(transmittalItems).values(handOff.items.map((item) => ({ ...item, ...part })));
+    await tx.insert(transmittalItems).values(items.map((item) => ({ ...item, ...part })));
     await tx.insert(transmittalRecipients).values(
-      handOff.recipients.map((recipient) => ({
+      recipients.map((recipient) => ({
         ...recipient,
         ...part,
         sentAt: now,
@@ -152,10 +204,16 @@ export class TransmittalIssuer {
       ...(actor === 'system'
         ? { actorType: 'system' as const }
         : { actorType: 'user' as const, actorId: actor.userId }),
-      action: 'transmittal.issued_automatic',
+      action: written.action,
       recordType: TRANSMITTAL_RECORD_TYPE,
       recordId: id,
-      after: { ref, trigger: handOff.trigger, toOrgId, items: handOff.items.length },
+      after: {
+        ref,
+        origin: columns.origin,
+        trigger: columns.trigger ?? null,
+        toOrgIds: addressed,
+        items: items.length,
+      },
     });
     return id;
   }

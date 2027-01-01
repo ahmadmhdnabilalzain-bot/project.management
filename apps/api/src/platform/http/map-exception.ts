@@ -72,6 +72,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.stageGateClosed]: 'Stage Gate Closed',
   [PROBLEM_CODES.stageTransitionBlocked]: 'Stage Change Not Allowed',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
+  [PROBLEM_CODES.transmittalRecipientNotEntitled]: 'Recipient May Not Read The Document',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
   [PROBLEM_CODES.recordOnlyParticipant]: 'Record Only Participant',

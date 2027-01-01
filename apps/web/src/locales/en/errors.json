@@ -25,6 +25,7 @@
     "IDEMPOTENCY_KEY_REQUIRED": "This request could not be sent safely. Reload the page and try again.",
     "IDEMPOTENCY_KEY_INVALID": "This request could not be sent safely. Reload the page and try again.",
     "REFERENCE_INVALID": "Something you chose no longer exists or is not available to you.",
+    "TRANSMITTAL_RECIPIENT_NOT_ENTITLED": "A company you addressed may not read one of these documents. Share it with them first.",
     "PROJECT_CODE_MISSING": "The project needs a code before its records can be numbered.",
     "NUMBERING_PATTERN_INVALID": "The numbering pattern is not valid.",
     "NUMBERING_PATTERN_COLLISION": "This pattern could repeat a number of another series.",

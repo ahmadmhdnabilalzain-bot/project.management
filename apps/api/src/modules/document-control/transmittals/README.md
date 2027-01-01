@@ -39,6 +39,15 @@ class PRV, so no other company sees it. Reading and changing need `transmittal:c
 another company of the project that is active and signs in (`addressees.ts`). A list is retired,
 never deleted; its members are replaced with each change.
 
+## Sending by hand
+
+`POST /transmittals` and `/transmittals/from-list` (`transmittal.sender.ts`), with
+`Idempotency-Key` and `transmittal:send`. The transmittal is born issued; there are no drafts. It
+releases nothing: every company addressed must already hold each document listed, else
+`TRANSMITTAL_RECIPIENT_NOT_ENTITLED`. The files that can be named are those of a submittal revision
+and the sheet of a drawing revision (`transmittal-items.ts`); a CAD file cannot. The sender needs
+to see each file within their own discipline and location limits.
+
 ## When a hand-off fails
 
 A `500` on a submit or a decision with `WORKFLOW_HOOK_FAILED` and `hook` `onStepOpened`,

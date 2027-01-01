@@ -1,3 +1,6 @@
+import { TransmittalIssuer } from './transmittals/transmittal.issuer.js';
+import { TransmittalSendController } from './transmittals/transmittal-send.controller.js';
+import { TransmittalSender } from './transmittals/transmittal.sender.js';
 import { DistributionListController } from './transmittals/distribution-list.controller.js';
 import { DistributionListService } from './transmittals/distribution-list.service.js';
 import { TransmittalController } from './transmittals/transmittal.controller.js';
@@ -117,6 +120,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   controllers: [
     TransmittalController,
     DistributionListController,
+    TransmittalSendController,
     CloseoutController,
     DrawingController,
     LocationController,
@@ -128,6 +132,25 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     WorkPackageController,
   ],
   providers: [
+    {
+      provide: TransmittalIssuer,
+      inject: [NumberingService, RecordGrantService, AuditWriter, CLOCK],
+      useFactory: (
+        numbering: NumberingService,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        clock: Clock,
+      ) => new TransmittalIssuer({ numbering, grants, audit, clock }),
+    },
+    {
+      provide: TransmittalSender,
+      inject: [IdempotencyService, TransmittalIssuer, TransmittalService],
+      useFactory: (
+        idempotency: IdempotencyService,
+        issuer: TransmittalIssuer,
+        transmittals: TransmittalService,
+      ) => new TransmittalSender({ idempotency, issuer, transmittals }),
+    },
     {
       provide: DistributionListService,
       inject: [Database, AuditWriter, CLOCK],

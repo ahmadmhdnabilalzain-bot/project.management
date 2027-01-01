@@ -4,15 +4,16 @@
  */
 import { decide, type Permission, type Principal } from '@pm/policy';
 
+/** The discipline and location of one record a transmittal lists. */
 export interface TransmittalScope {
-  /** Those of the submittal revision passed on, when there is one. */
   readonly disciplineCode: string | null;
   readonly locationPath: string | null;
 }
 
+/** A person reads or acknowledges one whose every record is within their limits. */
 export interface TransmittalAccess {
-  readonly mayView: (record: TransmittalScope) => boolean;
-  readonly mayAcknowledge: (record: TransmittalScope) => boolean;
+  readonly mayView: (records: readonly TransmittalScope[]) => boolean;
+  readonly mayAcknowledge: (records: readonly TransmittalScope[]) => boolean;
 }
 
 export function transmittalAccess(principal: Principal, projectId: string): TransmittalAccess {
@@ -30,8 +31,9 @@ export function transmittalAccess(principal: Principal, projectId: string): Tran
       },
     }).effect === 'allow';
   return {
-    mayView: (record) => allows('transmittal:view', record),
+    mayView: (records) => records.every((record) => allows('transmittal:view', record)),
     // The policy engine itself refuses a suspended company's writes.
-    mayAcknowledge: (record) => allows('transmittal:acknowledge', record),
+    mayAcknowledge: (records) =>
+      records.every((record) => allows('transmittal:acknowledge', record)),
   };
 }

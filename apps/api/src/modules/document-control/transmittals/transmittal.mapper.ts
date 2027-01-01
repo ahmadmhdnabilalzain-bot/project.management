@@ -16,6 +16,8 @@ export function toTransmittal(
     trigger: row.trigger as Transmittal['trigger'],
     from: { organisationId: row.fromOrgId, name: row.fromName, nameAr: row.fromNameAr },
     issuedAt: instant(row.issuedAt),
+    responseRequiredBy: row.responseRequiredBy,
+    correctsTransmittalId: row.correctsTransmittalId,
     submittal:
       row.submittalId === null || row.revisionNo === null
         ? null

@@ -61,6 +61,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/exports/{exportId}/download',
       '/v1/projects/{projectId}/signatures/challenges',
       '/v1/projects/{projectId}/transmittals',
+      '/v1/projects/{projectId}/transmittals/from-list',
       '/v1/projects/{projectId}/transmittals/{transmittalId}',
       '/v1/projects/{projectId}/transmittals/{transmittalId}/acknowledge',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
