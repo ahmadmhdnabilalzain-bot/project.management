@@ -1,6 +1,6 @@
 /** The bytes of an export in either format, from one table. */
 import type { ExportFormat, ExportLocale } from '@pm/contracts';
-import { tableExportV1, TemplateInputError } from '@pm/doc-templates';
+import { fittedLine, tableExportV1, TemplateInputError } from '@pm/doc-templates';
 import {
   DocumentContentError,
   type DocumentRenderer,
@@ -36,7 +36,7 @@ async function writePdf(
   try {
     const bundle = tableExportV1.compose({
       locale,
-      theme: { organisation: request.companyName },
+      theme: { organisation: fittedLine(request.companyName) },
       data: {
         title: table.title,
         projectName: request.projectName,

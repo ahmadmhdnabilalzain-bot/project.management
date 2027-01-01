@@ -20,9 +20,18 @@ function printable(value: unknown, max: number): unknown {
     .replace(DIRECTION_MARKS, '')
     .trim()
     .slice(0, max)
+    // The cut can split a two-unit character.
+    .toWellFormed()
     .trim();
   return clean === '' ? null : clean;
 }
+
+/**
+ * A name from a record made fit for one line of the page, such as a company's name on the
+ * letterhead. Names have no limit of their own, and a long one must not stop an export.
+ */
+export const fittedLine = (value: string, max = 160): string =>
+  (printable(value, max) as string | null) ?? '–';
 
 const cell = z.preprocess((value) => printable(value, MAX_CELL), z.string().nullable());
 const heading = (max: number) => z.preprocess((value) => printable(value, max), line(max));

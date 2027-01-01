@@ -44,6 +44,7 @@ export { reviewStampV1 } from './templates/review-stamp/v1/template.js';
 export { stampScale } from './templates/review-stamp/v1/styles.js';
 export { REVIEWER_ROLE_NAMES, reviewerRoleName } from './core/reviewer-roles.js';
 export {
+  fittedLine,
   MAX_COLUMNS as MAX_TABLE_EXPORT_COLUMNS,
   type TableExportData,
 } from './templates/table-export/v1/schema.js';
