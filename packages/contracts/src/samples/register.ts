@@ -131,6 +131,30 @@ const changed = {
   428: problem('`If-Match` is missing'),
 };
 
+export const approvedSampleChoicesSchema = z.object({
+  /** Every company on the project: any of them can hold a sample. */
+  companies: z.array(nameSchema.extend({ id: z.uuid() })),
+  /** The places of the project, each before what lies under it. */
+  locations: z.array(
+    nameSchema.extend({ id: z.uuid(), code: z.string(), depth: z.number().int() }),
+  ),
+  /** The project holds more places than are listed. */
+  truncated: z.boolean(),
+});
+export type ApprovedSampleChoices = z.infer<typeof approvedSampleChoicesSchema>;
+
+export const getApprovedSampleChoicesRoute = defineRoute({
+  operationId: 'getApprovedSampleChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/approved-sample-choices',
+  summary: 'What the register’s filters and forms offer to choose from',
+  tags,
+  responses: {
+    200: { description: 'The companies and places', schema: approvedSampleChoicesSchema },
+    403: forbidden,
+  },
+});
+
 export const listApprovedSamplesRoute = defineRoute({
   operationId: 'listApprovedSamples',
   method: 'get',
@@ -173,6 +197,7 @@ export const saveApprovedSampleAreasRoute = defineRoute({
 });
 
 export const APPROVED_SAMPLE_ROUTES = [
+  getApprovedSampleChoicesRoute,
   listApprovedSamplesRoute,
   getApprovedSampleRoute,
   withdrawApprovedSampleRoute,

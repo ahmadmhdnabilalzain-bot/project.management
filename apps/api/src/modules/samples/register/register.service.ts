@@ -1,5 +1,6 @@
 import {
   type ApprovedSample,
+  type ApprovedSampleChoices,
   APPROVED_SAMPLE_PAGE_SIZE,
   type ApprovedSampleAreasRequest,
   type ApprovedSampleDetail,
@@ -17,6 +18,7 @@ import type { SubmittalCaller, SubmittalRepository } from '../../document-contro
 import { badSampleReference } from '../sample.errors.js';
 import { isGone } from './custody/custody.rules.js';
 import type { EntryAttributes, RegisterAccess } from './register.access.js';
+import { readChoices } from './register.choices.js';
 import {
   approvedSampleNotAllowed,
   approvedSampleNotCurrent,
@@ -148,6 +150,10 @@ export class RegisterService {
     const path = await this.dependencies.submittals.locationPath(tx, projectId, nodeId);
     if (path === null) throw badSampleReference('locationNodeId', 'location');
     return path;
+  }
+
+  choices(request: RegisterRequest): Promise<ApprovedSampleChoices> {
+    return this.inScope(request, (tx) => readChoices(tx, request.projectId));
   }
 
   /** One change of a current entry: locked, permitted, at the version read, and audited. */

@@ -1043,5 +1043,70 @@
       "confirmed": "Confirmed free of prices",
       "open": "Not yet confirmed"
     }
+  },
+  "approved": {
+    "title": "Approved samples",
+    "description": "What the consultant approved, where it applies and where the sample is kept.",
+    "errorTitle": "The register could not be loaded",
+    "emptyTitle": "No approved samples yet",
+    "emptyBody": "A sample appears here when the consultant approves it.",
+    "noneFound": "Nothing matches",
+    "loadMore": "Show more",
+    "search": "Search",
+    "searchButton": "Find",
+    "place": "Place",
+    "anyPlace": "Any place",
+    "specSection": "Specification section",
+    "column": {
+      "ref": "Reference",
+      "custody": "Where the sample is",
+      "approvedBy": "Approved by",
+      "status": "Standing"
+    },
+    "status": {
+      "current": "Current",
+      "superseded": "Replaced",
+      "withdrawn": "Withdrawn"
+    },
+    "replacedBy": "Replaced by",
+    "withdrawnBecause": "Withdrawn because:",
+    "versions": "Approvals",
+    "version": "Code {{letter}}, revision {{revision}}",
+    "action": {
+      "places": "Change places",
+      "withdraw": "Withdraw approval"
+    },
+    "confirmWithdraw": "The sample can no longer be relied on. This cannot be undone.",
+    "reason": "Reason",
+    "reasonHint": "At least ten characters. Leave out prices and amounts.",
+    "choosePlace": "Choose at least one place, or the whole project.",
+    "custody": {
+      "title": "Physical sample",
+      "record": "Record a move",
+      "none": "Nothing recorded yet.",
+      "what": "What happened",
+      "placeKind": "Kind of place",
+      "placeText": "Where exactly",
+      "holder": "Held by",
+      "note": "Note"
+    },
+    "event": {
+      "recorded": "Recorded",
+      "moved": "Moved",
+      "loaned": "Lent",
+      "returned": "Returned",
+      "consumed_in_works": "Used in the works",
+      "disposed": "Thrown away",
+      "lost": "Lost"
+    },
+    "placeKind": {
+      "sample_room": "Sample room",
+      "sample_board": "Sample board",
+      "site_office": "Site office",
+      "consultant_office": "Consultant’s office",
+      "client_office": "Client’s office",
+      "supplier": "Supplier",
+      "other": "Somewhere else"
+    }
   }
 }
