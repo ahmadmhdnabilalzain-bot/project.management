@@ -16,6 +16,7 @@ import {
   removeContractPartyRoute,
   updateContractRoute,
   ALL_ROUTES,
+  healthDetailsRoute,
   INSPECTION_ROUTES,
   getSiteSettingsRoute,
   getEditableSiteSettingsRoute,
@@ -261,6 +262,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   listRegisterLocationsRoute,
   appointRoleRoute,
   removeRoleRoute,
+  healthDetailsRoute,
 ];
 
 /**

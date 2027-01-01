@@ -43,7 +43,11 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
-import { COMPANY_ROUTE_KEY, REFUSAL_VISIBILITY_KEY } from './company-route.decorator.js';
+import {
+  COMPANY_ROUTE_KEY,
+  HIDDEN_REFUSALS_KEY,
+  REFUSAL_VISIBILITY_KEY,
+} from './company-route.decorator.js';
 import {
   type AuthenticationLevel,
   STEP_UP_CHECK,
@@ -219,10 +223,13 @@ export class PolicyGuard implements CanActivate {
     }
     // A suspended caller's refused write is a 403 on every route, this one included.
     if (mayShed && principal.suspended === true) throw forbidden();
-    const visibility =
-      visibleTo === undefined
-        ? decision.visibility
-        : await this.visibilityByList(request, principal, visibleTo);
+    const alwaysHidden =
+      this.reflector.get<boolean | undefined>(HIDDEN_REFUSALS_KEY, context.getHandler()) === true;
+    let { visibility } = decision;
+    if (alwaysHidden) visibility = 'hidden';
+    else if (visibleTo !== undefined) {
+      visibility = await this.visibilityByList(request, principal, visibleTo);
+    }
     throw visibility === 'hidden' ? notFound() : forbidden();
   }
 

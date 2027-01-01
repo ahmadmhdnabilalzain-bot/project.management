@@ -13,14 +13,24 @@ import {
   RequirePermission,
   type ResourceResolver,
 } from '../../platform/authz/require-permission.decorator.js';
+import { CompanyRoute } from '../../platform/authz/company-route.decorator.js';
 import { getRequestPrincipal } from '../../platform/authz/request-principal.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { HealthService } from './health.service.js';
 
-/** The record a tenant-wide permission is checked against: the caller's own tenant. */
+/**
+ * The record a tenant-wide permission is checked against: the caller's own tenant, as held by the
+ * company they act for, because a company role acts on records of that company only.
+ */
 const callersOwnTenant: ResourceResolver = (request) => {
   const principal = getRequestPrincipal(request);
-  return principal && { tenantId: principal.tenantId, id: principal.tenantId };
+  return (
+    principal && {
+      tenantId: principal.tenantId,
+      id: principal.tenantId,
+      ownerOrgId: principal.orgId,
+    }
+  );
 };
 
 /**
@@ -47,6 +57,8 @@ export class HealthController {
     return readiness;
   }
 
+  // No project in the path: the administrator's role is held in the company (RULINGS 15).
+  @CompanyRoute({ hideRefusals: true })
   @RequirePermission('tenant:admin', callersOwnTenant)
   @Route(healthDetailsRoute)
   getHealthDetails(): HealthDetailsResponse {
