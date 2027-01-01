@@ -2,6 +2,7 @@
  * What the form of a new blocker offers (docs/design/offline-drafts.md), with real sessions: names
  * and codes of the project's own activities and companies, and nothing of another project.
  */
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import { randomUUID } from 'node:crypto';
 import type { BlockerDirectory } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,6 +16,9 @@ import {
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { type Person, seatsOn } from './support/seats.js';
+
+/** A blocker is raised for today or later, so the date moves with the day the test runs. */
+const NEEDED_BY = addDays(dubaiDateOf(new Date()), 7);
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
@@ -124,7 +128,7 @@ async function raise(person: Person, at: { locationId?: string }) {
       blockingOrgId: flooring,
       reasonCategory: 'preceding_work',
       titleEn: 'No access',
-      neededBy: '2026-12-30',
+      neededBy: NEEDED_BY,
       impactLevel: 'high',
       source: { kind: 'manual' },
       ...at,

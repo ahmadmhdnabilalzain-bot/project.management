@@ -105,10 +105,11 @@ function filesFor(submittal: Submittal, { caller }: SubmittalViewer) {
 
 /**
  * While one of two parallel reviews is still open, a date the other has fixed says what it answered,
- * so nobody is told it before the round ends (RULINGS §26).
+ * so nobody is told it before the round ends (RULINGS §26). A revision that was sent back keeps that
+ * state when withdrawn, so one that reads `withdrawn` never had its round end.
  */
 const toldDate = (state: Submittal['state'], date: string | null): string | null =>
-  state === 'in_review' ? null : date;
+  state === 'in_review' || state === 'withdrawn' ? null : date;
 
 /** The reviewer still to answer is offered the date already fixed, which is theirs to keep to. */
 function proposedDateFor(submittal: Submittal, { caller }: SubmittalViewer): string | null {

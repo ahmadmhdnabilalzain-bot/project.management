@@ -2,6 +2,7 @@
  * Photos of a site blocker (docs/design/offline-drafts.md): a file is as private as its blocker,
  * so the companies that see the blocker are the ones that see and add its files. Real sessions.
  */
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
@@ -15,6 +16,9 @@ import {
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { type MinioFixture, startMinio } from './support/minio.js';
 import { type Person, seatsOn } from './support/seats.js';
+
+/** A blocker is raised for today or later, so the date moves with the day the test runs. */
+const NEEDED_BY = addDays(dubaiDateOf(new Date()), 7);
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
@@ -75,7 +79,7 @@ const raise = async (person: Person, headers: Record<string, string> = {}) =>
       titleEn: 'No access',
       wbsNodeId: activityId,
       locationId: placeId,
-      neededBy: '2026-12-30',
+      neededBy: NEEDED_BY,
       impactLevel: 'high',
       source: { kind: 'manual' },
     },
@@ -156,7 +160,7 @@ beforeAll(async () => {
     reasonCategory: 'preceding_work',
     titleEn: 'Slab not cast',
     wbsNodeId: activityId,
-    neededBy: '2026-12-30',
+    neededBy: NEEDED_BY,
     impactLevel: 'high',
     source: { kind: 'manual' },
   });

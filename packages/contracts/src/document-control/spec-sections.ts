@@ -37,7 +37,7 @@ export const DEFAULT_SPEC_SECTION_LIMIT = 200;
 export const MAX_SPEC_SECTION_LIMIT = 500;
 
 /** As written, for example `09 30 13`. */
-const sectionNo = typedLine(MAX_SPEC_SECTION_NO);
+const sectionNo = moneyFreeText(typedLine(MAX_SPEC_SECTION_NO));
 const fields = {
   titleEn: moneyFreeText(typedTitle(200)),
   titleAr: moneyFreeText(typedTitle(200)),

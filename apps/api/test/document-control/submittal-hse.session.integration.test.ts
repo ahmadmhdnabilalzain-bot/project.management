@@ -170,3 +170,33 @@ describe('the review of a method statement', () => {
     expect((await read('engineer', id)).resubmissionDueOn).toBe(first);
   });
 });
+
+describe('one review sending it back while the other is not in', () => {
+  it('leaves no approval on paper when the other then approves', async () => {
+    const id = await withBoth();
+
+    await answers('hse', id, sentBackWith('No fall protection.'));
+    await answers('resident', id, { outcome: 'approved' });
+
+    const returned = await read('engineer', id);
+    expect(returned.state).toBe('returned');
+    const hseStep = returned.reviewSteps.find((step) => step.stepKey === 'hseReview');
+    expect(returned.reviewSheets.map((sheet) => sheet.stepId)).toEqual([hseStep?.stepId]);
+    expect(returned.stampedFiles).toEqual([]);
+  });
+
+  it('is not told to the contractor by withdrawing', async () => {
+    const id = await withBoth();
+    await answers('hse', id, sentBackWith('No fall protection.'));
+
+    await commanded('manager', id, 'withdraw');
+    const withdrawn = await read('engineer', id);
+
+    expect(withdrawn.state).toBe('withdrawn');
+    expect(withdrawn.resubmissionDueOn).toBeNull();
+    expect(withdrawn.revisions.map((revision) => revision.resubmissionDueOn)).toEqual([null]);
+    const hse = withdrawn.reviewSteps.find((step) => step.stepKey === 'hseReview');
+    expect(hse).toMatchObject({ outcome: null, comment: null });
+    expect(withdrawn.reviewSheets).toEqual([]);
+  });
+});

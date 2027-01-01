@@ -34,6 +34,7 @@ import {
   isReviewStepKey,
   REVIEW_STEPS,
 } from './domain/review-chain.js';
+import { sendsBack } from './domain/resubmission-due.js';
 import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
@@ -116,6 +117,17 @@ async function personName(tx: TenantTransaction, userId: string) {
   return sheetLine(row?.name, 120);
 }
 
+function approvesAfterReturn(
+  stepId: string,
+  outcome: SubmittalOutcome,
+  decisions: StepHookContext['decisions'],
+): boolean {
+  return (
+    !sendsBack(outcome) &&
+    decisions.some((other) => other.stepId !== stepId && sendsBack(other.outcome))
+  );
+}
+
 /** What a document may say about the signature of a decision: only what its stored row holds. */
 async function signatureOf(tx: TenantTransaction, signatureEventId: string | null) {
   if (signatureEventId === null) return undefined;
@@ -191,6 +203,8 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
   ): Promise<void> {
     const decision = reportedDecision(context);
     if (decision === undefined) return;
+    // No paper says "approved" once the review beside this one has sent the submittal back.
+    if (approvesAfterReturn(context.step.id, decision.outcome, context.decisions)) return;
     const found = await revisionUnderReview(tx, context);
     const { revision } = found;
     const host = await hostName(tx);

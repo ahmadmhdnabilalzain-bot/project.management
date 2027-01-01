@@ -97,13 +97,22 @@ export function mayReadResult(
   );
 }
 
-/** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
+/**
+ * A withdrawn round had ended only if a step had sent it back and no review beside that one was
+ * still open: it may be withdrawn mid-review, and the withdrawal cancels what had not answered.
+ */
 export function hasEnded(
   state: SubmittalState,
-  steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
+  steps: readonly Pick<ReviewStepRecord, 'outcome' | 'status' | 'stageIndex'>[],
 ): boolean {
   if (state !== 'withdrawn') return ENDED_STATES.has(state);
-  return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
+  return steps.some(
+    (sent) =>
+      (sent.outcome === 'revise_and_resubmit' || sent.outcome === 'rejected') &&
+      !steps.some(
+        (beside) => beside.status === 'cancelled' && beside.stageIndex === sent.stageIndex,
+      ),
+  );
 }
 
 function choicesOf(
