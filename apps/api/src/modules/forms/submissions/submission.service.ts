@@ -6,24 +6,23 @@ import type {
   FormSubmissionSummary,
   ListFormSubmissionsQuery,
 } from '@pm/contracts';
-import type { FormDefinition } from '@pm/forms';
 import type { Permission, Principal } from '@pm/policy';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
-import { formSubmissions, projects } from '../../../platform/database/schema/index.js';
+import { formSubmissions } from '../../../platform/database/schema/index.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { viewerOf } from '../template-access.js';
-import { fillsIn, may } from './submission.access.js';
-import { signatureFields } from './submission.answers.js';
+import { may } from './submission.access.js';
+import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
 import {
   badReference,
@@ -35,9 +34,6 @@ import {
 import { toDetail, toSummary } from './submission.mapper.js';
 import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
 
-const NUMBERING_SERIES = 'FRM';
-/** Forms offered for one project; far above what an installation holds. */
-const CHOICES_LIMIT = 500;
 /** Rows read per query while a page is filled; above the largest page. */
 const BATCH = 200;
 
@@ -76,46 +72,9 @@ export class SubmissionService {
   /** The forms the caller may start: the project's current version of each. */
   async choices({ principal, scope, projectId }: SubmissionContext): Promise<FormChoiceList> {
     return this.dependencies.database.withScope(scope, async (tx) => {
-      const offered = await this.offered(tx, principal, projectId);
+      const offered = await offeredForms(tx, this.dependencies.templates, principal, projectId);
       return { items: offered.map(({ choice }) => choice) };
     });
-  }
-
-  private async offered(tx: TenantTransaction, principal: Principal, projectId: string) {
-    const { templates } = this.dependencies;
-    const [project] = await tx
-      .select({ id: projects.id })
-      .from(projects)
-      .where(eq(projects.id, projectId));
-    if (project === undefined) throw submissionNotFound();
-    const viewer = viewerOf(principal);
-    const current = await templates.resolveForProject(tx, projectId, viewer, {
-      limit: CHOICES_LIMIT,
-    });
-    const offered = [];
-    // In turn: one connection, and a project has a handful of forms.
-    for (const row of current) {
-      const version = await templates.findIssuedVersion(tx, projectId, viewer, row.versionId);
-      if (version === undefined) continue;
-      const definition = version.document as FormDefinition;
-      const signatures = signatureFields(definition);
-      // A form inside another record, or with two signatures, is not filled in on its own.
-      if (definition.bind.mode !== 'standalone' || signatures.length > 1) continue;
-      if (!fillsIn(principal, definition)) continue;
-      offered.push({
-        definition,
-        choice: {
-          versionId: row.versionId,
-          definitionId: row.definitionId,
-          key: row.key,
-          kind: row.kind,
-          number: row.number,
-          title: definition.title,
-          needsSignature: signatures.length === 1,
-        },
-      });
-    }
-    return offered;
   }
 
   async createIn(
@@ -124,7 +83,7 @@ export class SubmissionService {
     input: CreateFormSubmissionRequest,
   ): Promise<FormSubmissionDetail> {
     const { repository, content, numbering, grants, clock, logger } = this.dependencies;
-    const offered = await this.offered(tx, principal, projectId);
+    const offered = await offeredForms(tx, this.dependencies.templates, principal, projectId);
     const form = offered.find(({ choice }) => choice.versionId === input.versionId);
     if (form === undefined) throw badReference('form version');
     const id = randomUUID();
@@ -139,7 +98,7 @@ export class SubmissionService {
     const checked = await content.check(tx, source, input.values, 'draft', at);
     const attributes = { ownerOrgId: principal.orgId, locationPath: checked.locationPath };
     if (!may(principal, 'form_submission:create', projectId, attributes)) throw notAllowed();
-    const allocated = await numbering.allocateNumber(tx, { projectId, series: NUMBERING_SERIES });
+    const allocated = await numbering.allocateNumber(tx, { projectId, series: FORM_SERIES });
     // No `RETURNING`: the row is hidden even from its inserter until the originator grant exists.
     await tx.insert(formSubmissions).values({
       id,

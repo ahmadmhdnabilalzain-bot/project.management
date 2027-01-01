@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { REQUIREMENT_SERIES } from '../src/modules/authority-approvals/authority-requirement.repository.js';
 import { DOCUMENT_CONTROL_RECORD_TYPES } from '../src/modules/document-control/document-control.numbering.js';
+import { FORM_SERIES } from '../src/modules/forms/forms.numbering.js';
 import { QUALITY_SERIES } from '../src/modules/quality/quality.numbering.js';
 import { defaultPattern, parseNumberPattern } from '../src/platform/numbering/number-pattern.js';
 import { assertNoCollision } from '../src/platform/numbering/pattern-collision.js';
@@ -15,6 +16,7 @@ const registered = [
   // Blockers and contracts number their records with a series of their own.
   'BLK',
   'CTR',
+  FORM_SERIES,
   ...DOCUMENT_CONTROL_RECORD_TYPES.map((type) => type.series),
 ];
 

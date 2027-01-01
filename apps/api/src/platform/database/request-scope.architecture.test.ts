@@ -219,6 +219,9 @@ const WITH_SCOPE_CALLERS = [
   // Acts as each main contractor, read from the contract register, to grant its own claims.
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
+  'modules/forms/submissions/submission.attachments.ts',
+  'modules/forms/submissions/submission.service.ts',
+  'modules/forms/submissions/submission.submit.ts',
   'modules/payment-claims/demo-seed.ts',
 ];
 
@@ -364,6 +367,7 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.notifications.ts',
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  'modules/forms/submissions/submission.attachments.ts',
   'modules/payment-claims/demo-seed.ts',
 ];
 
