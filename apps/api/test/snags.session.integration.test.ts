@@ -383,10 +383,9 @@ describe('who may do what with a snag', () => {
     const other = (rows[0] as { id: string }).id;
     const narrowed = await colleague(manager, 'site_engineer');
     await run(
-      `update project_member_roles set
-         abac_conditions = '{"disciplines":["CIVIL"],"locations":["/B1"]}' where project_member_id in
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
          (select id from project_members where user_id = $1)`,
-      [narrowed.userId],
+      [narrowed.userId, JSON.stringify({ disciplines: ['CIVIL'], locations: [place] })],
     );
     const start = (scopeLocationNodeId: string) =>
       send(narrowed, 'POST', '/snag-lists', { nameEn: 'Handover', scopeLocationNodeId });
