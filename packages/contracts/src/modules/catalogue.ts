@@ -69,7 +69,7 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['chat_channel', 'chat_dm', 'chat_hold', 'chat_message'],
-    recordTypes: [],
+    recordTypes: ['chat_conversation', 'chat_message'],
   },
   contracts: {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
