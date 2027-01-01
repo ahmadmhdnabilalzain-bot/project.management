@@ -22,7 +22,7 @@ import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may, mayAt } from './submission.access.js';
-import { asSeenBy } from './submission.sharing.js';
+import { asSeen, withPlaces } from './submission.sharing.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
 import { badReference, locked, notAllowed, submissionNotFound } from './submission.errors.js';
@@ -51,6 +51,10 @@ export interface SubmissionDependencies {
   readonly clock: Clock;
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
 }
+
+/** The instants are fixed-width text, so they order as the database orders them. */
+const newestFirst = (one: SubmissionListRow, other: SubmissionListRow): number =>
+  `${other.cursorAt} ${other.id}`.localeCompare(`${one.cursorAt} ${one.id}`);
 
 /** The audit log keeps what moved, never the answers. */
 export const auditSnapshot = (row: SubmissionListRow) => ({
@@ -167,19 +171,26 @@ export class SubmissionService {
       const visible: SubmissionListRow[] = [];
       let after = from;
       for (;;) {
-        const page = await repository.page(tx, projectId, { after, limit: BATCH });
-        // In turn: one connection. The status is the one this company sees, so it is filtered here.
-        for (const stored of page) {
-          const seen = await asSeenBy(tx, repository, principal.orgId, stored);
-          if (seen === undefined || (status !== undefined && seen.row.status !== status)) continue;
-          const { row, placePaths } = seen;
+        // In turn: one connection.
+        const own = await repository.page(tx, projectId, { status, after, limit: BATCH });
+        // Nothing of another company is ever a draft to this one.
+        const others =
+          status === 'draft'
+            ? []
+            : await repository.sharedPage(tx, projectId, principal.orgId, { after, limit: BATCH });
+        const shared = await withPlaces(tx, repository, projectId, others);
+        // The newest of both together are among the newest of each.
+        const batch = [...own.map((row) => ({ row, placePaths: [] })), ...shared]
+          .sort((one, other) => newestFirst(one.row, other.row))
+          .slice(0, BATCH);
+        for (const { row, placePaths } of batch) {
           if (mayAt(principal, 'form_submission:view', projectId, row, placePaths)) {
             visible.push(row);
           }
         }
-        const end = page.at(-1);
+        const end = batch.at(-1)?.row;
         after = end && { at: end.cursorAt, id: end.id };
-        if (visible.length > limit || page.length < BATCH) break;
+        if (visible.length > limit || batch.length < BATCH) break;
       }
       const items = visible.slice(0, limit);
       const last = items.at(-1);
@@ -225,8 +236,7 @@ export class SubmissionService {
     options?: { readonly lock?: boolean },
   ): Promise<SubmissionListRow> {
     const { repository } = this.dependencies;
-    const stored = await repository.find(tx, projectId, id, options);
-    const seen = stored && (await asSeenBy(tx, repository, principal.orgId, stored));
+    const seen = await asSeen(tx, repository, projectId, id, options);
     if (
       seen === undefined ||
       !mayAt(principal, 'form_submission:view', projectId, seen.row, seen.placePaths)
