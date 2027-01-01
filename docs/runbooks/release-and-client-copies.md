@@ -131,6 +131,19 @@ git push origin repair/vX.Y.Z
 
 Open a pull request and merge it **with a merge commit**.
 
+## Rehearse an upgrade and its way back
+
+On a machine with Docker, with synthetic data, before a release goes to a client:
+
+```sh
+python3 scripts/release/rehearse.py --old <checkout of the copy> --new <checkout of it, upgraded>
+```
+
+It installs the old version from empty and walks the first story, fingerprints every table, backs the
+database up, upgrades, reads the record back, restores the backup into a new database instance and
+compares every table. Both checkouts need `pnpm install --frozen-lockfile`. The story stack keeps
+Keycloak's data in the container, so the Keycloak database is **not** part of the rehearsal.
+
 ## Check a copy for drift
 
 A copy's required `governance` job runs this on every pull request:

@@ -2,6 +2,7 @@
 """Rehearse an upgrade of a client's copy on this machine, and its way back.
 
     python3 scripts/release/rehearse.py --old <checkout of the copy> --new <checkout, upgraded>
+        [--no-way-back]   # stop after step 3, as for a further copy
 
 On the story stack (docs/runbooks/story-stack.md), with synthetic data only:
 
@@ -156,7 +157,7 @@ def restored_instance(old: Path, work: Path) -> Path:
     return override
 
 
-def rehearse(old: Path, new: Path, work: Path) -> None:
+def rehearse(old: Path, new: Path, work: Path, way_back: bool = True) -> None:
     story = load_story()
     work.mkdir(parents=True, exist_ok=True)
     values_file = old / ".story/env"
@@ -187,6 +188,9 @@ def rehearse(old: Path, new: Path, work: Path) -> None:
     upgraded.start()
     read_back(values)
 
+    if not way_back:
+        say("rehearsal passed (the way back was not walked)")
+        return
     say("4. go back: restore into a new database instance and start the old images")
     upgraded.compose("stop", *SERVICES)
     back = Stack(story, old, values_file, restored_instance(old, work))
@@ -212,8 +216,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--old", required=True, type=Path, help="checkout of the copy, before")
     parser.add_argument("--new", required=True, type=Path, help="checkout of the copy, upgraded")
     parser.add_argument("--work", type=Path, default=HERE / ".story/rehearsal")
+    parser.add_argument("--no-way-back", action="store_true", help="stop after the upgrade")
     args = parser.parse_args(argv)
-    rehearse(args.old.resolve(), args.new.resolve(), args.work.resolve())
+    rehearse(args.old.resolve(), args.new.resolve(), args.work.resolve(), not args.no_way_back)
     return 0
 
 
