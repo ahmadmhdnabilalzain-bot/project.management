@@ -34,7 +34,9 @@ describe('the readiness of the handover', () => {
     const text = document.body.textContent;
     expect(text).toContain('42.5%');
     expect(text).toContain('2 things block it');
-    expect(text).toContain('With the provider: Gulf Build');
+    const held = screen.getByRole('heading', { name: 'With the provider: Gulf Build' });
+    expect(held.closest('section')?.textContent).toContain('Pump manual');
+    expect(held.closest('section')?.textContent).not.toContain('attests');
     expect(text).toContain('The employer attests the authority approvals');
     expect(text).toContain('Not counted');
     expect(await seriousViolations()).toEqual([]);

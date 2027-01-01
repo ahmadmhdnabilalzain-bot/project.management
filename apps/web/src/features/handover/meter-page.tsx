@@ -87,19 +87,57 @@ function Reading({
         {meter.blocking.length === 0 ? (
           <EmptyState headingLevel={3} title={t('nothingBlocks')} description="" />
         ) : (
-          <ul className="divide-y divide-divider">
-            {meter.blocking.map((row, index) => (
-              <Blocking
-                key={`${row.recordId ?? row.attestation ?? ''}-${String(index)}`}
-                projectId={projectId}
-                row={row}
-              />
-            ))}
-          </ul>
+          byHolder(meter.blocking).map((group) => (
+            <Holder key={group.key} projectId={projectId} rows={group.rows} />
+          ))
         )}
         {meter.truncated && <p className="mt-2 text-sm text-text-muted">{t('listCut')}</p>}
       </Card>
     </div>
+  );
+}
+
+/** The list in the order the server gives it, gathered under whoever has to move. */
+function byHolder(rows: readonly HandoverBlocking[]) {
+  const groups = new Map<string, HandoverBlocking[]>();
+  for (const row of rows) {
+    const key = `${row.heldByRole}:${row.heldBy?.organisationId ?? ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups].map(([key, held]) => ({ key, rows: held }));
+}
+
+function Holder({
+  projectId,
+  rows,
+}: {
+  readonly projectId: string;
+  readonly rows: readonly HandoverBlocking[];
+}) {
+  const { t } = useTranslation('handover');
+  const companyName = useCompanyName();
+  const [first] = rows;
+  if (!first) return null;
+  return (
+    <section className="mt-2">
+      <h3 className="font-semibold">
+        {t(`heldBy.${first.heldByRole}`)}
+        {first.heldBy !== null && (
+          <>
+            : <bdi>{companyName(first.heldBy)}</bdi>
+          </>
+        )}
+      </h3>
+      <ul className="divide-y divide-divider">
+        {rows.map((row, index) => (
+          <Blocking
+            key={`${row.recordId ?? row.attestation ?? ''}-${String(index)}`}
+            projectId={projectId}
+            row={row}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -112,7 +150,6 @@ function Blocking({
 }) {
   const { t } = useTranslation('handover');
   const titleOf = useLocalTitle();
-  const companyName = useCompanyName();
   const day = useDay();
   const name =
     row.attestation === null
@@ -132,14 +169,6 @@ function Blocking({
       <span className="flex flex-wrap gap-x-3 text-sm text-text-muted">
         {row.ref !== null && <bdi dir="ltr">{row.ref}</bdi>}
         <span>{t(`component.${row.component}`)}</span>
-        <span>
-          {t(`heldBy.${row.heldByRole}`)}
-          {row.heldBy !== null && (
-            <>
-              : <bdi>{companyName(row.heldBy)}</bdi>
-            </>
-          )}
-        </span>
         {row.dueOn !== null && <span>{t('due', { day: day(row.dueOn) })}</span>}
       </span>
     </li>
