@@ -15,6 +15,7 @@ import {
 import { claimReadersOnActivationConsumer } from '../src/modules/payment-claims/readers-on-activation.consumer.js';
 import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import type { Database } from '../src/platform/database/database.js';
 import type { ConsumerDefinition } from '../src/platform/events/consumers/define-consumer.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
@@ -129,9 +130,8 @@ const setAmount = (person: Person, id: string, amountMinor: number, version?: nu
     ...(version === undefined ? {} : { version }),
   });
 
-/** A date this many days from today. */
-const daysOn = (days: number): string =>
-  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+/** A date this many days from today in the UAE, whose day starts four hours before the UTC one. */
+const daysOn = (days: number): string => addDays(dubaiDateOf(new Date()), days);
 
 /** Delivers every claim event of the outbox to the planner, as the relay and worker would. */
 async function deliverNotices(): Promise<void> {
@@ -585,9 +585,7 @@ describe('the notices of a step', () => {
 describe('a due date', () => {
   it('moves off a day off, and its notices go out once before and once after', async () => {
     // The first Saturday at least three weeks on: the Monday after it is the next working day.
-    const saturday = daysOn(
-      21 + ((6 - new Date(Date.now() + 21 * 86_400_000).getUTCDay() + 7) % 7),
-    );
+    const saturday = daysOn(21 + ((6 - new Date(daysOn(21)).getUTCDay() + 7) % 7));
     const { id } = await raise(who.surveyor, contractId);
     const sent = await step(who.surveyor, id, { action: 'submit', dueOn: saturday });
     const monday = new Date(Date.parse(saturday) + 2 * 86_400_000).toISOString().slice(0, 10);
