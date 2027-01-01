@@ -131,6 +131,7 @@ All corrected in `docs/runbooks/first-administrator.md` on this branch.
 | F-6 | `GET /api/health/details` refused every real sign-in. | Corrected in #554, waiting for review. |
 | F-7 | A person who may not see a page is told it "could not be loaded" and to contact support, in place of "Page not found": an inspection request, the meetings page, the two set-up pages. The refusal itself is right. | Corrected in #578 at `d39dc27e`: seen on that build in English at 1440 and Arabic at 390, tab title included. Seen first on the package `572b9ebf`. |
 | F-8 | Recorded: English free text on an Arabic page shows its full stop on the left. | Withdrawn: not a fault. On the live page the text is isolated and reads left to right, full stop at its end. |
+| F-9 | On a drawing outside a person's discipline, "Add a pin" is offered; saving is then refused with "does not exist, or you cannot see it". The refusal is the role's limit. | Open. Small. Seen on the package `5e973734`. |
 
 ## Walk of the package `572b9ebf`
 
@@ -154,3 +155,18 @@ set-up (W1) and minutes (W3) count as not proven until those follow-ups are merg
 
 - A second command on a blocker answered "This blocker changed while you were writing" right after a
   first one. Three later tries, with the same steps, went through.
+
+## Walk of the second package `5e973734` (#592)
+
+Walked on 1 January 2027 between 20:05 and 20:40 UTC. Nothing serious was found.
+
+| Story | Seen | Result |
+| --- | --- | --- |
+| Upgrade with data, `0103` to `0108` | Without the role script the migration fails, names `pm_chat`, and applies nothing. With the chart README's order (role script, then migration) it passes: the 158 tables keep their row counts, 13 new tables are empty. | Passed |
+| Search as six people | One record of five kinds (inspection, blocker, request for information, drawing, submittal). For each person a record is named by result, count or snippet exactly when the person can open it. Short, long and NUL queries and another project are refused; signed out is 401. Routes only: there is no screen. | Passed |
+| Pins on a drawing | An engineer limited to MEP pins a blocker on a published MEP drawing; the consultant sees it in Arabic at 390; a person who cannot open the blocker is not shown it; a person who cannot open the drawing is told it is not found. | Passed, with F-9 |
+| Progress curves | The consultant reads an empty overview and curve; the other four people are refused. No baseline was imported. | Figures not proven |
+| Assistant switch | Off by default. Only the host administrator reads it; another company's administrator is refused the change. On this installation (a government client) it cannot be switched on, and data of class S3 is refused. | Passed for off; switching on not proven |
+| A submittal at a stage that takes none (#564) | Refused by the server; the page says why, English 1440 and Arabic 390. | Passed |
+| Handover items, chat tables | Not walked. | Not proven |
+
