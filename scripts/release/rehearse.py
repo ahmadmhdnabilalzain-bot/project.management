@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -62,6 +63,17 @@ def lost(before: Snapshot, after: Snapshot) -> list[str]:
 def changed(before: Snapshot, after: Snapshot) -> list[str]:
     """Tables whose rows differ in the columns they had before, or that one side does not have."""
     return sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+
+
+def client_name(checkout: Path) -> str:
+    """The client whose copy this is, as the stack must be told: "story" for the master."""
+    manifest = checkout / "client/manifest.yaml"
+    if not manifest.exists():
+        return "story"
+    found = re.search(r'^client: "([a-z0-9-]+)"$', manifest.read_text(encoding="utf-8"), re.MULTILINE)
+    if found is None:
+        raise SystemExit(f"{manifest} names no client")
+    return found[1]
 
 
 def load_story() -> object:
@@ -160,6 +172,8 @@ def restored_instance(old: Path, work: Path) -> Path:
 def rehearse(old: Path, new: Path, work: Path, way_back: bool = True) -> None:
     story = load_story()
     work.mkdir(parents=True, exist_ok=True)
+    # Read by the compose file, in this process and in the story run.
+    os.environ["STORY_CLIENT_NAME"] = client_name(old)
     values_file = old / ".story/env"
 
     say("1. install the old version from empty and walk the story")

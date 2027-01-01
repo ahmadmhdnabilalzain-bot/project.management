@@ -42,6 +42,22 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("restored_data:/var/lib/postgresql", text)
         self.assertNotIn("postgres_data", text)
 
+    def test_the_stack_runs_under_the_name_of_the_copy(self) -> None:
+        # The product refuses to start when CLIENT_NAME is not the slug built into the copy.
+        with tempfile.TemporaryDirectory() as checkout:
+            self.assertEqual(rehearse.client_name(Path(checkout)), "story")
+            folder = Path(checkout) / "client"
+            folder.mkdir()
+            (folder / "manifest.yaml").write_text('schemaVersion: 1\nclient: "acme-1"\n')
+            self.assertEqual(rehearse.client_name(Path(checkout)), "acme-1")
+            (folder / "manifest.yaml").write_text("schemaVersion: 1\n")
+            with self.assertRaisesRegex(SystemExit, "names no client"):
+                rehearse.client_name(Path(checkout))
+
+    def test_the_stack_takes_the_name_it_is_given(self) -> None:
+        compose = Path(__file__).resolve().parents[2] / "infra/story/compose.yaml"
+        self.assertIn("CLIENT_NAME: ${STORY_CLIENT_NAME:-story}", compose.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()
