@@ -223,8 +223,14 @@ export class DeviationService {
 
   /** The register is read by every party, so no price may be written in its words. */
   private guardText(text: EditDeviation): void {
-    const { titleEn, titleAr, description, specSectionRef } = text;
-    this.deps.moneyGuard.checkAll({ titleEn, titleAr, description, specSectionRef });
+    const { titleEn, titleAr, description, specSectionRef, disciplineCode } = text;
+    this.deps.moneyGuard.checkAll({
+      titleEn,
+      titleAr,
+      description,
+      specSectionRef,
+      disciplineCode,
+    });
   }
 
   async detail(

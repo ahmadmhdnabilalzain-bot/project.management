@@ -70,6 +70,13 @@ describe('raising a deviation', () => {
     }
   });
 
+  it('takes no price in its trade code, which every party reads', async () => {
+    const priced = await call(who.manager, 'POST', DEVIATIONS, {
+      body: body({ disciplineCode: 'AED4000' }),
+    });
+    expect(priced.json(), priced.body).toMatchObject({ code: 'MONEY_IN_TEXT' });
+  });
+
   it('refuses a price in its words, an amount field and a source a module reports', async () => {
     const priced = await call(who.manager, 'POST', DEVIATIONS, {
       body: body({ description: 'Saves AED 4,000' }),

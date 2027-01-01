@@ -98,7 +98,10 @@ LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   IF NEW.status <> 'raised' OR NEW.ref IS NOT NULL OR NEW.has_cost OR NEW.decision IS NOT NULL
      OR NEW.owner_approval_required IS NOT NULL OR NEW.resulting_variation_id IS NOT NULL
-     OR NEW.workflow_instance_id IS NOT NULL OR NEW.decided_at IS NOT NULL THEN
+     OR NEW.workflow_instance_id IS NOT NULL OR NEW.decided_at IS NOT NULL
+     -- Words that only a later step writes, through the money guard.
+     OR NEW.conditions IS NOT NULL OR NEW.no_adjustment_reason IS NOT NULL
+     OR NEW.end_reason IS NOT NULL THEN
     RAISE EXCEPTION 'a deviation starts as raised' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
