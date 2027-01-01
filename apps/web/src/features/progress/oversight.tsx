@@ -66,10 +66,13 @@ function Countdown({ data }: { readonly data: HandoverWidget }) {
           </p>
         ) : (
           <>
-            <p className="text-3xl font-medium tabular-nums">
-              {t(handover.calendarDays < 0 ? 'oversight.overdue' : 'oversight.days', {
-                count: Math.abs(handover.calendarDays),
-              })}
+            <p className="flex flex-wrap items-baseline gap-2">
+              <span className="text-3xl font-medium tabular-nums">
+                {format.count(Math.abs(handover.calendarDays))}
+              </span>
+              <span>
+                {t(handover.calendarDays < 0 ? 'oversight.daysOverdue' : 'oversight.daysLeft')}
+              </span>
             </p>
             <p className="text-text-muted">
               {t('oversight.workingDays', { count: Math.abs(handover.workingDays ?? 0) })}

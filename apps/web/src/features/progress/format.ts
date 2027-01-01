@@ -8,6 +8,7 @@ export function useProgressFormat() {
       format.number(bp / 10_000, { style: 'percent', maximumFractionDigits: 1 }),
     points: (bp: number) =>
       format.number(bp / 100, { maximumFractionDigits: 1, signDisplay: 'exceptZero' }),
+    count: (value: number) => format.number(value),
     date: (day: string) => format.date(new Date(`${day}T00:00:00.000Z`)),
   };
 }

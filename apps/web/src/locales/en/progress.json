@@ -34,7 +34,8 @@
     "hideTable": "Hide the data table",
     "loading": "Loading the chart",
     "empty": "Nothing is planned or recorded for this yet.",
-    "failed": "The curve could not be loaded."
+    "failed": "The curve could not be loaded.",
+    "claimed": "Claimed"
   },
   "table": {
     "caption": "Progress by work package",
@@ -116,10 +117,6 @@
     "failed": "This could not be loaded.",
     "dateNotSet": "Date not set",
     "handedOver": "Handed over on {{date}}",
-    "days_one": "{{count}} day",
-    "days_other": "{{count}} days",
-    "overdue_one": "{{count}} day overdue",
-    "overdue_other": "{{count}} days overdue",
     "workingDays_one": "{{count}} working day",
     "workingDays_other": "{{count}} working days",
     "planned": "Planned {{date}}",
@@ -128,7 +125,9 @@
     "none": "No delay alerts.",
     "late_one": "{{count}} working day late",
     "late_other": "{{count}} working days late",
-    "more": "More alerts are open than are listed here."
+    "more": "More alerts are open than are listed here.",
+    "daysLeft": "days left",
+    "daysOverdue": "days overdue"
   },
   "rule": {
     "activity": {

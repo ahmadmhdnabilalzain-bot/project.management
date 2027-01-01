@@ -118,7 +118,8 @@ describe('the oversight tiles', () => {
   it('count the days to handover, with the forecast and the adherence', async () => {
     await open({ W36: countdown(), W37: noAlerts });
 
-    const tile = await tileWith('Handover', /290 days/);
+    const tile = await tileWith('Handover', /days left/);
+    expect(tile).toHaveTextContent('290days left');
     expect(tile).toHaveTextContent('207 working days');
     expect(tile).toHaveTextContent(/Forecast.*7 Nov 2027/);
     expect(tile).toHaveTextContent(/16.4% of plan/);
@@ -129,7 +130,7 @@ describe('the oversight tiles', () => {
     await open({ W36: countdown({ handover: null }), W37: noAlerts });
 
     const tile = await tileWith('Handover', /Date not set/);
-    expect(tile).not.toHaveTextContent(/\b0 days/);
+    expect(tile).not.toHaveTextContent(/days left/);
   });
 
   it('say nothing of the date to somebody who may not see milestones', async () => {

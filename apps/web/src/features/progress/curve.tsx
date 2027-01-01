@@ -37,7 +37,7 @@ function Chart({ series }: { readonly series: ProgressSeries }) {
           xAxis: t('curve.week'),
           noValue: t('noValue'),
           planned: t('figure.planned'),
-          actual: t('figure.claimed'),
+          actual: t('curve.claimed'),
           certified: t('figure.certified'),
           forecast: t('curve.forecast'),
           today: t('curve.today'),

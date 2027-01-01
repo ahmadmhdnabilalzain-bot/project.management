@@ -34,7 +34,8 @@
     "hideTable": "إخفاء جدول البيانات",
     "loading": "جارٍ تحميل الرسم",
     "empty": "لم يُخطط أو يُسجل شيء لهذا بعد.",
-    "failed": "تعذّر تحميل المنحنى."
+    "failed": "تعذّر تحميل المنحنى.",
+    "claimed": "المعلن"
   },
   "table": {
     "caption": "التقدم حسب حزمة الأعمال",
@@ -121,18 +122,6 @@
     "adherence": "التقدم {{value}} من المخطط",
     "none": "لا توجد تنبيهات تأخير.",
     "more": "توجد تنبيهات مفتوحة أكثر من المعروضة هنا.",
-    "overdue_zero": "متأخر (بالأيام): {{count}}",
-    "overdue_one": "متأخر (بالأيام): {{count}}",
-    "overdue_two": "متأخر (بالأيام): {{count}}",
-    "overdue_few": "متأخر (بالأيام): {{count}}",
-    "overdue_many": "متأخر (بالأيام): {{count}}",
-    "overdue_other": "متأخر (بالأيام): {{count}}",
-    "days_zero": "الأيام المتبقية: {{count}}",
-    "days_one": "الأيام المتبقية: {{count}}",
-    "days_two": "الأيام المتبقية: {{count}}",
-    "days_few": "الأيام المتبقية: {{count}}",
-    "days_many": "الأيام المتبقية: {{count}}",
-    "days_other": "الأيام المتبقية: {{count}}",
     "workingDays_zero": "أيام العمل: {{count}}",
     "workingDays_one": "أيام العمل: {{count}}",
     "workingDays_two": "أيام العمل: {{count}}",
@@ -144,7 +133,9 @@
     "late_two": "أيام العمل المتأخرة: {{count}}",
     "late_few": "أيام العمل المتأخرة: {{count}}",
     "late_many": "أيام العمل المتأخرة: {{count}}",
-    "late_other": "أيام العمل المتأخرة: {{count}}"
+    "late_other": "أيام العمل المتأخرة: {{count}}",
+    "daysLeft": "الأيام المتبقية",
+    "daysOverdue": "أيام التأخر"
   },
   "rule": {
     "activity": {
