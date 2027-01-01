@@ -4,4 +4,7 @@ export const ATTENDANCE_PERMISSIONS = {
   headcount: 'attendance_headcount:view',
   /** Names, for the company that holds the workers. */
   events: 'attendance_event:view',
+  /** Entries typed by hand that wait for a second person. */
+  review: 'attendance_review:view',
+  decide: 'attendance_event:approve',
 } as const;

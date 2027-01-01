@@ -1,6 +1,6 @@
 // A file of its own: the list names every route, and a screen that imports one route from a file
 // holding this list would carry them all on its first load.
-import { ATTENDANCE_READ_ROUTES } from './attendance/index.js';
+import { ATTENDANCE_EVENT_ROUTES, ATTENDANCE_READ_ROUTES } from './attendance/index.js';
 import { ATTACHMENT_ROUTES } from './attachments/index.js';
 import { AUTH_ROUTES } from './auth/index.js';
 import { BLOCKER_ROUTES } from './blockers/index.js';
@@ -30,5 +30,6 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...WORKFLOW_ROUTES,
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,
+  ...ATTENDANCE_EVENT_ROUTES,
   ...ATTENDANCE_READ_ROUTES,
 ];

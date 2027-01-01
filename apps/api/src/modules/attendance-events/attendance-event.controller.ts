@@ -35,7 +35,7 @@ import {
   type ReviewQueueQuery,
   reviewQueueQuerySchema,
   reviewQueueRoute,
-} from './attendance-event.contract.js';
+} from '@pm/contracts';
 import { listAttendanceEvents, listWaitingEntries } from './attendance-event.list.js';
 import { attendanceEntryResource, attendanceEventsResource } from './attendance-event.resource.js';
 

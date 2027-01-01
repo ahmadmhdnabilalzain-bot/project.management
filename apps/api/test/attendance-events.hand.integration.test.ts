@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type {
-  AttendanceEvent,
-  AttendanceEventList,
-} from '../src/modules/attendance-events/attendance-event.contract.js';
+import type { AttendanceEvent, AttendanceEventList } from '@pm/contracts';
 import {
   CONSULTANT,
   MAIN,

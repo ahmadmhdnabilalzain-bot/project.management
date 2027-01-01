@@ -1,9 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttendanceEntryService } from '../src/modules/attendance-events/attendance-entry.service.js';
-import type {
-  RecordEntryRequest,
-  CosignRequest,
-} from '../src/modules/attendance-events/attendance-event.contract.js';
+import type { RecordEntryRequest, CosignRequest } from '@pm/contracts';
 import { PresenceReads } from '../src/modules/attendance-presence/index.js';
 import { expectedWorkers } from '../src/modules/roster/index.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';

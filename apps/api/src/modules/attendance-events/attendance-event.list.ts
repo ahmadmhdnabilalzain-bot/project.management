@@ -1,10 +1,6 @@
 import type { Database } from '../../platform/database/database.js';
 import type { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
-import type {
-  AttendanceEvent,
-  ListEventsQuery,
-  ReviewQueueQuery,
-} from './attendance-event.contract.js';
+import type { AttendanceEvent, ListEventsQuery, ReviewQueueQuery } from '@pm/contracts';
 import { EVENT_CURSOR, QUEUE_CURSOR } from './attendance-event.cursor.js';
 import { type EventRow, listEventRows, waitingEntryRows } from './attendance-event.repository.js';
 

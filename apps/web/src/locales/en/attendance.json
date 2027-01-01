@@ -54,5 +54,41 @@
     "notWorking": "This is not a working day of the project.",
     "notYet": "Nobody counts as absent before {{time}}.",
     "pending": "Arrival waits for confirmation"
+  },
+  "review": {
+    "title": "Entries to confirm",
+    "intro": "Entries typed by hand. A second person confirms each one before it counts.",
+    "none": "Nothing waits for you.",
+    "in": "Arrived {{time}}",
+    "out": "Left {{time}}",
+    "close": "Close",
+    "reason": "Why is it refused?",
+    "choose": "Choose a reason",
+    "reasonNeeded": "Choose a reason.",
+    "ownEntry": "Another person has to decide this entry: nobody confirms what they typed.",
+    "decided": "Someone has already decided this entry.",
+    "failed": "The decision was not confirmed as saved",
+    "confirmed": {
+      "title": "Confirm this entry",
+      "send": "Confirm",
+      "of": "Confirm the entry of {{name}}"
+    },
+    "rejected": {
+      "title": "Refuse this entry",
+      "send": "Refuse",
+      "of": "Refuse the entry of {{name}}"
+    },
+    "rejection": {
+      "NOT_ON_SITE": "Was not on site",
+      "WRONG_TIME": "Wrong time",
+      "WRONG_WORKER": "Wrong person",
+      "DUPLICATE": "Recorded twice"
+    },
+    "entryReason": {
+      "DEVICE_UNAVAILABLE": "The gate device was unavailable",
+      "FORGOT_TO_SWIPE": "Forgot to swipe",
+      "CREDENTIAL_PROBLEM": "Problem with the card or code",
+      "WRONG_RECORD": "Corrects an earlier record"
+    }
   }
 }

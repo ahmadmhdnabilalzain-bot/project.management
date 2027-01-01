@@ -1,13 +1,14 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
-import { EARLIEST_ATTENDANCE_YEAR } from '../../platform/database/schema/index.js';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
 import {
   DECISIONS,
   ENTRY_REASONS,
   REJECTION_REASONS,
   UNVERIFIED_REASONS,
   VERIFICATION_STATES,
-} from './vocabulary.js';
+  EARLIEST_ATTENDANCE_YEAR,
+} from './constants.js';
 
 export const EVENTS_PATH = '/v1/projects/{projectId}/attendance/events';
 

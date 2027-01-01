@@ -212,12 +212,6 @@ import {
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
 import { appointRoleRoute, removeRoleRoute } from './modules/tenancy/company-role.contract.js';
-import {
-  cosignEntryRoute,
-  listEventsRoute,
-  recordEntryRoute,
-  reviewQueueRoute,
-} from './modules/attendance-events/attendance-event.contract.js';
 import { COMPANY_PEOPLE_ROUTES } from './modules/tenancy/company.contract.js';
 import { PROJECT_SETUP_ROUTES } from './modules/tenancy/project-setup.contract.js';
 import {
@@ -346,10 +340,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   changePersonRoute,
   endPersonRoute,
   listTradesRoute,
-  listEventsRoute,
-  recordEntryRoute,
-  cosignEntryRoute,
-  reviewQueueRoute,
   listResponsibilityRoute,
   resolveResponsibilityRoute,
   createResponsibilityRoute,

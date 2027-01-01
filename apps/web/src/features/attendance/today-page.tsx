@@ -8,7 +8,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { HeadcountCard } from './headcount-card';
 import { useNames } from './names';
 import { OnSiteCard } from './on-site-card';
-import { DAY_PATH, MUSTER_PATH } from './paths';
+import { DAY_PATH, MUSTER_PATH, REVIEW_PATH } from './paths';
 import { ATTENDANCE_PERMISSIONS } from './permissions';
 import { useHeadcount } from './queries';
 
@@ -36,6 +36,11 @@ export function TodayPage() {
               <Link to={DAY_PATH} params={{ projectId }} className={buttonStyles('secondary')}>
                 {t('day.title')}
               </Link>
+              {can(ATTENDANCE_PERMISSIONS.review) && (
+                <Link to={REVIEW_PATH} params={{ projectId }} className={buttonStyles('secondary')}>
+                  {t('review.title')}
+                </Link>
+              )}
             </>
           )
         }

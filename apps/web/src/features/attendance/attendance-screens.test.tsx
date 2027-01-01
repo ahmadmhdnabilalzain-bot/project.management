@@ -7,6 +7,9 @@ import {
   musterSchema,
   presenceRoute,
   presenceSchema,
+  PROBLEM_CODES,
+  attendanceEventListSchema,
+  cosignEntryRoute,
 } from '@pm/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -48,6 +51,7 @@ describe('the fake server', () => {
       getAttendanceMuster: musterSchema,
       listLateWorkers: lateSchema,
       listAbsentWorkers: absentSchema,
+      listAttendanceReviewQueue: attendanceEventListSchema,
     };
     for (const [operationId, schema] of Object.entries(schemas)) {
       const { data } = await client.call({ operationId } as never, {});
@@ -252,5 +256,95 @@ describe('late and absent', () => {
     });
 
     expect(await screen.findByText(/Nobody counts as absent before/)).toHaveTextContent('10:00');
+  });
+});
+
+describe('entries to confirm', () => {
+  const REVIEW = `${TODAY}/review`;
+  const REVIEWER = [...HOLDER, 'attendance_review:view', 'attendance_event:approve'];
+  const row = async () =>
+    within(await screen.findByRole('list', { name: 'Entries to confirm' })).getByRole('listitem');
+  const sent = (call: Awaited<ReturnType<typeof open>>['call']) =>
+    call.mock.calls.filter(([route]) => route.operationId === cosignEntryRoute.operationId);
+
+  it('shows_what_was_typed_and_why', async () => {
+    await open(REVIEW, {}, { permissions: REVIEWER });
+
+    const entry = await row();
+    expect(entry).toHaveTextContent('Synthetic Person One');
+    expect(entry).toHaveTextContent('Forgot to swipe');
+    expect(entry).toHaveTextContent(/Left /);
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('sends_a_confirmation_with_a_key_only_after_it_is_asked_again', async () => {
+    const { call } = await open(REVIEW, {}, { permissions: REVIEWER });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm the entry of Synthetic Person One' }),
+    );
+    expect(sent(call)).toHaveLength(0);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const [, options] = sent(call)[0] ?? [];
+    expect(options).toMatchObject({ body: { decision: 'confirmed' } });
+    expect(options?.idempotencyKey).toBeTruthy();
+  });
+
+  it('refuses_only_with_a_reason', async () => {
+    const { call } = await open(REVIEW, {}, { permissions: REVIEWER });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Refuse the entry of Synthetic Person One' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Refuse' }));
+    expect(within(dialog).getByText('Choose a reason.')).toBeInTheDocument();
+    expect(sent(call)).toHaveLength(0);
+
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'WRONG_TIME' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Refuse' }));
+    await waitFor(() => {
+      expect(sent(call)).toHaveLength(1);
+    });
+    expect(sent(call)[0]?.[1]).toMatchObject({
+      body: { decision: 'rejected', reason: 'WRONG_TIME' },
+    });
+  });
+
+  it.each([
+    [403, PROBLEM_CODES.forbidden, /nobody confirms what they typed/],
+    [409, PROBLEM_CODES.conflict, /already decided/],
+  ])('says_why_a_%s_decision_was_not_taken', async (status, code, words) => {
+    await open(REVIEW, { refuseDecision: { status, code } }, { permissions: REVIEWER });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm the entry of Synthetic Person One' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(words);
+    expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  it('offers_no_decision_to_a_reader_of_the_queue', async () => {
+    await open(REVIEW, {}, { permissions: [...HOLDER, 'attendance_review:view'] });
+
+    const entry = await row();
+    expect(within(entry).queryByRole('button')).toBeNull();
+  });
+
+  it('takes_whoever_may_not_read_the_queue_back_to_the_counts', async () => {
+    const { call } = await open(REVIEW, {}, { permissions: HOLDER });
+
+    await heading('Attendance today');
+    expect(call.mock.calls.map(([route]) => route.operationId)).not.toContain(
+      'listAttendanceReviewQueue',
+    );
+    expect(screen.queryByRole('link', { name: 'Entries to confirm' })).toBeNull();
   });
 });

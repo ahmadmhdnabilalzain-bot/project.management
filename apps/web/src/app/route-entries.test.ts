@@ -90,6 +90,7 @@ describe('route entries', () => {
       'attendance',
       'attendance-day',
       'attendance-muster',
+      'attendance-review',
       'blocker',
       'blocker-edit',
       'blocker-new',

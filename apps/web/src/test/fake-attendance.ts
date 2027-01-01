@@ -4,7 +4,9 @@ import {
   lateRoute,
   musterRoute,
   presenceRoute,
+  reviewQueueRoute,
   type Absent,
+  type AttendanceEvent,
   type Headcount,
   type Late,
   type Muster,
@@ -73,6 +75,26 @@ export const gate = (changes: Partial<Muster['gates'][number]> = {}) => ({
   ...changes,
 });
 
+export const handEntry = (changes: Partial<AttendanceEvent> = {}): AttendanceEvent => ({
+  id: id('0e009'),
+  source: 'hand',
+  deviceId: null,
+  workerReference: id('0f001'),
+  person: { workerId: id('0f001'), fullName: 'Synthetic Person One' },
+  employerOrganisationId: TEST_ORGANISATION_ID,
+  direction: 'out',
+  verificationMethod: 'manual',
+  deviceTime: '2026-03-02T13:00:00.000Z',
+  receivedAt: '2026-03-02T13:05:00.000Z',
+  verification: 'unverified',
+  unverifiedReason: 'MANUAL_PENDING_COSIGN',
+  entryReason: 'FORGOT_TO_SWIPE',
+  correctsEventId: null,
+  decision: null,
+  effectiveState: 'unverified',
+  ...changes,
+});
+
 const stranger = present({
   eventId: id('0e002'),
   person: null,
@@ -87,6 +109,9 @@ export interface FakeAttendance {
   muster?: Muster;
   late?: Late;
   absent?: Absent;
+  queue?: readonly AttendanceEvent[];
+  /** The decision is refused with this problem code. */
+  refuseDecision?: { readonly status: number; readonly code: string };
   /** Every route of the feature answers this instead. */
   refuse?: number;
 }
@@ -125,6 +150,11 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       ],
       complete: true,
     },
+    [reviewQueueRoute.operationId]: {
+      data: server.queue ?? [handEntry()],
+      page: { limit: 50, nextCursor: null },
+    },
+    cosignAttendanceEntry: handEntry(),
     [absentRoute.operationId]: server.absent ?? {
       day: '2026-03-02',
       workingDay: true,
@@ -144,6 +174,10 @@ export function fakeAttendance(server: FakeAttendance = {}): {
   const call = vi.fn((route: RouteContract) => {
     if (server.refuse !== undefined) {
       return Promise.reject(refusal(server.refuse, 'forbidden', route.operationId));
+    }
+    const decision = server.refuseDecision;
+    if (decision && route.operationId === 'cosignAttendanceEntry') {
+      return Promise.reject(refusal(decision.status, decision.code, route.operationId));
     }
     return Promise.resolve({ status: 200, data: answers[route.operationId] });
   });

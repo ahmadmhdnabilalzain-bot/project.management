@@ -1,19 +1,24 @@
 import {
   absentRoute,
+  cosignEntryRoute,
   headcountRoute,
   lateRoute,
   musterRoute,
   presenceRoute,
+  reviewQueueRoute,
   type Absent,
+  type AttendanceEventList,
+  type CosignRequest,
   type Headcount,
   type Late,
   type Muster,
   type Presence,
 } from '@pm/contracts';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
+import { useOperationKey } from '../../api/use-operation-key';
 
 const PAGE = '50';
 /** People walk through a gate all day: an open page reads again each minute. */
@@ -107,4 +112,47 @@ export function useAbsent(scope: ProjectScope, projectId: string, day: string) {
     },
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useReviewQueue(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const query = useInfiniteQuery({
+    queryKey: [...attendanceKey(scope, projectId), 'review'],
+    refetchInterval: REFRESH_MS,
+    initialPageParam: '',
+    queryFn: async ({ signal, pageParam }): Promise<AttendanceEventList> => {
+      const { data, status } = await client.call(reviewQueueRoute, {
+        signal,
+        params: { projectId },
+        query: { limit: PAGE, ...(pageParam === '' ? {} : { cursor: pageParam }) },
+      });
+      if (!('page' in data)) throw unexpectedAnswer(reviewQueueRoute.operationId, status);
+      return data;
+    },
+    getNextPageParam: (last) => last.page.nextCursor ?? undefined,
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/** Confirm or refuse one entry. Whatever the answer, the attendance pages are read again. */
+export function useCosign(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const cache = useQueryClient();
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async ({
+      eventId,
+      body,
+    }: {
+      readonly eventId: string;
+      readonly body: CosignRequest;
+    }): Promise<void> => {
+      await client.call(cosignEntryRoute, {
+        params: { projectId, eventId },
+        body,
+        idempotencyKey: keyFor([eventId, body]),
+      });
+    },
+    onSettled: () => cache.invalidateQueries({ queryKey: attendanceKey(scope, projectId) }),
+  });
 }

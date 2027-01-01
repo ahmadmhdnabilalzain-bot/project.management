@@ -1,7 +1,9 @@
+import { cosignEntryRoute, listEventsRoute, recordEntryRoute, reviewQueueRoute } from './events.js';
 import { headcountRoute } from './headcount.js';
 import { absentRoute, lateRoute, manpowerRoute, musterRoute, presenceRoute } from './presence.js';
 
 export * from './constants.js';
+export * from './events.js';
 export * from './headcount.js';
 export * from './presence.js';
 
@@ -12,4 +14,11 @@ export const ATTENDANCE_READ_ROUTES = [
   lateRoute,
   absentRoute,
   manpowerRoute,
+] as const;
+
+export const ATTENDANCE_EVENT_ROUTES = [
+  listEventsRoute,
+  recordEntryRoute,
+  cosignEntryRoute,
+  reviewQueueRoute,
 ] as const;
