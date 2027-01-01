@@ -5,6 +5,12 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
  * here (design 02 §2.12).
  */
 export const tableClasses: AreaTableClasses = {
+  client_decision_files: 'GRT',
+  client_decision_links: 'GRT',
+  client_decision_options: 'GRT',
+  client_decision_settings: 'WSH',
+  client_decision_updates: 'GRT',
+  client_decisions: 'GRT',
   drawing_revision_sheets: 'GRT',
   drawing_pin_placements: 'GRT',
   drawing_pins: 'WSH',

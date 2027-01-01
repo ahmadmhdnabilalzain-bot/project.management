@@ -52,6 +52,16 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   pinAlreadyPlaced: 'PIN_ALREADY_PLACED',
   /** Pins are placed on the current published revision of a drawing only. */
   pinNotCurrentRevision: 'PIN_NOT_CURRENT_REVISION',
+  /** A decision takes changes only as a draft or when returned. */
+  decisionNotOpen: 'DECISION_NOT_OPEN',
+  /** A variation, a deviation or a claim is never the source of a decision. */
+  decisionSourceKindInvalid: 'DECISION_SOURCE_KIND_INVALID',
+  /** The kind of record cannot be linked to a decision. */
+  decisionLinkKindInvalid: 'DECISION_LINK_KIND_INVALID',
+  /** A date typed by a person says why. */
+  decisionDueReasonRequired: 'DECISION_DUE_REASON_REQUIRED',
+  /** A priced file belongs to a variation, not to a decision. */
+  decisionAttachmentRoleNotAllowed: 'DECISION_ATTACHMENT_ROLE_NOT_ALLOWED',
 } as const;
 
 export type DocumentControlProblemCode =
@@ -69,6 +79,11 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   SUBMITTAL_NO_REVIEWER: 422,
   PIN_ALREADY_PLACED: 422,
   PIN_NOT_CURRENT_REVISION: 422,
+  DECISION_NOT_OPEN: 422,
+  DECISION_SOURCE_KIND_INVALID: 422,
+  DECISION_LINK_KIND_INVALID: 422,
+  DECISION_DUE_REASON_REQUIRED: 422,
+  DECISION_ATTACHMENT_ROLE_NOT_ALLOWED: 422,
   SUBMITTAL_COPY_NOT_READY: 422,
   SUBMITTAL_COPY_REFUSED: 422,
   ANSWER_NOT_RETURNED: 422,

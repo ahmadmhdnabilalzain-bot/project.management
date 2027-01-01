@@ -1,0 +1,223 @@
+import type { ListDecisionsQuery } from '@pm/contracts';
+import { and, asc, eq, getTableColumns, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import {
+  clientDecisionFiles,
+  clientDecisionLinks,
+  clientDecisionOptions,
+  clientDecisions,
+  clientDecisionUpdates,
+  contractParty,
+  grtAttachments,
+  locationNodes,
+  organisations,
+  participants,
+  wbsNodes,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Decision } from './decision.model.js';
+import { DECISION_RECORD_TYPE } from './decision.schema.js';
+
+export interface DecisionPosition {
+  readonly dueOn: string;
+  readonly id: string;
+}
+
+const raiser = alias(organisations, 'decision_raiser');
+const affected = alias(organisations, 'decision_affected');
+const addressed = alias(organisations, 'decision_addressed');
+
+export interface ProjectParty {
+  readonly participantId: string;
+  readonly partyType: string;
+}
+
+/** Reads of the decision family. Row security decides what each company gets back. */
+export class DecisionRepository {
+  private rows(tx: TenantTransaction) {
+    return tx
+      .select({
+        ...getTableColumns(clientDecisions),
+        raisedByOrgName: raiser.legalNameEn,
+        affectedOrgName: affected.legalNameEn,
+        addressedOrgName: addressed.legalNameEn,
+        locationPath: locationNodes.path,
+      })
+      .from(clientDecisions)
+      .innerJoin(raiser, eq(raiser.id, clientDecisions.ownerOrgId))
+      .innerJoin(affected, eq(affected.id, clientDecisions.affectedOrgId))
+      .innerJoin(addressed, eq(addressed.id, clientDecisions.addressedOrgId))
+      .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId));
+  }
+
+  async find(tx: TenantTransaction, projectId: string, id: string): Promise<Decision | null> {
+    const [row] = await this.rows(tx).where(
+      and(eq(clientDecisions.projectId, projectId), eq(clientDecisions.id, id)),
+    );
+    return row ?? null;
+  }
+
+  /** The first lock of every write, so that two of them never pass each other. */
+  async lock(tx: TenantTransaction, id: string): Promise<void> {
+    await tx
+      .select({ id: clientDecisions.id })
+      .from(clientDecisions)
+      .where(eq(clientDecisions.id, id))
+      .for('update');
+  }
+
+  /** By due date, the soonest first. */
+  async page(
+    tx: TenantTransaction,
+    projectId: string,
+    query: Omit<ListDecisionsQuery, 'cursor' | 'limit'>,
+    callerOrgId: string,
+    after: DecisionPosition | undefined,
+    limit: number,
+  ): Promise<readonly Decision[]> {
+    const when = <T>(value: T | undefined, condition: (value: T) => ReturnType<typeof eq>) =>
+      value === undefined ? undefined : condition(value);
+    return this.rows(tx)
+      .where(
+        and(
+          eq(clientDecisions.projectId, projectId),
+          when(query.status, (status) => eq(clientDecisions.status, status)),
+          when(query.category, (category) => eq(clientDecisions.category, category)),
+          when(query.sourceKind, (kind) => eq(clientDecisions.sourceKind, kind)),
+          when(query.addressedOrgId, (id) => eq(clientDecisions.addressedOrgId, id)),
+          when(query.affectedOrgId, (id) => eq(clientDecisions.affectedOrgId, id)),
+          when(query.raisedByOrgId, (id) => eq(clientDecisions.ownerOrgId, id)),
+          when(query.dueBefore, (day) => lte(clientDecisions.dueOn, day)),
+          when(query.dueAfter, (day) => gte(clientDecisions.dueOn, day)),
+          when(query.overdue, (flag) =>
+            flag === 'true'
+              ? isNotNull(clientDecisions.overdueSince)
+              : isNull(clientDecisions.overdueSince),
+          ),
+          when(query.criticalToHandover, (flag) =>
+            eq(clientDecisions.criticalToHandover, flag === 'true'),
+          ),
+          query.mine === undefined ? undefined : eq(clientDecisions.addressedOrgId, callerOrgId),
+          after === undefined
+            ? undefined
+            : sql`(${clientDecisions.dueOn}, ${clientDecisions.id}) > (${after.dueOn}::date, ${after.id}::uuid)`,
+        ),
+      )
+      .orderBy(asc(clientDecisions.dueOn), asc(clientDecisions.id))
+      .limit(limit);
+  }
+
+  async options(tx: TenantTransaction, decisionId: string) {
+    return tx
+      .select()
+      .from(clientDecisionOptions)
+      .where(eq(clientDecisionOptions.decisionId, decisionId))
+      .orderBy(asc(clientDecisionOptions.optionNo));
+  }
+
+  async links(tx: TenantTransaction, decisionId: string) {
+    return tx
+      .select()
+      .from(clientDecisionLinks)
+      .where(eq(clientDecisionLinks.decisionId, decisionId))
+      .orderBy(asc(clientDecisionLinks.createdAt), asc(clientDecisionLinks.id));
+  }
+
+  async files(tx: TenantTransaction, decisionId: string) {
+    return tx
+      .select()
+      .from(clientDecisionFiles)
+      .where(eq(clientDecisionFiles.decisionId, decisionId))
+      .orderBy(asc(clientDecisionFiles.createdAt), asc(clientDecisionFiles.id));
+  }
+
+  async updates(tx: TenantTransaction, decisionId: string) {
+    return tx
+      .select()
+      .from(clientDecisionUpdates)
+      .where(eq(clientDecisionUpdates.decisionId, decisionId))
+      .orderBy(asc(clientDecisionUpdates.at), asc(clientDecisionUpdates.id));
+  }
+
+  /** Whether the file hangs on this decision. */
+  async hasAttachment(tx: TenantTransaction, decisionId: string, attachmentId: string) {
+    const [row] = await tx
+      .select({ id: grtAttachments.id })
+      .from(grtAttachments)
+      .where(
+        and(
+          eq(grtAttachments.id, attachmentId),
+          eq(grtAttachments.recordType, DECISION_RECORD_TYPE),
+          eq(grtAttachments.recordId, decisionId),
+        ),
+      );
+    return row !== undefined;
+  }
+
+  /** The parts the company plays on the project now; none when it does not take part. */
+  async partiesOf(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<readonly ProjectParty[]> {
+    return tx
+      .select({ participantId: participants.id, partyType: participants.partyType })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, organisationId),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(asc(participants.createdAt), asc(participants.id));
+  }
+
+  /** Record-only and login subcontractors this company appointed on the project. */
+  async appointedSubcontractors(
+    tx: TenantTransaction,
+    projectId: string,
+    employerOrgId: string,
+  ): Promise<ReadonlySet<string>> {
+    const employed = alias(contractParty, 'employed');
+    const employing = alias(contractParty, 'employing');
+    const appointee = alias(participants, 'appointee');
+    const employer = alias(participants, 'employer');
+    const rows = await tx
+      .selectDistinct({ organisationId: appointee.organisationId })
+      .from(employed)
+      .innerJoin(
+        employing,
+        and(eq(employing.contractId, employed.contractId), eq(employing.role, 'employer')),
+      )
+      .innerJoin(appointee, eq(appointee.id, employed.participantId))
+      .innerJoin(employer, eq(employer.id, employing.participantId))
+      .where(
+        and(
+          eq(employed.role, 'contractor'),
+          eq(appointee.projectId, projectId),
+          eq(appointee.status, 'active'),
+          isNull(appointee.deletedAt),
+          eq(employer.organisationId, employerOrgId),
+        ),
+      );
+    return new Set(rows.map((row) => row.organisationId));
+  }
+
+  async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ path: locationNodes.path })
+      .from(locationNodes)
+      .where(and(eq(locationNodes.projectId, projectId), eq(locationNodes.id, id)));
+    return row?.path ?? null;
+  }
+
+  async wbsExists(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: wbsNodes.id })
+      .from(wbsNodes)
+      .where(and(eq(wbsNodes.projectId, projectId), eq(wbsNodes.id, id)));
+    return row !== undefined;
+  }
+}

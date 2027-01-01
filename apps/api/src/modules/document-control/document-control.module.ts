@@ -31,6 +31,12 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { DecisionPartsService } from './decisions/decision-parts.service.js';
+import { decisionFiles } from './decisions/decision.attachments.js';
+import { DecisionCommands } from './decisions/decision.commands.js';
+import { DECISION_CLOCK, DecisionController } from './decisions/decision.controller.js';
+import { DecisionRepository } from './decisions/decision.repository.js';
+import { DecisionService } from './decisions/decision.service.js';
 import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
 import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
@@ -94,7 +100,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
 /**
  * Document control (spec 02, design `docs/design/02-document-control.md`). Each slice adds its
  * directory and wires it here; a table adds its class to `document-control.table-classes.ts`.
- * So far: the drawing register, and submittals with their review, recall and later revisions.
+ * So far: the drawing register, submittals with their review, recall and later revisions, requests
+ * for information, and the decisions asked of the client.
  */
 @Module({
   imports: [
@@ -108,6 +115,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   ],
   controllers: [
     CloseoutController,
+    DecisionController,
     DrawingController,
     LocationController,
     MarkupController,
@@ -163,6 +171,43 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     { provide: CLOCK, useValue: systemClock },
     { provide: RFI_CLOCK, useExisting: CLOCK },
+    { provide: DECISION_CLOCK, useExisting: CLOCK },
+    { provide: DecisionRepository, useFactory: () => new DecisionRepository() },
+    {
+      provide: DecisionService,
+      inject: [Database, DecisionRepository, RecordGrantService, AuditWriter, CLOCK, PinoLogger],
+      useFactory: (
+        database: Database,
+        repository: DecisionRepository,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        clock: Clock,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext(DecisionService.name);
+        return new DecisionService({
+          database,
+          repository,
+          grants,
+          audit,
+          calendar: (tx) => calendars.forTenant(tx),
+          clock,
+          logger,
+        });
+      },
+    },
+    {
+      provide: DecisionPartsService,
+      inject: [DecisionService, DecisionRepository],
+      useFactory: (decisions: DecisionService, repository: DecisionRepository) =>
+        new DecisionPartsService(decisions, repository),
+    },
+    {
+      provide: DecisionCommands,
+      inject: [DecisionService, IdempotencyService, CLOCK],
+      useFactory: (decisions: DecisionService, idempotency: IdempotencyService, clock: Clock) =>
+        new DecisionCommands(decisions, idempotency, clock),
+    },
     {
       provide: RfiService,
       inject: [
@@ -548,6 +593,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));
     this.attachable.register(rfiAnswerFiles(this.database));
+    this.attachable.register(decisionFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
   }

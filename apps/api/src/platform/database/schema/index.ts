@@ -60,6 +60,14 @@ export {
 } from './progress.js';
 export { projectEarlyWorks } from './project-early-works.js';
 export { projectStageTransitions } from './project-stage-transitions.js';
+export { clientDecisions } from '../../../modules/document-control/decisions/decision.schema.js';
+export {
+  clientDecisionFiles,
+  clientDecisionLinks,
+  clientDecisionOptions,
+  clientDecisionSettings,
+  clientDecisionUpdates,
+} from '../../../modules/document-control/decisions/decision-parts.schema.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';

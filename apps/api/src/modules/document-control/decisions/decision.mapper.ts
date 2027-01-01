@@ -1,0 +1,113 @@
+import type { DecisionDetail, DecisionResponse, DecisionUpdateList } from '@pm/contracts';
+import { civilDate, dubaiDateOf } from '../../../platform/calendar/civil-date.js';
+import type { WorkingCalendar } from '../../../platform/calendar/working-calendar.js';
+import type { Decision, DecisionAccess } from './decision.model.js';
+import type { DecisionRepository } from './decision.repository.js';
+import type { DecisionWithParts } from './decision.service.js';
+
+export interface DecisionViewer {
+  readonly access: DecisionAccess;
+  /** The working days of the tenant, read with the decisions. */
+  readonly calendar: WorkingCalendar;
+  readonly now: Date;
+}
+
+/** Working days past the due date while undecided; the stored count once decided. */
+function daysLate(decision: Decision, { calendar, now }: DecisionViewer): number {
+  if (decision.status === 'decided') return decision.decidedLateWorkingDays ?? 0;
+  if (decision.status !== 'open' && decision.status !== 'returned') return 0;
+  const days = calendar.workingDaysBetween(civilDate(decision.dueOn), dubaiDateOf(now));
+  return Math.max(days, 0);
+}
+
+export function toDecisionResponse(decision: Decision, viewer: DecisionViewer): DecisionResponse {
+  const late = daysLate(decision, viewer);
+  const open = decision.status === 'draft' || decision.status === 'returned';
+  return {
+    id: decision.id,
+    reference: decision.ref,
+    status: decision.status as DecisionResponse['status'],
+    titleEn: decision.titleEn,
+    titleAr: decision.titleAr,
+    category: decision.category as DecisionResponse['category'],
+    responseKind: decision.responseKind as DecisionResponse['responseKind'],
+    description: decision.description,
+    lang: decision.lang as DecisionResponse['lang'],
+    sourceKind: decision.sourceKind as DecisionResponse['sourceKind'],
+    sourceRefId: decision.sourceRefId,
+    raisedByOrganisationId: decision.ownerOrgId,
+    raisedByOrganisationName: decision.raisedByOrgName,
+    affectedOrganisationId: decision.affectedOrgId,
+    affectedOrganisationName: decision.affectedOrgName,
+    addressedOrganisationId: decision.addressedOrgId,
+    addressedOrganisationName: decision.addressedOrgName,
+    wbsNodeId: decision.wbsNodeId,
+    locationNodeId: decision.locationNodeId,
+    disciplineCode: decision.disciplineCode,
+    leadTimeWorkingDays: decision.leadTimeWorkingDays,
+    dueDate: decision.dueOn,
+    dueBasis: decision.dueBasis as DecisionResponse['dueBasis'],
+    dueReasonCode: decision.dueReasonCode as DecisionResponse['dueReasonCode'],
+    effectAreas: decision.effectAreas as DecisionResponse['effectAreas'],
+    criticalToHandover: decision.criticalToHandover,
+    slipDaysPerDayLate: decision.slipDaysPerDayLate,
+    hasCostIfLate: decision.hasCostIfLate,
+    lateEffectText: decision.lateEffectText,
+    lateEffectLang: decision.lateEffectLang as DecisionResponse['lateEffectLang'],
+    daysLate: late,
+    declaredSlipDays: decision.criticalToHandover
+      ? Math.ceil(late * decision.slipDaysPerDayLate)
+      : 0,
+    effectBasis: 'declared',
+    rowVersion: decision.rowVersion,
+    actions: open && viewer.access.mayEdit(decision) ? ['edit'] : [],
+    createdAt: decision.createdAt.toISOString(),
+    updatedAt: decision.updatedAt.toISOString(),
+  };
+}
+
+export function toDecisionDetail(
+  { decision, options, links, files }: DecisionWithParts,
+  viewer: DecisionViewer,
+): DecisionDetail {
+  return {
+    ...toDecisionResponse(decision, viewer),
+    options: options.map((option) => ({
+      id: option.id,
+      optionNo: option.optionNo,
+      labelEn: option.labelEn,
+      labelAr: option.labelAr,
+      description: option.description,
+      lang: option.lang as DecisionDetail['lang'],
+      recommended: option.recommended,
+    })),
+    links: links.map((link) => ({
+      id: link.id,
+      linkedKind: link.linkedKind as DecisionDetail['links'][number]['linkedKind'],
+      linkedId: link.linkedId,
+      relation: link.relation as DecisionDetail['links'][number]['relation'],
+    })),
+    files: files.map((file) => ({
+      id: file.id,
+      attachmentId: file.attachmentId,
+      role: file.role as DecisionDetail['files'][number]['role'],
+      optionId: file.optionId,
+    })),
+  };
+}
+
+export function toDecisionUpdates(
+  updates: Awaited<ReturnType<DecisionRepository['updates']>>,
+): DecisionUpdateList {
+  return {
+    data: updates.map((update) => ({
+      id: update.id,
+      kind: update.kind as DecisionUpdateList['data'][number]['kind'],
+      dueDateBefore: update.dueOnBefore,
+      dueDateAfter: update.dueOnAfter,
+      reasonCode: update.reasonCode,
+      organisationId: update.orgId,
+      at: update.at.toISOString(),
+    })),
+  };
+}
