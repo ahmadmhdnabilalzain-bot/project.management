@@ -1,4 +1,4 @@
-import { disciplineKey } from '@pm/policy';
+import { distinctDisciplines } from '@pm/policy';
 import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
@@ -397,8 +397,7 @@ export class BlockerRepository extends BlockerProjectReads {
       .from(blockers)
       .where(and(visible(projectId, visibility), isNotNull(blockers.discipline)))
       .orderBy(asc(blockers.discipline));
-    const codes = rows.flatMap((row) => row.discipline ?? []);
-    return [...new Map(codes.map((code) => [disciplineKey(code), code])).values()];
+    return distinctDisciplines(rows.flatMap((row) => row.discipline ?? []));
   }
 
   /**

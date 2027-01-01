@@ -6,3 +6,8 @@
 export function disciplineKey(code: string): string {
   return code.trim().toUpperCase();
 }
+
+/** One entry per discipline, each in one of the spellings given, for a list of choices. */
+export function distinctDisciplines(codes: readonly string[]): string[] {
+  return [...new Map(codes.map((code) => [disciplineKey(code), code])).values()];
+}
