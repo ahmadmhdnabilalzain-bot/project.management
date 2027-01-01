@@ -1,0 +1,106 @@
+{
+  "title": "Emergency contacts",
+  "description": "Who to call on this site, and in what order.",
+  "print": "Print poster",
+  "failed": "The emergency contacts could not be loaded.",
+  "notSetUp": "No emergency plan yet",
+  "notSetUpHint": "The site contractor's project manager or HSE manager sets it up. Until then call 999 police, 998 ambulance, 997 civil defence.",
+  "setUp": "Set up the plan",
+  "kind": {
+    "fire": "Fire",
+    "injury": "Injury",
+    "collapse": "Collapse",
+    "utility_strike": "Utility strike",
+    "security": "Security"
+  },
+  "noLines": "No number yet.",
+  "moveUp": "Up",
+  "moveDown": "Down",
+  "edit": "Edit",
+  "remove": "Remove",
+  "addLine": "Add a number",
+  "addLineTo": "Add a number: {{kind}}",
+  "editLine": "Change a number: {{kind}}",
+  "flag": {
+    "suggested": "Suggested, not confirmed",
+    "vacant": "Seat empty: call the next",
+    "unverified": "Not checked",
+    "recheck": "Check the source again"
+  },
+  "state": {
+    "draft": "Not confirmed yet",
+    "changed": "Changed since it was confirmed",
+    "overdue": "Review is overdue",
+    "confirmed": "Confirmed"
+  },
+  "nextReview": "Next review: {{date}}",
+  "siteAddress": "Site address",
+  "gateNote": "Which gate to use",
+  "notWritten": "Not written yet",
+  "confirm": "Confirm the plan",
+  "editSite": "Change the site details",
+  "services": "Outside services",
+  "addService": "Add a service",
+  "editService": "Change a service",
+  "sourceRead": "Source, read {{date}}",
+  "cancel": "Cancel",
+  "save": "Save",
+  "removeTitle": "Remove from the plan",
+  "reason": "Reason",
+  "labelEn": "Name of the line, in English",
+  "labelAr": "Name of the line, in Arabic",
+  "calls": "Who it calls",
+  "target": {
+    "position": "A seat on the organisation chart",
+    "named_contact": "A named person",
+    "external": "An outside service"
+  },
+  "seat": "Seat",
+  "noSeats": "The organisation chart has no seats yet.",
+  "choose": "Choose",
+  "company": "Company",
+  "contactName": "Person",
+  "service": "Service",
+  "phone": "Phone number",
+  "phoneHint": "A site or work number, never a personal one.",
+  "phoneBasis": "Kind of number",
+  "basis": {
+    "site_issued": "Issued by the site",
+    "work": "Work number"
+  },
+  "instructionEn": "What to do, in English",
+  "instructionAr": "What to do, in Arabic",
+  "serviceKind": "Kind of service",
+  "serviceKindName": {
+    "police": "Police",
+    "ambulance": "Ambulance",
+    "civil_defence": "Civil defence",
+    "hospital": "Hospital",
+    "clinic": "Clinic",
+    "utility": "Utility",
+    "security": "Security",
+    "other": "Other"
+  },
+  "publicNumber": "A public number of the product; it cannot be changed here.",
+  "addressEn": "Address in English",
+  "addressAr": "Address in Arabic",
+  "verification": "How sure",
+  "verificationName": {
+    "verified": "Checked against an official source",
+    "unverified": "Not checked",
+    "tenant_entered": "Entered by us"
+  },
+  "sourceUrl": "Source address",
+  "sourceCheckedOn": "Source read on",
+  "poster": {
+    "draft": "DRAFT"
+  },
+  "problem": {
+    "STALE_VERSION": "Somebody else changed this. Close and open it again.",
+    "CONFLICT": "This cannot be done now: a call list may still use it.",
+    "MONEY_IN_TEXT": "Amounts of money do not belong here.",
+    "REFERENCE_INVALID": "That choice is no longer on the project.",
+    "EMERGENCY_PLAN_EMPTY": "Add at least one number before confirming.",
+    "other": "The change was not saved."
+  }
+}
