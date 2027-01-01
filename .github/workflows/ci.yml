@@ -85,11 +85,11 @@ jobs:
         run: python3 -m pip install --require-hashes -r requirements-dev.txt
       - name: Unit tests
         run: python3 scripts/run_script_tests.py
-      # Only a client's copy has a manifest (L-059). There, every path that differs from its
-      # release must be under client/. The release tags and the history are fetched with the job's
-      # read-only token, as for the draft check below.
-      - name: Check this copy changed only client/
-        if: hashFiles('client/manifest.yaml') != ''
+      # In a client's copy (L-059) every path that differs from its release must be under
+      # client/. The command tells a copy from the master by the history, so it always runs: a
+      # step that ran only where the manifest is would be skipped by removing it. The tags and
+      # the history are fetched with the job's read-only token, as for the draft check below.
+      - name: Check a client copy changed only client/
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_TERMINAL_PROMPT: "0"

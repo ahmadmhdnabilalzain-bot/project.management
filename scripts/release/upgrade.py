@@ -38,6 +38,11 @@ class Client:
     name: str
     repository: str
 
+    @property
+    def label(self) -> str:
+        """The name to show. Without a list it is the address, which may hold a login."""
+        return redact(self.name)
+
 
 @dataclass(frozen=True)
 class Result:
@@ -57,11 +62,11 @@ def upgrade_all(
     """One copy's failure is reported and does not hold back the others."""
     results = []
     for number, client in enumerate(clients):
-        publish.say(f"--- {client.name}")
+        publish.say(f"--- {client.label}")
         try:
             result = upgrade(client, master, version, work / str(number), publish, gh)
         except ReleaseError as error:
-            result = Result(client.name, Outcome.FAILED, str(error))
+            result = Result(client.label, Outcome.FAILED, str(error))
         results.append(result)
     return results
 
@@ -86,10 +91,10 @@ def upgrade(
     target = f"refs/tags/{version}^{{commit}}"
 
     if copy.is_ancestor(target, head):
-        return Result(client.name, Outcome.UP_TO_DATE)
+        return Result(client.label, Outcome.UP_TO_DATE)
     base = base_release(copy, head)
     if base > version:
-        return Result(client.name, Outcome.NEEDS_ITS_OWN_PATCH, f"on {base}, newer than {version}")
+        return Result(client.label, Outcome.NEEDS_ITS_OWN_PATCH, f"on {base}, newer than {version}")
     _require_reachable(record, base)
     _require_fixes_kept(copy, record, base, target)
     require_no_drift(copy, str(base), head)
@@ -112,8 +117,8 @@ def upgrade(
 
     url = publish(f"push {branch} to {redact(client.repository)} and open a pull request", push_and_open)
     if publish.dry_run:
-        return Result(client.name, Outcome.WOULD_OPEN, f"{base} -> {version}")
-    return Result(client.name, Outcome.OPENED, f"{base} -> {version}: {url}")
+        return Result(client.label, Outcome.WOULD_OPEN, f"{base} -> {version}")
+    return Result(client.label, Outcome.OPENED, f"{base} -> {version}: {url}")
 
 
 def _require_the_listed_client(copy: Repository, head: str, client: Client) -> None:
@@ -123,7 +128,7 @@ def _require_the_listed_client(copy: Repository, head: str, client: Client) -> N
         raise ReleaseError(f"{redact(client.repository)} is not a copy: its {MANIFEST} names no client")
     if client.name != client.repository and client.name != slug:
         raise ReleaseError(
-            f"the list calls this repository {client.name!r} and it is the copy of {slug!r}: "
+            f"the list calls this repository {client.label!r} and it is the copy of {slug!r}: "
             "correct the list"
         )
 
@@ -153,14 +158,14 @@ def _waiting(
     url = github.find_pull_request(client.repository, branch, gh)
     merge = f"merge {url or branch} with a merge commit"
     if url != "":
-        return Result(client.name, Outcome.WAITING, merge)
+        return Result(client.label, Outcome.WAITING, merge)
     opened = publish(
         f"open the missing pull request for {branch}",
         lambda: github.open_pull_request(client.repository, branch, title, body, gh),
     )
     if publish.dry_run:
-        return Result(client.name, Outcome.WAITING, f"{branch} has no pull request: a real run opens it")
-    return Result(client.name, Outcome.OPENED, f"{opened}")
+        return Result(client.label, Outcome.WAITING, f"{branch} has no pull request: a real run opens it")
+    return Result(client.label, Outcome.OPENED, f"{opened}")
 
 
 def _require_fixes_kept(copy: Repository, record: ReleaseRecord, base: Version, target: str) -> None:

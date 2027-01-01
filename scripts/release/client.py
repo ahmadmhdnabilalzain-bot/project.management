@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from release import github
-from release.drift import CLIENT_FOLDER
+from release.drift import CLIENT_FOLDER, MANIFEST
 from release.errors import ReleaseError
 from release.git import Repository, redact
 from release.publish import Publisher
@@ -22,9 +22,6 @@ from release.versions import Version, released
 RULE_PATHS = ("apps/api/src/config", "packages/client-config/src", "packages/contracts/src/modules")
 
 Validator = Callable[[Path], None]
-
-MANIFEST = f"{CLIENT_FOLDER}manifest.yaml"
-
 
 def named_in(manifest: str) -> str | None:
     """The client a copy's manifest names, as `_write_client_folder` writes it."""

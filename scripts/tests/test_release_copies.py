@@ -11,11 +11,11 @@ from pathlib import Path
 
 from release_world import World, no_gh, v
 
-from release import github
+from release import github, upgrade
 from release.cli import main, read_clients
 from release.drift import base_release, drifted
 from release.errors import ReleaseError
-from release.git import redact
+from release.git import Repository, redact
 from release.upgrade import Outcome
 
 try:
@@ -178,6 +178,18 @@ class UpgradeTests(Copies):
         self.assertEqual(result.outcome, Outcome.WOULD_OPEN)
         self.assertEqual(self.refs(copy), before)
 
+    def test_a_login_in_the_address_of_a_copy_is_never_shown(self) -> None:
+        url = "https://someone:hunter2@example.invalid/acme.git"
+        clients = [upgrade.Client(url, url)]
+        self.release("v1.0.1")
+
+        (result,) = upgrade.upgrade_all(
+            clients, self.master, v("v1.0.1"), self.work(), self.publisher(), no_gh
+        )
+
+        self.assertEqual(result.client, "https://***@example.invalid/acme.git")
+        self.assertNotIn("hunter2", "\n".join([*self.said, result.detail]))
+
     def test_a_copy_that_changed_shared_code_is_refused_and_the_others_still_get_the_fix(self) -> None:
         edited = self.new_client("v1.0.0", slug="acme")
         clean = self.new_client("v1.0.0", slug="beta")
@@ -241,6 +253,48 @@ class CommandTests(Copies):
         code, said = self.run_command("drift", "--repo", str(copy.path), "--master", self.master)
         self.assertEqual(code, 1)
         self.assertIn("app/shared.txt", said)
+
+    def test_drift_has_nothing_to_check_in_the_master(self) -> None:
+        code, said = self.run_command("drift", "--repo", str(self.clone(self.master).path))
+        self.assertEqual((code, said), (0, "drift: this is not a client's copy, nothing to check\n"))
+
+    def test_drift_fails_a_copy_that_removed_its_manifest(self) -> None:
+        copy = self.clone(self.new_client("v1.0.0"))
+        arguments = ("drift", "--repo", str(copy.path))
+        (copy.path / "client/manifest.yaml").unlink()
+        uncommitted = self.run_command(*arguments)
+        self.commit("edit", {"app/shared.txt": "ours\n"}, repository=copy)
+
+        for code, said in (uncommitted, self.run_command(*arguments)):
+            self.assertEqual(code, 1, said)
+            self.assertIn("client/manifest.yaml was removed", said)
+
+    def test_drift_does_not_guess_from_a_history_that_was_not_fetched(self) -> None:
+        url = self.new_client("v1.0.0")
+        copy = self.clone(url)
+        copy.run("rm", "--quiet", "client/manifest.yaml")
+        self.commit("edit", {"app/shared.txt": "ours\n"}, repository=copy)
+        shallow = Repository.clone(f"file://{url}", self.work() / "shallow", "--depth=1")
+
+        code, said = self.run_command("drift", "--repo", str(shallow.path))
+
+        self.assertEqual(code, 1, said)
+        self.assertIn("full history", said)
+
+    def test_drift_from_the_operations_side_expects_a_copy(self) -> None:
+        copy = self.clone(self.master)
+        code, said = self.run_command("drift", "--repo", str(copy.path), "--master", self.master)
+        self.assertEqual(code, 1)
+        self.assertIn("is not a client's copy", said)
+
+    def test_the_command_shows_no_login_either(self) -> None:
+        url = "https://someone:hunter2@example.invalid/acme.git"
+        self.release("v1.0.1")
+        code, said = self.run_command(
+            "upgrade", "--master", self.master, "--version", "v1.0.1", "--dry-run", "--copy", url
+        )
+        self.assertEqual(code, 1, said)
+        self.assertNotIn("hunter2", said)
 
     def test_upgrade_reports_each_copy_and_fails_when_one_is_not_reached(self) -> None:
         copy = self.new_client("v1.0.0")
