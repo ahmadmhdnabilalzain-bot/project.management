@@ -114,7 +114,7 @@ guarded by the programme's row version. A refused calculation writes nothing.
 | Party | Reads | Writes |
 | --- | --- | --- |
 | Main contractor | The whole programme (`schedule:view`) | `schedule:edit`, new, for the planning roles |
-| Other contractor with a login | Activities of its own company (`A2_OUTSIDE_MAIN`) | Its own commitments |
+| Other contractor with a login | Nothing in PG-API ("not found"). From PG-PLAN: activities of its own company (`A2_OUTSIDE_MAIN`) | From PG-PLAN: its own commitments |
 | Consultant, developer | The whole programme | Nothing. Their response stays on the M04 baseline |
 | Anyone not on the project | "Not found" | Nothing |
 
@@ -122,8 +122,10 @@ guarded by the programme's row version. A refused calculation writes nothing.
 catalogue is generated from it. Subcontractors have no login (L-061): the main
 contractor records their commitments and names them.
 
-A contractor who sees only its own activities gets them without the names of
-other activities; a link to a hidden activity is not returned.
+PG-API reuses the plan resource of the M04 baseline, so the whole programme is
+the main contractor's and the host side's. PG-PLAN adds the own-activities view:
+a contractor gets its activities without the names of others, and a link to a
+hidden activity is not returned.
 
 ## 6. Versions, baseline and look-ahead
 
