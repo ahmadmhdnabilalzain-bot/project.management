@@ -166,6 +166,14 @@ def psql(sql: str) -> None:
             "ON_ERROR_STOP=1", stdin=sql)
 
 
+def set_database_passwords(values: dict[str, str]) -> None:
+    """The role script of the development stack gives known passwords: replaced before use.
+    First every login gets one nobody knows, then the ones the product uses get theirs."""
+    psql("SELECT format('ALTER ROLE %I PASSWORD %L', rolname, gen_random_uuid()) FROM pg_roles\n"
+         "WHERE rolcanlogin AND rolname <> 'postgres' \\gexec\n")
+    psql("".join(f"ALTER ROLE {role} PASSWORD '{values[name]}';\n" for role, name in DATABASE_ROLES.items()))
+
+
 def wait_until_ready(urls: tuple[str, ...]) -> None:
     deadline = time.monotonic() + READY_SECONDS
     for url in urls:
@@ -195,11 +203,7 @@ def up(demo: bool = False) -> None:
             "renderer")
     compose("run", "--rm", "-T", "minio-setup")
     values = read_environment()
-    # The role script of the development stack gives known passwords: replaced before use.
-    # First every login gets one nobody knows, then the ones the product uses get theirs.
-    psql("SELECT format('ALTER ROLE %I PASSWORD %L', rolname, gen_random_uuid()) FROM pg_roles\n"
-         "WHERE rolcanlogin AND rolname <> 'postgres' \\gexec\n")
-    psql("".join(f"ALTER ROLE {role} PASSWORD '{values[name]}';\n" for role, name in DATABASE_ROLES.items()))
+    set_database_passwords(values)
     compose("run", "--rm", "-T", "migrate")
     if demo:
         seed = (ROOT / "infra/render/demo/seed.sql").read_text(encoding="utf-8")
