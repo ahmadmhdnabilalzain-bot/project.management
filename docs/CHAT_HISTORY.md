@@ -701,6 +701,7 @@ half an hour after the first.
 - Owner, about 15:38: no limit to the number of sessions, use as many as possible (L-105). Leader: sixteen more opened; 29 run, the platform refused the start of the last seven, which wait for a free place.
 - Owner, about 15:41: check the workers every 10 minutes instead of 5 (L-106). Done.
 - Owner, about 15:45: something is built only when it is tested, proven and merged green on main; nothing is assumed, so that no pile of faults appears at the end (L-107). Leader: written down as the rule for every slice, and one worker gets no other task than to walk `main` as each party. The 52 pieces counted as finished are proven again.
+- Leader to the owner, 15:45 to 16:15: the honest count is 0 proven pieces; the tester of `main` runs and has set up the product from an empty database; a browser test on `main` failed because of an expired date and is corrected; GitHub runs too few checks at once, which is being changed; reviews: one approved, the others sent back.
 
 ## Arabic wording that needs a native reader
 

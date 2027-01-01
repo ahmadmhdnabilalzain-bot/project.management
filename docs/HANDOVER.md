@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and 36 workers were opened between 15:29 and 15:41, of which 29 started. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 16:20 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Nothing is merged today and nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §34), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -219,6 +219,25 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 **Decided:** the consultant who reviews a document may also download its CAD file; a client and other contractors may not (#502).
 
 The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of them carry a mark that some local commits were never pushed. The ones looked at belong to slices that are on `main` or in an open pull request; not every branch was compared.
+
+### State of the reviews on 1 January 2027, 16:20 UTC
+
+| PR | What | Result |
+| --- | --- | --- |
+| #411 | Minutes of a meeting, server | **MERGE** at `c54eb63a`. Holds migration number **0102**. Before the merge: number it, walk it on the running app, whole API suite (W3) |
+| #416 | Reference of construction rules | FIX: a false "another emirate" on every project, and a rule without a test (W19). Rulings: §34 |
+| #449 | Notes on drawings, server | FIX: proof as client and consultant; an old tab can share the wrong layer (W6) |
+| #521 | Design of the bill of quantities | FIX: parties that could read prices; its worker is archived, the points stand below |
+| #522, #525 | Design and calculation of the programme | First look FIX, second look runs; #525 waits for the design (W28) |
+| #526 | Spelling of a discipline | FIX: new records must be written in upper case (W2) |
+| #527 | Dashboards, server | FIX: returned submittals missing, hidden rows empty a card, ball in court per design (W9) |
+| #529 | Progress curves, server | FIX: too slow for 2,000 activities; certified progress counts by the day of the decision (W11) |
+| #503, #533, #534 | Staff document screens, kinds of tender owner, checking a signature | In review |
+| #535 | Browser checks wait until a pull request is ready; three parts | Approved by the leader, merged into #520 |
+
+**Points open on #521** (head `964a36af`): only employer and contractor may read a rate (`con_money_side`, and exclude both price permissions for PMC and cost consultant); the finance role of the developer reads prices, not the representative; a subcontract bill gives the client and the consultants no grant, step or notice; the priced source file and its import are private; `currency` moves to the price tables and money is named `*_minor`; the amount and the input columns for each kind, lump sums included; the consultant's reading is checked in BOQ-2. The package on `claude/p5-boq-structure` has four open security points: do not ship it.
+
+**GitHub's machines are the bottleneck.** Until #535 is on `main` the leader cancels queued browser, story and CodeQL runs of drafts, and runs on heads that a review sent back. Before a merge all of them run in full on the head that is merged.
 
 ### Open pull requests
 
