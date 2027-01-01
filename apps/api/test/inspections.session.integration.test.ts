@@ -586,6 +586,29 @@ describe('a work inspection, from draft to result', () => {
     expect(two.nextCursor).toBeNull();
   });
 
+  it('reads a limit and a request typed in another case as one discipline', async () => {
+    const tower = await node('location_nodes', 'building', 'CASE');
+    const typed = await draft({ locationNodeId: tower, disciplineCode: 'Mep' });
+    const limited = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'site_engineer');
+    await run(
+      `update project_member_roles
+         set abac_conditions = jsonb_build_object('disciplines', array['mep'],
+           'locations', array[$2::text])
+         where project_member_id in (select id from project_members where user_id = $1)`,
+      [limited.userId, tower],
+    );
+    const browser = await as(limited);
+
+    const page = (await browser.request('GET', `${BASE}/inspection-requests?limit=10`)).json<{
+      items: { id: string }[];
+    }>();
+
+    expect(page.items.map((item) => item.id)).toEqual([typed]);
+    expect((await browser.request('GET', `${BASE}/inspection-requests/${typed}`)).statusCode).toBe(
+      200,
+    );
+  });
+
   it('never lets one person both make and judge, even where the records say they could', async () => {
     const rows = (column: 'created_by' | 'submitted_by', id: string) =>
       column === 'created_by'
