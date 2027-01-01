@@ -4,6 +4,7 @@
  * sessions.
  */
 import type { ReviewCommentsResponse, SubmittalDetail } from '@pm/contracts';
+import { reviewSheetV1, reviewStampV1 } from '@pm/doc-templates';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
@@ -84,6 +85,14 @@ async function papers(id: string) {
   return (rows as { cause_step_id: string; data: Data }[])
     .map(({ cause_step_id: stepId, data }) => {
       const review = data.review;
+      // What the worker would do with it: data a template refuses is a paper nobody gets.
+      const template =
+        review !== undefined
+          ? reviewSheetV1
+          : data.stamp === undefined && data.outcome !== undefined
+            ? reviewStampV1
+            : reviewSheetV1;
+      template.compose({ data: data as never, theme: { organisation: 'Host' }, locale: 'en' });
       const printed = review ?? data.stamp ?? data;
       return [
         steps.find((step) => step.stepId === stepId)?.stepKey,
@@ -101,6 +110,20 @@ const APPROVED_WITH_THE_WORSE_CODE = [
   ['consultantReview', 'stamp', 'approved_with_comments', null],
   ['hseReview', 'sheet', 'approved_with_comments', null],
 ];
+
+const giveRole = (who: Person, role: string) =>
+  run(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+     select tenant_id, id, $2, '{"disciplines":"all","locations":"all"}'::jsonb
+       from project_members where user_id = $1`,
+    [userOf(who), role],
+  );
+const takeRole = (who: Person, role: string) =>
+  run(
+    `delete from project_member_roles where role_key = $2
+        and project_member_id in (select id from project_members where user_id = $1)`,
+    [userOf(who), role],
+  );
 
 const sentBackWith = (comment: string, resubmissionDueOn?: string) => ({
   outcome: 'revise_and_resubmit',
@@ -124,7 +147,19 @@ describe('a project whose consultant has no HSE adviser', () => {
     expect(refused.statusCode, refused.body).toBe(422);
     expect(refused.json<{ code: string }>().code).toBe('SUBMITTAL_NO_REVIEWER');
     expect((await read('engineer', id)).state).toBe('draft');
+  });
+
+  it('cannot send it to one person who is both, because two people answer', async () => {
+    const id = await draft();
+    await giveRole('resident', 'consultant_hse_adviser');
+
+    const refused = await command('engineer', id, 'submit');
+    await takeRole('resident', 'consultant_hse_adviser');
+
     await join('hse');
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json<{ code: string }>().code).toBe('SUBMITTAL_NO_REVIEWER');
   });
 });
 
@@ -155,6 +190,50 @@ describe('the review of a method statement', () => {
     }
     const stranger = await decide('stranger', id, { outcome: 'approved' }, theirs);
     expect(stranger.statusCode, stranger.body).toBe(404);
+  });
+
+  it.each([
+    // Who holds both rights, which review they answer, and what else they hold.
+    ['resident', 'consultantReview', 'consultant_hse_adviser'],
+    ['hse', 'hseReview', 'resident_engineer'],
+  ] as const)(
+    'never lets one person answer both: %s, having answered %s',
+    async (who, first, second) => {
+      await giveRole(who, second);
+      try {
+        const id = await withBoth();
+        const steps = (await read(who, id)).reviewSteps;
+        const one = steps.find((step) => step.stepKey === first);
+        const two = steps.find((step) => step.stepKey !== first && step.status === 'open');
+        if (one === undefined || two === undefined) throw new Error('Both reviews are open.');
+        const answered = await decide(who, id, { outcome: 'approved' }, one);
+        expect(answered.statusCode, answered.body).toBe(200);
+
+        const after = (await read(who, id)).reviewSteps;
+        expect(after.flatMap((step) => step.choices)).toEqual([]);
+        const again = after.find((step) => step.stepId === two.stepId) ?? two;
+        const refused = await decide(who, id, { outcome: 'approved' }, again);
+        expect(refused.json<{ code: string }>().code).toBe('SEGREGATION_OF_DUTIES');
+        expect((await read('engineer', id)).state).toBe('in_review');
+      } finally {
+        await takeRole(who, second);
+      }
+    },
+  );
+
+  it('asks for the HSE right again at the decision, not only when the step opened', async () => {
+    const id = await withBoth();
+    const step = await ownStep('hse', id);
+    await giveRole('hse', 'resident_engineer');
+    await takeRole('hse', 'consultant_hse_adviser');
+    try {
+      const refused = await decide('hse', id, { outcome: 'approved' }, step);
+
+      expect(refused.statusCode, refused.body).toBe(403);
+    } finally {
+      await giveRole('hse', 'consultant_hse_adviser');
+      await takeRole('hse', 'resident_engineer');
+    }
   });
 
   it('is approved only when both have answered, with the worse of the two codes', async () => {
@@ -234,6 +313,36 @@ describe('what is printed of two reviews that both approve', () => {
     await answers('hse', id, sentBackWith('No fall protection.'));
 
     expect(await papers(id)).toEqual([['hseReview', 'sheet', 'revise_and_resubmit', null]]);
+  });
+});
+
+describe('a code that is not the one the reviewer answered', () => {
+  it('says so on their sheet, beside the code of the review', async () => {
+    const id = await withBoth();
+    await answers('resident', id, { outcome: 'approved' });
+    await answers('hse', id, { outcome: 'approved_with_comments', comment: 'Add the plan.' });
+
+    const { rows } = await run(
+      `select j.cause_step_id, s.content -> 'data' -> 'comments' as comments
+         from grt_document_render_jobs j
+         join grt_document_render_snapshots s on s.job_id = j.id
+         join submittal_revisions r on r.id = j.record_id
+        where r.submittal_id = $1 and j.template = 'review-sheet'`,
+      [id],
+    );
+    const steps = (await read('resident', id)).reviewSteps;
+    const saidOn = (key: string) => {
+      const step = steps.find((each) => each.stepKey === key);
+      const row = (rows as { cause_step_id: string; comments: { text: string }[] }[]).find(
+        (each) => each.cause_step_id === step?.stepId,
+      );
+      return row?.comments.map((comment) => comment.text);
+    };
+    expect(saidOn('consultantReview')).toEqual([
+      'resident answered A, Approved. The code on this sheet is that of the review as a whole, ' +
+        'the worse of its two answers.',
+    ]);
+    expect(saidOn('hseReview')).toEqual(['Add the plan.']);
   });
 });
 

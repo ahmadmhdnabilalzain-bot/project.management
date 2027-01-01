@@ -1,4 +1,4 @@
-import type { SubmittalOutcome } from '@pm/contracts';
+import { DEFAULT_SUBMITTAL_OUTCOME_CODES, type SubmittalOutcome } from '@pm/contracts';
 import { sendsBack } from './resubmission-due.js';
 
 /** One answer that goes on paper: the sheet, and for the consultant's answer the stamp. */
@@ -26,6 +26,31 @@ const paperOf = <T extends Answer>(decision: T, prints: SubmittalOutcome): Paper
   prints,
   stamped: decision.stepKey !== 'hseReview',
 });
+
+/** As the sheet names the codes; in English, the language of every document until projects hold one. */
+const CODE_WORDS: Readonly<Record<SubmittalOutcome, string>> = {
+  approved: 'Approved',
+  approved_with_comments: 'Approved with comments',
+  revise_and_resubmit: 'Revise and resubmit',
+  rejected: 'Rejected',
+};
+
+/** A code the reviewer did not give themselves is never put over their signature. */
+export function asSigned<S>(
+  paper: Paper<Answer>,
+  reviewer: string,
+  signature: S | undefined,
+): { readonly note: string | undefined; readonly stampSignature: S | undefined } {
+  const own = paper.decision.outcome;
+  if (own === paper.prints) return { note: undefined, stampSignature: signature };
+  const code = `${DEFAULT_SUBMITTAL_OUTCOME_CODES[own]}, ${CODE_WORDS[own]}`;
+  return {
+    note:
+      `${reviewer} answered ${code}. The code on this sheet is that of the review as a whole, ` +
+      'the worse of its two answers.',
+    stampSignature: undefined,
+  };
+}
 
 /**
  * What is printed now that `current` is decided. A paper never changes and an ended round releases

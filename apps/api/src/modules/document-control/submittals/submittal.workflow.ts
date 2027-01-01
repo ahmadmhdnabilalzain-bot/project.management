@@ -46,7 +46,7 @@ import { isSubmittalOutcome } from './domain/review-view.js';
 import { actsAsOriginator, readerCompanies, shareWithReaders } from './submittal-readers.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
 import type { ReviewSheetRequests } from './submittal-review-sheet.js';
-import { noReviewer, notFound, ownWork } from './submittal.errors.js';
+import { noReviewer, notFound, notTheAdviser, ownWork } from './submittal.errors.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -61,7 +61,7 @@ const SAMPLE: SubmittalKind = 'material_sample';
 export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
     private readonly grants: Pick<RecordGrantService, 'grantToOpenStep' | 'grant'>,
-    private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible'>,
+    private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible' | 'mayStillAdvise'>,
     private readonly reviews: Pick<
       SubmittalReviewRepository,
       'stepOpened' | 'stepDecided' | 'companyOfStep'
@@ -234,7 +234,11 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     }
     if (context.cause.kind !== 'person') return;
     const [revision] = await tx
-      .select({ contributorIds: submittalRevisions.contributorIds })
+      .select({
+        contributorIds: submittalRevisions.contributorIds,
+        tenantId: submittalRevisions.tenantId,
+        projectId: submittalRevisions.projectId,
+      })
       .from(submittalRevisions)
       .where(
         and(
@@ -244,7 +248,15 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       );
     // Fails closed: a decision with no revision under it is not recorded.
     if (revision === undefined) throw notFound();
-    if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
+    const { userId } = context.cause;
+    if (revision.contributorIds.includes(userId)) throw ownWork();
+    // The step's candidates were fixed when it opened; the HSE adviser's role is asked for again.
+    if (context.step.key === 'hseReview') {
+      const { tenantId, projectId } = revision;
+      if (!(await this.reviewers.mayStillAdvise(tx, tenantId, userId, projectId))) {
+        throw notTheAdviser();
+      }
+    }
     if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
     // In the decision's transaction: the sheet is asked for if and only if the decision stands.
     // Only the consultant's answer that sends the submittal back keeps a date (`recordTerms`).

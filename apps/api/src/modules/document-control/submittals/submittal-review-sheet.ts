@@ -35,7 +35,7 @@ import {
   REVIEW_STEPS,
 } from './domain/review-chain.js';
 import { hasHseReview } from './domain/review-chain.js';
-import { type Paper, papersOf } from './domain/review-papers.js';
+import { asSigned, type Paper, papersOf } from './domain/review-papers.js';
 import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
@@ -208,9 +208,10 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     tx: TenantTransaction,
     context: StepHookContext,
     found: Awaited<ReturnType<typeof revisionUnderReview>>,
-    { decision, prints, stamped }: Paper<Reported>,
+    paper: Paper<Reported>,
     resubmitBy: string | undefined,
   ): Promise<void> {
+    const { decision, prints, stamped } = paper;
     const { revision } = found;
     const host = await hostName(tx);
     const deciding = await organisationName(tx, decision.actorOrganisationId);
@@ -244,6 +245,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     };
     const again = resubmitBy === undefined ? {} : { resubmitBy };
     const signature = signed === undefined ? {} : { signature: signed };
+    const { note, stampSignature } = asSigned(paper, who.reviewerName, signed);
     const data: ReviewSheetData = {
       project: { name: sheetLine(found.projectName, 160) ?? projectCode, code: projectCode },
       submittal: {
@@ -266,10 +268,12 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
         ...again,
         chain,
       },
-      comments:
-        comment === undefined
+      comments: [
+        ...(note === undefined ? [] : [{ text: note, requiresAction: false }]),
+        ...(comment === undefined
           ? []
-          : [{ text: comment, requiresAction: actionRequiredByDefault(decision.outcome) }],
+          : [{ text: comment, requiresAction: actionRequiredByDefault(decision.outcome) }]),
+      ],
       // The company's own stamp image and seal are M03-5a; until then the sheet draws the words.
       stamp: { name: deciding },
       ...signature,
@@ -302,7 +306,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
           revision: revisionLabel,
           ...again,
           chain,
-          ...signature,
+          ...(stampSignature === undefined ? {} : { signature: stampSignature }),
         },
       },
     );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { papersOf } from './review-papers.js';
+import { asSigned, papersOf } from './review-papers.js';
 
 const answer = (stepKey: string, outcome: Parameters<typeof papersOf>[1]['outcome']) => ({
   stepId: stepKey,
@@ -48,5 +48,33 @@ describe('what a decision puts on paper', () => {
       ['hseReview', 'revise_and_resubmit', false],
     ]);
     expect(papersOf(true, consultant, [back, consultant])).toEqual([]);
+  });
+});
+
+describe('a code the reviewer did not give', () => {
+  const signature = { reference: 'abc' };
+
+  it('keeps the signature on the stamp where the code is the reviewer’s own', () => {
+    const paper = { decision: consultant, prints: consultant.outcome, stamped: true };
+
+    expect(asSigned(paper, 'Sara', signature)).toEqual({
+      note: undefined,
+      stampSignature: signature,
+    });
+  });
+
+  it('is said to be the round’s, and is not put over their signature', () => {
+    const paper = {
+      decision: consultant,
+      prints: 'approved_with_comments',
+      stamped: true,
+    } as const;
+
+    expect(asSigned(paper, 'Sara', signature)).toEqual({
+      note:
+        'Sara answered A, Approved. The code on this sheet is that of the review as a whole, ' +
+        'the worse of its two answers.',
+      stampSignature: undefined,
+    });
   });
 });
