@@ -321,4 +321,12 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason:
       'ADR-0005 Amendment 10: the trigger that lets only a company that may act open a conversation.',
   },
+  {
+    signature: 'public.chat_channel_writing_guard()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 10: the trigger that holds a contractor silent in a channel with the client that every consultant has left.',
+  },
 ];

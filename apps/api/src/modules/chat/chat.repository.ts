@@ -65,7 +65,7 @@ export async function lockConversation(
     .select()
     .from(chatConversations)
     .where(eq(chatConversations.id, conversationId))
-    .for('update');
+    .for('no key update');
   return row;
 }
 

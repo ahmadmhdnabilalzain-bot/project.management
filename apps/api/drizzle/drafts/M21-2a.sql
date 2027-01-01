@@ -74,6 +74,7 @@ CREATE TABLE "chat_message_revision" (
 	"chain_mac" text NOT NULL,
 	"body_mac" text NOT NULL,
 	"created_at" timestamp (3) with time zone NOT NULL,
+	"recorded_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "chat_message_revision_pk" PRIMARY KEY("tenant_id","message_id","rev_no"),
 	CONSTRAINT "chat_message_revision_chain_uq" UNIQUE("tenant_id","conversation_id","chain_no")
 );
@@ -186,3 +187,79 @@ GRANT UPDATE ("current_rev", "edited_at", "deleted_at", "deleted_by", "change_no
 --> statement-breakpoint
 GRANT UPDATE ("next_seq", "next_chain_no", "next_change_no", "chain_head", "last_message_at", "updated_at")
   ON "chat_conversation" TO "pm_app";
+--> statement-breakpoint
+-- A channel with the client that every consultant has left: a company of neither side reads it,
+-- and writes again once the client side has written or a consultant is back (ADR-0005
+-- Amendment 10). Also stamps the text with the database's own clock.
+CREATE FUNCTION "chat_channel_writing_guard"() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  consultant_left timestamptz;
+BEGIN
+  NEW.recorded_at := now();
+  IF NEW.body IS NULL OR public.chat_caller_side() IN ('client', 'consultant') THEN
+    RETURN NEW;
+  END IF;
+  -- Shared with the other senders, and held apart from any change of the membership.
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended(NEW.conversation_id::text, 0));
+  SELECT max(m.left_at) INTO consultant_left
+    FROM public.chat_member m
+    JOIN public.chat_conversation c
+      ON c.tenant_id = m.tenant_id AND c.id = m.conversation_id AND c.kind = 'channel'
+    JOIN public.participants p
+      ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
+   WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
+     AND m.conversation_id = NEW.conversation_id
+     AND public.chat_side_of(p.party_type) = 'consultant';
+  IF consultant_left IS NULL OR EXISTS (
+    SELECT 1 FROM public.chat_member m
+      JOIN public.participants p
+        ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
+     WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
+       AND m.conversation_id = NEW.conversation_id AND m.left_at IS NULL
+       AND public.chat_side_of(p.party_type) = 'consultant'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.chat_member m
+      JOIN public.participants p
+        ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
+     WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
+       AND m.conversation_id = NEW.conversation_id AND m.left_at IS NULL
+       AND public.chat_side_of(p.party_type) = 'client'
+  ) OR EXISTS (
+    SELECT 1 FROM public.chat_message_revision r
+      JOIN public.chat_message w
+        ON w.tenant_id = r.tenant_id AND w.id = r.message_id
+      JOIN public.participants p
+        ON p.tenant_id = w.tenant_id AND p.project_id = w.project_id
+       AND p.id = w.sender_participant_id
+     WHERE r.tenant_id = NEW.tenant_id AND r.project_id = NEW.project_id
+       AND r.conversation_id = NEW.conversation_id AND r.rev_no = 0
+       AND r.recorded_at > consultant_left AND public.chat_side_of(p.party_type) = 'client'
+  ) THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'No consultant is in this channel'
+    USING ERRCODE = '42501', CONSTRAINT = 'chat_channel_no_consultant';
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "chat_channel_writing_guard_insert" BEFORE INSERT ON "chat_message_revision"
+  FOR EACH ROW EXECUTE FUNCTION "chat_channel_writing_guard"();
+--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "conversation_id", "message_id", "rev_no", "recorded_at")
+  ON "chat_message_revision" TO "pm_chat";
+--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "sender_participant_id") ON "chat_message" TO "pm_chat";
+--> statement-breakpoint
+CREATE POLICY "chat_message_pm_chat_read" ON "chat_message" AS PERMISSIVE FOR SELECT TO "pm_chat" USING ("chat_message"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_message"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "chat_message_revision_pm_chat_read" ON "chat_message_revision" AS PERMISSIVE FOR SELECT TO "pm_chat" USING ("chat_message_revision"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_message_revision"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO "pm_chat";
+--> statement-breakpoint
+ALTER FUNCTION "chat_channel_writing_guard"() OWNER TO "pm_chat";
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_chat";
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "chat_channel_writing_guard"() FROM PUBLIC;

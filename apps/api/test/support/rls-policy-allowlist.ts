@@ -480,6 +480,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0005 Amendment 10, ruling R10: the same functions read the members as pm_chat; SELECT only, tenant and project of the transaction. Mutation-tested in chat-membership.integration.test.ts.',
   },
+  'public.chat_message.chat_message_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0005 Amendment 10, ruling R10: the trigger on who may still write in a channel reads as pm_chat; SELECT only, tenant and project of the transaction, never the text. Mutation-tested in chat-channel-writing.integration.test.ts.',
+  },
+  'public.chat_message_revision.chat_message_revision_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0005 Amendment 10, ruling R10: the trigger on who may still write in a channel reads as pm_chat; SELECT only, tenant and project of the transaction, never the text. Mutation-tested in chat-channel-writing.integration.test.ts.',
+  },
   'public.participants.participants_pm_chat_read': {
     roles: ['pm_chat'],
     command: 'SELECT',

@@ -19,7 +19,7 @@ import {
 import { tenantIdColumn, tenantPolicy } from './common.js';
 import { currentParticipantId, currentUserId } from './current-scope.js';
 import { chatConversations } from './chat.js';
-import { membershipPolicies, tenantProjectScope } from './chat-policies.js';
+import { definerRead, membershipPolicies, tenantProjectScope } from './chat-policies.js';
 import { users } from './users.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -113,6 +113,7 @@ export const chatMessages = pgTable(
       name: 'chat_message_key_fk',
     }),
     tenantProjectScope(t),
+    definerRead('chat_message_pm_chat_read', t),
     ...membershipPolicies(
       sql`chat_is_member(${t.conversationId})`,
       sql`chat_is_member(${t.conversationId}) and ${t.senderUserId} = ${currentUserId} and ${t.senderParticipantId} = ${currentParticipantId}`,
@@ -132,6 +133,8 @@ export const chatMessageRevisions = pgTable(
     body: text('body'),
     ...macColumns(),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull(),
+    /** The database's own clock, set by a trigger: compared with when members left. */
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     primaryKey({
@@ -150,6 +153,7 @@ export const chatMessageRevisions = pgTable(
       name: 'chat_message_revision_message_fk',
     }),
     tenantProjectScope(t),
+    definerRead('chat_message_revision_pm_chat_read', t),
     ...membershipPolicies(
       sql`chat_is_member(${t.conversationId})`,
       sql`chat_is_member(${t.conversationId})`,
