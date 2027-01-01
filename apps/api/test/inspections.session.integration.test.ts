@@ -41,10 +41,16 @@ let place: string;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
-async function as(person: Person): Promise<Browser> {
+/** One session a person: signing in again for every call meets the sign-in rate limit. */
+const sessions = new Map<string, Promise<Browser>>();
+
+function as(person: Person): Promise<Browser> {
+  const known = sessions.get(person.subject);
+  if (known !== undefined) return known;
   const browser = new Browser(app);
-  await browser.signIn(person.subject);
-  return browser;
+  const session = browser.signIn(person.subject).then(() => browser);
+  sessions.set(person.subject, session);
+  return session;
 }
 
 async function company(partyType: string, role: string, orgType = partyType): Promise<Person> {
