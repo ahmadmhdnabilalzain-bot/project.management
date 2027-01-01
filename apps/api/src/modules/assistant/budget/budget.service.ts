@@ -1,0 +1,107 @@
+import { ASSISTANT_FEATURE, ASSISTANT_LIMITS } from '@pm/contracts';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { AssistantBudgetExhaustedError, AssistantNotEnabledError } from '../assistant.errors.js';
+import { type AiBudgetRepository, periodStartOf } from './budget.repository.js';
+
+/** Whose money and whose turn: `userId` is `null` for the sweeper. */
+export interface BudgetTurn {
+  readonly tenantId: string;
+  readonly turnId: string;
+  readonly userId: string | null;
+}
+
+export interface BudgetDependencies {
+  readonly database: Pick<Database, 'withTenant'>;
+  readonly repository: AiBudgetRepository;
+  readonly audit: Pick<AuditWriter, 'record'>;
+  readonly now?: () => Date;
+}
+
+const SWEEP_BATCH = 200;
+
+export class AiBudgetService {
+  constructor(private readonly deps: BudgetDependencies) {}
+
+  /** Reserves before a model is called, or refuses: `not enabled` is told from `used up`. */
+  async reserve(turn: BudgetTurn, amount = ASSISTANT_LIMITS.reservationMicroUsd): Promise<void> {
+    const { database, repository } = this.deps;
+    await database.withTenant(turn.tenantId, async (tx) => {
+      const periodStart = periodStartOf(this.now());
+      await repository.ensurePeriod(tx, periodStart);
+      const periodId = await repository.periodId(tx, periodStart);
+      if (periodId === undefined) throw new AssistantNotEnabledError();
+      if (!(await repository.take(tx, periodId, amount))) throw new AssistantBudgetExhaustedError();
+      const ttl = ASSISTANT_LIMITS.reservationTtlSeconds * 1_000;
+      await repository.insertReservation(tx, {
+        tenantId: turn.tenantId,
+        turnId: turn.turnId,
+        periodId,
+        amountMicroUsd: amount,
+        expiresAt: new Date(this.now().getTime() + ttl),
+      });
+      await this.record(tx, turn, 'ai.budget.reserved', { amount });
+    });
+  }
+
+  /** Books what the turn cost. Safe to repeat, and safe after the sweeper released it. */
+  async settle(turn: BudgetTurn, actual: number): Promise<void> {
+    const { database, repository } = this.deps;
+    await database.withTenant(turn.tenantId, async (tx) => {
+      const closed = await repository.close(tx, turn.turnId, actual);
+      if (closed) {
+        await repository.book(tx, closed, actual);
+        await this.record(tx, turn, 'ai.budget.settled', { actual });
+      } else if (await repository.bookLate(tx, turn.turnId, actual)) {
+        await this.record(tx, turn, 'ai.budget.late_settle_counted', { actual });
+      }
+    });
+  }
+
+  /** Gives back a reservation of a turn that cost nothing. */
+  async release(turn: BudgetTurn): Promise<boolean> {
+    return this.deps.database.withTenant(turn.tenantId, (tx) => this.releaseIn(tx, turn));
+  }
+
+  /** Releases what a turn that died left reserved (design §2.4). */
+  async sweep(tenantId: string): Promise<number> {
+    const { database, repository } = this.deps;
+    const expired = await database.withTenant(tenantId, (tx) =>
+      repository.expiredTurns(tx, this.now(), SWEEP_BATCH),
+    );
+    let released = 0;
+    for (const turnId of expired) {
+      if (await this.release({ tenantId, turnId, userId: null })) released += 1;
+    }
+    return released;
+  }
+
+  private async releaseIn(tx: TenantTransaction, turn: BudgetTurn): Promise<boolean> {
+    const closed = await this.deps.repository.close(tx, turn.turnId, null);
+    if (!closed) return false;
+    await this.deps.repository.book(tx, { ...closed }, 0);
+    await this.record(tx, turn, 'ai.budget.released', { feature: ASSISTANT_FEATURE });
+    return true;
+  }
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
+
+  private async record(
+    tx: TenantTransaction,
+    turn: BudgetTurn,
+    action: string,
+    after: Record<string, unknown>,
+  ): Promise<void> {
+    await this.deps.audit.record(tx, {
+      actorType: turn.userId === null ? 'system' : 'user',
+      actorId: turn.userId,
+      action,
+      recordType: 'ai_budget_reservation',
+      recordId: turn.turnId,
+      after,
+    });
+  }
+}

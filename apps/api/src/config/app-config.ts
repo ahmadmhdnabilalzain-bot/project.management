@@ -172,6 +172,8 @@ const baseEnvSchema = z.object({
   ...attendanceEnvShape,
   ...contactSealingEnvShape,
   ...scannerEnvShape,
+  /** What kind of client this installation serves. Unset means government: AI stays off. */
+  AI_CLIENT_SECTOR: z.enum(['commercial', 'government']).default('government'),
   ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
@@ -736,6 +738,8 @@ export interface AppConfig extends InstallationIdentity {
       readonly valkeyPolicyCheckIntervalMs: number;
     };
   };
+  /** AI is off for government clients and cannot be switched on. */
+  readonly aiClientSector: 'commercial' | 'government';
 }
 
 /** Browser-session settings (ADR-0011). `null` in `AppConfig` when the auth-session module is off. */
@@ -877,6 +881,7 @@ export function toAppConfig(
     attachments: toAttachments(env),
     attendance: toAttendanceConfig(env),
     contactSealing: toContactSealing(env),
+    aiClientSector: env.AI_CLIENT_SECTOR,
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

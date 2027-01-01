@@ -1,3 +1,4 @@
+import { tableClasses as assistant } from '../../modules/assistant/assistant.table-classes.js';
 import { tableClasses as attachments } from '../../modules/attachments/attachments.table-classes.js';
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as attendanceEvents } from '../../modules/attendance-events/attendance-events.table-classes.js';
@@ -67,6 +68,7 @@ export function composeTableClasses(
  * fails when this list is unsorted or misses a `*.table-classes.ts` file on disk.
  */
 export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
+  { area: 'assistant', tableClasses: assistant },
   { area: 'attachments', tableClasses: attachments },
   { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'attendance-events', tableClasses: attendanceEvents },

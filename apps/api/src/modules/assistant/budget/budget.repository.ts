@@ -1,0 +1,140 @@
+/**
+ * The monthly budget (design §2.2). Every change of a period is one conditional statement, and a
+ * reservation row changes state once: it decides, and the period follows only when it changed.
+ */
+import { and, eq, lt, sql } from 'drizzle-orm';
+import { ASSISTANT_FEATURE } from '@pm/contracts';
+import {
+  aiBudgetPeriods,
+  aiBudgetReservations,
+  aiFeatureSettings,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+
+/** The first day of the month of an instant, in UTC. */
+export const periodStartOf = (at: Date): string => `${at.toISOString().slice(0, 7)}-01`;
+
+export interface ClosedReservation {
+  readonly periodId: string;
+  readonly amountMicroUsd: number;
+}
+
+const ofTurn = (turnId: string) => eq(aiBudgetReservations.turnId, turnId);
+
+export class AiBudgetRepository {
+  /** Creates the month's row from the tenant's setting; nothing for a tenant that is not enabled. */
+  async ensurePeriod(tx: TenantTransaction, periodStart: string): Promise<void> {
+    await tx.execute(sql`
+      insert into ai_budget_periods (tenant_id, feature, period_start, limit_micro_usd)
+      select ${aiFeatureSettings.tenantId}, ${aiFeatureSettings.feature}, ${periodStart}::date,
+             ${aiFeatureSettings.monthlyBudgetMicroUsd}
+        from ${aiFeatureSettings}
+       where ${aiFeatureSettings.feature} = ${ASSISTANT_FEATURE} and ${aiFeatureSettings.enabled}
+      on conflict (tenant_id, feature, period_start) do nothing`);
+  }
+
+  async periodId(tx: TenantTransaction, periodStart: string): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ id: aiBudgetPeriods.id })
+      .from(aiBudgetPeriods)
+      .where(
+        and(
+          eq(aiBudgetPeriods.feature, ASSISTANT_FEATURE),
+          eq(aiBudgetPeriods.periodStart, periodStart),
+        ),
+      );
+    return row?.id;
+  }
+
+  /** `false`: the amount does not fit into what is left, overshoot counted. */
+  async take(tx: TenantTransaction, periodId: string, amount: number): Promise<boolean> {
+    const rows = await tx
+      .update(aiBudgetPeriods)
+      .set({ reservedMicroUsd: sql`${aiBudgetPeriods.reservedMicroUsd} + ${amount}` })
+      .where(
+        and(
+          eq(aiBudgetPeriods.id, periodId),
+          sql`${aiBudgetPeriods.reservedMicroUsd} + ${aiBudgetPeriods.spentMicroUsd} + ${aiBudgetPeriods.overshootMicroUsd} + ${amount} <= ${aiBudgetPeriods.limitMicroUsd}`,
+        ),
+      )
+      .returning({ id: aiBudgetPeriods.id });
+    return rows.length > 0;
+  }
+
+  async insertReservation(
+    tx: TenantTransaction,
+    values: typeof aiBudgetReservations.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(aiBudgetReservations).values(values);
+  }
+
+  /** `undefined`: the reservation was already settled or released. */
+  async close(
+    tx: TenantTransaction,
+    turnId: string,
+    actual: number | null,
+  ): Promise<ClosedReservation | undefined> {
+    const [row] = await tx
+      .update(aiBudgetReservations)
+      .set(
+        actual === null
+          ? { state: 'released' }
+          : {
+              state: 'settled',
+              settledMicroUsd: sql`least(${actual}::bigint, ${aiBudgetReservations.amountMicroUsd})`,
+            },
+      )
+      .where(and(ofTurn(turnId), eq(aiBudgetReservations.state, 'reserved')))
+      .returning({
+        periodId: aiBudgetReservations.periodId,
+        amountMicroUsd: aiBudgetReservations.amountMicroUsd,
+      });
+    return row;
+  }
+
+  /** Takes the closed reservation out of `reserved` and books what it cost. */
+  async book(tx: TenantTransaction, closed: ClosedReservation, actual: number): Promise<void> {
+    const { periodId, amountMicroUsd: held } = closed;
+    await tx
+      .update(aiBudgetPeriods)
+      .set({
+        reservedMicroUsd: sql`${aiBudgetPeriods.reservedMicroUsd} - ${held}`,
+        spentMicroUsd: sql`${aiBudgetPeriods.spentMicroUsd} + ${Math.min(actual, held)}`,
+        overshootMicroUsd: sql`${aiBudgetPeriods.overshootMicroUsd} + ${Math.max(actual - held, 0)}`,
+      })
+      .where(eq(aiBudgetPeriods.id, periodId));
+  }
+
+  /**
+   * A settle that arrives after the sweeper released the reservation: the money was spent, so it
+   * is counted as overshoot. `false` for a turn that was settled before, or never reserved.
+   */
+  async bookLate(tx: TenantTransaction, turnId: string, actual: number): Promise<boolean> {
+    const [row] = await tx
+      .select({ periodId: aiBudgetReservations.periodId })
+      .from(aiBudgetReservations)
+      .where(and(ofTurn(turnId), eq(aiBudgetReservations.state, 'released')))
+      .for('update');
+    if (!row) return false;
+    await tx
+      .update(aiBudgetReservations)
+      .set({ state: 'settled', settledMicroUsd: 0 })
+      .where(ofTurn(turnId));
+    await tx
+      .update(aiBudgetPeriods)
+      .set({ overshootMicroUsd: sql`${aiBudgetPeriods.overshootMicroUsd} + ${actual}` })
+      .where(eq(aiBudgetPeriods.id, row.periodId));
+    return true;
+  }
+
+  async expiredTurns(tx: TenantTransaction, now: Date, limit: number): Promise<string[]> {
+    const rows = await tx
+      .select({ turnId: aiBudgetReservations.turnId })
+      .from(aiBudgetReservations)
+      .where(
+        and(eq(aiBudgetReservations.state, 'reserved'), lt(aiBudgetReservations.expiresAt, now)),
+      )
+      .limit(limit);
+    return rows.map((row) => row.turnId);
+  }
+}

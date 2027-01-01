@@ -1,6 +1,7 @@
 /** The erasure of retired contacts as a recurring job (RULINGS §15). */
 import { defineJob } from '../../../platform/jobs/define-job.js';
-import { eraseRetiredContacts, installationTenant } from './contact-erasure.js';
+import { installationTenant } from '../../../platform/installation/installation-tenant.js';
+import { eraseRetiredContacts } from './contact-erasure.js';
 
 export const contactErasureJob = defineJob({
   name: 'documents.erase-retired-contacts',

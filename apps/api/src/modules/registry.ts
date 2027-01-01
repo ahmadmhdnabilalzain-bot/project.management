@@ -1,6 +1,7 @@
 import type { DynamicModule, Type } from '@nestjs/common';
 import type { ModuleSwitches, ProductModuleId } from '@pm/contracts';
 import { createDisabledRoutesModule, controllersOf } from '../platform/modules/disabled-routes.js';
+import { AssistantModule } from './assistant/assistant.module.js';
 import { AttachmentsModule } from './attachments/attachments.module.js';
 import { AttendanceDevicesModule } from './attendance-devices/attendance-devices.module.js';
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
@@ -50,6 +51,7 @@ export interface RegisteredModule {
  * `ConfigModule.register(config)` stay in `app.module.ts`.
  */
 export const REGISTRY: readonly RegisteredModule[] = [
+  { id: 'assistant', module: AssistantModule },
   { id: 'attachments', module: AttachmentsModule },
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },

@@ -36,6 +36,12 @@ const core = (reason: string, resources: readonly string[] = []): ProductModule 
 });
 
 export const PRODUCT_MODULES = {
+  assistant: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['ai_assistant', 'ai_settings'],
+    recordTypes: [],
+  },
   attachments: {
     ...core('Every record carries attachments (L-016).'),
     resources: ['attachment', 'document'],
