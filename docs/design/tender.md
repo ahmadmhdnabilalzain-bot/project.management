@@ -91,6 +91,8 @@ Guards:
 
 No other consultant may, and a project without a host mark gives no consultant anything. `reopen` is unchanged.
 
+**Employer without a login (decided by the leader, 2027-01-01; not built).** Because the buyer may be a consultant (L-084), an owner tender must be possible when the developer does not sign in: where the project's host is the active lead consultant and no developer on the project has a login, the employer may be an active record-only developer and the host consultant is the runner, and in no other case. It cannot be built yet: the party model gives every developer a login (`participants_access_mode_by_type`). The slice that allows a record-only developer adds this rule to the employer check of the service and of `tenders_check_runner()`.
+
 An MEP consultant host gets nothing here. The permission is held by every lead consultant design manager, so `GET .../stage` also returns `mayOpen` and `mayMarkEarlyWorks`: what this caller's command would change now, from the same function the commands use.
 
 **The host mark.** `participant.is_host` is false by default, allowed only on `developer`, `pmc`, `lead_consultant` and `mep_consultant`, at most once per project, and never changed after the insert, for any role.

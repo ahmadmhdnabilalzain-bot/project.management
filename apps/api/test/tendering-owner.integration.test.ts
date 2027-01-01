@@ -147,26 +147,33 @@ describe('the request', () => {
 });
 
 describe('the stage of the project', () => {
-  it('keeps a main contract tender to design and tender, and allows MEP in construction', async () => {
-    const draftBeforeTheMove = await drafted('Drafted in design');
-    for (const stage of ['tender', 'award', 'construction']) {
-      await world.run(
-        `insert into project_stage_transitions
-           (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
-            evidence_id)
-         select tenant_id, id, stage, $1, 'guard_met', 'Test', 'contract', gen_random_uuid()
-           from projects`,
-        [stage],
-      );
+  const moveTo = (stage: string) =>
+    world.run(
+      `insert into project_stage_transitions
+         (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+          evidence_id)
+       select tenant_id, id, stage, $1, 'guard_met', 'Test', 'contract', gen_random_uuid()
+         from projects`,
+      [stage],
+    );
+
+  it('keeps a main contract tender to design and tender, and allows MEP afterwards', async () => {
+    const draftInDesign = await drafted('Drafted in design');
+
+    await moveTo('tender');
+    const inTender = await drafted('Drafted in tender');
+    expect((await rename(consultant, inTender)).statusCode).toBe(200);
+
+    for (const stage of ['award', 'construction']) {
+      await moveTo(stage);
+      const main = await draft(consultant, ownerTender(developer.participantId));
+      expect(main.statusCode, `${stage}: ${main.body}`).toBe(422);
+      expect(main.json()).toMatchObject({ code: 'STAGE_GATE_CLOSED' });
+      expect((await rename(consultant, draftInDesign)).statusCode, stage).toBe(422);
+
+      const mep = await draft(consultant, ownerTender(developer.participantId, 'mep_contract'));
+      expect(mep.statusCode, `${stage}: ${mep.body}`).toBe(201);
     }
-
-    const main = await draft(consultant, ownerTender(developer.participantId));
-    expect(main.statusCode, main.body).toBe(422);
-    expect(main.json()).toMatchObject({ code: 'STAGE_GATE_CLOSED' });
-    expect((await rename(consultant, draftBeforeTheMove)).statusCode).toBe(422);
-
-    const mep = await draft(consultant, ownerTender(developer.participantId, 'mep_contract'));
-    expect(mep.statusCode, mep.body).toBe(201);
   });
 });
 
@@ -226,5 +233,37 @@ describe('the database', () => {
     );
 
     expect(await refusal(work)).toMatch(/permission denied/);
+  });
+
+  it.each([
+    ['suspended', `status = 'suspended'`],
+    ['deleted', 'deleted_at = now()'],
+  ])('refuses a %s developer, through the API and in the database', async (_label, change) => {
+    await world.run(`update participants set ${change} where id = $1`, [developer.participantId]);
+    try {
+      const response = await draft(
+        consultant,
+        ownerTender(developer.participantId, 'mep_contract'),
+      );
+      expect(response.statusCode, response.body).toBe(422);
+      expect(response.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+      const work = insert(consultant, 'mep_contract', developer.participantId);
+      expect(await refusal(work)).toMatch(/active developer/);
+    } finally {
+      await world.run(
+        `update participants set status = 'active', deleted_at = null
+          where id = $1`,
+        [developer.participantId],
+      );
+    }
+  });
+
+  /** So the "with a login" clause of the employer check has no case of its own to fail on. */
+  it('cannot hold a developer without a login at all', async () => {
+    const work = world.run(`update participants set access_mode = 'record_only' where id = $1`, [
+      developer.participantId,
+    ]);
+
+    await expect(work).rejects.toMatchObject({ constraint: 'participants_access_mode_by_type' });
   });
 });
