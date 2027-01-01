@@ -2,6 +2,9 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 
 /** The tables HSE owns, each with one class (design 04-hse-core §2.8). */
 export const tableClasses: AreaTableClasses = {
+  incident_cases: 'WSH',
+  incident_class_history: 'WSH',
+  incidents: 'WSH',
   project_hse_limits: 'WSH',
   ptw_checks: 'WSH',
   ptw_conflict_acks: 'WSH',
