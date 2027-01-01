@@ -1,0 +1,92 @@
+{
+  "project": { "name": "Marina Tower", "code": "MT1" },
+  "administrator": {
+    "signIn": "huda.karim@example.com",
+    "name": "Huda Karim",
+    "company": "Marina Developments",
+    "partyType": "developer"
+  },
+  "companies": [
+    {
+      "key": "consultant",
+      "nameEn": "Gulf Design Consultants",
+      "nameAr": "الخليج للاستشارات",
+      "partyType": "lead_consultant"
+    },
+    {
+      "key": "contractor",
+      "nameEn": "Gulf Build Contracting",
+      "nameAr": "الخليج للمقاولات",
+      "partyType": "main_contractor"
+    },
+    {
+      "key": "subcontractor",
+      "nameEn": "Al Noor Electrical",
+      "nameAr": "النور للكهرباء",
+      "partyType": "nominated_subcontractor",
+      "specialism": "mep"
+    }
+  ],
+  "people": [
+    {
+      "id": "karim.zayed",
+      "name": "Karim Zayed",
+      "company": "client",
+      "invitedBy": "administrator",
+      "role": "developer_representative"
+    },
+    {
+      "id": "mariam.saleh",
+      "name": "Mariam Saleh",
+      "company": "consultant",
+      "invitedBy": "administrator",
+      "administers": true,
+      "role": "resident_engineer",
+      "everywhere": true
+    },
+    {
+      "id": "omar.haddad",
+      "name": "Omar Haddad",
+      "company": "contractor",
+      "invitedBy": "administrator",
+      "administers": true
+    },
+    {
+      "id": "yusuf.amin",
+      "name": "Yusuf Amin",
+      "company": "consultant",
+      "invitedBy": "mariam.saleh",
+      "role": "consultant_document_controller"
+    },
+    {
+      "id": "sara.nasser",
+      "name": "Sara Nasser",
+      "company": "contractor",
+      "invitedBy": "omar.haddad",
+      "role": "contractor_document_controller"
+    },
+    {
+      "id": "adel.nabil",
+      "name": "Adel Nabil",
+      "company": "contractor",
+      "invitedBy": "omar.haddad",
+      "role": "project_manager"
+    },
+    {
+      "id": "lina.farouk",
+      "name": "Lina Farouk",
+      "company": "contractor",
+      "invitedBy": "omar.haddad",
+      "role": "site_engineer",
+      "everywhere": true
+    },
+    {
+      "id": "rami.aziz",
+      "name": "Rami Aziz",
+      "company": "contractor",
+      "invitedBy": "omar.haddad",
+      "role": "quantity_surveyor"
+    }
+  ],
+  "story": { "controller": "sara.nasser", "manager": "adel.nabil", "engineer": "mariam.saleh" }
+}

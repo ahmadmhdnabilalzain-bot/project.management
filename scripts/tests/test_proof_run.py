@@ -1,6 +1,7 @@
-"""The proof runner keeps every password and key away from other users of the machine."""
+"""The proof runner keeps passwords away from other users of the machine, and sets up a sound client."""
 
 import importlib.util
+import json
 import stat
 import subprocess
 import tempfile
@@ -63,6 +64,42 @@ class ProofRunnerTest(unittest.TestCase):
     def test_local_state_stays_out_of_image_builds(self) -> None:
         ignored = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
         self.assertLessEqual({".proof", ".story"}, set(ignored))
+
+    def test_takes_the_printed_invitation_link(self) -> None:
+        printed = 'made {"link":"https://127.0.0.1:10443/api/auth/invitation?token=abc"}\n'
+        self.assertEqual(
+            self.runner.invitation_link(printed),
+            "https://127.0.0.1:10443/api/auth/invitation?token=abc",
+        )
+
+    def test_stops_when_no_invitation_was_printed(self) -> None:
+        with self.assertRaises(SystemExit):
+            self.runner.invitation_link("nothing to accept")
+
+    def test_stories_are_not_run_before_the_set_up(self) -> None:
+        self.runner.STORY_ENV = self.runner.STATE / "story.env"
+        with self.assertRaises(SystemExit):
+            self.runner.test()
+
+
+class ProofClientTest(unittest.TestCase):
+    """The set-up follows the order of `client.json`, so the file has to hold together."""
+
+    def setUp(self) -> None:
+        self.client = json.loads(load_runner().CLIENT.read_text(encoding="utf-8"))
+
+    def test_each_person_is_invited_by_someone_who_came_before_and_belongs_to_a_company(self) -> None:
+        companies = {"client", *(company["key"] for company in self.client["companies"])}
+        signed_in = {"administrator"}
+        # The set-up invites the administrator's own invitations first, then the others.
+        for person in sorted(self.client["people"], key=lambda one: one["invitedBy"] != "administrator"):
+            self.assertIn(person["invitedBy"], signed_in, person["id"])
+            self.assertIn(person["company"], companies, person["id"])
+            signed_in.add(person["id"])
+
+    def test_the_people_of_the_stories_have_a_role(self) -> None:
+        seated = {person["id"] for person in self.client["people"] if "role" in person}
+        self.assertLessEqual(set(self.client["story"].values()), seated)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,16 @@ Differences from a client's installation: one machine and the host network; Post
 without TLS (the documented opt-out); MinIO as the object store; the identity provider in
 development mode; no signature updates for the scanner; not the Helm chart, which is **not proven**.
 
+To repeat the proof from nothing (`Proof of main` does the same in CI):
+
+```sh
+python3 scripts/proof/run.py up     # the empty installation; the images are built first
+python3 scripts/proof/run.py seed   # the companies and people below, through the product
+python3 scripts/proof/run.py test   # the RFI and submittal stories in a real browser
+```
+
+Both stories passed after `up` and `seed` from an empty database at `6c61d5f`.
+
 ## The installation that is walked
 
 | Company | Kind | People (role) |

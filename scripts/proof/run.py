@@ -2,11 +2,14 @@
 """A client installation on one machine, for the tester of `main` (docs/testing/proof-of-main.md).
 
     python3 scripts/proof/run.py up       # a new, empty installation, as the runbooks set one up
+    python3 scripts/proof/run.py seed     # its client, companies, people and project, once
+    python3 scripts/proof/run.py test     # the browser stories on the seeded installation
     python3 scripts/proof/run.py down     # stop it and delete its data
     python3 scripts/proof/run.py user <address> <first name> <last name>
                                           # a person in the client's identity provider
     python3 scripts/proof/run.py node <script in dist> [flags]
     python3 scripts/proof/run.py owner-node <script in dist> [flags]
+    python3 scripts/proof/run.py import-structure <project code> <file.csv>
                                           # an operator command in the API container
 
 `up` builds nothing: it runs the images `pm-proof-api` and `pm-proof-web` (PRODUCTION profile),
@@ -27,6 +30,7 @@ import base64
 import importlib.util
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -39,6 +43,9 @@ ENV_FILE = STATE / "env"
 TLS = STATE / "tls"
 KEYS = STATE / "keys"
 KEY_STORE_TLS = STATE / "key-store-tls"
+STORY_ENV = STATE / "story.env"
+CLIENT = ROOT / "apps/web/story/proof/client.json"
+INVITATION = re.compile(r"https://127\.0\.0\.1:10443[^\s\"]+")
 COMPOSE = ["docker", "compose", "--env-file", str(ENV_FILE), "-f", str(ROOT / "infra/proof/compose.yaml")]
 SERVICES = ("postgres", "valkey", "session-valkey", "minio", "keycloak", "renderer", "clamav")
 PRODUCT = ("api", "relay", "worker", "web", "tls")
@@ -199,18 +206,75 @@ def add_user(address: str, first: str, last: str) -> None:
     compose(*kcadm, "create", "users", "-r", "pm-client", "-f", "-", stdin=json.dumps(person), capture=True)
 
 
-def node(script: str, *flags: str, as_owner: bool = False) -> None:
+def node(script: str, *flags: str, as_owner: bool = False, capture: bool = False) -> str:
     """An operator command in the API container, with the API's own environment. The commands of
     docs/runbooks/first-administrator.md that write as the schema's owner take `as_owner`."""
     login: dict[str, str] = {}
     if as_owner:
         key = read_environment()["PROOF_DB_MIGRATOR_KEY"]
         login = {"DATABASE_MIGRATION_URL": f"postgres://pm_migrator:{key}@127.0.0.1:5432/pm"}
-    compose("exec", "-T", *by_name(login), "api", "node", script, *flags, env=login)
+    return compose("exec", "-T", *by_name(login), "api", "node", script, *flags, env=login,
+                   capture=capture)
+
+
+def import_structure(project_code: str, file: str) -> None:
+    """A project's work packages and locations, through the operator's import."""
+    compose("cp", file, "api:/tmp/structure.csv")
+    node("dist/installation-setup/cli/import-structure.js", "--project", project_code,
+         "--file", "/tmp/structure.csv", "--execute")
+
+
+def invitation_link(output: str) -> str:
+    """The link the first-administrator command prints for the person."""
+    links = INVITATION.findall(output)
+    if not links:
+        raise SystemExit("The command printed no invitation link.")
+    return links[-1]
+
+
+def playwright(config: str, extra: dict[str, str]) -> None:
+    subprocess.run(
+        ["pnpm", "--filter", "@pm/web", "exec", "playwright", "test", "-c", config],
+        cwd=ROOT, check=True, env={**os.environ, **extra},
+    )
+
+
+def story_password() -> dict[str, str]:
+    return {"STORY_USER_PASSWORD": read_environment()["PROOF_USER_PASSWORD"]}
+
+
+def seed() -> None:
+    """The client of `client.json` on an empty installation (docs/runbooks/first-administrator.md)."""
+    client = json.loads(CLIENT.read_text(encoding="utf-8"))
+    admin = client["administrator"]
+    add_user(admin["signIn"], *admin["name"].split(" ", 1))
+    for person in client["people"]:
+        add_user(f"{person['id']}@example.com", *person["name"].split(" ", 1))
+    printed = node(
+        "dist/modules/tenancy/cli/install-first-admin.js", "--company", admin["company"],
+        "--party-type", admin["partyType"], "--display-name", admin["name"],
+        "--email", admin["signIn"], as_owner=True, capture=True,
+    )
+    node("dist/installation-setup/cli/install-lists.js", "--execute", as_owner=True)
+    tenant = compose("exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "pm", "-tAc",
+                     "select id from tenants", capture=True).strip()
+    node("dist/platform/crypto/cli/key-canary.js", "plant", tenant)
+    playwright("story/playwright.proof-setup.config.ts",
+               {**story_password(), "PROOF_ADMIN_LINK": invitation_link(printed)})
+
+
+def test() -> None:
+    if not STORY_ENV.exists():
+        raise SystemExit("Seed the installation first: python3 scripts/proof/run.py seed")
+    seeded = dict(line.split("=", 1) for line in STORY_ENV.read_text().splitlines() if line)
+    playwright("story/playwright.proof.config.ts", {**story_password(), **seeded})
 
 
 def main(argv: list[str]) -> int:
-    commands = {"up": (up, 0), "down": (down, 0), "user": (add_user, 3)}
+    commands = {
+        "up": (up, 0), "seed": (seed, 0), "test": (test, 0), "down": (down, 0),
+        "user": (add_user, 3), "import-structure": (import_structure, 2),
+    }
     if argv[:1] in (["node"], ["owner-node"]) and len(argv) > 1:
         node(*argv[1:], as_owner=argv[0] == "owner-node")
         return 0

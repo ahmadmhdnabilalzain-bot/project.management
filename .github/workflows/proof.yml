@@ -1,0 +1,76 @@
+name: Proof of main
+
+# Sets the product up the way a client's installation is set up (production-profile images, no demo
+# data, no fakes), seats every party through the product and walks the browser stories
+# (docs/testing/proof-of-main.md). It runs after a merge, beside the required checks, so that pull
+# requests get no slower; on a pull request it runs only when the proof itself changes.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  pull_request:
+    paths:
+      - ".github/workflows/proof.yml"
+      - "apps/web/story/**"
+      - "infra/proof/**"
+      - "scripts/proof/**"
+      - "scripts/story/**"
+      - "scripts/tests/test_proof_run.py"
+  workflow_dispatch:
+
+# Least privilege: the job only reads the repository. It uses no repository secrets; every
+# password and key of the installation is made by the run and dies with the runner.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  proof:
+    name: proof-stories
+    runs-on: ubuntu-latest
+    # Image builds, then the stories; one waits five minutes on purpose for a sign-in to grow old.
+    timeout-minutes: 35
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium and system dependencies
+        run: pnpm --filter @pm/web exec playwright install --with-deps chromium
+      - name: Check the runner
+        run: python3 -m unittest scripts.tests.test_proof_run -v
+      - name: Build the images as they ship
+        run: |
+          docker build -f apps/api/Dockerfile --build-arg APP_VERSION=0.0.0-proof \
+            --build-arg APP_COMMIT="$(git rev-parse HEAD)" -t pm-proof-api .
+          docker build -f apps/web/Dockerfile --build-arg VITE_DEPLOYMENT_PROFILE=production \
+            -t pm-proof-web .
+      - name: Start an empty installation
+        run: python3 scripts/proof/run.py up
+      - name: Set up the client and seat every party
+        run: python3 scripts/proof/run.py seed
+      - name: Walk the stories
+        run: python3 scripts/proof/run.py test
+      - name: Upload the screenshots of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-report
+          # Never .proof/, which holds the passwords and keys of the run.
+          path: .story/results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
