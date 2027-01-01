@@ -127,11 +127,28 @@ describe('the evaluation of the delay rules', () => {
   });
 
   it('shows another contractor its own activities only, and nothing of the whole project', async () => {
+    // An alert on an activity of the main contractor, which the second one must not read.
+    const other = packageNode('wp-facade');
+    await harness.postgres.adminPool.query(
+      `insert into progress_alert
+       select (jsonb_populate_record(a, jsonb_build_object(
+                 'id', gen_random_uuid(), 'subject_id', $2::uuid, 'responsible_org_id', $3::uuid))).*
+         from progress_alert a where a.subject_id = $1`,
+      [UNSTARTED, other, ORG.main],
+    );
     const theirs = await alerts('secondManager');
     const main = await alerts('manager');
 
     expect(theirs.map((alert) => alert.subjectId)).toEqual([UNSTARTED]);
-    expect(main.map((alert) => alert.subjectType).sort()).toEqual(['leaf', 'milestone', 'project']);
+    expect(main.map((alert) => alert.subjectType).sort()).toEqual([
+      'leaf',
+      'leaf',
+      'milestone',
+      'project',
+    ]);
+    await harness.postgres.adminPool.query('delete from progress_alert where subject_id = $1', [
+      other,
+    ]);
   });
 });
 
