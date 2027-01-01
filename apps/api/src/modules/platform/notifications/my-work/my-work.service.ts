@@ -6,8 +6,13 @@ import {
 } from '../../../auth-session/index.js';
 import { inArray } from 'drizzle-orm';
 import type { Database } from '../../../../platform/database/database.js';
-import { organisations } from '../../../../platform/database/schema/index.js';
-import { openRecordSteps, openWorkItems, type WorkItemPosition } from '../../workflow/index.js';
+import { organisations, users } from '../../../../platform/database/schema/index.js';
+import {
+  openRecordSteps,
+  openWorkItems,
+  type OpenRecordStep,
+  type WorkItemPosition,
+} from '../../workflow/index.js';
 import { firstVisible } from './first-visible.js';
 import { presentationOf, type PresentDependencies, visibleRecords } from '../feed/present.js';
 import type {
@@ -39,9 +44,13 @@ export interface MyWorkItem {
   readonly record: RecordPresentation & { readonly type: string; readonly id: string };
 }
 
-/** An item of the ball in court: the names of the companies that hold it, never a person. */
+/**
+ * An item of the ball in court: the companies that hold it, and the people only where they are
+ * the reader's own company's (design 02 §7.3).
+ */
 export interface CourtItem extends MyWorkItem {
   readonly holders: readonly string[];
+  readonly people: readonly string[];
 }
 
 export interface MyWorkPage {
@@ -71,6 +80,13 @@ const KIND_OF_STEP: ReadonlyMap<string, WorkKind> = new Map<string, WorkKind>([
 const asStep = <T extends { readonly stepKey: string }>({ stepKey, ...step }: T) => ({
   ...step,
   kind: KIND_OF_STEP.get(stepKey) ?? ('step' as const),
+});
+
+/** A step's row of the ball in court: its companies once each, and who is assigned. */
+const asHeld = ({ holders, ...step }: OpenRecordStep): HeldCandidate => ({
+  ...asStep(step),
+  holderOrgIds: [...new Set(holders.map((holder) => holder.organisationId))].sort(),
+  holderUsers: holders,
 });
 
 /** The presenter drops what the reader may not act on; a holder's work is not the reader's. */
@@ -129,9 +145,13 @@ export class MyWork {
         const found = await this.held(seats, after, limit);
         const last = found.at(-1);
         const shown = await this.visible(viewer, found.map(asShown), now);
-        const holders = new Map(found.map((item) => [item.id, item.holderOrgIds]));
+        const held = new Map(found.map((item) => [item.id, item]));
         return {
-          items: shown.map((item) => ({ ...item, holderOrgIds: holders.get(item.id) ?? [] })),
+          items: shown.map((item) => ({
+            ...item,
+            holderOrgIds: held.get(item.id)?.holderOrgIds ?? [],
+            holderUsers: held.get(item.id)?.holderUsers ?? [],
+          })),
           next: found.length === limit && last ? { dueAt: last.dueAt, id: last.id } : null,
         };
       },
@@ -142,10 +162,35 @@ export class MyWork {
       seats,
       held.flatMap((item) => item.holderOrgIds),
     );
-    return held.map(({ holderOrgIds, ...item }) => ({
+    // The reader's own colleagues, by the company of the seat they read this project from.
+    const own = new Set(seats.map((seat) => seat.principal.orgId));
+    const colleagues = held.map((item) =>
+      item.holderUsers.filter((holder) => own.has(holder.organisationId)),
+    );
+    const people = await this.personNames(
+      seats,
+      colleagues.flat().map((holder) => holder.userId),
+    );
+    return held.map(({ holderOrgIds, holderUsers: _holderUsers, ...item }, at) => ({
       ...item,
       holders: holderOrgIds.flatMap((id) => names.get(id) ?? []),
+      people: (colleagues[at] ?? []).flatMap((holder) => people.get(holder.userId) ?? []).sort(),
     }));
+  }
+
+  private async personNames(
+    seats: readonly SeatPrincipal[],
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const [seat] = seats;
+    if (seat === undefined || ids.length === 0) return new Map();
+    const rows = await this.deps.database.withScope(seat.scope, (tx) =>
+      tx
+        .select({ id: users.id, name: users.displayName })
+        .from(users)
+        .where(inArray(users.id, [...new Set(ids)])),
+    );
+    return new Map(rows.map(({ id, name }) => [id, name]));
   }
 
   /** One page of what any company holds, in working order. */
@@ -163,7 +208,7 @@ export class MyWork {
       await this.deps.database.withScope(seat.scope, async (tx) => {
         const query = { recordTypes, after, limit };
         const steps = await openRecordSteps(tx, query);
-        found.push(...steps.map(asStep));
+        found.push(...steps.map(asHeld));
         for (const source of sources) {
           found.push(...(await source.held(tx, seat, query)));
         }

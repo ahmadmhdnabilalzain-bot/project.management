@@ -66,6 +66,9 @@ export const browsers = new Map<Person, Browser>();
 const keys = new InMemoryEventKeys();
 const delivered = new Set<string>();
 
+/** The running application, for a test that must reach one of its parts. */
+export const application = () => app.app;
+
 export const run = <T extends object>(text: string, values: unknown[] = []) =>
   fixture.postgres.adminPool.query<T>(text, values);
 

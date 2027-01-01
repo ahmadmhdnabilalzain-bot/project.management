@@ -1,3 +1,4 @@
+export { ReadGate, ServiceBusyError, type ReadGateOptions } from './read-gate.js';
 export {
   assertRowVersionMatches,
   formatRowVersionEtag,

@@ -1,11 +1,16 @@
 /**
  * The ball in court (ADR-0014 D7, design 02 §7.3): the records of a project that have an open
- * step, with the companies that hold it. Read from the steps alone, never from work items, so it
- * cannot widen what a reader sees. No person is named.
+ * step, with who holds it. Read from the steps alone, never from work items, so it cannot widen
+ * what a reader sees. Which of these people a reader is told is for the caller to decide.
  */
 import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import { afterPosition, INSTANT, type OpenWorkItemQuery } from './work-item-reader.js';
+
+export interface StepHolder {
+  readonly organisationId: string;
+  readonly userId: string;
+}
 
 export interface OpenRecordStep {
   /** The step that places the record in the order: the one due first. */
@@ -17,8 +22,8 @@ export interface OpenRecordStep {
   readonly dueAt: string | null;
   /** When the earliest of the open steps opened. */
   readonly createdAt: string;
-  /** Every company that holds an open step of the record; none while nobody is assigned. */
-  readonly holderOrgIds: readonly string[];
+  /** Everyone an open step of the record waits for; none while nobody is assigned. */
+  readonly holders: readonly StepHolder[];
 }
 
 /**
@@ -42,15 +47,13 @@ export async function openRecordSteps(
       select (array_agg(id order by due_at asc nulls last, id))[1] as id,
              (array_agg(step_key order by due_at asc nulls last, id))[1] as step_key,
              project_id, record_type, record_id, min(due_at) as due_at, min(since) as since,
-             coalesce(
-               array_agg(distinct holder ->> 'organisationId') filter (where holder is not null),
-               '{}') as holders
+             coalesce(jsonb_agg(distinct holder) filter (where holder is not null), '[]') as holders
         from open_steps
         left join lateral jsonb_array_elements(candidates) holder on true
        group by project_id, record_type, record_id
     )
     select id, project_id as "projectId", step_key as "stepKey", record_type as "recordType",
-           record_id as "recordId", holders as "holderOrgIds",
+           record_id as "recordId", holders,
            to_char(due_at at time zone 'UTC', ${sql.raw(INSTANT)}) as "dueAt",
            to_char(since at time zone 'UTC', ${sql.raw(INSTANT)}) as "createdAt"
       from records
