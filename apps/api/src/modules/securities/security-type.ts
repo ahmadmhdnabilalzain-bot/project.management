@@ -16,7 +16,8 @@ import type {
 import type { Permission } from '@pm/policy';
 import { asc, eq, getTableColumns } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { bond, bondValue, insurancePolicy, insuranceValue } from './persistence/schema.js';
+import { bond, insurancePolicy } from './persistence/schema.js';
+import { bondValue, insuranceValue } from './persistence/value-schema.js';
 
 export type SecurityTypeName = 'bond' | 'insurance_policy';
 

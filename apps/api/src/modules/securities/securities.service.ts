@@ -4,25 +4,15 @@
  * until when; only the money side reads or writes an amount, and each reading of one is audited.
  */
 import { randomUUID } from 'node:crypto';
-import {
-  type EndSecurity,
-  type ExtendSecurity,
-  SECURITY_LIST_MAX,
-  type SecurityStatus,
-} from '@pm/contracts';
+import { type EndSecurity, type ExtendSecurity, SECURITY_LIST_MAX } from '@pm/contracts';
 import { and, desc, eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
-import { civilDate, daysBetween, dubaiDateOf } from '../../platform/calendar/civil-date.js';
+import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
-import {
-  completionDates,
-  contractParties,
-  getContract,
-  listContracts,
-} from '../contracts/index.js';
+import { contractParties, listContracts } from '../contracts/index.js';
 import { MONEY_SIDE_ROLES } from '../contracts/contract-values.js';
 import { expiryNotice, securityExtension } from './persistence/schema.js';
 import type { SecurityCaller, SecurityDecisions } from './securities.decisions.js';
@@ -34,6 +24,7 @@ import {
   securityNotFound,
   valueNotEntered,
 } from './securities.errors.js';
+import { present } from './securities.present.js';
 import type { SecurityRow, SecurityType, SharedFields } from './security-type.js';
 
 export interface SecurityDependencies {
@@ -67,7 +58,7 @@ export class SecurityService<
     const rows = await this.type.list(tx, SECURITY_LIST_MAX + 1);
     const shown = rows.slice(0, SECURITY_LIST_MAX);
     return {
-      items: await this.present(tx, shown),
+      items: await present(tx, this.type, shown, this.deps.clock.now()),
       truncated: rows.length > SECURITY_LIST_MAX,
       contractChoices: await this.contractChoices(tx, caller),
     };
@@ -271,31 +262,8 @@ export class SecurityService<
     return row;
   }
 
-  private async present(tx: TenantTransaction, rows: readonly Row[]): Promise<Output[]> {
-    const contractIds = [...new Set(rows.map((row) => row.contractId))];
-    const completion = await completionDates(tx, contractIds);
-    const references = new Map<string, string>();
-    for (const contractId of contractIds) {
-      references.set(contractId, (await getContract(tx, contractId))?.reference ?? '');
-    }
-    const today = dubaiDateOf(this.deps.clock.now());
-    return rows.map((row) => {
-      const needed = this.type.requiredUntil(row) ?? completion.get(row.contractId);
-      return this.type.present(row, {
-        id: row.id,
-        contractId: row.contractId,
-        contractReference: references.get(row.contractId) ?? '',
-        expiresOn: row.expiresOn,
-        status: row.status as SecurityStatus,
-        daysLeft: daysBetween(today, civilDate(row.expiresOn)),
-        short: row.status === 'active' && needed !== undefined && row.expiresOn < needed,
-        rowVersion: row.rowVersion,
-      });
-    });
-  }
-
   private async detail(tx: TenantTransaction, caller: SecurityCaller, row: Row) {
-    const [item] = await this.present(tx, [row]);
+    const [item] = await present(tx, this.type, [row], this.deps.clock.now());
     if (item === undefined) throw securityNotFound();
     const moneySide = (await this.onMoneySide(tx, caller, row.contractId)) === true;
     const open = moneySide && row.status === 'active';

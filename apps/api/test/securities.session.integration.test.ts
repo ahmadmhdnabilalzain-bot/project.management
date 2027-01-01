@@ -320,6 +320,18 @@ describe('what each party sees', () => {
     expect(rows[0]).toEqual({ reads: 2 });
   });
 
+  it('changes an amount only from the version that was read', async () => {
+    const put = (version?: number) =>
+      status(who.contractorFinance, 'PUT', `${BONDS}/${bondId}/value`, {
+        body: bondValue,
+        ...(version === undefined ? {} : { version }),
+      });
+
+    expect(await put()).toBe(409);
+    expect(await put(7)).toBe(409);
+    expect(await put(1)).toBe(204);
+  });
+
   it('keeps the amounts out of the database from the consultant, whatever the code asks', async () => {
     const scope = {
       tenantId: TENANT,
@@ -390,28 +402,32 @@ describe('keeping the record', () => {
 });
 
 /** The warning job as the worker runs it, on a day this many days from today. */
-async function warnOn(days: number) {
+async function warnOn(days: number, listing = listExpiringAs(fixture.timerPool)) {
   const logger = recordingLogger();
   const summary = await expiryRun({
     logger,
     database,
     outbox: new Outbox(),
     clock: { now: () => new Date(Date.now() + days * 86_400_000) },
-    listExpiring: listExpiringAs(fixture.timerPool),
+    listExpiring: listing,
     batch: 1,
   })({ signal: new AbortController().signal, state: {} as never });
   expect(summary['failed'], logger.lines.join('\n')).toBe(0);
-  return summary['sent'];
+  return { examined: summary['examined'], sent: summary['sent'] };
 }
 
 describe('the warning before expiry', () => {
   it('is written once for each threshold, and again daily at the end', async () => {
     // The bond expires in 45 days and another in 40; the released one is not warned of.
-    expect(await warnOn(0)).toBe(2);
-    expect(await warnOn(0)).toBe(0);
-    expect(await warnOn(15)).toBe(2);
-    expect(await warnOn(31)).toBe(2);
-    expect(await warnOn(32)).toBe(2);
+    expect(await warnOn(0)).toEqual({ examined: 2, sent: 2 });
+    // What was sent is not even looked at again.
+    expect(await warnOn(0)).toEqual({ examined: 0, sent: 0 });
+    // Nor written twice by a run that was listed before another wrote it.
+    const listing = listExpiringAs(fixture.timerPool);
+    const stale: typeof listing = async (...args) =>
+      (await listing(...args)).map((security) => ({ ...security, sent: [] }));
+    expect(await warnOn(0, stale)).toEqual({ examined: 2, sent: 0 });
+    for (const day of [15, 31, 32]) expect(await warnOn(day)).toEqual({ examined: 2, sent: 2 });
     const { rows } = await run(
       `select warning from expiry_notice where bond_id = $1 order by at, warning`,
       [bondId],

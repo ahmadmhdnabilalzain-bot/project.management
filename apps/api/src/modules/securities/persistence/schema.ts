@@ -3,16 +3,9 @@
  * every party of the contract. Amounts and numbers are sibling tables read by the two contracting
  * parties only (L-062). The contracting parties write; nothing is ever deleted.
  */
-import {
-  BOND_KINDS,
-  INSURANCE_CLASSES,
-  SECURITY_STATUSES,
-  SECURITY_NAME_MAX,
-  SECURITY_NUMBER_MAX,
-} from '@pm/contracts';
+import { BOND_KINDS, INSURANCE_CLASSES, SECURITY_STATUSES, SECURITY_NAME_MAX } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  bigint,
   check,
   date,
   foreignKey,
@@ -31,7 +24,6 @@ import { participants } from '../../../platform/database/schema/participants.js'
 import {
   callerIsActive,
   conContractParty,
-  conMoneySide,
   onContract,
   pmApp,
   tenantProjectScope,
@@ -39,16 +31,16 @@ import {
 import { contract } from '../../contracts/persistence/schema.js';
 import { MONEY_SIDE_ROLES } from '../../contracts/contract-values.js';
 
-interface ContractRow {
+export interface ContractRow {
   readonly tenantId: AnyPgColumn;
   readonly contractId: AnyPgColumn;
 }
 
 /** Only an active contracting party of the contract writes. */
-const byContractingParty = (table: ContractRow) =>
+export const byContractingParty = (table: ContractRow) =>
   sql`${onContract(table, MONEY_SIDE_ROLES)} and ${callerIsActive(table)}`;
 
-const writtenByContractingParty = (table: ContractRow) => [
+export const writtenByContractingParty = (table: ContractRow) => [
   pgPolicy('con_party_insert', {
     as: 'restrictive',
     for: 'insert',
@@ -170,79 +162,6 @@ export const insurancePolicy = pgTable(
     }),
     tenantProjectScope(table),
     conContractParty(table),
-    ...writtenByContractingParty(table),
-  ],
-).enableRLS();
-
-const money = {
-  tenantId: tenantIdColumn(),
-  projectId: uuid('project_id').notNull(),
-  contractId: uuid('contract_id').notNull(),
-  currency: text('currency').notNull(),
-  rowVersion: integer('row_version').notNull().default(1),
-  setByParticipantId: uuid('set_by_participant_id').notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-};
-
-const whole = (name: string) => bigint(name, { mode: 'bigint' }).notNull();
-
-export const bondValue = pgTable(
-  'bond_value',
-  {
-    bondId: uuid('bond_id').primaryKey(),
-    ...money,
-    valueMinor: whole('value_minor'),
-    bondNumber: text('bond_number').notNull(),
-  },
-  (table) => [
-    check('bond_value_currency_valid', sql`${table.currency} ~ '^[A-Z]{3}$'`),
-    check('bond_value_not_negative', sql`${table.valueMinor} >= 0`),
-    check(
-      'bond_value_number_length',
-      sql`length(${table.bondNumber}) between 1 and ${sql.raw(String(SECURITY_NUMBER_MAX))}`,
-    ),
-    // The contract of the amounts is the contract of the bond, so the policies judge the right one.
-    foreignKey({
-      name: 'bond_value_bond_fk',
-      columns: [table.tenantId, table.projectId, table.contractId, table.bondId],
-      foreignColumns: [bond.tenantId, bond.projectId, bond.contractId, bond.id],
-    }).onDelete('restrict'),
-    tenantProjectScope(table),
-    conContractParty(table),
-    conMoneySide(table),
-    ...writtenByContractingParty(table),
-  ],
-).enableRLS();
-
-export const insuranceValue = pgTable(
-  'insurance_value',
-  {
-    policyId: uuid('policy_id').primaryKey(),
-    ...money,
-    policyNumber: text('policy_number').notNull(),
-    limitMinor: whole('limit_minor'),
-    deductibleMinor: whole('deductible_minor'),
-    premiumMinor: whole('premium_minor'),
-  },
-  (table) => [
-    check('insurance_value_currency_valid', sql`${table.currency} ~ '^[A-Z]{3}$'`),
-    check(
-      'insurance_value_not_negative',
-      sql`${table.limitMinor} >= 0 and ${table.deductibleMinor} >= 0 and ${table.premiumMinor} >= 0`,
-    ),
-    foreignKey({
-      name: 'insurance_value_policy_fk',
-      columns: [table.tenantId, table.projectId, table.contractId, table.policyId],
-      foreignColumns: [
-        insurancePolicy.tenantId,
-        insurancePolicy.projectId,
-        insurancePolicy.contractId,
-        insurancePolicy.id,
-      ],
-    }).onDelete('restrict'),
-    tenantProjectScope(table),
-    conContractParty(table),
-    conMoneySide(table),
     ...writtenByContractingParty(table),
   ],
 ).enableRLS();

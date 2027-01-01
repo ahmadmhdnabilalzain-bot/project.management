@@ -9,6 +9,7 @@ import type { Pool } from 'pg';
 import {
   addDays,
   civilDate,
+  type CivilDate,
   daysBetween,
   dubaiDateOf,
 } from '../../platform/calendar/civil-date.js';
@@ -156,30 +157,47 @@ async function warn(
   });
 }
 
+interface Counts {
+  [count: string]: number;
+  examined: number;
+  sent: number;
+  failed: number;
+}
+
+/** One record's turn: nothing when no warning is due or it was sent. A failure is logged. */
+async function consider(
+  deps: ExpiryDependencies,
+  security: ExpiringSecurity,
+  today: CivilDate,
+  counts: Counts,
+): Promise<void> {
+  const warning = expiryWarning(daysBetween(today, civilDate(security.expires_on)));
+  if (warning === null || security.sent.includes(warning)) return;
+  counts.examined += 1;
+  try {
+    if (await warn(deps, security, warning)) counts.sent += 1;
+  } catch (error) {
+    // One record that cannot be handled must not hold back the others; the next run retries.
+    counts.failed += 1;
+    deps.logger.error(
+      { securityId: security.id, warning, err: error },
+      'An expiry warning could not be sent',
+    );
+  }
+}
+
 export function expiryRun(deps: ExpiryDependencies): JobRun {
   return async ({ signal }) => {
     const today = dubaiDateOf(deps.clock.now());
     const until = addDays(today, HORIZON_DAYS);
     const batch = deps.batch ?? BATCH;
-    const counts = { examined: 0, sent: 0, failed: 0 };
+    const counts: Counts = { examined: 0, sent: 0, failed: 0 };
     let page: readonly ExpiringSecurity[] = [];
     do {
       page = await deps.listExpiring(today, until, batch, page.at(-1));
       for (const security of page) {
         if (signal.aborted) return counts;
-        const warning = expiryWarning(daysBetween(today, civilDate(security.expires_on)));
-        if (warning === null || security.sent.includes(warning)) continue;
-        counts.examined += 1;
-        try {
-          if (await warn(deps, security, warning)) counts.sent += 1;
-        } catch (error) {
-          // One record that cannot be handled must not hold back the others; the next run retries.
-          counts.failed += 1;
-          deps.logger.error(
-            { securityId: security.id, warning, err: error },
-            'An expiry warning could not be sent',
-          );
-        }
+        await consider(deps, security, today, counts);
       }
     } while (page.length === batch);
     return counts;
