@@ -150,9 +150,9 @@ export function reachOf(
 }
 
 /**
- * What to offer someone who raises a request. A limited caller gets their own codes. Anyone else may
- * raise any discipline: they get the codes the project's appointments use as well, to be offered in
- * those spellings.
+ * What to offer someone who raises a request, each code as it will be stored. A limited caller gets
+ * their own codes. Anyone else may raise any discipline: they get the codes the project's
+ * appointments use as well.
  */
 export function raisableDisciplines(
   principal: Principal,
@@ -177,5 +177,5 @@ export function raisableDisciplines(
   );
   const anyDiscipline = raises(ANOTHER_DISCIPLINE);
   const codes = anyDiscipline ? projectCodes : listed.filter(raises);
-  return { disciplines: distinctDisciplines(codes).sort(), anyDiscipline };
+  return { disciplines: distinctDisciplines(codes.map(disciplineKey)).sort(), anyDiscipline };
 }

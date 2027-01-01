@@ -717,6 +717,10 @@ describe('a work inspection, from draft to result', () => {
     expect((await browser.request('GET', `${BASE}/inspection-requests/${typed}`)).statusCode).toBe(
       200,
     );
+    // Offered as it will be stored, not as the limit was typed.
+    expect((await browser.request('GET', `${BASE}/inspection-choices`)).json()).toMatchObject({
+      disciplines: ['MEP'],
+    });
   });
 
   it('never lets one person both make and judge, even where the records say they could', async () => {

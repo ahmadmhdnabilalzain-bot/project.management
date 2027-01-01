@@ -7,8 +7,8 @@ import {
 } from '../document-control/disciplines';
 
 /**
- * The disciplines a new request offers. A person without a limit is offered every usual one, in the
- * project's spelling where its appointments name it, and the project's other codes after them. Two
+ * The disciplines a new request offers. A person without a limit is offered every usual one, by the
+ * project's code where its appointments name it, and the project's other codes after them. Two
  * codes of one discipline keep their code in the label, as each may reach other people.
  */
 export function offeredDisciplines(
