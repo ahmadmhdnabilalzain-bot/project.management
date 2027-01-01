@@ -12,6 +12,7 @@ import type { StoredToc } from './toc.repository.js';
 export interface TocViewContext {
   readonly caller: HandoverCaller;
   readonly companies: ProjectCompanies;
+  readonly takesOver: (organisationId: string) => boolean;
   readonly access: Pick<HandoverAccess, 'may'>;
 }
 
@@ -24,12 +25,15 @@ export const isWithdrawableToc = (row: StoredToc): boolean => WITHDRAWABLE.inclu
 export const takesCompletionDate = (row: StoredToc): boolean =>
   COMPLETION_OPEN.includes(row.status);
 
-function actions(row: StoredToc, { caller, access }: TocViewContext): TocAction[] {
+function actions(row: StoredToc, { caller, access, takesOver }: TocViewContext): TocAction[] {
   const org = caller.principal.orgId;
   const requester = org === row.requesterOrgId;
   const offered: readonly (readonly [TocAction, boolean])[] = [
     ['edit', requester && isEditableToc(row) && access.may(caller, 'toc:create')],
-    ['request', requester && isEditableToc(row) && access.may(caller, 'toc:submit')],
+    [
+      'request',
+      requester && isEditableToc(row) && takesOver(org) && access.may(caller, 'toc:submit'),
+    ],
     ['withdraw', requester && isWithdrawableToc(row) && access.may(caller, 'toc:submit')],
     [
       'record_completion',

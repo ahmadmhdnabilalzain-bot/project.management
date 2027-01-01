@@ -61,7 +61,8 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 
 ## The taking-over certificate (`toc/`)
 
-- The main contractor creates and requests it; the inspecting consultant inspects, records the date
+- The main contractor creates and requests it (the one the primary main contract names, when it
+  names one); the inspecting consultant inspects, records the date
   of completion and recommends under a signature; the issuer the contract form names certifies
   under a signature (`toc/domain/issuer.ts`). The chain is `toc/toc-chain.ts`.
 - The gate (`toc/domain/gate.ts`) reads what the meter reads. It runs at the request and again at

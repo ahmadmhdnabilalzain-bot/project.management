@@ -37,7 +37,7 @@ import { completionDateProblem } from './domain/completion-date.js';
 import { firstRefusal } from './domain/gate.js';
 import { ensureTocChain, TOC_TEMPLATE_KEY } from './toc-chain.js';
 import { grantTocSigners } from './toc-grants.js';
-import { issuerOf } from './toc-issuer.js';
+import { issuerOf, takingOverContractors } from './toc-issuer.js';
 import { gateInputs, type PopulationSources } from './toc-populations.js';
 import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
@@ -87,7 +87,8 @@ export class TocService {
     await this.deps.access.require(tx, caller, 'toc:create');
     const companies = await ProjectCompanies.of(tx, caller.projectId);
     const { orgId, userId, tenantId } = caller.principal;
-    if (!companies.isMainContractor(orgId)) throw handoverForbidden();
+    const takesOver = await takingOverContractors(tx, companies);
+    if (!takesOver(orgId)) throw handoverForbidden();
     this.deps.moneyGuard.checkAll({ conditions: input.conditions ?? undefined });
     // Of two companies creating at once, the second waits and is told, not refused by an index.
     await lockProjectGate(tx, { tenantId, projectId: caller.projectId, mode: 'exclusive' });
@@ -145,6 +146,9 @@ export class TocService {
     if (caller.principal.orgId !== row.requesterOrgId) throw handoverForbidden();
     if (!isEditableToc(row)) throw tocNotEditable();
     const companies = await ProjectCompanies.of(tx, caller.projectId);
+    // The contract may have been recorded, or changed, since the draft was made.
+    const takesOver = await takingOverContractors(tx, companies);
+    if (!takesOver(row.requesterOrgId)) throw handoverForbidden();
     const refusal = firstRefusal(await gateInputs(tx, this.deps, caller.projectId));
     if (refusal !== null) throw gateRefused(refusal);
     const issuer = await issuerOf(tx, companies);
@@ -288,7 +292,8 @@ export class TocService {
 
   private async context(tx: TenantTransaction, caller: HandoverCaller): Promise<TocViewContext> {
     const companies = await ProjectCompanies.of(tx, caller.projectId);
-    return { caller, companies, access: this.deps.access };
+    const takesOver = await takingOverContractors(tx, companies);
+    return { caller, companies, takesOver, access: this.deps.access };
   }
 
   private async reread(

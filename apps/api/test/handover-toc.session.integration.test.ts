@@ -23,6 +23,8 @@ import {
   engineer,
   get,
   mainContract,
+  nameContractor,
+  otherMainContractor,
   TOCS,
   TODAY,
 } from './support/handover-toc.js';
@@ -53,6 +55,8 @@ describe('a taking over', () => {
     }
     // Another contractor with the role, but not a main one.
     await refused(403, 'FORBIDDEN', who.rival, 'POST', TOCS, { body: {} });
+    // A main contractor, but not the one the primary main contract names.
+    await refused(403, 'FORBIDDEN', await otherMainContractor(), 'POST', TOCS, { body: {} });
     await refused(404, 'NOT_FOUND', who.stranger, 'GET', TOCS);
     const created = await ok<TocDetail>(201, who.contractor, 'POST', TOCS, {
       body: { conditions: 'The landscaping follows in spring.' },
@@ -75,6 +79,21 @@ describe('a taking over', () => {
     await refused(403, 'FORBIDDEN', who.director, 'POST', `${TOCS}/${id}/requests`);
     await refused(403, 'FORBIDDEN', who.lead, 'POST', `${TOCS}/${id}/withdrawals`);
     await refused(404, 'NOT_FOUND', who.stranger, 'GET', `${TOCS}/${id}`);
+  });
+
+  it('is not requested by a company the main contract no longer names', async () => {
+    await nameContractor(await otherMainContractor());
+    const { actions } = await get(who.contractor, id);
+    const requested = await call(who.contractor, 'POST', `${TOCS}/${id}/requests`);
+    // With no contractor recorded, any main contractor takes over.
+    await nameContractor(null);
+    const unnamed = await get(who.contractor, id);
+    await nameContractor(who.contractor);
+
+    expect(unnamed.actions).toContain('request');
+    expect(actions).toEqual(['edit', 'withdraw']);
+    expect(requested.statusCode, requested.body).toBe(403);
+    expect((await get(who.contractor, id)).actions).toEqual(['edit', 'request', 'withdraw']);
   });
 
   it('is refused by name while anything blocks it, and changes nothing', async () => {

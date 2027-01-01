@@ -51,6 +51,24 @@ export async function otherConsultant(): Promise<Person> {
   return person;
 }
 
+/** A main contractor of the project that the primary main contract does not name. */
+export async function otherMainContractor(): Promise<Person> {
+  const person = await seatsOn(run, TENANT).seat(PROJECT);
+  await run(`update organisations set party_types = array['main_contractor'] where id = $1`, [
+    person.organisationId,
+  ]);
+  await run(`update participants set party_type = 'main_contractor' where id = $1`, [
+    person.participantId,
+  ]);
+  await run(
+    `update project_member_roles set role_key = 'project_manager',
+       abac_conditions = '{"disciplines": "all", "locations": "all"}'
+      where project_member_id = (select id from project_members where user_id = $1)`,
+    [person.userId],
+  );
+  return person;
+}
+
 /** The primary main contract: the developer employs the contractor, the consultant is Engineer. */
 export async function mainContract(form: 'fidic_red' | 'fidic_silver_epc'): Promise<void> {
   const id = randomUUID();
@@ -72,6 +90,18 @@ export async function mainContract(form: 'fidic_red' | 'fidic_silver_epc'): Prom
       [TENANT, PROJECT, id, participantId, role],
     );
   }
+}
+
+/** Names another company as the contractor of the main contract. */
+export async function nameContractor(person: Person | null): Promise<void> {
+  const write = (text: string, values: unknown[]) => backdate(fixture.adminPool, text, values);
+  await write(`delete from contract_party where role = 'contractor'`, []);
+  if (person === null) return;
+  await write(
+    `insert into contract_party (tenant_id, project_id, contract_id, participant_id, role)
+     select tenant_id, project_id, id, $1, 'contractor' from contract where is_primary`,
+    [person.participantId],
+  );
 }
 
 export const get = (person: Person, id: string) =>
