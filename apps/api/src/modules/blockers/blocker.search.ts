@@ -1,4 +1,4 @@
-import type { SearchSource } from '../../platform/search/index.js';
+import { NO_CANDIDATES, type SearchSource } from '../../platform/search/index.js';
 import { BlockerAccess } from './blocker.access.js';
 import type { BlockerRepository } from './blocker.repository.js';
 
@@ -14,27 +14,31 @@ export function blockerSearchSource(repository: BlockerRepository): SearchSource
     find: async (tx, viewer, match) => {
       const { projectId } = viewer;
       const standing = await access.standing(tx, viewer);
-      if (standing === null) return [];
+      if (standing === null) return NO_CANDIDATES;
       const visibility = await access.visibilityFor(tx, viewer, standing);
-      const candidates = await repository.matchingIds(tx, projectId, visibility, match);
-      if (candidates.length === 0) return [];
-      const seen = await repository.findVisible(tx, projectId, visibility, candidates);
-      if (seen.length === 0) return [];
-      const history = await repository.notes(
-        tx,
-        seen.map((blocker) => blocker.id),
-      );
-      return seen.map((blocker) => ({
-        id: blocker.id,
-        reference: blocker.ref,
-        titleEn: blocker.titleEn,
-        titleAr: blocker.titleAr,
-        body: [
-          blocker.description,
-          ...history.filter((row) => row.blockerId === blocker.id).map((row) => row.note),
-        ],
-        updatedAt: blocker.updatedAt,
-      }));
+      return {
+        ids: await repository.matchingIds(tx, projectId, visibility, match),
+        read: async (ids) => {
+          const seen = await repository.findVisible(tx, projectId, visibility, ids);
+          if (seen.length === 0) return [];
+          const history = await repository.notes(
+            tx,
+            seen.map((blocker) => blocker.id),
+          );
+          const notes = Map.groupBy(history, (row) => row.blockerId);
+          return seen.map((blocker) => ({
+            id: blocker.id,
+            reference: blocker.ref,
+            titleEn: blocker.titleEn,
+            titleAr: blocker.titleAr,
+            body: [
+              blocker.description,
+              ...(notes.get(blocker.id) ?? []).map((row) => row.note),
+            ],
+            updatedAt: blocker.updatedAt,
+          }));
+        },
+      };
     },
   };
 }

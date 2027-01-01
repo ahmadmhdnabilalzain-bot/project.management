@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { newestSeen, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, submittalRevisions, submittals } from './submittal.schema.js';
@@ -24,26 +24,25 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
           ),
         )
         .orderBy(desc(submittals.updatedAt));
-      if (candidates.length === 0) return [];
       const access = submittalAccess(principal, projectId);
-      const seen = await newestSeen(
-        candidates.map((row) => row.id),
-        async (ids) => {
+      return {
+        ids: candidates.map((row) => row.id),
+        read: async (ids) => {
           const { items } = await repository.page(tx, projectId, {
             ids: [...ids],
             limit: ids.length,
           });
-          return items.filter((row) => access.mayView(row));
+          const seen = items.filter((row) => access.mayView(row));
+          return seen.map((row) => ({
+            id: row.id,
+            reference: row.ref,
+            titleEn: row.titleEn,
+            titleAr: row.titleAr,
+            body: [row.specSection, row.drawingRef, row.countryOfOrigin],
+            updatedAt: row.updatedAt,
+          }));
         },
-      );
-      return seen.map((row) => ({
-        id: row.id,
-        reference: row.ref,
-        titleEn: row.titleEn,
-        titleAr: row.titleAr,
-        body: [row.specSection, row.drawingRef, row.countryOfOrigin],
-        updatedAt: row.updatedAt,
-      }));
+      };
     },
   };
 }

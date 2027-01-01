@@ -467,3 +467,31 @@ describe('a right that is lost', () => {
     },
   );
 });
+
+// Last in the file: it adds a request that the tests above do not expect.
+describe('which requests the cap keeps', () => {
+  it('are the last changed, not the last created', async () => {
+    const { rows } = await run<{ wbsNodeId: string; locationNodeId: string }>(
+      `select wbs_node_id as "wbsNodeId", location_node_id as "locationNodeId"
+       from inspection_requests where id = $1`,
+      [inspection],
+    );
+    const later = await created('engineer', '/inspection-requests', {
+      disciplineCode: 'ARC',
+      ...rows[0],
+      noItpReason: 'No plan point covers this pour.',
+      notes: 'Bituminous coating on the second wall.',
+      lang: 'en',
+    });
+    await run('update inspection_requests set updated_at = now() where id = $1', [inspection]);
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = 1;
+    try {
+      const found = await search('engineer', 'bituminous', '&kind=inspection');
+      expect(idsOf(found, 'inspection')).toEqual([inspection]);
+      expect(later.id).not.toBe(inspection);
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  });
+});

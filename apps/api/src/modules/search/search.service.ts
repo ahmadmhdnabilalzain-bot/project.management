@@ -10,6 +10,7 @@ import type { RequestScope } from '../../platform/database/scope-transaction.js'
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
   matchingWords,
+  matchRecords,
   type RankedRecord,
   rankRecords,
   searchMatch,
@@ -50,10 +51,11 @@ export class SearchService {
     const groups = await database.withScope(scope, async (tx) => {
       await takeTenantPlace(tx, viewer.principal.tenantId);
       const found: SearchResponse['groups'] = [];
+      const match = await searchMatch(tx, q);
       // One after another: they share the transaction's one connection.
       for (const source of sources) {
-        const records = await source.find(tx, viewer, searchMatch(q));
-        const ranked = await rankRecords(tx, q, records);
+        const candidates = await source.find(tx, viewer, match);
+        const ranked = await matchRecords(candidates, (records) => rankRecords(tx, q, records));
         if (ranked.length === 0) continue;
         const items = await hitsOf(tx, q, ranked.slice(0, limit));
         found.push({ kind: source.kind, total: ranked.length, items });
