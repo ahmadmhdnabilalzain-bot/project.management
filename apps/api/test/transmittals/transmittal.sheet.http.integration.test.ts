@@ -59,6 +59,8 @@ describe('the sheet of a transmittal', () => {
       expect(page).toContain(text);
     }
     expect(page).toContain('data-purpose="for_approval"');
+    // The sender is no reviewer: the sheet names the role their seat holds.
+    expect(page).toContain('Contractor document controller');
   });
 
   it('is read by both companies and by nobody else', async () => {

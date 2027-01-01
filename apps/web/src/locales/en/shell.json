@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "transmittals": "Transmittals"
+    "transmittals": "Transmittals",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",

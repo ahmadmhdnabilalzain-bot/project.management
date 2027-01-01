@@ -2,7 +2,8 @@
  * The sheet of a transmittal (ADR-0017): asked for in the transaction that issues it, as the
  * sending company, with a snapshot of what every holder of the transmittal may read.
  */
-import { reviewerRoleName, type TransmittalDataV2, transmittalV2 } from '@pm/doc-templates';
+import { type TransmittalDataV2, transmittalV2 } from '@pm/doc-templates';
+import { ROLE_GRANTS, ROLE_IDS } from '@pm/policy';
 import { eq, inArray } from 'drizzle-orm';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import {
@@ -129,9 +130,15 @@ export class TransmittalSheets implements TransmittalSheetRequests {
       .from(users)
       .where(eq(users.id, issued.userId));
     const seat = await this.people.findSeat(tx, issued.tenantId, issued.userId, issued.projectId);
-    const position = reviewerRoleName(seat?.roles.map((role) => role.roleKey) ?? [], LOCALE);
+    const position = roleName(seat?.roles.map((role) => role.roleKey) ?? []);
     return { name: sheetLine(user?.name, 120) ?? position, position };
   }
+}
+
+/** The role the sender's seat holds, as the sheet prints it; a dash when the seat is gone. */
+function roleName(held: readonly string[]): string {
+  const role = ROLE_IDS.find((id) => held.includes(id));
+  return role === undefined ? '—' : ROLE_GRANTS[role].name;
 }
 
 async function companyNames(tx: TenantTransaction, ids: readonly string[]) {
