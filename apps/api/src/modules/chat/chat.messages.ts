@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   CHAT_EDIT_WINDOW_MINUTES,
+  chatMessagePostedV1,
   type ChatMessage,
   type ChatMessageListResponse,
   type ListMessagesQuery,
@@ -9,6 +10,7 @@ import {
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/row-version.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { Outbox } from '../../platform/events/outbox.js';
 import type { ChatConversations } from './chat.conversations.js';
 import {
   chatForbidden,
@@ -35,6 +37,7 @@ export interface MessageDeps {
   readonly conversations: ChatConversations;
   readonly keys: ChatKeys;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
   readonly clock: () => Date;
 }
 
@@ -128,6 +131,20 @@ export class ChatMessages {
     });
     await appendEntry(tx, conversation, entry, sealed, seq);
     await markRead(tx, viewer, conversationId, seq);
+    await this.deps.outbox.emit(tx, chatMessagePostedV1, {
+      aggregateId: messageId,
+      aggregateVersion: 1,
+      projectId: viewer.projectId,
+      actor: { type: 'user', id: viewer.userId },
+      payload: {
+        conversationId,
+        messageId,
+        seq,
+        senderUserId: viewer.userId,
+        senderParticipantId: viewer.participantId,
+        kind: conversation.kind as 'dm' | 'channel',
+      },
+    });
     return this.get(tx, messageId);
   }
 

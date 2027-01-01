@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { KEY_PORT } from '../../platform/crypto/crypto.tokens.js';
 import type { KeyPort } from '../../platform/crypto/key-port.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule, IdempotencyService } from '../../platform/idempotency/index.js';
 import { ChatCommands } from './chat.commands.js';
 import { ChatController } from './chat.controller.js';
@@ -36,7 +37,8 @@ const clock = (): Date => new Date();
         conversations: ChatConversations,
         keys: ChatKeys,
         audit: AuditWriter,
-      ): ChatMessages => new ChatMessages({ conversations, keys, audit, clock }),
+      ): ChatMessages =>
+        new ChatMessages({ conversations, keys, audit, outbox: new Outbox(), clock }),
     },
     {
       provide: ChatCommands,

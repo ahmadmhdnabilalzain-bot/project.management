@@ -10,6 +10,7 @@ import {
   workflowStepOpenedV1,
   meetingChangedV1,
   rfiChangedV1,
+  chatMessagePostedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,
   meetingSeriesEndedV1,
@@ -48,6 +49,7 @@ describe('registeredConsumers', () => {
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
+      chatMessagePostedV1.type,
     ]);
   });
 

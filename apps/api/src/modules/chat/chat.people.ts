@@ -46,11 +46,14 @@ function personRows(tx: TenantTransaction, projectId: string, userIds?: readonly
 
 type PersonRow = Awaited<ReturnType<typeof personRows>>[number];
 
-const isLive = (row: PersonRow): boolean =>
+/** A suspended company still reads, and is told of what it may read (RULINGS). */
+const mayRead = (row: PersonRow): boolean =>
   row.seatEnded === null &&
   row.userEnded === null &&
-  row.participantStatus === 'active' &&
+  (row.participantStatus === 'active' || row.participantStatus === 'suspended') &&
   row.accessMode === 'user';
+
+const isLive = (row: PersonRow): boolean => mayRead(row) && row.participantStatus === 'active';
 
 const toPerson = (row: PersonRow): ProjectPerson => ({
   userId: row.userId,
@@ -70,11 +73,24 @@ const chats = (roleKey: string): boolean =>
   ROLE_GRANTS[roleKey].permissions.includes('chat_message:create');
 
 /** Everyone with a live seat whose role can read and write messages, in order of name. */
-export async function peopleWhoChat(
+export function peopleWhoChat(tx: TenantTransaction, projectId: string): Promise<ProjectPerson[]> {
+  return chattingPeople(tx, projectId, isLive);
+}
+
+/** Those who may read conversations, which includes people who can no longer write. */
+export function peopleWhoReadChat(
   tx: TenantTransaction,
   projectId: string,
 ): Promise<ProjectPerson[]> {
-  const rows = (await personRows(tx, projectId)).filter(isLive);
+  return chattingPeople(tx, projectId, mayRead);
+}
+
+async function chattingPeople(
+  tx: TenantTransaction,
+  projectId: string,
+  counts: (row: PersonRow) => boolean,
+): Promise<ProjectPerson[]> {
+  const rows = (await personRows(tx, projectId)).filter(counts);
   if (rows.length === 0) return [];
   const roles = await tx
     .select({ memberId: projectMemberRoles.projectMemberId, roleKey: projectMemberRoles.roleKey })

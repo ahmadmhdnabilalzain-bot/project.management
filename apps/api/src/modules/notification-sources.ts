@@ -20,6 +20,8 @@ import {
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
+import { describeChats } from './chat/chat.describe.js';
+import { chatNotifications } from './chat/chat.notifications.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -71,11 +73,13 @@ export function notificationSources(
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
+      ...chatNotifications(database),
     ]),
     describers: createRecordDescribers(
       [
         ...new Set([
           'blocker',
+          'chat_conversation',
           'meeting',
           'meeting_series',
           'organisation',
@@ -93,6 +97,7 @@ export function notificationSources(
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
+        ['chat_conversation', describeChats(database, logger)],
       ],
     ),
   };
