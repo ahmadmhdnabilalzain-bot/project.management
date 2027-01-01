@@ -81,7 +81,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` |
 | M06-1a | Site settings changed and read back; the weather month shows. Left: saving a weather day, AR with saved values | not proven | `6c61d5f` |
 | M06-2a | Consultant makes a weekly series; the meeting is numbered; invited client and contractor managers see it; document controllers without the right see none. EN 1440. Left: agenda, move, cancel, holiday shift, .ics file | not proven | `6c61d5f` |
-| M07-1 | Through the routes: site engineer raises, answers the checklist, sends with a time; consultant accepts, answers their items and approves. A draft is read by the contractor alone; the client reads status and result with no free text; document controllers and quantity surveyor are refused. No screen yet. Left: rejection and new attempt, comment actions, cancel, proposed times | not proven | `6c61d5f` |
+| M07-1 | Through the routes: site engineer raises, answers the checklist, sends with a time; consultant accepts, answers their items and approves. A draft is read by the contractor alone; the client reads status and result with no free text; document controllers and quantity surveyor are refused. No screen yet. Left: rejection and new attempt, comment actions, cancel, proposed times. Screens walked draft to result on the package `572b9ebf`. Stays not proven until the follow-up (W2) of the automatic reviewer's faults on #559 is merged | not proven | `6c61d5f` |
 | M09-1 | A library: widget definitions and catalogue lint. Package tests pass (93); no screen or route of the running app uses it yet | not proven | `6c61d5f` |
 | M09-2 | A library of charts and widget states. Package tests pass (142); no screen of the running app uses it yet | not proven | `6c61d5f` |
 | M10-1 | Through the routes: the contractor HR officer registers a reader (secret shown once, never listed), the project manager approves; signed events accepted once, a repeat answers "duplicate"; wrong signature, extra field, unapproved and suspended refused; the one who suspended may not resume, another does; revoked as lost: refused everywhere; revoked as decommissioned: sent to the quarantine route, whose events are not listed as attendance. Everyone else finds no registry. No screen. | passed | `d43ff81`, 1 January 2027 18:09 UTC (build also holds #564 and #572, which do not touch this) |
@@ -141,6 +141,9 @@ Walked on 1 January 2027, before its merge: production images built from `claude
 | Owner's tender draft | Passed through the routes. Only the consultant's tender runner and the employer see it. |
 | State page and `GET /api/health/details` | Passed: details answer the host administrator and nobody else. |
 | Seen, not a product fault as far as checked | The worker job `attachments.rescan` fails with old scanner signatures: this machine runs in 2027 and gets no new signatures. The package does not change that code. |
+
+The automatic reviewer found faults in #559 that these walks did not. Inspection requests (follow-up with W2),
+set-up (W1) and minutes (W3) count as not proven until those follow-ups are merged and walked.
 
 ## Seen once, not reproduced
 
