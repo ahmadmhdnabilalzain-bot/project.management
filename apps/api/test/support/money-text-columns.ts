@@ -94,6 +94,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
       'updateDsrRequestSchema.typedManpower.tradeCode (moneyFreeText); the rest is numbers',
   },
   'daily_site_reports.weather_basis': { notFreeText: 'set by the server, from a fixed list' },
+  'dsr_amendments.field_changes': {
+    guardedBy: 'amendDsrRequestSchema: every corrected word (moneyFreeText); the rest is numbers',
+  },
+  'dsr_amendments.lang': { notFreeText: 'CHECK list' },
+  'dsr_amendments.reason': { guardedBy: 'amendDsrRequestSchema.reason (moneyFreeText)' },
   'dsr_equipment_lines.plant_category': { notFreeText: 'CHECK list' },
   'dsr_equipment_lines.status': { notFreeText: 'CHECK list' },
   'dsr_manpower_lines.trade_code': {
@@ -112,6 +117,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'dsr_weather_summaries.station_id': { notFreeText: "copied from a station's reading" },
   'dsr_work_lines.description': {
     guardedBy: 'addDsrWorkLineRequestSchema.description (moneyFreeText)',
+  },
+  'dsr_work_lines.discipline_code': {
+    guardedBy: 'addDsrWorkLineRequestSchema.disciplineCode (moneyFreeText)',
   },
   'dsr_work_lines.lang': { notFreeText: 'CHECK list' },
   'dsr_work_lines.uom': {

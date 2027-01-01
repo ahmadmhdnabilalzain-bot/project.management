@@ -222,7 +222,7 @@ const workLineFields = {
   workTypeText: moneyFreeText(z.string().trim().min(1).max(200)).nullish(),
   locationId: z.uuid(),
   /** The trade discipline of the work. A person limited to disciplines has to name one of theirs. */
-  disciplineCode: disciplineCode.nullish(),
+  disciplineCode: moneyFreeText(disciplineCode.max(32)).nullish(),
   description: words,
   lang: lang.default('en'),
   quantityDone: z.number().min(0).max(99_999_999_999).nullish(),

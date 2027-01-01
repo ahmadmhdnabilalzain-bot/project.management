@@ -56,7 +56,11 @@ export function reportHash(family: ReportFamily, files: ReadonlyMap<string, Evid
       .sort((a, b) => (a.ownerOrgId < b.ownerOrgId ? -1 : 1))
       .map((section) => content(section)),
     workLines: byId(workLines).map((line) => content(line)),
-    equipmentLines: byId(equipmentLines).map((line) => content(line)),
+    // A machine's `status` is what was seen on site, not a workflow state.
+    equipmentLines: byId(equipmentLines).map((line) => ({
+      ...(content(line) as Record<string, Value>),
+      status: line.status,
+    })),
     evidence: byId(evidence).map((item) => ({
       ...(content(item) as Record<string, Value>),
       file: plain(files.get(item.attachmentId)),
