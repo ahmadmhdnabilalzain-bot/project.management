@@ -45,7 +45,7 @@ class ImagesRequest:
 
 
 def run_tool(command: list[str], environment: dict[str, str]) -> str:
-    """Progress and errors go straight to the log; only standard output is kept."""
+    """Errors and progress go straight to the log; standard output is returned, or shown on failure."""
     try:
         result = subprocess.run(
             command, env={**os.environ, **environment}, stdout=subprocess.PIPE, text=True, check=False
@@ -53,6 +53,7 @@ def run_tool(command: list[str], environment: dict[str, str]) -> str:
     except OSError as error:
         raise ReleaseError(f"cannot run {command[0]}: {error}") from error
     if result.returncode != 0:
+        print(result.stdout, end="", flush=True)
         raise ReleaseError(f"{command[0]} failed with status {result.returncode}: see its output above")
     return result.stdout
 
@@ -165,7 +166,8 @@ def _bake(checkout: Path, request: ImagesRequest, tags: dict[str, str]) -> list[
 
 
 def _run(publish: Publisher, tool: Tool, command: list[str], environment: dict[str, str]) -> None:
-    publish(shlex.join(command), lambda: tool(command, environment))
+    if printed := publish(shlex.join(command), lambda: tool(command, environment)):
+        publish.say(str(printed).rstrip())
 
 
 def _count_parts(sbom: Path) -> int:

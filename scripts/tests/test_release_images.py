@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -46,7 +48,7 @@ class Tools:
             Path(command[command.index("--output") + 1]).write_text(json.dumps(self.sbom))
         if command[1:3] == ["image", "inspect"]:
             return f"sha256:{command[-1].split(':')[0]}\n"
-        return ""
+        return "the scan's report\n" if command[0] == "bash" else ""
 
 
 class ImagesTests(unittest.TestCase):
@@ -142,6 +144,10 @@ class ImagesTests(unittest.TestCase):
                 with self.assertRaises(ReleaseError):
                     self.build(Tools(fail=failing))
                 self.assertFalse((self.out / "images.json").exists())
+
+    def test_the_scan_s_report_is_shown(self) -> None:
+        self.build(Tools())
+        self.assertIn("the scan's report", "\n".join(self.said))
 
     def test_the_recorded_commit_is_the_one_built_when_head_moves_meanwhile(self) -> None:
         tools = Tools()
@@ -258,6 +264,12 @@ class RunToolTests(unittest.TestCase):
     def test_a_failing_tool_is_a_release_error_that_names_it(self) -> None:
         with self.assertRaisesRegex(ReleaseError, "false failed with status 1"):
             images.run_tool(["false"], {})
+
+    def test_what_a_failing_tool_printed_is_not_lost(self) -> None:
+        seen = io.StringIO()
+        with redirect_stdout(seen), self.assertRaises(ReleaseError):
+            images.run_tool(["sh", "-c", "echo CVE-0000-0000; exit 1"], {})
+        self.assertIn("CVE-0000-0000", seen.getvalue())
 
     def test_a_missing_tool_is_a_release_error(self) -> None:
         with self.assertRaisesRegex(ReleaseError, "cannot run no-such-tool"):
