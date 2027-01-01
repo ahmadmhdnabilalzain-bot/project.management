@@ -22,7 +22,7 @@ import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
 import { leadTimeMet, validityAllowed } from './domain/lifecycle.js';
-import { may } from './permit.access.js';
+import { may } from '../hse.access.js';
 import { ensurePermitChain, PTW_TEMPLATE_KEY } from './permit.chain.js';
 import type { PermitEvaluation } from './permit.evaluation.js';
 import {

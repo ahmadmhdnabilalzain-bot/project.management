@@ -6,21 +6,20 @@ import {
   type PtwStatus,
   type PtwTypeKey,
 } from '@pm/contracts';
-import type { Principal } from '@pm/policy';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { effectiveStatus, isOver, usableNow } from './domain/lifecycle.js';
 import { seesWhole, type Viewer } from './domain/parties.js';
-import { canSee, may } from './permit.access.js';
+import { may } from '../hse.access.js';
+import type { Caller } from '../hse.commands.js';
+import type { CompanyName } from '../hse.places.repository.js';
+import { canSee } from './permit.access.js';
 import type { PermitEvaluation } from './permit.evaluation.js';
 import { permitNotFound } from './permit.errors.js';
-import type { PermitRepository, StoredPermit, CompanyName } from './permit.repository.js';
+import type { PermitRepository, StoredPermit } from './permit.repository.js';
 
-export interface Caller {
-  readonly principal: Principal;
-  readonly projectId: string;
-}
+export type { Caller };
 
 /** The open step of a workflow instance, for whoever may decide it. */
 export type OpenStepOf = (

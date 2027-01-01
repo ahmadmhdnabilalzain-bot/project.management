@@ -1,10 +1,10 @@
 import type { Permission } from '@pm/policy';
 import { z } from 'zod';
-import { getRequestPrincipal, type ResourceResolver } from '../../../platform/authz/index.js';
-import { anywhereResource } from './permit.access.js';
+import { getRequestPrincipal, type ResourceResolver } from '../../platform/authz/index.js';
+import { anywhereResource } from './hse.access.js';
 
 /** For a route that names no location: the service narrows to the record. */
-export const permitRoute =
+export const anywhereRoute =
   (permission: Permission): ResourceResolver =>
   (request) => {
     const principal = getRequestPrincipal(request);

@@ -9,7 +9,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
-import { may } from '../permits/permit.access.js';
+import { may } from '../hse.access.js';
 import { permitForbidden } from '../permits/permit.errors.js';
 import type { HseLimitRepository } from './hse-limit.repository.js';
 

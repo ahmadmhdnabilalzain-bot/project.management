@@ -15,6 +15,7 @@ import {
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { workerNames } from '../../roster/index.js';
+import { HsePlaces } from '../hse.places.repository.js';
 
 export type ReadingRow = typeof ptwReadings.$inferSelect;
 export type CheckRow = typeof ptwChecks.$inferSelect;
@@ -26,7 +27,7 @@ export interface TeamMember {
   readonly name: string;
 }
 
-export class PermitLedger {
+export class PermitLedger extends HsePlaces {
   /** Names are read through the roster's port; only the holding company reads any row. */
   async team(tx: TenantTransaction, permitId: string): Promise<TeamMember[]> {
     const rows = await tx

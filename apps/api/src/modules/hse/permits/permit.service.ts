@@ -24,7 +24,7 @@ import { rosterEmployers } from '../../roster/index.js';
 import type { HseLimitRepository } from '../limits/hse-limit.repository.js';
 import { gasWithinLimit } from './domain/checks.js';
 import { isOver, leadTimeMet, validityAllowed } from './domain/lifecycle.js';
-import { may } from './permit.access.js';
+import { may } from '../hse.access.js';
 import {
   leadTimeNotMet,
   notEditable,

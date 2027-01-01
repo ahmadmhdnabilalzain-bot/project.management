@@ -3,11 +3,9 @@ import { PTW_RENEWAL_WINDOW_HOURS, type PtwStatus } from '@pm/contracts';
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   locationNodes,
-  organisations,
   participants,
   projectMembers,
   ptwPermits,
-  wbsNodes,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
@@ -19,11 +17,6 @@ import type { Appointment } from './domain/parties.js';
 
 export type PermitRow = typeof ptwPermits.$inferSelect;
 export type StoredPermit = PermitRow & { readonly locationPath: string };
-
-export interface CompanyName {
-  readonly en: string;
-  readonly ar: string | null;
-}
 
 /** Permits that occupy their place: sent, and not over. */
 const OCCUPYING: readonly PtwStatus[] = [
@@ -162,40 +155,6 @@ export class PermitRepository extends PermitLedger {
     return row.rowVersion;
   }
 
-  async places(
-    tx: TenantTransaction,
-    projectId: string,
-  ): Promise<{ readonly id: string; readonly path: string }[]> {
-    return tx
-      .select({ id: locationNodes.id, path: locationNodes.path })
-      .from(locationNodes)
-      .where(eq(locationNodes.projectId, projectId));
-  }
-
-  async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
-    const [row] = await tx
-      .select({ path: locationNodes.path })
-      .from(locationNodes)
-      .where(
-        and(
-          eq(locationNodes.projectId, projectId),
-          eq(locationNodes.id, id),
-          isNull(locationNodes.deletedAt),
-        ),
-      );
-    return row?.path ?? null;
-  }
-
-  async isWbsNode(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: wbsNodes.id })
-      .from(wbsNodes)
-      .where(
-        and(eq(wbsNodes.projectId, projectId), eq(wbsNodes.id, id), isNull(wbsNodes.deletedAt)),
-      );
-    return rows.length > 0;
-  }
-
   /** The company of each of these users who sits on the project. */
   async memberCompanies(
     tx: TenantTransaction,
@@ -229,22 +188,6 @@ export class PermitRepository extends PermitLedger {
       .where(
         and(eq(participants.projectId, projectId), eq(participants.organisationId, organisationId)),
       );
-  }
-
-  async companyNames(
-    tx: TenantTransaction,
-    organisationIds: readonly string[],
-  ): Promise<Map<string, CompanyName>> {
-    if (organisationIds.length === 0) return new Map();
-    const rows = await tx
-      .select({
-        id: organisations.id,
-        en: organisations.legalNameEn,
-        ar: organisations.legalNameAr,
-      })
-      .from(organisations)
-      .where(inArray(organisations.id, [...new Set(organisationIds)]));
-    return new Map(rows.map(({ id, en, ar }) => [id, { en, ar }]));
   }
 
   private permits(tx: TenantTransaction) {

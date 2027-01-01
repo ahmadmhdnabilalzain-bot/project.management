@@ -3,7 +3,7 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { participants, projectMembers, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
-import { type Judged, may } from './permit.access.js';
+import { type Judged, may } from '../hse.access.js';
 
 /** Who of the permit's company could decide a step, by the session's own rule (RULINGS §26). */
 export class PermitReviewers {
