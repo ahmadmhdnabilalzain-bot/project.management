@@ -15,7 +15,8 @@ interface Typed {
   /** Whose words, on which revision. */
   readonly owner: string;
   readonly storeOf: (fileId: string) => DraftStore | undefined;
-  readonly commands: ReturnType<typeof useCommentCommands>;
+  /** Absent where nothing takes comments. */
+  readonly commands?: ReturnType<typeof useCommentCommands> | undefined;
   /** Brings the place of a note into view, on whatever file and page it is. */
   readonly reveal: (fileId: string, page: number, at: readonly [number, number]) => void;
 }
@@ -45,7 +46,7 @@ export function useWriting({ owner, storeOf, commands, reveal }: Typed) {
   const opened = useRef(0);
   // Known at once, where the mutation's own state follows a moment later.
   const sent = useRef<number>(undefined);
-  const isSending = commands.add.isPending || commands.change.isPending;
+  const isSending = commands?.add.isPending === true || commands?.change.isPending === true;
 
   const write = (next: Writing | undefined) => {
     latest.current = next;
@@ -89,8 +90,8 @@ export function useWriting({ owner, storeOf, commands, reveal }: Typed) {
 
   const discard = () => {
     write(undefined);
-    commands.add.reset();
-    commands.change.reset();
+    commands?.add.reset();
+    commands?.change.reset();
   };
 
   const placeNote = (note: Extract<Writing, { kind: 'text' }>): boolean => {
@@ -135,7 +136,7 @@ export function useWriting({ owner, storeOf, commands, reveal }: Typed) {
       discard();
       return true;
     }
-    if (isSending || sent.current !== undefined) return false;
+    if (!commands || isSending || sent.current !== undefined) return false;
     const { id } = writing;
     const done = {
       onSuccess: () => {

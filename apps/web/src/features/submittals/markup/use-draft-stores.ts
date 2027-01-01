@@ -2,13 +2,11 @@
  * One draft store for each file the caller may draw on. They outlive the screen: leaving for
  * another page does not stop a save half way, and coming back finds what was drawn.
  */
-import type { MarkupColour, MarkupLayersResponse } from '@pm/contracts';
+import type { MarkupColour, MarkupDocument } from '@pm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useReducer, useState } from 'react';
-import type { ApiClient } from '../../../api/client';
 import { holdUnsent, UNSENT_PREFIX } from '../../../api/unsent-work';
-import { DraftStore } from './draft-store';
-import { draftIo, ownDraft, type Revision } from './queries';
+import { DraftStore, type Saved } from './draft-store';
 
 const registry = new WeakMap<object, Map<string, DraftStore>>();
 
@@ -31,19 +29,27 @@ function storesOf(owner: object): Map<string, DraftStore> {
   return stores;
 }
 
+/** How one file's draft is read and replaced. */
+export interface DraftIo {
+  readonly write: (document: MarkupDocument, rowVersion: number) => Promise<Written>;
+  readonly read: () => Promise<Saved>;
+}
+
+type Written = Saved & { readonly colour: MarkupColour };
+
 interface Drafted {
-  readonly client: ApiClient;
-  readonly revision: Revision;
   readonly revisionId: string;
   /** Whose drafts these are: another person or company never sees them. */
   readonly person: string;
   readonly files: readonly {
     readonly fileId: string;
-    readonly data: MarkupLayersResponse | undefined;
+    /** Absent until the server has said what the caller holds. */
+    readonly own: (Saved & { readonly editable: boolean }) | undefined;
   }[];
+  readonly ioOf: (fileId: string) => DraftIo;
 }
 
-export function useDraftStores({ client, revision, revisionId, person, files }: Drafted) {
+export function useDraftStores({ revisionId, person, files, ioOf }: Drafted) {
   const stores = storesOf(useQueryClient());
   const keyOf = (fileId: string) => `${UNSENT_PREFIX}:${person}:${revisionId}:${fileId}`;
   const [, changed] = useReducer((count: number) => count + 1, 0);
@@ -52,28 +58,29 @@ export function useDraftStores({ client, revision, revisionId, person, files }: 
   // A store is made where the caller may draw, and dropped once nothing of theirs is left.
   useEffect(() => {
     let hasChanged = false;
-    for (const { fileId, data } of files) {
-      if (!data) continue;
+    for (const { fileId, own } of files) {
+      if (!own) continue;
       const key = keyOf(fileId);
       const store = stores.get(key);
-      // Marks that never reached the server stay readable after the step has been taken away.
-      const isLeft = !data.editable && window.sessionStorage.getItem(key) !== null;
-      if (!store && (data.editable || isLeft)) {
-        const io = draftIo(client, revision, fileId);
-        const write: typeof io.write = async (document, rowVersion) => {
+      const server = { rowVersion: own.rowVersion, annotations: own.annotations };
+      // Marks that never reached the server stay readable after the right to draw is gone.
+      const isLeft = !own.editable && window.sessionStorage.getItem(key) !== null;
+      if (!store && (own.editable || isLeft)) {
+        const io = ioOf(fileId);
+        const write = async (document: MarkupDocument, rowVersion: number) => {
           const saved = await io.write(document, rowVersion);
           setColours((now) => ({ ...now, [fileId]: saved.colour }));
           return saved;
         };
-        const options = { server: ownDraft(data), write, read: io.read, key };
+        const options = { server, write, read: io.read, key };
         const made = new DraftStore({ ...options, storage: window.sessionStorage });
         if (isLeft) made.close();
         stores.set(key, made);
         hasChanged = true;
-      } else if (store && data.editable) {
-        store.adopt(ownDraft(data));
+      } else if (store && own.editable) {
+        store.adopt(server);
       } else if (store) {
-        // The step is not the caller's any more. Unsent marks stay on the screen.
+        // The layer is not the caller's to write any more. Unsent marks stay on the screen.
         if (store.isDirty()) store.close();
         else {
           store.dispose();
@@ -99,5 +106,12 @@ export function useDraftStores({ client, revision, revisionId, person, files }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subscribed, revisionId]);
 
-  return { present, storeOf, colours };
+  /** Forgets a draft that the server no longer holds, so that the next one starts afresh. */
+  const drop = (fileId: string) => {
+    stores.get(keyOf(fileId))?.dispose();
+    stores.delete(keyOf(fileId));
+    changed();
+  };
+
+  return { present, storeOf, colours, drop };
 }
