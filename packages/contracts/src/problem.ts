@@ -214,6 +214,8 @@ export const PROBLEM_CODES = {
   aiBudgetRequired: 'AI_BUDGET_REQUIRED',
   /** 422: S3 and S4 data never reaches a model. */
   aiClassNotAllowed: 'AI_CLASS_NOT_ALLOWED',
+  /** 422: a project's hints need the confirmation that its guests were told. */
+  aiGuestTermsMissing: 'AI_GUEST_TERMS_MISSING',
   /** 422: a step cannot be reassigned, because nobody who holds its role may take it. */
   noEligibleAssignee: 'NO_ELIGIBLE_ASSIGNEE',
   /** 422: a step cannot be reassigned, because its role resolves to the same people. */

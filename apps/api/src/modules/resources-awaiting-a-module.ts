@@ -5,8 +5,6 @@
  */
 export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   actual
-  ai_document
-  ai_hint
   ai_platform
   api_key
   approval_step
@@ -26,7 +24,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   cashflow_forecast
   client_decision
   cobie
-  code_basis
   commitment
   competency_requirement
   contract_event

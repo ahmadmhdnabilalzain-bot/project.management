@@ -124,6 +124,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentEncrypted]: 'Password-protected file',
   [PROBLEM_CODES.assistantNotEnabled]: 'Assistant not switched on',
+  [PROBLEM_CODES.aiGuestTermsMissing]: 'Guest terms not confirmed',
   [PROBLEM_CODES.assistantBudgetExhausted]: 'Assistant budget used up',
   [PROBLEM_CODES.aiStatementNotAccepted]: 'Statement not accepted',
   [PROBLEM_CODES.aiGovernmentApprovalRequired]: 'AI is off for government clients',

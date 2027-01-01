@@ -2,6 +2,7 @@ import type { DynamicModule, Type } from '@nestjs/common';
 import type { ModuleSwitches, ProductModuleId } from '@pm/contracts';
 import { createDisabledRoutesModule, controllersOf } from '../platform/modules/disabled-routes.js';
 import { AssistantModule } from './assistant/assistant.module.js';
+import { HintsModule } from './hints/hints.module.js';
 import { AttachmentsModule } from './attachments/attachments.module.js';
 import { AttendanceDevicesModule } from './attendance-devices/attendance-devices.module.js';
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
@@ -63,6 +64,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'forms', module: FormsModule },
   { id: 'handover', module: HandoverModule },
   { id: 'health', module: HealthModule },
+  { id: 'hints', module: HintsModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
   { id: 'notifications', module: NotificationsModule },
   { id: 'openapi', module: OpenApiModule },

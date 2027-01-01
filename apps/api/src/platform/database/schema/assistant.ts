@@ -86,6 +86,9 @@ export const aiProjectFeatureSettings = pgTable(
     projectId: uuid('project_id').notNull(),
     feature: text('feature').notNull(),
     enabled: boolean('enabled').notNull().default(false),
+    /** The hints only: who confirmed that the invited companies were told. */
+    guestTermsConfirmedBy: uuid('guest_terms_confirmed_by'),
+    guestTermsConfirmedAt: timestamp('guest_terms_confirmed_at', { withTimezone: true }),
     ...versionColumns(),
   },
   (table) => [
@@ -99,6 +102,10 @@ export const aiProjectFeatureSettings = pgTable(
       foreignColumns: [projects.tenantId, projects.id],
     }),
     check('ai_project_feature_settings_feature_valid', inList(table.feature, AI_FEATURES)),
+    check(
+      'ai_project_feature_settings_hints_need_guest_terms',
+      sql`not (${table.enabled} and ${table.feature} = 'hints') or ${table.guestTermsConfirmedAt} is not null`,
+    ),
     ...actorForeignKeys(table, 'ai_project_feature_settings'),
     projectScope(table.tenantId, table.projectId),
   ],
