@@ -1,0 +1,172 @@
+import {
+  answerDecisionRoute,
+  createDecisionOptionRoute,
+  createDecisionRoute,
+  listDecisionsRoute,
+  returnDecisionRoute,
+  type RouteContract,
+} from '@pm/contracts';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { TEST_PROJECT } from '../../test/fake-api';
+import { decision, fakeDecisions, type FakeDecisions } from '../../test/fake-decisions';
+import { attachment } from '../../test/fake-submittals';
+import { renderApp } from '../../test/render-app';
+
+const REGISTER = `/projects/${TEST_PROJECT.projectId}/client-decisions`;
+const RECORD = `${REGISTER}/${decision().id}`;
+const CLIENT = ['client_decision:view', 'client_decision:approve'];
+const RAISER = ['client_decision:view', 'client_decision:create'];
+
+async function open(path: string, server: FakeDecisions = {}, permissions = RAISER) {
+  const decisions = fakeDecisions(server);
+  await renderApp({ path, permissions, apiClient: decisions.client });
+  const sent = (route: RouteContract) =>
+    decisions.call.mock.calls
+      .filter(([called]) => called.operationId === route.operationId)
+      .map(([, options]) => options);
+  return { sent };
+}
+
+describe('the log of client decisions', () => {
+  it('opens_on_what_the_client_has_to_decide', async () => {
+    const { sent } = await open(
+      REGISTER,
+      { records: [decision({ actions: ['answer', 'return'] })] },
+      CLIENT,
+    );
+
+    expect(await screen.findByRole('row', { name: /DEC-MT1-0001/ })).toHaveTextContent(
+      'Lobby floor finish',
+    );
+    expect(sent(listDecisionsRoute).at(-1)?.query).toMatchObject({ mine: 'true' });
+    expect(screen.queryByRole('button', { name: 'New decision' })).not.toBeInTheDocument();
+  });
+
+  it('opens_on_everything_when_nothing_waits_and_marks_what_is_late', async () => {
+    await open(REGISTER, { records: [decision({ overdue: true, daysLate: 2 })] });
+
+    const row = await screen.findByRole('row', { name: /DEC-MT1-0001/ });
+    expect(row).toHaveTextContent('Late by 2 working days');
+  });
+
+  it('raises_a_decision_only_with_its_date_and_who_decides', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('button', { name: 'New decision' }));
+    const dialog = screen.getByRole('dialog', { name: 'New decision' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(sent(createDecisionRoute)).toEqual([]);
+
+    await userEvent.type(within(dialog).getByLabelText(/^Title in English/), 'Door handles');
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText(/^Kind of decision/),
+      'Finish selection',
+    );
+    await within(dialog).findByRole('option', { name: 'Palm Developments' });
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Asked of/), 'Palm Developments');
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText(/^Whose work is affected/),
+      'Gulf Build',
+    );
+    await userEvent.type(within(dialog).getByLabelText(/^Decide by/), '2099-04-01');
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText(/^Why this date/),
+      'Agreed in a meeting',
+    );
+    await userEvent.click(within(dialog).getByLabelText('Programme'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(createDecisionRoute)).toHaveLength(1);
+    });
+    expect(sent(createDecisionRoute)[0]?.body).toMatchObject({
+      titleEn: 'Door handles',
+      titleAr: null,
+      dueDate: '2099-04-01',
+      dueReasonCode: 'agreed_in_meeting',
+      effectAreas: ['programme'],
+    });
+  });
+});
+
+describe('one decision', () => {
+  it('lets_the_client_choose_an_option', async () => {
+    const { sent } = await open(
+      RECORD,
+      { records: [decision({ actions: ['answer', 'return'] })] },
+      CLIENT,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Decide' }));
+    const dialog = screen.getByRole('dialog', { name: 'Your decision' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Record the decision' }));
+    expect(sent(answerDecisionRoute)).toEqual([]);
+    await userEvent.click(within(dialog).getByLabelText('Grey granite'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Record the decision' }));
+
+    await waitFor(() => {
+      expect(sent(answerDecisionRoute)).toHaveLength(1);
+    });
+    expect(sent(answerDecisionRoute)[0]).toMatchObject({
+      ifMatch: 3,
+      body: { selectedOptionId: decision().options[1]?.id },
+    });
+  });
+
+  it('does_not_send_back_without_saying_why', async () => {
+    const { sent } = await open(
+      RECORD,
+      { records: [decision({ actions: ['answer', 'return'] })] },
+      CLIENT,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask for other options' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ask for other options' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+    expect(sent(returnDecisionRoute)).toEqual([]);
+    await userEvent.type(within(dialog).getByLabelText(/^What should change/), 'Darker stone.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+
+    await waitFor(() => {
+      expect(sent(returnDecisionRoute)[0]?.body).toEqual({ comment: 'Darker stone.' });
+    });
+  });
+
+  it('shows_why_it_came_back_and_takes_another_option', async () => {
+    const { sent } = await open(RECORD, {
+      records: [decision({ status: 'returned', actions: ['edit'], decisionNote: 'Darker stone.' })],
+    });
+    expect(await screen.findByRole('heading', { name: 'Why it came back' })).toBeInTheDocument();
+    expect(screen.getByText('Darker stone.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add an option' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add an option' });
+    await userEvent.type(within(dialog).getByLabelText(/^Option in English/), 'Black basalt');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(createDecisionOptionRoute)[0]?.body).toMatchObject({ labelEn: 'Black basalt' });
+    });
+  });
+
+  it('offers_nothing_to_someone_who_may_only_read', async () => {
+    await open(RECORD, { files: [attachment({ filename: 'stone.pdf' })] }, [
+      'client_decision:view',
+    ]);
+
+    expect(await screen.findByText('Grey granite')).toBeInTheDocument();
+    for (const name of ['Decide', 'Edit', 'Add an option', 'Upload']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    // A file with no role is not part of the decision, so a reader is not shown it.
+    expect(screen.queryByText('stone.pdf')).not.toBeInTheDocument();
+  });
+
+  it('says_not_found_for_what_the_company_cannot_see', async () => {
+    await open(RECORD, { records: [] });
+
+    expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument();
+  });
+});

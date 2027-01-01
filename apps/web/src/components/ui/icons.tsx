@@ -100,6 +100,16 @@ export function RfiIcon({ className = small }: IconProps) {
   );
 }
 
+/** A way that parts in two: something to be decided. */
+export function DecisionIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 21v-8L5 6M12 13l7-7" />
+      <path d="M5 11V6h5M14 6h5v5" />
+    </Svg>
+  );
+}
+
 export function BellIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
