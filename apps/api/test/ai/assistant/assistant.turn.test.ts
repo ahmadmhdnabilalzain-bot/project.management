@@ -243,3 +243,29 @@ describe('the switches during a turn', () => {
     expect(budget.settle).toHaveBeenCalledWith(TURN, 110);
   });
 });
+
+describe('a deadline that passes while the switches are read', () => {
+  it('ends the turn as a timeout and leaves no rejection nobody hears', async () => {
+    const unheard = vi.fn();
+    process.on('unhandledRejection', unheard);
+    const complete = vi.fn(() => Promise.resolve(reply()));
+    let reads = 0;
+    const { dependencies, budget } = deps(scripted(complete), {
+      modelCallTimeoutMs: 5,
+      // The first read opens the turn; the second, before the model call, is slow.
+      gate: async () => {
+        reads += 1;
+        if (reads > 1) await new Promise((resolve) => setTimeout(resolve, 30));
+        return OPEN;
+      },
+    });
+
+    const result = await runTurn(dependencies, TURN, 'q');
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off('unhandledRejection', unheard);
+
+    expect(unheard).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: 'done' });
+    expect(budget.settle).toHaveBeenCalledWith(TURN, 110);
+  });
+});

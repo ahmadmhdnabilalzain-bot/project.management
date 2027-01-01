@@ -106,6 +106,9 @@ class Conversation {
   }
 
   private async ask(): Promise<ModelReply> {
+    // Before the deadline below is armed: nothing may be awaited between arming it and racing it,
+    // or a deadline that passes meanwhile is a rejection nobody hears, which ends the process.
+    await assertOpen(this.deps);
     const callTimeout = AbortSignal.timeout(
       this.deps.modelCallTimeoutMs ?? ASSISTANT_LIMITS.modelCallTimeoutMs,
     );
@@ -117,7 +120,6 @@ class Conversation {
       signal.addEventListener('abort', give, { once: true });
     });
     if (signal.aborted) throw new ModelUnavailableError('timeout');
-    await assertOpen(this.deps);
     const request: ModelRequest = {
       system: SYSTEM_PROMPT,
       messages: [...this.messages],
