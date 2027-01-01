@@ -4,13 +4,14 @@ import { Button, SheetIcon, SubmittalIcon } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { isRefusal } from '../document-control/file-access';
 import type { DecisionDocuments } from './answer';
+import { isDrawingKind } from './file-roles';
 import { useSaveAttachment } from './document-queries';
 import { useRevisionFiles } from './file-queries';
 
 export type DocumentKind = 'stampedDrawing' | 'stampedDocument' | 'sheet';
 
 export const stampedKind = (kind: SubmittalKind): DocumentKind =>
-  kind === 'shop_drawing' ? 'stampedDrawing' : 'stampedDocument';
+  isDrawingKind(kind) ? 'stampedDrawing' : 'stampedDocument';
 
 /** The documents that are ready, each to open in the viewer of the page or to save. */
 export function ReadyDocuments({

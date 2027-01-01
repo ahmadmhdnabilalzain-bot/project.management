@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { Button, buttonStyles, ErrorState, Select } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { FILE_ROLES_OF_KIND } from './file-roles';
+import { FILE_ROLES_OF_KIND, fileRoleKey } from './file-roles';
 import { useUploadFile } from './file-queries';
 
 const isLocked = (error: Error): boolean =>
@@ -58,7 +58,7 @@ export function UploadForm({
       <Select
         label={t('submittals.files.role')}
         placeholder={t('submittals.files.chooseRole')}
-        options={roles.map((value) => ({ value, label: t(`submittals.files.roles.${value}`) }))}
+        options={roles.map((value) => ({ value, label: t(fileRoleKey(submittal.kind, value)) }))}
         value={role ?? ''}
         error={isTried && !role ? t('submittals.files.roleNeeded') : undefined}
         disabled={upload.isPending}

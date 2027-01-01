@@ -79,6 +79,7 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     titleAr: 'بلاط أرضيات بورسلين',
     specSection: '09 30 13',
     countryOfOrigin: 'ES',
+    activityNodeId: null,
     drawingRef: null,
     disciplineCode: 'AR',
     wbsNodeId: null,

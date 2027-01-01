@@ -264,7 +264,12 @@
     },
     "kind": {
       "mas": "Material",
-      "shop_drawing": "Shop drawing"
+      "shop_drawing": "Shop drawing",
+      "method_statement": "Method statement",
+      "rams": "Risk assessment and method statement",
+      "drawing": "Design drawing",
+      "specification": "Specification",
+      "material_sample": "Material sample"
     },
     "state": {
       "draft": "Draft",
@@ -336,7 +341,8 @@
       "drawingRef": "Drawing reference",
       "files": "Files",
       "wbsNodeId": "Work package",
-      "title": "Title"
+      "title": "Title",
+      "activityNodeId": "Activity"
     },
     "formError": {
       "packageGone": "This work package can no longer be chosen. Choose another.",
@@ -376,7 +382,10 @@
         "compliance_statement": "Compliance statement",
         "test_report": "Test report",
         "sample_photo": "Sample photo",
-        "supporting": "Supporting document"
+        "supporting": "Supporting document",
+        "mainDocument": "Main document",
+        "hazard_summary": "Hazard summary",
+        "sample_submitted": "Sample submitted"
       },
       "status": {
         "pending_upload": "Upload not finished",
@@ -629,6 +638,12 @@
       "code": "Code {{code}}",
       "alreadyHere": "This answer was already sent to this contact on {{date}}.",
       "alreadyElsewhere": "This answer was already sent on {{date}}, to {{name}}."
+    },
+    "activity": {
+      "loading": "Loading activities…",
+      "none": "No activity",
+      "current": "The one already chosen",
+      "loadFailed": "The activities could not be loaded"
     }
   },
   "points": {

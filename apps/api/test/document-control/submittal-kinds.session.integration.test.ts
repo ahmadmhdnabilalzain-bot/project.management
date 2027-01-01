@@ -74,6 +74,16 @@ describe.each(KINDS)('a %s submittal', (kind, fields, roles) => {
 });
 
 describe('the activity a method statement is written for', () => {
+  it('is offered in its own list, apart from the work packages', async () => {
+    const offered = async (query: string) => {
+      const listed = await call('engineer', 'GET', `/submittal-work-packages${query}`);
+      expect(listed.statusCode, listed.body).toBe(200);
+      return listed.json<{ data: { id: string }[] }>().data.map((row) => row.id);
+    };
+    expect(await offered('')).toEqual([trade]);
+    expect(await offered('?nodeType=activity')).toEqual([activity]);
+  });
+
   it('is an activity of the project, not a work package or an unknown id', async () => {
     for (const activityNodeId of [trade, IDS.projectA1]) {
       const refused = await call('engineer', 'POST', '/submittals', {

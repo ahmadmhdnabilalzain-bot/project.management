@@ -13,7 +13,7 @@ import { assertRowVersionMatches } from '../../../platform/concurrency/index.js'
 import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { CursorList, CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
-import { CloseoutRepository } from '../closeout/closeout.repository.js';
+import type { CloseoutRepository } from '../closeout/closeout.repository.js';
 import { loadPoints, unansweredOf } from '../closeout/closeout.points.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from '../submittals/submittal.model.js';
 import { outcomeOf } from '../submittals/submittal.mapper.js';

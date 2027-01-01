@@ -4,6 +4,7 @@ import {
   SUBMITTAL_FILE_ROLES,
   type AttachmentResponse,
   type SubmittalFileRole,
+  type SubmittalKind,
 } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { copyFailureTextKey } from '../../api/copy-failure-text';
@@ -11,6 +12,7 @@ import { ApiError } from '../../api/errors';
 import { isTransient } from '../../api/query-client';
 import { ErrorState } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
+import { fileRoleKey } from './file-roles';
 
 /** The fields the server may name, with the label each has on the form. */
 const FIELDS = [
@@ -38,7 +40,11 @@ interface Named {
  * know is left out. The server's own messages are English and are not shown, but for a file whose
  * copy was refused the message is a code, which has words of its own.
  */
-function useNamed(error: unknown, files: readonly AttachmentResponse[]): readonly Named[] {
+function useNamed(
+  error: unknown,
+  files: readonly AttachmentResponse[],
+  kind: SubmittalKind | undefined,
+): readonly Named[] {
   const { t } = useTranslation(['document-control', 'errors']);
   const format = useFormatters();
   if (!(error instanceof ApiError)) return [];
@@ -67,7 +73,7 @@ function useNamed(error: unknown, files: readonly AttachmentResponse[]): readonl
     if (!path.startsWith('files.')) return undefined;
     const rest = path.slice('files.'.length);
     if (isRole(rest)) {
-      return t('submittals.missing.file', { role: t(`submittals.files.roles.${rest}`) });
+      return t('submittals.missing.file', { role: t(fileRoleKey(kind, rest)) });
     }
     // Otherwise the path names a file by its id.
     const name = files.find((file) => file.id === rest)?.filename;
@@ -106,13 +112,16 @@ export const isOvertaken = (error: unknown): boolean =>
 export function CommandError({
   error,
   files = [],
+  kind,
 }: {
   readonly error: unknown;
   /** The files of the revision, so that one the server names by id is shown by its name. */
   readonly files?: readonly AttachmentResponse[];
+  /** The kind of the record, which names its files. */
+  readonly kind?: SubmittalKind;
 }) {
   const { t } = useTranslation('document-control');
-  const named = useNamed(error, files);
+  const named = useNamed(error, files, kind);
   const words = !isRefused(error)
     ? { title: t('submittals.unconfirmed'), body: t('submittals.unconfirmedBody') }
     : {

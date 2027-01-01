@@ -22,10 +22,14 @@ export function useReloadWorkPackages(scope: ProjectScope, projectId: string) {
 }
 
 /** The work packages a submittal of one project may name, in tree order. */
-export function useWorkPackages(scope: ProjectScope, projectId: string) {
+export function useWorkPackages(
+  scope: ProjectScope,
+  projectId: string,
+  nodeType: 'package' | 'activity' = 'package',
+) {
   const client = useApiClient();
   return useQuery({
-    queryKey: workPackagesKey(scope, projectId),
+    queryKey: [...workPackagesKey(scope, projectId), nodeType],
     queryFn: async ({ signal }): Promise<SubmittalWorkPackage[]> => {
       const all: SubmittalWorkPackage[] = [];
       let cursor: string | undefined;
@@ -33,7 +37,7 @@ export function useWorkPackages(scope: ProjectScope, projectId: string) {
         const { data, status } = await client.call(listSubmittalWorkPackagesRoute, {
           signal,
           params: { projectId },
-          query: { cursor, limit: String(MAX_WORK_PACKAGE_LIST_LIMIT) },
+          query: { cursor, limit: String(MAX_WORK_PACKAGE_LIST_LIMIT), nodeType },
         });
         if (status !== 200) {
           throw unexpectedAnswer(listSubmittalWorkPackagesRoute.operationId, status);

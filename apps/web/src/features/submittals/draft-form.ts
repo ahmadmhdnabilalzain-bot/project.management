@@ -12,6 +12,7 @@ export const DRAFT_FIELDS = [
   'titleAr',
   'disciplineCode',
   'wbsNodeId',
+  'activityNodeId',
   'specSection',
   'countryOfOrigin',
   'drawingRef',
@@ -24,14 +25,26 @@ export const valuesOf = (submittal?: SubmittalResponse): DraftValues => ({
   titleAr: submittal?.titleAr ?? '',
   disciplineCode: submittal?.disciplineCode ?? '',
   wbsNodeId: submittal?.wbsNodeId ?? '',
+  activityNodeId: submittal?.activityNodeId ?? '',
   specSection: submittal?.specSection ?? '',
   countryOfOrigin: submittal?.countryOfOrigin ?? '',
   drawingRef: submittal?.drawingRef ?? '',
 });
 
-/** A material has a country of origin; a shop drawing has a drawing reference. */
+/** The fields that only some kinds ask for. Every other field is asked of all of them. */
+const OWN_FIELDS: Readonly<Record<SubmittalKind, readonly DraftField[]>> = {
+  mas: ['countryOfOrigin'],
+  shop_drawing: ['drawingRef'],
+  method_statement: ['activityNodeId'],
+  rams: ['activityNodeId'],
+  drawing: ['drawingRef'],
+  specification: [],
+  material_sample: [],
+};
+const SOMETIMES = new Set(Object.values(OWN_FIELDS).flat());
+
 export const fieldsOf = (kind: SubmittalKind): readonly DraftField[] =>
-  DRAFT_FIELDS.filter((field) => field !== (kind === 'mas' ? 'drawingRef' : 'countryOfOrigin'));
+  DRAFT_FIELDS.filter((field) => !SOMETIMES.has(field) || OWN_FIELDS[kind].includes(field));
 
 export type DraftErrors = Partial<Record<DraftField, 'titleNeeded' | 'invalid' | 'packageGone'>>;
 

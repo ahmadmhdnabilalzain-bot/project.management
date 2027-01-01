@@ -98,7 +98,9 @@ export function SubmittalActions({
           )
         }
       >
-        {command.error && <CommandError error={command.error} files={files.data ?? []} />}
+        {command.error && (
+          <CommandError error={command.error} files={files.data ?? []} kind={submittal.kind} />
+        )}
       </Dialog>
       <DraftDialog
         projectId={projectId}

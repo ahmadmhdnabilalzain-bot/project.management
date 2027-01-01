@@ -7,12 +7,15 @@ import { useWorkPackageName, useWorkPackages } from './work-packages';
 
 export function WorkPackagePicker({
   projectId,
+  nodeType = 'package',
   value,
   current,
   onChange,
   error,
 }: {
   readonly projectId: string;
+  /** What is picked: a work package, or the activity a method statement is written for. */
+  readonly nodeType?: 'package' | 'activity';
   /** The chosen package, or `''`. */
   readonly value: string;
   /** The names of the package the record holds, which may no longer be offered. */
@@ -23,19 +26,20 @@ export function WorkPackagePicker({
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const name = useWorkPackageName();
-  const packages = useWorkPackages(user, projectId);
+  const packages = useWorkPackages(user, projectId, nodeType);
   const [kept] = useState(value);
+  const words = nodeType === 'package' ? 'workPackage' : 'activity';
   const rows = packages.data ?? [];
   const isElsewhere = kept !== '' && !rows.some((row) => row.id === kept);
 
   return (
     <>
       <Select
-        label={t('submittals.field.wbsNodeId')}
+        label={t(`submittals.field.${nodeType === 'package' ? 'wbsNodeId' : 'activityNodeId'}`)}
         value={value}
         error={error}
         disabled={packages.isPending}
-        placeholder={t(`submittals.workPackage.${packages.isPending ? 'loading' : 'none'}`)}
+        placeholder={t(`submittals.${words}.${packages.isPending ? 'loading' : 'none'}`)}
         options={[
           ...rows.map((row) => ({ value: row.id, label: name(row) })),
           // While loading, only the words that say so are shown.
@@ -43,7 +47,7 @@ export function WorkPackagePicker({
             ? [
                 {
                   value: kept,
-                  label: current ? name(current) : t('submittals.workPackage.current'),
+                  label: current ? name(current) : t(`submittals.${words}.current`),
                 },
               ]
             : []),
@@ -54,7 +58,7 @@ export function WorkPackagePicker({
       />
       {packages.error && !packages.data && (
         <ErrorState
-          title={t('submittals.workPackage.loadFailed')}
+          title={t(`submittals.${words}.loadFailed`)}
           error={packages.error}
           onRetry={() => void packages.refetch()}
           headingLevel={3}

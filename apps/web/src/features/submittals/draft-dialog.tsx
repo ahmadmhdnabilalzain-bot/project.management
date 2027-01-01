@@ -205,13 +205,14 @@ function DraftForm({
         const set = (value: string) => {
           setValues({ ...values, [field]: CAPITALS.has(field) ? value.toUpperCase() : value });
         };
-        if (field === 'wbsNodeId') {
+        if (field === 'wbsNodeId' || field === 'activityNodeId') {
           return (
             <WorkPackagePicker
               key={`${field}-${String(round)}`}
               projectId={projectId}
-              value={values.wbsNodeId}
-              current={submittal?.workPackage ?? null}
+              nodeType={field === 'wbsNodeId' ? 'package' : 'activity'}
+              value={values[field]}
+              current={field === 'wbsNodeId' ? (submittal?.workPackage ?? null) : null}
               error={message(field)}
               onChange={set}
             />

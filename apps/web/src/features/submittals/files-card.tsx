@@ -18,7 +18,7 @@ import { generatedIds } from './answer';
 import { CommandError } from './command-error';
 import { isRefusal } from '../document-control/file-access';
 import { useFileRole, useRevisionFiles } from './file-queries';
-import { FILE_ROLES_OF_KIND } from './file-roles';
+import { FILE_ROLES_OF_KIND, fileRoleKey } from './file-roles';
 import { UploadForm } from './upload-form';
 
 const STATUS_TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
@@ -117,7 +117,7 @@ export function FilesCard({
               {submittal.files.map(({ attachmentId, role, copyState, copyFailureCode }) => (
                 <FileRow
                   key={attachmentId}
-                  role={role}
+                  roleName={t(fileRoleKey(submittal.kind, role))}
                   copy={{ state: copyState, failureCode: copyFailureCode }}
                   file={byId.get(attachmentId)}
                   isShown={shownId === attachmentId}
@@ -193,7 +193,7 @@ export function FilesCard({
         {settled
           .map(
             (file) =>
-              `${t(`submittals.files.roles.${file.role}`)}: ${t(`submittals.files.copy.${settledAs(file)}`)}`,
+              `${t(fileRoleKey(submittal.kind, file.role))}: ${t(`submittals.files.copy.${settledAs(file)}`)}`,
           )
           .join('. ')}
       </p>
@@ -204,7 +204,7 @@ export function FilesCard({
 }
 
 function FileRow({
-  role,
+  roleName,
   copy,
   file,
   isShown,
@@ -212,7 +212,8 @@ function FileRow({
   onShow,
   children,
 }: {
-  readonly role?: SubmittalFileRole;
+  /** What the file is to the submittal; none for a file that is not part of it. */
+  readonly roleName?: string;
   /** Only for a file of the submittal. */
   readonly copy?: Copy;
   /** Absent when the file the submittal names is no longer listed. */
@@ -227,7 +228,7 @@ function FileRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-col items-start gap-1">
-        {role && <span className="font-medium">{t(`submittals.files.roles.${role}`)}</span>}
+        {roleName && <span className="font-medium">{roleName}</span>}
         <span className="text-sm break-all">
           {file ? <bdi>{file.filename}</bdi> : t('submittals.files.unavailable')}
         </span>
@@ -312,7 +313,7 @@ function AddAs({
       label={t('submittals.files.addAs')}
       isLabelHidden
       placeholder={t('submittals.files.addAs')}
-      options={roles.map((value) => ({ value, label: t(`submittals.files.roles.${value}`) }))}
+      options={roles.map((value) => ({ value, label: t(fileRoleKey(submittal.kind, value)) }))}
       value=""
       disabled={isBusy}
       onChange={(event) => {

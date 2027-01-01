@@ -10,7 +10,7 @@ import { wbsNodes } from '../../../platform/database/schema/index.js';
 import type { CursorList, CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import type { SubmittalCaller } from './submittal.model.js';
 import { parentsOf } from './work-package-parents.js';
-import { literally, namableWorkPackages } from './work-package-rule.js';
+import { literally, namableNodes } from './work-package-rule.js';
 
 /**
  * Tree order: a parent directly followed by its children. The path as text does not give it, as
@@ -36,9 +36,9 @@ export class WorkPackageChoices {
   async list(
     caller: SubmittalCaller,
     projectId: string,
-    { q, limit, cursor }: ListSubmittalWorkPackagesQuery,
+    { q, limit, cursor, nodeType }: ListSubmittalWorkPackagesQuery,
   ): Promise<SubmittalWorkPackagePage> {
-    const scope = { tenantId: caller.tenantId, filters: { projectId, q } };
+    const scope = { tenantId: caller.tenantId, filters: { projectId, q, nodeType } };
     const after =
       cursor === undefined
         ? undefined
@@ -57,7 +57,7 @@ export class WorkPackageChoices {
           .from(wbsNodes)
           .where(
             and(
-              namableWorkPackages(projectId),
+              namableNodes(projectId, nodeType),
               after === undefined ? undefined : gt(TREE_ORDER, treeOrderOf(after)),
               q === undefined
                 ? undefined
