@@ -235,10 +235,13 @@ def first_administrator_link() -> str:
         text=True,
         check=False,
     )
-    if result.returncode != 0:
-        print(redact(result.stdout + result.stderr))
+    # The command's log shares standard output with the link and may be written after it.
+    links = [line for line in result.stdout.splitlines() if line.startswith(f"{WEB}/invitation#")]
+    if result.returncode != 0 or len(links) != 1:
+        # The link carries a one-time token: it is not printed.
+        print(redact(result.stderr))
         raise SystemExit("The first administrator was not made.")
-    return result.stdout.strip().splitlines()[-1]
+    return links[0]
 
 
 def test(demo: bool = False, set_up: bool = False) -> int:
