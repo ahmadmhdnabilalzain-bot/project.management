@@ -25,6 +25,7 @@ import { itemContext } from './closeout-item.context.js';
 import { assertCompanies, assertNotItsOwnJudge, isRepair } from './closeout-item.guards.js';
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
 import type { ReviewEngine } from './review/closeout-review.js';
+import { withdrawPendingDueRequest } from './review/closeout-due-request.js';
 import { withdrawPendingWaiver } from './review/closeout-waiver.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
@@ -198,6 +199,10 @@ export class CloseoutItemService {
     if (fields.dueOn !== undefined && fields.dueOn !== item.dueOn) {
       await repository.recordDueMove(tx, caller, item, fields.dueOn, this.deps.clock.now());
     }
+    // A date that was moved, or a provider that was changed, answers what was asked.
+    if (moves || (fields.dueOn !== undefined && fields.dueOn !== item.dueOn)) {
+      await withdrawPendingDueRequest(tx, this.deps.engine, item.id, this.deps.clock.now());
+    }
     await this.note(tx, caller, 'closeout_item.updated', item.id, {
       fields: Object.keys(input),
       ...(moves ? { provider: { from: item.ownerOrgId, to: providerOrgId } } : {}),
@@ -218,7 +223,9 @@ export class CloseoutItemService {
     if (!allowed) throw itemNotEditable();
     if (!input.applies) {
       this.deps.moneyGuard.checkAll({ reason: input.reason });
-      await withdrawPendingWaiver(tx, this.deps.engine, item.id, this.deps.clock.now());
+      const now = this.deps.clock.now();
+      await withdrawPendingWaiver(tx, this.deps.engine, item.id, now);
+      await withdrawPendingDueRequest(tx, this.deps.engine, item.id, now);
     }
     await this.write(
       tx,

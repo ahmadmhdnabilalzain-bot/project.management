@@ -16,6 +16,9 @@ import {
   type CloseoutReason,
   closeoutReasonSchema,
   reopenCloseoutItemRoute,
+  type RequestCloseoutDueDate,
+  requestCloseoutDueDateRoute,
+  requestCloseoutDueDateSchema,
   requestCloseoutWaiverRoute,
   submitCloseoutItemSchema,
   type SubmitCloseoutItem,
@@ -151,6 +154,19 @@ export class CloseoutItemController {
   ): Promise<unknown> {
     const command = { ...handoverRequest(request, projectId), headers: request.headers };
     return send(reply, await this.commands.requestWaiver(command, itemId, body));
+  }
+
+  @Route(requestCloseoutDueDateRoute)
+  @AuthorisedInService()
+  async requestDueDate(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('itemId', idPipe) itemId: string,
+    @Body(new ZodValidationPipe(requestCloseoutDueDateSchema)) body: RequestCloseoutDueDate,
+  ): Promise<unknown> {
+    const command = { ...handoverRequest(request, projectId), headers: request.headers };
+    return send(reply, await this.commands.requestDueDate(command, itemId, body));
   }
 
   @Route(reopenCloseoutItemRoute)

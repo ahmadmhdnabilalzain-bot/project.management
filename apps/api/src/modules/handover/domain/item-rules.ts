@@ -46,6 +46,7 @@ export function actionsFor(viewer: ItemViewer, item: ItemStanding): CloseoutActi
       'request_waiver',
       isWaivable(item) && mayWriteItem(viewer, ownerOrgId) && may('closeout:create'),
     ],
+    ['request_due_date', editable && own && may('closeout:submit')],
     // Nobody of the contractor's side takes an acceptance back, as nobody of it gives one.
     ['reopen', status === 'accepted' && !viewer.contractorSide && may('closeout:reopen')],
   ];

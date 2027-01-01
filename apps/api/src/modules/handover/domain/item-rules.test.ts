@@ -36,6 +36,7 @@ describe('what may be done to an item', () => {
       'submit',
       'set_not_applicable',
       'request_waiver',
+      'request_due_date',
     ]);
     expect(actionsFor(viewer('consultant', false), item)).toEqual([
       'edit',

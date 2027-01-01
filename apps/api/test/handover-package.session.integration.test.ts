@@ -57,7 +57,13 @@ describe('the package', () => {
     const director = await itemOf(who.director, 'om_manual');
     const lead = await itemOf(who.lead, 'om_manual');
 
-    expect(contractor.actions).toEqual(['edit', 'attach', 'submit', 'request_waiver']);
+    expect(contractor.actions).toEqual([
+      'edit',
+      'attach',
+      'submit',
+      'request_waiver',
+      'request_due_date',
+    ]);
     expect(rival.actions).toEqual([]);
     expect(director.actions).toEqual(['set_not_applicable']);
     expect(lead.actions).toEqual(['edit', 'request_waiver']);

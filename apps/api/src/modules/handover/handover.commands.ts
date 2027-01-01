@@ -5,6 +5,8 @@ import {
   type CreateCloseoutItem,
   createCloseoutItemRoute,
   reopenCloseoutItemRoute,
+  type RequestCloseoutDueDate,
+  requestCloseoutDueDateRoute,
   requestCloseoutWaiverRoute,
   type SubmitCloseoutItem,
   submitCloseoutItemRoute,
@@ -42,7 +44,10 @@ export class HandoverCommands {
   constructor(
     private readonly items: Pick<CloseoutItemService, 'create'>,
     private readonly submissions: Pick<CloseoutSubmissionService, 'submit'>,
-    private readonly exceptions: Pick<CloseoutExceptionService, 'requestWaiver' | 'reopen'>,
+    private readonly exceptions: Pick<
+      CloseoutExceptionService,
+      'requestWaiver' | 'requestDueDate' | 'reopen'
+    >,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
     private readonly access: Pick<HandoverAccess, 'may'>,
   ) {}
@@ -74,6 +79,18 @@ export class HandoverCommands {
     const route = { template: requestCloseoutWaiverRoute.path, params: { itemId }, body };
     return this.run(command, route, (tx) =>
       this.exceptions.requestWaiver(tx, command.caller, itemId, body),
+    );
+  }
+
+  requestDueDate(
+    command: HandoverCommand,
+    itemId: string,
+    body: RequestCloseoutDueDate,
+  ): Promise<HandoverCommandResult> {
+    this.assertStill(command, 'closeout:submit');
+    const route = { template: requestCloseoutDueDateRoute.path, params: { itemId }, body };
+    return this.run(command, route, (tx) =>
+      this.exceptions.requestDueDate(tx, command.caller, itemId, body),
     );
   }
 

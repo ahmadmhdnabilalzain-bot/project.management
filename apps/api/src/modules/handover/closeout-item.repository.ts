@@ -84,7 +84,13 @@ export function dueChangesOf(tx: TenantTransaction, itemId: string) {
 /** Keeps a move of an item's due date; `item` is the item as it was before the move. */
 export async function recordDueMove(
   tx: TenantTransaction,
-  { principal, projectId }: HandoverCaller,
+  {
+    principal,
+    projectId,
+  }: {
+    readonly principal: Pick<HandoverCaller['principal'], 'tenantId' | 'userId' | 'orgId'>;
+    readonly projectId: string;
+  },
   item: StoredItem,
   toOn: string | null,
   changedAt: Date,
