@@ -4,12 +4,14 @@ import { actionsOf, isEditable, isProposalComplete, type ProposalFacts } from '.
 
 describe('what a status allows', () => {
   it.each(VARIATION_STATUSES)('offers edit exactly when %s is editable', (status) => {
-    expect(actionsOf(status).includes('edit')).toBe(isEditable(status));
+    expect(actionsOf(status, { submittedAt: null }).includes('edit')).toBe(isEditable(status));
   });
 
   it('offers nothing once withdrawn, and one early warning at most', () => {
-    expect(actionsOf('withdrawn')).toEqual([]);
-    expect(actionsOf('notified')).not.toContain('serve_early_warning');
+    expect(actionsOf('withdrawn', { submittedAt: null })).toEqual([]);
+    expect(actionsOf('notified', { submittedAt: null })).not.toContain('serve_early_warning');
+    expect(actionsOf('draft', { submittedAt: null })).toContain('serve_early_warning');
+    expect(actionsOf('draft', { submittedAt: new Date() })).not.toContain('serve_early_warning');
   });
 });
 

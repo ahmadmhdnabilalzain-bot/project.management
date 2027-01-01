@@ -223,7 +223,7 @@ describe('two first entries of the approval policy', () => {
       currency: 'AED',
       engineerAuthorityMinor: 5,
       ownerReservedCauses: [],
-      ownerApprovalAlways: false,
+      ownerApprovalAlways: true,
     };
     // Another writer's first entry, not yet committed: the request cannot see it, only meet it.
     const rival = await fixture.adminPool.connect();

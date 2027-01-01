@@ -45,7 +45,7 @@ export function toVariationDetail(
             servedOn: earlyWarningServedOn,
             servedTo: earlyWarningServedTo as 'employer' | 'engineer' | 'both',
           },
-    actions: actionsOf(row.status as Variation['status']).filter(mayAct),
+    actions: actionsOf(row.status as Variation['status'], row).filter(mayAct),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     openStep,
   };

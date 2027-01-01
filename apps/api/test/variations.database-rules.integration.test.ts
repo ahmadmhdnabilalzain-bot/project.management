@@ -250,7 +250,33 @@ describe('a variation in review', () => {
     expect(await rows('supervision', set(id, sql`status = 'awaiting_owner'`))).toHaveLength(1);
   });
 
-  it('is approved by the employer where the owner must, and always with its date', async () => {
+  it('is refused by the reviewer guard itself when a reviewer touches more', async () => {
+    // Other rules keep these columns too; the guard of the reviewer answers first, by name.
+    const id = await inReview();
+    const change = set(id, sql`title_en = 'Theirs'`);
+    await expect(
+      rows('supervision', change).catch((error: unknown) => {
+        throw (error as Error).cause;
+      }),
+    ).rejects.toThrow('a reviewer changes the status and nothing else');
+  });
+
+  it('shows the client no working price once it is sent back or recalled', async () => {
+    const price = (id: string) =>
+      sql`select 1 from variation_commercial where variation_id = ${id}`;
+    for (const status of ['returned', 'rejected'] as const) {
+      const id = await inReview();
+      expect(await rows('developer', price(id)), status).toHaveLength(1);
+      await rows('supervision', set(id, sql`status = ${status}`));
+      expect(await rows('developer', price(id)), status).toEqual([]);
+      expect(await rows('mainContractor', price(id)), status).toHaveLength(1);
+    }
+    const recalled = await submitted();
+    await rows('mainContractor', set(recalled, sql`status = 'draft'`));
+    expect(await rows('developer', price(recalled))).toEqual([]);
+  });
+
+  it('is approved by the employer alone, and always with its date', async () => {
     const id = await inReview();
     expect(await refused('supervision', set(id, approve))).toBe(CHECK);
     expect(await refused('developer', set(id, sql`status = 'approved'`))).toBe(CHECK);

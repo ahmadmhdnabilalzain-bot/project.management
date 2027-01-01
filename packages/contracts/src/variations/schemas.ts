@@ -159,7 +159,11 @@ export const approvalPolicyInputSchema = z.strictObject({
   currency,
   engineerAuthorityMinor: z.int().min(0).nullable(),
   ownerReservedCauses: z.array(z.enum(VARIATION_CAUSES)).max(VARIATION_CAUSES.length),
-  ownerApprovalAlways: z.boolean(),
+  ownerApprovalAlways: z
+    .boolean()
+    .describe(
+      'false will let the consultant sign an approval within the delegated authority. Until a variation can be signed only true is taken.',
+    ),
 });
 
 export const approvalPolicySchema = approvalPolicyInputSchema.extend({
