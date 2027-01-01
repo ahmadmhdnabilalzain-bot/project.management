@@ -150,6 +150,12 @@ export const PRODUCT_MODULES = {
       'progress_weight_set',
     ],
   },
+  hse: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['ptw'],
+    recordTypes: ['ptw'],
+  },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.', ['wbs']),
     recordTypes: ['project'],

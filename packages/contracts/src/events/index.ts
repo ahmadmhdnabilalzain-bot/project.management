@@ -2,6 +2,7 @@ import { complianceRequirementChangedV1 } from './compliance/requirement-changed
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
+import { ptwStatusChangedV1 } from './hse/ptw-status-changed.v1.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 import { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
@@ -38,6 +39,7 @@ import { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 import { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
 
 export * from './canonical-json.js';
+export { ptwStatusChangedV1 } from './hse/ptw-status-changed.v1.js';
 export * from './contract-rules.js';
 export * from './contract.js';
 export * from './envelope.js';
@@ -98,7 +100,9 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressWeightSetActivatedV1,
   progressNodeCertifiedV1,
   blockerRaisedV1,
+  ptwStatusChangedV1,
   blockerStatusChangedV1,
+  ptwStatusChangedV1,
   documentCanonicalCopyRequestedV1,
   drawingRevisionSharedV1,
   documentDrawingConversionRequestedV1,

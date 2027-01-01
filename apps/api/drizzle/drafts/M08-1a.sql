@@ -1,0 +1,249 @@
+-- M08-1a: permits to work (design 04-hse-core §2.2). Generated from schema/permits.ts, then the
+-- forced RLS, the guards and the grants. Restore: before any permit is submitted, drop the eight
+-- tables and the function below; after one is, restore the pre-migration backup.
+CREATE TABLE "project_hse_limits" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"limit_key" text NOT NULL,
+	"value" numeric(10, 3) NOT NULL,
+	"source_note" text NOT NULL,
+	"set_by" uuid NOT NULL,
+	"set_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "project_hse_limits_key_uq" UNIQUE("tenant_id","project_id","limit_key"),
+	CONSTRAINT "project_hse_limits_key_valid" CHECK ("project_hse_limits"."limit_key" in ('gas.oxygen.min', 'gas.oxygen.max', 'gas.flammable.max', 'gas.hydrogen_sulphide.max', 'gas.carbon_monoxide.max', 'gas.max_age_minutes'))
+);
+--> statement-breakpoint
+ALTER TABLE "project_hse_limits" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "ptw_checks" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"permit_id" uuid NOT NULL,
+	"run_no" integer NOT NULL,
+	"phase" text NOT NULL,
+	"check_key" text NOT NULL,
+	"passed" boolean NOT NULL,
+	"detail" text NOT NULL,
+	"type_version" integer NOT NULL,
+	"evaluated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "ptw_checks_run_uq" UNIQUE("tenant_id","permit_id","run_no","check_key")
+);
+--> statement-breakpoint
+ALTER TABLE "ptw_checks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "ptw_conflict_acks" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"permit_id" uuid NOT NULL,
+	"conflicting_permit_id" uuid NOT NULL,
+	"reason" text NOT NULL,
+	"acknowledged_by" uuid NOT NULL,
+	"acknowledged_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "ptw_conflict_acks_pair_uq" UNIQUE("tenant_id","permit_id","conflicting_permit_id")
+);
+--> statement-breakpoint
+ALTER TABLE "ptw_conflict_acks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "ptw_permits" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"ref" text NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"type_key" text NOT NULL,
+	"type_version" integer NOT NULL,
+	"location_node_id" uuid NOT NULL,
+	"wbs_node_id" uuid NOT NULL,
+	"description" text NOT NULL,
+	"lang" text NOT NULL,
+	"valid_from" timestamp with time zone NOT NULL,
+	"valid_to" timestamp with time zone NOT NULL,
+	"status" text DEFAULT 'requested' NOT NULL,
+	"holder_user_id" uuid,
+	"issuer_user_id" uuid,
+	"authoriser_user_id" uuid,
+	"files" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"induction_attested" boolean DEFAULT false NOT NULL,
+	"rejected_reason" text,
+	"suspended_reason" text,
+	"suspended_by" uuid,
+	"suspended_at" timestamp with time zone,
+	"handback_note" text,
+	"closed_by" uuid,
+	"closed_at" timestamp with time zone,
+	"workflow_instance_id" uuid,
+	"created_by" uuid NOT NULL,
+	"updated_by" uuid,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"row_version" integer DEFAULT 1 NOT NULL,
+	CONSTRAINT "ptw_permits_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "ptw_permits_owner_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
+	CONSTRAINT "ptw_permits_ref_uq" UNIQUE("tenant_id","project_id","ref"),
+	CONSTRAINT "ptw_permits_type_valid" CHECK ("ptw_permits"."type_key" in ('hot_works', 'confined_space', 'work_at_height', 'deep_excavation', 'lifting', 'live_electrical')),
+	CONSTRAINT "ptw_permits_status_valid" CHECK ("ptw_permits"."status" in ('requested', 'pending_checks', 'rejected', 'issued', 'authorised', 'active', 'suspended', 'expired', 'closed')),
+	CONSTRAINT "ptw_permits_lang_valid" CHECK ("ptw_permits"."lang" in ('en', 'ar')),
+	CONSTRAINT "ptw_permits_window_ordered" CHECK ("ptw_permits"."valid_to" > "ptw_permits"."valid_from"),
+	CONSTRAINT "ptw_permits_issuer_is_not_holder" CHECK ("ptw_permits"."issuer_user_id" is null or ("ptw_permits"."issuer_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."issuer_user_id" <> "ptw_permits"."created_by")),
+	CONSTRAINT "ptw_permits_authoriser_is_third" CHECK ("ptw_permits"."authoriser_user_id" is null or ("ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."issuer_user_id" and "ptw_permits"."authoriser_user_id" <> "ptw_permits"."created_by")),
+	CONSTRAINT "ptw_permits_suspension_whole" CHECK (num_nonnulls("ptw_permits"."suspended_reason", "ptw_permits"."suspended_by", "ptw_permits"."suspended_at") in (0, 3)),
+	CONSTRAINT "ptw_permits_closed_has_record" CHECK (("ptw_permits"."status" = 'closed') = (num_nonnulls("ptw_permits"."handback_note", "ptw_permits"."closed_by", "ptw_permits"."closed_at") = 3))
+);
+--> statement-breakpoint
+ALTER TABLE "ptw_permits" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "ptw_readings" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"permit_id" uuid NOT NULL,
+	"kind" text NOT NULL,
+	"value" numeric(10, 3),
+	"instrument_ref" text,
+	"within_limit" boolean NOT NULL,
+	"taken_by" uuid NOT NULL,
+	"taken_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "ptw_readings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "ptw_renewals" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"permit_id" uuid NOT NULL,
+	"renewal_date" date NOT NULL,
+	"period_start" timestamp with time zone NOT NULL,
+	"valid_to" timestamp with time zone NOT NULL,
+	"renewed_by" uuid NOT NULL,
+	"renewed_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "ptw_renewals_day_uq" UNIQUE("tenant_id","permit_id","renewal_date"),
+	CONSTRAINT "ptw_renewals_window_ordered" CHECK ("ptw_renewals"."valid_to" > "ptw_renewals"."period_start")
+);
+--> statement-breakpoint
+ALTER TABLE "ptw_renewals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "ptw_status_history" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"permit_id" uuid NOT NULL,
+	"seq" bigint GENERATED ALWAYS AS IDENTITY (sequence name "ptw_status_history_seq_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"from_status" text,
+	"to_status" text NOT NULL,
+	"cause" text NOT NULL,
+	"by_user" uuid,
+	"at" timestamp with time zone NOT NULL,
+	CONSTRAINT "ptw_status_history_cause_valid" CHECK ("ptw_status_history"."cause" in ('user', 'expiry')),
+	CONSTRAINT "ptw_status_history_actor" CHECK (("ptw_status_history"."cause" = 'user') = ("ptw_status_history"."by_user" is not null))
+);
+--> statement-breakpoint
+ALTER TABLE "ptw_status_history" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "ptw_team_members" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"permit_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"worker_id" uuid,
+	"user_id" uuid,
+	"employer_org_id" uuid NOT NULL,
+	"role" text NOT NULL,
+	CONSTRAINT "ptw_team_members_one_person" CHECK (num_nonnulls("ptw_team_members"."worker_id", "ptw_team_members"."user_id") = 1)
+);
+--> statement-breakpoint
+ALTER TABLE "ptw_team_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_checks" ADD CONSTRAINT "ptw_checks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_checks" ADD CONSTRAINT "ptw_checks_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_conflict_acks" ADD CONSTRAINT "ptw_conflict_acks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_conflict_acks" ADD CONSTRAINT "ptw_conflict_acks_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_location_fk" FOREIGN KEY ("tenant_id","project_id","location_node_id") REFERENCES "public"."location_nodes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_wbs_fk" FOREIGN KEY ("tenant_id","project_id","wbs_node_id") REFERENCES "public"."wbs_nodes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_holder_fk" FOREIGN KEY ("tenant_id","holder_user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_issuer_fk" FOREIGN KEY ("tenant_id","issuer_user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_permits" ADD CONSTRAINT "ptw_permits_authoriser_fk" FOREIGN KEY ("tenant_id","authoriser_user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_readings" ADD CONSTRAINT "ptw_readings_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_readings" ADD CONSTRAINT "ptw_readings_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_renewals" ADD CONSTRAINT "ptw_renewals_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_renewals" ADD CONSTRAINT "ptw_renewals_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_status_history" ADD CONSTRAINT "ptw_status_history_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_status_history" ADD CONSTRAINT "ptw_status_history_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_team_members" ADD CONSTRAINT "ptw_team_members_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_team_members" ADD CONSTRAINT "ptw_team_members_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id","owner_org_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ptw_team_members" ADD CONSTRAINT "ptw_team_members_employer_fk" FOREIGN KEY ("tenant_id","employer_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "ptw_permits_list_idx" ON "ptw_permits" USING btree ("tenant_id","project_id","created_at","id");--> statement-breakpoint
+CREATE INDEX "ptw_permits_place_idx" ON "ptw_permits" USING btree ("tenant_id","project_id","location_node_id","status");--> statement-breakpoint
+CREATE INDEX "ptw_permits_wbs_idx" ON "ptw_permits" USING btree ("tenant_id","project_id","wbs_node_id");--> statement-breakpoint
+CREATE INDEX "ptw_permits_end_idx" ON "ptw_permits" USING btree ("valid_to","id") WHERE status not in ('expired', 'closed');--> statement-breakpoint
+CREATE INDEX "ptw_readings_permit_idx" ON "ptw_readings" USING btree ("tenant_id","permit_id","taken_at");--> statement-breakpoint
+CREATE INDEX "ptw_status_history_permit_idx" ON "ptw_status_history" USING btree ("tenant_id","permit_id","seq");--> statement-breakpoint
+CREATE UNIQUE INDEX "ptw_team_members_worker_uq" ON "ptw_team_members" USING btree ("tenant_id","permit_id","worker_id","role") WHERE worker_id is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "ptw_team_members_user_uq" ON "ptw_team_members" USING btree ("tenant_id","permit_id","user_id","role") WHERE user_id is not null;--> statement-breakpoint
+CREATE INDEX "ptw_team_members_permit_idx" ON "ptw_team_members" USING btree ("tenant_id","permit_id");--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "project_hse_limits" AS PERMISSIVE FOR ALL TO "pm_app" USING ("project_hse_limits"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "project_hse_limits"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("project_hse_limits"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "project_hse_limits"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "ptw_checks" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_checks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_checks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_checks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_checks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "ptw_conflict_acks" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_conflict_acks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_conflict_acks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_conflict_acks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_conflict_acks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "ptw_expiry_for_tick" ON "ptw_permits" AS PERMISSIVE FOR SELECT TO "pm_timer" USING ("ptw_permits"."status" not in ('expired', 'closed'));--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "ptw_permits" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_permits"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_permits"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_permits"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_permits"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "ptw_readings" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_readings"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_readings"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_readings"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_readings"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "ptw_renewals" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_renewals"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_renewals"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_renewals"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_renewals"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "ptw_status_history" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_status_history"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_status_history"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_status_history"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_status_history"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "ptw_team_members" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_team_members"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_team_members"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_team_members"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_team_members"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "ptw_team_members" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("ptw_team_members"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("ptw_team_members"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+ALTER TABLE "ptw_permits" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ptw_team_members" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ptw_readings" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ptw_checks" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ptw_renewals" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ptw_conflict_acks" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ptw_status_history" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "project_hse_limits" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+-- A permit cannot be used after it ended, whoever writes the row: it is not made active past its
+-- end, and an expired or closed permit does not change again.
+CREATE FUNCTION "ptw_permit_ends"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF OLD.status IN ('expired', 'closed') THEN
+		RAISE EXCEPTION 'a permit that ended cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	IF NEW.status = 'active' AND NEW.valid_to <= now() THEN
+		RAISE EXCEPTION 'a permit past its end cannot be active' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "ptw_permits_ends" BEFORE UPDATE ON "ptw_permits"
+	FOR EACH ROW EXECUTE FUNCTION "ptw_permit_ends"();
+--> statement-breakpoint
+CREATE TRIGGER "ptw_permits_bump_row_version" BEFORE UPDATE ON "ptw_permits"
+	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "ptw_permits" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
+--> statement-breakpoint
+-- The expiry sweep reads ids and the end, never what the permit says.
+GRANT SELECT ("id", "tenant_id", "project_id", "owner_org_id", "status", "valid_to") ON "ptw_permits" TO "pm_timer";
+--> statement-breakpoint
+-- The team list is replaced as a whole.
+GRANT SELECT, INSERT, DELETE ON "ptw_team_members" TO "pm_app";
+--> statement-breakpoint
+-- Readings, check results, renewals, acknowledgements and history are append only.
+GRANT SELECT, INSERT ON "ptw_readings", "ptw_checks", "ptw_renewals", "ptw_conflict_acks", "ptw_status_history" TO "pm_app";
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "project_hse_limits" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("value", "source_note", "set_by", "set_at") ON "project_hse_limits" TO "pm_app";

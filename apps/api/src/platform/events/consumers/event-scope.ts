@@ -44,6 +44,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'progress.weight_set_activated.v1': 'WSH',
   'blocker.raised.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
+  'ptw.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
   // Meetings are reached by record grants.
   'meeting.changed.v1': 'GRT',

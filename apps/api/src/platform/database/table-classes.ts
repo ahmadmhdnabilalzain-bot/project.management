@@ -9,6 +9,7 @@ import { tableClasses as contracts } from '../../modules/contracts/contracts.tab
 import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
+import { tableClasses as hse } from '../../modules/hse/hse.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
 import { tableClasses as signatures } from '../../modules/signatures/signatures.table-classes.js';
@@ -80,6 +81,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'document-jobs', tableClasses: documentJobs },
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
+  { area: 'hse', tableClasses: hse },
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'org-chart', tableClasses: orgChart },

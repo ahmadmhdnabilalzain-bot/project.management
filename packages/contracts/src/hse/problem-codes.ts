@@ -1,0 +1,17 @@
+/** Problem codes that HSE owns (design `docs/design/04-hse-core.md` §6.4). Each is `422`. */
+export const HSE_PROBLEM_CODES = {
+  ptwLeadTimeNotMet: 'PTW_LEAD_TIME_NOT_MET',
+  ptwNotEditable: 'PTW_NOT_EDITABLE',
+  ptwPrerequisiteUnmet: 'PTW_PREREQUISITE_UNMET',
+  ptwTeamInductionInvalid: 'PTW_TEAM_INDUCTION_INVALID',
+  ptwConflictAckRequired: 'PTW_CONFLICT_ACK_REQUIRED',
+  ptwNotPendingChecks: 'PTW_NOT_PENDING_CHECKS',
+  ptwValidityExceeded: 'PTW_VALIDITY_EXCEEDED',
+  ptwNotRenewalDue: 'PTW_NOT_RENEWAL_DUE',
+  ptwPastValidity: 'PTW_PAST_VALIDITY',
+  ptwNotIssued: 'PTW_NOT_ISSUED',
+  ptwNotActive: 'PTW_NOT_ACTIVE',
+  ptwNotSuspended: 'PTW_NOT_SUSPENDED',
+} as const;
+
+export type HseProblemCode = (typeof HSE_PROBLEM_CODES)[keyof typeof HSE_PROBLEM_CODES];
