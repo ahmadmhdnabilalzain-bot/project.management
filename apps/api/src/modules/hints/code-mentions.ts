@@ -1,51 +1,40 @@
 /**
- * What a sentence says about codes: the clause numbers it names and the codes it names. It errs
- * towards finding one, because a code statement nobody can tie to a clause is never shown.
+ * Whether a sentence names a code, a clause or a standard. The words of a hint never do: the
+ * reference shown with it is filled from the corpus. So nothing here reads which clause is meant
+ * (lists, ranges, suffixes and editions would each be a way through); naming one is enough to
+ * drop the hint. It errs towards finding one.
  */
-export interface CodeMentions {
-  readonly clauseNumbers: readonly string[];
-  readonly codes: readonly { readonly name: string; readonly year: string | null }[];
-}
 
-const NUMBER = String.raw`(\p{Nd}+(?:[.\-]\p{Nd}+)*)`;
+/** Words that are about a code by themselves. */
+const ALONE = String.raw`(?<![\p{L}])(?:(?:clause|article|paragraph|code)s?(?![\p{L}])|(?:ال|لل|وال|بال)?(?:بند|بنود|فقرة|فقره|كود|معيار|معايير)(?![\p{L}]))|§`;
 
-const CLAUSE_WORDS = [
-  String.raw`\b(?:clauses?|sections?|articles?|paragraphs?|codes?|standards?)\b`,
-  String.raw`\b(?:cl|sec|sect|art|para)\b\.?`,
-  '§+',
-  String.raw`(?:ال|لل)?(?:بند|مادة|ماده|فقرة|فقره|قسم|كود|معيار|مواصفة)`,
-].join('|');
-
-/** A word for a clause, then perhaps "no.", "رقم" or punctuation, then the number. */
-const CLAUSE = new RegExp(
-  String.raw`(?:${CLAUSE_WORDS})\s*(?:(?:no|number)\b\.?|رقم|#)?[\s:.(\-]*${NUMBER}`,
-  'giu',
-);
+/** Words with other meanings too (a drawing's section, a material), so a number must follow. */
+const WITH_NUMBER = String.raw`(?<![\p{L}])(?:(?:section|standard)s?|sect|sec|cl|art|para|(?:ال|لل|وال|بال)?(?:قسم|مادة|ماده|مواصفة))(?![\p{L}])`;
 
 /** Bodies whose standards are quoted by a number; a drawing's own sheet numbers are not these. */
-const BODIES = 'ACI|AISC|ASCE|ASHRAE|ASTM|AWS|BS|BS EN|CIBSE|DIN|EN|IBC|IEC|IEEE|ISO|NEC|NFPA|UL';
-const STANDARD = new RegExp(String.raw`(?<![\p{L}\p{N}])((?:${BODIES})[\s\-]?\p{Nd}+)`, 'gu');
+const BODIES =
+  'ACI|ADIBC|AISC|ASCE|ASHRAE|ASTM|AWS|BS EN|BS|CIBSE|DIN|EN|IBC|IEC|IEEE|ISO|NEC|NFPA|QCS|SBC|UL';
+
+/** Punctuation and "no." between a word and its number, and letters joined to the number. */
+const SEPARATOR = String.raw`[\s\-:./(#]*`;
+const NUMBER = String.raw`${SEPARATOR}(?:(?:(?:no|number)(?![\p{L}])|رقم)${SEPARATOR})?(?:\p{L}{1,3}[\-.]?)?\p{Nd}`;
+
+const NAMING = new RegExp(
+  [ALONE, `${WITH_NUMBER}${NUMBER}`, String.raw`(?<![\p{L}\p{N}])(?:${BODIES})${NUMBER}`].join('|'),
+  'iu',
+);
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /** Compatibility forms folded, and invisible characters removed, so that neither hides a word. */
 const plain = (message: string) => message.normalize('NFKC').replace(/\p{Cf}/gu, '');
 
-export function codeMentions(message: string, knownCodeIds: readonly string[]): CodeMentions {
+export function namesACode(message: string, knownCodeIds: readonly string[]): boolean {
   const text = plain(message);
-  const known = knownCodeIds.flatMap((codeId) => {
-    const pattern = new RegExp(
-      String.raw`(?<![\p{L}\p{N}])${escaped(codeId)}(?![\p{L}\p{N}])(?:[\s:,(\-]*((?:19|20)\d\d))?`,
-      'giu',
-    );
-    return [...text.matchAll(pattern)].map((match) => ({ name: codeId, year: match[1] ?? null }));
-  });
-  const standards = [...text.matchAll(STANDARD)].map((match) => ({
-    name: match[1] ?? '',
-    year: null,
-  }));
-  return {
-    clauseNumbers: [...text.matchAll(CLAUSE)].map((match) => match[1] ?? ''),
-    codes: [...known, ...standards],
-  };
+  return (
+    NAMING.test(text) ||
+    knownCodeIds.some((codeId) =>
+      new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped(codeId)}(?![\p{L}\p{N}])`, 'iu').test(text),
+    )
+  );
 }

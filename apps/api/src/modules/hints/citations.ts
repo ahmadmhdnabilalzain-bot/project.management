@@ -1,10 +1,11 @@
 /**
  * What a model's hint may say about a code (design §3.3, AH-4). The model gives clause ids only;
  * code, edition, number and excerpt are filled from the clauses that were supplied to the run.
- * A statement that cannot be tied to one of them is dropped, never shown unlabelled.
+ * Stricter than the design, which allows a message to name what it cites: the words name nothing,
+ * so they can never name something else.
  */
 import { createHash } from 'node:crypto';
-import { codeMentions } from './code-mentions.js';
+import { namesACode } from './code-mentions.js';
 import type { CodeBasisEntry, CodeClause } from './code-corpus.js';
 
 export interface ClaimedHint {
@@ -44,28 +45,13 @@ export function checkCitations(hint: ClaimedHint, context: CitationContext): Cit
   if (cited.length !== hint.clauseIds.length) return { kept: false };
   // A practice hint cites nothing and a code claim cites something.
   if ((hint.claimKind === 'code_requirement') !== cited.length > 0) return { kept: false };
-  if (!saysOnlyWhatItCites(hint.message, cited, context)) return { kept: false };
+  const knownCodeIds = [...context.basis, ...supplied].map((entry) => entry.codeId);
+  if (namesACode(hint.message, knownCodeIds)) return { kept: false };
   return {
     kept: true,
     claimKind: hint.claimKind,
     refs: cited.map((clause) => refOf(clause, corpusVersion)),
   };
-}
-
-/** Every code, edition and clause that the sentence names is one of those it cites. */
-function saysOnlyWhatItCites(
-  message: string,
-  cited: readonly CodeClause[],
-  { supplied, basis }: CitationContext,
-): boolean {
-  const knownCodeIds = [...new Set([...basis, ...supplied].map((entry) => entry.codeId))];
-  const { clauseNumbers, codes } = codeMentions(message, knownCodeIds);
-  return (
-    clauseNumbers.every((number) => cited.some((clause) => clause.clauseNumber === number)) &&
-    codes.every(({ name, year }) =>
-      cited.some((clause) => clause.codeId === name && (year === null || clause.edition === year)),
-    )
-  );
 }
 
 const refOf = (clause: CodeClause, corpusVersion: string): ClauseRef => ({

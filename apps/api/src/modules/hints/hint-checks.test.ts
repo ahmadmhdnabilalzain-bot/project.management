@@ -148,6 +148,16 @@ describe('what a hint may say about a code', () => {
     'بند 9 يتطلب تصنيفًا.',
     'المادة رقم ٩ تنطبق.',
     'راجع للبند 9.',
+    'البند أ-5 ينطبق.',
+    'Section R302.5 applies.',
+    'Section A4.2 applies.',
+    'Sections 4.2, 9.9 and 12 apply.',
+    'See code SBC-201.',
+    'Required by the fire code.',
+    'Per nfpa no. 13.',
+    'BS-EN 1366 is not met.',
+    'ASTM E119 rating missing.',
+    'المادة رقم (٩) تنطبق.',
   ])('drops a practice hint that names a code: %s', (message) => {
     expect(judge('practice', message, [])).toEqual({ kept: false });
   });
@@ -155,24 +165,22 @@ describe('what a hint may say about a code', () => {
   it.each([
     'Sheet AR-101 is called out and is not in the set.',
     'Door D 12 has no schedule entry.',
-    'The wall is 200 mm on plan and 150 mm in section 3-3.',
+    'The wall is 200 mm on plan and 150 mm in the cut.',
+    'The section of the slab is 200 mm.',
+    'The external wall material is not named in the legend.',
+    'المادة غير مذكورة في مفتاح الرسم.',
   ])('keeps a practice hint about the drawing itself: %s', (message) => {
-    const kept = judge('practice', message, []).kept;
-    // A section mark of a drawing reads like a clause, and is dropped rather than shown.
-    expect(kept).toBe(!/section \d/i.test(message));
+    expect(judge('practice', message, []).kept).toBe(true);
   });
 
   it.each([
-    ['another clause', 'Clause 9.9 asks for a fire rating.'],
-    ['another code', 'NFPA 285 asks for a fire rating.'],
-    ['another edition', 'FX-FIRE 2018 asks for a fire rating.'],
-  ])('drops a code claim whose words name %s than it cites', (_name, message) => {
+    'Clause 9.9 asks for a fire rating.',
+    'Clauses 4.2, 9.9 ask for a fire rating.',
+    'Section 4.2a asks for a fire rating.',
+    'NFPA 285 asks for a fire rating.',
+    '2018 edition of FX-FIRE asks for a fire rating.',
+    'FX-FIRE 2021, clause 4.2: the panel states no fire rating.',
+  ])('drops a code claim whose words name a code, even the cited one: %s', (message) => {
     expect(judge('code_requirement', message, ['fx-fire-2021-4.2'])).toEqual({ kept: false });
-  });
-
-  it('keeps a code claim that names what it cites', () => {
-    const message = 'FX-FIRE 2021, clause 4.2: the panel states no fire rating.';
-
-    expect(judge('code_requirement', message, ['fx-fire-2021-4.2']).kept).toBe(true);
   });
 });
