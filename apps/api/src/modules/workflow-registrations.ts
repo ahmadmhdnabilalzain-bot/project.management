@@ -8,6 +8,7 @@ import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import type { Database } from '../platform/database/database.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
+import { blockerRegistration, buildBlockerWorkflow } from './blockers/blocker.registration.js';
 import {
   buildSubmittalWorkflow,
   submittalRegistration,
@@ -34,6 +35,7 @@ const registrations = (
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
+  blockerRegistration(buildBlockerWorkflow()),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

@@ -18,7 +18,13 @@ function common(blocker: Blocker) {
   };
 }
 
-const about = ({ principal, projectId }: BlockerViewer, blocker: Blocker) => ({
+/** Who an event says acted: only the person's id and the project. */
+export interface EventViewer {
+  readonly principal: Pick<BlockerViewer['principal'], 'userId'>;
+  readonly projectId: string;
+}
+
+const about = ({ principal, projectId }: EventViewer, blocker: Blocker) => ({
   aggregateId: blocker.id,
   aggregateVersion: blocker.rowVersion,
   projectId,
@@ -47,7 +53,7 @@ export async function emitRaised(
 export async function emitStatusChanged(
   outbox: Outbox,
   tx: TenantTransaction,
-  viewer: BlockerViewer,
+  viewer: EventViewer,
   blocker: Blocker,
   change?: 'redated' | 'cancelled' | 'reassigned',
 ): Promise<void> {

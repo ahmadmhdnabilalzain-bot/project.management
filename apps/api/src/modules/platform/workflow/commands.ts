@@ -23,6 +23,11 @@ import type { BusinessCalendarSource } from './tenant-business-calendar.js';
 export interface SubmitCommand {
   readonly actor: ActorContext;
   readonly record: RecordRef;
+  /**
+   * The id of the new instance, for a module that stored it on its record before submitting: a
+   * second write to the record would give the record a new version nobody asked for.
+   */
+  readonly instanceId?: string | undefined;
   /** The submission runs on its current published version; a revision keeps its predecessor's key. */
   readonly templateKey: string;
   readonly factsPublic: Readonly<Record<string, Scalar>>;

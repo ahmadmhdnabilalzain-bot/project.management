@@ -23,6 +23,16 @@ import {
   TENANT_A,
 } from './project-structure-fixture.js';
 
+/**
+ * The fixture's people have no sign-in, so the approval engine could offer them no step. These
+ * tests are of the register's own rules; `blockers.engine.session` runs the engine.
+ */
+export const NO_ENGINE = {
+  start: () => Promise.resolve(),
+  decide: () => Promise.resolve(false),
+  follow: () => Promise.resolve(),
+};
+
 export const NOW = new Date('2026-12-22T08:00:00Z');
 
 export interface Company {
@@ -98,6 +108,7 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
     outbox: new Outbox(),
     clock: { now: () => NOW },
     logger: { info: (fields: unknown) => logged.push(fields as Record<string, unknown>) },
+    flow: NO_ENGINE,
   };
   const holders = new ResponsibilityService({
     repository: new ResponsibilityRepository(),

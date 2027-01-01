@@ -18,6 +18,8 @@ CREATE POLICY "tenant_project_scope" ON "blocker_late_notices" AS PERMISSIVE FOR
 ALTER TABLE "blocker_late_notices" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 REVOKE ALL ON "blocker_late_notices" FROM PUBLIC;--> statement-breakpoint
 GRANT SELECT, INSERT ON "blocker_late_notices" TO "pm_app";--> statement-breakpoint
+-- The raise names the engine instance of the blocker.
+GRANT UPDATE ("workflow_instance_id") ON "blockers" TO "pm_app";--> statement-breakpoint
 -- The lateness job (pm_timer) reads ids and the date only, and writes nothing.
 GRANT SELECT ("id", "tenant_id", "project_id", "needed_by", "status", "deleted_at") ON "blockers" TO "pm_timer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "blocker_id") ON "blocker_late_notices" TO "pm_timer";

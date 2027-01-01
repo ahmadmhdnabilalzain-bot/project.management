@@ -3,9 +3,10 @@ import { Test } from '@nestjs/testing';
 import type { Principal } from '@pm/policy';
 import { AppModule } from '../../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../../src/bootstrap/configure-http-app.js';
+import { BlockerFlow } from '../../src/modules/blockers/blocker.flow.js';
 import { Database } from '../../src/platform/database/database.js';
 import { testConfig } from './attachments-fixtures.js';
-import type { BlockerFixture } from './blocker-fixture.js';
+import { type BlockerFixture, NO_ENGINE } from './blocker-fixture.js';
 
 /** The booted application over the fixture's database, with `caller` standing for the session. */
 export async function startBlockerApp(
@@ -22,6 +23,8 @@ export async function startBlockerApp(
         onApplicationShutdown: () => Promise.resolve(),
       }),
     )
+    .overrideProvider(BlockerFlow)
+    .useValue(NO_ENGINE)
     .compile();
   const built = moduleRef.createNestApplication<NestFastifyApplication>(
     createFastifyAdapter(config),

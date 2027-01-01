@@ -14,6 +14,10 @@ The cross-party blocker register. Design: `docs/design/blocker-register.md`.
 | Files (photos) of a blocker          | `blocker.attachments.ts`                                     |
 | Counts, and the list for an activity | `blocker.overview.ts`, `blocker.overview.repository.ts`      |
 | Reporting a blocker past its date    | `blocker.late.job.ts`, `blocker.late.repository.ts`          |
+| Calls into the approval engine       | `blocker.flow.ts`                                            |
+| What a decision writes, who may      | `blocker.workflow.ts`, `blocker.reviewers.ts`                |
+| The engine template                  | `blocker.chain.ts`, `blocker.registration.ts`                |
+| What a step writes                   | `blocker.transitions.ts`                                     |
 | Who is told, and what they are shown | `blocker.recipients.ts`, `blocker.describe.ts`               |
 | Every read and write of the tables   | `blocker.repository.ts`                                      |
 

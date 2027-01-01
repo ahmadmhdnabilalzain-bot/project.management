@@ -31,7 +31,7 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
     .overrideProvider(Database)
     .useValue(new InMemoryAttendanceRepository().database())
     .overrideProvider(WORKFLOW_RECORD_TYPES)
-    .useValue(['submittal', 'wir', 'rfi'])
+    .useValue(['blocker', 'submittal', 'wir', 'rfi'])
     .compile();
   const app = moduleRef.createNestApplication(createFastifyAdapter(config));
   closers.push(() => app.close());
@@ -62,7 +62,7 @@ class TestRecordModule implements OnModuleInit {
 
 describe('the start of the application and the record modules', () => {
   it('starts when the module that owns the record type is switched off', async () => {
-    const registry = await start('document-control,quality');
+    const registry = await start('blockers,document-control,quality');
 
     expect(() => registry.forRecordType('submittal')).toThrow(
       'This module is not enabled on this installation.',

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import type { BlockerFlow } from './blocker.flow.js';
 import type { BlockerSummary } from '@pm/contracts';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -54,6 +56,7 @@ export interface BlockerServiceDependencies {
   readonly moneyGuard: MoneyGuard;
   readonly audit: AuditWriter;
   readonly outbox: Outbox;
+  readonly flow: Pick<BlockerFlow, 'start'>;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
 }
@@ -313,9 +316,11 @@ export class BlockerService extends Blockers {
       series: BLOCKER_SERIES,
     });
     const now = clock.now();
+    const workflowInstanceId = randomUUID();
     const blockerId = await insertGuarded(() =>
       repository.insert(tx, {
         ...newRow(input, holder.blockingOrgId),
+        workflowInstanceId,
         discipline,
         tenantId: principal.tenantId,
         projectId,
@@ -349,6 +354,7 @@ export class BlockerService extends Blockers {
     });
     const stored = await repository.findStored(tx, projectId, blockerId);
     await emitRaised(outbox, tx, viewer, stored);
+    await this.deps.flow.start(tx, viewer, stored, { instanceId: workflowInstanceId });
     // The audit chain keeps hashes, so support reads the routing from this line.
     this.deps.logger.info(
       {
