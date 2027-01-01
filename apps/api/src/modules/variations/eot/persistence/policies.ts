@@ -31,7 +31,7 @@ export const claimPolicies = (table: ClaimColumns) => [
     to: pmApp,
     withCheck: ownContractor(table),
   }),
-  pgPolicy('eot_claim_contractor_update', {
+  pgPolicy('eot_claim_party_update', {
     as: 'restrictive',
     for: 'update',
     to: pmApp,
