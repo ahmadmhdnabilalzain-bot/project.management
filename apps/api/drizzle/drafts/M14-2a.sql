@@ -170,3 +170,177 @@ CREATE POLICY "tender_membership_delete" ON "tender_invitations" AS RESTRICTIVE 
 --> statement-breakpoint
 -- A draft's invitations are added and removed; who may answer one comes with the bidder's sign-in.
 GRANT SELECT, INSERT, DELETE ON "tender_invitations" TO "pm_app";
+--> statement-breakpoint
+CREATE TABLE "tender_draft_items" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"tender_id" uuid NOT NULL,
+	"position" integer NOT NULL,
+	"drawing_revision_id" uuid NOT NULL,
+	CONSTRAINT "tender_draft_items_revision_uq" UNIQUE("tenant_id","tender_id","drawing_revision_id"),
+	CONSTRAINT "tender_draft_items_position_uq" UNIQUE("tenant_id","tender_id","position")
+);
+--> statement-breakpoint
+ALTER TABLE "tender_draft_items" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tender_draft_items" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "tender_issue_items" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"tender_id" uuid NOT NULL,
+	"position" integer NOT NULL,
+	"issue_id" uuid NOT NULL,
+	"drawing_revision_id" uuid NOT NULL,
+	"file_sha256" text,
+	CONSTRAINT "tender_issue_items_revision_uq" UNIQUE("tenant_id","issue_id","drawing_revision_id")
+);
+--> statement-breakpoint
+ALTER TABLE "tender_issue_items" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tender_issue_items" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "tender_issues" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"tender_id" uuid NOT NULL,
+	"issue_no" integer NOT NULL,
+	"baseline_set_ids" uuid[] DEFAULT '{}' NOT NULL,
+	"issued_by" uuid NOT NULL,
+	"issued_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "tender_issues_no_uq" UNIQUE("tenant_id","tender_id","issue_no"),
+	CONSTRAINT "tender_issues_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "tender_issues_issue_no_valid" CHECK ("tender_issues"."issue_no" >= 0)
+);
+--> statement-breakpoint
+ALTER TABLE "tender_issues" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tender_issues" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tenders" DROP CONSTRAINT "tenders_status_valid";
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "ref" text;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "issued_at" timestamp (3) with time zone;
+--> statement-breakpoint
+ALTER TABLE "tender_draft_items" ADD CONSTRAINT "tender_draft_items_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_draft_items" ADD CONSTRAINT "tender_draft_items_tender_fk" FOREIGN KEY ("tenant_id","project_id","tender_id") REFERENCES "public"."tenders"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_draft_items" ADD CONSTRAINT "tender_draft_items_revision_fk" FOREIGN KEY ("tenant_id","project_id","drawing_revision_id") REFERENCES "public"."drawing_revisions"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_issue_items" ADD CONSTRAINT "tender_issue_items_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_issue_items" ADD CONSTRAINT "tender_issue_items_issue_fk" FOREIGN KEY ("tenant_id","project_id","issue_id") REFERENCES "public"."tender_issues"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_issue_items" ADD CONSTRAINT "tender_issue_items_revision_fk" FOREIGN KEY ("tenant_id","project_id","drawing_revision_id") REFERENCES "public"."drawing_revisions"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_issues" ADD CONSTRAINT "tender_issues_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_issues" ADD CONSTRAINT "tender_issues_tender_fk" FOREIGN KEY ("tenant_id","project_id","tender_id") REFERENCES "public"."tenders"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_issues" ADD CONSTRAINT "tender_issues_issued_by_fk" FOREIGN KEY ("tenant_id","issued_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+CREATE UNIQUE INDEX "tenders_ref_uq" ON "tenders" USING btree ("tenant_id","project_id","ref");
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_issued_at_by_status" CHECK (("tenders"."status" = 'draft') = ("tenders"."issued_at" is null));
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_status_valid" CHECK ("tenders"."status" in ('draft', 'issued'));
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "tender_draft_items" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tender_draft_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_draft_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tender_draft_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_draft_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tender_membership" ON "tender_draft_items" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (is_tender_member("tender_draft_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_insert" ON "tender_draft_items" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (is_tender_member("tender_draft_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_delete" ON "tender_draft_items" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (is_tender_member("tender_draft_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "tender_issue_items" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tender_issue_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_issue_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tender_issue_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_issue_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tender_membership" ON "tender_issue_items" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (is_tender_member("tender_issue_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_insert" ON "tender_issue_items" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (is_tender_member("tender_issue_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_delete" ON "tender_issue_items" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (is_tender_member("tender_issue_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "tender_issues" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tender_issues"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_issues"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tender_issues"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_issues"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tender_membership" ON "tender_issues" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (is_tender_member("tender_issues"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_insert" ON "tender_issues" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (is_tender_member("tender_issues"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_delete" ON "tender_issues" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (is_tender_member("tender_issues"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON "tender_draft_items" TO "pm_app";
+--> statement-breakpoint
+-- What was issued is a record: rows are added, never changed or removed.
+GRANT SELECT, INSERT ON "tender_issues" TO "pm_app";
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "tender_issue_items" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("status", "ref", "issued_at") ON "tenders" TO "pm_app";
+--> statement-breakpoint
+-- An issued package no longer changes, whoever asks. The service answers before this does.
+-- Addenda (slice T-3) write later issues beside the first and widen this then.
+CREATE FUNCTION public.tender_draft_only() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_tender uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.tender_id ELSE NEW.tender_id END;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.tenders t WHERE t.id = v_tender AND t.status <> 'draft') THEN
+    RAISE EXCEPTION 'the package of an issued tender does not change'
+      USING ERRCODE = '23514', HINT = 'TENDER_NOT_DRAFT';
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.tender_issue_immutable() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  RAISE EXCEPTION 'an issue of a tender does not change' USING ERRCODE = '23514';
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.tenders_issued_frozen() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_moving text[] := ARRAY['updated_at', 'updated_by', 'row_version'];
+BEGIN
+  IF OLD.status <> 'draft' AND to_jsonb(NEW) - v_moving IS DISTINCT FROM to_jsonb(OLD) - v_moving THEN
+    RAISE EXCEPTION 'an issued tender does not change'
+      USING ERRCODE = '23514', HINT = 'TENDER_NOT_DRAFT';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER "tender_criteria_draft_only" BEFORE INSERT OR DELETE ON "tender_criteria"
+  FOR EACH ROW EXECUTE FUNCTION public.tender_draft_only();
+--> statement-breakpoint
+CREATE TRIGGER "tender_boq_items_draft_only" BEFORE INSERT OR DELETE ON "tender_boq_items"
+  FOR EACH ROW EXECUTE FUNCTION public.tender_draft_only();
+--> statement-breakpoint
+CREATE TRIGGER "tender_draft_items_draft_only" BEFORE INSERT OR DELETE ON "tender_draft_items"
+  FOR EACH ROW EXECUTE FUNCTION public.tender_draft_only();
+--> statement-breakpoint
+CREATE TRIGGER "tender_invitations_draft_only" BEFORE INSERT OR DELETE ON "tender_invitations"
+  FOR EACH ROW EXECUTE FUNCTION public.tender_draft_only();
+--> statement-breakpoint
+CREATE TRIGGER "tender_issues_immutable" BEFORE UPDATE OR DELETE ON "tender_issues"
+  FOR EACH ROW EXECUTE FUNCTION public.tender_issue_immutable();
+--> statement-breakpoint
+CREATE TRIGGER "tender_issue_items_immutable" BEFORE UPDATE OR DELETE ON "tender_issue_items"
+  FOR EACH ROW EXECUTE FUNCTION public.tender_issue_immutable();
+--> statement-breakpoint
+CREATE TRIGGER "tenders_issued_frozen" BEFORE UPDATE ON "tenders"
+  FOR EACH ROW EXECUTE FUNCTION public.tenders_issued_frozen();
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.tender_draft_only() FROM PUBLIC;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.tender_issue_immutable() FROM PUBLIC;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.tenders_issued_frozen() FROM PUBLIC;

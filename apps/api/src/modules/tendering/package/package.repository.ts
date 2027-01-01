@@ -1,5 +1,9 @@
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
-import { tenderBoqItems, tenderCriteria } from '../../../platform/database/schema/index.js';
+import {
+  tenderBoqItems,
+  tenderCriteria,
+  tenderDraftItems,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { BoqItem, Criterion, NewBoqItem, NewCriterion } from './package.model.js';
 
@@ -43,6 +47,26 @@ export class PackageRepository {
     if (rows.length === 0) return;
     await tx
       .insert(tenderCriteria)
+      .values(rows.map((row, position) => ({ ...row, ...key, position })));
+  }
+
+  async documents(tx: TenantTransaction, tenderId: string) {
+    return tx
+      .select({ id: tenderDraftItems.id, drawingRevisionId: tenderDraftItems.drawingRevisionId })
+      .from(tenderDraftItems)
+      .where(eq(tenderDraftItems.tenderId, tenderId))
+      .orderBy(asc(tenderDraftItems.position));
+  }
+
+  async replaceDocuments(
+    tx: TenantTransaction,
+    key: TenderKey,
+    rows: readonly { drawingRevisionId: string }[],
+  ): Promise<void> {
+    await tx.delete(tenderDraftItems).where(eq(tenderDraftItems.tenderId, key.tenderId));
+    if (rows.length === 0) return;
+    await tx
+      .insert(tenderDraftItems)
       .values(rows.map((row, position) => ({ ...row, ...key, position })));
   }
 

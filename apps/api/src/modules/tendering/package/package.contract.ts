@@ -4,6 +4,7 @@ import { CRITERION_KINDS } from '../../../platform/database/schema/index.js';
 import { BASE, common, problem, tags, tenderSchema } from '../tendering.contract.js';
 
 export const MAX_CRITERIA = 50;
+export const MAX_DOCUMENTS = 500;
 export const MAX_BOQ_ITEMS = 2000;
 export const MAX_BOQ_PAGE = 500;
 export const DEFAULT_BOQ_PAGE = 100;
@@ -68,6 +69,16 @@ export const replaceBoqRequestSchema = z.strictObject({
 });
 export type ReplaceBoqRequest = z.infer<typeof replaceBoqRequestSchema>;
 
+export const replaceItemsRequestSchema = z.strictObject({
+  items: z
+    .array(z.strictObject({ drawingRevisionId: z.uuid() }))
+    .max(MAX_DOCUMENTS)
+    .refine((items) => new Set(items.map((i) => i.drawingRevisionId)).size === items.length, {
+      error: 'each drawing revision once',
+    }),
+});
+export type ReplaceItemsRequest = z.infer<typeof replaceItemsRequestSchema>;
+
 export const boqQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_BOQ_PAGE).default(DEFAULT_BOQ_PAGE),
   cursor: z
@@ -106,11 +117,17 @@ export type CriteriaListResponse = z.infer<typeof criteriaListSchema>;
 export const boqListSchema = z.object({ data: z.array(boqItemResponse), page });
 export type BoqListResponse = z.infer<typeof boqListSchema>;
 
+export const itemListSchema = z.object({
+  data: z.array(z.object({ id: z.uuid(), drawingRevisionId: z.uuid() })),
+  page,
+});
+export type ItemListResponse = z.infer<typeof itemListSchema>;
+
 const ONE = `${BASE}/{tenderId}`;
 const written = { description: 'The tender at its new version.', schema: tenderSchema };
 const writeProblems = {
   409: problem('STALE_VERSION.'),
-  422: problem('STAGE_GATE_CLOSED or MONEY_IN_TEXT.'),
+  422: problem('STAGE_GATE_CLOSED, TENDER_NOT_DRAFT or MONEY_IN_TEXT.'),
   428: problem('PRECONDITION_REQUIRED.'),
   ...common,
 };
@@ -149,4 +166,28 @@ export const replaceBoqRoute = defineRoute({
   summary: 'Replace the bill of quantities of a draft',
   tags,
   responses: { 200: written, ...writeProblems },
+});
+
+export const listItemsRoute = defineRoute({
+  operationId: 'listTenderItems',
+  method: 'get',
+  path: `${ONE}/items`,
+  summary: 'The drawings picked for a tender package',
+  tags,
+  responses: { 200: { description: 'All of them.', schema: itemListSchema }, ...common },
+});
+
+export const replaceItemsRoute = defineRoute({
+  operationId: 'replaceTenderItems',
+  method: 'put',
+  path: `${ONE}/items`,
+  summary: 'Pick the drawings of a draft: published revisions issued for tender',
+  tags,
+  responses: {
+    200: written,
+    ...writeProblems,
+    422: problem(
+      'STAGE_GATE_CLOSED, TENDER_NOT_DRAFT, REFERENCE_INVALID or ITEM_NOT_ISSUED_FOR_TENDER.',
+    ),
+  },
 });

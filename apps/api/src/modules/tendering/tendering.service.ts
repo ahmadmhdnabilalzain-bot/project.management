@@ -4,12 +4,14 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import type { StageLock } from './tendering.repository.js';
 import type { TenderAccess } from './tendering.access.js';
 import {
   deadlinesOutOfOrder,
   employerInvalid,
   parentContractInvalid,
   tenderForbidden,
+  tenderNotDraft,
   tenderNotFound,
   titleRequired,
 } from './tendering.errors.js';
@@ -19,6 +21,7 @@ import type {
   Tender,
   TenderCaller,
   TenderChange,
+  TenderIssueChange,
   TenderKind,
 } from './tendering.model.js';
 import type { TenderPosition, TenderRepository } from './tendering.repository.js';
@@ -65,6 +68,11 @@ export class TenderService {
 
   async get(tx: TenantTransaction, caller: TenderCaller, id: string): Promise<Tender> {
     return this.requireReadable(tx, caller, id, 'tender_package:view');
+  }
+
+  /** Takes the tender's row lock. A tender the caller is not on is not found and not locked. */
+  async lock(tx: TenantTransaction, id: string): Promise<void> {
+    await this.deps.repository.lock(tx, id);
   }
 
   /** Also asked before a stored answer is replayed. */
@@ -127,15 +135,20 @@ export class TenderService {
     });
   }
 
-  /** The draft the caller may change now: `404`, `403` or `422 STAGE_GATE_CLOSED` otherwise. */
+  /**
+   * The draft the caller may change now: `404`, `403`, `422 TENDER_NOT_DRAFT` or
+   * `422 STAGE_GATE_CLOSED` otherwise. A caller that will move the stage asks for its lock now.
+   */
   async requireEditable(
     tx: TenantTransaction,
     caller: TenderCaller,
     id: string,
     permission: Permission = 'tender_package:edit',
+    lock: StageLock = 'share',
   ): Promise<Tender> {
     const tender = await this.requireReadable(tx, caller, id, permission);
-    await this.deps.access.requireStage(tx, caller, permission, tender.kind);
+    if (tender.status !== 'draft') throw tenderNotDraft();
+    await this.deps.access.requireStage(tx, caller, permission, tender.kind, lock);
     return tender;
   }
 
@@ -166,8 +179,8 @@ export class TenderService {
       changedFields,
     }: {
       readonly expectedRowVersion: number;
-      readonly change?: TenderChange;
-      readonly action: 'tender.draft_changed' | 'tender.package_changed';
+      readonly change?: TenderChange | TenderIssueChange;
+      readonly action: 'tender.draft_changed' | 'tender.package_changed' | 'tender.issued';
       readonly changedFields: readonly string[];
     },
   ): Promise<Tender> {
@@ -222,7 +235,7 @@ export class TenderService {
   private async record(
     tx: TenantTransaction,
     { principal, projectId }: TenderCaller,
-    action: 'tender.drafted' | 'tender.draft_changed' | 'tender.package_changed',
+    action: 'tender.drafted' | 'tender.draft_changed' | 'tender.package_changed' | 'tender.issued',
     id: string,
     changedFields: readonly string[] = [],
   ): Promise<Tender> {
@@ -237,7 +250,7 @@ export class TenderService {
       recordId: id,
       after: { kind, status, rowVersion, changedFields: [...changedFields].sort() },
     });
-    this.deps.logger.info({ projectId, tenderId: id, action }, 'Tender draft saved');
+    this.deps.logger.info({ projectId, tenderId: id, action }, 'Tender saved');
     return tender;
   }
 }

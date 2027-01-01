@@ -7,9 +7,19 @@ import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
+import { NumberingService } from '../../platform/numbering/index.js';
+import { ProjectStages } from '../../platform/project-stages/project-stages.js';
 import { InvitationController } from './invitations/invitation.controller.js';
 import { InvitationRepository } from './invitations/invitation.repository.js';
 import { InvitationService } from './invitations/invitation.service.js';
+import { IssueController } from './issue/issue.controller.js';
+import { IssueRepository } from './issue/issue.repository.js';
+import { IssueService } from './issue/issue.service.js';
+import {
+  NoBaselineSets,
+  TENDER_BASELINES,
+  type TenderBaselines,
+} from './issue/tender-baselines.js';
 import { PackageController } from './package/package.controller.js';
 import { PackageRepository } from './package/package.repository.js';
 import { PackageService } from './package/package.service.js';
@@ -22,7 +32,7 @@ import { TenderService } from './tendering.service.js';
 /** Tendering (design `docs/design/tender.md`): tender headers of the three kinds (T-1) and the package of a draft. */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [TenderController, PackageController, InvitationController],
+  controllers: [TenderController, PackageController, InvitationController, IssueController],
   providers: [
     { provide: TenderRepository, useFactory: () => new TenderRepository() },
     {
@@ -76,6 +86,24 @@ import { TenderService } from './tendering.service.js';
           logger,
         });
       },
+    },
+    { provide: TENDER_BASELINES, useFactory: () => new NoBaselineSets() },
+    {
+      provide: IssueService,
+      inject: [TenderService, TENDER_BASELINES, NumberingService, ProjectStages],
+      useFactory: (
+        tenders: TenderService,
+        baselines: TenderBaselines,
+        numbering: NumberingService,
+        stages: ProjectStages,
+      ): IssueService =>
+        new IssueService({
+          tenders,
+          repository: new IssueRepository(),
+          baselines,
+          numbering,
+          stages,
+        }),
     },
     {
       provide: TenderCommands,

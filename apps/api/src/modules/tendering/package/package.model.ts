@@ -33,3 +33,7 @@ export interface BoqItem extends NewBoqItem {
   readonly descriptionEn: string | null;
   readonly descriptionAr: string | null;
 }
+
+export interface DraftDocument {
+  readonly drawingRevisionId: string;
+}

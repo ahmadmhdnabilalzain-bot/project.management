@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { drawingRevisions } from '../../../../modules/document-control/register/drawings.schema.js';
 import { inList, tenantIdColumn } from '../common.js';
 import { organisations } from '../organisations.js';
 import { users } from '../users.js';
@@ -201,6 +202,98 @@ export const tenderInvitations = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }),
     check('tender_invitations_status_valid', inList(table.status, INVITATION_STATUSES)),
+    ...tenderChildPolicies(table),
+  ],
+).enableRLS();
+
+/** The drawings picked for a draft. Issuing copies them into the frozen issue. */
+export const tenderDraftItems = pgTable(
+  'tender_draft_items',
+  {
+    ...ownColumns(),
+    drawingRevisionId: uuid('drawing_revision_id').notNull(),
+  },
+  (table) => [
+    unique('tender_draft_items_revision_uq').on(
+      table.tenantId,
+      table.tenderId,
+      table.drawingRevisionId,
+    ),
+    unique('tender_draft_items_position_uq').on(table.tenantId, table.tenderId, table.position),
+    foreignKey({
+      name: 'tender_draft_items_tender_fk',
+      columns: [table.tenantId, table.projectId, table.tenderId],
+      foreignColumns: [tenders.tenantId, tenders.projectId, tenders.id],
+    }),
+    foreignKey({
+      name: 'tender_draft_items_revision_fk',
+      columns: [table.tenantId, table.projectId, table.drawingRevisionId],
+      foreignColumns: [drawingRevisions.tenantId, drawingRevisions.projectId, drawingRevisions.id],
+    }),
+    ...tenderChildPolicies(table),
+  ],
+).enableRLS();
+
+/** One issue of the package: 0 for the first, then one per addendum. Never changed. */
+export const tenderIssues = pgTable(
+  'tender_issues',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    tenderId: uuid('tender_id').notNull(),
+    issueNo: integer('issue_no').notNull(),
+    /** The frozen sets of document control that hold these revisions. */
+    baselineSetIds: uuid('baseline_set_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    issuedBy: uuid('issued_by').notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('tender_issues_no_uq').on(table.tenantId, table.tenderId, table.issueNo),
+    unique('tender_issues_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
+    foreignKey({
+      name: 'tender_issues_tender_fk',
+      columns: [table.tenantId, table.projectId, table.tenderId],
+      foreignColumns: [tenders.tenantId, tenders.projectId, tenders.id],
+    }),
+    foreignKey({
+      name: 'tender_issues_issued_by_fk',
+      columns: [table.tenantId, table.issuedBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    check('tender_issues_issue_no_valid', sql`${table.issueNo} >= 0`),
+    ...tenderChildPolicies(table),
+  ],
+).enableRLS();
+
+export const tenderIssueItems = pgTable(
+  'tender_issue_items',
+  {
+    ...ownColumns(),
+    issueId: uuid('issue_id').notNull(),
+    drawingRevisionId: uuid('drawing_revision_id').notNull(),
+    /** The file as issued. Null while the revision holds no file. */
+    fileSha256: text('file_sha256'),
+  },
+  (table) => [
+    unique('tender_issue_items_revision_uq').on(
+      table.tenantId,
+      table.issueId,
+      table.drawingRevisionId,
+    ),
+    foreignKey({
+      name: 'tender_issue_items_issue_fk',
+      columns: [table.tenantId, table.projectId, table.issueId],
+      foreignColumns: [tenderIssues.tenantId, tenderIssues.projectId, tenderIssues.id],
+    }),
+    foreignKey({
+      name: 'tender_issue_items_revision_fk',
+      columns: [table.tenantId, table.projectId, table.drawingRevisionId],
+      foreignColumns: [drawingRevisions.tenantId, drawingRevisions.projectId, drawingRevisions.id],
+    }),
     ...tenderChildPolicies(table),
   ],
 ).enableRLS();

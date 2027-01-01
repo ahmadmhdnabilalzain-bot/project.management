@@ -7,4 +7,7 @@ export const tableClasses: AreaTableClasses = {
   tender_criteria: 'TND',
   tender_boq_items: 'TND',
   tender_invitations: 'TND',
+  tender_draft_items: 'TND',
+  tender_issues: 'TND',
+  tender_issue_items: 'TND',
 };

@@ -4,7 +4,6 @@ import {
   participants,
   tenderInvitations,
   tenderParty,
-  tenders,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Invitation } from './invitation.model.js';
@@ -20,11 +19,6 @@ const columns = {
 
 /** The only code that reads or writes `tender_invitations`. The database shows members only. */
 export class InvitationRepository {
-  /** Holds the tender's row until the transaction ends, so that a write cannot cross an issue. */
-  async lockTender(tx: TenantTransaction, tenderId: string): Promise<void> {
-    await tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.id, tenderId)).for('update');
-  }
-
   async list(tx: TenantTransaction, tenderId: string): Promise<readonly Invitation[]> {
     return this.select(tx)
       .where(eq(tenderInvitations.tenderId, tenderId))

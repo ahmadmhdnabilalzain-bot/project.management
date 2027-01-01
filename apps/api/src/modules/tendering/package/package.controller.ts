@@ -18,6 +18,13 @@ import {
   criteriaListSchema,
   listBoqRoute,
   listCriteriaRoute,
+  type ItemListResponse,
+  itemListSchema,
+  listItemsRoute,
+  MAX_DOCUMENTS,
+  replaceItemsRequestSchema,
+  replaceItemsRoute,
+  type ReplaceItemsRequest,
   MAX_CRITERIA,
   replaceBoqRequestSchema,
   replaceBoqRoute,
@@ -108,6 +115,40 @@ export class PackageController {
     const expectedRowVersion = parseIfMatch(request.headers['if-match']);
     const tender = await this.database.withScope(scope, (tx) =>
       this.service.replaceBoqItems(tx, caller, tenderId, { ...body, expectedRowVersion }),
+    );
+    return written(reply, tender);
+  }
+
+  @Route(listItemsRoute)
+  @AuthorisedInService()
+  async items(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('tenderId', idPipe) tenderId: string,
+  ): Promise<ItemListResponse> {
+    const { caller, scope } = tenderRequest(request, projectId);
+    const rows = await this.database.withScope(scope, (tx) =>
+      this.service.documents(tx, caller, tenderId),
+    );
+    return itemListSchema.parse({
+      data: rows,
+      page: { limit: MAX_DOCUMENTS, nextCursor: null },
+    });
+  }
+
+  @Route(replaceItemsRoute)
+  @AuthorisedInService()
+  async replaceItems(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('tenderId', idPipe) tenderId: string,
+    @Body(new ZodValidationPipe(replaceItemsRequestSchema)) body: ReplaceItemsRequest,
+  ): Promise<TenderResponse> {
+    const { caller, scope } = tenderRequest(request, projectId);
+    const expectedRowVersion = parseIfMatch(request.headers['if-match']);
+    const tender = await this.database.withScope(scope, (tx) =>
+      this.service.replaceDocuments(tx, caller, tenderId, { ...body, expectedRowVersion }),
     );
     return written(reply, tender);
   }

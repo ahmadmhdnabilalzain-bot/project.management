@@ -5,7 +5,7 @@ import { Database } from '../../../platform/database/database.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../../platform/idempotency/index.js';
-import { keyedCreate } from '../tendering.commands.js';
+import { keyedPost } from '../tendering.commands.js';
 import { idParamSchema } from '../tendering.contract.js';
 import { tenderRequest } from '../tendering.controller.js';
 import {
@@ -64,10 +64,10 @@ export class InvitationController {
     @Body(new ZodValidationPipe(inviteRequestSchema)) body: InviteRequest,
   ): Promise<InvitationResponse> {
     const { caller, scope } = tenderRequest(request, projectId);
-    const result = await keyedCreate(
+    const result = await keyedPost(
       this.idempotency,
       { caller, scope, headers: request.headers },
-      { routeTemplate: inviteRoute.path, pathParams: { projectId, tenderId }, body },
+      { routeTemplate: inviteRoute.path, pathParams: { projectId, tenderId }, body, status: 201 },
       async (tx) => ({
         body: response(await this.service.invite(tx, caller, tenderId, body.bidderOrgId)),
       }),

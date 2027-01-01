@@ -2,7 +2,8 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { FreeText, MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { TenderCaller, Tender } from '../tendering.model.js';
 import type { TenderService } from '../tendering.service.js';
-import type { NewBoqItem, NewCriterion } from './package.model.js';
+import { requireIssuedForTender } from './issued-documents.js';
+import type { DraftDocument, NewBoqItem, NewCriterion } from './package.model.js';
 import type { PackageRepository, TenderKey } from './package.repository.js';
 
 export interface PackageServiceDependencies {
@@ -62,12 +63,33 @@ export class PackageService {
     return tender;
   }
 
+  async documents(tx: TenantTransaction, caller: TenderCaller, tenderId: string) {
+    await this.deps.tenders.get(tx, caller, tenderId);
+    return this.deps.repository.documents(tx, tenderId);
+  }
+
+  async replaceDocuments(
+    tx: TenantTransaction,
+    caller: TenderCaller,
+    tenderId: string,
+    { expectedRowVersion, items }: { expectedRowVersion: number; items: DraftDocument[] },
+  ): Promise<Tender> {
+    await this.deps.tenders.requireEditable(tx, caller, tenderId);
+    await requireIssuedForTender(
+      tx,
+      items.map((item) => item.drawingRevisionId),
+    );
+    const tender = await this.moveOn(tx, caller, tenderId, expectedRowVersion, 'documents');
+    await this.deps.repository.replaceDocuments(tx, key(caller, tenderId), items);
+    return tender;
+  }
+
   private moveOn(
     tx: TenantTransaction,
     caller: TenderCaller,
     tenderId: string,
     expectedRowVersion: number,
-    part: 'criteria' | 'boqItems',
+    part: 'criteria' | 'boqItems' | 'documents',
   ): Promise<Tender> {
     return this.deps.tenders.write(tx, caller, tenderId, {
       expectedRowVersion,

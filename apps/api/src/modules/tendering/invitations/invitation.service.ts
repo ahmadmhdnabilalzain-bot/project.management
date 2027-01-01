@@ -37,9 +37,9 @@ export class InvitationService {
     tenderId: string,
     bidderOrgId: string,
   ): Promise<Invitation> {
+    await this.deps.tenders.lock(tx, tenderId);
     await this.assertMayInvite(tx, caller, tenderId);
     const { repository } = this.deps;
-    await repository.lockTender(tx, tenderId);
     const { principal, projectId } = caller;
     const id = (await repository.isInvitable(tx, tenderId, bidderOrgId))
       ? await repository.insert(tx, {
@@ -63,8 +63,8 @@ export class InvitationService {
     tenderId: string,
     invitationId: string,
   ): Promise<void> {
+    await this.deps.tenders.lock(tx, tenderId);
     await this.deps.tenders.requireEditable(tx, caller, tenderId, 'tender_invitation:edit');
-    await this.deps.repository.lockTender(tx, tenderId);
     if (!(await this.deps.repository.remove(tx, tenderId, invitationId))) throw tenderNotFound();
     await this.record(tx, caller, 'tender.invitation_removed', invitationId, { tenderId });
   }

@@ -44,6 +44,9 @@ export interface Tender extends TenderSettings {
   readonly titleAr: string | null;
   readonly scopeLabel: string | null;
   readonly status: TenderStatus;
+  /** Null until issue, and on a subcontract tender. */
+  readonly ref: string | null;
+  readonly issuedAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly rowVersion: number;
@@ -68,3 +71,10 @@ export type TenderChange = Optional<TenderSettings> & {
   readonly titleAr?: string | null | undefined;
   readonly scopeLabel?: string | null | undefined;
 };
+
+/** What issuing writes on the header. */
+export interface TenderIssueChange {
+  readonly status: 'issued';
+  readonly ref: string | null;
+  readonly issuedAt: Date;
+}

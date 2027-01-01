@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { contract } from '../../../../modules/contracts/persistence/schema.js';
@@ -26,7 +27,7 @@ import { projects } from '../projects.js';
 /** The kinds the owner tenders (L-045, L-049). The employer is the developer. */
 export const OWNER_TENDER_KINDS = ['main_contract', 'mep_contract'] as const;
 export const TENDER_KINDS = [...OWNER_TENDER_KINDS, 'subcontract'] as const;
-export const TENDER_STATUSES = ['draft'] as const;
+export const TENDER_STATUSES = ['draft', 'issued'] as const;
 export const ENVELOPE_MODES = ['single', 'two_envelope'] as const;
 export const EVALUATION_METHODS = ['lowest_compliant', 'weighted'] as const;
 export const CONTRACT_FORMS = ['fidic_red', 'fidic_yellow', 'fidic_silver_epc', 'bespoke'] as const;
@@ -70,6 +71,9 @@ export const tenders = pgTable(
     titleAr: text('title_ar'),
     scopeLabel: text('scope_label'),
     status: text('status').notNull().default('draft'),
+    /** Given at issue. A subcontract tender has none yet: a shared series would count them. */
+    ref: text('ref'),
+    issuedAt: stamped('issued_at'),
     // What the tender asks of its bidders (design 4.4). Free to change while it is a draft.
     envelopeMode: text('envelope_mode', { enum: ENVELOPE_MODES }).notNull().default('single'),
     evaluationMethod: text('evaluation_method', { enum: EVALUATION_METHODS })
@@ -109,6 +113,11 @@ export const tenders = pgTable(
       foreignColumns: [participants.tenantId, participants.projectId, participants.id],
     }),
     ...actorForeignKeys(table, 'tenders'),
+    uniqueIndex('tenders_ref_uq').on(table.tenantId, table.projectId, table.ref),
+    check(
+      'tenders_issued_at_by_status',
+      sql`(${table.status} = 'draft') = (${table.issuedAt} is null)`,
+    ),
     check('tenders_kind_valid', inList(table.kind, TENDER_KINDS)),
     check('tenders_status_valid', inList(table.status, TENDER_STATUSES)),
     check(

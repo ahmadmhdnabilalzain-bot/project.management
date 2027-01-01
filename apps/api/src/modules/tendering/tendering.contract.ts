@@ -95,6 +95,8 @@ export const tenderSchema = z.object({
   titleAr: z.string().nullable(),
   scopeLabel: z.string().nullable(),
   status: z.enum(TENDER_STATUSES),
+  ref: z.string().nullable(),
+  issuedAt: z.iso.datetime().nullable(),
   envelopeMode: z.enum(ENVELOPE_MODES),
   evaluationMethod: z.enum(EVALUATION_METHODS),
   weightTechnicalPct: z.number().int().nullable(),
