@@ -1,8 +1,8 @@
 # Handover
 
-**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and eleven workers run since 15:29. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and twenty workers were started between 15:29 and 15:40. The demo on Render is deleted (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-103), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-104), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
@@ -177,7 +177,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `6c61d5f8` (#514). Eleven Sonnet workers run as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every five minutes (L-093).
+`main` is at `6c61d5f8` (#514). Twenty Sonnet workers were started as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every five minutes (L-093).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -193,7 +193,9 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W10 | `session_01VEtrwm9tZxarAqz2HPeeBg` | M18-3a, M18-4b, M18-5a |
 | W11 | `session_01VEtrwmmde3Zd5wzv8kV2bJ` | M04-4a, M04-5a, the page of M05-4b, M04-6b |
 
-**Next, as places free up:** #348, #416 then M19-1a, documents (M02-6a), variations (M13-1a), the portals (L61-PORTAL, L61-RECORD), Dependabot.
+W12 to W20, by title in the list of sessions: variations (M13); documents and specification (M02-6a, M02-10a, M02-7a, M23-1a, M23-1b, M23-2a); authorities (M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b); client decisions (M17); handover (M15); safety (M08); chat (M21); #416 then the assistant (M19); portals, claim screens, #348 and L61-RECORD.
+
+**Next, as places free up:** tender (M14), quality (M07-3a and after), material samples (M16, after M02-6a), company stamps (M03-5a, after P-DOC2), attendance (M10-3a), P-SEARCH, M02-14, P-MEDIA, L59-RELEASE, Dependabot.
 
 **Decided:** the consultant who reviews a document may also download its CAD file; a client and other contractors may not (#502).
 

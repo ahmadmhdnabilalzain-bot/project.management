@@ -257,6 +257,7 @@ Every cloud worker follows this section. Its own brief names only the lane, the 
 ### How you work
 
 - **One branch and one draft pull request per slice.** A new slice starts from main on `claude/p4-<slug>`. Push to your own branches only. Never merge a pull request, never start a sub-session or sub-agent, never force-push.
+- **The checks of GitHub are shared** by all workers. Push your branch often, but open a new draft pull request only when its slice is complete and your own checks pass.
 - **Status for the leader** stands at the top of the pull request text and is always current: the head, what is done, what is not verified, questions, and the word READY FOR REVIEW when it is. It is the only channel: do not use `send_message` or `send_later`, which can stop at a prompt nobody answers.
 - **Never run `sleep`** to wait for CI. Go on with the next slice of the lane, stacked on the first if it needs it.
 - **Push at least every 30 minutes.** Work that is not pushed is lost with the machine.

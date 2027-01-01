@@ -1242,3 +1242,14 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the approval of up to 50 USD a month (L-081, L-089) is suspended until the owner says that the project is done. No session switches a Render service on or creates one.
 - **Enforced in:** `docs/HANDOVER.md`.
 - **Status:** active
+
+### L-104 — 2027-01-01 — As many sub sessions as needed, and finish soon
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:37 UTC, after the leader had given the number of pending pieces and the target of the project.
+- **Verbatim:**
+
+  > all good. open as many sub sessions as you need. we need to finish as soon as possible all those pendings
+
+- **Interpretation:** the target as told is confirmed. All twenty places of L-029 are used, and a place that becomes free gets the next lane at once. Quality and reviews stay as they are.
+- **Enforced in:** `docs/HANDOVER.md`, "Active work".
+- **Status:** active

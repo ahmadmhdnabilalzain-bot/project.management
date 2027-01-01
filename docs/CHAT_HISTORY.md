@@ -696,6 +696,8 @@ half an hour after the first.
 - Leader, 15:29: eleven workers started. The plan was corrected: step 1 no longer holds up the lanes that need nothing from it, and the dashboards come before the screens that use them.
 - Owner, about 15:30 and 15:33: take the project off Render, and spend nothing there until it is fully done (L-102, L-103). Leader: the ten services are suspended. The database could only be deleted in the dashboard. The owner asked how, got the steps, and deleted the whole project; the leader checked that nothing of the demo is left.
 - Leader, the audit of the plan: nine things the owner had asked for had no slice and have one now; nine states in the list of pending builds were wrong against the code and are corrected; releases 2 to 5 are cut into slices.
+- Owner, about 15:35: how many features are pending, and confirm the target of the project. Leader: 52 pieces finished and about 191 pending (127 in release 1, 64 in the later ones, a first estimate), and the target in ten lines.
+- Owner, about 15:37: "all good", open as many sub sessions as needed and finish as soon as possible (L-104). Leader: nine more workers, twenty in all.
 
 ## Arabic wording that needs a native reader
 
