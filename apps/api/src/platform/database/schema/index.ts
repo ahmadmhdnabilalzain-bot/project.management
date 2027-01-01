@@ -213,6 +213,10 @@ export {
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
 export {
+  drawingNoteDrafts,
+  drawingNotes,
+} from '../../../modules/document-control/notes/drawing-notes.schema.js';
+export {
   closeoutItem,
   closeoutItemDueChange,
   closeoutItemRound,

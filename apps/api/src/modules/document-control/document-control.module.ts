@@ -9,6 +9,9 @@ import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.j
 import { CloseoutController } from './closeout/closeout.controller.js';
 import { CloseoutRepository } from './closeout/closeout.repository.js';
 import { CloseoutService } from './closeout/closeout.service.js';
+import { DrawingNotesController } from './notes/drawing-notes.controller.js';
+import { DrawingNotesRepository } from './notes/drawing-notes.repository.js';
+import { DrawingNotesService } from './notes/drawing-notes.service.js';
 import { MarkupController } from './markup/markup.controller.js';
 import { MarkupRepository } from './markup/markup.repository.js';
 import { MarkupService } from './markup/markup.service.js';
@@ -120,6 +123,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   controllers: [
     CloseoutController,
     DrawingController,
+    DrawingNotesController,
     LocationController,
     MarkupController,
     PinController,
@@ -264,6 +268,25 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           reviews: new SubmittalReviewRepository(),
           moneyGuard,
           audit,
+        }),
+    },
+    {
+      provide: DrawingNotesService,
+      inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
+      useFactory: (
+        database: Database,
+        idempotency: IdempotencyService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new DrawingNotesService({
+          database,
+          repository: new DrawingNotesRepository(),
+          idempotency,
+          moneyGuard,
+          audit,
+          clock,
         }),
     },
     {
