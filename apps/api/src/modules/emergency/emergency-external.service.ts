@@ -90,7 +90,6 @@ export class EmergencyExternalService extends EmergencyWrites {
       id,
       {
         change,
-        phoneSha256,
       },
     );
     logger.info({ projectId: viewer.projectId, contactId: id, change }, 'Emergency service saved');

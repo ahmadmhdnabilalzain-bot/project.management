@@ -3,170 +3,31 @@
  * manager and project manager keep it, and what a reader sees follows the organisation chart.
  */
 import { randomUUID } from 'node:crypto';
-import type { EmergencyEntryView, EmergencyPlanView } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Database } from '../src/platform/database/database.js';
 import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
-import { type Person, seatsOn } from './support/seats.js';
+  as,
+  BASE,
+  line,
+  list,
+  named,
+  ok,
+  OTHER_PHONE,
+  PARTIES,
+  patch,
+  PHONE,
+  post,
+  PROJECT,
+  ROLE,
+  run,
+  startSite,
+  stopSite,
+  TENANT,
+  tree,
+  who,
+} from './support/emergency-site.js';
 
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const OTHER_PROJECT = randomUUID();
-const ROLE = randomUUID();
-const BASE = `/api/v1/projects/${PROJECT}`;
-const PHONE = '+971000000111';
-const OTHER_PHONE = '+971000000222';
-
-let fixture: MigratedPostgres;
-let database: Database;
-let app: StartedAuthApp;
-const people = new Map<string, Person>();
-const browsers = new Map<string, Browser>();
-
-const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
-
-const PARTIES = [
-  ['hse', 'main_contractor', 'hse_manager'],
-  ['manager', 'main_contractor', 'project_manager'],
-  ['foreman', 'main_contractor', 'foreman'],
-  ['resident', 'supervision_consultant', 'resident_engineer'],
-  ['representative', 'developer', 'developer_representative'],
-] as const;
-
-async function company(project: string, partyType: string, role: string): Promise<Person> {
-  const person = await seatsOn(run, TENANT).seat(project);
-  await run(`update organisations set party_types = array[$2]::text[] where id = $1`, [
-    person.organisationId,
-    partyType,
-  ]);
-  await run(`update participants set party_type = $2 where id = $1`, [
-    person.participantId,
-    partyType,
-  ]);
-  await run(
-    `update project_member_roles set role_key = $2,
-       abac_conditions = '{"disciplines":"all","locations":"all"}' where project_member_id in
-       (select id from project_members where user_id = $1)`,
-    [person.userId, role],
-  );
-  return person;
-}
-
-const who = (name: string): Person => {
-  const person = people.get(name);
-  if (!person) throw new Error(`Nobody is called ${name}.`);
-  return person;
-};
-
-async function as(name: string): Promise<Browser> {
-  let browser = browsers.get(name);
-  if (!browser) {
-    browser = new Browser(app);
-    await browser.signIn(who(name).subject);
-    browsers.set(name, browser);
-  }
-  return browser;
-}
-
-const headers = (extra: Record<string, string> = {}) => ({
-  'x-pm-csrf': '1',
-  origin: ORIGIN,
-  ...extra,
-});
-
-async function post(name: string, url: string, body?: object, key: string = randomUUID()) {
-  const browser = await as(name);
-  return browser.request(
-    'POST',
-    `${BASE}${url}`,
-    headers({ 'idempotency-key': `"${key}"` }),
-    undefined,
-    body,
-  );
-}
-
-async function patch(name: string, url: string, version: number, body: object) {
-  const browser = await as(name);
-  return browser.request(
-    'PATCH',
-    `${BASE}${url}`,
-    headers({ 'if-match': `"${String(version)}"` }),
-    undefined,
-    body,
-  );
-}
-
-async function tree(name = 'hse'): Promise<EmergencyPlanView> {
-  const response = await (await as(name)).request('GET', `${BASE}/emergency-plan`);
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<EmergencyPlanView>();
-}
-
-const ok = (response: { statusCode: number; body: string; json: <T>() => T }) => {
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<EmergencyPlanView>();
-};
-
-const list = (view: EmergencyPlanView, kind: string): EmergencyEntryView[] =>
-  view.entries.filter((entry) => entry.emergencyKind === kind);
-
-const line = (emergencyKind: string, target: object, label = 'Fire warden') => ({
-  emergencyKind,
-  labelEn: label,
-  labelAr: null,
-  instructionEn: null,
-  instructionAr: null,
-  showNameOnKiosk: false,
-  target,
-});
-
-const named = (phone = PHONE) => ({
-  entryKind: 'named_contact',
-  participantId: who('manager').participantId,
-  contactName: 'Sami Noor',
-  phone,
-  phoneBasis: 'site_issued',
-});
-
-beforeAll(async () => {
-  fixture = await startMigratedPostgres();
-  database = fixture.createAppDatabase(4);
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  for (const [id, code] of [
-    [PROJECT, 'TWR'],
-    [OTHER_PROJECT, 'VIL'],
-  ]) {
-    await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, $3, $3)`, [
-      id,
-      TENANT,
-      code,
-    ]);
-  }
-  await run(
-    `insert into staff_role (id, tenant_id, code, name_en, name_ar, department_code, tier,
-       party_types, sort_order, origin, catalogue_version)
-     values ($1, $2, 'hse_manager', 'HSE manager', 'مدير السلامة', 'management', 'management',
-       '{main_contractor}', 1, 'system', 1)`,
-    [ROLE, TENANT],
-  );
-  for (const [name, partyType, role] of PARTIES) {
-    people.set(name, await company(PROJECT, partyType, role));
-  }
-  people.set('outsider', await company(OTHER_PROJECT, 'main_contractor', 'project_manager'));
-  app = await startAuthApp({}, undefined, database);
-}, 240_000);
-
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
+beforeAll(startSite, 240_000);
+afterAll(stopSite);
 
 describe('before a plan exists', () => {
   it('shows every party an empty tree, and says who may keep it', async () => {
@@ -345,78 +206,5 @@ describe('the call lists', () => {
       expect(response.statusCode, response.body).toBe(status);
       expect(response.json<{ code: string }>().code).toBe(code);
     }
-  });
-});
-
-describe('outside services', () => {
-  const hospital = {
-    serviceKind: 'hospital',
-    labelEn: 'Harbour hospital',
-    labelAr: null,
-    publicNumberCode: null,
-    phone: OTHER_PHONE,
-    addressEn: 'Road 1',
-    addressAr: null,
-    sourceUrl: null,
-    sourceCheckedOn: null,
-    verification: 'unverified',
-  };
-
-  it('calls no number verified without its source', async () => {
-    const response = await post('hse', '/emergency-external-contacts', {
-      ...hospital,
-      verification: 'verified',
-    });
-    expect(response.statusCode).toBe(400);
-  });
-
-  it('records, changes and retires one that no line calls', async () => {
-    let view = ok(await post('hse', '/emergency-external-contacts', hospital));
-    const row = view.externals.find((one) => one.serviceKind === 'hospital');
-    if (!row) throw new Error('No hospital.');
-    const url = `/emergency-external-contacts/${row.id}`;
-    const checked = {
-      ...hospital,
-      verification: 'verified',
-      sourceUrl: 'https://example.ae/hospital',
-      sourceCheckedOn: '2024-01-01',
-    };
-    view = ok(await patch('manager', url, row.rowVersion, checked));
-    expect(view.externals.find((one) => one.id === row.id)?.recheck).toBe(true);
-    view = ok(
-      await post(
-        'hse',
-        '/emergency-entries',
-        line('injury', { entryKind: 'external', externalId: row.id }, 'Hospital'),
-      ),
-    );
-    expect((await post('hse', `${url}/retire`, { reason: 'Closed' })).statusCode).toBe(409);
-    const entry = view.entries.find((one) => one.externalId === row.id);
-    ok(await post('hse', `/emergency-entries/${entry?.id ?? ''}/retire`, { reason: 'Closed' }));
-    view = ok(await post('hse', `${url}/retire`, { reason: 'Closed' }));
-    expect(view.externals.some((one) => one.id === row.id)).toBe(false);
-  });
-});
-
-describe('the audit log', () => {
-  it('names every change and holds no number', async () => {
-    const { rows } = await run(
-      `select action, actor_id, a::text as whole from audit_event a
-        where action like 'emergency.%'`,
-    );
-    const actions = new Set(rows.map((row: { action: string }) => row.action));
-    expect([...actions].sort()).toEqual([
-      'emergency.entry_changed',
-      'emergency.entry_created',
-      'emergency.entry_retired',
-      'emergency.external_changed',
-      'emergency.plan_changed',
-      'emergency.plan_confirmed',
-      'emergency.reordered',
-    ]);
-    const whole = rows.map((row: { whole: string }) => row.whole).join();
-    expect(whole).not.toContain(PHONE);
-    expect(whole).not.toContain(OTHER_PHONE);
-    expect(whole).not.toContain('Sami Noor');
   });
 });

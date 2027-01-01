@@ -184,6 +184,57 @@ export class EmergencyService extends EmergencyWrites {
     return this.tree(tx, viewer, standing);
   }
 
+  async retireEntry(
+    tx: TenantTransaction,
+    viewer: EmergencyViewer,
+    entryId: string,
+    reason: string,
+  ): Promise<EmergencyPlanView> {
+    const { standing, plan } = await this.edit(tx, viewer);
+    const entry = await this.entry(tx, viewer, entryId);
+    this.deps.moneyGuard.checkAll({ reason });
+    await this.deps.repository.changeEntry(tx, entry, {
+      status: 'retired',
+      retiredReason: reason,
+      ...this.stamp(viewer),
+    });
+    await this.markChanged(tx, viewer, plan);
+    await record(
+      this.deps.audit,
+      tx,
+      viewer,
+      'emergency.entry_retired',
+      'emergency_entry',
+      entryId,
+    );
+    return this.tree(tx, viewer, standing);
+  }
+
+  async reorder(
+    tx: TenantTransaction,
+    viewer: EmergencyViewer,
+    { emergencyKind, entryIds }: ReorderEmergencyEntries,
+  ): Promise<EmergencyPlanView> {
+    const { standing, plan } = await this.edit(tx, viewer);
+    const { repository, audit } = this.deps;
+    const onList = (await repository.entries(tx, viewer.projectId)).filter(
+      (entry) => entry.emergencyKind === emergencyKind,
+    );
+    const named = new Set(entryIds);
+    const whole =
+      named.size === entryIds.length &&
+      onList.length === entryIds.length &&
+      onList.every(({ id }) => named.has(id));
+    if (!whole) throw reorderIncomplete();
+    await repository.reorder(tx, entryIds, this.stamp(viewer));
+    await this.markChanged(tx, viewer, plan);
+    await record(audit, tx, viewer, 'emergency.reordered', 'emergency_plan', plan.id, {
+      emergencyKind,
+      entryIds,
+    });
+    return this.tree(tx, viewer, standing);
+  }
+
   private async entry(
     tx: TenantTransaction,
     viewer: EmergencyViewer,

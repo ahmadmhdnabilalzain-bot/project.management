@@ -50,6 +50,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.attachments.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  'modules/emergency/emergency.controller.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
@@ -247,6 +248,7 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
+  'modules/emergency/emergency.controller.ts',
   'modules/blockers/blocker.controller.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a
   // request value.

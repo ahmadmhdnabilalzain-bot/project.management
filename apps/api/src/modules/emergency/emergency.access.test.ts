@@ -7,7 +7,10 @@ import type { EmergencyCompany, EmergencyRepository } from './emergency.reposito
 
 // Every role that holds `emergency_plan:edit` today is a contractor's, so no session reaches the
 // party rule. It is the design's own (section 4) and must hold for any role that gains the string.
-vi.mock('@pm/policy', () => ({ decide: () => ({ effect: 'allow' }) }));
+vi.mock('@pm/policy', async (original) => ({
+  ...(await original<object>()),
+  decide: () => ({ effect: 'allow' }),
+}));
 
 const ORG = randomUUID();
 const viewer = {
@@ -20,7 +23,7 @@ const standing = (partyType: string, status = 'active') => {
   const repository = {
     companies: () => Promise.resolve([company as EmergencyCompany]),
   } as unknown as EmergencyRepository;
-  return standingOf(repository, {} as TenantTransaction, viewer);
+  return standingOf(repository, null as unknown as TenantTransaction, viewer);
 };
 
 describe('who may keep the tree', () => {
@@ -34,6 +37,14 @@ describe('who may keep the tree', () => {
       expect((await standing(partyType)).mayEdit).toBe(false);
     },
   );
+
+  // A session of another project is stopped before the module; this is the module's own wall.
+  it('says nothing to a company that is not on the project', async () => {
+    const empty = { companies: () => Promise.resolve([]) } as unknown as EmergencyRepository;
+    await expect(
+      standingOf(empty, null as unknown as TenantTransaction, viewer),
+    ).rejects.toMatchObject({ status: 404 });
+  });
 
   it('refuses a suspended contractor', async () => {
     expect((await standing('main_contractor', 'suspended')).mayEdit).toBe(false);
