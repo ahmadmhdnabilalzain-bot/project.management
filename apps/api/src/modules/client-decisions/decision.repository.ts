@@ -1,5 +1,5 @@
 import type { ListDecisionsQuery } from '@pm/contracts';
-import { and, asc, eq, getTableColumns, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gte, isNull, lte, not, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   clientDecisionFiles,
@@ -36,6 +36,13 @@ function hasFactsOf(readable: readonly DecisionAttributes[]) {
         from jsonb_to_recordset(${JSON.stringify(facts)}::jsonb) as fact(o text, c text, d text, p text)
     )`;
 }
+
+/**
+ * Undecided with at least one working day behind it: exactly the rows the register marks overdue.
+ * `before` is the latest working day up to today.
+ */
+const late = (before: string) =>
+  sql`(${clientDecisions.status} in ('open', 'returned') and ${clientDecisions.dueOn} < ${before}::date)`;
 
 export interface DecisionPosition {
   readonly dueOn: string;
@@ -117,6 +124,7 @@ export class DecisionRepository {
     callerOrgId: string,
     after: DecisionPosition | undefined,
     limit: number,
+    lateBefore: string,
     readable?: readonly DecisionAttributes[],
   ): Promise<readonly Decision[]> {
     const when = <T>(value: T | undefined, condition: (value: T) => ReturnType<typeof eq>) =>
@@ -134,9 +142,7 @@ export class DecisionRepository {
           when(query.dueBefore, (day) => lte(clientDecisions.dueOn, day)),
           when(query.dueAfter, (day) => gte(clientDecisions.dueOn, day)),
           when(query.overdue, (flag) =>
-            flag === 'true'
-              ? isNotNull(clientDecisions.overdueSince)
-              : isNull(clientDecisions.overdueSince),
+            flag === 'true' ? late(lateBefore) : not(late(lateBefore)),
           ),
           when(query.criticalToHandover, (flag) =>
             eq(clientDecisions.criticalToHandover, flag === 'true'),

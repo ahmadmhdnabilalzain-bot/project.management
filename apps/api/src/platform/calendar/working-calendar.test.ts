@@ -7,6 +7,7 @@ import {
   InvalidCalendarRulesError,
   MAX_WORKING_DAY_OFFSET,
   WorkingCalendar,
+  workingDayOnOrBefore,
 } from './working-calendar.js';
 
 const d = civilDate;
@@ -43,6 +44,25 @@ describe('isWorkingDay', () => {
     expect(
       new WorkingCalendar({ weekendDays: [], holidays: [] }).isWorkingDay(d('2026-12-13')),
     ).toBe(true);
+  });
+});
+
+describe('workingDayOnOrBefore', () => {
+  const calendar = new WorkingCalendar({ ...saturdaySunday, holidays: ['2026-12-09'] });
+
+  it('is the day itself, or the last working day before a weekend or a holiday', () => {
+    expect(workingDayOnOrBefore(calendar, d('2026-12-08'))).toBe('2026-12-08');
+    expect(workingDayOnOrBefore(calendar, d('2026-12-09'))).toBe('2026-12-08');
+    expect(workingDayOnOrBefore(calendar, d('2026-12-13'))).toBe('2026-12-11');
+  });
+
+  it('is after exactly the due dates that have a working day behind them', () => {
+    const today = d('2026-12-13');
+    for (const due of ['2026-12-08', '2026-12-10', '2026-12-11', '2026-12-12']) {
+      expect(due < workingDayOnOrBefore(calendar, today), due).toBe(
+        calendar.workingDaysBetween(d(due), today) > 0,
+      );
+    }
   });
 });
 

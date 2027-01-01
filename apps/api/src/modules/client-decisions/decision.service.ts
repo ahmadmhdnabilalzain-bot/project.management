@@ -11,7 +11,11 @@ import {
 import type { Principal } from '@pm/policy';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
-import type { WorkingCalendar } from '../../platform/calendar/working-calendar.js';
+import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
+import {
+  type WorkingCalendar,
+  workingDayOnOrBefore,
+} from '../../platform/calendar/working-calendar.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { Database } from '../../platform/database/database.js';
 import { clientDecisions, clientDecisionUpdates } from '../../platform/database/schema/index.js';
@@ -194,6 +198,8 @@ export class DecisionService {
     return this.inScope(caller, projectId, async (tx) => {
       const facts = await repository.readingFacts(tx, projectId);
       const readable = facts.filter((fact) => access.mayView(fact));
+      const calendar = await this.dependencies.calendar(tx);
+      const today = dubaiDateOf(this.dependencies.clock.now());
       const found = await repository.page(
         tx,
         projectId,
@@ -201,6 +207,7 @@ export class DecisionService {
         caller.orgId,
         from,
         limit + 1,
+        workingDayOnOrBefore(calendar, today),
         readable.length === facts.length ? undefined : readable,
       );
       const shown = found.slice(0, limit);
@@ -210,7 +217,7 @@ export class DecisionService {
       return {
         items,
         next: found.length > limit && last ? { dueOn: last.dueOn, id: last.id } : null,
-        calendar: await this.dependencies.calendar(tx),
+        calendar,
       };
     });
   }
