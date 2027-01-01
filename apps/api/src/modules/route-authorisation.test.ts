@@ -65,6 +65,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 
 /** Signed-in routes whose permission depends on the record: where each one calls `decide()`. */
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
+  'SearchController.search':
+    'SearchService: each module returns only the records its own register and page show the caller.',
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
   'SignatureChallengeController.create':
