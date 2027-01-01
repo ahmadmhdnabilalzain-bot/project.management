@@ -23,6 +23,9 @@ const REQUIRED: readonly Column[] = ['code', 'parent_code', 'name_en', 'node_typ
 export const MAX_ROWS = 5000;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_NAME_LENGTH = 200;
+/** How many column names a fault about the header repeats, and how much of each. */
+const NAMES_SHOWN = 5;
+const NAME_SHOWN_LENGTH = 40;
 
 export interface Fault {
   readonly line: number;
@@ -69,19 +72,24 @@ const kindOf = (nodeType: string): TreeKind | null => {
   return isNodeTypeOf('location', nodeType) ? 'location' : null;
 };
 
+/** The header is whatever the file says: it is looked through once, and quoted only in part. */
 function headerFaults(header: readonly string[]): Found[] {
   const known: readonly string[] = STRUCTURE_COLUMNS;
-  const unknown = header.filter((name) => !known.includes(name));
-  const missing = REQUIRED.filter((name) => !header.includes(name));
-  const repeated = header.filter((name, at) => header.indexOf(name) !== at);
-  const of = (code: StructureFaultCode, names: string[], words: string) =>
-    names.length === 0
-      ? []
-      : [fault(code, null, `${words}: ${names.join(', ')}.`, { columns: names.join(', ') })];
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const name of header) (seen.has(name) ? repeated : seen).add(name);
+  const unknown = [...seen].filter((name) => !known.includes(name));
+  const missing = REQUIRED.filter((name) => !seen.has(name));
+  const of = (code: StructureFaultCode, found: readonly string[], words: string) => {
+    if (found.length === 0) return [];
+    const shown = found.slice(0, NAMES_SHOWN).map((name) => name.slice(0, NAME_SHOWN_LENGTH));
+    const columns = [...shown, ...(found.length > NAMES_SHOWN ? ['…'] : [])].join(', ');
+    return [fault(code, null, `${words}: ${columns}.`, { columns })];
+  };
   return [
     ...of('UNKNOWN_COLUMN', unknown, 'Unknown column'),
     ...of('MISSING_COLUMN', missing, 'Missing column'),
-    ...of('REPEATED_COLUMN', repeated, 'Column given twice'),
+    ...of('REPEATED_COLUMN', [...repeated], 'Column given twice'),
   ];
 }
 

@@ -6,10 +6,13 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { SaxesParser } from 'saxes';
 import { CsvFault, type CsvRecord } from './csv.js';
+import { MAX_ROWS } from './structure-file.js';
 
 /** A part that unpacks to more than this is not a structure file (and may be a bomb). */
 const MAX_PART_BYTES = 8 * 1024 * 1024;
 const MAX_COLUMNS = 64;
+/** Far above any value of this file. One shared string can stand in thousands of cells. */
+const MAX_CELL_LENGTH = 1000;
 const NOT_A_WORKBOOK = 'The file is not an Excel workbook (.xlsx).';
 
 /** A workbook is a ZIP archive; a CSV never starts like one. */
@@ -35,17 +38,21 @@ function walk(
   parser.write(xml).close();
 }
 
+/**
+ * Gives one part of the archive at a time, so that only the parts that are read are ever unpacked:
+ * the limit is per part, and there are three of them and the shared strings.
+ */
 function unpack(bytes: Uint8Array): (name: string) => string | undefined {
-  const files = unzipSync(bytes, {
-    filter: (file) => {
-      const wanted =
-        /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/;
-      if (!wanted.test(file.name)) return false;
-      if (file.originalSize > MAX_PART_BYTES) throw new CsvFault(1, NOT_A_WORKBOOK);
-      return true;
-    },
-  });
   return (name) => {
+    let found = 0;
+    const files = unzipSync(bytes, {
+      filter: (file) => {
+        if (file.name !== name) return false;
+        found += 1;
+        if (found > 1 || file.originalSize > MAX_PART_BYTES) throw new CsvFault(1, NOT_A_WORKBOOK);
+        return true;
+      },
+    });
     const part = files[name];
     return part === undefined ? undefined : strFromU8(part);
   };
@@ -97,6 +104,16 @@ function columnOf(reference: string): number {
   return column - 1;
 }
 
+/** What a cell holds, from its stored value: text, a shared string, or a formula's last result. */
+function cellValue(line: number, type: string, value: string, strings: readonly string[]): string {
+  if (type === 'e') throw new CsvFault(line, 'A cell holds a formula error.');
+  const text = type === 's' ? (strings[Number(value)] ?? '') : value;
+  if (text.length > MAX_CELL_LENGTH) {
+    throw new CsvFault(line, `A cell holds more than ${String(MAX_CELL_LENGTH)} characters.`);
+  }
+  return text;
+}
+
 function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
   const records: CsvRecord[] = [];
   let line = 0;
@@ -107,6 +124,8 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
   let isValue = false;
   walk(xml, {
     open: ({ name, attributes }) => {
+      // One past the limit, so that the reader of the rows can say there are too many.
+      if (records.length >= MAX_ROWS + 2) return;
       if (name === 'row') {
         line = Number(attributes['r'] ?? line + 1);
         fields = [];
@@ -126,11 +145,11 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
       if (name === 'v' || name === 't') isValue = false;
       if (name === 'c' && value !== '' && column < MAX_COLUMNS) {
         while (fields.length < column) fields.push('');
-        fields[column] = type === 's' ? (strings[Number(value)] ?? '') : value;
+        fields[column] = cellValue(line, type, value, strings);
       }
       // A row with nothing in it is not a record.
-      if (name === 'row' && fields.some((field) => field.trim() !== '')) {
-        records.push({ line, fields });
+      if (name === 'row' && records.length < MAX_ROWS + 2) {
+        if (fields.some((field) => field.trim() !== '')) records.push({ line, fields });
       }
     },
   });

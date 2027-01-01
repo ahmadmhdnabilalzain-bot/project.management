@@ -247,6 +247,55 @@ describe('the structure file from the set-up screens', () => {
     expect(await nodes()).toEqual(before);
   });
 
+  it("is closed to a consultant's administrator and to an ordinary person of the host", async () => {
+    const consultant = (
+      await made<{ id: string }>(host, '/companies', {
+        legalNameEn: 'Example Consulting',
+        partyTypes: ['lead_consultant'],
+      })
+    ).id;
+    await made(host, `/project-register/${projectId}/participants`, {
+      organisationId: consultant,
+      partyType: 'lead_consultant',
+    });
+    const companies = await host.request('GET', '/api/v1/companies', headers());
+    const own = companies
+      .json<{ data: { id: string; isHost: boolean }[] }>()
+      .data.find((company) => company.isHost);
+    const invite = async (companyId: string, companyRole?: string) => {
+      const address = `p${randomUUID().slice(0, 8)}@example.test`;
+      const issued = await made<{ link: string }>(host, `/companies/${companyId}/invitations`, {
+        displayName: 'Person',
+        email: address,
+        ...(companyRole === undefined ? {} : { companyRole }),
+      });
+      return signIn(issued.link.split('#')[1] ?? '', address);
+    };
+    const others = [
+      { who: await invite(consultant, 'organisation_admin'), status: 403 },
+      // Somebody with no role anywhere is not told that there is anything here.
+      { who: await invite(own?.id ?? ''), status: 404 },
+    ];
+    const before = await nodes();
+
+    for (const { who, status } of others) {
+      // An existing project and an unknown one are answered alike.
+      const answers = [
+        await preview(who, file(CSV)),
+        await preview(who, file(CSV), randomUUID()),
+        await run(who, file(`${CSV}\nY,,Y,,plot,`)),
+      ];
+      expect(answers.map((answer) => answer.statusCode)).toEqual([status, status, status]);
+    }
+    expect(await nodes()).toEqual(before);
+  });
+
+  it('refuses a file over the size of a screen upload', async () => {
+    const answer = await preview(host, file('x'.repeat(701 * 1024)));
+
+    expect(answer.statusCode).toBe(400);
+  });
+
   it('answers a project that does not exist with 404', async () => {
     const answer = await preview(host, file(CSV), randomUUID());
 

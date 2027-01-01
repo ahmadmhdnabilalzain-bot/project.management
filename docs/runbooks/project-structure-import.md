@@ -7,6 +7,10 @@ The host's administrator can do the same on screen (Set-up, the project, "Import
 places"): CSV or Excel, up to 700 KB, with a preview before anything is written. The command below
 is for an operator, and for larger files.
 
+An Excel file is read from its first sheet, as stored values: a formula gives its last result, and a
+cell with a formula error or with more than 1,000 characters refuses the file. A code typed as a number
+loses its leading zeros.
+
 ## Before
 
 - The project exists, and every company the file names is appointed to it
