@@ -70,6 +70,19 @@ describe('registeredConsumers', () => {
     expect(names('quality', 'document-control')).not.toContain('documents.canonical-copy');
   });
 
+  it('passes fine amounts to a company that joins, unless authority approvals is off', () => {
+    const passer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'authority-approvals.amount-readers-on-activation');
+
+    expect(passer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(passer('authority-approvals')).toBeUndefined();
+  });
+
   it('issues drawings to a company that joins, unless document control is off', () => {
     const issuer = (...off: Parameters<typeof switchesWithOff>) =>
       registeredConsumers(

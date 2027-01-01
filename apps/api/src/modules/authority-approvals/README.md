@@ -152,5 +152,7 @@ published, participants joining or leaving).
 - A notice states the amount, so the same parties alone download it or see its name in a file list.
   One notice never names two companies.
 - The amount is in no event, audit entry, notification or error.
-- A company that joins the project after the amount was first typed has no grant on it. Typing a
-  correction does not add one.
+- A company that becomes active later is granted the amounts on record, if it is one of those named
+  above (`penalties/amount-readers.consumer.ts`, on `participant.activated`). Only the company that
+  typed an amount can pass it on: while that company is not active, nothing happens until its own
+  activation.

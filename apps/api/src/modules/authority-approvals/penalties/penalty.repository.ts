@@ -1,5 +1,6 @@
 /** Storage of penalties, their amounts and the parties of the project. */
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { authorityInspections } from '../inspections/inspections.schema.js';
 import { attachments, participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ProjectParty } from '../domain/penalty-parties.js';
@@ -11,6 +12,12 @@ export type AmountRow = typeof authorityPenaltyAmounts.$inferSelect;
 export type NewAmount = typeof authorityPenaltyAmounts.$inferInsert;
 
 export const PENALTY_NOTICE_RECORD_TYPE = 'authority_penalty_notice';
+
+export interface RecordedAmount {
+  readonly penaltyId: string;
+  readonly hostOrgId: string;
+  readonly issuedToOrgId: string;
+}
 
 export class AuthorityPenaltyRepository {
   async insert(tx: TenantTransaction, row: NewPenalty): Promise<void> {
@@ -111,6 +118,22 @@ export class AuthorityPenaltyRepository {
       .update(t)
       .set({ ...change, updatedAt: new Date() })
       .where(and(eq(t.projectId, row.projectId), eq(t.id, row.id)));
+  }
+
+  /** Every penalty of the project that has an amount on record, and who it concerns. No amount. */
+  async recordedAmounts(tx: TenantTransaction, projectId: string): Promise<RecordedAmount[]> {
+    const t = authorityPenalties;
+    const visits = authorityInspections;
+    return tx
+      .select({
+        penaltyId: t.id,
+        hostOrgId: visits.hostOrgId,
+        issuedToOrgId: t.issuedToOrgId,
+      })
+      .from(t)
+      .innerJoin(visits, eq(visits.id, t.inspectionId))
+      .where(and(eq(t.projectId, projectId), eq(t.amountRecorded, true)))
+      .orderBy(asc(t.id));
   }
 
   /** The companies taking part in the project now. */

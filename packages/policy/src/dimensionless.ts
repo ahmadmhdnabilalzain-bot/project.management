@@ -59,11 +59,17 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'noc:edit',
       'noc:approve',
       'noc:accept',
+      'authority_inspection:view',
+      'authority_inspection:create',
+      'authority_inspection:edit',
+      'authority_inspection:record_result',
+      'authority_inspection:action_done',
+      'authority_inspection:close_action',
       'attachment:view',
       'attachment:add',
     ],
     reason:
-      'A gate concerns the whole project: a register narrowed to a trade or a place would hide why.',
+      'Gates concern the whole project. A visit names a place, yet a seat limited to one reaches it too, as ruled for M12.',
   },
   form_template: {
     permissions: ['form_template:view'],

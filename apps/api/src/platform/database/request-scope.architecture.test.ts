@@ -251,6 +251,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
   'modules/payment-claims/demo-seed.ts',
+  // Passes the amount of a fine to a company that became active: one scope per company that may
+  // have typed it, read from the penalties of the project the signed event names.
+  'modules/authority-approvals/penalties/amount-readers.consumer.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -405,6 +408,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Acts as the company that typed the amount: only the originator may pass it on.
+  'modules/authority-approvals/penalties/amount-readers.consumer.ts',
 ];
 
 /**
