@@ -38,11 +38,7 @@ import {
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import {
-  getRequestPrincipal,
-  getRequestScope,
-  RequirePermission,
-} from '../../../platform/authz/index.js';
+import { RequirePermission } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
 import { Database } from '../../../platform/database/database.js';
 import { instantList, listScope } from '../../../platform/http/cursor/instant-position.js';
