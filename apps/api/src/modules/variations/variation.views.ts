@@ -16,6 +16,8 @@ export function toVariation(row: StoredVariation): Variation {
     hasCost: row.hasCost,
     timeEffectDaysClaimed: row.timeEffectDaysClaimed,
     affectsCompletion: row.affectsCompletion,
+    disciplineCode: row.disciplineCode,
+    locationNodeId: row.locationNodeId,
     ownerApprovalRequired: row.ownerApprovalRequired,
     raisedByOrganisationId: row.raisedByOrgId,
     createdAt: row.createdAt.toISOString(),
@@ -28,6 +30,7 @@ export function toVariation(row: StoredVariation): Variation {
 export function toVariationDetail(
   row: StoredVariation,
   mayAct: (action: VariationAction) => boolean,
+  openStep: VariationDetail['openStep'],
 ): VariationDetail {
   const { awarenessDate, earlyWarningServedOn, earlyWarningServedTo } = row;
   return {
@@ -42,6 +45,8 @@ export function toVariationDetail(
             servedOn: earlyWarningServedOn,
             servedTo: earlyWarningServedTo as 'employer' | 'engineer' | 'both',
           },
-    actions: actionsOf(row.status as Variation['status']).filter(mayAct),
+    actions: actionsOf(row.status as Variation['status'], row).filter(mayAct),
+    decidedAt: row.decidedAt?.toISOString() ?? null,
+    openStep,
   };
 }

@@ -98,6 +98,15 @@ export const submitVariationRoute = defineRoute({
   responses: { 200: detail, ...writeProblems },
 });
 
+export const recallVariationRoute = defineRoute({
+  operationId: 'recallVariation',
+  method: 'post',
+  path: `${ONE}/recall`,
+  summary: 'Take a variation back before anyone has decided on it (`If-Match`)',
+  tags,
+  responses: { 200: detail, ...writeProblems },
+});
+
 export const withdrawVariationRoute = defineRoute({
   operationId: 'withdrawVariation',
   method: 'post',
@@ -175,6 +184,7 @@ export const VARIATION_ROUTES = [
   editVariationRoute,
   serveEarlyWarningRoute,
   submitVariationRoute,
+  recallVariationRoute,
   withdrawVariationRoute,
   getVariationPriceRoute,
   putVariationPriceRoute,

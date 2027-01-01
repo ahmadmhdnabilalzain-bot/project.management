@@ -218,6 +218,83 @@ describe('the approval policy', () => {
   });
 });
 
+describe('a variation in review', () => {
+  const approve = sql`status = 'approved', decided_at = now()`;
+
+  async function inReview(): Promise<string> {
+    const id = await submitted();
+    await rows('mainContractor', set(id, sql`status = 'under_assessment'`));
+    return id;
+  }
+
+  it('is never answered by the company that raised it', async () => {
+    const id = await inReview();
+    for (const change of [approve, sql`status = 'rejected'`, sql`status = 'returned'`]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
+    }
+  });
+
+  it('is changed by a reviewer in its status alone', async () => {
+    const id = await inReview();
+    for (const change of [
+      sql`status = 'awaiting_owner', description = 'Theirs'`,
+      sql`time_effect_days_claimed = 1`,
+      sql`owner_approval_required = false`,
+    ]) {
+      expect(await refused('supervision', set(id, change))).toBe(CHECK);
+    }
+    // Nor out of review by a side door.
+    for (const change of [sql`status = 'draft'`, sql`status = 'withdrawn'`]) {
+      expect(await refused('supervision', set(id, change))).toBe(CHECK);
+    }
+    expect(await rows('supervision', set(id, sql`status = 'awaiting_owner'`))).toHaveLength(1);
+  });
+
+  it('is refused by the reviewer guard itself when a reviewer touches more', async () => {
+    // Other rules keep these columns too; the guard of the reviewer answers first, by name.
+    const id = await inReview();
+    const change = set(id, sql`title_en = 'Theirs'`);
+    await expect(
+      rows('supervision', change).catch((error: unknown) => {
+        throw (error as Error).cause;
+      }),
+    ).rejects.toThrow('a reviewer changes the status and nothing else');
+  });
+
+  it('shows the client no working price once it is sent back or recalled', async () => {
+    const price = (id: string) =>
+      sql`select 1 from variation_commercial where variation_id = ${id}`;
+    for (const status of ['returned', 'rejected'] as const) {
+      const id = await inReview();
+      expect(await rows('developer', price(id)), status).toHaveLength(1);
+      await rows('supervision', set(id, sql`status = ${status}`));
+      expect(await rows('developer', price(id)), status).toEqual([]);
+      expect(await rows('mainContractor', price(id)), status).toHaveLength(1);
+    }
+    const recalled = await submitted();
+    await rows('mainContractor', set(recalled, sql`status = 'draft'`));
+    expect(await rows('developer', price(recalled))).toEqual([]);
+  });
+
+  it('is approved by the employer alone, and always with its date', async () => {
+    const id = await inReview();
+    expect(await refused('supervision', set(id, approve))).toBe(CHECK);
+    expect(await refused('developer', set(id, sql`status = 'approved'`))).toBe(CHECK);
+    expect(await rows('developer', set(id, approve))).toHaveLength(1);
+    expect(await refused('mainContractor', set(id, sql`description = 'After'`))).toBe(CHECK);
+  });
+
+  it('is out of reach of a company that is not on the contract, and of a reviewer before it', async () => {
+    const id = await inReview();
+    const move = sql`status = 'awaiting_owner'`;
+    for (const who of ['mepContractor', 'costConsultant'] as const) {
+      expect(await rows(who, set(id, move)), who).toEqual([]);
+    }
+    const early = await submitted();
+    expect(await rows('supervision', set(early, move))).toEqual([]);
+  });
+});
+
 describe('a suspended employer', () => {
   const setStatus = (status: string) =>
     world.postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
@@ -252,12 +329,20 @@ describe('the course of a variation', () => {
     return id;
   }
 
-  it('never goes back', async () => {
+  it('goes back only by a recall, and never to a warning', async () => {
     const warned = await notified();
     expect(await refused('mainContractor', to(warned, 'draft'))).toBe(CHECK);
     const sent = await submitted();
-    for (const status of ['draft', 'notified']) {
-      expect(await refused('mainContractor', to(sent, status)), status).toBe(CHECK);
+    expect(await refused('mainContractor', to(sent, 'notified'))).toBe(CHECK);
+    expect(await refused('mainContractor', to(sent, 'returned'))).toBe(CHECK);
+    expect(await rows('mainContractor', to(sent, 'draft'))).toHaveLength(1);
+    // Recalled: a draft again, and what was sent is still a fact.
+    for (const change of [
+      sql`awareness_date = '2026-01-01'`,
+      sql`owner_approval_required = false`,
+      sql`submitted_at = null`,
+    ]) {
+      expect(await refused('mainContractor', set(sent, change))).toBe(CHECK);
     }
     expect(await rows('mainContractor', to(sent, 'withdrawn'))).toHaveLength(1);
   });
@@ -269,6 +354,20 @@ describe('the course of a variation', () => {
     expect(
       await refused('mainContractor', set(id, sql`status = 'withdrawn', submitted_at = now()`)),
     ).toBe(CHECK);
+  });
+
+  it('keeps the working price from the other side once it is open again', async () => {
+    const id = await draft();
+    await rows('mainContractor', insertPrice(id, 'mainContractor'));
+    await rows(
+      'mainContractor',
+      set(id, sql`status = 'proposal_submitted', shared_at = now(), submitted_at = now()`),
+    );
+    const price = sql`select 1 from variation_commercial where variation_id = ${id}`;
+    expect(await rows('developer', price)).toHaveLength(1);
+    await rows('mainContractor', set(id, sql`status = 'draft'`));
+    expect(await rows('developer', price)).toEqual([]);
+    expect(await rows('mainContractor', price)).toHaveLength(1);
   });
 
   it('keeps, once submitted, what the submission fixed', async () => {

@@ -13,6 +13,7 @@ export type VariationAuditAction =
   | 'variation.updated'
   | 'variation.early_warning'
   | 'variation.submitted'
+  | 'variation.recalled'
   | 'variation.withdrawn'
   | 'variation.price_set'
   | 'variation.price_read'
@@ -23,6 +24,7 @@ export type VariationAuditAction =
 
 export interface RecordedChange {
   readonly id: string;
+  readonly projectId: string;
   readonly status: string;
   readonly rowVersion: number;
 }
@@ -49,6 +51,21 @@ export class VariationRecords {
     });
   }
 
+  /**
+   * The status that follows a step of the chain. The engine's own entry names who decided; this one
+   * is the system carrying it to the register.
+   */
+  async followed(tx: TenantTransaction, row: RecordedChange): Promise<void> {
+    await this.audit.record(tx, {
+      actorType: 'system',
+      action: 'variation.status_changed',
+      recordType: 'variation',
+      recordId: row.id,
+      after: { projectId: row.projectId, status: row.status },
+    });
+    await this.announce(tx, row, { type: 'system' });
+  }
+
   /** A change of the register row: on record, and announced. */
   async changed(
     tx: TenantTransaction,
@@ -57,11 +74,19 @@ export class VariationRecords {
     row: RecordedChange,
   ): Promise<void> {
     await this.note(tx, caller, action, row.id);
+    await this.announce(tx, row, { type: 'user', id: caller.principal.userId });
+  }
+
+  private async announce(
+    tx: TenantTransaction,
+    row: RecordedChange,
+    actor: Parameters<Outbox['emit']>[2]['actor'],
+  ): Promise<void> {
     await this.outbox.emit(tx, variationChangedV1, {
       aggregateId: row.id,
       aggregateVersion: row.rowVersion,
-      projectId: caller.projectId,
-      actor: { type: 'user', id: caller.principal.userId },
+      projectId: row.projectId,
+      actor,
       payload: { variation_id: row.id, status: row.status as VariationStatus },
     });
   }

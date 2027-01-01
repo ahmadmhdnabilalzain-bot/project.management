@@ -19,7 +19,7 @@ import {
   type ContractCaller,
   type ContractHeader,
 } from '../contracts/index.js';
-import { isEditable } from './domain/lifecycle.js';
+import { isEditable, isPriceStated } from './domain/lifecycle.js';
 import type { VariationPriceStore } from './variation-price.store.js';
 import type { VariationDecisions } from './variation.decisions.js';
 import {
@@ -29,6 +29,7 @@ import {
   variationForbidden,
   variationNotEditable,
   variationNotFound,
+  delegationUnavailable,
 } from './variation.errors.js';
 import type { VariationRecords } from './variation.records.js';
 import * as repository from './variation.repository.js';
@@ -89,8 +90,9 @@ export class VariationMoneyService {
   ): Promise<VariationPrice> {
     const row = await repository.findVariation(tx, variationId);
     if (row === undefined) throw variationNotFound();
-    if (row.raisedByOrgId !== caller.principal.orgId && row.submittedAt === null) {
-      return this.warningEstimate(tx, caller, variationId);
+    // The working row is theirs to see only while it says what was submitted.
+    if (row.raisedByOrgId !== caller.principal.orgId && !isPriceStated(row.status)) {
+      return this.lastStated(tx, caller, variationId);
     }
     const stored = await this.deps.prices.find(tx, variationId);
     if (stored === undefined) throw priceNotEntered();
@@ -105,21 +107,25 @@ export class VariationMoneyService {
     };
   }
 
-  /** What the other side is given before submission: the estimate of the early warning alone. */
-  private async warningEstimate(
+  /**
+   * What the other side was last told, from the ledger: the latest quotation submitted, or else the
+   * estimate of the early warning. Never the contractor's working figures or reasons.
+   */
+  private async lastStated(
     tx: TenantTransaction,
     caller: ContractCaller,
     variationId: string,
   ): Promise<VariationPrice> {
-    const estimate = (await this.deps.prices.entries(tx, variationId)).findLast(
-      (entry) => entry.kind === 'estimate',
-    );
-    if (estimate === undefined) throw priceNotEntered();
+    const entries = await this.deps.prices.entries(tx, variationId);
+    const quotation = entries.findLast((entry) => entry.kind !== 'estimate');
+    const told = quotation ?? entries.findLast((entry) => entry.kind === 'estimate');
+    if (told === undefined) throw priceNotEntered();
     await this.deps.records.note(tx, caller, 'variation.price_read', variationId);
+    const amount = Number(told.amountMinor);
     return {
-      currency: estimate.currency,
-      estimatedMinor: Number(estimate.amountMinor),
-      quotedMinor: null,
+      currency: told.currency,
+      estimatedMinor: quotation === undefined ? amount : null,
+      quotedMinor: quotation === undefined ? null : amount,
       valuationBasis: null,
       justification: '',
       // Nothing here is theirs to change, so there is no version to hold.
@@ -202,6 +208,7 @@ export class VariationMoneyService {
     );
     if (!employer) throw variationForbidden();
     await this.deps.decisions.require(tx, caller, 'contract:edit');
+    if (!input.ownerApprovalAlways) throw delegationUnavailable();
     const current = await this.deps.prices.storedPolicy(tx, contractId, { lock: true });
     if (current?.rowVersion !== ifMatch) throw staleVariation();
     const rowVersion = await this.deps.prices.savePolicy(tx, caller, contractId, input, current);

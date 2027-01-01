@@ -11,8 +11,14 @@ import {
   currentParticipantId,
   currentPartyOrgId,
 } from '../../../platform/database/schema/current-scope.js';
-import { activeContractorOf, activeEmployerOf, pmApp } from '../../contracts/index.js';
-import { PRICE_OPEN_STATUSES } from '../domain/lifecycle.js';
+import {
+  activeContractorOf,
+  activeEmployerOf,
+  activeReviewerOf,
+  pmApp,
+} from '../../contracts/index.js';
+import { REVIEW_STATUSES } from '../domain/approval.js';
+import { PRICE_OPEN_STATUSES, PRICE_STATED_STATUSES } from '../domain/lifecycle.js';
 
 interface RegisterColumns {
   readonly tenantId: AnyPgColumn;
@@ -42,14 +48,21 @@ export const contractorInserts = (table: RegisterColumns) =>
     withCheck: ownContractor(table),
   });
 
-export const contractorUpdates = (table: RegisterColumns) =>
-  pgPolicy('variation_contractor_update', {
+/**
+ * The contractor changes its own row. A reviewer's company on the contract changes only what the
+ * chain moves, which the `variations_guard_review` trigger holds it to.
+ */
+export const partyUpdates = (table: RegisterColumns & { readonly status: AnyPgColumn }) => {
+  const own = sql`${table.raisedByOrgId} = ${currentPartyOrgId}`;
+  const inReview = sql.raw(`(${REVIEW_STATUSES.map((status) => `'${status}'`).join(', ')})`);
+  return pgPolicy('variation_party_update', {
     as: 'restrictive',
     for: 'update',
     to: pmApp,
-    using: ownContractor(table),
-    withCheck: ownContractor(table),
+    using: sql`case when ${own} then ${activeContractorOf(table)} else ${table.status} in ${inReview} and ${activeReviewerOf(table)} end`,
+    withCheck: sql`case when ${own} then ${activeContractorOf(table)} else ${activeReviewerOf(table)} end`,
   });
+};
 
 interface PriceColumns {
   readonly tenantId: AnyPgColumn;
@@ -89,19 +102,26 @@ export const contractorPriceUpdate = (table: PriceColumns) =>
   });
 
 /**
- * Until a variation is submitted, the other side of the contract is given the estimate of the early
- * warning and nothing else: not the contractor's working quotation or its reasons.
+ * The working price row is given to the other side of the contract only while it says what was
+ * submitted. Before that, and whenever the contractor has it open again, the ledger is what they
+ * are told.
  */
-const ownOrSubmitted = (table: PriceColumns): SQL =>
-  sql`exists (select 1 from variations v where v.tenant_id = ${table.tenantId} and v.id = ${table.variationId} and case when v.raised_by_org_id = ${currentPartyOrgId} then true else v.submitted_at is not null end)`;
-
-export const workingPriceIsPrivate = (table: PriceColumns) =>
-  pgPolicy('variation_working_price', {
+export const workingPriceIsPrivate = (table: PriceColumns) => {
+  const stated = sql.raw(`(${PRICE_STATED_STATUSES.map((status) => `'${status}'`).join(', ')})`);
+  return pgPolicy('variation_working_price', {
     as: 'restrictive',
     for: 'select',
     to: pmApp,
-    using: ownOrSubmitted(table),
+    using: sql`exists (select 1 from variations v where v.tenant_id = ${table.tenantId} and v.id = ${table.variationId} and case when v.raised_by_org_id = ${currentPartyOrgId} then true else v.status in ${stated} end)`,
   });
+};
+
+/**
+ * Quotations in the ledger were submitted, but the other side reads them only once a submission was
+ * made; the estimate of an early warning it reads at once.
+ */
+const ownOrSubmitted = (table: PriceColumns): SQL =>
+  sql`exists (select 1 from variations v where v.tenant_id = ${table.tenantId} and v.id = ${table.variationId} and case when v.raised_by_org_id = ${currentPartyOrgId} then true else v.submitted_at is not null end)`;
 
 export const workingEntriesArePrivate = (table: PriceColumns & { readonly kind: AnyPgColumn }) =>
   pgPolicy('variation_working_entry', {

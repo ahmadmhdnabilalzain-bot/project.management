@@ -19,6 +19,12 @@ export const variationForbidden = () =>
   refuse(PROBLEM_CODES.forbidden, 403, 'You may not do this.');
 export const staleVariation = () =>
   refuse(PROBLEM_CODES.staleVersion, 409, 'It has changed. Read it again and retry.');
+export const unknownLocation = () =>
+  refuse(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'The value of "locationNodeId" does not name a record you can use.',
+  );
 export const variationNotEditable = () =>
   refuse(
     VARIATION_PROBLEM_CODES.variationNotEditable,
@@ -42,6 +48,23 @@ export const contractKindNotSupported = () =>
     VARIATION_PROBLEM_CODES.variationContractKindNotSupported,
     422,
     'A variation is raised under a main contract.',
+  );
+/**
+ * `ownerApprovalAlways: false` will let the consultant sign an approval within the authority the
+ * employer delegates, on the employer's rule and without the amount in any answer. A variation
+ * cannot be signed yet, so nothing is delegated.
+ */
+export const delegationUnavailable = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.approvalDelegationUnavailable,
+    422,
+    'Approval cannot be delegated until a variation can be signed. The owner approves each one.',
+  );
+export const noVariationReviewer = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.variationReviewerMissing,
+    422,
+    'Nobody who can sign in may take the next step. Seat the reviewer on the contract first.',
   );
 /** The same answer whether or not a price exists. */
 export const priceNotShown = () =>

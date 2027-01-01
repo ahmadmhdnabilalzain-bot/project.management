@@ -29,6 +29,11 @@ async function redacted<T>(statement: () => Promise<T>): Promise<T> {
   }
 }
 
+interface Figure {
+  readonly amountMinor: bigint;
+  readonly currency: string;
+}
+
 export class VariationPriceStore {
   async find(
     tx: TenantTransaction,
@@ -80,25 +85,46 @@ export class VariationPriceStore {
     return rowVersion;
   }
 
-  async appendEntry(
+  /** Each figure that is sent gets its own round; the first is the quotation, later ones revise it. */
+  async appendQuotation(
     tx: TenantTransaction,
     caller: ContractCaller,
     row: StoredVariation,
-    figure: {
-      readonly kind: 'estimate' | 'quotation';
-      readonly amountMinor: bigint;
-      readonly currency: string;
+    figure: Figure,
+  ): Promise<void> {
+    // The estimate of an early warning is a ledger line too, and not a round.
+    const entries = await this.entries(tx, row.id);
+    const round = entries.filter((entry) => entry.kind !== 'estimate').length + 1;
+    const kind = round === 1 ? 'quotation' : 'revised_quotation';
+    await this.appendEntry(tx, caller, row, { ...figure, kind, cycleNo: round });
+  }
+
+  /** What the early warning said, kept as it was said. */
+  async appendEstimate(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    row: StoredVariation,
+    figure: Figure,
+  ): Promise<void> {
+    await this.appendEntry(tx, caller, row, { ...figure, kind: 'estimate', cycleNo: 1 });
+  }
+
+  private async appendEntry(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    row: StoredVariation,
+    entry: Figure & {
+      readonly kind: 'estimate' | 'quotation' | 'revised_quotation';
+      readonly cycleNo: number;
     },
   ): Promise<void> {
     await redacted(() =>
       tx.insert(variationCostEntry).values({
-        ...figure,
+        ...entry,
         tenantId: row.tenantId,
         projectId: row.projectId,
         contractId: row.contractId,
         variationId: row.id,
-        // One cycle until a return opens another (M13-2a).
-        cycleNo: 1,
         enteredByParticipantId: caller.participantId,
       }),
     );

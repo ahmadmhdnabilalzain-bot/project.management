@@ -83,6 +83,10 @@ export const activeContractorOf = (row: ContractRow): SQL =>
 const liveMember = (table: ContractRow): SQL =>
   sql`${onContract(table)} and ${callerHasStatus(table, ['active', 'suspended'])}`;
 
+/** The employer or the consultant on the contract, while it takes part: who reviews a change. */
+export const activeReviewerOf = (row: ContractRow): SQL =>
+  sql`${onContract(row, [MONEY_WRITER_ROLE, 'engineer', 'pmc'])} and ${callerIsActive(row)}`;
+
 /** CON class policy: a live member of the contract, in any role. */
 export const conContractParty = (table: ContractRow) =>
   pgPolicy('con_contract_party', {

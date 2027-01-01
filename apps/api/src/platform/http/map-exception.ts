@@ -31,6 +31,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [VARIATION_PROBLEM_CODES.variationNotEditable]: 'Variation No Longer Editable',
   [VARIATION_PROBLEM_CODES.variationAlreadyDecided]: 'Step No Longer Possible',
   [VARIATION_PROBLEM_CODES.proposalIncomplete]: 'Proposal Incomplete',
+  [VARIATION_PROBLEM_CODES.variationReviewerMissing]: 'Variation Reviewer Missing',
+  [VARIATION_PROBLEM_CODES.approvalDelegationUnavailable]: 'Approval Delegation Unavailable',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
   [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
   [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',

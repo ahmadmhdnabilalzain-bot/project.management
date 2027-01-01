@@ -4,6 +4,8 @@ export const VARIATION_PROBLEM_CODES = {
   variationNotEditable: 'VARIATION_NOT_EDITABLE',
   variationAlreadyDecided: 'VARIATION_ALREADY_DECIDED',
   proposalIncomplete: 'PROPOSAL_INCOMPLETE',
+  variationReviewerMissing: 'VARIATION_REVIEWER_MISSING',
+  approvalDelegationUnavailable: 'APPROVAL_DELEGATION_UNAVAILABLE',
 } as const;
 
 export type VariationProblemCode =

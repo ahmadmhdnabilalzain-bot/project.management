@@ -1,13 +1,33 @@
 /** The statements of the register. Row security decides which rows each company is given. */
 import type { VariationListQuery } from '@pm/contracts';
-import { and, asc, eq, gt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
+import { locationNodes } from '../../platform/database/schema/project-structure.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { variation } from './persistence/schema.js';
 
 export type StoredVariation = typeof variation.$inferSelect;
 export type NewVariation = typeof variation.$inferInsert;
 export type VariationChange = Partial<NewVariation>;
+
+/** Whether the project has this place and it is still in use. */
+export async function locationExists(
+  tx: TenantTransaction,
+  projectId: string,
+  locationNodeId: string,
+): Promise<boolean> {
+  const [found] = await tx
+    .select({ id: locationNodes.id })
+    .from(locationNodes)
+    .where(
+      and(
+        eq(locationNodes.id, locationNodeId),
+        eq(locationNodes.projectId, projectId),
+        isNull(locationNodes.deletedAt),
+      ),
+    );
+  return found !== undefined;
+}
 
 export async function findVariation(
   tx: TenantTransaction,

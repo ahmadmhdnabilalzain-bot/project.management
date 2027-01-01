@@ -253,6 +253,7 @@ const WITH_SCOPE_CALLERS = [
   // Variations: each route binds the scope the seat factory built for the caller.
   'modules/variations/variation.controller.ts',
   'modules/variations/variation-money.controller.ts',
+  'modules/variations/variation.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   // Exports. The routes bind the scope the session built; the worker binds the scope that
   // `principalFor` builds from the requester's seat, read again when the job runs.

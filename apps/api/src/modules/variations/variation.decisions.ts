@@ -17,16 +17,25 @@ export interface VariationDecisionLogger {
 
 const RECORD_TYPE = 'variation';
 
+/** The decision alone, for who could take a step: nothing is logged, for nobody is refused. */
+export function allows(
+  policy: DecideOptions,
+  { principal, projectId }: Pick<ContractCaller, 'principal' | 'projectId'>,
+  permission: Permission,
+): boolean {
+  const resource = { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
+  return decide({ principal, permission, resource, options: policy }).effect === 'allow';
+}
+
 export class VariationDecisions {
   constructor(
-    private readonly policy: DecideOptions,
+    readonly policy: DecideOptions,
     private readonly logger: VariationDecisionLogger,
   ) {}
 
   /** Whether the caller's roles give `permission`. Logs nothing: the refusing side does. */
-  may({ principal, projectId }: ContractCaller, permission: Permission): boolean {
-    const resource = { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
-    return decide({ principal, permission, resource, options: this.policy }).effect === 'allow';
+  may(caller: ContractCaller, permission: Permission): boolean {
+    return allows(this.policy, caller, permission);
   }
 
   /** `403` unless the roles give `permission` and the project's stage lets it be used. */

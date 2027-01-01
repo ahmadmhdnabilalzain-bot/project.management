@@ -22,7 +22,17 @@ export const VARIATION_CAUSES = [
 ] as const;
 export type VariationCause = (typeof VARIATION_CAUSES)[number];
 
-export const VARIATION_STATUSES = ['draft', 'notified', 'proposal_submitted', 'withdrawn'] as const;
+export const VARIATION_STATUSES = [
+  'draft',
+  'notified',
+  'proposal_submitted',
+  'under_assessment',
+  'awaiting_owner',
+  'approved',
+  'rejected',
+  'returned',
+  'withdrawn',
+] as const;
 export type VariationStatus = (typeof VARIATION_STATUSES)[number];
 
 export const EARLY_WARNING_RECIPIENTS = ['employer', 'engineer', 'both'] as const;
@@ -38,5 +48,11 @@ export const VALUATION_BASES = [
 export type ValuationBasis = (typeof VALUATION_BASES)[number];
 
 /** What the caller may do with a variation as it stands. The web draws its buttons from this. */
-export const VARIATION_ACTIONS = ['edit', 'serve_early_warning', 'submit', 'withdraw'] as const;
+export const VARIATION_ACTIONS = [
+  'edit',
+  'serve_early_warning',
+  'submit',
+  'recall',
+  'withdraw',
+] as const;
 export type VariationAction = (typeof VARIATION_ACTIONS)[number];

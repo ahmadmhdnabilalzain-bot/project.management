@@ -27,6 +27,9 @@ import {
   submitted,
   who,
   useVariationWorld,
+  TENANT,
+  run,
+  PROJECT,
 } from './support/variation-session.js';
 
 useVariationWorld();
@@ -129,7 +132,7 @@ describe('submitting', () => {
     const timeOnly = await draft({ timeEffectDaysClaimed: 12 });
     const sent = await command(who.surveyor, timeOnly.id, 'submit');
     expect(sent.statusCode, sent.body).toBe(200);
-    expect(sent.json<Variation>()).toMatchObject({ status: 'proposal_submitted', hasCost: false });
+    expect(sent.json<Variation>()).toMatchObject({ status: 'under_assessment', hasCost: false });
   });
 
   it('numbers the variation and shows it, without an amount, to every party', async () => {
@@ -138,7 +141,7 @@ describe('submitting', () => {
     expect(sent.ownerApprovalRequired).toBe(true);
     for (const person of [who.director, ...WALLED.map((name) => who[name])]) {
       const seen = await read(person, sent.id);
-      expect(seen).toMatchObject({ status: 'proposal_submitted', hasCost: true, actions: [] });
+      expect(seen).toMatchObject({ status: 'under_assessment', hasCost: true, actions: [] });
       const list = await call(person, 'GET', `${VARIATIONS}?limit=100`);
       expect(list.statusCode, list.body).toBe(200);
       const text = `${JSON.stringify(seen)}${list.body}`;
@@ -178,7 +181,7 @@ describe('when the owner must approve', () => {
     currency: 'AED',
     engineerAuthorityMinor: AUTHORITY,
     ownerReservedCauses: ['statutory_change'],
-    ownerApprovalAlways: false,
+    ownerApprovalAlways: true,
   };
 
   it('is the employer’s to set and the two parties’ to read', async () => {
@@ -213,18 +216,13 @@ describe('when the owner must approve', () => {
     expect((await call(who.director, 'GET', policyUrl())).body).toBe(before.body);
   });
 
-  it('then follows the cause and the price', async () => {
-    const within = await submitted({}, AUTHORITY);
-    expect(within.ownerApprovalRequired).toBe(false);
-    const above = await submitted({}, AUTHORITY + 1);
-    expect(above.ownerApprovalRequired).toBe(true);
-    const omission = await submitted({}, -(AUTHORITY + 1));
-    expect(omission.ownerApprovalRequired).toBe(true);
-    const reserved = await submitted({ cause: 'statutory_change' }, 1);
-    expect(reserved.ownerApprovalRequired).toBe(true);
-    // The contract states no measured basis, so a changed design is the owner's (Art. 829).
-    const design = await submitted({ cause: 'design_change' }, 1);
-    expect(design.ownerApprovalRequired).toBe(true);
+  it('cannot be delegated until a variation can be signed', async () => {
+    const before = await call(who.director, 'GET', policyUrl());
+    const answer = await set(who.finance, { ...policy, ownerApprovalAlways: false }, 1);
+    expect(answer.json(), answer.body).toMatchObject({ code: 'APPROVAL_DELEGATION_UNAVAILABLE' });
+    expect((await call(who.director, 'GET', policyUrl())).body).toBe(before.body);
+    // So every variation is the owner's, however small.
+    expect((await submitted({}, 1)).ownerApprovalRequired).toBe(true);
   });
 });
 
@@ -287,5 +285,44 @@ describe('the register', () => {
     const next = first.json<VariationList>().nextCursor ?? '';
     const moved = await call(who.certifier, 'GET', `${VARIATIONS}?status=withdrawn&cursor=${next}`);
     expect(moved.statusCode).toBe(400);
+  });
+});
+
+describe('the trade and the place of a variation', () => {
+  it('are stored, read back by another party once shared, and fixed with the words', async () => {
+    const location = randomUUID();
+    await run(
+      `insert into location_nodes (id, tenant_id, project_id, node_type, code, name_en, path,
+                                   depth, created_by, updated_by)
+       values ($1, $2, $3, 'building', 'B1', 'Building 1', '/B1', 0, $4, $4)`,
+      [location, TENANT, PROJECT, who.surveyor.userId],
+    );
+    const { id } = await draft({ disciplineCode: 'MEP', locationNodeId: location });
+    const stored = { disciplineCode: 'MEP', locationNodeId: location };
+    expect(await read(who.surveyor, id)).toMatchObject(stored);
+
+    const unknown = await call(who.surveyor, 'PATCH', `${VARIATIONS}/${id}`, {
+      body: { locationNodeId: randomUUID() },
+      version: 1,
+    });
+    expect(unknown.statusCode, unknown.body).toBe(422);
+    expect(unknown.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+
+    await price(id);
+    expect((await command(who.surveyor, id, 'submit')).statusCode).toBe(200);
+    expect(await read(who.director, id)).toMatchObject(stored);
+  });
+});
+
+describe('the trade code of a variation', () => {
+  it('takes no price, on creation or on a change: every party reads it', async () => {
+    const { id, rowVersion } = await draft({ disciplineCode: 'MEP' });
+    const changed = await call(who.surveyor, 'PATCH', `${VARIATIONS}/${id}`, {
+      body: { disciplineCode: 'AED4000' },
+      version: rowVersion,
+    });
+    expect(changed.statusCode, changed.body).toBe(422);
+    expect(changed.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    expect(await read(who.surveyor, id)).toMatchObject({ disciplineCode: 'MEP' });
   });
 });
