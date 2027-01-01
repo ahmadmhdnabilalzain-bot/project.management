@@ -81,6 +81,20 @@ jobs:
         run: python3 -m pip install --require-hashes -r requirements-dev.txt
       - name: Unit tests
         run: python3 scripts/run_script_tests.py
+      # Only a client's copy has a manifest (L-059). There, every path that differs from its
+      # release must be under client/. The release tags and the history are fetched with the job's
+      # read-only token, as for the draft check below.
+      - name: Check this copy changed only client/
+        if: hashFiles('client/manifest.yaml') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          # shellcheck disable=SC2016
+          git -c credential.helper= \
+            -c credential.helper='!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f' \
+            fetch --quiet --unshallow --tags origin
+          python3 scripts/release/run.py drift
       - name: Check handover/ledger docs
         run: python3 scripts/check_governance.py
       - name: Check permission catalogue

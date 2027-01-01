@@ -1,6 +1,6 @@
 # Releases, client copies and upgrades (L59-RELEASE)
 
-Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, ADR-0012, ADR-0019.
+Status: proposed design. The tools for a release, a client copy, an upgrade and the drift check are in `scripts/release/` ([runbook](../runbooks/release-and-client-copies.md)); the rest is not built. Sources: L-059, L-060, RULINGS §13, ADR-0012, ADR-0019.
 
 ## 1. Releases of the master
 

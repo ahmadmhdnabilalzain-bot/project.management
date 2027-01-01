@@ -1,0 +1,150 @@
+"""Bring a release to one copy, or to every copy, as a pull request that a person merges."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+
+from release import github
+from release.drift import CLIENT_FOLDER, base_release, require_no_drift
+from release.errors import ReleaseError
+from release.git import Repository, redact
+from release.publish import Publisher
+from release.record import ReleaseRecord, read_record
+from release.versions import Version
+
+GUIDE = f"{CLIENT_FOLDER}README.md"
+
+
+class Outcome(Enum):
+    OPENED = "pull request opened"
+    WOULD_OPEN = "would open a pull request"
+    UP_TO_DATE = "already has it"
+    WAITING = "upgrade branch already pushed"
+    NEEDS_ITS_OWN_PATCH = "needs a patch of its own line"
+    FAILED = "failed"
+
+    @property
+    def needs_a_person(self) -> bool:
+        """The release does not reach this copy without someone acting."""
+        return self in (Outcome.NEEDS_ITS_OWN_PATCH, Outcome.FAILED)
+
+
+@dataclass(frozen=True)
+class Client:
+    name: str
+    repository: str
+
+
+@dataclass(frozen=True)
+class Result:
+    client: str
+    outcome: Outcome
+    detail: str = ""
+
+
+def upgrade_all(
+    clients: Sequence[Client],
+    master: str,
+    version: Version,
+    work: Path,
+    publish: Publisher,
+    gh: github.Runner,
+) -> list[Result]:
+    """One copy's failure is reported and does not hold back the others."""
+    results = []
+    for number, client in enumerate(clients):
+        publish.say(f"--- {client.name}")
+        try:
+            result = upgrade(client, master, version, work / str(number), publish, gh)
+        except ReleaseError as error:
+            result = Result(client.name, Outcome.FAILED, str(error))
+        results.append(result)
+    return results
+
+
+def upgrade(
+    client: Client,
+    master: str,
+    version: Version,
+    work: Path,
+    publish: Publisher,
+    gh: github.Runner,
+) -> Result:
+    github.require_private(client.repository, gh)
+    copy = Repository.clone(client.repository, work / "copy", "--no-checkout", "--no-tags")
+    # The releases are the master's, whatever tags the copy holds.
+    copy.run("fetch", "--quiet", "--no-tags", "--", master, "refs/tags/v*:refs/tags/v*")
+    record = read_record(copy, version)
+    head = "refs/remotes/origin/main"
+    target = f"refs/tags/{version}^{{commit}}"
+
+    if copy.is_ancestor(target, head):
+        return Result(client.name, Outcome.UP_TO_DATE)
+    base = base_release(copy, head)
+    if base > version:
+        return Result(client.name, Outcome.NEEDS_ITS_OWN_PATCH, f"on {base}, newer than {version}")
+    _require_reachable(record, base)
+    require_no_drift(copy, str(base), head)
+
+    branch = f"upgrade/{version}"
+    if copy.has(f"refs/remotes/origin/{branch}"):
+        return Result(client.name, Outcome.WAITING, f"merge {branch} with a merge commit")
+
+    title = f"chore: upgrade to {version}"
+    commit = _merge(copy, head, target, title)
+    require_no_drift(copy, str(version), commit)
+
+    def push_and_open() -> str:
+        copy.run("push", "--atomic", "origin", f"{commit}:refs/heads/{branch}", f"refs/tags/{version}")
+        return github.open_pull_request(
+            client.repository, branch, title, _pull_request_body(record, base), gh
+        )
+
+    url = publish(f"push {branch} to {redact(client.repository)} and open a pull request", push_and_open)
+    if publish.dry_run:
+        return Result(client.name, Outcome.WOULD_OPEN, f"{base} -> {version}")
+    return Result(client.name, Outcome.OPENED, f"{base} -> {version}: {url}")
+
+
+def _require_reachable(record: ReleaseRecord, base: Version) -> None:
+    minimum = Version.parse(record.minUpgradeFrom)
+    if base < minimum:
+        raise ReleaseError(
+            f"{record.version} can be taken from {minimum} or later, and this copy is on {base}: "
+            f"upgrade it to {minimum} first"
+        )
+
+
+def _merge(copy: Repository, head: str, target: str, title: str) -> str:
+    """The merge commit: the release's files, with the copy's own client folder.
+
+    The copy was just checked to hold no shared change of its own, so there is nothing to
+    reconcile outside `client/`, and no conflict can arise.
+    """
+    guide = copy.lines("ls-tree", target, "--", GUIDE)
+    index = {"GIT_INDEX_FILE": str(copy.path.parent / "merge.index")}
+    copy.run("read-tree", target, env=index)
+    copy.run("rm", "--cached", "-r", "--force", "--quiet", "--ignore-unmatch", "--", CLIENT_FOLDER, env=index)
+    if copy.lines("ls-tree", head, "--", CLIENT_FOLDER):
+        copy.run("read-tree", f"--prefix={CLIENT_FOLDER}", f"{head}:{CLIENT_FOLDER.rstrip('/')}", env=index)
+    if guide:
+        # The guide of the folder is the product's, not the client's.
+        mode, _, blob = guide[0].split("\t")[0].split()
+        copy.run("update-index", "--add", "--cacheinfo", f"{mode},{blob},{GUIDE}", env=index)
+    tree = copy.run("write-tree", env=index)
+    return copy.run("commit-tree", tree, "-p", head, "-p", target, "-m", title)
+
+
+def _pull_request_body(record: ReleaseRecord, base: Version) -> str:
+    return (
+        f"Upgrade from {base} to {record.version}.\n\n"
+        "**Merge with a merge commit, never squash or rebase**, or later upgrades lose the link "
+        "to the release.\n\n"
+        f"- New migrations: {', '.join(record.newMigrations) or 'none'}\n"
+        f"- New settings: {', '.join(record.newSettings) or 'none'}\n"
+        f"- Old images can be redeployed afterwards: {'yes' if record.codeRollbackSafe else 'no'} "
+        "(check every release since the running one)\n"
+    )

@@ -1,0 +1,117 @@
+# Releases, client copies and upgrades
+
+How to cut a release of the master, make one client's copy, and bring a release or a fix to the
+copies. The reasons are in the [design](../design/release-and-client-copies.md).
+
+The tools are `python3 scripts/release/run.py <command>`. Every command that publishes takes
+`--dry-run`: it makes every check and shows every step, and pushes nothing. **Run it first.**
+
+They never create a repository, build an image, deploy, or merge a pull request.
+
+## Before you start
+
+- A full clone of the master, with `git` and `gh` signed in to an account that can push to the
+  master and to the copies.
+- For `upgrade --clients`: `python3 -m pip install --require-hashes -r requirements-dev.txt`.
+- For `new-client`: a checkout of the release you copy, with `pnpm install --frozen-lockfile` and
+  `pnpm -r --filter './packages/*' run build` done.
+- Give GitHub addresses as `https://github.com/owner/name.git` or `git@github.com:owner/name.git`.
+  Any other address is refused for a copy, because the tool cannot tell whether it is private.
+
+## Cut a release
+
+```sh
+python3 scripts/release/run.py release --version v1.1.0 --code-rollback-safe yes --dry-run
+```
+
+- `x.y.0` is cut from the head of `main` and opens `release/x.y`. A patch `x.y.z` is cut from the
+  head of `release/x.y`, so it ships no unreleased feature. `--commit` picks an older commit of the
+  same branch.
+- `--code-rollback-safe` has no default. Say `yes` only when the old images still work on the new
+  database.
+- `--new-setting NAME` for each new setting. A major release also needs `--min-upgrade-from`.
+- `--out release.json` writes the record of the release to a file. The same record is in the
+  message of the tag.
+- Publish release notes by hand. Describe a security fix neutrally: the master is public.
+
+It refuses when: a required check of the commit is not green; migrations are still in
+`apps/api/drizzle/drafts/`; a release gate is open; the version skips or repeats one; or, for
+`x.y.0`, a fix of a release branch is not on `main`. Carry the fix to `main` first. Where `main`
+fixes it by a different change, add `--carried <commit of the branch>`.
+
+## Make a client's copy
+
+1. Create an **empty, private** repository on GitHub, named after the client.
+2. Check out the release, install and build (above).
+3. Run, first with `--dry-run`:
+
+   ```sh
+   python3 scripts/release/run.py new-client --version v1.0.0 \
+     --to git@github.com:<owner>/<client>.git --slug <client> \
+     --name-en "<name>" --name-ar "<name>" --hosting "<where it will run>" \
+     --disable tendering,attendance
+   ```
+
+4. It writes `client/manifest.yaml`, `client/settings.json` and `client/modules.json`, checks them
+   with the code the API starts with, and pushes `main` and the release tags.
+5. In the new repository, by hand: protect `main` with the eight required checks and **allow merge
+   commits**; switch off the workflows a copy does not need (design §6).
+
+"Trimmed" means modules are switched off. Their code stays, so that every release still merges.
+Labels, colours and the logo are added in `client/` as `client/README.md` describes. Put no names,
+addresses or keys of people there.
+
+## Bring a release or a fix to the copies
+
+```sh
+python3 scripts/release/run.py upgrade --version v1.0.1 --clients clients.yaml --dry-run
+```
+
+`clients.yaml` lives in the private operations repository, never in the master:
+
+```yaml
+clients:
+  - name: <client>
+    repository: git@github.com:<owner>/<client>.git
+```
+
+Use `--copy <address>` for one copy. For each copy the tool opens `upgrade/<version>` with a merge
+of the release and a pull request. **Merge it with a merge commit, never squash or rebase.** Then
+deploy by the design §3: the tools do not deploy.
+
+The exit status is 1 when any copy was not reached. Each line says why:
+
+| Line | What to do |
+| --- | --- |
+| pull request opened / would open | Review, wait for CI, merge with a merge commit |
+| already has it | Nothing |
+| upgrade branch already pushed | Merge its pull request. If there is none, open it by hand |
+| needs a patch of its own line | The copy is newer than this release: cut the patch on its `release/x.y` and run again |
+| failed: shared files differ | Someone changed shared code in the copy. Move the change to the master, restore the files, run again |
+| failed: upgrade it to vX first | Run this command with vX, merge, then run it again |
+
+A security fix has a deadline (design §4). Cut one patch for each line a copy is on, then run
+`upgrade` for each.
+
+## Check a copy for drift
+
+A copy's required `governance` job runs this on every pull request:
+
+```sh
+python3 scripts/release/run.py drift
+```
+
+A copy could edit its own check away, so also run it from the operations side against the master's
+tags: `run.py drift --repo <clone of the copy> --master <address of the master>`.
+
+## Not built
+
+Building and handing over images, `deploy`, `fleet status` and its daily job, the client migration
+lane, and the restore test script (design, "Next slices"). The release is cut from a machine, not
+by a workflow.
+
+## When a command stops
+
+Nothing is published after an error, and each push is all or nothing. One case needs a hand: the
+upgrade branch was pushed but the pull request could not be opened. Open it on GitHub, or delete the
+branch and run again.
