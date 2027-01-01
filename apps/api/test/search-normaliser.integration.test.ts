@@ -77,3 +77,22 @@ describe('search normaliser', () => {
     expect(rows[0]?.hit).toBe(expected);
   });
 });
+
+describe('the stored words', () => {
+  // A generated column has no value yet when a BEFORE trigger runs: a guard that compares the whole
+  // row would find it changed on every update, and refuse moves that change nothing.
+  it('are left out by every guard that compares a whole row', async () => {
+    const { rows } = await postgres.adminPool.query<{ guard: string }>(
+      `select distinct p.proname as guard
+         from pg_trigger t
+         join pg_class c on c.oid = t.tgrelid
+         join pg_proc p on p.oid = t.tgfoid
+         join information_schema.columns k on k.table_name = c.relname
+        where k.column_name = 'search_words' and not t.tgisinternal
+          and (t.tgtype & 2) > 0 and (t.tgtype & 16) > 0
+          and p.prosrc ~* 'to_jsonb\\s*\\(\\s*new\\s*\\)\\s*-(?!>)'
+          and p.prosrc !~* 'search_words'`,
+    );
+    expect(rows).toEqual([]);
+  });
+});

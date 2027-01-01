@@ -86,3 +86,38 @@ ALTER TABLE public.inspection_requests ADD COLUMN search_words tsvector
 --> statement-breakpoint
 ALTER TABLE public.inspection_attempts ADD COLUMN search_words tsvector
   GENERATED ALWAYS AS (public.search_vector_v1(coalesce(notes, '') || ' ' || coalesce(result_comment, '') || ' ' || coalesce(returned_reason, '') || ' ' || coalesce(sent_no_itp_reason, ''))) STORED;
+--> statement-breakpoint
+
+-- The guard of 0052, unchanged but for `search_words` in what it does not compare: a generated column
+-- has no value yet in a BEFORE trigger. Its only source, `sheet_number`, stays compared.
+CREATE OR REPLACE FUNCTION "public"."drawing_revisions_guard"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_settable text[] := ARRAY['updated_at', 'updated_by', 'version', 'search_words'];
+BEGIN
+	IF TG_OP = 'DELETE' THEN
+		RAISE EXCEPTION 'a drawing revision is never deleted' USING ERRCODE = 'DC004';
+	END IF;
+	IF TG_OP = 'INSERT' THEN
+		IF NEW.container <> 'wip' THEN
+			RAISE EXCEPTION 'a drawing revision starts in work in progress' USING ERRCODE = 'DC005';
+		END IF;
+		RETURN NEW;
+	END IF;
+	IF OLD.container = 'archived' OR (NEW.container <> OLD.container AND (OLD.container, NEW.container)
+			NOT IN (('wip', 'shared'), ('shared', 'wip'), ('shared', 'published'), ('published', 'archived'))) THEN
+		RAISE EXCEPTION 'a % revision cannot move or change that way', OLD.container USING ERRCODE = 'DC005';
+	END IF;
+	IF OLD.container = 'published' AND NEW.container = 'archived' THEN
+		v_settable := v_settable || ARRAY['container', 'archive_reason', 'superseded_by_revision_id', 'archived_at'];
+	END IF;
+	IF ROW(NEW.id, NEW.tenant_id, NEW.project_id, NEW.drawing_id, NEW.owner_org_id, NEW.seq, NEW.code)
+			IS DISTINCT FROM
+			ROW(OLD.id, OLD.tenant_id, OLD.project_id, OLD.drawing_id, OLD.owner_org_id, OLD.seq, OLD.code)
+		OR (OLD.container <> 'wip' AND ROW(NEW.reason_for_issue, NEW.attachment_id, NEW.file_sha256)
+			IS DISTINCT FROM ROW(OLD.reason_for_issue, OLD.attachment_id, OLD.file_sha256))
+		OR (OLD.container = 'published' AND to_jsonb(NEW) - v_settable IS DISTINCT FROM to_jsonb(OLD) - v_settable) THEN
+		RAISE EXCEPTION 'the content of an issued drawing revision never changes' USING ERRCODE = 'DC003';
+	END IF;
+	RETURN NEW;
+END $$;
