@@ -39,6 +39,17 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'closeout_item_round_file.name': {
     notFreeText: 'copied from a guarded file name, or a drawing number and revision',
   },
+  'closeout_due_request.outcome': { notFreeText: 'CHECK list' },
+  'closeout_due_request.reason': {
+    guardedBy: 'CloseoutExceptionService.requestDueDate: MoneyGuard.checkAll',
+  },
+  'closeout_item_reopening.reason': {
+    guardedBy: 'CloseoutExceptionService.reopen: MoneyGuard.checkAll',
+  },
+  'closeout_waiver.outcome': { notFreeText: 'CHECK list' },
+  'closeout_waiver.reason': {
+    guardedBy: 'CloseoutExceptionService.requestWaiver: MoneyGuard.checkAll',
+  },
   'handover_attestation.kind': { notFreeText: 'CHECK list' },
   'handover_attestation.reason': {
     guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
