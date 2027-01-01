@@ -25,6 +25,8 @@ export interface DocumentFacts {
   /** The last day it is valid, `YYYY-MM-DD`; `null` when it does not expire. */
   readonly expiresOn: string | null;
   readonly accepted: boolean;
+  /** The file passed its scan. Until then nothing is proven by it. */
+  readonly ready: boolean;
 }
 
 export interface RequirementFacts {
@@ -37,8 +39,8 @@ export interface RequirementFacts {
 }
 
 /**
- * `in_progress`, `failed` and `open_actions` belong to evidence that later slices add (permit,
- * inspection, soil record): a requirement that waits for one of those is `missing` today.
+ * `failed` and `open_actions` belong to evidence that later slices add (inspection results): until
+ * then a requirement that waits for an inspection is `missing`.
  */
 export function computeState(facts: RequirementFacts, asOf: string): RequirementState {
   if (facts.decision === 'withdrawn') return 'withdrawn';
@@ -50,6 +52,7 @@ export function computeState(facts: RequirementFacts, asOf: string): Requirement
   if (document === null) return 'missing';
   // ISO days compare as text. The expiry day itself is still valid.
   if (document.expiresOn !== null && document.expiresOn < asOf) return 'expired';
+  if (!document.ready) return 'in_progress';
   if (facts.needsAcceptance && !document.accepted) return 'awaiting_acceptance';
   return 'met';
 }

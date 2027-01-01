@@ -12,7 +12,11 @@ const facts = (over: Partial<RequirementFacts> = {}): RequirementFacts => ({
   ...over,
 });
 
-const doc = (expiresOn: string | null = null, accepted = false) => ({ expiresOn, accepted });
+const doc = (expiresOn: string | null = null, accepted = false, ready = true) => ({
+  expiresOn,
+  accepted,
+  ready,
+});
 
 /** Every combination of the stored columns and the evidence, with the state it must give. */
 const TABLE: readonly (readonly [string, Partial<RequirementFacts>, string])[] = [
@@ -39,6 +43,7 @@ const TABLE: readonly (readonly [string, Partial<RequirementFacts>, string])[] =
   ['nothing attached', {}, 'missing'],
   ['nothing attached, needs acceptance', { needsAcceptance: true }, 'missing'],
   ['a file', { document: doc() }, 'met'],
+  ['a file still being scanned', { document: doc(null, false, false) }, 'in_progress'],
   ['a file that ends today', { document: doc(TODAY) }, 'met'],
   ['a file that ended yesterday', { document: doc('2026-06-14') }, 'expired'],
   [

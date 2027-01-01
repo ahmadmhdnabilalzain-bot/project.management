@@ -102,6 +102,10 @@ export {
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
 export {
+  authorityDocuments,
+  authorityProjectProfiles,
+} from '../../../modules/authority-approvals/register/authority-documents.schema.js';
+export {
   notificationPreferences,
   notifications,
   notificationUserSettings,

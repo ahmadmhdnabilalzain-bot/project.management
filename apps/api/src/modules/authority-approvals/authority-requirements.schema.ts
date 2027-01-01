@@ -90,6 +90,17 @@ export const authorityRequirements = pgTable(
     obtainedByOrgId: uuid('obtained_by_org_id'),
     obtainedByReason: text('obtained_by_reason'),
     decision: text('decision').notNull().default('open'),
+    /** The source the rule cites, copied with the title. Unverified until a person checked it. */
+    sourceTitle: text('source_title'),
+    sourceUrl: text('source_url'),
+    sourceVerified: boolean('source_verified').notNull().default(false),
+    /** The open or decided waiver: the reason as asked, the engine instance, then who approved. */
+    waiverReason: text('waiver_reason'),
+    waiverRequestedBy: uuid('waiver_requested_by'),
+    waiverRequestedByOrgId: uuid('waiver_requested_by_org_id'),
+    waiverInstanceId: uuid('waiver_instance_id'),
+    waivedAt: timestamp('waived_at', { withTimezone: true }),
+    waivedBy: uuid('waived_by'),
     /** Set when a later pack removes the entry but evidence exists: the row stays, flagged. */
     ruleWithdrawnOn: date('rule_withdrawn_on', { mode: 'string' }),
     packId: text('pack_id'),
@@ -118,6 +129,12 @@ export const authorityRequirements = pgTable(
       table.projectId,
       table.requirementKey,
     ),
+    // The target of the composite foreign keys of the child tables.
+    unique('authority_requirements_tenant_project_id_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.id,
+    ),
     unique('authority_requirements_ref_uq').on(table.tenantId, table.projectId, table.ref),
     unique('authority_requirements_seq_uq').on(table.tenantId, table.projectId, table.seq),
     index('authority_requirements_stage_idx').on(table.tenantId, table.projectId, table.stage),
@@ -140,6 +157,10 @@ export const authorityRequirements = pgTable(
       oneOf(table.applicability, REQUIREMENT_APPLICABILITIES),
     ),
     check('authority_requirements_decision_valid', oneOf(table.decision, REQUIREMENT_DECISIONS)),
+    check(
+      'authority_requirements_waiver_recorded',
+      sql`${table.decision} <> 'waived' or (${table.waivedAt} is not null and ${table.waivedBy} is not null and ${table.waiverReason} is not null)`,
+    ),
     check(
       'authority_requirements_obtained_by_party_type_valid',
       oneOf(table.obtainedByPartyType, OBTAINER_PARTY_TYPES),

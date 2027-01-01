@@ -153,6 +153,9 @@ export class AuthorityRequirementRepository implements RequirementStore {
       packId: row.pin.packId,
       packVersion: row.pin.packVersion,
       packContentHash: row.pin.packContentHash,
+      sourceTitle: row.source.title,
+      sourceUrl: row.source.url,
+      sourceVerified: row.source.verified,
     });
     const [created] = await inserted.returning({ id: authorityRequirements.id });
     if (created === undefined) throw new Error('The insert of a requirement returned no row.');
