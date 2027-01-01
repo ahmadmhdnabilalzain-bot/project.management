@@ -23,13 +23,13 @@ const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[
     code: 'SUBMITTALS_READ_ONLY',
     types: ['submittal', 'submittal_revision'],
     message:
-      'The receiving company can read these submittals but cannot change, send or resubmit them, and companies that join later will not be given them.',
+      'The receiving company can read these submittals but cannot change, send or resubmit them, and companies that join later will not be given them. A review it already has stays its to decide.',
   },
   {
     code: 'RFIS_READ_ONLY',
     types: ['rfi', 'rfi_answer'],
     message:
-      'The receiving company can read these requests for information and their answers but cannot change, answer or close them.',
+      'The receiving company can read these requests for information and their answers but cannot change or close them. One it was asked stays its to answer.',
   },
   {
     code: 'CLAIMS_WITHOUT_AMOUNT',

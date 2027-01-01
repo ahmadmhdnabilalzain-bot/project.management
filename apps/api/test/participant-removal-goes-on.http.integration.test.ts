@@ -1,0 +1,121 @@
+/**
+ * The host removes a contractor while another company is still busy with its records: the work that
+ * company already had goes on. Real sessions, real row security, the review chain of the product.
+ */
+import type { RfiDetail } from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { backdate } from './support/backdate.js';
+import { IDS } from './grants/grants-fixture.js';
+import {
+  BASE,
+  call,
+  decide,
+  deliver,
+  fixture,
+  join,
+  read,
+  run,
+  sent,
+  startWorld,
+  stopWorld,
+} from './support/submittal-world.js';
+
+/** The database never moves the host mark once set, so the test does with triggers off. */
+async function hostedByTheConsultant(): Promise<void> {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query(`set session_replication_role = replica`);
+    await client.query(`update participants set is_host = (organisation_id = $1)`, [
+      IDS.consultant,
+    ]);
+  } finally {
+    await client.query(`set session_replication_role = origin`);
+    client.release();
+  }
+}
+
+async function question(): Promise<string> {
+  const response = await call('engineer', 'POST', `${BASE}/rfis`, {
+    body: {
+      subject: 'Facade bracket',
+      question: 'Which bracket?',
+      lang: 'en',
+      disciplineCode: 'ARC',
+      addressedOrganisationId: IDS.consultant,
+    },
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  const { id, rowVersion } = response.json<RfiDetail>();
+  const issued = await call('engineer', 'POST', `${BASE}/rfis/${id}/issue`, {
+    version: rowVersion,
+  });
+  expect(issued.statusCode, issued.body).toBe(200);
+  await deliver();
+  return id;
+}
+
+async function rfi(id: string): Promise<RfiDetail> {
+  const response = await call('resident', 'GET', `${BASE}/rfis/${id}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<RfiDetail>();
+}
+
+beforeAll(async () => {
+  await startWorld();
+  await join('lead');
+});
+
+afterAll(stopWorld);
+
+describe('a removal while the receiver is busy with the records', () => {
+  it('leaves it to decide the review it has and to answer what it was asked', async () => {
+    const submittal = await sent();
+    await decide('checker', submittal, { outcome: 'approved' });
+    await deliver();
+    const asked = await question();
+    await hostedByTheConsultant();
+    const { rows } = await run<{ id: string }>(
+      `select id from participants where organisation_id = $1 and project_id = $2`,
+      [IDS.contractor, IDS.projectA1],
+    );
+
+    const removed = await call('lead', 'POST', `${BASE}/participants/${rows[0]?.id}/removal`, {
+      body: { reason: 'Left the project.', handOverTo: IDS.consultant },
+    });
+
+    expect(removed.statusCode, removed.body).toBe(200);
+    await deliver();
+    const open = await rfi(asked);
+    expect(open).toMatchObject({ state: 'open', toBeSentAgain: false });
+    // With a file: answering gives the file to the readers, and the author is gone.
+    const holder = await call('resident', 'PUT', `${BASE}/rfis/${asked}/answer-files`);
+    expect(holder.statusCode, holder.body).toBe(200);
+    const recordId = holder.json<{ id: string }>().id;
+    const attached = await call('resident', 'POST', `${BASE}/attachments`, {
+      body: {
+        recordType: 'rfi_answer',
+        recordId,
+        filename: 'marked-drawing.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 2048,
+      },
+    });
+    expect(attached.statusCode, attached.body).toBe(201);
+    // The verdict of the checks, which no worker gives in this test.
+    await backdate(
+      fixture.postgres.adminPool,
+      `update grt_attachments set status = $2, sha256 = repeat('a', 64) where record_id = $1`,
+      [recordId, 'clean'],
+    );
+    const answered = await call('resident', 'POST', `${BASE}/rfis/${asked}/answer`, {
+      version: open.rowVersion,
+      body: { body: 'Type B.', lang: 'en' },
+    });
+    expect(answered.statusCode, answered.body).toBe(200);
+    const seen = await rfi(asked);
+    expect(seen.state).toBe('answered');
+    await decide('resident', submittal, { outcome: 'approved' });
+    await deliver();
+    expect((await read('resident', submittal)).state).toBe('approved');
+  });
+});
