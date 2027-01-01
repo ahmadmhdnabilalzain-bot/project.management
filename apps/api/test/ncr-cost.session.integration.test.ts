@@ -155,6 +155,14 @@ describe('the cost of a report under a subcontract', () => {
 
     await ok(act(secondResident, id, 'close'));
     await refused(put(contractorQa, id, 'cost', NO_CHARGE), 422, 'NCR_NOT_OPEN');
+    // Nor by a direct write: the history of who decided ends with the report.
+    await expect(
+      run(
+        `insert into ncr_cost_deciders (tenant_id, project_id, ncr_id, user_id, path, decided_at)
+         values ($1, $2, $3, $4, 'contract', now())`,
+        [TENANT, PROJECT, id, resident.userId],
+      ),
+    ).rejects.toThrow('takes no cost decision');
   });
 
   it('lets the employer replace the decision while the report is open', async () => {

@@ -85,6 +85,8 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
+CREATE TRIGGER "ncr_cost_deciders_open_report" BEFORE INSERT ON "ncr_cost_deciders"
+	FOR EACH ROW EXECUTE FUNCTION "ncr_cost_needs_open_report"();--> statement-breakpoint
 CREATE TRIGGER "ncr_costs_open_report" BEFORE INSERT OR UPDATE ON "ncr_costs"
 	FOR EACH ROW EXECUTE FUNCTION "ncr_cost_needs_open_report"();
 --> statement-breakpoint

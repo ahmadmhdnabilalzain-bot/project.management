@@ -113,9 +113,15 @@ export const headersOf = (version: number | undefined, key: string) => ({
   ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
 });
 
+/** One session per person: signing in again for every request runs into the sign-in limit. */
+const sessions = new Map<string, Browser>();
+
 export async function as(person: Person): Promise<Browser> {
+  const known = sessions.get(person.subject);
+  if (known !== undefined) return known;
   const browser = new Browser(app);
   await browser.signIn(person.subject);
+  sessions.set(person.subject, browser);
   return browser;
 }
 
