@@ -58,12 +58,19 @@ export const may = (
   projectId: string,
   permission: Permission,
   record: Judged,
-): boolean =>
-  decide({
-    principal,
-    permission: permissionOf(permission, record.kind),
-    resource: inspectionResource(principal, projectId, record),
-  }).effect === 'allow';
+): boolean => {
+  // R-54: nobody inspects what they created. The policy catalogue lists `wir:inspect` among the
+  // separated duties and not `mir:inspect`, so the material twin is refused here.
+  const ownWork = permission === 'wir:inspect' && record.createdBy === principal.userId;
+  if (ownWork) return false;
+  return (
+    decide({
+      principal,
+      permission: permissionOf(permission, record.kind),
+      resource: inspectionResource(principal, projectId, record),
+    }).effect === 'allow'
+  );
+};
 
 /** The consultants that read every sent request of the project (RULINGS §32). */
 const MAIN_CONSULTANTS: ReadonlySet<string> = new Set([
