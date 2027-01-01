@@ -248,7 +248,7 @@ The reviewer read `10f63ee0` again and raised 17 points and three about speed, a
 
 **Package 3, #655,** on `claude/nifty-galileo-ulmd49`, holds 23 approved pull requests: #578, #610, #572, #600, #657 (the tester's corrections, an answer while suspended, pins offered only where the role reaches), #522 and #525 (programme design and calculation), #449 (`0109_p_notes`), #545 (`0110_m10_3a`), #527 (`0111_m09_3a`) and #531, #524 (`0112_p_doc2`), #573 (`0113_m21_2a`) and #583, #549 (`0114_m07_4a`) and #569 (`0115_m07_7a`), #538 (`0116_m13_1a`), #565 (`0117_m14_2a`), #416, #534, #502, #561 (`0118_m13_2a`), #571 (`0119_m13_3a`). After it the next free number is **0120**. When it is merged: close those pull requests with a comment, tell the workers to merge `main`, and let W37 walk it.
 
-**Approved for package 4,** once their branch holds `main`: #550 (W28; read the change of `schedule:assign_owner`), #566 (W15), #548 (W14), #585 after #540 (W27), #613 after #597 (W16), #614 after #590 (W14). **Before pushing a package** run prettier, eslint and markdownlint on every changed file, and build the packages before the type check.
+**Approved for package 4:** #536 and #563 (W11, both hold `main`). Once their branch holds `main`: #550 (W28; read the change of `schedule:assign_owner`), #566 (W15), #548 (W14), #585 after #540 (W27), #613 after #597 (W16), #614 after #590 (W14). **Before pushing a package** run prettier, eslint and markdownlint on every changed file, and build the packages before the type check.
 
 ### State of the reviews on 1 January 2027, 23:50 UTC
 
@@ -272,13 +272,14 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 | #348, #562 | Hand-over of a leaving company; its second stage | FIX: merge `main`, name the record kinds of minutes, notice for who joins later; the sign-in cards can be passed by after a sign-out |
 | #548, #590, #614 | Authority approvals; inspections; visit periods | **MERGE**, FIX, **MERGE** after #590. Blocking: a cancelled re-inspection ends the chain for good |
 | #505 | Import of the structure from Excel | FIX: number cells become wrong codes; 5,000 rows take far too long |
-| #569, #568, #536, #563 | Cost of a report; questions to the assistant; alerts; who answers | Corrected, second look due |
+| #568 | Questions to the assistant | Corrected, second look by W25 |
 | #532 | Filled-in forms | FIX: after an upgrade nobody else sees the three shipped forms; the list is slow for other companies; drafts only hidden by the application |
 | #500 | Actions from meetings | FIX, blocking: people limited to a discipline or place cannot add or see the evidence; the named person is not checked for files |
 | #544 | Screens to fill in forms | FIX, blocking: a failure stands against the wrong row; saving without a signal hangs; signing out deletes kept answers |
 | #588 | Site settings with several contractors | FIX: the rule for the host (see the decisions), the reason on screen, a lock on the count |
 | #503, #556, #537 | Staff document screens, inductions, expiry dates | FIX, small |
-| #536, #563, #574 | | Review runs (local Sonnet agent) |
+| #536, #563, #574 | Milestones and alerts; who answers for what; progress page | **MERGE**, **MERGE**, FIX. Blocking: people limited to a discipline get a page that only fails |
+| #671, #672, #623 | Who receives minutes; run as every person; screens of samples | Review runs (local Sonnet agent) |
 | #503, #556, #537, #601 by W8; #567, #570 by W5; #599, #602, #608 by W6; #494, #575, #632 by W20; #348, #562 by W1; #607, #596, #598, #612, #615, #611 by W19 | | Review runs in the session of a worker who did not write it. The verdict is the last message of that session, not on GitHub |
 | #547, #568, #576, #580, #581, #582, #586, #587, #588, #589, #591, #595, #505, #532, #542 and every pull request from #617 on except the ones above | | Ready, wait for a reviewer |
 
