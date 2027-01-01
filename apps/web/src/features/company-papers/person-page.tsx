@@ -50,7 +50,8 @@ function Person({ personId }: { readonly personId: string }) {
     );
   }
   const record = person.data;
-  const mayCreate = may('person_document:create') && record.status !== 'offboarded';
+  const hasLeft = record.status === 'offboarded';
+  const mayCreate = may('person_document:create') && !hasLeft;
   const job = [
     words.companyName(record.employerOrganisationId),
     record.staffRoleId === null ? t('people.noJob') : words.roleName(record.staffRoleId),
@@ -66,7 +67,7 @@ function Person({ personId }: { readonly personId: string }) {
         description={job}
         actions={
           <>
-            {may('worker:edit') && (
+            {may('worker:edit') && !hasLeft && (
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -89,6 +90,7 @@ function Person({ personId }: { readonly personId: string }) {
           </>
         }
       />
+      {hasLeft && <p className="text-sm text-text-muted">{t('person.left')}</p>}
       <NamesError />
       {papers.isPending ? (
         <Skeleton />

@@ -40,6 +40,17 @@ async function open(
 const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name });
 
 describe('staff papers', () => {
+  it('says_that_a_person_has_left_and_offers_no_change', async () => {
+    await open(PERSON, { people: [person({ status: 'offboarded' })] });
+
+    await heading(person().fullName);
+
+    expect(await screen.findByText('Left the company. This record is closed.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Change job details' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a paper' })).not.toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it('lists_people_with_their_company_job_and_the_state_of_their_papers', async () => {
     await open('/company/people', {
       people: [

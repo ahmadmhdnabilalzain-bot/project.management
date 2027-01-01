@@ -23,6 +23,7 @@
   },
   "person": {
     "back": "Staff papers",
+    "left": "Left the company. This record is closed.",
     "papers": "Papers",
     "add": "Add a paper",
     "none": "No papers on file",
