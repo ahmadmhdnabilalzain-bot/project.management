@@ -650,3 +650,19 @@ AS-3 and AS-4 can run in parallel with AS-5 after AS-1. AS-6 can start once the 
 - **Assumed:** `app.participant_id` is set by the same resolver as `app.party_org_id` and is stable for one user on one project. If a user holds several participant rows, the active one is named by the session, as for `app.party_org_id` (ADR-0005 Amendment 2).
 - **Owner question k** (non-UAE processing) is closed (L-055 k): it blocks nothing.
 - **Vendor and regulatory claims:** every Anthropic fact is cited in section 5.5 and in ADR-0008 Amendments 1 and 2. Server-sent events through the BFF and load balancer, the Unicode bidirectional characters, and the latency targets are **UNVERIFIED**. No regulatory text is relied on beyond ADR-0008 and `docs/security/government-compliance.md`.
+
+## Decisions of the review of M19-1a
+
+These bind the slices that follow.
+
+| Slice | Decision |
+| --- | --- |
+| M19-2a | The gate (tenant, project and sector) is read from the database at the start of every turn and before every model call. |
+| M19-2a | The context of a question carries the acting company and the asker's discipline and location limits. |
+| M19-2a | A failed tool is logged without its parameters. |
+| M19-5a | Nothing is sent to an outside model before personal data is taken out of questions and record text. |
+| M19-5a | Every adapter error is wrapped, so that no prompt and no key is logged. |
+| The slice that connects the regulation reference | The assistant answers from the reference of rules (L-078), within RULINGS section 34. The system prompt may decline only what the reference does not hold. |
+
+The audit log stores hashes, never values: `ai.setting.changed` holds the hash of the settings before
+and after the change (`before_hash`, `after_hash`), which proves what they were without keeping them.

@@ -111,3 +111,47 @@ describe('the tool executor', () => {
     expect(content).not.toContain('dataClass');
   });
 });
+
+describe('what a record says to the model', () => {
+  const HOSTILE = `a\u202Eb\u0007c${'x'.repeat(3_000)}`;
+
+  it('is made safe and capped in every text field, for the answer too', async () => {
+    const row = record('1', {
+      ref: HOSTILE,
+      title: HOSTILE,
+      status: HOSTILE,
+      facts: [{ label: { en: 'Due', ar: 'الاستحقاق' }, value: HOSTILE }],
+    });
+    const { executor } = executorOf([tool(() => Promise.resolve(reading([row])))]);
+
+    const content = await executor.run(call());
+
+    const [kept] = executor.records.values();
+    const texts = [kept?.ref, kept?.title, kept?.status, kept?.facts?.[0]?.value];
+    for (const text of texts) {
+      expect(text).toMatch(/^abc/);
+      expect(text).not.toContain('\u202E');
+      expect(text).not.toContain('\u0007');
+    }
+    for (const short of texts.slice(0, 3)) {
+      // One more for the ellipsis that says the text was cut.
+      expect(short?.length).toBeLessThanOrEqual(ASSISTANT_LIMITS.titleCharacters + 1);
+    }
+    expect(texts[3]?.length).toBeLessThanOrEqual(ASSISTANT_LIMITS.longTextCharacters + 1);
+    expect(content).not.toMatch(/\u202E|\\u202[eE]|\\u0007/);
+    expect(content.length).toBeLessThanOrEqual(ASSISTANT_LIMITS.toolResultCharacters);
+  });
+
+  it('withholds a record whose class nobody knows', async () => {
+    const unknown = record('1', { dataClass: 'S9' as never, title: 'Unclassified matter' });
+    const { executor } = executorOf([tool(() => Promise.resolve(reading([unknown])))], {
+      maxClass: 'S2',
+    });
+
+    const content = await executor.run(call());
+
+    expect(content).not.toContain('Unclassified matter');
+    expect(JSON.parse(content)).toMatchObject({ withheld: 1 });
+    expect(executor.records.size).toBe(0);
+  });
+});

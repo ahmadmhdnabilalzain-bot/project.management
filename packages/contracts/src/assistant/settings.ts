@@ -26,7 +26,7 @@ export const updateAssistantSettingsRequestSchema = z
     // S3 and S4 pass the shape so that they are refused with their own code.
     maxClass: z.enum([...AI_ALLOWED_CLASSES, ...AI_REFUSED_CLASSES]),
     retentionDays: z.int().min(0).max(ASSISTANT_LIMITS.maxRetentionDays),
-    monthlyBudgetMicroUsd: z.int().max(ASSISTANT_LIMITS.maxMonthlyBudgetMicroUsd),
+    monthlyBudgetMicroUsd: z.int().min(0).max(ASSISTANT_LIMITS.maxMonthlyBudgetMicroUsd),
     acceptStatementVersion: z.string().min(1).max(32),
   })
   .partial()
