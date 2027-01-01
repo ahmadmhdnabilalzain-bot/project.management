@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fromRepository, processModuleSwitches } from './client-folder-config.js';
+import { processModuleSwitches } from './client-folder-config.js';
+import { fromRepository } from './repository-paths.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
 const environment = {
