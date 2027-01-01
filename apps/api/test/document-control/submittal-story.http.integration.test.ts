@@ -4,23 +4,12 @@
  * real decision route; only the identity provider and the uploaded bytes are stand-ins.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import {
-  documentRenderAgainRequestedV1,
-  documentRenderRequestedV1,
-  type SubmittalDetail,
-} from '@pm/contracts';
+import { documentRenderAgainRequestedV1, type SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
-import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
-import { documentRenderConsumer } from '../../src/platform/documents/jobs/document-render.consumer.js';
 import { InMemoryDocumentRenderer } from '../../src/platform/documents/renderer/index.js';
 import { renderAgainConsumer } from '../../src/platform/documents/jobs/render-again.js';
-import { systemClock } from '../../src/platform/events/clock.js';
-import type { ConsumerDefinition } from '../../src/platform/events/consumers/define-consumer.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
-import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
-import { signEnvelope } from '../../src/platform/events/envelope.js';
-import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { SERIES_TOKENS } from '../../src/platform/numbering/series-tokens.js';
@@ -34,6 +23,7 @@ import {
   type StartedAuthApp,
 } from '../support/auth-session-harness.js';
 import { makeCopy } from '../support/made-copies.js';
+import { deliverJob, renderAsked } from '../support/render-asked.js';
 
 const OTHER_CONTRACTOR = 'e8e8e8e8-e8e8-4e8e-8e8e-e8e8e8e8e8e8';
 
@@ -266,47 +256,6 @@ describe('a material submittal, from draft to sent back', () => {
 });
 
 /** Delivers one event to a consumer, as the relay would. */
-async function deliver(
-  consumer: ConsumerDefinition,
-  event: {
-    readonly eventType: string;
-    readonly aggregateId: string;
-    readonly payload: { readonly job_id: string; readonly org_id: string };
-  },
-): Promise<void> {
-  const keys = new InMemoryEventKeys();
-  keys.rotateTo('k1');
-  const envelope = await signEnvelope(
-    {
-      ...event,
-      eventId: randomUUID(),
-      consumer: consumer.name,
-      tenantId: IDS.tenantA,
-      projectId: IDS.projectA1,
-      aggregateType: 'document_job',
-      aggregateVersion: 1,
-      occurredAt: new Date().toISOString(),
-      correlationId: 'req-story',
-      causationId: null,
-      traceparent: null,
-      tracestate: null,
-      actor: { type: 'organisation', id: event.payload.org_id },
-      rulePackVersion: null,
-    },
-    keys,
-  );
-  const quiet = () => undefined;
-  await runConsumerDelivery(
-    {
-      database: fixture.database,
-      keys,
-      clock: systemClock,
-      logger: { info: quiet, warn: quiet, error: quiet },
-    },
-    consumer,
-    envelope,
-  );
-}
 
 /** The bytes of a canonical copy, which the worker reads before it draws on them. */
 const COPY = new TextEncoder().encode('%PDF canonical copy of the data sheet');
@@ -314,40 +263,6 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 /** What each job asked the renderer to draw. */
 const renderer = new InMemoryDocumentRenderer();
 const storage = new InMemoryObjectStorage();
-
-/** The worker's turn: the jobs the decision asked for, each delivered as the relay would. */
-async function renderAsked(): Promise<void> {
-  const copies = await run(
-    `select storage_key from grt_attachments
-      where id in (select result_attachment_id from grt_document_jobs)`,
-    [],
-  );
-  for (const { storage_key: key } of copies.rows as { storage_key: string }[]) {
-    storage.simulateUpload(key, COPY, 'application/pdf');
-  }
-  const { rows } = await run(
-    `select id, requested_org_id from grt_document_render_jobs where status = 'queued'`,
-    [],
-  );
-  const consumer = documentRenderConsumer({
-    renderer,
-    storage,
-    // The real compositor and renderer draw together in `document-render.consumer`.
-    compositor: {
-      pageFrames: () => Promise.resolve([{ width: 2384, height: 1684 }]),
-      compose: ({ canonical }) => Promise.resolve(new Uint8Array([...canonical, 1])),
-    },
-    maxSourceBytes: 1024,
-    audit: new AuditWriter(),
-  });
-  for (const job of rows as { id: string; requested_org_id: string }[]) {
-    await deliver(consumer, {
-      eventType: documentRenderRequestedV1.type,
-      aggregateId: job.id,
-      payload: { job_id: job.id, org_id: job.requested_org_id },
-    });
-  }
-}
 
 /** Runs the consumer that puts jobs back, on the events the route emitted. */
 async function askedAgain(): Promise<void> {
@@ -362,7 +277,7 @@ async function askedAgain(): Promise<void> {
   }[];
   if (events.length === 0) throw new Error('Nothing was asked for again.');
   for (const event of events) {
-    await deliver(renderAgainConsumer(new Outbox()), {
+    await deliverJob(fixture, renderAgainConsumer(new Outbox()), {
       eventType: documentRenderAgainRequestedV1.type,
       aggregateId: event.aggregate_id,
       payload: event.payload,
@@ -431,7 +346,7 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
   }
   await documentsThatFailedAreAskedForAgain(id, preparing.reviewSheets[0]?.stepId ?? '');
 
-  await renderAsked();
+  await renderAsked(fixture, run, { storage, renderer, copy: COPY });
 
   const back = await read('engineer', id);
   const [sheet] = back.reviewSheets;
@@ -636,7 +551,7 @@ describe('a pattern that prints every code its series lists', () => {
 
     await decide('checker', id, { outcome: 'approved' });
     await decide('resident', id, { outcome: 'revise_and_resubmit', comment: COMMENT });
-    await renderAsked();
+    await renderAsked(fixture, run, { storage, renderer, copy: COPY });
 
     expect((await read('engineer', id)).reviewSheets).toMatchObject([{ state: 'ready' }]);
   });

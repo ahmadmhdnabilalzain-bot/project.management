@@ -2,9 +2,13 @@
  * The host removes a contractor while another company is still busy with its records: the work that
  * company already had goes on. Real sessions, real row security, the review chain of the product.
  */
+import { createHash } from 'node:crypto';
 import type { RfiDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { InMemoryDocumentRenderer } from '../src/platform/documents/renderer/index.js';
+import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
 import { backdate } from './support/backdate.js';
+import { renderAsked } from './support/render-asked.js';
 import { IDS } from './grants/grants-fixture.js';
 import {
   BASE,
@@ -70,7 +74,9 @@ afterAll(stopWorld);
 describe('a removal while the receiver is busy with the records', () => {
   it('leaves it to decide the review it has and to answer what it was asked', async () => {
     const submittal = await sent();
+    const returned = await sent();
     await decide('checker', submittal, { outcome: 'approved' });
+    await decide('checker', returned, { outcome: 'approved' });
     await deliver();
     const asked = await question();
     await hostedByTheConsultant();
@@ -117,5 +123,28 @@ describe('a removal while the receiver is busy with the records', () => {
     await decide('resident', submittal, { outcome: 'approved' });
     await deliver();
     expect((await read('resident', submittal)).state).toBe('approved');
+
+    // The stamped file of an answer given after its author left. The copies carry the hash of
+    // the bytes the worker will read.
+    const copy = new TextEncoder().encode('%PDF canonical copy of the data sheet');
+    await backdate(
+      fixture.postgres.adminPool,
+      `update grt_attachments set sha256 = $1 where origin = 'generated'`,
+      [createHash('sha256').update(copy).digest('hex')],
+    );
+    await renderAsked(fixture, run, {
+      storage: new InMemoryObjectStorage(),
+      renderer: new InMemoryDocumentRenderer(),
+      copy,
+    });
+    expect((await read('resident', submittal)).stampedFiles).toMatchObject([{ state: 'ready' }]);
+
+    // Returned to an author who is gone: the answer still goes through, and the receiver reads it.
+    await decide('resident', returned, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Send the test report.',
+    });
+    await deliver();
+    expect((await read('resident', returned)).state).toBe('returned');
   });
 });
