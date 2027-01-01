@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openFromRegisterAll, passTheCheck, pdf, submit, upload } from './acts.js';
 
 // Search on the real stack: records are made through the product's routes, and each party asks the
 // real API with its own signed-in browser. The people are those of infra/story/contracts-seed.sql.
@@ -13,6 +14,8 @@ const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
 
 type Login =
+  | 'story.controller'
+  | 'story.engineer'
   | 'contracts.main'
   | 'contracts.consultant'
   | 'contracts.client'
@@ -60,8 +63,8 @@ interface Found {
 }
 
 /** What a person is answered, as one line per hit, printed as the record of the walk. */
-async function search(page: Page, who: Login, query: string): Promise<string[]> {
-  const response = await page.request.get(`${BASE}/search?q=${encodeURIComponent(query)}`);
+async function search(page: Page, who: Login, query: string, base = BASE): Promise<string[]> {
+  const response = await page.request.get(`${base}/search?q=${encodeURIComponent(query)}`);
   expect(response.status(), await response.text()).toBe(OK);
   const found = (await response.json()) as Found;
   const titles = found.groups.flatMap((group) =>
@@ -162,5 +165,66 @@ test('each party finds what it may open, and no more', async ({ browser }) => {
   const outsider = await signIn(browser, 'story.manager');
   const refused = await outsider.request.get(`${BASE}/search?q=membrane`);
   process.stdout.write(`story.manager (not on the project) -> ${String(refused.status())}\n`);
+  expect(refused.status()).toBe(NOT_FOUND);
+});
+
+/** The project of the submittal story, where the contractor and its consultant have people. */
+const TOWER = '/api/v1/projects/20000000-0000-4000-8000-000000000001';
+const PANEL = 'Acoustic ceiling panel';
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+/** A Word file of one line: "Mortar with pozzolana" and the Arabic for "stone façade". */
+const WORD_FILE = Buffer.from(
+  'UEsDBBQAAAAIAAAAIV4G8pnQggAAAKEAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbCWOSQ7CMAxFrxJlTx1YsEBJuqDcgAtYkTuITEoMKrcnoUv7/e9nPe7Biw+VuqVo5HlQcrT6+c1URSOxGrky5xtAdSsFrEPKFBuZUwnIbSwLZHQvXAguSl3BpcgU+cT9hrR6ohnfnsVjb+vD0upS3I9cVxmJOfvNITcMnYLV8H/C/gBQSwMEFAAAAAgAAAAhXvjjNYadAAAAvwAAABEAAAB3b3JkL2RvY3VtZW50LnhtbEXOQQ6CMBAF0Ks0rA01Llw0yA08RIUKJLTTTMdUuYDGixgSXHib4TZSXLh5P5PJ/EwRVQ3VxRpH4mp7F1Q8ZC2RV1KGqjVWhxy8ccvuDGg1LSM2MgLWHqEyIXSusb3cbbd7aXXnsrKI6gT1LaVPYILKIyBpFLGjVngYBui10xsxP/jF03znUfCbJ/7MTx7zQqaTJK761V+t/L9cfgFQSwECFAMUAAAACAAAACFeBvKZ0IIAAAChAAAAEwAAAAAAAAAAAAAAgAEAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUAxQAAAAIAAAAIV744zWGnQAAAL8AAAARAAAAAAAAAAAAAACAAbMAAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAgACAIAAAAB/AQAAAAA=',
+  'base64',
+);
+
+test('the words inside uploaded files are found by those who may read the files', async ({
+  browser,
+}) => {
+  const controller = await signIn(browser, 'story.controller');
+  await controller.goto(
+    '/projects/20000000-0000-4000-8000-000000000001/document-control/submittals',
+  );
+  await controller.getByRole('button', { name: 'New submittal' }).click();
+  const form = controller.getByRole('dialog', { name: 'New submittal' });
+  await form.getByRole('textbox', { name: 'Title in English' }).fill(PANEL);
+  await form.getByRole('combobox', { name: 'Discipline' }).selectOption({ index: 1 });
+  await form.getByRole('textbox', { name: 'Specification section' }).fill('09 51 00');
+  await form.getByRole('textbox', { name: 'Country of origin' }).fill('AE');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  await openFromRegisterAll(controller, PANEL);
+  const sheet = await pdf(browser, 'Honed travertine slab');
+  await upload(controller, 'Data sheet', 'panel-data-sheet.pdf', sheet);
+  await upload(controller, 'Compliance statement', 'panel-compliance.docx', WORD_FILE, DOCX);
+
+  // The worker reads the files after they are ready, which takes a moment.
+  const found = (page: Page, who: Login, words: string) => search(page, who, words, TOWER);
+  const hit = [`submittal: ${PANEL}`];
+  await ['travertine', 'pozzolana', 'واجهه'].reduce(async (before, words) => {
+    await before;
+    await expect
+      .poll(() => found(controller, 'story.controller', words), { timeout: 90_000 })
+      .toEqual(hit);
+  }, Promise.resolve());
+
+  // Not yet sent: the consultant is told nothing of the draft or of its files.
+  const engineer = await signIn(browser, 'story.engineer');
+  expect(await found(engineer, 'story.engineer', 'travertine')).toEqual([]);
+  expect(await found(engineer, 'story.engineer', 'pozzolana')).toEqual([]);
+
+  await submit(controller);
+  const manager = await signIn(browser, 'story.manager');
+  await passTheCheck(manager, PANEL);
+
+  // Sent to the consultant: its search now reads the files it may open.
+  await expect
+    .poll(() => found(engineer, 'story.engineer', 'travertine'), { timeout: 90_000 })
+    .toEqual(hit);
+
+  // A person of another project is answered nothing at all.
+  const outsider = await signIn(browser, 'contracts.main');
+  const refused = await outsider.request.get(`${TOWER}/search?q=travertine`);
+  process.stdout.write(`contracts.main (not on the project) -> ${String(refused.status())}\n`);
   expect(refused.status()).toBe(NOT_FOUND);
 });
