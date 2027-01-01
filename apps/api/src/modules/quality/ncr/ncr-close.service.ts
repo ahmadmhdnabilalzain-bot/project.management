@@ -14,8 +14,6 @@ import {
 } from './ncr.errors.js';
 import type { NcrRepository, StoredNcr } from './ncr.repository.js';
 
-const PASSED: ReadonlySet<string> = new Set(['approved', 'approved_with_comments']);
-
 export interface NcrCloseDependencies {
   readonly repository: NcrRepository;
   readonly writes: NcrWrites;
@@ -72,12 +70,13 @@ export class NcrCloseService {
     await writes.record(tx, change.caller, ncr.id, 'ncr.effectiveness_checked');
   }
 
+  /** Approved with comments is not passed yet: it becomes approved once every action is accepted. */
   private async assertPassed(tx: TenantTransaction, ncr: StoredNcr): Promise<void> {
     const request =
       ncr.reinspectionRequestId === null
         ? null
         : await this.deps.inspections.find(tx, ncr.reinspectionRequestId);
-    if (request === null || !PASSED.has(request.status)) throw reinspectionRequired();
+    if (request?.status !== 'approved') throw reinspectionRequired();
   }
 
   private async announce(

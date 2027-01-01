@@ -90,12 +90,17 @@ async function recordOnly(partyType: string): Promise<string> {
   return organisationId;
 }
 
-async function node(table: 'wbs_nodes' | 'location_nodes', type: string, code: string) {
+async function node(
+  table: 'wbs_nodes' | 'location_nodes',
+  type: string,
+  code: string,
+  parentId: string | null = null,
+) {
   const { rows } = await run(
     `insert into ${table} (tenant_id, project_id, node_type, code, name_en, path, depth,
-       created_by, updated_by)
-     values ($1, $2, $3, $4, $4, '/' || $4, 0, $5, $5) returning id`,
-    [TENANT, PROJECT, type, code, manager.userId],
+       parent_id, created_by, updated_by)
+     values ($1, $2, $3, $4, $4, '/' || $4, $6::int, $7, $5, $5) returning id`,
+    [TENANT, PROJECT, type, code, manager.userId, parentId === null ? 0 : 1, parentId],
   );
   return (rows[0] as { id: string }).id;
 }
@@ -222,11 +227,14 @@ async function rectified(extra: object = {}): Promise<string> {
 }
 
 /** A work inspection of the contractor, sent and scheduled. */
-async function inspection(locationNodeId: string = place): Promise<string> {
+async function inspection(
+  locationNodeId: string = place,
+  { disciplineCode = 'CIVIL', wbsNodeId = activity } = {},
+): Promise<string> {
   const response = await ok(
     send(manager, 'POST', '/inspection-requests', {
-      disciplineCode: 'CIVIL',
-      wbsNodeId: activity,
+      disciplineCode,
+      wbsNodeId,
       locationNodeId,
       noItpReason: 'Check of the repair.',
       lang: 'en',
@@ -258,7 +266,9 @@ async function onInspection(
   return send(person, method, `/inspection-requests/${id}${path}`, body, rowVersion);
 }
 
-async function result(id: string, outcome: 'approved' | 'rejected'): Promise<void> {
+type Outcome = 'approved' | 'approved_with_comments' | 'rejected';
+
+async function result(id: string, outcome: Outcome): Promise<void> {
   await ok(onInspection(resident, id, 'PUT', '/checklist', yes()));
   const { openStep } = await readInspection(resident, id);
   if (openStep === null) throw new Error('No open step on the inspection.');
@@ -267,7 +277,7 @@ async function result(id: string, outcome: 'approved' | 'rejected'): Promise<voi
       resident,
       'POST',
       `/workflow/steps/${openStep.stepId}/decisions`,
-      { outcome, ...(outcome === 'rejected' ? { comment: 'The cover is short.' } : {}) },
+      { outcome, ...(outcome === 'approved' ? {} : { comment: 'The cover is short.' }) },
       openStep.rowVersion,
     ),
   );
@@ -554,6 +564,36 @@ describe('who sees and writes a report', () => {
       rival.organisationId,
     ]);
     await refused(link(theirs), 422);
+  });
+
+  it('does not close on a check that still has actions open', async () => {
+    const id = await rectified();
+    const again = await inspection();
+    await ok(act(manager, id, 'reinspection', { inspectionRequestId: again }));
+    await ok(onInspection(resident, again, 'PUT', '/checklist', yes()));
+    await ok(
+      onInspection(resident, again, 'PUT', '/comment-actions', {
+        actions: [{ text: 'Seal the joint.', lang: 'en', dueOn: '2099-02-01' }],
+      }),
+    );
+    await result(again, 'approved_with_comments');
+    await refused(act(secondResident, id, 'close'), 422, 'NCR_REINSPECTION_REQUIRED');
+
+    const [action] = (await readInspection(manager, again)).commentActions;
+    const path = `/comment-actions/${action?.id ?? ''}`;
+    await ok(onInspection(manager, again, 'POST', `${path}/done`, {}));
+    await ok(onInspection(resident, again, 'POST', `${path}/accept`, {}));
+    await ok(act(secondResident, id, 'close'));
+  });
+
+  it('takes as a check only a request of the same trade and activity', async () => {
+    const other = await node('wbs_nodes', 'package', 'Q', activity);
+    const id = await rectified({ wbsNodeId: activity });
+    for (const wrong of [{ disciplineCode: 'MEP' }, { wbsNodeId: other }]) {
+      const requestId = await inspection(place, wrong);
+      await refused(act(manager, id, 'reinspection', { inspectionRequestId: requestId }), 422);
+    }
+    await ok(act(manager, id, 'reinspection', { inspectionRequestId: await inspection() }));
   });
 
   it('replays a key, filters and pages the list', async () => {

@@ -137,10 +137,14 @@ export class NcrResponseService {
       request.status !== 'cancelled';
     const isNewer =
       ncr.rectifiedAt !== null && request !== null && request.createdAt >= ncr.rectifiedAt;
+    // A check of other work says nothing about this defect.
+    const isSameWork =
+      request?.disciplineCode.toUpperCase() === ncr.disciplineCode.toUpperCase() &&
+      (ncr.wbsNodeId === null || request.wbsNodeId === ncr.wbsNodeId);
     if (
       request?.projectId !== ncr.projectId ||
       request.ownerOrgId !== ncr.respondingOrgId ||
-      !(isThere && isSent && isNewer)
+      !(isThere && isSent && isNewer && isSameWork)
     ) {
       throw referenceInvalid('inspectionRequestId');
     }
