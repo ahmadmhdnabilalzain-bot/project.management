@@ -1,5 +1,5 @@
 export { decide } from './decide.js';
-export { disciplineKey } from './discipline.js';
+export { disciplineKey, distinctDisciplines } from './discipline.js';
 export { isMoneyRole } from './money-roles.js';
 export { heldPermissions } from './held-permissions.js';
 export {
