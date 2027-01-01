@@ -97,10 +97,10 @@ export const personRecords = pgTable(
     unique('person_record_holder_key').on(table.tenantId, table.ownerOrgId, table.id),
     uniqueIndex('person_record_user_unique')
       .on(table.tenantId, table.ownerOrgId, table.userId)
-      .where(sql`${table.userId} is not null`),
+      .where(sql`${table.userId} is not null and ${table.status} <> 'offboarded'`),
     uniqueIndex('person_record_worker_unique')
       .on(table.tenantId, table.ownerOrgId, table.workerId)
-      .where(sql`${table.workerId} is not null`),
+      .where(sql`${table.workerId} is not null and ${table.status} <> 'offboarded'`),
     foreignKey({
       name: 'person_record_owner_fk',
       columns: [table.tenantId, table.ownerOrgId],

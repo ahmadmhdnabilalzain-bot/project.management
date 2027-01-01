@@ -10,7 +10,10 @@
     "job": "Job",
     "papers": "Papers",
     "noJob": "Job not entered yet",
-    "person": "Person"
+    "person": "Person",
+    "search": "Search by name or number",
+    "noneFound": "Nobody found",
+    "noneFoundBody": "Try part of the name, or the last digits of a paper number."
   },
   "count": {
     "onFile_one": "{{count}} paper on file",
@@ -44,7 +47,12 @@
     "companyLeft": "Their company has left the project. This record is read only.",
     "outdated": "Somebody else changed this record while you had it open.",
     "nowIs": "{{field}}: now {{value}}",
-    "saveMine": "Save my changes"
+    "saveMine": "Save my changes",
+    "offboard": "Record as left",
+    "offboardTitle": "{{name}} has left",
+    "offboardWarning": "This cannot be undone. Their current papers are archived, drafts are removed, and nothing more can be added to this record.",
+    "offboardConfirm": "Confirm that they left",
+    "lastDay": "Last day of work"
   },
   "company": {
     "title": "Company papers",
@@ -87,10 +95,7 @@
     "removeNamed": "Remove {{type}} draft",
     "removeTitle": "Remove this draft: {{type}}?",
     "removeBody": "It was never submitted. Removing it cannot be undone.",
-    "removeConfirm": "Remove draft",
-    "discardAsk": "Discard what you typed?",
-    "discard": "Discard",
-    "keepEditing": "Keep editing"
+    "removeConfirm": "Remove draft"
   },
   "expiry": {
     "title": "Expiry and renewals",

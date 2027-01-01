@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
@@ -8,6 +8,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { createWorker } from '../roster/index.js';
 import { type CompanyActor, companyScope, mayCompany } from './company-actor.js';
 import { decodeCursor, pageOf } from './cursor.js';
+import { afterPerson, matchesSearch, sortName } from './person-search.js';
 import { answeringRefusals } from './document-refusals.js';
 import {
   type CreatePersonRecord,
@@ -38,7 +39,13 @@ export class PersonRecordService {
     @InjectPinoLogger(PersonRecordService.name) private readonly logger: PinoLogger,
   ) {}
 
-  async list(actor: CompanyActor, query: ListPersonRecordsQuery): Promise<PersonRecordList> {
+  /** By name. With `search`, only those it finds. */
+  async list(
+    actor: CompanyActor,
+    query: ListPersonRecordsQuery,
+    search?: string,
+  ): Promise<PersonRecordList> {
+    // The position is a person's id and not their name: a cursor travels in the address.
     const after =
       query.cursor === undefined ? undefined : decodeCursor(query.cursor, cursorShape)[0];
     return this.database.withScope(companyScope(actor), async (tx) => {
@@ -47,14 +54,15 @@ export class PersonRecordService {
         .from(personRecords)
         .where(
           and(
-            after === undefined ? undefined : gt(personRecords.id, after),
+            after === undefined ? undefined : afterPerson(after),
+            search === undefined ? undefined : await matchesSearch(tx, actor, search),
             query.staffRoleId === undefined
               ? undefined
               : eq(personRecords.staffRoleId, query.staffRoleId),
             query.status === undefined ? undefined : eq(personRecords.status, query.status),
           ),
         )
-        .orderBy(asc(personRecords.id))
+        .orderBy(sql`${sortName(sql`${personRecords}`)}`, asc(personRecords.id))
         .limit(query.limit + 1);
       const { data, page } = pageOf(rows, query.limit, (row) => [row.id]);
       return { data: await this.responses(tx, actor, data), page };

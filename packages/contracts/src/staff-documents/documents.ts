@@ -110,6 +110,14 @@ export const listPersonRecordsQuerySchema = z.strictObject({
 });
 export type ListPersonRecordsQuery = z.infer<typeof listPersonRecordsQuerySchema>;
 
+/** In a body and not in the address: what is searched for is a name, and addresses are logged. */
+export const searchPersonRecordsSchema = z.strictObject({
+  /** Part of a name, or the three or four digits a paper's number ends in. */
+  q: text(100).refine((value) => value.length >= 2, 'Search for two characters or more.'),
+  ...paging,
+});
+export type SearchPersonRecords = z.infer<typeof searchPersonRecordsSchema>;
+
 const personFields = {
   staffRoleId: z.uuid(),
   emirateProfile: z.enum(PERSON_EMIRATE_PROFILES),

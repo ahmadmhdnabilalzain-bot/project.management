@@ -30,7 +30,7 @@ export interface ServerOptions {
   readonly organisationId?: string | null;
   readonly disabled?: readonly string[];
   readonly permissions?: readonly string[];
-  /** What the roles held in the company itself permit. */
+  /** What the roles held in the company permit. */
   readonly companyPermissions?: readonly string[];
   readonly projects?: readonly (typeof PROJECT)[];
   /** The notification feed, newest first. */

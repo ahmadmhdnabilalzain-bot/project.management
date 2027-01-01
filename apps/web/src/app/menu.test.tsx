@@ -19,7 +19,7 @@ describe('menu registry', () => {
 
   it('draws_every_icon_at_one_size_and_one_stroke_width', async () => {
     const permissions = entries.flatMap((entry) => entry.requiredPermission ?? []);
-    const companyPermissions = entries.flatMap((entry) => entry.requiredCompanyPermission ?? []);
+    const companyPermissions = entries.flatMap((entry) => entry.companyPermission ?? []);
     await renderApp({
       path: `/projects/${TEST_PROJECT.projectId}`,
       permissions,

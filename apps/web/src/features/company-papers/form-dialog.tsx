@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type SubmitEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState } from '../../components/ui';
 
@@ -31,9 +31,6 @@ export function FormDialog({
   const { t } = useTranslation('company-papers');
   const form = useId();
   const [isTyped, setTyped] = useState(false);
-  const [isAsking, setAsking] = useState(false);
-  const keepEditing = useRef<HTMLButtonElement>(null);
-
   useEffect(() => {
     if (!isTyped) return;
     const hold = (event: BeforeUnloadEvent) => {
@@ -44,49 +41,22 @@ export function FormDialog({
       window.removeEventListener('beforeunload', hold);
     };
   }, [isTyped]);
-  useEffect(() => {
-    if (isAsking) keepEditing.current?.focus();
-  }, [isAsking]);
-
-  /** Escape, the backdrop, the close button and Cancel all come here. */
-  const leave = () => {
-    if (!isTyped) onClose();
-    else setAsking(!isAsking);
-  };
-
   return (
     <Dialog
       isOpen
-      onClose={leave}
+      onClose={onClose}
       title={title}
       {...(description === undefined ? {} : { description })}
-      footer={
-        isAsking ? (
-          <>
-            <Button key="discard" variant="secondary" onClick={onClose}>
-              {t('paper.discard')}
-            </Button>
-            <Button
-              key="keep"
-              ref={keepEditing}
-              onClick={() => {
-                setAsking(false);
-              }}
-            >
-              {t('paper.keepEditing')}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button key="cancel" variant="secondary" onClick={leave}>
-              {t('paper.cancel')}
-            </Button>
-            <Button key="save" type="submit" form={form} disabled={isSaving || isBlocked}>
-              {submitLabel}
-            </Button>
-          </>
-        )
-      }
+      footer={(dismiss) => (
+        <>
+          <Button variant="secondary" onClick={dismiss}>
+            {t('paper.cancel')}
+          </Button>
+          <Button type="submit" form={form} disabled={isSaving || isBlocked}>
+            {submitLabel}
+          </Button>
+        </>
+      )}
     >
       <form
         id={form}
@@ -109,11 +79,6 @@ export function FormDialog({
           />
         )}
       </form>
-      {isAsking && (
-        <p role="alert" className="font-medium">
-          {t('paper.discardAsk')}
-        </p>
-      )}
     </Dialog>
   );
 }

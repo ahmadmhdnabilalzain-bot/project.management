@@ -13,7 +13,7 @@ const entry = (
   to: string,
   label: Readonly<Record<'en' | 'ar', string>>,
   icon: NavEntry['icon'],
-  requiredCompanyPermission: string,
+  companyPermission: string,
 ): NavEntry => ({
   id,
   moduleId: 'staff-documents',
@@ -22,7 +22,7 @@ const entry = (
   icon,
   to,
   scope: 'app',
-  requiredCompanyPermission,
+  companyPermission,
   order: GROUP.order,
 });
 
