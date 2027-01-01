@@ -35,8 +35,9 @@ installation names it in `MODULES_ENABLED`, read by the same three processes. Na
 module there, or one that is also in the deny list, stops start-up.
 
 `regulations` is the one such module. The reference is the owner's own research and is public
-(L-072), but no permission of the authorities to republish their texts is recorded. A client
-installation switches it on only after a lawyer has looked at it. The demo may switch it on.
+(L-072), but no permission of the authorities to republish their texts is recorded. An
+installation, the demo included, switches it on only when the written permission that ADR-0008 H1
+asks for is recorded (RULINGS §34).
 
 ## What off means
 
