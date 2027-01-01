@@ -313,4 +313,12 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason:
       "ADR-0020: the deferred trigger that refuses a direct message without both its people, so that nobody can take the pair's key alone.",
   },
+  {
+    signature: 'public.chat_conversation_guard()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 10: the trigger that lets only a company that may act open a conversation.',
+  },
 ];
