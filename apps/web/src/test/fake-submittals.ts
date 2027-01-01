@@ -1,5 +1,11 @@
 import {
+  addSampleLogEntryRoute,
   askForSubmittalDocumentsAgainRoute,
+  getMaterialSampleChoicesRoute,
+  getMaterialSampleRoute,
+  saveMaterialSampleRoute,
+  type MaterialSample,
+  type MaterialSampleChoices,
   completeAttachmentRoute,
   createSignatureChallengeRoute,
   createAttachmentRoute,
@@ -186,6 +192,9 @@ export const sealedLayer = (
 });
 
 export interface FakeSubmittals {
+  /** What the sample routes answer; without it the draft has no sample details. */
+  readonly sample?: MaterialSample;
+  readonly sampleChoices?: MaterialSampleChoices;
   readonly points?: PointsResponse;
   signing?: SignatureChallengeResponse;
   signatures?: readonly SubmittalSignature[];
@@ -238,6 +247,15 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const nextCursor = from + size < all.length ? String(from + size) : null;
         return ok({ data: all.slice(from, from + size), page: { limit: size, nextCursor } });
       }
+      case getMaterialSampleRoute.operationId:
+        return server.sample
+          ? ok(server.sample)
+          : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
+      case getMaterialSampleChoicesRoute.operationId:
+        return ok(server.sampleChoices);
+      case saveMaterialSampleRoute.operationId:
+      case addSampleLogEntryRoute.operationId:
+        return ok(server.sample);
       case downloadAttachmentRoute.operationId:
         return ok({
           filename: 'tile-data-sheet.pdf',

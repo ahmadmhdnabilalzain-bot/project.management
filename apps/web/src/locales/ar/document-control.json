@@ -363,7 +363,10 @@
       "files": "الملفات",
       "wbsNodeId": "حزمة العمل",
       "title": "العنوان",
-      "activityNodeId": "النشاط"
+      "activityNodeId": "النشاط",
+      "sample": "بيانات العينة",
+      "photosPriceFreeConfirmed": "تأكيد عدم ظهور أسعار في الملفات",
+      "usageLocationNodeIds": "أماكن الاستخدام"
     },
     "formError": {
       "packageGone": "لم يعد من الممكن اختيار حزمة العمل هذه. اختاروا غيرها.",
@@ -1022,5 +1025,78 @@
     "first": "سيراها كل من في المشروع.",
     "confirm": "نشر",
     "failed": "لم تُنشر المراجعة"
+  },
+  "sample": {
+    "title": "العينة",
+    "add": "إضافة بيانات العينة",
+    "edit": "تعديل بيانات العينة",
+    "none": "لا توجد بيانات للعينة بعد، وهي مطلوبة قبل الإرسال.",
+    "errorTitle": "تعذر تحميل العينة",
+    "choose": "اختر",
+    "material": "المادة",
+    "yes": "نعم",
+    "no": "لا",
+    "listSeparator": "، ",
+    "locationsTruncated": "في المشروع مواقع أكثر من المعروضة هنا.",
+    "formError": {
+      "required": "هذا الحقل مطلوب.",
+      "invalid": "القيمة غير صالحة."
+    },
+    "field": {
+      "categoryCode": "الفئة",
+      "systemCode": "النظام",
+      "sampleKind": "نوع العينة",
+      "responsibleOrganisationId": "الشركة المسؤولة",
+      "materialNameEn": "اسم المادة بالإنجليزية",
+      "materialNameAr": "اسم المادة بالعربية",
+      "manufacturer": "الشركة المصنعة",
+      "model": "الطراز",
+      "colourFinish": "اللون والتشطيب",
+      "supplierName": "المورد",
+      "countryOfOrigin": "بلد المنشأ (حرفان)",
+      "boqItemRef": "بند جدول الكميات",
+      "usage": "أماكن الاستخدام",
+      "appliesProjectWide": "المشروع كله",
+      "testCertificateExpected": "ستقدم شهادة فحص",
+      "photosPriceFreeConfirmed": "لا تظهر أي أسعار في الصور أو الملفات"
+    },
+    "category": {
+      "tiles": "بلاط",
+      "stone": "حجر",
+      "paint": "دهان",
+      "timber": "خشب",
+      "metalwork": "أعمال معدنية",
+      "glass": "زجاج",
+      "sanitaryware": "أدوات صحية",
+      "lighting": "إنارة",
+      "doors_hardware": "أبواب وإكسسواراتها",
+      "ceiling": "أسقف",
+      "waterproofing": "عزل مائي",
+      "other": "أخرى"
+    },
+    "system": {
+      "architectural_finishes": "التشطيبات المعمارية",
+      "facade": "الواجهات",
+      "plumbing_sanitary": "السباكة والصرف الصحي",
+      "electrical_lighting": "الكهرباء والإنارة",
+      "hvac": "التكييف والتهوية",
+      "fire_and_life_safety": "الحريق والسلامة",
+      "external_works": "الأعمال الخارجية",
+      "other": "أخرى"
+    },
+    "kind": {
+      "physical_sample": "عينة فعلية",
+      "sample_board": "لوحة عينات",
+      "mock_up": "نموذج مصغر",
+      "finish_board": "لوحة تشطيبات"
+    },
+    "log": {
+      "title": "العينة الفعلية",
+      "add": "تسجيل تسليم",
+      "none": "لم يسلم شيء بعد.",
+      "description": "ما الذي سلم",
+      "location": "مكان وجوده",
+      "receivedOn": "التاريخ"
+    }
   }
 }

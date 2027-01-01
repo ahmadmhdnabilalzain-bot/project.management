@@ -9,7 +9,9 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
+import { useIsModuleEnabled } from '../../shell/module-switches';
 import { useSignedInUser } from '../auth/session-context';
+import { SampleCard } from '../samples/sample-card';
 import { useDrawingText } from '../document-control/drawing-text';
 import { answerOf, documentsOf } from './answer';
 import { AnswerCard } from './answer-card';
@@ -70,6 +72,7 @@ function Submittal({
   const title = useSubmittalTitle()(submittal);
   const { discipline } = useDrawingText();
   const packageName = useWorkPackageName();
+  const isEnabled = useIsModuleEnabled();
   useDocumentTitle(title);
   // Chosen from the list of files, and forgotten with the revision it belongs to.
   const [chosen, setChosen] = useState<{ revisionId: string; fileId: string }>();
@@ -182,6 +185,9 @@ function Submittal({
             shownId={chosenId}
             onShow={show}
           />
+          {submittal.kind === 'material_sample' && isEnabled('samples') && (
+            <SampleCard key={submittal.revisionId} projectId={projectId} submittal={submittal} />
+          )}
           <SentCard projectId={projectId} submittal={submittal} />
           <DatesCard submittal={submittal} />
           <Card>

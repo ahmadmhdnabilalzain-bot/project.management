@@ -24,6 +24,10 @@ const FIELDS = [
   'specSection',
   'countryOfOrigin',
   'drawingRef',
+  // What a material sample is asked for besides.
+  'sample',
+  'photosPriceFreeConfirmed',
+  'usageLocationNodeIds',
 ] as const;
 type Field = (typeof FIELDS)[number];
 const isField = (path: string): path is Field => (FIELDS as readonly string[]).includes(path);
