@@ -13,6 +13,10 @@ import {
   buildAuthorityWaiverWorkflow,
 } from './authority-approvals/register/authority-waiver.registration.js';
 import {
+  authorityActionRegistration,
+  buildAuthorityActionWorkflow,
+} from './authority-approvals/inspections/action-workflow/action.registration.js';
+import {
   buildSubmittalWorkflow,
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
@@ -39,6 +43,7 @@ const registrations = (
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
   authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),
+  authorityActionRegistration(buildAuthorityActionWorkflow()),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

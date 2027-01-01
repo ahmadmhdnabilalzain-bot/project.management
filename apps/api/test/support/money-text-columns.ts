@@ -26,6 +26,37 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
   },
   'authority_documents.status': { notFreeText: 'CHECK list' },
+  'authority_inspection_actions.language': { notFreeText: 'CHECK list in the contract (en, ar)' },
+  'authority_inspection_actions.severity': { notFreeText: 'CHECK list' },
+  'authority_inspection_actions.status': { notFreeText: 'CHECK list' },
+  'authority_inspection_actions.text': {
+    guardedBy: 'AuthorityResultService.record: MoneyGuard.checkAll',
+  },
+  'authority_inspection_attendees.role_label': {
+    guardedBy: 'AuthorityVisitService.addAttendee: MoneyGuard.checkAll',
+  },
+  'authority_inspection_attendees.side': { notFreeText: 'CHECK list' },
+  'authority_inspections.authority_key': {
+    notFreeText: 'a rule pack key (its shape in the contract)',
+  },
+  'authority_inspections.authority_kind': { notFreeText: 'CHECK list' },
+  'authority_inspections.authority_reference': {
+    guardedBy: 'AuthorityResultService.record: MoneyGuard.checkAll',
+  },
+  'authority_inspections.cancel_reason': {
+    guardedBy: 'AuthorityVisitService.cancel: MoneyGuard.checkAll',
+  },
+  'authority_inspections.initiator': { notFreeText: 'CHECK list' },
+  'authority_inspections.inspection_type': { notFreeText: 'a lower-case slug (the contract)' },
+  'authority_inspections.inspection_type_note': {
+    guardedBy: 'AuthorityVisitService.create: MoneyGuard.checkAll',
+  },
+  'authority_inspections.ref': { notFreeText: 'issued by NumberingService' },
+  'authority_inspections.result': { notFreeText: 'CHECK list' },
+  'authority_inspections.result_reason': {
+    guardedBy: 'AuthorityResultService.record: MoneyGuard.checkAll',
+  },
+  'authority_inspections.status': { notFreeText: 'CHECK list' },
   'authority_project_profiles.attributes': {
     notFreeText: 'closed names with enum, number or boolean values (projectAttributesSchema)',
   },

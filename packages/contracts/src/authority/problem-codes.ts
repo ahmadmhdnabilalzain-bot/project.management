@@ -17,6 +17,10 @@ export const AUTHORITY_PROBLEM_CODES = {
   requirementNotOpen: 'REQUIREMENT_NOT_OPEN',
   /** No jurisdiction was set for the project, so there is nothing to derive the list from. */
   authorityProfileMissing: 'AUTHORITY_PROFILE_MISSING',
+  /** A new chain of visits while actions of an earlier one at the same place are open. */
+  authorityActionsOpen: 'AUTHORITY_ACTIONS_OPEN',
+  /** A re-inspection of a visit that gave no reason for one. */
+  reinspectionNotAllowed: 'REINSPECTION_NOT_ALLOWED',
 } as const;
 
 export type AuthorityProblemCode =

@@ -1,0 +1,268 @@
+/**
+ * Storage of visits, attendees and actions. Every method takes the caller's scoped transaction, so
+ * the WSH policies keep each statement inside the tenant and the project.
+ */
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import {
+  attachments,
+  authorityInspectionActions,
+  authorityInspectionAttendees,
+  authorityInspections,
+  authorityRequirements,
+  locationNodes,
+  participants,
+  projectMembers,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+
+export type VisitRow = typeof authorityInspections.$inferSelect;
+export type ActionRow = typeof authorityInspectionActions.$inferSelect;
+export type AttendeeRow = typeof authorityInspectionAttendees.$inferSelect;
+export type NewVisit = typeof authorityInspections.$inferInsert;
+export type NewAction = typeof authorityInspectionActions.$inferInsert;
+export type NewAttendee = typeof authorityInspectionAttendees.$inferInsert;
+export type VisitChanges = Partial<Omit<VisitRow, 'id' | 'tenantId' | 'projectId' | 'rowVersion'>>;
+export type ActionChanges = Partial<
+  Pick<ActionRow, 'status' | 'doneAt' | 'doneBy' | 'closedAt' | 'closedBy' | 'workflowInstanceId'>
+>;
+
+export const VISIT_RECORD_TYPE = 'authority_inspection';
+const LIST_LIMIT = 500;
+
+export interface VisitFilter {
+  readonly status?: string | undefined;
+  readonly authorityKey?: string | undefined;
+  readonly inspectionType?: string | undefined;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly locationNodeId?: string | undefined;
+  readonly requirementId?: string | undefined;
+}
+
+/** The day a visit is booked for, as the calendar of the UAE reads it. */
+const bookedDay = sql`(${authorityInspections.scheduledStart} at time zone 'Asia/Dubai')::date`;
+
+export class AuthorityVisitRepository {
+  async insert(tx: TenantTransaction, visit: NewVisit): Promise<void> {
+    await tx.insert(authorityInspections).values(visit);
+  }
+
+  async find(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    options: { readonly lock?: boolean } = {},
+  ): Promise<VisitRow | null> {
+    const t = authorityInspections;
+    const query = tx
+      .select()
+      .from(t)
+      .where(and(eq(t.projectId, projectId), eq(t.id, id)));
+    const [row] = await (options.lock === true ? query.for('update') : query);
+    return row ?? null;
+  }
+
+  list(tx: TenantTransaction, projectId: string, filter: VisitFilter = {}): Promise<VisitRow[]> {
+    const t = authorityInspections;
+    const where: (SQL | undefined)[] = [
+      eq(t.projectId, projectId),
+      filter.status === undefined ? undefined : eq(t.status, filter.status),
+      filter.authorityKey === undefined ? undefined : eq(t.authorityKey, filter.authorityKey),
+      filter.inspectionType === undefined ? undefined : eq(t.inspectionType, filter.inspectionType),
+      filter.from === undefined ? undefined : sql`${bookedDay} >= ${filter.from}`,
+      filter.to === undefined ? undefined : sql`${bookedDay} <= ${filter.to}`,
+      filter.locationNodeId === undefined ? undefined : eq(t.locationNodeId, filter.locationNodeId),
+      filter.requirementId === undefined ? undefined : eq(t.requirementId, filter.requirementId),
+    ];
+    return tx
+      .select()
+      .from(t)
+      .where(and(...where))
+      .orderBy(desc(t.seq))
+      .limit(LIST_LIMIT);
+  }
+
+  async update(
+    tx: TenantTransaction,
+    id: string,
+    changes: VisitChanges,
+    userId: string,
+  ): Promise<void> {
+    await tx
+      .update(authorityInspections)
+      .set({ ...changes, updatedBy: userId, updatedAt: sql`now()` })
+      .where(eq(authorityInspections.id, id));
+  }
+
+  /** Every attempt of one chain of visits, first to last. */
+  chain(tx: TenantTransaction, projectId: string, rootId: string): Promise<VisitRow[]> {
+    const t = authorityInspections;
+    return tx
+      .select()
+      .from(t)
+      .where(and(eq(t.projectId, projectId), eq(t.chainRootId, rootId)))
+      .orderBy(asc(t.attemptNo));
+  }
+
+  /** The chains of one kind of visit at one place that still have an action to close. */
+  async openChainsAt(
+    tx: TenantTransaction,
+    projectId: string,
+    inspectionType: string,
+    locationNodeId: string,
+  ): Promise<{ chainRootId: string; openCount: number }[]> {
+    const v = authorityInspections;
+    const a = authorityInspectionActions;
+    return tx
+      .select({ chainRootId: v.chainRootId, openCount: sql<number>`count(*)::int` })
+      .from(a)
+      .innerJoin(v, eq(v.id, a.inspectionId))
+      .where(
+        and(
+          eq(v.projectId, projectId),
+          eq(v.inspectionType, inspectionType),
+          eq(v.locationNodeId, locationNodeId),
+          sql`${a.status} <> 'closed'`,
+        ),
+      )
+      .groupBy(v.chainRootId);
+  }
+
+  /** For the engine's hooks, which know the record and the project of their transaction. */
+  async findActionInScope(
+    tx: TenantTransaction,
+    id: string,
+    options: { readonly lock?: boolean } = {},
+  ): Promise<ActionRow | null> {
+    const t = authorityInspectionActions;
+    const query = tx.select().from(t).where(eq(t.id, id));
+    const [row] = await (options.lock === true ? query.for('update') : query);
+    return row ?? null;
+  }
+
+  async insertAction(tx: TenantTransaction, action: NewAction): Promise<void> {
+    await tx.insert(authorityInspectionActions).values(action);
+  }
+
+  async findAction(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    options: { readonly lock?: boolean } = {},
+  ): Promise<ActionRow | null> {
+    const t = authorityInspectionActions;
+    const query = tx
+      .select()
+      .from(t)
+      .where(and(eq(t.projectId, projectId), eq(t.id, id)));
+    const [row] = await (options.lock === true ? query.for('update') : query);
+    return row ?? null;
+  }
+
+  actionsOf(
+    tx: TenantTransaction,
+    projectId: string,
+    visitIds: readonly string[],
+  ): Promise<ActionRow[]> {
+    const t = authorityInspectionActions;
+    if (visitIds.length === 0) return Promise.resolve([]);
+    return tx
+      .select()
+      .from(t)
+      .where(and(eq(t.projectId, projectId), inArray(t.inspectionId, [...visitIds])))
+      .orderBy(asc(t.dueOn), asc(t.createdAt), asc(t.id));
+  }
+
+  async updateAction(
+    tx: TenantTransaction,
+    id: string,
+    changes: ActionChanges,
+    userId: string,
+  ): Promise<void> {
+    await tx
+      .update(authorityInspectionActions)
+      .set({ ...changes, updatedBy: userId, updatedAt: sql`now()` })
+      .where(eq(authorityInspectionActions.id, id));
+  }
+
+  attendeesOf(tx: TenantTransaction, projectId: string, visitId: string): Promise<AttendeeRow[]> {
+    const t = authorityInspectionAttendees;
+    return tx
+      .select()
+      .from(t)
+      .where(and(eq(t.projectId, projectId), eq(t.inspectionId, visitId)))
+      .orderBy(asc(t.createdAt), asc(t.id));
+  }
+
+  async insertAttendee(tx: TenantTransaction, attendee: NewAttendee): Promise<void> {
+    await tx.insert(authorityInspectionAttendees).values(attendee);
+  }
+
+  /** The scan state of a file filed on this visit, or `null` when there is none such. */
+  async fileOf(
+    tx: TenantTransaction,
+    projectId: string,
+    visitId: string,
+    attachmentId: string,
+  ): Promise<string | null> {
+    const [row] = await tx
+      .select({ status: attachments.status })
+      .from(attachments)
+      .where(
+        and(
+          eq(attachments.id, attachmentId),
+          eq(attachments.projectId, projectId),
+          eq(attachments.recordType, VISIT_RECORD_TYPE),
+          eq(attachments.recordId, visitId),
+        ),
+      );
+    return row?.status ?? null;
+  }
+
+  async placeExists(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: locationNodes.id })
+      .from(locationNodes)
+      .where(
+        and(
+          eq(locationNodes.projectId, projectId),
+          eq(locationNodes.id, id),
+          isNull(locationNodes.deletedAt),
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  /** Only an item that a visit answers can take one. */
+  async isInspectionItem(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const t = authorityRequirements;
+    const rows = await tx
+      .select({ id: t.id })
+      .from(t)
+      .where(and(eq(t.projectId, projectId), eq(t.id, id), eq(t.evidenceKind, 'inspection')));
+    return rows.length > 0;
+  }
+
+  async isOnProject(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+    userId: string | undefined,
+  ): Promise<boolean> {
+    const of = and(
+      eq(participants.projectId, projectId),
+      eq(participants.organisationId, organisationId),
+      eq(participants.status, 'active'),
+      isNull(participants.deletedAt),
+    );
+    const rows =
+      userId === undefined
+        ? await tx.select({ id: participants.id }).from(participants).where(of)
+        : await tx
+            .select({ id: participants.id })
+            .from(participants)
+            .innerJoin(projectMembers, eq(projectMembers.participantId, participants.id))
+            .where(and(of, eq(projectMembers.userId, userId), isNull(projectMembers.deletedAt)));
+    return rows.length > 0;
+  }
+}

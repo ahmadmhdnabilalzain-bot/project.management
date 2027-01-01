@@ -1,0 +1,591 @@
+/**
+ * Authority visits (M12-3a, design `authority-approvals-and-inspections.md` §2.6 and §3.2,
+ * AC-AA-15 to 20), with real sessions: the main contractor requests and runs a visit, the whole
+ * project reads it, the authority's comments become actions that two people close, and the item
+ * of the register follows.
+ */
+import {
+  type AuthorityAction,
+  authorityActionSchema,
+  authorityRequirementListSchema,
+  type AuthorityVisitDetail,
+  authorityVisitDetailSchema,
+  authorityVisitListSchema,
+  workItemListSchema,
+} from '@pm/contracts';
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../src/platform/database/database.js';
+import {
+  Browser,
+  closeAuthApps,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from './support/auth-session-harness.js';
+import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { type Person, seatsOn } from './support/seats.js';
+
+const TENANT = randomUUID();
+const PROJECT = randomUUID();
+const OTHER_PROJECT = randomUUID();
+const PLACE = randomUUID();
+const OTHER_PLACE = randomUUID();
+const BASE = `/api/v1/projects/${PROJECT}`;
+const ITEM = 'demo_third_party_inspection_record';
+
+let fixture: MigratedPostgres;
+let database: Database;
+let app: StartedAuthApp;
+/** The developer's project director: sets the facts of the project. */
+let host: Person;
+/** The main contractor's permits liaison: requests and runs visits. */
+let liaison: Person;
+/** A second person of the main contractor, who can confirm work. */
+let manager: Person;
+let consultant: Person;
+/** Another contractor on the project, whom comments may be for. */
+let sub: Person;
+/** On another project only. */
+let stranger: Person;
+
+const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+
+async function as(person: Person): Promise<Browser> {
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return browser;
+}
+
+async function seatAs(person: Person, role: string): Promise<void> {
+  await run(
+    `update project_member_roles set role_key = $2,
+       abac_conditions = '{"disciplines":"all","locations":"all"}' where project_member_id in
+       (select id from project_members where user_id = $1)`,
+    [person.userId, role],
+  );
+}
+
+async function company(partyType: string, role: string, project = PROJECT): Promise<Person> {
+  const person = await seatsOn(run, TENANT).seat(project);
+  await run(`update organisations set party_types = array[$2]::text[] where id = $1`, [
+    person.organisationId,
+    partyType,
+  ]);
+  await run(`update participants set party_type = $2 where id = $1`, [
+    person.participantId,
+    partyType,
+  ]);
+  await seatAs(person, role);
+  return person;
+}
+
+const headers = (version?: number, key: string = randomUUID()) => ({
+  'x-pm-csrf': '1',
+  origin: ORIGIN,
+  'idempotency-key': `"${key}"`,
+  ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
+});
+
+type Method = 'POST' | 'PUT';
+
+async function send(
+  person: Person,
+  url: string,
+  body?: object,
+  version?: number,
+  { method = 'POST', key }: { method?: Method; key?: string } = {},
+) {
+  const browser = await as(person);
+  return browser.request(method, `${BASE}${url}`, headers(version, key), undefined, body);
+}
+
+const get = async (person: Person, url: string) =>
+  (await as(person)).request('GET', `${BASE}${url}`);
+
+interface Reply {
+  readonly statusCode: number;
+  readonly body: string;
+}
+type Response = Reply | Promise<Reply>;
+
+async function ok(response: Response, status = 200): Promise<string> {
+  const got = await response;
+  expect(got.statusCode, got.body).toBe(status);
+  return got.body;
+}
+
+const code = async (response: Response) => {
+  const got = await response;
+  return [got.statusCode, (JSON.parse(got.body) as { code?: string }).code];
+};
+
+const visitOf = async (response: Response, status = 200): Promise<AuthorityVisitDetail> =>
+  authorityVisitDetailSchema.strict().parse(JSON.parse(await ok(response, status)));
+
+const actionOf = async (response: Response): Promise<AuthorityAction> =>
+  authorityActionSchema.strict().parse(JSON.parse(await ok(response)));
+
+const read = (person: Person, id: string) => visitOf(get(person, `/authority-inspections/${id}`));
+
+async function list(person: Person, query = '') {
+  const body = await ok(get(person, `/authority-inspections${query}`));
+  return authorityVisitListSchema.parse(JSON.parse(body));
+}
+
+async function requirement(slug: string) {
+  const body = await ok(get(liaison, '/authority-requirements'));
+  const found = authorityRequirementListSchema
+    .parse(JSON.parse(body))
+    .items.find((one) => one.requirementKey === slug);
+  if (found === undefined) throw new Error(`No requirement "${slug}".`);
+  return found;
+}
+
+const REQUEST = {
+  authorityKey: 'demo.civil_protection',
+  authorityKind: 'civil_defence',
+  inspectionType: 'fire_systems_installation',
+  locationNodeId: PLACE,
+};
+
+/** A visit the main contractor requested, booked and saw happen. */
+async function heldVisit(extra: object = {}): Promise<AuthorityVisitDetail> {
+  const requested = await visitOf(
+    send(liaison, '/authority-inspections', { ...REQUEST, ...extra }),
+    201,
+  );
+  return held(requested);
+}
+
+async function held(visit: AuthorityVisitDetail): Promise<AuthorityVisitDetail> {
+  const url = `/authority-inspections/${visit.id}`;
+  const booked = await visitOf(
+    send(
+      liaison,
+      `${url}/schedule`,
+      { scheduledStart: '2026-03-02T06:00:00.000Z' },
+      visit.rowVersion,
+    ),
+  );
+  return visitOf(send(liaison, `${url}/mark-held`, undefined, booked.rowVersion));
+}
+
+async function report(person: Person, visitId: string): Promise<string> {
+  const id = randomUUID();
+  await run(
+    `insert into attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
+       original_filename, declared_content_type, size_bytes, status, storage_key, scanned_at)
+     values ($1, $2, $3, 'authority_inspection', $4, $5, 'report.pdf', 'application/pdf',
+       100, 'clean', $6, now())`,
+    [id, TENANT, PROJECT, visitId, person.userId, `${TENANT}/${id}`],
+  );
+  return id;
+}
+
+const comment = (assignedOrgId: string, text = 'Seal the penetrations.') => ({
+  text,
+  language: 'en',
+  severity: 'major',
+  assignedOrgId,
+  dueOn: '2026-03-20',
+});
+
+function resultOf(visit: AuthorityVisitDetail, body: object, person = liaison) {
+  return send(person, `/authority-inspections/${visit.id}/record-result`, body, visit.rowVersion);
+}
+
+const act = (person: Person, action: AuthorityAction, verb: string, body?: object) =>
+  send(person, `/authority-inspection-actions/${action.id}/${verb}`, body, action.rowVersion);
+
+beforeAll(async () => {
+  fixture = await startMigratedPostgres();
+  database = fixture.createAppDatabase(4);
+  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
+  for (const [id, codeName] of [
+    [PROJECT, 'TWR'],
+    [OTHER_PROJECT, 'OTH'],
+  ]) {
+    await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', $3)`, [
+      id,
+      TENANT,
+      codeName,
+    ]);
+  }
+  const representative = await company('developer', 'developer_representative');
+  await run(`update organisations set tenant_owned = true where id = $1`, [
+    representative.organisationId,
+  ]);
+  host = await seatsOn(run, TENANT).colleague(PROJECT, representative, 'project_director');
+  await seatAs(host, 'project_director');
+  liaison = await company('main_contractor', 'permits_liaison');
+  manager = await seatsOn(run, TENANT).colleague(PROJECT, liaison, 'project_manager');
+  await seatAs(manager, 'project_manager');
+  consultant = await company('lead_consultant', 'resident_engineer');
+  sub = await company('enabling_contractor', 'permits_liaison');
+  stranger = await company('main_contractor', 'permits_liaison', OTHER_PROJECT);
+  for (const [id, codeName] of [
+    [PLACE, 'TA'],
+    [OTHER_PLACE, 'TB'],
+  ]) {
+    await run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+       values ($1, $2, $3, 'plot', $4, 'Tower', '/' || $4, 0, $5, $5)`,
+      [id, TENANT, PROJECT, codeName, liaison.userId],
+    );
+  }
+  app = await startAuthApp({}, undefined, database);
+  await ok(
+    send(
+      host,
+      '/authority-profile',
+      {
+        jurisdiction: { level: 'emirate', emirate: 'dubai' },
+        attributes: { buildingClass: 'non_villa', storeysAboveGround: 8, basementLevels: 1 },
+      },
+      undefined,
+      { method: 'PUT' },
+    ),
+  );
+});
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+describe('requesting a visit (AC-AA-15)', () => {
+  it('is the main contractor’s, who becomes the visit host', async () => {
+    const key = randomUUID();
+    const first = await visitOf(
+      send(liaison, '/authority-inspections', REQUEST, undefined, { key }),
+      201,
+    );
+    expect(first).toMatchObject({
+      status: 'requested',
+      hostOrgId: liaison.organisationId,
+      attemptNo: 1,
+      chainRootId: first.id,
+    });
+    expect(first.ref).toMatch(/^AIN-/);
+    const again = await visitOf(
+      send(liaison, '/authority-inspections', REQUEST, undefined, { key }),
+      201,
+    );
+    expect(again.id).toBe(first.id);
+    expect((await list(liaison)).mayCreate).toBe(true);
+  });
+
+  it('is refused to every other party, and hidden from another project', async () => {
+    for (const person of [host, consultant, sub]) {
+      expect(await code(send(person, '/authority-inspections', REQUEST))).toEqual([
+        403,
+        'FORBIDDEN',
+      ]);
+      const seen = await list(person);
+      expect(seen.mayCreate).toBe(false);
+      expect(seen.items.length).toBeGreaterThan(0);
+    }
+    await ok(send(stranger, '/authority-inspections', REQUEST), 404);
+    await ok(get(stranger, '/authority-inspections'), 404);
+  });
+
+  it('refuses a place or an item that no visit can be about', async () => {
+    const elsewhere = { ...REQUEST, locationNodeId: randomUUID() };
+    expect(await code(send(liaison, '/authority-inspections', elsewhere))).toEqual([
+      422,
+      'REFERENCE_INVALID',
+    ]);
+    const paper = await requirement('demo_site_registration');
+    const wrong = { ...REQUEST, requirementId: paper.id };
+    expect(await code(send(liaison, '/authority-inspections', wrong))).toEqual([
+      422,
+      'REFERENCE_INVALID',
+    ]);
+  });
+
+  it('refuses a price in the words of a visit', async () => {
+    const priced = {
+      ...REQUEST,
+      inspectionType: 'other',
+      inspectionTypeNote: 'Costs AED 5,000',
+    };
+    expect(await code(send(liaison, '/authority-inspections', priced))).toEqual([
+      422,
+      'MONEY_IN_TEXT',
+    ]);
+  });
+});
+
+describe('running a visit', () => {
+  it('moves only as the visit host says, in order, and under its version', async () => {
+    const visit = await visitOf(send(liaison, '/authority-inspections', REQUEST), 201);
+    const url = `/authority-inspections/${visit.id}`;
+    const slot = {
+      scheduledStart: '2026-03-02T06:00:00.000Z',
+      scheduledEnd: '2026-03-02T08:00:00.000Z',
+    };
+    for (const person of [consultant, host, sub]) {
+      await ok(send(person, `${url}/schedule`, slot, visit.rowVersion), 403);
+      await ok(send(person, `${url}/cancel`, { reason: 'No' }, visit.rowVersion), 403);
+    }
+    await ok(send(liaison, `${url}/schedule`, slot), 428);
+    await ok(send(liaison, `${url}/schedule`, slot, visit.rowVersion + 5), 409);
+    expect(await code(send(liaison, `${url}/mark-held`, undefined, visit.rowVersion))).toEqual([
+      422,
+      'AUTHORITY_INSPECTION_NOT_OPEN',
+    ]);
+
+    const booked = await visitOf(send(liaison, `${url}/schedule`, slot, visit.rowVersion));
+    expect(booked).toMatchObject({ status: 'scheduled', scheduledEnd: slot.scheduledEnd });
+    const off = await visitOf(
+      send(liaison, `${url}/cancel`, { reason: 'The crane is down.' }, booked.rowVersion),
+    );
+    expect(off).toMatchObject({ status: 'cancelled', cancelReason: 'The crane is down.' });
+    expect(Object.values(off.may).every((allowed) => !allowed)).toBe(true);
+  });
+
+  it('records who attended, and no person of the authority', async () => {
+    const visit = await visitOf(send(liaison, '/authority-inspections', REQUEST), 201);
+    const url = `/authority-inspections/${visit.id}/attendees`;
+    const listed = await visitOf(
+      send(liaison, url, { side: 'consultant', orgId: consultant.organisationId }),
+      201,
+    );
+    expect(listed.attendees).toHaveLength(1);
+    await ok(
+      send(liaison, url, { side: 'authority', roleLabel: 'Officer', userId: host.userId }),
+      400,
+    );
+    expect(await code(send(liaison, url, { side: 'other', orgId: randomUUID() }))).toEqual([
+      422,
+      'REFERENCE_INVALID',
+    ]);
+    await ok(send(consultant, url, { side: 'consultant', roleLabel: 'RE' }), 403);
+  });
+});
+
+describe('the authority’s answer (AC-AA-16)', () => {
+  it('needs the report unless the visit did not happen', async () => {
+    const visit = await heldVisit();
+    for (const result of ['passed', 'failed', 'violation_recorded']) {
+      expect(await code(resultOf(visit, { result }))).toEqual([422, 'AUTHORITY_REPORT_REQUIRED']);
+    }
+    const elsewhere = await report(liaison, randomUUID());
+    expect(
+      await code(resultOf(visit, { result: 'passed', reportAttachmentId: elsewhere })),
+    ).toEqual([422, 'REFERENCE_INVALID']);
+
+    const booked = await visitOf(send(liaison, '/authority-inspections', REQUEST), 201);
+    const url = `/authority-inspections/${booked.id}`;
+    const slot = { scheduledStart: '2026-03-03T06:00:00.000Z' };
+    const scheduled = await visitOf(send(liaison, `${url}/schedule`, slot, booked.rowVersion));
+    const missed = await visitOf(
+      resultOf(scheduled, { result: 'not_held', reason: 'The officer did not come.' }),
+    );
+    expect(missed).toMatchObject({ status: 'result_recorded', result: 'not_held' });
+  });
+
+  it('is recorded by the visit host only', async () => {
+    const visit = await heldVisit();
+    const body = { result: 'passed', reportAttachmentId: await report(liaison, visit.id) };
+    for (const person of [consultant, host, sub]) {
+      await ok(resultOf(visit, body, person), 403);
+    }
+    const passed = await visitOf(resultOf(visit, body));
+    expect(passed).toMatchObject({ result: 'passed', openActionCount: 0 });
+    // A clean pass gives no reason for a second visit (AC-AA-20).
+    expect(
+      await code(send(liaison, `/authority-inspections/${visit.id}/request-reinspection`)),
+    ).toEqual([422, 'REINSPECTION_NOT_ALLOWED']);
+    expect(await code(resultOf(passed, body))).toEqual([422, 'AUTHORITY_INSPECTION_NOT_OPEN']);
+  });
+});
+
+describe('comments, their actions and the register (AC-AA-17, 18, 20)', () => {
+  let visit: AuthorityVisitDetail;
+  let first: AuthorityAction;
+  let second: AuthorityAction;
+
+  it('turns each comment into an action and holds the item open', async () => {
+    const item = await requirement(ITEM);
+    expect(item.state).toBe('missing');
+    const heldOne = await heldVisit({
+      locationNodeId: OTHER_PLACE,
+      inspectionType: 'structural_pour',
+      requirementId: item.id,
+    });
+    expect((await requirement(ITEM)).state).toBe('in_progress');
+    const reportAttachmentId = await report(liaison, heldOne.id);
+    const priced = { ...comment(sub.organisationId), text: 'Repair costs AED 900' };
+    expect(
+      await code(
+        resultOf(heldOne, {
+          result: 'passed_with_comments',
+          reportAttachmentId,
+          actions: [priced],
+        }),
+      ),
+    ).toEqual([422, 'MONEY_IN_TEXT']);
+    expect(
+      await code(
+        resultOf(heldOne, {
+          result: 'passed_with_comments',
+          reportAttachmentId,
+          actions: [comment(randomUUID())],
+        }),
+      ),
+    ).toEqual([422, 'REFERENCE_INVALID']);
+
+    visit = await visitOf(
+      resultOf(heldOne, {
+        result: 'passed_with_comments',
+        reportAttachmentId,
+        actions: [
+          comment(sub.organisationId),
+          { ...comment(liaison.organisationId, 'Label the riser.'), dueOn: '2026-03-25' },
+        ],
+      }),
+    );
+    expect(visit.openActionCount).toBe(2);
+    [first, second] = visit.actions as [AuthorityAction, AuthorityAction];
+    expect(first).toMatchObject({ assignedOrgId: sub.organisationId, status: 'open' });
+    expect((await requirement(ITEM)).state).toBe('open_actions');
+    expect((await list(consultant, '?hasOpenActions=true')).items.map((one) => one.id)).toEqual([
+      visit.id,
+    ]);
+  });
+
+  it('refuses a new chain at the same place, and takes a re-inspection', async () => {
+    const fresh = { ...REQUEST, inspectionType: 'structural_pour', locationNodeId: OTHER_PLACE };
+    expect(await code(send(liaison, '/authority-inspections', fresh))).toEqual([
+      422,
+      'AUTHORITY_ACTIONS_OPEN',
+    ]);
+    const url = `/authority-inspections/${visit.id}/request-reinspection`;
+    await ok(send(consultant, url), 403);
+    const next = await visitOf(send(liaison, url), 201);
+    expect(next).toMatchObject({
+      attemptNo: 2,
+      chainRootId: visit.id,
+      originalInspectionId: visit.id,
+      requirementId: visit.requirementId,
+      status: 'requested',
+    });
+    // Only the latest attempt is followed by another.
+    expect(await code(send(liaison, url))).toEqual([422, 'REINSPECTION_NOT_ALLOWED']);
+    await ok(
+      send(
+        liaison,
+        `/authority-inspections/${next.id}/cancel`,
+        { reason: 'Booked later.' },
+        next.rowVersion,
+      ),
+    );
+  });
+
+  it('is marked done by the company it is for, and confirmed by a second person', async () => {
+    await ok(act(consultant, first, 'done'), 403);
+    // The other company's action is not this one's to finish.
+    await ok(act(sub, second, 'done'), 403);
+    expect((await read(sub, visit.id)).actions.map((one) => one.may.done)).toEqual([true, false]);
+
+    const done = await actionOf(act(sub, first, 'done'));
+    expect(done.status).toBe('done');
+    await ok(act(sub, done, 'close'), 403);
+    await ok(act(consultant, done, 'close'), 403);
+
+    const own = await actionOf(act(liaison, second, 'done'));
+    // Whoever marked it done does not sign it off (AC-AA-18).
+    await ok(act(liaison, own, 'close'), 403);
+    const closed = await actionOf(act(manager, own, 'close'));
+    expect(closed).toMatchObject({ status: 'closed', may: { close: false, reopen: false } });
+    expect((await requirement(ITEM)).state).toBe('open_actions');
+    first = done;
+  });
+
+  it('can be sent back, done again and closed, and then the item is met', async () => {
+    await ok(act(manager, first, 'reopen', {}), 400);
+    const back = await actionOf(act(manager, first, 'reopen', { reason: 'Still leaking.' }));
+    expect(back).toMatchObject({ status: 'open', doneAt: null });
+    await ok(act(manager, first, 'close'), 409);
+
+    const again = await actionOf(act(sub, back, 'done'));
+    await actionOf(act(manager, again, 'close'));
+    expect((await requirement(ITEM)).state).toBe('met');
+    expect((await list(host, '?hasOpenActions=true')).items).toEqual([]);
+  });
+});
+
+describe('the work items of an action (design §4)', () => {
+  /** What waits for this person about actions, as My Work shows it. */
+  async function waiting(person: Person) {
+    const browser = await as(person);
+    const response = await browser.request('GET', '/api/v1/me/work-items');
+    expect(response.statusCode, response.body).toBe(200);
+    return workItemListSchema
+      .parse(response.json())
+      .data.filter((one) => one.record.reference === ref);
+  }
+
+  /** An answer given from My Work: the generic route of the engine, not the module's own. */
+  async function answerStep(person: Person, actionId: string, stepKey: string, body: object) {
+    const { rows } = await run(
+      `select s.id, s.row_version from workflow_step s
+         join authority_inspection_actions a on a.workflow_instance_id = s.instance_id
+        where a.id = $1 and s.step_key = $2 and s.status = 'open'`,
+      [actionId, stepKey],
+    );
+    const [step] = rows as { id: string; row_version: number }[];
+    if (step === undefined) throw new Error(`No open step "${stepKey}".`);
+    return send(person, `/workflow/steps/${step.id}/decisions`, body, step.row_version);
+  }
+
+  let ref: string;
+  let visitId: string;
+  let actionId: string;
+  const action = async () =>
+    (await read(liaison, visitId)).actions.find((one) => one.id === actionId);
+
+  it('reaches whoever can fix it, then a second person of the visit host', async () => {
+    const visit = await heldVisit({ inspectionType: 'hse_site' });
+    const recorded = await visitOf(
+      resultOf(visit, {
+        result: 'passed_with_comments',
+        reportAttachmentId: await report(liaison, visit.id),
+        actions: [comment(sub.organisationId)],
+      }),
+    );
+    ref = recorded.ref;
+    visitId = recorded.id;
+    actionId = recorded.actions[0]?.id ?? '';
+
+    for (const person of [sub, liaison, manager]) {
+      expect(await waiting(person), person.subject).toHaveLength(1);
+    }
+    for (const person of [consultant, host]) expect(await waiting(person)).toEqual([]);
+
+    await ok(await answerStep(liaison, actionId, 'fix', { outcome: 'approved' }));
+    expect((await action())?.status).toBe('done');
+    // The second step is the host's, and never the person who marked it done.
+    expect(await waiting(manager)).toHaveLength(1);
+    expect(await waiting(liaison)).toEqual([]);
+    expect(await waiting(sub)).toEqual([]);
+  });
+
+  it('takes work sent back from My Work, and offers it again once it is marked done', async () => {
+    await ok(
+      await answerStep(manager, actionId, 'confirm', {
+        outcome: 'rejected',
+        comment: 'Not sealed.',
+      }),
+    );
+    expect((await action())?.status).toBe('open');
+    const back = await action();
+    if (back === undefined) throw new Error('The action is gone.');
+    await actionOf(act(sub, back, 'done'));
+    expect(await waiting(manager)).toHaveLength(1);
+    expect((await action())?.status).toBe('done');
+  });
+});

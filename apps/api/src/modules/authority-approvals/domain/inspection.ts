@@ -95,3 +95,9 @@ export function chainOutcome(
   if (judged.result === 'failed' || judged.result === 'violation_recorded') return 'failed';
   return openActionCount > 0 ? 'open_actions' : 'passed';
 }
+
+const WORST_FIRST: readonly ChainOutcome[] = ['failed', 'open_actions', 'pending', 'passed'];
+
+/** Several chains may answer one item (one per place): the worst of them is its answer. */
+export const worstOutcome = (outcomes: readonly ChainOutcome[]): ChainOutcome | null =>
+  WORST_FIRST.find((outcome) => outcomes.includes(outcome)) ?? null;

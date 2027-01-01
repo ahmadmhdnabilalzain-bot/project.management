@@ -4,6 +4,7 @@ import {
   chainOutcome,
   nextStatus,
   resultGaps,
+  worstOutcome,
   type VisitFacts,
 } from './inspection.js';
 
@@ -107,5 +108,17 @@ describe('what a chain of visits says about its requirement', () => {
     ['a pass, then not held', [visit(1, 'passed'), visit(2, 'not_held')], 0, 'passed'],
   ] as const)('%s', (_name, visits, openActions, outcome) => {
     expect(chainOutcome(visits, openActions)).toBe(outcome);
+  });
+});
+
+describe('an item with visits at several places', () => {
+  it.each([
+    [[], null],
+    [['passed'], 'passed'],
+    [['passed', 'pending'], 'pending'],
+    [['pending', 'open_actions'], 'open_actions'],
+    [['open_actions', 'failed', 'passed'], 'failed'],
+  ] as const)('%j gives %s', (outcomes, worst) => {
+    expect(worstOutcome(outcomes)).toBe(worst);
   });
 });

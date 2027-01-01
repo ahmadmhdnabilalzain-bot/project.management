@@ -33,6 +33,16 @@ import { AuthorityWaiverService } from './register/authority-waiver.service.js';
 import { AuthorityWaiverWorkflow } from './register/authority-waiver.workflow.js';
 import { HandoverGate, StageGate } from './register/stage-gate.ports.js';
 import { RequirementEvidenceProbe } from './requirement-evidence.js';
+import { authorityActionRegistration } from './inspections/action-workflow/action.registration.js';
+import { ActionRuns } from './inspections/action-workflow/action.runs.js';
+import { AuthorityActionWorkflow } from './inspections/action-workflow/action.workflow.js';
+import { AuthorityActionService } from './inspections/inspection-action.service.js';
+import { AuthorityResultService } from './inspections/inspection-result.service.js';
+import { AuthorityVisitService } from './inspections/inspection-visit.service.js';
+import { visitAttachments } from './inspections/inspection.attachments.js';
+import { AuthorityInspectionController } from './inspections/inspection.controller.js';
+import { AuthorityVisitReads } from './inspections/inspection.read.js';
+import { AuthorityVisitRepository } from './inspections/inspection.repository.js';
 
 /** The rule registry of the authority module. A distinct token: other modules may hold their own. */
 export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
@@ -47,7 +57,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [AuthorityController],
+  controllers: [AuthorityController, AuthorityInspectionController],
   providers: [
     AuthorityRequirementRepository,
     { provide: RequirementEvidenceProbe, useClass: DocumentEvidenceProbe },
@@ -181,6 +191,51 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
       useFactory: (repository: AuthorityRegisterRepository, audit: AuditWriter) =>
         new AuthorityWaiverWorkflow(repository, new ParticipationRepository(), audit, systemClock),
     },
+    { provide: AuthorityVisitRepository, useFactory: () => new AuthorityVisitRepository() },
+    {
+      provide: AuthorityVisitReads,
+      inject: [AuthorityVisitRepository],
+      useFactory: (visits: AuthorityVisitRepository) =>
+        new AuthorityVisitReads(visits, systemClock),
+    },
+    {
+      provide: ActionRuns,
+      inject: [AuthorityVisitRepository, WorkflowEngineService],
+      useFactory: (visits: AuthorityVisitRepository, engine: WorkflowEngineService) =>
+        new ActionRuns({ visits, engine }),
+    },
+    {
+      provide: AuthorityVisitService,
+      inject: [AuthorityVisitRepository, NumberingService, MoneyGuard, AuditWriter],
+      useFactory: (
+        visits: AuthorityVisitRepository,
+        numbering: NumberingService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ) => new AuthorityVisitService({ visits, numbering, moneyGuard, audit }),
+    },
+    {
+      provide: AuthorityResultService,
+      inject: [AuthorityVisitRepository, ActionRuns, MoneyGuard, AuditWriter],
+      useFactory: (
+        visits: AuthorityVisitRepository,
+        runs: ActionRuns,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ) => new AuthorityResultService({ visits, runs, moneyGuard, audit, clock: systemClock }),
+    },
+    {
+      provide: AuthorityActionService,
+      inject: [AuthorityVisitRepository, ActionRuns, MoneyGuard],
+      useFactory: (visits: AuthorityVisitRepository, runs: ActionRuns, moneyGuard: MoneyGuard) =>
+        new AuthorityActionService({ visits, runs, moneyGuard }),
+    },
+    {
+      provide: AuthorityActionWorkflow,
+      inject: [AuthorityVisitRepository, AuditWriter],
+      useFactory: (visits: AuthorityVisitRepository, audit: AuditWriter) =>
+        new AuthorityActionWorkflow(visits, new ParticipationRepository(), audit, systemClock),
+    },
     {
       provide: StageGate,
       inject: [AuthorityRegisterReads],
@@ -201,10 +256,14 @@ export class AuthorityApprovalsModule implements OnModuleInit {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(Database) private readonly database: Database,
     @Inject(AuthorityRegisterRepository) private readonly repository: AuthorityRegisterRepository,
+    @Inject(AuthorityActionWorkflow) private readonly actionRuns: AuthorityActionWorkflow,
+    @Inject(AuthorityVisitRepository) private readonly visits: AuthorityVisitRepository,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(authorityWaiverRegistration(this.waivers));
     this.attachable.register(authorityAttachments(this.database, this.repository));
+    this.workflows.register(authorityActionRegistration(this.actionRuns));
+    this.attachable.register(visitAttachments(this.database, this.visits));
   }
 }

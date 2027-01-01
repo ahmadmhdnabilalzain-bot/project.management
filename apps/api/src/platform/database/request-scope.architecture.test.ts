@@ -41,6 +41,10 @@ const WITH_SCOPE_CALLERS = [
   // The rescan job: each project of the installation's one tenant in turn, and each of its
   // companies for that company's own waiting files. It reads ids only.
   'modules/attachments/attachment.waiting.ts',
+  // A visit's files, and a reader's own seat as every notification describer binds it.
+  'modules/authority-approvals/inspections/inspection.attachments.ts',
+  'modules/authority-approvals/inspections/inspection.controller.ts',
+  'modules/authority-approvals/inspections/inspection.describe.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register: the scope of the request's own project, as the controller resolved it.
   'modules/authority-approvals/register/authority-profile.service.ts',

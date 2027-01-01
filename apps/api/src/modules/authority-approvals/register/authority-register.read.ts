@@ -12,6 +12,8 @@ import type {
 import { AUTHORITY_GATES } from '@pm/contracts';
 import type { Clock } from '../../../platform/events/clock.js';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
+import type { ChainOutcome } from '../domain/inspection.js';
+import { visitOutcomes } from '../inspections/inspection-evidence.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { evaluateGate } from '../domain/gate.js';
 import { computeState, countsAsMet, type RequirementState } from '../domain/requirement-state.js';
@@ -84,7 +86,10 @@ export class AuthorityRegisterReads {
       ]),
     );
     const today = dubaiDateOf(this.clock.now());
-    const judged = rows.map((row) => judge(row, documents.get(row.id) ?? null, today));
+    const visits = await visitOutcomes(tx, projectId);
+    const judged = rows.map((row) =>
+      judge(row, documents.get(row.id) ?? null, today, visits.get(row.id) ?? null),
+    );
     return state === undefined ? judged : judged.filter((item) => item.state === state);
   }
 
@@ -101,7 +106,8 @@ export class AuthorityRegisterReads {
     if (row === null) throw requirementNotFound();
     const documents = await this.repository.currentDocuments(tx, caller.projectId);
     const current = documents.find((one) => one.document.requirementId === id) ?? null;
-    const judged = judge(row, current, dubaiDateOf(this.clock.now()));
+    const visits = await visitOutcomes(tx, caller.projectId);
+    const judged = judge(row, current, dubaiDateOf(this.clock.now()), visits.get(id) ?? null);
     const [view] = await this.views(tx, caller, [judged]);
     if (view === undefined) throw requirementNotFound();
     return view;
@@ -158,7 +164,12 @@ export class AuthorityRegisterReads {
   }
 }
 
-function judge(row: RequirementRow, current: CurrentDocument | null, today: string): Judged {
+function judge(
+  row: RequirementRow,
+  current: CurrentDocument | null,
+  today: string,
+  inspection: ChainOutcome | null,
+): Judged {
   const state = computeState(
     {
       // The CHECK constraints keep these columns inside their lists.
@@ -166,6 +177,7 @@ function judge(row: RequirementRow, current: CurrentDocument | null, today: stri
       applicability: row.applicability as 'applies' | 'not_applicable' | 'unanswered',
       needsAcceptance: row.needsAcceptance,
       reapprovalOpen: false,
+      inspection,
       document:
         current === null
           ? null

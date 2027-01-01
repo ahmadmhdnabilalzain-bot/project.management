@@ -248,6 +248,8 @@ export const authorityInspectionActions = pgTable(
     assignedOrgId: uuid('assigned_org_id').notNull(),
     assignedUserId: uuid('assigned_user_id'),
     dueOn: date('due_on', { mode: 'string' }).notNull(),
+    /** The run of the approval engine that carries the work items of this action. */
+    workflowInstanceId: uuid('workflow_instance_id'),
     status: text('status').notNull().default('open'),
     doneAt: timestamp('done_at', { withTimezone: true }),
     doneBy: uuid('done_by'),

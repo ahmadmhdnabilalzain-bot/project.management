@@ -18,6 +18,7 @@ CREATE TABLE "authority_inspection_actions" (
 	"assigned_org_id" uuid NOT NULL,
 	"assigned_user_id" uuid,
 	"due_on" date NOT NULL,
+	"workflow_instance_id" uuid,
 	"status" text DEFAULT 'open' NOT NULL,
 	"done_at" timestamp with time zone,
 	"done_by" uuid,
@@ -171,4 +172,4 @@ GRANT SELECT, INSERT ON "authority_inspection_actions" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("scheduled_start", "scheduled_end", "status", "result", "result_reason", "result_recorded_at", "result_recorded_by", "authority_reference", "report_attachment_id", "cancel_reason", "host_user_id", "updated_at", "updated_by") ON "authority_inspections" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("status", "done_at", "done_by", "closed_at", "closed_by", "assigned_user_id", "due_on", "updated_at", "updated_by") ON "authority_inspection_actions" TO "pm_app";
+GRANT UPDATE ("status", "done_at", "done_by", "closed_at", "closed_by", "assigned_user_id", "due_on", "workflow_instance_id", "updated_at", "updated_by") ON "authority_inspection_actions" TO "pm_app";
