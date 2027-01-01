@@ -22,10 +22,20 @@ const open = (server = fakeSetup(), user = HOST_ADMINISTRATOR, language?: 'ar') 
   });
 const csv = new File(['code,parent_code,name_en,node_type'], 'tree.csv', { type: 'text/csv' });
 const choose = async () => {
-  await userEvent.upload(await screen.findByLabelText(/File \(CSV or Excel\)/), csv);
+  await userEvent.upload(await screen.findByLabelText(/Choose a CSV or Excel file/), csv);
 };
 
 describe('importing work packages and places', () => {
+  it('says in its own words whether a file is chosen, and which', async () => {
+    await open();
+    const input = await screen.findByLabelText(/Choose a CSV or Excel file/);
+    expect(input).toHaveAccessibleDescription('No file chosen');
+
+    await choose();
+
+    expect(input).toHaveAccessibleDescription('tree.csv');
+  });
+
   it('writes nothing until the preview is confirmed', async () => {
     const server = fakeSetup();
     await open(server);

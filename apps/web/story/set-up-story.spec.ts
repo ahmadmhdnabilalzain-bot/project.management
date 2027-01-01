@@ -1,6 +1,18 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { outsideTheViewport, seriousViolations, switchToArabic } from '../e2e/support';
 import { picture } from './acts';
+import { addCompany, appoint, dialogOf, linkFor } from './set-up-screens';
+import {
+  BUILDER,
+  check,
+  CONSULTING,
+  countOf,
+  csvFile,
+  WORKBOOK,
+  WORKS,
+  WRONG,
+} from './set-up-files';
 
 // Setting an installation up, from an empty database, as a client would: the first administrator's
 // link from the operator's command, then every step on the screens. Four real sign-ins, the real
@@ -18,8 +30,6 @@ const ENGINEER = 'story.manager';
 type Person = typeof HOST | typeof CONSULTANT | typeof CONTRACTOR | typeof ENGINEER;
 
 const HOST_COMPANY = 'Creek Developments';
-const CONSULTING = 'Harbour Consultants';
-const BUILDER = 'Gulf Build';
 const BUILDER_AR = 'الخليج للبناء';
 
 const PHONE_WIDTH = 390;
@@ -42,7 +52,6 @@ const pageOf = (person: Person): Page => {
   return page;
 };
 
-const dialogOf = (page: Page) => page.getByRole('dialog');
 const heading = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1 });
 
 /** Opens the link in a browser of the person's own and signs in at the identity provider. */
@@ -75,37 +84,6 @@ async function accept(browser: Browser, person: Person, link: string): Promise<P
   await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible();
   people.set(person, page);
   return page;
-}
-
-/** Makes the invitation the open dialog is for, and gives back its one-time link. */
-async function linkFor(page: Page, name: string, email: string): Promise<string> {
-  const dialog = dialogOf(page);
-  await dialog.getByLabel('Name', { exact: false }).first().fill(name);
-  await dialog.getByLabel('Email address').fill(email);
-  await dialog.getByRole('button', { name: 'Make the link' }).click();
-  const link = await dialog.getByLabel('Link', { exact: true }).inputValue();
-  await dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(dialog).toBeHidden();
-  return link;
-}
-
-async function addCompany(page: Page, name: string, type: string, nameAr?: string) {
-  await page.getByRole('button', { name: 'Add a company' }).click();
-  const dialog = dialogOf(page);
-  await dialog.getByLabel('Name in English').fill(name);
-  if (nameAr) await dialog.getByLabel('Name in Arabic').fill(nameAr);
-  await dialog.getByRole('checkbox', { name: type, exact: true }).check();
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('link', { name })).toBeVisible();
-}
-
-async function appoint(page: Page, company: string) {
-  await page.getByRole('button', { name: 'Appoint a company' }).click();
-  const dialog = dialogOf(page);
-  await dialog.getByLabel('Company', { exact: false }).first().selectOption({ label: company });
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toBeHidden();
 }
 
 /** The page as a person on a phone and on a desk sees it, with nothing cut off or unreadable. */
@@ -222,6 +200,53 @@ test("the contractor's administrator invites and seats an engineer", async ({ br
   await looksRight(contractor, 'seats');
 });
 
+test("the host imports the project's work packages and places from files", async () => {
+  const host = pageOf(HOST);
+  await host.setViewportSize(DESK);
+  await host.goto(projectPath);
+  await host.getByRole('link', { name: 'Import work packages and places' }).click();
+  await expect(heading(host)).toHaveText('Work packages and places');
+
+  await test.step('the downloaded template is read as it is', async () => {
+    const [download] = await Promise.all([
+      host.waitForEvent('download'),
+      host.getByRole('button', { name: 'Download the template' }).click(),
+    ]);
+    const text = await readFile(await download.path(), 'utf8');
+    await check(host, csvFile(download.suggestedFilename(), text));
+    await expect(countOf(host, 'New entries')).toHaveText('5');
+    await host.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(host.getByRole('status')).toHaveText('Imported: 5 new, 0 renamed.');
+  });
+
+  await test.step('a wrong file is explained row by row and imports nothing', async () => {
+    await check(host, csvFile('wrong.csv', WRONG));
+    const faults = host.getByRole('row');
+    await expect(faults.filter({ hasText: 'No company of this name' })).toContainText('2');
+    await expect(faults.filter({ hasText: 'Only a contractor carries out' })).toContainText('3');
+    await expect(host.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+    await looksRight(host, 'import-faults');
+  });
+
+  await test.step('work packages go to the appointed contractor, once', async () => {
+    await check(host, csvFile('works.csv', WORKS));
+    await expect(countOf(host, 'New entries')).toHaveText('3');
+    await looksRight(host, 'import-preview');
+    await host.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(host.getByRole('status')).toHaveText('Imported: 3 new, 0 renamed.');
+    await check(host, csvFile('works.csv', WORKS));
+    await expect(host.getByText('The file changes nothing')).toBeVisible();
+  });
+
+  await test.step('a workbook of a spreadsheet program is read', async () => {
+    await check(host, WORKBOOK);
+    await expect(host.getByText('What the file would do')).toBeVisible();
+    await host.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(host.getByRole('status')).toHaveText(/^Imported: \d+ new, \d+ renamed\.$/);
+    process.stdout.write(`workbook: ${await host.getByRole('status').innerText()}\n`);
+  });
+});
+
 test('the project reads in Arabic with the company names in Arabic', async () => {
   const host = pageOf(HOST);
   await host.setViewportSize(DESK);
@@ -232,6 +257,9 @@ test('the project reads in Arabic with the company names in Arabic', async () =>
   await host.getByRole('link', { name: BUILDER_AR }).click();
   await expect(heading(host)).toHaveText(BUILDER_AR);
   await looksRight(host, 'seats-ar');
+  await host.goto(`${projectPath}/structure`);
+  await expect(heading(host)).toBeVisible();
+  await looksRight(host, 'import-ar');
 });
 
 test('who may not set up is refused, on the screens and by the server', async () => {
@@ -251,6 +279,33 @@ test('who may not set up is refused, on the screens and by the server', async ()
     await own(CONSULTANT, projectPath);
     await expect(consultant.getByRole('button', { name: 'Appoint a company' })).toHaveCount(0);
     await expect(consultant.getByText(BUILDER)).toHaveCount(0);
+  });
+
+  await test.step('the contractor cannot import, on the screen or by a request', async () => {
+    const contractor = await own(CONTRACTOR, projectPath);
+    await expect(
+      contractor.getByRole('link', { name: 'Import work packages and places' }),
+    ).toHaveCount(0);
+    await own(CONTRACTOR, `${projectPath}/structure`);
+    await expect(contractor.getByText('There is no such project')).toBeVisible();
+    await expect(contractor.getByLabel('Choose a CSV or Excel file')).toHaveCount(0);
+    const projectId = projectPath.split('/').at(-1) ?? '';
+    // From the contractor's own signed-in page, with the header the product sends on a change.
+    const status = await contractor.evaluate(
+      async ([path, content]) => {
+        const answer = await fetch(path ?? '', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-PM-CSRF': '1' },
+          body: JSON.stringify({ content }),
+        });
+        return answer.status;
+      },
+      [
+        `/api/v1/project-register/${projectId}/structure-imports/preview`,
+        Buffer.from(WORKS, 'utf8').toString('base64'),
+      ],
+    );
+    expect(REFUSED).toContain(status);
   });
 
   await test.step('an ordinary person has no set-up at all', async () => {

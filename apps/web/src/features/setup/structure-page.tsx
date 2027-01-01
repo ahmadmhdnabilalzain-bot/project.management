@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  buttonStyles,
   Card,
   DataTable,
   ErrorState,
@@ -151,21 +152,29 @@ function Import({ projectId }: { readonly projectId: string }) {
         </Button>
       </div>
       <div className="flex flex-col items-start gap-3">
-        <label htmlFor={input} className="text-sm font-medium">
-          {t('structure.choose')}
-        </label>
+        {/* The browser words its own file control in its own language, so it is drawn here. */}
         <input
           key={round}
           id={input}
           type="file"
           accept=".csv,.xlsx"
-          className="max-w-full text-sm"
+          aria-describedby={`${input}-name`}
+          className="peer sr-only"
           onChange={(event) => {
             setFile(event.target.files?.[0]);
             preview.reset();
             confirm.reset();
           }}
         />
+        <label
+          htmlFor={input}
+          className={`${buttonStyles('secondary')} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--color-focus)`}
+        >
+          {t('structure.choose')}
+        </label>
+        <p id={`${input}-name`} className="text-sm break-all text-text-muted">
+          {file ? <bdi>{file.name}</bdi> : t('structure.noFile')}
+        </p>
         {isAsked && !file && (
           <p role="alert" className="text-sm text-critical">
             {t('structure.missing')}
