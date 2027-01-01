@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { BlockerFlow } from './blocker.flow.js';
 import type { BlockerSummary } from '@pm/contracts';
+import { disciplineKey } from '@pm/policy';
+import type { BlockerFlow } from './blocker.flow.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -95,7 +96,8 @@ export class BlockerService extends Blockers {
       description: input.description,
     });
     this.checkNeededBy(input.neededBy);
-    const discipline = await this.disciplineOf(tx, viewer, input, path);
+    const declared = await this.disciplineOf(tx, viewer, input, path);
+    const discipline = declared === null ? null : disciplineKey(declared);
     // A repeat from the same source answers with its blocker, whatever the matrix says now.
     if (input.blockingOrgId === undefined) {
       const earlier = await this.converged(tx, viewer, standing, input);
@@ -238,7 +240,9 @@ export class BlockerService extends Blockers {
     if (seen === null) throw referenceInvalid('source');
     const { discipline } = seen;
     if (discipline === null) return chosen ?? null;
-    if (chosen !== undefined && chosen !== discipline) throw referenceInvalid('discipline');
+    if (chosen !== undefined && disciplineKey(chosen) !== disciplineKey(discipline)) {
+      throw referenceInvalid('discipline');
+    }
     if (!may(viewer, 'blocker:create', { locationPath, discipline })) throw blockerForbidden();
     return discipline;
   }
