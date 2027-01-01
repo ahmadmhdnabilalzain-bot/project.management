@@ -247,7 +247,7 @@ On main: M11-1a, M11-2a, M11-4a, M11-6a.
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
-| M11-3a | `project_person` roster (WSH), `person_induction_state` (GRT), refresh functions, counts with the 5-person threshold | Not started | All of it |
+| M11-3a | `project_person` roster (WSH), `person_induction_state` (GRT), refresh functions, counts with the 5-person threshold | Not started | All of it. It also replaces the induction that a permit's holder declares today (M08-1a, `induction_attested`): screens and print say "declared by the holder", never "inducted", until this register answers |
 | M11-5a | Expiry items, sweep, alerts, PRO role, cases, share action | Not started | All of it |
 | M11-7b | Document register, expiry calendar, PRO inbox, chart screen | Open pull request | #503 (company and staff documents). The expiry calendar and the inbox of the PRO are missing |
 | M11-8a | Seed files 06 and 07 loaded through the contributor | Not started | All of it |

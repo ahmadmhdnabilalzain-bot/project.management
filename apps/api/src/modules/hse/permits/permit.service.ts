@@ -180,7 +180,11 @@ export class PermitService {
       };
     });
     await repository.replaceTeam(tx, permit.id, rows);
-    await this.touch(tx, change.caller, permit.id);
+    await repository.update(tx, permit.id, {
+      teamRoles: [...new Set(rows.map((row) => row.role))],
+      updatedBy: change.caller.principal.userId,
+      updatedAt: this.deps.clock.now(),
+    });
     // A count only: no name goes into the audit trail.
     await this.record(tx, change.caller, permit.id, 'ptw.team_listed', { members: rows.length });
   }

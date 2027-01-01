@@ -1,0 +1,130 @@
+/** What a command refuses because of the state, the place or the person (M08-1a). */
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import {
+  act,
+  active,
+  adviser,
+  asTime,
+  asked,
+  colleague,
+  developer,
+  holder,
+  HOUR,
+  issuer,
+  ok,
+  prepared,
+  refused,
+  requestBody,
+  rival,
+  run,
+  send,
+  submit,
+  usePermitWorld,
+} from './support/permit-world.js';
+
+usePermitWorld();
+
+const CLOSE = { handbackNote: 'Done.', siteLeftSafe: true };
+const STOP = { reason: 'Unsafe.' };
+
+const sent = async () => {
+  const id = await prepared();
+  await ok(submit(id));
+  return id;
+};
+
+describe('a command the state does not allow', () => {
+  it('neither changes nor sends again a permit that is sent', async () => {
+    const id = await sent();
+    await refused(submit(id), 422, 'PTW_NOT_EDITABLE');
+    await refused(act(holder, id, '', { description: 'Other.' }, 'PATCH'), 422, 'PTW_NOT_EDITABLE');
+    await refused(act(holder, id, '/team', { members: [] }, 'PUT'), 422, 'PTW_NOT_EDITABLE');
+  });
+
+  it('stops, lifts and closes nothing that is not working', async () => {
+    const draft = await prepared();
+    await refused(act(holder, draft, '/suspend', STOP), 422, 'PTW_NOT_ACTIVE');
+    await refused(act(holder, draft, '/lift-suspension'), 422, 'PTW_NOT_SUSPENDED');
+    await refused(act(holder, draft, '/close', CLOSE), 422, 'PTW_NOT_ACTIVE');
+  });
+
+  it('accepts an overlap only of a sent permit, by its issuer, for one that does overlap', async () => {
+    const id = await prepared();
+    const body = { conflictingPermitId: randomUUID(), reason: 'Screens between them.' };
+    await refused(act(issuer, id, '/conflict-acks', body), 422, 'PTW_NOT_PENDING_CHECKS');
+    await ok(submit(id));
+    const both = await colleague(holder, 'permit_issuer');
+    await refused(act(issuer, id, '/conflict-acks', body), 422, 'conflictingPermitId');
+    await run(`update ptw_permits set holder_user_id = $2 where id = $1`, [id, both.userId]);
+    await refused(act(both, id, '/conflict-acks', body), 403);
+  });
+
+  it('wants the lead time of the type again when the permit is sent', async () => {
+    const id = await asked({ type: 'lifting', startsIn: 72 * HOUR });
+    // Time passed: the start is now within the day of notice.
+    await asTime(`update ptw_permits set valid_from = now() + interval '1 minute',
+                    valid_to = now() + interval '8 hours' where id = '${id}'`);
+    await refused(submit(id), 422, 'PTW_LEAD_TIME_NOT_MET');
+  });
+
+  it('renews for one day at most, and once a day', async () => {
+    const id = await active({ hours: 8 });
+    // The running period has begun: a confirmation made now belongs to it.
+    await asTime(
+      `update ptw_permits set valid_from = now() - interval '1 hour' where id = '${id}'`,
+    );
+    const renewal = (hours: number) => ({
+      validTo: new Date(Date.now() + hours * HOUR).toISOString(),
+      conditionsConfirmed: true,
+    });
+    await refused(act(issuer, id, '/renew', renewal(40)), 422, 'PTW_VALIDITY_EXCEEDED');
+    await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
+    await ok(act(issuer, id, '/renew', renewal(10)));
+    await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
+    await refused(act(issuer, id, '/renew', renewal(11)), 422, 'PTW_NOT_RENEWAL_DUE');
+  });
+});
+
+describe('a command the person or the company may not give', () => {
+  it('refuses another company the commands of the holder on a sent permit', async () => {
+    const id = await active();
+    for (const [method, path, body] of [
+      ['PATCH', '', { description: 'Changed by another company.' }],
+      ['POST', '/readings', { kind: 'hot_work_area_cleared' }],
+      ['POST', '/accept', {}],
+      ['POST', '/close', CLOSE],
+    ] as const) {
+      await refused(act(rival, id, path, body, method), 403);
+    }
+  });
+
+  it('refuses the client side a stop', async () => {
+    const id = await active();
+    await refused(act(developer, id, '/suspend', STOP), 403);
+    expect(adviser.organisationId).not.toBe(developer.organisationId);
+  });
+
+  it('refuses a place or an activity the project does not have, or the person does not reach', async () => {
+    const body = await requestBody({});
+    await refused(
+      send(holder, 'POST', '/permits', { ...body, locationNodeId: randomUUID() }),
+      422,
+      'locationNodeId',
+    );
+    await refused(
+      send(holder, 'POST', '/permits', { ...body, wbsNodeId: randomUUID() }),
+      422,
+      'wbsNodeId',
+    );
+    const narrowed = await colleague(holder, 'hse_officer');
+    await run(
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [narrowed.userId, { disciplines: 'all', locations: ['/B-none'] }],
+    );
+    const got = await send(narrowed, 'POST', '/permits', body);
+    // Hidden or refused, by how far the person's places reach.
+    expect([403, 404], got.body).toContain(got.statusCode);
+  });
+});

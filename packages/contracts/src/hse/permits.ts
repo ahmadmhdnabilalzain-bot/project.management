@@ -129,8 +129,11 @@ export const permitSummarySchema = z.object({
   /** Work may be done under it at this moment: started, not ended, not suspended or closed. */
   usableNow: z.boolean(),
   locationNodeId: z.uuid(),
-  wbsNodeId: z.uuid(),
+  /** `null` for a company that reads only what its safety needs (`limited`). */
+  wbsNodeId: z.uuid().nullable(),
   ownerOrgId: z.uuid(),
+  /** The company that holds the permit. */
+  holderName: z.object({ en: z.string(), ar: z.string().nullable() }),
   validFrom: instant,
   validTo: instant,
   rowVersion: z.number().int(),
@@ -152,10 +155,16 @@ export const listPermitsQuerySchema = z.strictObject({
 export type ListPermitsQuery = z.infer<typeof listPermitsQuerySchema>;
 
 export const permitDetailSchema = permitSummarySchema.extend({
+  /**
+   * The caller is another contractor: it gets the number, kind, place, time, state and holding
+   * company, and every other field is empty. The client side, the consultants and the holder get
+   * the whole.
+   */
+  limited: z.boolean(),
   /** Whether an authoriser decides after the issuer. */
   twoRole: z.boolean(),
-  description: z.string(),
-  lang,
+  description: z.string().nullable(),
+  lang: lang.nullable(),
   holderUserId: z.uuid().nullable(),
   issuerUserId: z.uuid().nullable(),
   authoriserUserId: z.uuid().nullable(),

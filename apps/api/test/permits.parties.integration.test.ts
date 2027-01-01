@@ -15,7 +15,6 @@ import {
   member,
   ok,
   prepared,
-  read,
   refused,
   requestBody,
   rival,
@@ -38,6 +37,7 @@ describe('what each party is refused', () => {
       const seen = await get(other, `/permits/${id}`);
       expect(seen.statusCode, seen.body).toBe(200);
       expect(permitDetailSchema.parse(seen.json())).toMatchObject({ team: null, openStep: null });
+      expect(permitDetailSchema.parse(seen.json()).limited).toBe(other === rival);
       expect(seen.body).not.toContain(issuer.userId);
     }
   });

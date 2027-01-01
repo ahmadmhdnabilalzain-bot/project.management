@@ -11,10 +11,11 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { effectiveStatus, isOver, usableNow } from './domain/lifecycle.js';
+import { seesWhole, type Viewer } from './domain/parties.js';
 import { canSee, may } from './permit.access.js';
 import type { PermitEvaluation } from './permit.evaluation.js';
 import { permitNotFound } from './permit.errors.js';
-import type { PermitRepository, StoredPermit } from './permit.repository.js';
+import type { PermitRepository, StoredPermit, CompanyName } from './permit.repository.js';
 
 export interface Caller {
   readonly principal: Principal;
@@ -39,19 +40,53 @@ export const statusOf = (permit: StoredPermit, now: Date): PtwStatus =>
 /** Stands for "a company that is not the caller's": the policy narrows others by place alone. */
 const ANOTHER_COMPANY = '00000000-0000-0000-0000-000000000000';
 
-const summaryOf = (permit: StoredPermit, now: Date): PermitList['items'][number] => ({
-  id: permit.id,
-  ref: permit.ref,
-  type: permit.typeKey as PtwTypeKey,
-  status: statusOf(permit, now),
-  usableNow: usableNow(permit.status as PtwStatus, permit, now),
-  locationNodeId: permit.locationNodeId,
-  wbsNodeId: permit.wbsNodeId,
-  ownerOrgId: permit.ownerOrgId,
-  validFrom: permit.validFrom.toISOString(),
-  validTo: permit.validTo.toISOString(),
-  rowVersion: permit.rowVersion,
-});
+function summaryOf(
+  permit: StoredPermit,
+  now: Date,
+  { viewer, names }: Reading,
+): PermitList['items'][number] {
+  const holderName = names.get(permit.ownerOrgId);
+  // Every holder is a company on record: a missing one is a fault, not an empty name.
+  if (holderName === undefined) throw new Error(`No company for permit ${permit.id}.`);
+  return {
+    id: permit.id,
+    ref: permit.ref,
+    type: permit.typeKey as PtwTypeKey,
+    status: statusOf(permit, now),
+    usableNow: usableNow(permit.status as PtwStatus, permit, now),
+    locationNodeId: permit.locationNodeId,
+    wbsNodeId: seesWhole(viewer, permit.ownerOrgId) ? permit.wbsNodeId : null,
+    ownerOrgId: permit.ownerOrgId,
+    holderName,
+    validFrom: permit.validFrom.toISOString(),
+    validTo: permit.validTo.toISOString(),
+    rowVersion: permit.rowVersion,
+  };
+}
+
+interface Reading {
+  readonly viewer: Viewer;
+  readonly names: ReadonlyMap<string, CompanyName>;
+}
+
+/** What another contractor gets beside the summary: nothing of what the permit says. */
+const WITHHELD = {
+  limited: true,
+  description: null,
+  lang: null,
+  holderUserId: null,
+  issuerUserId: null,
+  authoriserUserId: null,
+  files: {},
+  team: null,
+  readings: [],
+  checks: [],
+  conflicts: [],
+  history: [],
+  suspendedReason: null,
+  rejectedReason: null,
+  openStep: null,
+} satisfies Partial<PermitDetail>;
 
 export interface ReadDependencies {
   readonly repository: PermitRepository;
@@ -109,8 +144,12 @@ export class PermitReads {
       limit + 1,
     );
     const page = rows.slice(0, limit);
+    const names = await repository.companyNames(
+      tx,
+      page.map((permit) => permit.ownerOrgId),
+    );
     return {
-      items: page.map((permit) => summaryOf(permit, now)),
+      items: page.map((permit) => summaryOf(permit, now, { viewer: principal, names })),
       next: rows.length > limit ? (page.at(-1)?.position ?? null) : null,
     };
   }
@@ -120,6 +159,10 @@ export class PermitReads {
     const permit = await this.visible(tx, caller, id);
     const now = clock.now();
     const { principal } = caller;
+    const names = await repository.companyNames(tx, [permit.ownerOrgId]);
+    const summary = summaryOf(permit, now, { viewer: principal, names });
+    const { twoRole } = PTW_TYPES[permit.typeKey as PtwTypeKey];
+    if (!seesWhole(principal, permit.ownerOrgId)) return { ...summary, ...WITHHELD, twoRole };
     const own = permit.ownerOrgId === principal.orgId;
     const over = isOver(statusOf(permit, now));
     const team = own ? await repository.team(tx, id) : null;
@@ -128,7 +171,8 @@ export class PermitReads {
         ? null
         : await openStepOf(tx, permit.workflowInstanceId, principal.orgId, principal.userId);
     return {
-      ...summaryOf(permit, now),
+      ...summary,
+      limited: false,
       description: permit.description,
       lang: permit.lang as PermitDetail['lang'],
       holderUserId: permit.holderUserId,
@@ -161,7 +205,7 @@ export class PermitReads {
         at: line.at.toISOString(),
         cause: line.cause as 'user' | 'expiry',
       })),
-      twoRole: PTW_TYPES[permit.typeKey as PtwTypeKey].twoRole,
+      twoRole,
       suspendedReason: permit.suspendedReason,
       rejectedReason: permit.rejectedReason,
       openStep,

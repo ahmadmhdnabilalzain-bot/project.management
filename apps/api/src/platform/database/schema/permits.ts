@@ -67,10 +67,17 @@ export const ptwPermits = pgTable(
     authoriserUserId: uuid('authoriser_user_id'),
     /** Attachment ids of this permit by the part they play (`PTW_FILE_ROLES`). */
     files: jsonb('files').$type<Record<string, string>>().notNull().default({}),
+    /**
+     * The parts the listed team plays, without anybody's name: what lets another company's lift
+     * of a stop run the checks while the team itself stays with the holder.
+     */
+    teamRoles: text('team_roles').array().notNull().default([]),
     inductionAttested: boolean('induction_attested').notNull().default(false),
     rejectedReason: text('rejected_reason'),
     suspendedReason: text('suspended_reason'),
     suspendedBy: uuid('suspended_by'),
+    /** The company that stopped the work: it decides who lifts the stop. */
+    suspendedOrgId: uuid('suspended_org_id'),
     suspendedAt: instant('suspended_at'),
     handbackNote: text('handback_note'),
     closedBy: uuid('closed_by'),
@@ -152,7 +159,7 @@ export const ptwPermits = pgTable(
     ),
     check(
       'ptw_permits_suspension_whole',
-      sql`num_nonnulls(${table.suspendedReason}, ${table.suspendedBy}, ${table.suspendedAt}) in (0, 3)`,
+      sql`num_nonnulls(${table.suspendedReason}, ${table.suspendedBy}, ${table.suspendedOrgId}, ${table.suspendedAt}) in (0, 4)`,
     ),
     check(
       'ptw_permits_closed_has_record',

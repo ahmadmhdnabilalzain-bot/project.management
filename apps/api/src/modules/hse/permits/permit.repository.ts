@@ -3,6 +3,7 @@ import { PTW_RENEWAL_WINDOW_HOURS, type PtwStatus } from '@pm/contracts';
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   locationNodes,
+  organisations,
   participants,
   projectMembers,
   ptwPermits,
@@ -14,9 +15,15 @@ import {
   type InstantPosition,
 } from '../../../platform/http/cursor/instant-position.js';
 import { PermitLedger } from './permit-ledger.repository.js';
+import type { Appointment } from './domain/parties.js';
 
 export type PermitRow = typeof ptwPermits.$inferSelect;
 export type StoredPermit = PermitRow & { readonly locationPath: string };
+
+export interface CompanyName {
+  readonly en: string;
+  readonly ar: string | null;
+}
 
 /** Permits that occupy their place: sent, and not over. */
 const OCCUPYING: readonly PtwStatus[] = [
@@ -208,6 +215,36 @@ export class PermitRepository extends PermitLedger {
         ),
       );
     return new Map(rows.map((row) => [row.userId, row.organisationId]));
+  }
+
+  /** Every appointment of a company on the project, whatever its status. */
+  appointments(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<Appointment[]> {
+    return tx
+      .select({ partyType: participants.partyType, status: participants.status })
+      .from(participants)
+      .where(
+        and(eq(participants.projectId, projectId), eq(participants.organisationId, organisationId)),
+      );
+  }
+
+  async companyNames(
+    tx: TenantTransaction,
+    organisationIds: readonly string[],
+  ): Promise<Map<string, CompanyName>> {
+    if (organisationIds.length === 0) return new Map();
+    const rows = await tx
+      .select({
+        id: organisations.id,
+        en: organisations.legalNameEn,
+        ar: organisations.legalNameAr,
+      })
+      .from(organisations)
+      .where(inArray(organisations.id, [...new Set(organisationIds)]));
+    return new Map(rows.map(({ id, en, ar }) => [id, { en, ar }]));
   }
 
   private permits(tx: TenantTransaction) {

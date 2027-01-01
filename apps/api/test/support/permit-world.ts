@@ -2,6 +2,7 @@
 import { permitDetailSchema, type PermitDetail, type PtwTypeKey } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect } from 'vitest';
+import { storedKeyFor } from '../../src/modules/attachments/attachment.storage.js';
 import type { Database } from '../../src/platform/database/database.js';
 import {
   Browser,
@@ -174,7 +175,14 @@ export async function file(permitId: string): Promise<string> {
     `insert into attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
        original_filename, declared_content_type, size_bytes, status, storage_key)
      values ($1, $2, $3, 'ptw', $4, $5, 'plan.pdf', 'application/pdf', 10, 'clean', $6)`,
-    [id, TENANT, PROJECT, permitId, holder.userId, `${TENANT}/${id}`],
+    [
+      id,
+      TENANT,
+      PROJECT,
+      permitId,
+      holder.userId,
+      storedKeyFor({ tenantId: TENANT, projectId: PROJECT }, id),
+    ],
   );
   return id;
 }

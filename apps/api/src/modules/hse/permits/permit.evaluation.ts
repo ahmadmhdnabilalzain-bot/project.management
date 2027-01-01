@@ -93,7 +93,6 @@ export class PermitEvaluation {
     now: Date,
   ): Promise<CheckResult[]> {
     const { repository } = this;
-    const team = await repository.team(tx, permit.id);
     const available = await repository.availableFiles(tx, permit.id);
     const readings = await repository.readings(tx, permit.id);
     const limits = await this.limits.list(tx, permit.projectId);
@@ -104,7 +103,8 @@ export class PermitEvaluation {
     return evaluatePermitChecks(
       PTW_TYPES[permit.typeKey as PtwTypeKey],
       {
-        team: team.map((member) => ({ role: member.role as PtwTeamRole })),
+        // Roles only, from the permit: a lift by another company reads no name.
+        team: permit.teamRoles.map((role) => ({ role: role as PtwTeamRole })),
         inductionAttested: permit.inductionAttested,
         files: new Set(
           Object.entries(permit.files)

@@ -4,6 +4,7 @@
  */
 import type { Database } from '../../../platform/database/database.js';
 import type { AttachableRecordType } from '../../attachments/attachable-record-registry.js';
+import { seesWhole } from './domain/parties.js';
 import { canSee } from './permit.access.js';
 import type { PermitRepository } from './permit.repository.js';
 import { PERMIT_RECORD_TYPE } from './permit.transitions.js';
@@ -29,7 +30,12 @@ export function permitAttachments(
       if (partyOrgId === undefined || principal === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
         const permit = await repository.find(tx, id);
-        if (permit?.projectId !== projectId || !canSee(principal, projectId, permit)) {
+        // No documents for a company that reads only what its safety needs.
+        if (
+          permit?.projectId !== projectId ||
+          !canSee(principal, projectId, permit) ||
+          !seesWhole(principal, permit.ownerOrgId)
+        ) {
           return undefined;
         }
         return {

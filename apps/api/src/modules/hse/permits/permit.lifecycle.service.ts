@@ -38,6 +38,7 @@ import {
   referenceInvalid,
   validityExceeded,
 } from './permit.errors.js';
+import { mayLift } from './domain/parties.js';
 import { type Caller, type PermitReads, statusOf } from './permit.read.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import type { Change } from './permit.service.js';
@@ -183,23 +184,39 @@ export class PermitLifecycle {
       cause: { kind: 'user', userId },
       at: now,
       action: 'ptw.suspended',
-      changes: { suspendedReason: reason, suspendedBy: userId, suspendedAt: now },
+      changes: {
+        suspendedReason: reason,
+        suspendedBy: userId,
+        suspendedOrgId: change.caller.principal.orgId,
+        suspendedAt: now,
+      },
     });
   }
 
-  /** Never by who stopped it, and only if the checks still pass. */
+  /**
+   * By the company that stopped the work, or a consultant (`mayLift`); never by the person who
+   * stopped it, and only if the checks still pass.
+   */
   async lift(tx: TenantTransaction, change: Change): Promise<void> {
     const { permit, now, status } = await this.permitted(tx, change, 'ptw:suspend');
     if (status !== 'suspended') throw notSuspended();
     const { userId } = change.caller.principal;
     if (userId === permit.suspendedBy) throw permitForbidden();
+    const stopper = permit.suspendedOrgId ?? permit.ownerOrgId;
+    const appointments = await this.deps.repository.appointments(tx, permit.projectId, stopper);
+    if (!mayLift(change.caller.principal, stopper, appointments)) throw permitForbidden();
     await this.deps.evaluation.require(tx, permit, 'lift', now);
     await this.deps.transitions.move(tx, permit, {
       to: 'active',
       cause: { kind: 'user', userId },
       at: now,
       action: 'ptw.suspension_lifted',
-      changes: { suspendedReason: null, suspendedBy: null, suspendedAt: null },
+      changes: {
+        suspendedReason: null,
+        suspendedBy: null,
+        suspendedOrgId: null,
+        suspendedAt: null,
+      },
     });
   }
 

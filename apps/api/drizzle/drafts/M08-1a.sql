@@ -62,10 +62,12 @@ CREATE TABLE "ptw_permits" (
 	"issuer_user_id" uuid,
 	"authoriser_user_id" uuid,
 	"files" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"team_roles" text[] DEFAULT '{}' NOT NULL,
 	"induction_attested" boolean DEFAULT false NOT NULL,
 	"rejected_reason" text,
 	"suspended_reason" text,
 	"suspended_by" uuid,
+	"suspended_org_id" uuid,
 	"suspended_at" timestamp with time zone,
 	"handback_note" text,
 	"closed_by" uuid,
@@ -85,7 +87,7 @@ CREATE TABLE "ptw_permits" (
 	CONSTRAINT "ptw_permits_window_ordered" CHECK ("ptw_permits"."valid_to" > "ptw_permits"."valid_from"),
 	CONSTRAINT "ptw_permits_issuer_is_not_holder" CHECK ("ptw_permits"."issuer_user_id" is null or ("ptw_permits"."issuer_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."issuer_user_id" <> "ptw_permits"."created_by")),
 	CONSTRAINT "ptw_permits_authoriser_is_third" CHECK ("ptw_permits"."authoriser_user_id" is null or ("ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."issuer_user_id" and "ptw_permits"."authoriser_user_id" <> "ptw_permits"."created_by")),
-	CONSTRAINT "ptw_permits_suspension_whole" CHECK (num_nonnulls("ptw_permits"."suspended_reason", "ptw_permits"."suspended_by", "ptw_permits"."suspended_at") in (0, 3)),
+	CONSTRAINT "ptw_permits_suspension_whole" CHECK (num_nonnulls("ptw_permits"."suspended_reason", "ptw_permits"."suspended_by", "ptw_permits"."suspended_org_id", "ptw_permits"."suspended_at") in (0, 4)),
 	CONSTRAINT "ptw_permits_closed_has_record" CHECK (("ptw_permits"."status" = 'closed') = (num_nonnulls("ptw_permits"."handback_note", "ptw_permits"."closed_by", "ptw_permits"."closed_at") = 3))
 );
 --> statement-breakpoint
@@ -234,12 +236,54 @@ $$;
 CREATE TRIGGER "ptw_permits_ends" BEFORE UPDATE ON "ptw_permits"
 	FOR EACH ROW EXECUTE FUNCTION "ptw_permit_ends"();
 --> statement-breakpoint
+-- Who lifts a stop (leader's ruling on M08), also when the service is bypassed: the company that
+-- stopped the work, or a consultant when the stop is a contractor's or its company is no longer
+-- active. A contractor never lifts the stop of a consultant or of the client side. A stop is in
+-- the name of the company that writes it, and stays so while it lasts.
+CREATE FUNCTION "ptw_permit_stop_lifts"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	acting uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+BEGIN
+	IF NEW.status = 'suspended' AND OLD.status <> 'suspended' THEN
+		IF NEW.suspended_org_id IS DISTINCT FROM acting THEN
+			RAISE EXCEPTION 'a stop is in the name of its company' USING ERRCODE = 'check_violation';
+		END IF;
+	ELSIF OLD.status = 'suspended' AND NEW.status = 'suspended' THEN
+		IF NEW.suspended_org_id IS DISTINCT FROM OLD.suspended_org_id THEN
+			RAISE EXCEPTION 'a stop does not change its company' USING ERRCODE = 'check_violation';
+		END IF;
+	ELSIF OLD.status = 'suspended' AND NEW.status NOT IN ('expired', 'closed') THEN
+		IF acting IS DISTINCT FROM OLD.suspended_org_id AND NOT (
+			EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+					AND p.organisation_id = acting AND p.status = 'active'
+					AND p.party_class = 'consultant'
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+					AND p.organisation_id = OLD.suspended_org_id AND p.status = 'active'
+					AND p.party_class NOT IN ('contractor', 'subcontractor')
+			)
+		) THEN
+			RAISE EXCEPTION 'this company does not lift that stop' USING ERRCODE = 'check_violation';
+		END IF;
+	END IF;
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "ptw_permits_stop_lifts" BEFORE UPDATE ON "ptw_permits"
+	FOR EACH ROW EXECUTE FUNCTION "ptw_permit_stop_lifts"();
+--> statement-breakpoint
 CREATE TRIGGER "ptw_permits_bump_row_version" BEFORE UPDATE ON "ptw_permits"
 	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "ptw_permits" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
+GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "team_roles", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_org_id", "suspended_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
 --> statement-breakpoint
 -- The expiry sweep reads ids and the end, never what the permit says.
 GRANT SELECT ("id", "tenant_id", "project_id", "owner_org_id", "status", "valid_to") ON "ptw_permits" TO "pm_timer";

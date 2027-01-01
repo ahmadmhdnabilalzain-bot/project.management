@@ -194,6 +194,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'ptw_permits.suspended_reason': {
     guardedBy: 'PermitLifecycleService.suspend: MoneyGuard.checkAll',
   },
+  'ptw_permits.team_roles': { notFreeText: 'Team roles of a closed list.' },
   'ptw_permits.type_key': { notFreeText: 'A closed list (CHECK constraint).' },
   'ptw_readings.instrument_ref': { guardedBy: 'PermitService.addReading: MoneyGuard.checkAll' },
   'ptw_readings.kind': { notFreeText: 'A closed list (CHECK constraint).' },

@@ -10,6 +10,7 @@ import {
   asked,
   asTime,
   authoriser,
+  colleague,
   decide,
   file,
   holder,
@@ -53,7 +54,7 @@ describe('a permit to work, from request to closing', () => {
     await ok(act(holder, id, '/accept'));
     expect((await read(holder, id)).status).toBe('active');
 
-    // Another company with the right stops it, and does not lift its own stop.
+    // The consultant stops it, and does not lift their own stop; no contractor lifts it.
     await ok(act(adviser, id, '/suspend', { reason: 'Sparks near stored timber.' }));
     expect(await read(holder, id)).toMatchObject({
       status: 'suspended',
@@ -61,10 +62,12 @@ describe('a permit to work, from request to closing', () => {
       suspendedReason: 'Sparks near stored timber.',
     });
     await refused(act(adviser, id, '/lift-suspension'), 403);
+    await refused(act(authoriser, id, '/lift-suspension'), 403);
+    const second = await colleague(adviser, 'consultant_hse_adviser');
     // The area was cleared before the stop: it is cleared again first.
-    await refused(act(authoriser, id, '/lift-suspension'), 422, 'reading_stale');
+    await refused(act(second, id, '/lift-suspension'), 422, 'reading_stale');
     await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
-    await ok(act(authoriser, id, '/lift-suspension'));
+    await ok(act(second, id, '/lift-suspension'));
     expect((await read(holder, id)).status).toBe('active');
 
     await ok(act(holder, id, '/close', { handbackNote: 'Area cleared.', siteLeftSafe: true }));
