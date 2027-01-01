@@ -52,10 +52,74 @@ describe('the sign-in page', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it('says_what_each_party_does_and_takes_the_focus', async () => {
+    await renderApp({ path: '/sign-in', user: null });
+
+    const title = await screen.findByRole('heading', { level: 1 });
+    expect(title).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Client' })).toHaveAccessibleDescription(
+      'See where your project stands and what is waiting for you.',
+    );
+  });
+
+  it('does_not_ask_a_signed_in_person', async () => {
+    const { assign, router } = await renderApp({
+      path: '/sign-in?return_to=%2Fmy-work',
+      user: testUser(),
+    });
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/my-work');
+    });
+    expect(router.history.length).toBe(1);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('goes_straight_to_the_cards_where_sign_in_has_cards', async () => {
+    const { assign } = await renderApp({ path: '/sign-in', user: null, hasSignInCards: true });
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledExactlyOnceWith('/api/auth/login?return_to=%2F');
+    });
+    expect(screen.queryByRole('button', { name: /^Client/ })).not.toBeInTheDocument();
+  });
+
+  it('offers_a_button_when_the_person_came_back_from_the_cards', async () => {
+    window.sessionStorage.setItem('pm.signin.started', String(Date.now()));
+
+    const { assign } = await renderApp({ path: '/sign-in', user: null, hasSignInCards: true });
+
+    const button = await screen.findByRole('button', { name: 'Sign in' });
+    expect(assign).not.toHaveBeenCalled();
+    await userEvent.click(button);
+    expect(assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2F');
+  });
+
+  it('is_not_returned_to_by_back', async () => {
+    const { router } = await renderApp({ user: null, path: '/status' });
+
+    await screen.findByRole('heading', { level: 1, name: 'Who are you signing in as?' });
+    // Replaced, not pushed: there is no earlier entry that would send the person here again.
+    expect(router.history.length).toBe(1);
+  });
+
   it('reads_in_arabic', async () => {
     await renderApp({ path: '/sign-in', language: 'ar', user: null });
 
     expect(await screen.findByRole('button', { name: /^الاستشاري/ })).toBeInTheDocument();
+  });
+});
+
+describe('signing in again after signing out', () => {
+  it.each([
+    [false, '/sign-in'],
+    [true, '/api/auth/login?return_to=%2F'],
+  ])('with_cards_%s_leads_to_%s', async (hasSignInCards, target) => {
+    const { assign } = await renderApp({ path: '/signed-out', user: null, hasSignInCards });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+
+    expect(assign).toHaveBeenCalledExactlyOnceWith(target);
   });
 });
 
