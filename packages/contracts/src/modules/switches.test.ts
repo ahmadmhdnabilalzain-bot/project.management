@@ -65,11 +65,12 @@ describe('module switches', () => {
     );
   });
 
-  it('refuses document control alone because quality needs it', () => {
+  it('refuses document control alone because quality and tendering need it', () => {
     expect(findSwitchProblems(['document-control'])).toEqual([
       expect.stringContaining('"quality" requires "document-control"'),
+      expect.stringContaining('"tendering" requires "document-control"'),
     ]);
-    expect(findSwitchProblems(['document-control', 'quality'])).toEqual([]);
+    expect(findSwitchProblems(['document-control', 'quality', 'tendering'])).toEqual([]);
   });
 
   it('keeps forms on while quality is on, for its checklists', () => {
@@ -119,10 +120,13 @@ describe('module switches', () => {
     expect(findSwitchProblems(parseModuleList(value))).toEqual([expect.stringMatching(message)]);
   });
 
-  it('records that tendering cannot run without the contracts register', () => {
+  it('records that tendering cannot run without the contracts register and the drawings', () => {
     const { tendering } = PRODUCT_MODULES;
 
-    expect(tendering.requires.map(({ module }) => module)).toEqual(['contracts']);
+    expect(tendering.requires.map(({ module }) => module)).toEqual([
+      'contracts',
+      'document-control',
+    ]);
   });
 
   it('names only known modules in requirements', () => {

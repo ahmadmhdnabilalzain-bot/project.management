@@ -278,7 +278,7 @@ describe('notification planner', () => {
   });
 
   it('plans nothing about a record of a switched-off module', async () => {
-    await deliver({ switches: switchesWithOff('document-control', 'quality') });
+    await deliver({ switches: switchesWithOff('document-control', 'quality', 'tendering') });
     expect(await rows()).toEqual([]);
     expect(metrics.read(PLANNER_METRICS.suppressed, { reason: 'module_off' })).toBe(2);
   });

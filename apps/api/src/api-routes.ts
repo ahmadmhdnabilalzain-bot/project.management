@@ -211,6 +211,20 @@ import {
   getTenderRoute,
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
+import {
+  listInvitationsRoute,
+  inviteRoute,
+  withdrawInvitationRoute,
+} from './modules/tendering/invitations/invitation.contract.js';
+import { issueTenderRoute } from './modules/tendering/issue/issue.contract.js';
+import {
+  listBoqRoute,
+  listCriteriaRoute,
+  listItemsRoute,
+  replaceBoqRoute,
+  replaceCriteriaRoute,
+  replaceItemsRoute,
+} from './modules/tendering/package/package.contract.js';
 import { appointRoleRoute, removeRoleRoute } from './modules/tenancy/company-role.contract.js';
 import {
   cosignEntryRoute,
@@ -360,6 +374,16 @@ export const API_ROUTES: readonly RouteContract[] = [
   listTendersRoute,
   getTenderRoute,
   createTenderRoute,
+  listCriteriaRoute,
+  replaceCriteriaRoute,
+  listBoqRoute,
+  replaceBoqRoute,
+  listItemsRoute,
+  replaceItemsRoute,
+  listInvitationsRoute,
+  inviteRoute,
+  withdrawInvitationRoute,
+  issueTenderRoute,
   changeTenderRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,

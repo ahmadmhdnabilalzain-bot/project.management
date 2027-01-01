@@ -25,7 +25,7 @@ const WORKER = {
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   ...TEST_SCAN_STORAGE,
-  MODULES_DISABLED: 'quality,document-control',
+  MODULES_DISABLED: 'quality,document-control,tendering',
 };
 
 const load = (env: Record<string, string | undefined>) =>

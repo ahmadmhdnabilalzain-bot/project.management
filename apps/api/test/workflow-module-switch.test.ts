@@ -62,7 +62,7 @@ class TestRecordModule implements OnModuleInit {
 
 describe('the start of the application and the record modules', () => {
   it('starts when the module that owns the record type is switched off', async () => {
-    const registry = await start('document-control,quality');
+    const registry = await start('document-control,quality,tendering');
 
     expect(() => registry.forRecordType('submittal')).toThrow(
       'This module is not enabled on this installation.',

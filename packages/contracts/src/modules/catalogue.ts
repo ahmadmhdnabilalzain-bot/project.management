@@ -223,6 +223,10 @@ export const PRODUCT_MODULES = {
         module: 'contracts',
         because: 'a tender sits under a main contract of the register (design tender 4.4)',
       },
+      {
+        module: 'document-control',
+        because: 'a tender package is made of drawings the register issued (design tender 4.4)',
+      },
     ],
     resources: [
       'tender_addendum',
@@ -234,7 +238,7 @@ export const PRODUCT_MODULES = {
       'tender_package',
       'tender_price',
     ],
-    recordTypes: ['tender'],
+    recordTypes: ['tender', 'tender_invitation'],
   },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;
