@@ -25,6 +25,8 @@ their options, links and files, and their way to an answer through the approval 
   is refused with `DECISION_ANSWER_REQUIRED`.
 - "Overdue" is not a state and not a stored mark: it is read from the due date.
 - Not built: the overdue blocker, reminders, and the pause for a question back.
+- The `overdue` filter asks the same question as the flag on each row; `overdue_since` is for
+  the job that will raise the blocker, and nothing writes it yet.
 
 | Symptom                                  | Where to look                                                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |

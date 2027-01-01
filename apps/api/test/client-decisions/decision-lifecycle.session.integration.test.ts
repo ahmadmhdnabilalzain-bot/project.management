@@ -544,6 +544,24 @@ describe('a decision past its date', () => {
     expect(answered.overdue).toBe(false);
     expect(answered.daysLate).toBeGreaterThan(0);
   });
+
+  it('is in the late part of the register only while it is undecided', async () => {
+    const late = await sent({ dueDate: '2020-01-06' });
+    const ahead = await sent();
+    const idsOf = async (overdue: string) => {
+      const page = await call('manager', 'GET', `${BASE}?limit=100&overdue=${overdue}`);
+      return page.json<DecisionListResponse>().data.map((row) => row.id);
+    };
+    expect(await idsOf('true')).toContain(late.id);
+    expect(await idsOf('true')).not.toContain(ahead.id);
+    expect(await idsOf('false')).toContain(ahead.id);
+    expect(await idsOf('false')).not.toContain(late.id);
+
+    await stepped('developer', late.id, 'answer', { selectedOptionId: late.options[0]?.id });
+
+    expect(await idsOf('true')).not.toContain(late.id);
+    expect(await idsOf('false')).toContain(late.id);
+  });
 });
 
 describe('why a decision came back', () => {
