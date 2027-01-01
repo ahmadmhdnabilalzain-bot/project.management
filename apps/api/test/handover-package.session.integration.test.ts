@@ -42,7 +42,7 @@ describe('the package', () => {
 
     expect(first).toEqual({ created: 8, existing: 0 });
     expect(again).toEqual({ created: 0, existing: 8 });
-    const { items, mayCreate } = await list(who.contractor);
+    const { data: items, mayCreate } = await list(who.contractor);
     expect(mayCreate).toBe(true);
     expect(items).toHaveLength(8);
     expect(items[0]?.ref).toMatch(/^CLO-TWR-\d{4}$/);

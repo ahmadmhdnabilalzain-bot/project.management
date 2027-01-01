@@ -15,6 +15,10 @@ interface Appointment {
 }
 
 const REVIEWER_ORDER = ['lead_consultant', 'supervision_consultant'];
+/** Who may take over a review nobody chose them for: design or supervision of any discipline. */
+const STAND_IN_ANY = ['lead_consultant', 'supervision_consultant'];
+const STAND_IN_MEP = 'mep_consultant';
+const MEP_DISCIPLINES = ['MEP', 'MEC', 'ELE', 'PHE', 'FF'];
 const CONTRACTOR_SIDE = ['contractor', 'subcontractor', 'supplier'];
 const RECORD_ONLY_NAMED = ['subcontractor', 'supplier'];
 
@@ -144,7 +148,8 @@ export class ProjectCompanies {
   defaultReviewer(): string | null {
     for (const partyType of REVIEWER_ORDER) {
       const found = this.appointments.find(
-        (a) => a.partyType === partyType && this.mayReview(a.organisationId),
+        // The appointment itself must stand: a removed lead does not outrank the one who replaced it.
+        (a) => a.partyType === partyType && a.active && this.mayReview(a.organisationId),
       );
       if (found !== undefined) return found.organisationId;
     }
@@ -153,14 +158,18 @@ export class ProjectCompanies {
 
   /**
    * Who reviews a submission now: the company set on the item, or the default when none is. When
-   * the one set can no longer review, the one other consultant if there is exactly one, else none:
-   * a person chooses.
+   * the one set can no longer review, the one other consultant appointed to design or supervise
+   * the item's discipline if there is exactly one, else none: a person chooses.
    */
-  reviewerFor(standing: string | null): string | null {
+  reviewerFor(standing: string | null, disciplineCode: string | null): string | null {
     if (standing === null) return this.defaultReviewer();
     if (this.mayReview(standing)) return standing;
+    const mep = disciplineCode !== null && MEP_DISCIPLINES.includes(disciplineCode);
     const others = new Set(
-      this.appointments.map((a) => a.organisationId).filter((id) => this.mayReview(id)),
+      this.appointments
+        .filter((a) => a.active && this.mayReview(a.organisationId))
+        .filter((a) => STAND_IN_ANY.includes(a.partyType) || (mep && a.partyType === STAND_IN_MEP))
+        .map((a) => a.organisationId),
     );
     const [only] = others;
     return others.size === 1 ? (only ?? null) : null;

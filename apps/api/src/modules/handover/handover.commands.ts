@@ -4,77 +4,128 @@ import {
   type CloseoutReason,
   type CreateCloseoutItem,
   createCloseoutItemRoute,
+  type RecordHandoverAttestation,
+  recordHandoverAttestationRoute,
+  revokeHandoverAttestationRoute,
   reopenCloseoutItemRoute,
   requestCloseoutWaiverRoute,
   type SubmitCloseoutItem,
   submitCloseoutItemRoute,
 } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
+import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { IdempotencyService } from '../../platform/idempotency/index.js';
 import type { CloseoutExceptionService } from './closeout-exception.service.js';
+import * as repository from './closeout-item.repository.js';
 import type { CloseoutItemService } from './closeout-item.service.js';
 import type { CloseoutSubmissionService } from './closeout-submission.service.js';
+import type { HandoverAttestationService } from './handover-attestation.service.js';
 import type { HandoverAccess, HandoverRecord } from './handover.access.js';
-import { handoverForbidden } from './handover.errors.js';
+import { handoverForbidden, handoverNotFound } from './handover.errors.js';
 import {
   type HandoverCommand,
   type HandoverCommandResult,
-  type OnceRoute,
   runOnce,
 } from './handover.idempotency.js';
 
-export type { HandoverCommand, HandoverCommandResult };
+export interface HandoverCommandDependencies {
+  readonly items: Pick<CloseoutItemService, 'create'>;
+  readonly submissions: Pick<CloseoutSubmissionService, 'submit'>;
+  readonly exceptions: Pick<CloseoutExceptionService, 'requestWaiver' | 'reopen'>;
+  readonly attestations: Pick<HandoverAttestationService, 'record' | 'revoke'>;
+  readonly idempotency: Pick<IdempotencyService, 'execute'>;
+  readonly access: Pick<HandoverAccess, 'may'>;
+  readonly database: Pick<Database, 'withScope'>;
+}
 
 export class HandoverCommands {
-  constructor(
-    private readonly items: Pick<CloseoutItemService, 'create'>,
-    private readonly submissions: Pick<CloseoutSubmissionService, 'submit'>,
-    private readonly exceptions: Pick<CloseoutExceptionService, 'requestWaiver' | 'reopen'>,
-    private readonly idempotency: Pick<IdempotencyService, 'execute'>,
-    private readonly access: Pick<HandoverAccess, 'may'>,
-  ) {}
+  constructor(private readonly deps: HandoverCommandDependencies) {}
 
   create(command: HandoverCommand, body: CreateCloseoutItem): Promise<HandoverCommandResult> {
     this.assertStill(command, 'closeout:create', { disciplineCode: body.disciplineCode });
-    const route = { template: createCloseoutItemRoute.path, params: {}, body };
-    return this.run(command, route, (tx) => this.items.create(tx, command.caller, body));
+    const route = {
+      template: createCloseoutItemRoute.path,
+      params: {},
+      body,
+      collection: 'closeout-items',
+      status: 201,
+    } as const;
+    return runOnce(this.deps.idempotency, command, route, (tx) =>
+      this.deps.items.create(tx, command.caller, body),
+    );
   }
 
-  submit(
+  async submit(
     command: HandoverCommand,
     itemId: string,
     body: SubmitCloseoutItem,
   ): Promise<HandoverCommandResult> {
-    this.assertStill(command, 'closeout:submit');
-    const route = { template: submitCloseoutItemRoute.path, params: { itemId }, body };
-    return this.run(command, route, (tx) =>
-      this.submissions.submit(tx, command.caller, itemId, body),
+    await this.assertStillOnItem(command, 'closeout:submit', itemId);
+    const route = { template: submitCloseoutItemRoute.path, itemId, body };
+    return this.onItem(command, route, (tx) =>
+      this.deps.submissions.submit(tx, command.caller, itemId, body),
     );
   }
 
-  requestWaiver(
+  async requestWaiver(
     command: HandoverCommand,
     itemId: string,
     body: CloseoutReason,
   ): Promise<HandoverCommandResult> {
-    this.assertStill(command, 'closeout:create');
-    const route = { template: requestCloseoutWaiverRoute.path, params: { itemId }, body };
-    return this.run(command, route, (tx) =>
-      this.exceptions.requestWaiver(tx, command.caller, itemId, body),
+    await this.assertStillOnItem(command, 'closeout:create', itemId);
+    const route = { template: requestCloseoutWaiverRoute.path, itemId, body };
+    return this.onItem(command, route, (tx) =>
+      this.deps.exceptions.requestWaiver(tx, command.caller, itemId, body),
     );
   }
 
-  reopen(
+  async reopen(
     command: HandoverCommand,
     itemId: string,
     body: CloseoutReason,
   ): Promise<HandoverCommandResult> {
-    this.assertStill(command, 'closeout:reopen');
-    const route = { template: reopenCloseoutItemRoute.path, params: { itemId }, body };
-    return this.run(command, route, (tx) =>
-      this.exceptions.reopen(tx, command.caller, itemId, body),
+    await this.assertStillOnItem(command, 'closeout:reopen', itemId);
+    const route = { template: reopenCloseoutItemRoute.path, itemId, body };
+    return this.onItem(command, route, (tx) =>
+      this.deps.exceptions.reopen(tx, command.caller, itemId, body),
     );
+  }
+
+  recordAttestation(
+    command: HandoverCommand,
+    body: RecordHandoverAttestation,
+  ): Promise<HandoverCommandResult> {
+    this.assertStill(command, 'toc:approve');
+    const route = {
+      template: recordHandoverAttestationRoute.path,
+      params: {},
+      body,
+      collection: 'handover-attestations',
+      status: 201,
+    } as const;
+    return runOnce(this.deps.idempotency, command, route, async (tx) => {
+      const made = await this.deps.attestations.record(tx, command.caller, body);
+      return { ...made, rowVersion: 1 };
+    });
+  }
+
+  revokeAttestation(
+    command: HandoverCommand,
+    attestationId: string,
+  ): Promise<HandoverCommandResult> {
+    this.assertStill(command, 'toc:approve');
+    const route = {
+      template: revokeHandoverAttestationRoute.path,
+      params: { attestationId },
+      body: {},
+      collection: 'handover-attestations',
+      status: 200,
+    } as const;
+    return runOnce(this.deps.idempotency, command, route, async (tx) => {
+      const taken = await this.deps.attestations.revoke(tx, command.caller, attestationId);
+      return { ...taken, rowVersion: 2 };
+    });
   }
 
   /** Before the key is looked up, so a replay is refused to whoever lost the permission. */
@@ -83,15 +134,32 @@ export class HandoverCommands {
     permission: Permission,
     record?: HandoverRecord,
   ): void {
-    if (!this.access.may(caller, permission, record)) throw handoverForbidden();
+    if (!this.deps.access.may(caller, permission, record)) throw handoverForbidden();
   }
 
-  private run(
+  /**
+   * The same for a route on one item: its company and discipline are read first, because a person
+   * limited to a discipline holds the permission only on items of that discipline.
+   */
+  private async assertStillOnItem(
     command: HandoverCommand,
-    route: Omit<OnceRoute, 'collection' | 'status'>,
+    permission: Permission,
+    itemId: string,
+  ): Promise<void> {
+    const item = await this.deps.database.withScope(command.scope, (tx) =>
+      repository.findItem(tx, itemId),
+    );
+    if (item === undefined) throw handoverNotFound();
+    this.assertStill(command, permission, item);
+  }
+
+  private onItem(
+    command: HandoverCommand,
+    route: { template: string; itemId: string; body: unknown },
     work: (tx: TenantTransaction) => Promise<CloseoutItemDetail>,
   ): Promise<HandoverCommandResult> {
-    const once: OnceRoute = { ...route, collection: 'closeout-items', status: 201 };
-    return runOnce(this.idempotency, command, once, work);
+    const { template, itemId, body } = route;
+    const once = { template, body, collection: 'closeout-items', status: 201 } as const;
+    return runOnce(this.deps.idempotency, command, { ...once, params: { itemId } }, work);
   }
 }

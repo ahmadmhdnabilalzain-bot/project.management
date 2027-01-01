@@ -52,6 +52,12 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 - Only the host changes the settings, whoever else holds `closeout:admin`. A consultant that hosts
   does the host's tasks without the employer role.
 
+- Nobody chosen means the lead consultant, else the supervision consultant, by an appointment
+  that stands. A stand-in is one of those two, or the MEP consultant for a services item.
+- A route on one item reads it before the idempotency key, so a person limited to a discipline
+  is judged on that item's discipline, also at a replay.
+- The package list is read by keyset on the reference (`limit`, `cursor`).
+
 ## The taking-over certificate (`toc/`)
 
 - The main contractor creates and requests it; the inspecting consultant inspects, records the date

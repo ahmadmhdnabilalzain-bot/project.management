@@ -2,7 +2,6 @@
  * What a taking over is judged on, read in the caller's own transaction: the same populations the
  * meter counts, and the items that stay open without blocking.
  */
-import { CLOSEOUT_LIST_MAX } from '@pm/contracts';
 import type { AuthorityOutputs } from '../../../platform/authority-outputs/authority-outputs.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import * as items from '../closeout-item.repository.js';
@@ -37,12 +36,6 @@ export async function gateInputs(
 }
 
 /** An optional item not accepted, or a required item waived: listed, and blocking nothing. */
-export async function outstandingItems(tx: TenantTransaction): Promise<StoredItem[]> {
-  const all = await items.listItems(tx, CLOSEOUT_LIST_MAX);
-  return all.filter(
-    (item) =>
-      item.status !== 'accepted' &&
-      item.status !== 'not_applicable' &&
-      (!item.required || item.status === 'waived'),
-  );
+export function outstandingItems(tx: TenantTransaction): Promise<StoredItem[]> {
+  return items.openWithoutBlocking(tx);
 }
