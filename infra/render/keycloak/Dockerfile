@@ -11,7 +11,7 @@
 # The base image is pinned by digest (verified against the registry on 2026-12-21);
 # it already runs as the non-root user `keycloak` (uid 1000).
 
-FROM quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17 AS builder
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 AS builder
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \
     KC_METRICS_ENABLED=false
@@ -23,7 +23,7 @@ RUN /opt/keycloak/bin/kc.sh build
 # (scripts/ci/docker-bake.hcl). `rpm -q` prints the versions to the build log. Remove the stage
 # when the base image carries nss 3.124.0-8.el9_8 and nspr 4.39.0-8.el9_8 or newer
 # (CVE-2026-149235).
-FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:a4b526ded4838f37fb5a3dc14ff242e61444b765ca261caf7ce8a40061f476d5 AS os-fixes
+FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:2d21cd0f4df65ece0483d3c4469887d09070077ebef20efb9f3da67016718096 AS os-fixes
 COPY --from=builder / /rootfs/
 ENV FIXED_PACKAGES="nspr nss nss-softokn nss-softokn-freebl nss-sysinit nss-util"
 # Only the files of these packages are copied below, so the build stops if the upgrade touches any
@@ -42,7 +42,7 @@ RUN mkdir /fixed && cd /rootfs \
     && cp -a --parents ./var/lib/rpm /fixed/ \
     && test -f /fixed/usr/lib64/libnss3.so && test -f /fixed/usr/lib64/libnspr4.so
 
-FROM quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17 AS runtime
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 AS runtime
 COPY --from=os-fixes /fixed/ /
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 
