@@ -2,6 +2,8 @@
 import {
   SNAG_LIMITS,
   type SnagBurndown,
+  type SnagListRecord,
+  type SnagLists,
   type SnagDetail,
   type SnagPage,
   type SnagPriority,
@@ -10,30 +12,53 @@ import {
 import { addDays, type CivilDate, dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
+import { companyNames, lookup, projectNodes } from '../inspections/inspection.names.js';
 import type { Caller, OpenStepOf } from '../inspections/inspection.read.js';
 import type { InspectionRepository } from '../inspections/inspection.repository.js';
-import { seesSnag, snagReachOf } from './snag.access.js';
+import { mayOnSnag, seesSnag, snagReachOf } from './snag.access.js';
+import { snagActionsFor } from './snag.actions.js';
 import { snagNotFound } from './snag.errors.js';
-import type { SnagFilter, SnagRepository, StoredSnag } from './snag.repository.js';
+import type { SnagFilter, SnagListRow, SnagRepository, StoredSnag } from './snag.repository.js';
 
 const iso = (at: Date | null): string | null => at?.toISOString() ?? null;
 
-function summaryOf(snag: StoredSnag): SnagSummary {
-  return {
+/** How snags are summarised, with the names a screen shows. */
+async function naming(tx: TenantTransaction, projectId: string, snags: readonly StoredSnag[]) {
+  const { locations } = await projectNodes(tx, projectId);
+  const location = lookup(locations);
+  const company = await companyNames(
+    tx,
+    snags.flatMap((one) => [one.ownerOrgId, one.assignedOrgId, one.fixingOrgId].filter(isSet)),
+  );
+  const named = (id: string | null) => (id === null ? null : company(id));
+  const of = (snag: StoredSnag): SnagSummary => ({
     id: snag.id,
     ref: snag.ref,
     snagListId: snag.snagListId,
     status: snag.status as SnagSummary['status'],
     title: snag.title,
     locationNodeId: snag.locationNodeId,
+    location: location(snag.locationNodeId),
     disciplineCode: snag.disciplineCode,
     priority: snag.priority as SnagPriority,
     criticality: snag.criticality as SnagSummary['criticality'],
     dueOn: snag.dueOn,
     assignedOrgId: snag.assignedOrgId,
+    assignedName: named(snag.assignedOrgId),
     rowVersion: snag.rowVersion,
-  };
+  });
+  return { of, company, named };
 }
+
+const isSet = (id: string | null): id is string => id !== null;
+
+const listRecord = (row: SnagListRow, location: SnagListRecord['location']): SnagListRecord => ({
+  id: row.id,
+  nameEn: row.nameEn,
+  nameAr: row.nameAr,
+  scopeLocationNodeId: row.scopeLocationNodeId,
+  location,
+});
 
 const FINISHED: ReadonlySet<string> = new Set(['accepted']);
 
@@ -65,7 +90,7 @@ export function burndown(
 export class SnagReads {
   constructor(
     private readonly repository: SnagRepository,
-    private readonly places: Pick<InspectionRepository, 'places'>,
+    private readonly places: Pick<InspectionRepository, 'places' | 'appointedDisciplines'>,
     private readonly openStepOf: OpenStepOf,
   ) {}
 
@@ -93,8 +118,9 @@ export class SnagReads {
     const reach = await this.reach(tx, caller);
     const rows = await this.repository.list(tx, caller.projectId, reach, filter, limit + 1);
     const page = rows.slice(0, limit);
+    const { of } = await naming(tx, caller.projectId, page);
     return {
-      items: page.map(summaryOf),
+      items: page.map(of),
       next: rows.length > limit ? (page.at(-1)?.position ?? null) : null,
     };
   }
@@ -115,14 +141,21 @@ export class SnagReads {
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<SnagDetail> {
     const snag = await this.visible(tx, caller, id);
-    const { orgId, userId } = caller.principal;
+    const { principal, projectId } = caller;
+    const { orgId, userId } = principal;
+    const { of, company, named } = await naming(tx, projectId, [snag]);
     const history = await this.repository.history(tx, snag.id);
     const openStep =
       snag.workflowInstanceId === null
         ? null
         : await this.openStepOf(tx, snag.workflowInstanceId, orgId, userId);
     return {
-      ...summaryOf(snag),
+      ...of(snag),
+      ownerName: company(snag.ownerOrgId),
+      fixingName: named(snag.fixingOrgId),
+      actions: snagActionsFor(principal, snag, (permission) =>
+        mayOnSnag(principal, projectId, permission, snag),
+      ),
       description: snag.description,
       lang: snag.lang as SnagDetail['lang'],
       ownerOrgId: snag.ownerOrgId,
@@ -138,6 +171,25 @@ export class SnagReads {
       })),
       openStep,
     };
+  }
+
+  /** The rounds of the project, each with its place. */
+  async lists(tx: TenantTransaction, { projectId }: Caller): Promise<SnagLists> {
+    const rows = await this.repository.lists(tx, projectId, SNAG_LIMITS.lists);
+    const { locations } = await projectNodes(tx, projectId);
+    const location = lookup(locations);
+    return { items: rows.map((row) => listRecord(row, location(row.scopeLocationNodeId))) };
+  }
+
+  async listRecordOf(
+    tx: TenantTransaction,
+    { projectId }: Caller,
+    id: string,
+  ): Promise<SnagListRecord> {
+    const row = await this.repository.findList(tx, projectId, id);
+    if (row === null) throw snagNotFound();
+    const { locations } = await projectNodes(tx, projectId);
+    return listRecord(row, lookup(locations)(row.scopeLocationNodeId));
   }
 
   private async reach(tx: TenantTransaction, { principal, projectId }: Caller) {

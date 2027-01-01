@@ -1,5 +1,5 @@
 import type { ListSnagsQuery, SnagStatus } from '@pm/contracts';
-import { and, asc, desc, eq, gt, inArray, like, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, like, notInArray, or, sql } from 'drizzle-orm';
 import {
   attachments,
   locationNodes,
@@ -152,6 +152,28 @@ export class SnagRepository {
 
   async insertList(tx: TenantTransaction, row: typeof snagLists.$inferInsert): Promise<void> {
     await tx.insert(snagLists).values(row);
+  }
+
+  /** The companies appointed to do work on the project, once each. */
+  async workingParties(
+    tx: TenantTransaction,
+    projectId: string,
+    partyTypes: readonly string[],
+  ): Promise<{ id: string; signsIn: boolean }[]> {
+    const rows = await tx
+      .select({ id: participants.organisationId, accessMode: participants.accessMode })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          inArray(participants.partyType, [...partyTypes]),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(participants.createdAt, participants.id);
+    const byId = new Map(rows.map((row) => [row.id, row.accessMode === 'user']));
+    return [...byId].map(([id, signsIn]) => ({ id, signsIn }));
   }
 
   /** A clean photo that someone of the company added after the moment given (R-44). */

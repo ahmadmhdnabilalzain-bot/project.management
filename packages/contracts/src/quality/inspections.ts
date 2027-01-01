@@ -142,7 +142,9 @@ export const putCommentActionsRequestSchema = z.strictObject({
 });
 export type PutCommentActionsRequest = z.infer<typeof putCommentActionsRequestSchema>;
 
-const named = z.object({ nameEn: z.string(), nameAr: z.string().nullable() });
+/** A name in both languages, as a company or a place carries it. */
+export const namedSchema = z.object({ nameEn: z.string(), nameAr: z.string().nullable() });
+const named = namedSchema;
 /** A place or a work package, with what it is part of, outermost first. */
 export const inspectionNodeSchema = named.extend({
   id: z.uuid(),

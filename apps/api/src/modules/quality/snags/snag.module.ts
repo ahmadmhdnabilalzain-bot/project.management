@@ -18,6 +18,7 @@ import {
 import { InspectionRepository } from '../inspections/inspection.repository.js';
 import { NcrRepository } from '../ncr/ncr.repository.js';
 import { PlatformQualityNumbering } from '../quality.numbering.js';
+import { SnagChoiceReads } from './snag.choices.js';
 import { SnagCommands, SnagController } from './snag.controller.js';
 import { SnagReads } from './snag.read.js';
 import {
@@ -51,6 +52,12 @@ import { SnagService } from './snag.service.js';
           (tx, instanceId, organisationId, userId) =>
             engine.openStepFor(tx, instanceId, { organisationId, userId }),
         ),
+    },
+    {
+      provide: SnagChoiceReads,
+      inject: [SnagRepository],
+      useFactory: (repository: SnagRepository) =>
+        new SnagChoiceReads(repository, new InspectionRepository()),
     },
     {
       provide: SnagService,

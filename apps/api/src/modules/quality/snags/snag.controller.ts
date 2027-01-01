@@ -17,6 +17,8 @@ import {
   listSnagsRoute,
   type ListSnagsQuery,
   snagBurndownRoute,
+  snagChoicesRoute,
+  type SnagChoices,
   type SnagBurndown,
   type SnagDetail,
   type SnagListRecord,
@@ -42,6 +44,7 @@ import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import type { Caller } from '../inspections/inspection.read.js';
 import { inspectionRoute as onProject } from '../inspections/inspection.resource.js';
 import { type Answered, RecordCommands } from '../record.commands.js';
+import { SnagChoiceReads } from './snag.choices.js';
 import { snagForbidden } from './snag.errors.js';
 import { SnagReads } from './snag.read.js';
 import { SnagService } from './snag.service.js';
@@ -80,10 +83,21 @@ export class SnagController {
   constructor(
     @Inject(SnagService) private readonly snags: SnagService,
     @Inject(SnagReads) private readonly reads: SnagReads,
+    @Inject(SnagChoiceReads) private readonly offers: SnagChoiceReads,
     @Inject(SnagCommands) private readonly commands: SnagCommands,
     @Inject(Database) private readonly database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
+
+  @Route(snagChoicesRoute)
+  @RequirePermission('snag:view', onProject('snag:view'))
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<SnagChoices> {
+    const { caller, scope } = callerOf(request, projectId);
+    return this.database.withScope(scope, (tx) => this.offers.choices(tx, caller));
+  }
 
   @Route(listSnagListsRoute)
   @RequirePermission('snag:view', onProject('snag:view'))
@@ -92,7 +106,7 @@ export class SnagController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<SnagLists> {
     const { caller, scope } = callerOf(request, projectId);
-    return this.database.withScope(scope, (tx) => this.snags.lists(tx, caller));
+    return this.database.withScope(scope, (tx) => this.reads.lists(tx, caller));
   }
 
   @Route(createSnagListRoute)
@@ -103,7 +117,9 @@ export class SnagController {
     @Body(new ZodValidationPipe(createSnagListRequestSchema)) body: CreateSnagListRequest,
   ): Promise<SnagListRecord> {
     const { caller, scope } = callerOf(request, projectId);
-    return this.database.withScope(scope, (tx) => this.snags.createList(tx, caller, body));
+    return this.database.withScope(scope, async (tx) =>
+      this.reads.listRecordOf(tx, caller, await this.snags.createList(tx, caller, body)),
+    );
   }
 
   @Route(snagBurndownRoute)

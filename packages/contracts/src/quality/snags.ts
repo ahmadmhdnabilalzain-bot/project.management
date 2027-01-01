@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { visibleTextSchema } from '../visible-text.js';
+import { inspectionNodeSchema, namedSchema } from './inspections.js';
 
 /**
  * Snags and snag lists (design `docs/design/04-quality.md` §2.8 and §3.4). Rectify, verify and
@@ -11,6 +12,8 @@ import { visibleTextSchema } from '../visible-text.js';
 
 export const SNAG_STATUSES = ['open', 'assigned', 'rectified', 'verified', 'accepted'] as const;
 export type SnagStatus = (typeof SNAG_STATUSES)[number];
+export const SNAG_ACTIONS = ['edit', 'assign'] as const;
+export type SnagAction = (typeof SNAG_ACTIONS)[number];
 export const SNAG_CRITICALITIES = ['normal', 'critical'] as const;
 export type SnagCriticality = (typeof SNAG_CRITICALITIES)[number];
 /** Days to put right, by priority (spec 04 §5.7). */
@@ -40,6 +43,7 @@ export const snagListSchema = z.object({
   nameEn: z.string(),
   nameAr: z.string().nullable(),
   scopeLocationNodeId: z.uuid(),
+  location: inspectionNodeSchema,
 });
 export type SnagListRecord = z.infer<typeof snagListSchema>;
 export const snagListsSchema = z.object({ items: z.array(snagListSchema) });
@@ -80,6 +84,8 @@ export const snagSummarySchema = z.object({
   criticality: z.enum(SNAG_CRITICALITIES),
   dueOn: day.nullable(),
   assignedOrgId: z.uuid().nullable(),
+  location: inspectionNodeSchema,
+  assignedName: namedSchema.nullable(),
   rowVersion: z.number().int(),
 });
 export type SnagSummary = z.infer<typeof snagSummarySchema>;
@@ -114,10 +120,29 @@ export const snagDetailSchema = snagSummarySchema.extend({
       at: instant,
     }),
   ),
+  ownerName: namedSchema,
+  fixingName: namedSchema.nullable(),
+  /** What the caller may do now, besides deciding `openStep`. */
+  actions: z.array(z.enum(SNAG_ACTIONS)),
   /** The step the caller may decide now. */
   openStep: z.object({ stepId: z.uuid(), rowVersion: z.number().int() }).nullable(),
 });
 export type SnagDetail = z.infer<typeof snagDetailSchema>;
+
+/** What the forms of a snag offer the caller. */
+export const snagChoicesSchema = z.object({
+  /** `false`: the caller logs no snags and starts no list; the trade and place lists are empty. */
+  canLog: z.boolean(),
+  disciplines: z.array(z.string()),
+  /** The caller may log a trade that `disciplines` does not name. */
+  anyDiscipline: z.boolean(),
+  locations: z.array(inspectionNodeSchema.extend({ only: z.array(z.string()).optional() })),
+  /** The companies whose work a snag can be; empty unless the caller assigns. */
+  companies: z.array(namedSchema.extend({ id: z.uuid(), signsIn: z.boolean() })),
+  /** The companies that repair for one without a sign-in. */
+  mainContractors: z.array(namedSchema.extend({ id: z.uuid() })),
+});
+export type SnagChoices = z.infer<typeof snagChoicesSchema>;
 
 export const snagBurndownSchema = z.object({
   /** Snags still open at the end of each day (UAE), oldest first. */
@@ -144,6 +169,14 @@ const written = {
   428: problem('`If-Match` or `Idempotency-Key` is missing'),
 };
 
+export const snagChoicesRoute = defineRoute({
+  operationId: 'getSnagChoices',
+  method: 'get',
+  path: `${PROJECT}/snag-choices`,
+  summary: 'The trades, places and companies the forms of a snag offer the caller.',
+  tags,
+  responses: { 200: { description: 'The choices', schema: snagChoicesSchema }, ...read },
+});
 export const listSnagListsRoute = defineRoute({
   operationId: 'listSnagLists',
   method: 'get',
@@ -210,6 +243,7 @@ export const assignSnagRoute = defineRoute({
 });
 
 export const SNAG_ROUTES = [
+  snagChoicesRoute,
   listSnagListsRoute,
   createSnagListRoute,
   snagBurndownRoute,

@@ -3,7 +3,7 @@
  * whole project and this module narrows it: `snag:view` for the trade and place. Subcontractors
  * have no sign-in (L-061), so there is no view of one company's snags alone.
  */
-import type { Permission, Principal } from '@pm/policy';
+import { disciplineKey, distinctDisciplines, type Permission, type Principal } from '@pm/policy';
 import { may } from '../inspections/inspection.access.js';
 
 export interface SnagAttributes {
@@ -30,9 +30,12 @@ export const seesSnag = (principal: Principal, projectId: string, snag: SnagAttr
 /** A code no role can hold: it stands for "a trade the caller has no limit to". */
 const ANOTHER_DISCIPLINE = 'another discipline';
 
+/** The trades the caller's limits name, spelt as a record stores them. */
 const namedDisciplines = (principal: Principal): ReadonlySet<string> =>
   new Set(
-    principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
+    principal.assignments.flatMap((a) =>
+      a.disciplines === 'all' ? [] : (a.disciplines ?? []).map(disciplineKey),
+    ),
   );
 
 /** Whether the caller may log a snag of some trade at this place: what a list of it asks. */
@@ -44,6 +47,28 @@ export const mayLogAt = (principal: Principal, projectId: string, locationPath: 
       locationPath,
     }),
   );
+
+/** The trades offered to whoever logs, and those each place takes where not every one. */
+export function loggableAt(
+  principal: Principal,
+  projectId: string,
+  projectCodes: readonly string[],
+) {
+  const named = namedDisciplines(principal);
+  const codes = distinctDisciplines([...projectCodes, ...named].map(disciplineKey)).sort();
+  const logs = (disciplineCode: string, locationPath: string) =>
+    mayOnSnag(principal, projectId, 'snag:create', {
+      ownerOrgId: principal.orgId,
+      disciplineCode,
+      locationPath,
+    });
+  /** `undefined`: any trade at this place. */
+  const only = (path: string): string[] | undefined =>
+    logs(ANOTHER_DISCIPLINE, path) ? undefined : codes.filter((code) => logs(code, path));
+  const anyDiscipline = principal.assignments.some((a) => a.disciplines === 'all');
+  const own = distinctDisciplines([...named].map(disciplineKey)).sort();
+  return { anyDiscipline, disciplines: anyDiscipline ? codes : own, only };
+}
 
 /** `seesSnag` in the terms a query can filter on. */
 export interface SnagReach {

@@ -5,10 +5,7 @@ import {
   type CreateSnagListRequest,
   type CreateSnagRequest,
   type EditSnagRequest,
-  SNAG_LIMITS,
   SNAG_PRIORITY_DAYS,
-  type SnagListRecord,
-  type SnagLists,
   type SnagPriority,
 } from '@pm/contracts';
 import { decide, type Permission } from '@pm/policy';
@@ -29,6 +26,13 @@ import type { InspectionRepository } from '../inspections/inspection.repository.
 import type { NcrRepository } from '../ncr/ncr.repository.js';
 import type { QualityNumbering } from '../quality.numbering.js';
 import { mayLogAt, mayOnSnag } from './snag.access.js';
+import {
+  DOING_WORK,
+  isAssignableNow,
+  isAssigner,
+  isEditableBy,
+  isEditableNow,
+} from './snag.actions.js';
 import { ensureSnagChain, SNAG_TEMPLATE_KEY } from './snag-chain.js';
 import {
   snagForbidden,
@@ -37,20 +41,7 @@ import {
   snagReferenceInvalid,
 } from './snag.errors.js';
 import type { SnagReads } from './snag.read.js';
-import {
-  SNAG_RECORD_TYPE,
-  type SnagListRow,
-  type SnagRepository,
-  type StoredSnag,
-} from './snag.repository.js';
-
-/** The kinds of company whose work a snag can be. */
-const DOING_WORK: ReadonlySet<string> = new Set([
-  'main_contractor',
-  'enabling_contractor',
-  'nominated_subcontractor',
-  'domestic_subcontractor',
-]);
+import { SNAG_RECORD_TYPE, type SnagRepository, type StoredSnag } from './snag.repository.js';
 
 export interface SnagChange {
   readonly caller: Caller;
@@ -71,26 +62,14 @@ export interface SnagServiceDependencies {
   readonly clock: Clock;
 }
 
-const listOf = (row: SnagListRow): SnagListRecord => ({
-  id: row.id,
-  nameEn: row.nameEn,
-  nameAr: row.nameAr,
-  scopeLocationNodeId: row.scopeLocationNodeId,
-});
-
 export class SnagService {
   constructor(private readonly deps: SnagServiceDependencies) {}
-
-  async lists(tx: TenantTransaction, { projectId }: Caller): Promise<SnagLists> {
-    const rows = await this.deps.repository.lists(tx, projectId, SNAG_LIMITS.lists);
-    return { items: rows.map(listOf) };
-  }
 
   async createList(
     tx: TenantTransaction,
     { principal, projectId }: Caller,
     input: CreateSnagListRequest,
-  ): Promise<SnagListRecord> {
+  ): Promise<string> {
     const { places, moneyGuard, repository } = this.deps;
     const path = await places.locationPath(tx, projectId, input.scopeLocationNodeId);
     if (path === null) throw snagReferenceInvalid('scopeLocationNodeId');
@@ -107,7 +86,7 @@ export class SnagService {
     };
     await repository.insertList(tx, row);
     await this.note(tx, { principal, projectId }, 'snag_list', row.id, 'snag_list.created');
-    return { ...input, id: row.id, nameAr: row.nameAr };
+    return row.id;
   }
 
   /** Whether the caller may still log snags here: asked before a stored answer is replayed. */
@@ -155,8 +134,8 @@ export class SnagService {
     const { repository, clock } = this.deps;
     const { principal } = change.caller;
     const snag = await this.held(tx, change, 'snag:edit');
-    if (snag.ownerOrgId !== principal.orgId) throw snagForbidden();
-    if (snag.status !== 'open' && snag.status !== 'assigned') throw snagNotEditable();
+    if (!isEditableBy(principal, snag)) throw snagForbidden();
+    if (!isEditableNow(snag)) throw snagNotEditable();
     await this.assertWritable(tx, change.caller, 'snag:edit', input);
     await repository.update(tx, snag.id, {
       ...input,
@@ -176,8 +155,8 @@ export class SnagService {
     const { repository, calendars, clock } = this.deps;
     const { principal } = change.caller;
     const snag = await this.held(tx, change, 'snag:assign');
-    if (principal.partyType !== 'contractor') throw snagForbidden();
-    if (snag.status !== 'open') throw snagNotOpen();
+    if (!isAssigner(principal)) throw snagForbidden();
+    if (!isAssignableNow(snag)) throw snagNotOpen();
     const fixingOrgId = await this.fixer(tx, change.caller, input);
     const at = clock.now();
     const days = SNAG_PRIORITY_DAYS[snag.priority as SnagPriority];

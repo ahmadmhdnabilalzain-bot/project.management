@@ -4,9 +4,11 @@
  */
 import {
   type SnagBurndown,
+  snagChoicesSchema,
   type SnagDetail,
   snagDetailSchema,
   snagListSchema,
+  snagListsSchema,
   type SnagPage,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
@@ -424,5 +426,56 @@ describe('who may do what with a snag', () => {
     // `limited` was narrowed to civil work by the test above.
     const otherTrade = { snagListId: list, ...fields({ disciplineCode: 'ELEC' }) };
     await refused(send(limited, 'POST', '/snags', otherTrade), 403);
+  });
+});
+
+describe('what the pages are given', () => {
+  const offered = async (person: Person) =>
+    snagChoicesSchema.strict().parse((await ok(get(person, '/snag-choices'))).json());
+
+  it('offers each side the trades, places and companies it may use', async () => {
+    const consultant = await offered(resident);
+    expect(consultant.canLog).toBe(true);
+    expect(consultant.anyDiscipline).toBe(true);
+    expect(consultant.locations.map((node) => node.id)).toContain(place);
+    // A consultant logs snags; the contractor gives them out.
+    expect(consultant.companies).toEqual([]);
+
+    const contractor = await offered(manager);
+    const byId = new Map(contractor.companies.map((company) => [company.id, company.signsIn]));
+    expect(byId.get(manager.organisationId)).toBe(true);
+    expect(byId.get(recordOnlyOrg)).toBe(false);
+    expect([...byId.keys()]).not.toContain(supplierOrg);
+    expect([...byId.keys()]).not.toContain(developer.organisationId);
+    expect(contractor.mainContractors.map((company) => company.id)).toEqual([
+      manager.organisationId,
+    ]);
+
+    const client = await offered(developer);
+    expect(client).toMatchObject({ canLog: false, locations: [], companies: [] });
+  });
+
+  it('names the place and the companies, and says what the reader may do', async () => {
+    const id = await log();
+    const open = await read(manager, id);
+    expect(open.location.code).toBe('B1');
+    expect(open.ownerName.nameEn).not.toBe('');
+    expect(open.assignedName).toBeNull();
+    expect(open.actions).toEqual(['assign']);
+    // The role of a resident engineer logs snags and does not rewrite them.
+    expect((await read(resident, id)).actions).toEqual([]);
+    const own = await log(siteEngineer);
+    expect((await read(siteEngineer, own)).actions).toContain('edit');
+
+    await ok(assign(manager, id, recordOnlyOrg));
+    const given = await read(manager, id);
+    expect(given.actions).toEqual([]);
+    expect(given.assignedName?.nameEn).toBe('Sub');
+    expect(given.fixingName?.nameEn).not.toBe('');
+    const row = (await listed(resident)).items.find((item) => item.id === id);
+    expect(row).toMatchObject({ location: { code: 'B1' }, assignedName: { nameEn: 'Sub' } });
+
+    const rounds = snagListsSchema.strict().parse((await ok(get(developer, '/snag-lists'))).json());
+    expect(rounds.items.find((item) => item.id === list)?.location.code).toBe('B1');
   });
 });
