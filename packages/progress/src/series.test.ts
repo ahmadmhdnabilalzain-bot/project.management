@@ -99,11 +99,12 @@ describe('seriesDates', () => {
 describe('rollSeries: design WE-10', () => {
   const leaf = (nano: number, claimed: number[], planned: number[]): SeriesLeaf => ({
     nano,
-    claimed: claimed.map((pct, i) => ({ weekEnding: weeks[i]!, ppm: pct * 10_000 })),
+    claimed: claimed.map((pct, i) => ({ weekEnding: week(i), ppm: pct * 10_000 })),
     certified: [],
-    planned: (date) => planned[weeks.indexOf(date)]! * 10_000,
+    planned: (date) => (planned[weeks.indexOf(date)] ?? 0) * 10_000,
   });
   const weeks = ['2026-03-06', '2026-03-13', '2026-03-20', '2026-03-27'];
+  const week = (i: number): string => weeks[i] ?? '';
   const leaves = [
     leaf(600_000_000, [20, 45, 60, 80], [25, 50, 75, 100]),
     leaf(400_000_000, [0, 0, 30, 55], [0, 0, 50, 100]),
@@ -169,11 +170,11 @@ describe('rollSeries: design WE-10', () => {
           const [point] = rollSeries(
             pairs.map(([nano, ppm]) => ({
               nano,
-              claimed: [{ weekEnding: weeks[0]!, ppm }],
+              claimed: [{ weekEnding: week(0), ppm }],
               certified: [],
               planned: () => null,
             })),
-            { dates: [weeks[0]!], dataDate: weeks[0]! },
+            { dates: [week(0)], dataDate: week(0) },
           );
           const num = pairs.reduce((sum, [nano, ppm]) => sum + BigInt(nano) * BigInt(ppm), 0n);
           const wsub = pairs.reduce((sum, [nano]) => sum + BigInt(nano), 0n);

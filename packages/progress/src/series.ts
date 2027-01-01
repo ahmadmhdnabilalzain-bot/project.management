@@ -137,20 +137,20 @@ export function rollSeries(
     let claimedNum = 0;
     let certifiedNum = 0;
     let plannedNum = 0;
-    let planned = true;
-    leaves.forEach((leaf, i) => {
+    let unplanned = 0;
+    for (const [i, leaf] of leaves.entries()) {
       claimedNum += leaf.nano * (claimed[i]?.(week) ?? 0);
       certifiedNum += leaf.nano * (certified[i]?.(week) ?? 0);
       const ppm = leaf.planned(date);
-      if (ppm === null) planned = false;
+      if (ppm === null) unplanned += 1;
       else plannedNum += leaf.nano * ppm;
-    });
+    }
     if (wsub === 0) {
       return { date, certifiedBp: null, claimedBp: null, plannedBp: null, svPoints: null };
     }
     const ppmOf = (num: number): number => Number(roundHalfUpDiv(BigInt(num), BigInt(wsub)));
     const own = options.scopePlannedPpm?.(date) ?? null;
-    const plannedPpm = own ?? (planned ? ppmOf(plannedNum) : null);
+    const plannedPpm = own ?? (unplanned === 0 ? ppmOf(plannedNum) : null);
     const happened = date <= options.dataDate;
     const certifiedPpm = happened ? ppmOf(certifiedNum) : null;
     return {
