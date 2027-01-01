@@ -385,7 +385,7 @@ describe('messages', () => {
     expect(replay.headers['idempotent-replayed']).toBe('true');
   });
 
-  it('take nothing from a suspended company, which still reads and marks', async () => {
+  it('take no write from a suspended company, which still reads', async () => {
     const paused = await signedIn('Paused', 'main_contractor');
     const id = await conversationOf(consultant, paused);
     const theirs = idOf(await post(paused, id, 'before'));
@@ -398,13 +398,11 @@ describe('messages', () => {
       await post(paused, id, 'after'),
       await edit(paused, theirs, 1, 'after'),
       await remove(paused, theirs, 1),
+      await call(paused, 'PUT', `/conversations/${id}/read`, { lastReadSeq: 1 }),
     ];
 
-    expect(refused.map((r) => r.statusCode)).toEqual([403, 403, 403, 403]);
+    expect(refused.map((r) => r.statusCode)).toEqual([403, 403, 403, 403, 403]);
     expect((await read(paused, id)).statusCode).toBe(200);
-    expect(
-      (await call(paused, 'PUT', `/conversations/${id}/read`, { lastReadSeq: 1 })).statusCode,
-    ).toBeLessThan(300);
   });
 
   it('close for writing when the other person leaves, and stay readable', async () => {
