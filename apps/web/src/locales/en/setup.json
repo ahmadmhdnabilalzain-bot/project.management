@@ -92,7 +92,8 @@
   "tabs": {
     "label": "Set-up",
     "companies": "Companies",
-    "projects": "Projects"
+    "projects": "Projects",
+    "stamps": "Stamps"
   },
   "projects": {
     "title": "Projects",

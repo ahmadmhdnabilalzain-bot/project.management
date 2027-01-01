@@ -60,7 +60,7 @@ export const stampSchema = z.object({
   name: z.string(),
   status: z.enum(STAMP_STATUSES),
   /** Set while one administrator has asked to revoke the whole stamp and another has not agreed. */
-  revocationRequested: revocationSchema.extend({ byName: z.string() }).nullable(),
+  revocationRequested: revocationSchema.extend({ byUserId: z.uuid(), byName: z.string() }).nullable(),
   revocation: revocationSchema.nullable(),
   versions: z.array(
     z.object({

@@ -28,9 +28,13 @@ export async function viewStamps(
       name: row.name,
       status: row.status as Stamp['status'],
       revocationRequested:
-        revoked || revocation === null
+        revoked || revocation === null || row.revokeRequestedBy === null
           ? null
-          : { ...revocation, byName: nameOf(row.revokeRequestedBy) },
+          : {
+              ...revocation,
+              byUserId: row.revokeRequestedBy,
+              byName: nameOf(row.revokeRequestedBy),
+            },
       revocation: revoked ? revocation : null,
       versions: versions
         .filter((version) => version.stampId === row.id)

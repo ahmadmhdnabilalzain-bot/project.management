@@ -1,0 +1,76 @@
+{
+  "title": "Company stamps",
+  "intro": "The stamps of your company and the people who may apply them. Only your company sees this page.",
+  "add": "Add a stamp",
+  "empty": "No stamps yet",
+  "emptyNext": "Add the stamp your company puts on what it submits or reviews.",
+  "purpose": {
+    "submission": "For what we submit",
+    "review": "For what we review"
+  },
+  "status": {
+    "draft": "Draft",
+    "active": "In use",
+    "revoked": "Revoked"
+  },
+  "reason": {
+    "retired": "No longer used",
+    "replaced": "Replaced by another",
+    "compromised": "Lost or misused"
+  },
+  "form": {
+    "title": "Add a stamp",
+    "versionTitle": "New version of the stamp",
+    "purpose": "Used for",
+    "name": "Name",
+    "textEn": "Wording in English",
+    "textAr": "Wording in Arabic",
+    "image": "Stamp image",
+    "imageHint": "A PNG file of at most 500 KB and 2,000 pixels a side.",
+    "imageMissing": "Choose an image.",
+    "notPng": "The file is not a PNG image.",
+    "tooLarge": "The file is larger than 500 KB.",
+    "unreadable": "The file could not be read. Choose it again.",
+    "required": "Fill in this field."
+  },
+  "card": {
+    "imageAlt": "Image of the stamp {{name}}",
+    "version": "Version {{number}}, added {{date}}",
+    "signatories": "Who may apply it",
+    "noSignatory": "Nobody yet.",
+    "authorised": "Authorised by {{name}} on {{date}}",
+    "authorise": "Authorise a person",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}}",
+    "activate": "Put into use",
+    "activateNeeds": "Authorise at least one person before putting the stamp into use.",
+    "newVersion": "New version",
+    "revokeVersion": "Revoke this version",
+    "revoke": "Revoke the stamp",
+    "confirmRevoke": "Confirm revocation",
+    "revocationRequested": "{{name}} asked to revoke this stamp. Another administrator has to confirm."
+  },
+  "signatory": {
+    "title": "Authorise a person",
+    "body": "You cannot authorise yourself; another administrator does that.",
+    "person": "Person",
+    "choose": "Choose a person",
+    "role": "Their role for this stamp",
+    "roleHint": "For example: Document controller",
+    "nobody": "There is nobody else in your company to authorise."
+  },
+  "remove": {
+    "title": "Remove this person",
+    "body": "{{name}} will no longer be allowed to apply the stamp."
+  },
+  "revoke": {
+    "title": "Revoke the stamp",
+    "body": "A second administrator has to confirm. Until then the stamp cannot be changed.",
+    "confirmBody": "{{name}} asked for this. Confirming revokes the stamp for good.",
+    "versionTitle": "Revoke this version",
+    "versionBody": "The version is no longer to be used. Add a new version to go on with this stamp.",
+    "reason": "Reason",
+    "ask": "Ask to revoke",
+    "verb": "Revoke"
+  }
+}

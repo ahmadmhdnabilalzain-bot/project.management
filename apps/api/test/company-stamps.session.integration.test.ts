@@ -298,7 +298,10 @@ describe('revoking', () => {
     const signed = await withSignatory(who);
 
     const asked = ok(await who.admin.on(signed, 'revoke', { reason: 'replaced' }));
-    expect(asked).toMatchObject({ status: 'draft', revocationRequested: { reason: 'replaced' } });
+    expect(asked).toMatchObject({
+      status: 'draft',
+      revocationRequested: { reason: 'replaced', byUserId: who.admin.who.userId },
+    });
     refused(
       await who.admin.on(asked, 'revoke', { reason: 'replaced' }),
       422,
