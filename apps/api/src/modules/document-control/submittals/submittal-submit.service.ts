@@ -72,7 +72,7 @@ export interface SubmitTarget {
 }
 
 export interface SubmitDependencies {
-  readonly repository: Pick<SubmittalRepository, 'find'>;
+  readonly repository: Pick<SubmittalRepository, 'find' | 'activityExists'>;
   readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'eligible'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
@@ -156,7 +156,10 @@ export class SubmittalSubmitService {
     await this.assertComplete(tx, draft);
     // Chosen when it was written; the programme may have archived it since.
     const { activityNodeId } = draft;
-    if (activityNodeId && !(await this.repository.activityExists(tx, projectId, activityNodeId))) {
+    if (
+      activityNodeId &&
+      !(await this.dependencies.repository.activityExists(tx, projectId, activityNodeId))
+    ) {
       throw badReference('activity');
     }
     // Resolved again: the index may have gained or retired the section since the draft was saved.
