@@ -133,19 +133,20 @@ export interface FakeHandover {
 
 export function fakeHandover(server: FakeHandover = {}) {
   const answers: Record<string, () => unknown> = {
-    createSignatureChallenge: () => ({
-      challengeId: ID(40),
-      ref: 'TOC-0001',
-      intent: {
-        code: 'approve_record',
-        version: 1,
-        textEn: 'I recommend it.',
-        textAr: 'أوصي بها.',
+    createSignatureChallenge: () =>
+      server.command ?? {
+        challengeId: ID(40),
+        ref: 'TOC-0001',
+        intent: {
+          code: 'approve_record',
+          version: 1,
+          textEn: 'I recommend it.',
+          textAr: 'أوصي بها.',
+        },
+        outcome: 'approved',
+        comment: null,
+        signer: { nameEn: 'R. Engineer', nameAr: null, roleKey: 'resident_engineer' },
       },
-      outcome: 'approved',
-      comment: null,
-      signer: { nameEn: 'R. Engineer', nameAr: null, roleKey: 'resident_engineer' },
-    }),
     listHandoverAttestations: () => ({ items: [], mayAttest: server.mayAttest ?? false }),
     listAttachments: () => ({
       items: [{ id: ID(11), filename: 'manual.pdf', status: 'clean' }],

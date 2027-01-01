@@ -7,9 +7,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unexpectedAnswer } from '../../api/answers';
 import { Button, PHONE_QUERY, useMediaQuery } from '../../components/ui';
+import { useSignedInUser } from '../auth/session-context';
 import { clientFacts } from '../submittals/signing/client-facts';
 import { EMPTY_MARK, hasMark, markToSend } from '../submittals/signing/mark';
 import { MarkInput } from '../submittals/signing/mark-input';
+import { readDraft, removeDraft, writeDraft } from '../submittals/signing/signing-draft';
 import { CommandError, useCommand } from './commands';
 import type { Outcome, Step } from './decision';
 import { FormDialog } from './form-dialog';
@@ -37,11 +39,32 @@ export function SignedDecision({
   const isPhone = useMediaQuery(PHONE_QUERY);
   const prepare = useCommand(projectId);
   const decide = useCommand(projectId);
-  const [chosen, setChosen] = useState<Signed>();
+  const { identityId, organisationId } = useSignedInUser();
+  // What was entered before the trip to the sign-in page is there again on the way back.
+  const [kept] = useState(() =>
+    readDraft(window.sessionStorage, { identityId, organisationId }, step.stepId),
+  );
+  const [chosen, setChosen] = useState<Signed | undefined>(() =>
+    kept?.outcome === 'approved' || kept?.outcome === 'revise_and_resubmit'
+      ? kept.outcome
+      : undefined,
+  );
+  const [comment, setComment] = useState(kept?.comment ?? '');
   const [shown, setShown] = useState<SignatureChallengeResponse>();
-  const [mark, setMark] = useState(EMPTY_MARK);
+  const [mark, setMark] = useState(kept?.mark ?? EMPTY_MARK);
   const [markMissing, setMarkMissing] = useState(false);
+  const keep = (outcome: Signed, text: string, drawn = mark) => {
+    writeDraft(window.sessionStorage, step.stepId, {
+      identityId,
+      organisationId,
+      outcome,
+      comment: text,
+      mark: drawn,
+    });
+  };
   const close = () => {
+    removeDraft(window.sessionStorage, step.stepId);
+    setComment('');
     setChosen(undefined);
     setShown(undefined);
     setMarkMissing(false);
@@ -50,6 +73,8 @@ export function SignedDecision({
   };
 
   const ask = (outcome: Signed, text: string) => {
+    setComment(text);
+    keep(outcome, text);
     prepare.mutate(async (client) => {
       const { data, status } = await client.call(createSignatureChallengeRoute, {
         params: { projectId },
@@ -120,6 +145,7 @@ export function SignedDecision({
           confirm={t('sign.check')}
           textLabel={t('comment')}
           textRequired={chosen !== 'approved'}
+          initial={{ text: comment }}
           isSending={prepare.isPending}
           error={prepare.error}
           onClose={close}
@@ -155,6 +181,7 @@ export function SignedDecision({
             onChange={(next) => {
               setMarkMissing(false);
               setMark(next);
+              keep(chosen, comment, next);
             }}
           />
           <CommandError error={decide.error} />

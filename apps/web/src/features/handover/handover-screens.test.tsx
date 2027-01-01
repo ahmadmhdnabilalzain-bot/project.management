@@ -1,4 +1,4 @@
-import { act as act_, screen, waitFor, within } from '@testing-library/react';
+import { act as act_, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Language } from '../../i18n/resources';
@@ -273,6 +273,35 @@ describe('signing a step of a certificate', () => {
       ifMatch: 4,
       body: { outcome: 'approved', signature: { mark: { kind: 'typed' } } },
     });
+  });
+});
+
+describe('signing after the trip to the sign-in page', () => {
+  const step = { stepId: '00000000-0000-4000-8000-000000000032', stepKey: 'recommend' };
+  const one = certificate({ step: { ...step, rowVersion: 1 } });
+  const path = `${ROOT}/certificates/${one.id}`;
+
+  it('brings back the answer and the comment, and forgets them when closed', async () => {
+    const first = await act(path, {
+      certificate: one,
+      command: refusal(401, 'STEP_UP_REQUIRED', 'createSignatureChallenge'),
+    });
+    await first.user.click(await screen.findByRole('button', { name: 'Return and sign' }));
+    await first.user.type(screen.getByLabelText(/Comment/), 'The lift is not tested.');
+    await first.user.click(screen.getByRole('button', { name: 'See what is signed' }));
+    await waitFor(() => {
+      expect(first.sent('createSignatureChallenge')).toHaveLength(1);
+    });
+    cleanup();
+
+    const back = await act(path, { certificate: one });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Return and sign' });
+    expect(within(dialog).getByLabelText<HTMLTextAreaElement>(/Comment/).value).toBe(
+      'The lift is not tested.',
+    );
+    await back.user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(Object.keys(window.sessionStorage).filter((k) => k.includes(step.stepId))).toEqual([]);
   });
 });
 
