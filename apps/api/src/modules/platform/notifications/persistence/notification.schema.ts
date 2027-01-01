@@ -91,6 +91,14 @@ export const notifications = pgTable(
     index('notification_unread_idx')
       .on(table.tenantId, table.recipientUserId, table.seq.desc())
       .where(sql`${table.readAt} is null`),
+    // The run a notice belongs to (ADR-0015 D4 "Grouping").
+    index('notification_group_idx').on(
+      table.tenantId,
+      table.recipientUserId,
+      table.groupKey,
+      table.typeKey,
+      table.seq,
+    ),
     foreignKey({
       name: 'notification_owner_org_fk',
       columns: [table.tenantId, table.ownerOrgId],
