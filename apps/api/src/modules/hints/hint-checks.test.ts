@@ -158,6 +158,20 @@ describe('what a hint may say about a code', () => {
     'BS-EN 1366 is not met.',
     'ASTM E119 rating missing.',
     'المادة رقم (٩) تنطبق.',
+    'وفقًا لبند العزل.',
+    'وبند العزل ينطبق.',
+    'ورد ببند العزل.',
+    'فالبند ينطبق.',
+    'وللبند ملحق.',
+    'وللمادة 9 ملحق.',
+    'المَادَّة 9 تنطبق.',
+    'البـــند ينطبق.',
+    'FX\u2010FIRE asks for a rating.',
+    'FX\u2011FIRE asks for a rating.',
+    'FX\u2013FIRE asks for a rating.',
+    'FX\u2212FIRE asks for a rating.',
+    'NFPA\u201313 asks for sprinklers.',
+    'Section \u2014 5 applies.',
   ])('drops a practice hint that names a code: %s', (message) => {
     expect(judge('practice', message, [])).toEqual({ kept: false });
   });
