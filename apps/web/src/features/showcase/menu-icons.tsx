@@ -57,12 +57,6 @@ export const MENU_ICONS = {
       <path d="m13 4 7 7M11 6l7 7M12 9 4 17l3 3 8-8M13 21h8" />
     </>,
   ),
-  handover: menuIcon(
-    <>
-      <circle cx="8" cy="8" r="4" />
-      <path d="m11 11 9 9M17 17l3-3M14 14l2-2" />
-    </>,
-  ),
   calendar: menuIcon(
     <>
       <path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" />

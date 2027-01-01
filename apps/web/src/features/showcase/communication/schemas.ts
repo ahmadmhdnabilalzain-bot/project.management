@@ -108,59 +108,6 @@ export const staffSchema = z.object({
   }),
 });
 
-export const handoverSchema = z.object({
-  provisional_handover: z.object({
-    expected_meter: z.object({
-      readiness_bp: z.number(),
-      blocking_count: z.number(),
-      days_to_handover: z.number(),
-    }),
-    meter_inputs: z.object({
-      authority: z.object({ counted: z.number(), met: z.number() }),
-      quality: z.object({
-        hold_points_total: z.number(),
-        hold_points_released: z.number(),
-        critical_snags_total: z.number(),
-        critical_snags_accepted: z.number(),
-      }),
-    }),
-    items: z.array(
-      z.object({
-        id: text,
-        ref: text,
-        category: z.enum([
-          'as_built_drawing',
-          'om_manual',
-          'warranty_guarantee',
-          'asset_register',
-          'keys',
-          'training_record',
-          'spare_parts',
-          'test_commissioning_certificate',
-          'other',
-        ]),
-        title: text,
-        title_ar: text.optional(),
-        provider_company: text,
-        via_company: maybe,
-        reviewer_company: text,
-        status: z.enum([
-          'draft',
-          'in_review',
-          'returned',
-          'reopened',
-          'accepted',
-          'waived',
-          'not_applicable',
-        ]),
-        required: z.boolean(),
-        due_day: day,
-        note: maybe,
-      }),
-    ),
-  }),
-});
-
 export const decisionsSchema = z.object({
   provisional_decisions: z.object({
     decisions: z.array(
