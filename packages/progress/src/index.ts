@@ -13,3 +13,4 @@ export * from './tree.js';
 export * from './weights.js';
 export * from './working-day-index.js';
 export * from './series.js';
+export * from './alerts.js';
