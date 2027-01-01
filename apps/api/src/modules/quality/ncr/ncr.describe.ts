@@ -47,7 +47,7 @@ export function describeNcrs(
             title: (locale === 'ar' ? (row.placeAr ?? row.place) : row.place) ?? row.ncr.ref,
             status: row.ncr.status,
             dueDate: null,
-            deepLink: `/projects/${projectId}/quality/ncrs/${row.ncr.id}`,
+            deepLink: `/projects/${projectId}/ncrs/${row.ncr.id}`,
           };
           return [row.ncr.id, presentation] as const;
         });

@@ -1,6 +1,6 @@
 import type { SnagDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -11,6 +11,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { disciplineOf } from '../document-control/disciplines';
 import { useNames } from '../quality/names';
 import { NodePath } from '../quality/node-path';
+import { Fact } from './fact';
 import { AssignDialog } from './assign-dialog';
 import { CommandError } from './command-error';
 import { DecisionCard } from './decision-card';
@@ -151,7 +152,11 @@ function Record({ snag, projectId }: { readonly snag: SnagDetail; readonly proje
           {snag.openStep && snag.status !== 'open' && snag.status !== 'accepted' && (
             <DecisionCard
               key={snag.status}
-              status={snag.status}
+              title={t(`decision.${snag.status}.title`)}
+              body={t(`decision.${snag.status}.body`)}
+              passLabel={t(`decision.${snag.status}.pass`)}
+              commentHint={t('decision.commentHint')}
+              canReturn={snag.status !== 'assigned'}
               isBusy={command.isPending}
               onDecide={(body) => {
                 if (snag.openStep) run({ kind: 'decide', step: snag.openStep, body });
@@ -212,14 +217,5 @@ function History({ history }: Pick<SnagDetail, 'history'>) {
         ))}
       </ol>
     </Card>
-  );
-}
-
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-sm text-text-muted">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
   );
 }

@@ -71,6 +71,15 @@ export function SnagIcon({ className = small }: IconProps) {
   );
 }
 
+/** A report with a cross on it. */
+export function NcrIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M6 3h9l4 4v14H6zM14 3v5h5M10 12l5 5M15 12l-5 5" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (

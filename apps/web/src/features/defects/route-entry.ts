@@ -1,7 +1,21 @@
 import type { RouteEntry } from '../../app/route-entries';
 
-/** Snags, and one snag under them. The pages load on demand. */
+/** The defect registers, and one record under each. The pages load on demand. */
 export const routeEntry: readonly RouteEntry[] = [
+  {
+    id: 'ncrs',
+    moduleId: 'quality',
+    scope: 'project',
+    path: 'ncrs',
+    load: async () => (await import('./ncrs-route.lazy')).lazyRoute,
+  },
+  {
+    id: 'ncr',
+    moduleId: 'quality',
+    scope: 'project',
+    path: 'ncrs/$ncrId',
+    load: async () => (await import('./ncr-route.lazy')).lazyRoute,
+  },
   {
     id: 'snags',
     moduleId: 'quality',

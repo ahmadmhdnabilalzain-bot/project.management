@@ -128,6 +128,164 @@
     "SNAG_NOT_OPEN": "Only an open snag is assigned.",
     "SNAG_NO_CHECKER": "Nobody else on this project can take the next step. Ask for a person with that role to be added.",
     "SNAG_RECTIFICATION_PHOTO_REQUIRED": "Add a photo of the repair, taken after the snag was assigned.",
-    "REFERENCE_INVALID": "A choice is no longer valid. Close this and choose again."
+    "REFERENCE_INVALID": "A choice is no longer valid. Close this and choose again.",
+    "MONEY_IN_TEXT": "Take amounts of money out of the text.",
+    "NCR_NOT_OPEN": "The report is closed or withdrawn.",
+    "NCR_RCA_INCOMPLETE": "Explain the root cause in at least one sentence.",
+    "NCR_REINSPECTION_REQUIRED": "A passed re-inspection is needed before the report can be closed.",
+    "NCR_BACKCHARGE_DECISION_REQUIRED": "The cost is not decided yet.",
+    "NCR_CONTRACT_AMBIGUOUS": "There is more than one contract with this company, so the decision cannot be recorded here yet.",
+    "NCR_HAS_CONTRACT": "This company has a contract: record the decision under it.",
+    "WIR_NOT_REJECTED": "A report is raised from an inspection only after it is rejected."
+  },
+  "ncrs": {
+    "title": "Non-conformance reports",
+    "description": "Work or materials that do not meet the requirements, until the repair is checked.",
+    "allSeverities": "All severities",
+    "loadFailed": "The reports could not be loaded",
+    "emptyTitle": "No reports",
+    "emptyBody": "A report is written when work or material does not meet the requirements.",
+    "noMatch": "No report matches the filter"
+  },
+  "ncr": {
+    "new": "New report",
+    "newTitle": "New non-conformance report",
+    "editTitle": "Edit the draft",
+    "save": "Save",
+    "source": "Source",
+    "sourceKind": {
+      "wir": "Rejected inspection",
+      "audit": "Audit",
+      "observation": "Site observation"
+    },
+    "rejected": "Inspection",
+    "noRejected": "There is no rejected inspection to report from.",
+    "severity": "Severity",
+    "severityOption": {
+      "minor": "Minor",
+      "major": "Major",
+      "critical": "Critical"
+    },
+    "category": "Category",
+    "description": "What is wrong",
+    "workPackage": "Work package",
+    "none": "None",
+    "responsible": "Responsible company",
+    "responder": "Main contractor who answers",
+    "responderHint": "This company has no sign-in, so a main contractor answers for it.",
+    "delays": "Does it delay other work?",
+    "no": "No",
+    "yes": "Yes",
+    "affectedWork": "Delayed work package",
+    "affectedPlace": "Delayed place",
+    "delayDays": "Days of delay (estimate)",
+    "delayTitle": "Delays",
+    "delayValue": "Estimated days: {{count}}",
+    "raisedBy": "Raised by",
+    "voidReason": "Reason for withdrawing",
+    "state": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "acknowledged": "Acknowledged",
+      "rca_proposed": "Action proposed",
+      "accepted": "Action accepted",
+      "rectified": "Repaired",
+      "re_inspection": "Under re-inspection",
+      "closed": "Closed",
+      "effectiveness_checked": "Prevention confirmed",
+      "void": "Withdrawn"
+    },
+    "rootCause": {
+      "material": "Material",
+      "method": "Method",
+      "workmanship": "Workmanship",
+      "design": "Design",
+      "supervision": "Supervision",
+      "equipment": "Equipment",
+      "environment": "Site conditions",
+      "documentation": "Documents"
+    },
+    "disposition": {
+      "rework": "Redo the work",
+      "use_as_is": "Use as it is",
+      "repair": "Repair",
+      "reject": "Reject and remove"
+    }
+  },
+  "step": {
+    "edit": "Edit",
+    "issue": "Issue",
+    "void": "Withdraw",
+    "acknowledge": "Acknowledge",
+    "respond": "Propose action",
+    "rectified": "Report repaired",
+    "reinspection": "Link re-inspection",
+    "close": "Close report",
+    "effectiveness": "Confirm prevention"
+  },
+  "note": {
+    "rectified": "What was done",
+    "effectiveness": "What shows that it has not happened again"
+  },
+  "respond": {
+    "title": "Root cause and action",
+    "save": "Send for acceptance",
+    "cause": "Root cause",
+    "narrative": "What happened and why",
+    "tooShort": "Write at least {{count}} characters.",
+    "disposition": "What to do with the work",
+    "corrective": "Corrective action",
+    "preventive": "Preventive action",
+    "dueOn": "Done by"
+  },
+  "action": {
+    "title": "Proposed action {{ref}}"
+  },
+  "accept": {
+    "title": "Accept the action",
+    "body": "Accept the proposed action, or give it back with the reason.",
+    "pass": "Accept action",
+    "commentHint": "Needed when the action is sent back."
+  },
+  "reinspection": {
+    "title": "Link the re-inspection",
+    "save": "Link",
+    "request": "Re-inspection",
+    "hint": "Inspections sent after the repair, for the same trade and place.",
+    "none": "Send a new inspection request for the repaired work first, then link it here."
+  },
+  "cost": {
+    "title": "Cost",
+    "state": {
+      "pending_decision": "A decision on the cost is awaited.",
+      "decided": "The cost has been decided."
+    },
+    "basis": {
+      "rework_at_own_cost": "Redone at the company’s own cost",
+      "accepted_as_is": "Accepted as it is",
+      "rejected": "Charge rejected"
+    },
+    "decide": "Decide the cost",
+    "replace": "Change the decision",
+    "save": "Record decision",
+    "decision": "Decision",
+    "decisionOption": {
+      "estimated": "Charge an estimated cost",
+      "none_required": "No charge"
+    },
+    "amount": "Amount (AED)",
+    "badAmount": "Enter an amount, for example 1250.50.",
+    "basisLabel": "Why nothing is charged",
+    "reason": "Reason",
+    "loadFailed": "The cost could not be loaded"
+  },
+  "timeline": {
+    "issued": "Issued",
+    "proposed": "Action proposed",
+    "accepted": "Action accepted",
+    "rejected": "Action returned",
+    "rectified": "Reported repaired",
+    "closed": "Closed",
+    "verified": "Prevention confirmed"
   }
 }

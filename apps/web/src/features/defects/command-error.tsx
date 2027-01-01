@@ -9,6 +9,14 @@ const WORDED = [
   'SNAG_NO_CHECKER',
   'SNAG_RECTIFICATION_PHOTO_REQUIRED',
   'REFERENCE_INVALID',
+  'MONEY_IN_TEXT',
+  'NCR_NOT_OPEN',
+  'NCR_RCA_INCOMPLETE',
+  'NCR_REINSPECTION_REQUIRED',
+  'NCR_BACKCHARGE_DECISION_REQUIRED',
+  'NCR_CONTRACT_AMBIGUOUS',
+  'NCR_HAS_CONTRACT',
+  'WIR_NOT_REJECTED',
 ] as const;
 
 /** Why a change was not made: the words of the server's code, and what to do if it moved on. */

@@ -60,6 +60,7 @@ export type NcrRootCause = (typeof NCR_ROOT_CAUSES)[number];
 export const NCR_COST_STATES = ['not_assessed', 'none', 'pending_decision', 'decided'] as const;
 export type NcrCostState = (typeof NCR_COST_STATES)[number];
 export const NCR_NO_CONTRACT_BASES = ['rework_at_own_cost', 'accepted_as_is', 'rejected'] as const;
+export type NcrNoContractBasis = (typeof NCR_NO_CONTRACT_BASES)[number];
 
 export const NCR_LIMITS = { text: 2_000, category: 64, page: 100, delayDays: 3_650 } as const;
 /** R-16: a root cause narrative is at least one sentence. */

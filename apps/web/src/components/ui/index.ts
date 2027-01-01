@@ -37,6 +37,7 @@ export {
   MinusIcon,
   PlusIcon,
   MenuIcon,
+  NcrIcon,
   MoreIcon,
   PersonIcon,
   PulseIcon,

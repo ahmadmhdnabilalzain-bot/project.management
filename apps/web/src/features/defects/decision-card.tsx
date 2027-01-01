@@ -1,16 +1,25 @@
-import type { SnagDetail, StepDecisionBody } from '@pm/contracts';
+import type { StepDecisionBody } from '@pm/contracts';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, TextArea } from '../../components/ui';
 
-/** The step that is the caller's now: report the repair, check it, or accept it. */
+/** The step that is the caller's now: pass it, or give it back with the reason. */
 export function DecisionCard({
-  status,
+  title,
+  body,
+  passLabel,
+  commentHint,
+  canReturn,
   isBusy,
   onDecide,
   children,
 }: {
-  readonly status: Extract<SnagDetail['status'], 'assigned' | 'rectified' | 'verified'>;
+  readonly title: string;
+  readonly body: string;
+  readonly passLabel: string;
+  /** When the comment is needed, in the words of the record. */
+  readonly commentHint: string;
+  readonly canReturn: boolean;
   readonly isBusy: boolean;
   readonly onDecide: (body: StepDecisionBody) => void;
   /** Why the last answer was refused. */
@@ -19,16 +28,15 @@ export function DecisionCard({
   const { t } = useTranslation('defects');
   const [comment, setComment] = useState('');
   const [isReturning, setReturning] = useState(false);
-  const isRepair = status === 'assigned';
 
   return (
-    <Card title={t(`decision.${status}.title`)}>
-      <p className="mb-3 text-sm text-text-muted">{t(`decision.${status}.body`)}</p>
-      {!isRepair && (
+    <Card title={title}>
+      <p className="mb-3 text-sm text-text-muted">{body}</p>
+      {canReturn && (
         <TextArea
           className="mb-3"
           label={t('decision.comment')}
-          hint={t('decision.commentHint')}
+          hint={commentHint}
           value={comment}
           error={isReturning && comment.trim() === '' ? t('form.required') : undefined}
           onChange={(event) => {
@@ -47,9 +55,9 @@ export function DecisionCard({
             });
           }}
         >
-          {t(`decision.${status}.pass`)}
+          {passLabel}
         </Button>
-        {!isRepair && (
+        {canReturn && (
           <Button
             variant="secondary"
             disabled={isBusy}
