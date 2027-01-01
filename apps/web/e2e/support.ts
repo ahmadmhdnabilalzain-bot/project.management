@@ -262,8 +262,9 @@ export async function switchToArabic(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
+/** A person who is already signed in, at home. The way through the sign-in page is its own test. */
 export async function signIn(page: Page, options: ServerOptions = {}) {
-  const state = await fakeServer(page, options);
+  const state = await fakeServer(page, { signedIn: true, ...options });
   await page.goto('/');
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
   return state;
