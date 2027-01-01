@@ -36,7 +36,9 @@ export function hintConsumers(
       budget: new AiBudgetService({ database, repository: new AiBudgetRepository(HINTS), audit }),
       grants: new RecordGrantService(audit),
       guard: new MoneyGuard({
-        warn: (detail: object, message: string) => logger.warn({ ...detail }, message),
+        warn: (detail: object, message: string) => {
+          logger.warn({ ...detail }, message);
+        },
       } as never),
     }),
   ];
