@@ -4,6 +4,10 @@ name: CI
 on:
   pull_request:
   push:
+    # Patch releases are cut from `release/x.y`, so its commits need the same required checks.
+    # zizmor reads that name as "this run publishes" and flags every cache. It does not: nothing
+    # this file builds is shipped, and a release branch restores only caches written by itself
+    # or by main, never by a pull request. The release workflow builds without any.
     branches: [main, "release/**"]
 
 # Least privilege: every job only needs to read the repository.
@@ -327,7 +331,7 @@ jobs:
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see `push` above
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -352,7 +356,7 @@ jobs:
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see `push` above
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -389,7 +393,7 @@ jobs:
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see `push` above
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -459,7 +463,7 @@ jobs:
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see `push` above
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -483,7 +487,7 @@ jobs:
           persist-credentials: false
       # Version comes from the packageManager field, as in the code jobs.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see `push` above
         with:
           node-version-file: .nvmrc
       # Reads pnpm-lock.yaml (no install needed). Prints every advisory, then
