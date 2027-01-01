@@ -83,7 +83,7 @@ async function leaks(): Promise<Leak[]> {
         .values({
           tenantId: TENANT_A,
           projectId: PROJECT_2,
-          recordType: 'rfi',
+          recordType: 'site_query',
           recordId: RECORD_ID,
           uploadedBy: USER_1,
           originalFilename: 'x.pdf',

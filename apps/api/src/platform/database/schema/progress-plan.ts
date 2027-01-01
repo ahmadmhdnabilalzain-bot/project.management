@@ -4,6 +4,7 @@ import {
   check,
   date,
   foreignKey,
+  index,
   integer,
   pgTable,
   primaryKey,
@@ -15,6 +16,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { wbsNodes } from './project-structure.js';
+import { projects } from './projects.js';
 import { users } from './users.js';
 import { PPM_FULL, projectScopePolicy } from './progress-scope.js';
 import { progressWeightSet } from './progress.js';
@@ -41,6 +43,8 @@ export const baselineProgramme = pgTable(
      */
     weekendDays: smallint('weekend_days').array(),
     daysOff: date('days_off').array(),
+    /** Why a revised baseline replaced the one before it. */
+    reason: text('reason'),
   },
   (table) => [
     unique('baseline_programme_scope_uq').on(table.tenantId, table.projectId, table.id),
@@ -114,6 +118,11 @@ export const plannedCurveOverride = pgTable(
       columns: [table.tenantId, table.projectId, table.wbsNodeId],
       foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
     }).onDelete('restrict'),
+    // NOT VALID in the migration: rows written before it stay as they are.
+    check(
+      'planned_curve_override_date',
+      sql`${table.pointDate} between date '2000-01-01' and date '2099-12-31'`,
+    ),
     check(
       'planned_curve_override_ppm',
       sql`${table.plannedPpm} between 0 and ${sql.raw(String(PPM_FULL))}`,
@@ -167,6 +176,83 @@ export const baselineProgrammeItem = pgTable(
     ),
     check('baseline_programme_item_working_days', sql`${table.plannedWorkingDays} >= 0`),
     check('baseline_programme_item_effort', sql`${table.effortMilliHours} >= 0`),
+    projectScopePolicy(table),
+  ],
+).enableRLS();
+
+/** Who the baseline waits for. A project without a row takes the defaults of design §3.2. */
+export const progressBaselineSettings = pgTable(
+  'progress_baseline_settings',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    approvalMode: text('approval_mode').notNull().default('approve'),
+    approverPartyType: text('approver_party_type').notNull().default('lead_consultant'),
+  },
+  (table) => [
+    primaryKey({
+      name: 'progress_baseline_settings_pk',
+      columns: [table.tenantId, table.projectId],
+    }),
+    foreignKey({
+      name: 'progress_baseline_settings_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    check(
+      'progress_baseline_settings_mode',
+      sql`${table.approvalMode} in ('approve', 'acknowledge')`,
+    ),
+    projectScopePolicy(table),
+  ],
+).enableRLS();
+
+/**
+ * The steps of a baseline, append-only: a locked baseline is never updated, and a receipt comes
+ * after the lock.
+ */
+export const baselineDecision = pgTable(
+  'baseline_decision',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    baselineId: uuid('baseline_id').notNull(),
+    decision: text('decision').notNull(),
+    decidedBy: uuid('decided_by').notNull(),
+    decidedByOrgId: uuid('decided_by_org_id').notNull(),
+    comment: text('comment'),
+    /** The programme as it was when it was submitted or answered. */
+    programmeSha256: text('programme_sha256').notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (table) => [
+    foreignKey({
+      name: 'baseline_decision_baseline_fk',
+      columns: [table.tenantId, table.projectId, table.baselineId],
+      foreignColumns: [
+        baselineProgramme.tenantId,
+        baselineProgramme.projectId,
+        baselineProgramme.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'baseline_decision_author_fk',
+      columns: [table.tenantId, table.decidedBy],
+      foreignColumns: [users.tenantId, users.id],
+    }).onDelete('restrict'),
+    index('baseline_decision_baseline_idx').on(table.tenantId, table.baselineId, table.decidedAt),
+    uniqueIndex('baseline_decision_one_receipt_uq')
+      .on(table.tenantId, table.baselineId, table.decidedByOrgId)
+      .where(sql`${table.decision} = 'acknowledged'`),
+    check(
+      'baseline_decision_kind',
+      sql`${table.decision} in ('submitted', 'no_objection', 'returned', 'acknowledged')`,
+    ),
+    check('baseline_decision_comment', sql`char_length(${table.comment}) <= 500`),
+    check('baseline_decision_hash', sql`${table.programmeSha256} ~ '^[0-9a-f]{64}$'`),
     projectScopePolicy(table),
   ],
 ).enableRLS();

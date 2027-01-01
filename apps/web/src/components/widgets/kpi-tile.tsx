@@ -38,7 +38,7 @@ const ARROW: Record<DeltaDirection, string> = {
 /** One KPI: label, value, optional unit, change and status. Plain HTML, so it paints before any chart loads. */
 export function KpiTile({ label, value, unit, delta, status, className }: KpiTileProps) {
   return (
-    <dl className={cx('flex flex-col gap-1', className)}>
+    <dl className={cx('flex min-w-0 flex-col gap-1 break-words', className)}>
       <dt className="text-sm text-text-muted">{label}</dt>
       <dd className="flex flex-wrap items-baseline gap-x-2 text-2xl font-semibold text-ink">
         <span className="tabular-nums">{value}</span>

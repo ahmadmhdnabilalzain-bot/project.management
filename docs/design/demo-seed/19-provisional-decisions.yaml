@@ -1,7 +1,7 @@
 # PROVISIONAL: the decisions log and the owner brief belong to docs/design/client-decisions-and-owner-brief.md
 # (sections 2 to 5 and 7), so field names may change.
-# U-73 and U-70 (design item D6): two decisions, one overdue with its blocker (blk-006 in 04-operations.yaml), one decided
-# with an approved sample. The decisions carry no money. The owner side (developer or PMC) is always the addressee, and the
+# U-73 and U-70 (design item D6): twelve decisions: one overdue with its blocker (blk-006 in 04-operations.yaml), one decided
+# with an approved sample, the others open or decided. The decisions carry no money. The owner side (developer or PMC) is always the addressee, and the
 # due date is the programme need date minus the lead time (section 2.4). The Monday brief runs every Monday at 07:00
 # Asia/Dubai for the owner side only (section 7). `expected_brief` holds the counts that the brief reads from this dataset
 # with the recipient's view, and the checker recomputes every one of them, so the brief cannot drift from the data.
@@ -13,6 +13,7 @@ provisional_decisions:
     - id: 'dec-001'
       ref: 'DEC-LH-0001'
       title: 'Choose the finish of the apartment door hardware'
+      title_ar: 'اختيار تشطيب إكسسوارات أبواب الشقق'
       category: 'finish_selection'
       response_kind: 'choice'
       source_kind: 'submittal'
@@ -31,19 +32,26 @@ provisional_decisions:
         - 'quality'
       critical_to_handover: false
       late_effect_text: 'The hardware order has a 35 working day lead time. A later decision delays the joinery start.'
+      late_effect_text_ar: 'طلب الإكسسوارات يحتاج 35 يوم عمل. تأخر القرار يؤخر بدء أعمال النجارة.'
       overdue_since_day: -3
       blocker: 'blk-006'
       options:
         - option_no: 1
           label: 'Brushed stainless steel'
+          label_ar: 'فولاذ مقاوم للصدأ مصقول'
+          swatch: '#b8bcc0'
           recommended: true
           approved_sample: null
         - option_no: 2
           label: 'Matt black'
+          label_ar: 'أسود مطفي'
+          swatch: '#2b2b2e'
           recommended: false
           approved_sample: null
         - option_no: 3
           label: 'Satin brass'
+          label_ar: 'نحاس ساتان'
+          swatch: '#b89a5a'
           recommended: false
           approved_sample: null
       selected_option: null
@@ -53,6 +61,7 @@ provisional_decisions:
     - id: 'dec-002'
       ref: 'DEC-LH-0002'
       title: 'Choose the sanitary-ware set for the apartment bathrooms'
+      title_ar: 'اختيار طقم الأدوات الصحية لحمامات الشقق'
       category: 'finish_selection'
       response_kind: 'choice'
       source_kind: 'manual'
@@ -70,20 +79,466 @@ provisional_decisions:
         - 'quality'
       critical_to_handover: false
       late_effect_text: 'The sanitary-ware order is placed after the choice. A later choice delays the bathroom fit-out.'
+      late_effect_text_ar: 'يطلب الطقم بعد الاختيار. تأخر الاختيار يؤخر تجهيز الحمامات.'
       overdue_since_day: null
       blocker: null
       options:
         - option_no: 1
           label: 'Wall-hung set, white (the approved sample)'
+          label_ar: 'طقم معلق أبيض (العينة المعتمدة)'
+          swatch: '#eef0f0'
           recommended: true
           approved_sample: 'smp-002'
         - option_no: 2
           label: 'Floor-standing set, white'
+          label_ar: 'طقم أرضي أبيض'
+          swatch: '#e2e4e4'
           recommended: false
           approved_sample: null
       selected_option: 1
       decided_by: 'u-nadia'
       decided_day: -12
+      decided_late_working_days: 0
+    - id: 'dec-003'
+      ref: 'DEC-LH-0003'
+      title: 'Floor finish of the lobby'
+      title_ar: 'تشطيب أرضية الردهة'
+      category: 'finish_selection'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'decided'
+      raised_day: -48
+      due_day: -30
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The stone order follows the choice.'
+      late_effect_text_ar: 'يطلب الحجر بعد الاختيار.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Honed limestone'
+          label_ar: 'حجر جيري مصقول'
+          swatch: '#cdbf9f'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Polished granite'
+          label_ar: 'جرانيت لامع'
+          swatch: '#6f6a66'
+          recommended: false
+          approved_sample: null
+        - option_no: 3
+          label: 'Large porcelain slabs'
+          label_ar: 'ألواح بورسلان كبيرة'
+          swatch: '#d8d5cf'
+          recommended: false
+          approved_sample: null
+      selected_option: 1
+      decided_by: 'u-nadia'
+      decided_day: -33
+      decided_late_working_days: 0
+    - id: 'dec-004'
+      ref: 'DEC-LH-0004'
+      title: 'Paint colour of the corridors'
+      title_ar: 'لون طلاء الممرات'
+      category: 'finish_selection'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'decided'
+      raised_day: -30
+      due_day: -14
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'Painting of levels 3 to 6 waits for the colour.'
+      late_effect_text_ar: 'دهان الطوابق 3 إلى 6 ينتظر اللون.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Warm white'
+          label_ar: 'أبيض دافئ'
+          swatch: '#f1ebdf'
+          recommended: false
+          approved_sample: null
+        - option_no: 2
+          label: 'Light sand'
+          label_ar: 'رملي فاتح'
+          swatch: '#dfd0b4'
+          recommended: true
+          approved_sample: null
+        - option_no: 3
+          label: 'Pale grey'
+          label_ar: 'رمادي باهت'
+          swatch: '#d5d8d9'
+          recommended: false
+          approved_sample: null
+      selected_option: 1
+      decided_by: 'u-sami'
+      decided_day: -16
+      decided_late_working_days: 0
+    - id: 'dec-005'
+      ref: 'DEC-LH-0005'
+      title: 'Kitchen worktop of the apartments'
+      title_ar: 'سطح مطابخ الشقق'
+      category: 'finish_selection'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'open'
+      raised_day: -10
+      due_day: 9
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The joinery drawings cannot be finished without it.'
+      late_effect_text_ar: 'لا تكتمل رسومات النجارة دونه.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'White quartz'
+          label_ar: 'كوارتز أبيض'
+          swatch: '#eceae6'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Grey quartz'
+          label_ar: 'كوارتز رمادي'
+          swatch: '#9a9c9d'
+          recommended: false
+          approved_sample: null
+        - option_no: 3
+          label: 'Dark granite'
+          label_ar: 'جرانيت داكن'
+          swatch: '#3f3d3c'
+          recommended: false
+          approved_sample: null
+      selected_option: null
+      decided_by: null
+      decided_day: null
+      decided_late_working_days: null
+    - id: 'dec-006'
+      ref: 'DEC-LH-0006'
+      title: 'Wardrobe door finish'
+      title_ar: 'تشطيب أبواب الخزائن'
+      category: 'finish_selection'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'open'
+      raised_day: -6
+      due_day: 16
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The wardrobes are made to order.'
+      late_effect_text_ar: 'تصنع الخزائن حسب الطلب.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Oak veneer'
+          label_ar: 'قشرة بلوط'
+          swatch: '#b58a5c'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Matt lacquer, ivory'
+          label_ar: 'لاكيه مطفي عاجي'
+          swatch: '#e8e0cc'
+          recommended: false
+          approved_sample: null
+        - option_no: 3
+          label: 'Walnut veneer'
+          label_ar: 'قشرة جوز'
+          swatch: '#6b4a32'
+          recommended: false
+          approved_sample: null
+      selected_option: null
+      decided_by: null
+      decided_day: null
+      decided_late_working_days: null
+    - id: 'dec-007'
+      ref: 'DEC-LH-0007'
+      title: 'Colour of the facade spandrel panels'
+      title_ar: 'لون ألواح الواجهة بين الطوابق'
+      category: 'design_choice'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-anouk'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'open'
+      raised_day: -5
+      due_day: 6
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The panels of the north face go into production next.'
+      late_effect_text_ar: 'ألواح الواجهة الشمالية تدخل الإنتاج قريبا.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Bronze'
+          label_ar: 'برونزي'
+          swatch: '#8a6d4b'
+          recommended: false
+          approved_sample: null
+        - option_no: 2
+          label: 'Champagne'
+          label_ar: 'شمبانيا'
+          swatch: '#c8b48d'
+          recommended: true
+          approved_sample: null
+        - option_no: 3
+          label: 'Dark grey'
+          label_ar: 'رمادي داكن'
+          swatch: '#55585a'
+          recommended: false
+          approved_sample: null
+      selected_option: null
+      decided_by: null
+      decided_day: null
+      decided_late_working_days: null
+    - id: 'dec-008'
+      ref: 'DEC-LH-0008'
+      title: 'Change the studio layout to open kitchen'
+      title_ar: 'تغيير مخطط الاستوديو إلى مطبخ مفتوح'
+      category: 'scope_choice'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'decided'
+      raised_day: -55
+      due_day: -38
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'Block work on the affected levels waits.'
+      late_effect_text_ar: 'أعمال الطوب في الطوابق المعنية تنتظر.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Keep the closed kitchen'
+          label_ar: 'الإبقاء على المطبخ المغلق'
+          recommended: false
+          approved_sample: null
+        - option_no: 2
+          label: 'Open kitchen with a counter'
+          label_ar: 'مطبخ مفتوح بطاولة'
+          recommended: true
+          approved_sample: null
+      selected_option: 2
+      decided_by: 'u-sami'
+      decided_day: -36
+      decided_late_working_days: 2
+    - id: 'dec-009'
+      ref: 'DEC-LH-0009'
+      title: 'Lighting of the amenity deck'
+      title_ar: 'إنارة سطح المرافق'
+      category: 'design_choice'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-reema'
+      affected_company: 'mep-palmcool'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'open'
+      raised_day: -3
+      due_day: 20
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The conduits in the deck slab follow the layout.'
+      late_effect_text_ar: 'تمديدات البلاطة تتبع المخطط.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Low bollards'
+          label_ar: 'أعمدة إنارة منخفضة'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Wall washers'
+          label_ar: 'إنارة جدارية'
+          recommended: false
+          approved_sample: null
+        - option_no: 3
+          label: 'Recessed floor lights'
+          label_ar: 'إنارة أرضية غائرة'
+          recommended: false
+          approved_sample: null
+      selected_option: null
+      decided_by: null
+      decided_day: null
+      decided_late_working_days: null
+    - id: 'dec-010'
+      ref: 'DEC-LH-0010'
+      title: 'Handrail of the balconies'
+      title_ar: 'درابزين الشرفات'
+      category: 'design_choice'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-anouk'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'decided'
+      raised_day: -70
+      due_day: -52
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The glass order follows the choice.'
+      late_effect_text_ar: 'يطلب الزجاج بعد الاختيار.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Glass with a steel rail'
+          label_ar: 'زجاج بدرابزين فولاذي'
+          swatch: '#bcd3d6'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Aluminium bars'
+          label_ar: 'قضبان ألمنيوم'
+          swatch: '#8f9598'
+          recommended: false
+          approved_sample: null
+      selected_option: 1
+      decided_by: 'u-nadia'
+      decided_day: -50
+      decided_late_working_days: 2
+    - id: 'dec-011'
+      ref: 'DEC-LH-0011'
+      title: 'Entrance signage wording and material'
+      title_ar: 'نص ومادة لافتة المدخل'
+      category: 'information_needed'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'open'
+      raised_day: -2
+      due_day: 24
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The sign bracket is fixed with the stone cladding.'
+      late_effect_text_ar: 'تثبت حاملة اللافتة مع تكسية الحجر.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Brass letters'
+          label_ar: 'حروف نحاسية'
+          swatch: '#b89a5a'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Stainless letters'
+          label_ar: 'حروف فولاذية'
+          swatch: '#b8bcc0'
+          recommended: false
+          approved_sample: null
+      selected_option: null
+      decided_by: null
+      decided_day: null
+      decided_late_working_days: null
+    - id: 'dec-012'
+      ref: 'DEC-LH-0012'
+      title: 'Gym floor of the residents club'
+      title_ar: 'أرضية صالة الرياضة'
+      category: 'finish_selection'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'decided'
+      raised_day: -22
+      due_day: -8
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'programme'
+      critical_to_handover: false
+      late_effect_text: 'The screed level depends on the thickness.'
+      late_effect_text_ar: 'منسوب المدة الإسمنتية يعتمد على السماكة.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Rubber tiles'
+          label_ar: 'بلاط مطاطي'
+          swatch: '#3c4144'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Vinyl planks'
+          label_ar: 'ألواح فينيل'
+          swatch: '#a98b69'
+          recommended: false
+          approved_sample: null
+      selected_option: 1
+      decided_by: 'u-sami'
+      decided_day: -9
       decided_late_working_days: 0
   owner_brief:
     schedule:
@@ -101,7 +556,7 @@ provisional_decisions:
       - 'u-tariq'
       - 'u-mei'
     expected_brief:
-      decisions_open: 1
+      decisions_open: 6
       decisions_overdue: 1
       approvals_waiting: 1
       progress_alerts_open: 3

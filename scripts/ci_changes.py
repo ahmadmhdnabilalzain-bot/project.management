@@ -63,6 +63,7 @@ TEST_READ_DOCS = (
     "docs/design/blocker-register.md",
     "docs/product/modules/01-platform-core.md",
     "docs/product/source/regulations/",
+    "docs/runbooks/examples/structure-example.csv",
 )
 
 

@@ -23,6 +23,9 @@ interface Titled {
   title: string;
   revision: string | number;
   kind: string;
+  status: string;
+  register_only?: boolean;
+  sheet?: string | null;
 }
 
 const seed = parse(
@@ -67,13 +70,28 @@ describe('the demo sheets and the seed', () => {
   it('have one file for every drawing revision, under its number, title and revision', () => {
     for (const drawing of seed.documents.filter(({ kind }) => kind === 'drawing')) {
       const found = sheets.filter((sheet) => sheet.documents.includes(drawing.id));
+      // A superseded revision of the showcase register is a line without a file.
+      const expected =
+        drawing.sheet === null
+          ? []
+          : [{ number: drawing.number, title: drawing.title, revision: drawing.revision }];
+      if (drawing.sheet === null) expect(drawing.status, drawing.id).toBe('archived');
       expect(
         found.map(({ number, title, revision }) => ({ number, title, revision })),
         drawing.id,
-      ).toEqual([{ number: drawing.number, title: drawing.title, revision: drawing.revision }]);
+      ).toEqual(expected);
     }
     const known = new Set(seed.documents.map(({ id }) => id));
     expect(sheets.flatMap((sheet) => sheet.documents).filter((id) => !known.has(id))).toEqual([]);
+  });
+
+  it('name the file of each showcase record that has one', () => {
+    const files = new Set(sheets.map(({ file }) => file));
+    const named = [...seed.documents, ...seed.submittals].flatMap(({ sheet }) =>
+      typeof sheet === 'string' ? [`${sheet}.pdf`] : [],
+    );
+
+    expect(named.filter((file) => !files.has(file))).toEqual([]);
   });
 
   it('give the register seed a file for each revision it makes, oldest first', () => {

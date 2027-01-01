@@ -60,6 +60,8 @@ export interface DecideCommand {
   readonly expectedStepRowVersion?: number | undefined;
   /** Why. Required by some outcomes; checked by the engine, also for a module's own call. */
   readonly comment?: string | undefined;
+  /** Told to the module's hooks, which print it; `recordTerms` checks and stores it. */
+  readonly resubmissionDueOn?: string | undefined;
 }
 
 export interface ReassignCommand {

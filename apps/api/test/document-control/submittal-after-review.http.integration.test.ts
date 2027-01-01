@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedWorkPackage } from '../support/work-package.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { describeSubmittals } from '../../src/modules/document-control/submittals/submittal.describe.js';
-import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
@@ -263,7 +263,9 @@ describe('an earlier revision', () => {
     expect(attached.statusCode, attached.body).toBe(200);
 
     expect((await revisionOf('resident', id, second.revisionId)).statusCode).toBe(404);
-    expect((await revisionOf('developer', id, first.revisionId)).statusCode).toBe(404);
+    // The developer reads what reached the consultant, and no round that has not yet.
+    expect((await revisionOf('developer', id, first.revisionId)).statusCode).toBe(200);
+    expect((await revisionOf('developer', id, second.revisionId)).statusCode).toBe(404);
     expect((await revisionOf('stranger', id, first.revisionId)).statusCode).toBe(404);
     expect((await revisionOf('engineer', randomUUID(), first.revisionId)).statusCode).toBe(404);
     const own = await revisionOf('engineer', id, second.revisionId);
@@ -397,7 +399,7 @@ describe('a shop drawing that names its sheet in other letters and spaces', () =
 /** Last: it publishes a chain of its own, which later submits of this file would follow. */
 describe('a chain of the tenant that asks the consultant first', () => {
   beforeAll(async () => {
-    const [check, review] = DEFAULT_SUBMITTAL_CHAIN.stages;
+    const [check, review] = SUBMITTAL_CHAIN_WITHOUT_SIGNATURE.stages;
     await fixture.asParty(IDS.contractor, (tx) =>
       new TemplateRepository().publish(tx, {
         tenantId: IDS.tenantA,

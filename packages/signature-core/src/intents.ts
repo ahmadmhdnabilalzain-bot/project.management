@@ -13,6 +13,7 @@ import { SignatureCoreError } from './errors.js';
 export const INTENT_CODES = [
   'approve_record',
   'reject_record',
+  'return_record',
   'certify',
   'countersign',
   'acknowledge_receipt',
@@ -49,6 +50,16 @@ export const INTENT_TEXTS: readonly IntentText[] = [
     textEn:
       'I confirm that I reviewed this record in the version identified above and reject it on behalf of my organisation.',
     textAr: 'أُقِرّ بأنني راجعت هذا السجل بالنسخة المحددة أعلاه وأرفضه نيابةً عن جهتي.',
+  },
+  {
+    // A review that sends the documents back for another try: neither an approval nor a rejection.
+    code: 'return_record',
+    version: 1,
+    kind: 'signature',
+    textEn:
+      'I confirm that I reviewed this record in the version identified above and return it on behalf of my organisation: the documents are to be revised and submitted again.',
+    textAr:
+      'أُقِرّ بأنني راجعت هذا السجل بالنسخة المحددة أعلاه وأعيده نيابةً عن جهتي، لتُنقَّح المستندات ويُعاد تقديمها.',
   },
   {
     code: 'certify',

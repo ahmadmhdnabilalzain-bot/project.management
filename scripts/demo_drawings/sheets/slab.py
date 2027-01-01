@@ -76,7 +76,7 @@ def build(revision: str) -> tuple[Sheet, Info]:
         title=("PODIUM SLAB", "REINFORCEMENT AND BAR SCHEDULE"),
         originator="RIDGELINE STRUCTURAL ENGINEERS",
         discipline="STRUCTURE",
-        scale="1:75 / 1:20",
+        scale="1:75 / 1:20 / 1:10",
         date="26 FEB 2026",
         status="ISSUED FOR CONSTRUCTION",
         revisions=(("A", "15 JAN 2026", "Issued for coordination"), ("B", "26 FEB 2026", "Issued for construction")),

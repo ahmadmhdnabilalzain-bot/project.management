@@ -11,6 +11,7 @@ import {
   or,
   type SQL,
   sql,
+  lt,
 } from 'drizzle-orm';
 import {
   locationNodes,
@@ -28,6 +29,9 @@ import {
 } from '../../../platform/http/cursor/instant-position.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import type { ReviewSheetRecord } from './domain/review-view.js';
+import { proposedResubmission } from './domain/resubmission-due.js';
+import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -73,6 +77,8 @@ export interface RegisterCriteria {
   readonly search?: string | undefined;
   /** A company with an open review step. */
   readonly waitingOn?: string | undefined;
+  /** Today in the UAE: only reviews that were due before it and are still open. */
+  readonly reviewLateOn?: string | undefined;
 }
 
 export interface RegisterFilter extends RegisterCriteria {
@@ -93,7 +99,11 @@ export const stateSeen = (state: AnyColumn | SQL, madeAt: AnyColumn | SQL) => sq
  */
 const waitingFor = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`(
   ${waitingOnCompany(revisionId, organisationId)}
-  or (${submittals.ownerOrgId} = ${organisationId} and exists (
+  or ${sentBackTo(organisationId)})`;
+
+/** The company's own submittal whose last sent revision came back and was not withdrawn since. */
+export const sentBackTo = (organisationId: string): SQL => sql`(
+  ${submittals.ownerOrgId} = ${organisationId} and exists (
     select 1 from (
       select r.state, r.created_at from submittal_revisions r
        where r.submittal_id = ${submittals.id} and r.state not in ('draft', 'discarded')
@@ -101,7 +111,7 @@ const waitingFor = (revisionId: AnyColumn | SQL, organisationId: string): SQL =>
     ) sent
     where sent.state in ('returned', 'rejected')
       and (${submittals.withdrawnAt} is null or ${submittals.withdrawnAt} < sent.created_at)
-  )))`;
+  ))`;
 
 export interface RegisterPage {
   readonly items: readonly RegisterRow[];
@@ -117,6 +127,7 @@ export class SubmittalRepository {
   constructor(
     private readonly files = new SubmittalFileRepository(),
     private readonly reviews = new SubmittalReviewRepository(),
+    private readonly days: SubmittalDays = submittalDays(),
   ) {}
 
   async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
@@ -201,7 +212,13 @@ export class SubmittalRepository {
       [eq(submittals.projectId, projectId), eq(submittals.id, id)],
       { only: id },
     );
-    return submittal ?? null;
+    if (submittal === undefined) return null;
+    if (submittal.state !== 'in_review') return submittal;
+    const calendar = await this.days.calendar(tx);
+    return {
+      ...submittal,
+      proposedResubmissionOn: proposedResubmission(calendar, this.days.now()),
+    };
   }
 
   /** The submittal as of one revision this company was given, with the state that one reached. */
@@ -274,7 +291,7 @@ export class SubmittalRepository {
       )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
-    const { kinds, states, disciplineCodes, search, waitingOn } = criteria;
+    const { kinds, states, disciplineCodes, search, waitingOn, reviewLateOn } = criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
     const state =
@@ -299,6 +316,8 @@ export class SubmittalRepository {
           rowVersion: latest.rowVersion,
           contributorIds: latest.contributorIds,
           updatedAt: latest.updatedAt,
+          reviewDueOn: latest.reviewDueOn,
+          resubmissionDueOn: latest.resubmissionDueOn,
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,
@@ -321,6 +340,12 @@ export class SubmittalRepository {
           states && inArray(state, [...states]),
           disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
+          reviewLateOn === undefined
+            ? undefined
+            : and(
+                lt(latest.reviewDueOn, reviewLateOn),
+                inArray(latest.state, ['submitted', 'in_review']),
+              ),
           pattern === undefined
             ? undefined
             : or(
@@ -349,6 +374,11 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    // A register page lists no sheets, so it reads none.
+    const sheets =
+      only === undefined
+        ? new Map<string, ReviewSheetRecord[]>()
+        : await this.reviews.sheetsOf(tx, [...revisions.values()].flat());
     const parents = await parentsOf(
       tx,
       rows.flatMap((row) => (row.revision.wbsNodeId === null ? [] : [row.revision.wbsNodeId])),
@@ -372,6 +402,7 @@ export class SubmittalRepository {
         files: files.get(revisionId) ?? [],
         sharedOutside: shared.has(revisionId),
         reviewSteps: rounds.get(revisionId) ?? [],
+        reviewSheets: (revisions.get(record.id) ?? []).flatMap(({ id }) => sheets.get(id) ?? []),
         id: record.id,
         projectId: record.projectId,
         ref: record.ref,
@@ -398,6 +429,8 @@ export class SubmittalRepository {
         revisionNo: submittalRevisions.revisionNo,
         state: submittalRevisions.state,
         submittedAt: submittalRevisions.submittedAt,
+        reviewDueOn: submittalRevisions.reviewDueOn,
+        resubmissionDueOn: submittalRevisions.resubmissionDueOn,
       })
       .from(submittalRevisions)
       .where(

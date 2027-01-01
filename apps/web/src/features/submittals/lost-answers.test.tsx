@@ -152,7 +152,12 @@ describe('a recorded decision', () => {
   });
 
   async function decide(server: FakeSubmittals) {
-    await userEvent.click(await screen.findByRole('radio', { name: 'C · Revise and resubmit' }));
+    const choice = await screen.findByRole('radio', { name: 'C · Revise and resubmit' });
+    // A grey button says what is missing.
+    expect(screen.getByRole('button', { name: 'Record decision' })).toHaveAccessibleDescription(
+      'Choose a code above first.',
+    );
+    await userEvent.click(choice);
     await userEvent.type(screen.getByRole('textbox'), 'Grout colour is missing.');
     await userEvent.click(screen.getByRole('button', { name: 'Record decision' }));
     server.records = [decided];

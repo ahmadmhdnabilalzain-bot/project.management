@@ -2,8 +2,14 @@
 import { DOCUMENT_CONTROL_PROBLEM_CODES } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
+import {
+  type CanonicalCopyReadiness,
+  canonicalCopyReadiness,
+} from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { pointsUnanswered } from '../closeout/closeout.errors.js';
+import { loadPoints, unansweredOf } from '../closeout/closeout.points.js';
+import { CloseoutRepository } from '../closeout/closeout.repository.js';
 import { drawingRevisions, drawings } from '../register/drawings.schema.js';
 import type { Submittal } from './submittal.model.js';
 
@@ -24,26 +30,30 @@ export class CopyNotReadyError extends DomainError {
   }
 }
 
+/** Why the files cannot be reviewed yet, or nothing when every uploaded PDF has its copy. */
+export function copiesRefusal(readiness: CanonicalCopyReadiness): DomainError | undefined {
+  if (readiness.answer === 'working') return new CopyNotReadyError(readiness.attachmentIds);
+  if (readiness.answer !== 'refused') return undefined;
+  return new DomainError(
+    DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused,
+    422,
+    'A file cannot be prepared for review. Replace it with another copy.',
+    {
+      fieldErrors: readiness.refused.map(({ attachmentId, failureCode }) => ({
+        path: `files.${attachmentId}`,
+        message: failureCode,
+      })),
+    },
+  );
+}
+
 /** Every uploaded PDF has its canonical copy: the reviewer reads, stamps and signs that copy. */
 export async function assertCopiesMade(
   tx: TenantTransaction,
   attachmentIds: readonly string[],
 ): Promise<void> {
-  const readiness = await canonicalCopyReadiness(tx, attachmentIds);
-  if (readiness.answer === 'working') throw new CopyNotReadyError(readiness.attachmentIds);
-  if (readiness.answer === 'refused') {
-    throw new DomainError(
-      DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused,
-      422,
-      'A file cannot be prepared for review. Replace it with another copy.',
-      {
-        fieldErrors: readiness.refused.map(({ attachmentId, failureCode }) => ({
-          path: `files.${attachmentId}`,
-          message: failureCode,
-        })),
-      },
-    );
-  }
+  const refusal = copiesRefusal(await canonicalCopyReadiness(tx, attachmentIds));
+  if (refusal !== undefined) throw refusal;
 }
 
 const asRegistered = (number: string | null) => (number ?? '').trim().toUpperCase();
@@ -72,4 +82,13 @@ export async function assertNamesItsSheets(tx: TenantTransaction, draft: Submitt
   throw new DomainError(DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch, 422, message, {
     fieldErrors: [{ path: 'drawingRef', message }],
   });
+}
+
+const pointRepository = new CloseoutRepository();
+
+/** A revision is not sent while a point of an earlier one has no answer (U-46). */
+export async function assertPointsAnswered(tx: TenantTransaction, draft: Submittal): Promise<void> {
+  const points = await loadPoints(tx, pointRepository, draft.id, draft.revisionNo);
+  const open = unansweredOf(points, draft.revisionNo);
+  if (open > 0) throw pointsUnanswered(open);
 }

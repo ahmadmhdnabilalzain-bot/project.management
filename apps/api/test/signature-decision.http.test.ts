@@ -145,7 +145,7 @@ const testPort: SignableRecordPort = {
       attachments: [],
       fullyVisible: true,
       context: { workflowInstanceId: open, stepId, cycle: 1, outcome },
-      intents: ['approve_record', 'reject_record'],
+      intents: ['approve_record', 'reject_record', 'return_record'],
     });
   },
 };
@@ -525,7 +525,7 @@ describe('asking to sign', () => {
 
     const response = await ask(open, {
       outcome: 'revise_and_resubmit',
-      intentCode: 'reject_record',
+      intentCode: 'return_record',
     });
 
     expect(response.statusCode, response.body).toBe(422);

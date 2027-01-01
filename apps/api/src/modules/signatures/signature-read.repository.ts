@@ -48,3 +48,20 @@ export async function listSignatures(
     )
     .orderBy(asc(grtSignatureEvent.signedAt), asc(grtSignatureEvent.id));
 }
+
+/**
+ * The signature a decision was made with: who signed, when, and the hash of its sealed evidence.
+ * Undefined for a row that is not there, is not a signature, or the caller's company cannot read.
+ */
+export async function findDecisionSignature(tx: TenantTransaction, signatureId: string) {
+  const [found] = await tx
+    .select({
+      signerUserId: grtSignatureEvent.signerUserId,
+      roleKey: grtSignatureEvent.roleKey,
+      signedAt: grtSignatureEvent.signedAt,
+      evidenceSha256: grtSignatureEvent.evidenceSha256,
+    })
+    .from(grtSignatureEvent)
+    .where(and(eq(grtSignatureEvent.id, signatureId), eq(grtSignatureEvent.kind, 'signature')));
+  return found;
+}

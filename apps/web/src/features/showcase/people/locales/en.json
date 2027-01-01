@@ -1,0 +1,223 @@
+{
+  "common": {
+    "name": "Name",
+    "number": "Number",
+    "company": "Company",
+    "trade": "Trade",
+    "document": "Document",
+    "kind": "Kind of document",
+    "state": "State",
+    "date": "Date",
+    "validUntil": "Valid until",
+    "yes": "Yes",
+    "no": "No",
+    "smallCompanies": "Small companies together",
+    "otherTrades": "Other trades together",
+    "incomplete": "Some people are left out of these counts, because their number cannot be shown without pointing at them."
+  },
+  "state": {
+    "valid": "Valid",
+    "expiring": "Expiring within 30 days",
+    "expired": "Expired",
+    "registered": "No expiry date"
+  },
+  "standing": {
+    "label": "Standing",
+    "act": "Needs action",
+    "watch": "Watch",
+    "ok": "In order"
+  },
+  "attendance": {
+    "present": "Present",
+    "late": "Late",
+    "absent": "Absent",
+    "blocked": "Stopped at the gate",
+    "notYet": "Not yet on the project",
+    "totals": "Present {{present}}, late {{late}}, absent {{absent}}, stopped at the gate {{blocked}}.",
+    "last30": "Attendance, last 30 working days",
+    "title": "Attendance today",
+    "about": "Who is on site today, and who to follow up.",
+    "followUp": "To follow up today",
+    "everyone": "Everyone is in on time",
+    "headcount": "Headcount by company and trade",
+    "letter": {
+      "P": "P",
+      "L": "L",
+      "A": "A",
+      "X": "X"
+    },
+    "aboutOffDay": "The site is closed today. These are the figures of the last working day."
+  },
+  "chart": {
+    "showTable": "Show as a table",
+    "hideTable": "Hide the table",
+    "legend": "Legend",
+    "noValue": "No value",
+    "loading": "Loading the chart"
+  },
+  "workforce": {
+    "title": "Workforce",
+    "about": "People on site and the state of their papers, by company. Counts only: names stay with the company that holds them.",
+    "onProject": "On the project",
+    "belowPlan": "{{number}} below plan",
+    "onPlan": "On plan",
+    "presentToday": "Present today",
+    "lateAbsent": "{{late}} late, {{absent}} absent",
+    "expiredDocuments": "Expired papers",
+    "expiringSoon": "{{number}} expiring within 30 days",
+    "companiesToAct": "Companies needing action",
+    "ofCompanies": "of {{number}} listed",
+    "byCompany": "By company",
+    "documentsByKind": "Personal papers by kind (people)",
+    "againstPlan": "People on site against the plan",
+    "againstPlanAbout": "Planned and actual people on the project at the end of each of the last five weeks.",
+    "weekTo": "Week to",
+    "planned": "Planned",
+    "attendanceTrend": "Attendance, last 30 working days",
+    "attendanceTrendAbout": "People present, late and absent on each of the last 30 working days.",
+    "byTrade": "By trade",
+    "people": "People",
+    "companiesWithTrade": "Companies",
+    "companyPapers": "Company papers",
+    "presentLastDay": "Present, last working day",
+    "wasBefore": "Was {{number}}",
+    "absentCount": "Absent: {{number}}",
+    "stoppedCount": "Stopped: {{number}}",
+    "papers": "Papers",
+    "expiredCount": "Expired: {{number}}",
+    "expiringCount": "Expiring: {{number}}",
+    "short": {
+      "valid": "Valid",
+      "expiring": "Expiring",
+      "expired": "Expired"
+    }
+  },
+  "category": {
+    "rightToWork": "Right to work",
+    "insurance": "Insurance",
+    "induction": "Site induction",
+    "competency": "Trade competence"
+  },
+  "companies": {
+    "title": "Company papers",
+    "about": "Licences, registrations and insurance of each company on the project, and until when they are valid. The number is shown only by the company that holds the paper.",
+    "notShared": "Kept by the company",
+    "renewalAsked": "Renewal asked for on {{date}}"
+  },
+  "person": {
+    "nationality": "Nationality",
+    "documents": "Documents",
+    "department": "Department",
+    "start": "Started on the project",
+    "induction": "Site induction",
+    "position": "Position",
+    "camp": "Accommodation",
+    "supervisor": "Supervisor",
+    "gate": "At the gate",
+    "stopped": "Stopped",
+    "admitted": "Admitted",
+    "firstAider": "First aider",
+    "trainings": "Trainings attended",
+    "training": "Training"
+  },
+  "card": {
+    "title": "Specimen identity card of {{name}}",
+    "specimen": "SPECIMEN",
+    "notADocument": "Example only. Not an identity document."
+  },
+  "team": {
+    "title": "Our staff",
+    "about": "The people of your company on this project, with their papers.",
+    "none": "Your company has no staff on this project",
+    "nextExpiry": "Next expiry"
+  },
+  "organisation": {
+    "title": "Organisation chart",
+    "about": "Who holds which position, company by company."
+  },
+  "side": {
+    "client": "Client side",
+    "consultant": "Consultants",
+    "contractor": "Contractors",
+    "other": "Subcontractors and suppliers"
+  },
+  "party": {
+    "developer": "Developer",
+    "pmc": "Project management consultant",
+    "cost_consultant": "Cost consultant",
+    "lead_consultant": "Lead consultant",
+    "design_subconsultant": "Design consultant",
+    "supervision_consultant": "Supervision consultant",
+    "mep_consultant": "MEP consultant",
+    "main_contractor": "Main contractor",
+    "nominated_subcontractor": "Nominated subcontractor",
+    "domestic_subcontractor": "Subcontractor",
+    "supplier": "Supplier",
+    "testing_lab": "Testing laboratory",
+    "authority": "Authority"
+  },
+  "workers": {
+    "title": "Workers",
+    "about": "Everyone your company holds on this project, with their papers and attendance.",
+    "none": "Your company holds no workers on this project"
+  },
+  "expiry": {
+    "title": "Expiry and renewals",
+    "about": "Papers that have expired or expire within 90 days, and the renewals with the PRO.",
+    "pro": "With the PRO",
+    "board": "Expiry board",
+    "shared": "Sent",
+    "due": "Needed by",
+    "late": "Late",
+    "when": "When",
+    "newDate": "New expiry"
+  },
+  "band": {
+    "expired": "Expired",
+    "in30": "Within 30 days",
+    "in60": "31 to 60 days",
+    "in90": "61 to 90 days"
+  },
+  "pro": {
+    "new": "Not yet taken up",
+    "submitted": "Application filed",
+    "in_progress": "In progress",
+    "completed": "Completed",
+    "blocked": "Waiting on something"
+  },
+  "docType": {
+    "P-EID": "Emirates ID",
+    "P-PASSPORT": "Passport",
+    "P-RESVISA": "Residence visa",
+    "P-WORKPERMIT": "Labour card",
+    "P-MEDFIT": "Medical fitness",
+    "P-HEALTHINS": "Health insurance",
+    "P-INDUCTION": "Safety induction",
+    "P-ACCESS": "Site access card",
+    "C-TRADE": "Trade certificate",
+    "C-HEIGHT": "Work at height",
+    "C-SCAFFOLD": "Scaffolder certificate",
+    "C-CRANE": "Crane operator certificate",
+    "C-RIGGER": "Rigger certificate",
+    "C-WELDER": "Welder qualification",
+    "C-ELEC": "Electrician certificate",
+    "C-FIRE": "Fire systems certificate",
+    "C-MEWP": "Lifting platform certificate",
+    "C-FIRSTAID": "First aid certificate",
+    "C-SOE": "Society of Engineers registration",
+    "C-DM-ENG": "Municipality engineer registration",
+    "C-OHS-DM": "Municipality safety officer registration",
+    "C-NEBOSH": "NEBOSH certificate",
+    "C-SIGNAL": "Signaller certificate",
+    "C-SURVEY": "Surveyor certificate",
+    "O-TRADE": "Trade licence",
+    "O-VAT": "VAT registration",
+    "O-MOHRE-EST": "Labour establishment card",
+    "O-INS-WORKER": "Workers’ compensation insurance",
+    "O-INS-PI": "Professional indemnity insurance",
+    "O-INS-PROJ": "Project insurance",
+    "O-CLASS-DM": "Municipality classification",
+    "O-DCD": "Civil Defence approval",
+    "O-ISO": "ISO certificate"
+  }
+}

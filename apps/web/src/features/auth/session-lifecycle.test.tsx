@@ -131,7 +131,7 @@ describe('another person or company behind the same tab', () => {
 
     // Gulf Build is already chosen on the server: picking it leaves the other company's project.
     await userEvent.click(within(companies).getByRole('button', { name: 'Gulf Build' }));
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: TEST_PROJECT.name })).toBeInTheDocument();
   });
 
   it('leaves the project when the company is changed', async () => {
@@ -145,7 +145,7 @@ describe('another person or company behind the same tab', () => {
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Harbour Consult' }));
 
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Harbour Quay' })).toBeInTheDocument();
   });
 });
 
@@ -202,6 +202,21 @@ describe('leaving and coming back', () => {
 });
 
 describe('screens before the app', () => {
+  it('sends someone who pressed Back after signing out to sign in, not to an error', async () => {
+    window.sessionStorage.setItem('pm.signin.started', String(Date.now()));
+    const entries = vi
+      .spyOn(window.performance, 'getEntriesByType')
+      .mockReturnValue([{ type: 'back_forward' } as unknown as PerformanceEntry]);
+
+    const { assign } = await renderApp({ user: null });
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith(expect.stringContaining('/auth/login'));
+    });
+    expect(screen.queryByRole('heading', { name: /Sign-in failed/ })).not.toBeInTheDocument();
+    entries.mockRestore();
+  });
+
   it('opens system status when the session cannot be read', async () => {
     await renderApp({
       user: refusal(503, 'SESSION_STORE_UNAVAILABLE', 'getSession'),

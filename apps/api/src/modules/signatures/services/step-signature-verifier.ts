@@ -13,7 +13,7 @@ import { SignatureRefusedError } from '../signature.errors.js';
 export const INTENTS_FOR: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
   approved: ['approve_record', 'certify', 'countersign', 'authorise_permit'],
   approved_with_comments: ['approve_record', 'certify', 'countersign', 'authorise_permit'],
-  revise_and_resubmit: ['reject_record'],
+  revise_and_resubmit: ['return_record'],
   rejected: ['reject_record'],
   // Neither approves nor rejects: only the acts that vouch for the review.
   for_information: ['certify', 'countersign'],

@@ -129,7 +129,7 @@ describe('theme', () => {
   });
 
   it('names the pair and the measured ratio when a colour cannot be read', () => {
-    expect(problems(theme({ dark: { text: '#0e1217' } }))).toMatch(
+    expect(problems(theme({ dark: { text: '#10151c' } }))).toMatch(
       /theme\.json: dark: body text: text on canvas is 1\.00:1, needs 4\.5:1/,
     );
   });

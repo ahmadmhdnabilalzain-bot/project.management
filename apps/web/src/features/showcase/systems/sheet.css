@@ -1,0 +1,34 @@
+/* The comparison sheet reads as paper on screen and prints alone, black on white. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .spec-sheet,
+  .spec-sheet * {
+    visibility: visible;
+    color: black !important;
+    background: white !important;
+    box-shadow: none !important;
+  }
+
+  .spec-sheet {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    border: 0 !important;
+  }
+
+  .spec-sheet .print-hidden {
+    display: none;
+  }
+
+  .spec-sheet tr {
+    break-inside: avoid;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+}

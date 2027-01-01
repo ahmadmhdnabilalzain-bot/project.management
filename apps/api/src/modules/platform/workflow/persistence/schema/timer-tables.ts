@@ -35,6 +35,7 @@ import {
   pmTimer,
   tenantProjectScope,
 } from './scope.js';
+import { grtCopyReadsOnlyPolicies } from '../../../../../platform/grants/grt-table.js';
 
 /**
  * Timers are rows, not in-memory jobs (ADR-0014 D4), so a restart loses nothing and a tick is
@@ -156,6 +157,7 @@ export const grtWorkflowTimer = pgTable(
     }).onDelete('restrict'),
     ...timerConstraints('grt_workflow_timer', table, [table.recordType, table.recordId]),
     grtClassPolicy(table),
+    ...grtCopyReadsOnlyPolicies(table, { type: table.recordType, id: table.recordId }),
   ],
 ).enableRLS();
 

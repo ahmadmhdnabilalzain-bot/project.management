@@ -51,6 +51,11 @@ draft opened after an approval can be neither withdrawn nor, without a discard, 
   above the old one's. Only its own company holds it, so every other company's answer stays the
   same byte for byte until it is sent. After a return the submit calls `resubmit` (the next cycle
   of the same instance).
+- **Readers** (design 02 section 2.4.8). From the first step outside the contractor, the companies of
+  design 02 section 2.4.8 hold a `copy` grant, which reads and never writes: `SubmittalWorkflow.onStepOpened` gives it,
+  `document-control.share-submittals-on-activation` gives it to a company that joins later. An
+  office that does not see a submittal it should: check that its participant is `active` with a
+  login, that the consultant's step has opened, then the failed jobs of that consumer.
 - **Recall.** Only while no other company holds a grant on the revision, read from
   `record_party_grant`, so that no chain lets an outsider keep a grant on a draft. The engine closes
   the instance and the module returns the revision to draft. The next submit starts a new instance
@@ -104,7 +109,9 @@ overdue. Nothing is decided by a date.
   reviewer while the contractor checks, the check is refused with `SUBMITTAL_NO_REVIEWER`, naming
   the company and the right, and stays open. It can be decided once a reviewer is back.
 - **Chain:** `ensureReviewChain` publishes the default `02.submittal_review` at the first submit of
-  a tenant that has none. Project set-up should call it once that exists.
+  a tenant that has none, and a new version when the product default changes. Project set-up should
+  call it once that exists. The consultant's step asks for a signature; the contractor's check does
+  not. A tenant's own published chain is left as it is.
 
 ## Ports (each with a fake, so M02-2a and M02-3a can run beside this slice)
 
@@ -128,10 +135,12 @@ both numbers, and the sheet then needs a submittal that names it. Code B opens t
 
 ## Seed
 
-`seedDemoSubmittals` raises 12 of the 16 submittals of the seed file through the use cases above,
-and `submittal-demo.integration.test.ts` compares the two. Left out until their features exist:
+`seedDemoSubmittals` raises 12 of the 16 story submittals of the seed file through the use cases
+above (records marked `register_only` belong to the showcase loader), and `submittal-demo.integration.test.ts` compares the two. Left out until their features exist:
 the method statement, the incomplete return, the developer's approval and the acknowledgement of
-code B. Every record is a first revision and was sent when the seed ran.
+code B. Every record is a first revision and was sent when the seed ran. The answered reviews are
+decided under a chain that asks no signature, published by the person seeding, so that none is ever
+made up; the product's chain is published again before the open ones are sent.
 
 ## Changing the default review chain
 

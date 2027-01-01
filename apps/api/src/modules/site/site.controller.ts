@@ -13,6 +13,8 @@ import {
   type WeatherEvent,
   listWeatherQuerySchema,
   listWeatherRoute,
+  listSiteCompaniesRoute,
+  type SiteCompanyListResponse,
   type ListWeatherQuery,
   type SiteSettingsResponse,
   updateSiteSettingsRequestSchema,
@@ -99,6 +101,15 @@ export class SiteController {
     @Param('projectId', projectPipe) projectId: string,
   ): Promise<SiteSettingsResponse> {
     return this.getSettings(request, reply, projectId);
+  }
+
+  @Route(listSiteCompaniesRoute)
+  @RequirePermission('dsr:view', siteSettingsResource)
+  async listCompanies(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+  ): Promise<SiteCompanyListResponse> {
+    return { items: await this.settings.companies(callerOf(request), projectId) };
   }
 
   @Route(updateSiteSettingsRoute)

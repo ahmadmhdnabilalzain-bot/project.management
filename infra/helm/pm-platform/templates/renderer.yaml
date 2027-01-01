@@ -1,0 +1,175 @@
+# The render instance of ADR-0017 D1: it turns platform-owned HTML into PDF and nothing else. Its
+# flags are those of infra/renderer/compose.yaml, the single definition the tests start
+# (scripts/tests/check_helm_chart.py compares them). No database, storage or other login, no service
+# account token; only the worker reaches it, and it reaches nothing (networkpolicy.yaml).
+{{- $renderer := .Values.renderer }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pm.fullname" . }}-renderer
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: renderer
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pm.selectorLabels" (dict "root" . "component" "renderer") | nindent 4 }}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pm.fullname" . }}-renderer
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: renderer
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "renderer") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pm.labels" . | nindent 8 }}
+        app.kubernetes.io/component: renderer
+      {{- with $renderer.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "pm.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      # No Service links: the renderer is told nothing about the cluster.
+      enableServiceLinks: false
+      securityContext:
+        {{- include "pm.podSecurityContext" . | nindent 8 }}
+        {{- /* The image names its user; Kubernetes wants the number to accept it as non-root. */}}
+        {{- with $renderer.podSecurityContext }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: renderer
+          image: {{ $renderer.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            # A page may load only the files uploaded with its request.
+            - name: CHROMIUM_ALLOW_LIST
+              value: "^file:///tmp/"
+            - name: CHROMIUM_DENY_PRIVATE_IPS
+              value: "true"
+            - name: CHROMIUM_DENY_PUBLIC_IPS
+              value: "true"
+            - name: PDF_DENY_PRIVATE_IPS
+              value: "true"
+            - name: PDF_DENY_PUBLIC_IPS
+              value: "true"
+            - name: CHROMIUM_DISABLE_JAVASCRIPT
+              value: "true"
+            - name: API_DISABLE_DOWNLOAD_FROM
+              value: "true"
+            - name: WEBHOOK_DISABLE
+              value: "true"
+            - name: LIBREOFFICE_DISABLE_ROUTES
+              value: "true"
+            - name: API_ENABLE_BASIC_AUTH
+              value: "true"
+            - name: GOTENBERG_API_BASIC_AUTH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "renderer.credentialsSecretRef.name is required" $renderer.credentialsSecretRef.name }}
+                  key: {{ $renderer.credentialsSecretRef.usernameKey }}
+            - name: GOTENBERG_API_BASIC_AUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $renderer.credentialsSecretRef.name }}
+                  key: {{ $renderer.credentialsSecretRef.passwordKey }}
+            # Bounds (ADR-0017 D1). Concurrency matches DEFAULT_RENDER_LIMITS in the adapter.
+            - name: API_TIMEOUT
+              value: "60s"
+            - name: API_BODY_LIMIT
+              value: "100MB"
+            - name: CHROMIUM_MAX_QUEUE_SIZE
+              value: "20"
+            - name: CHROMIUM_MAX_CONCURRENCY
+              value: "3"
+            - name: CHROMIUM_MAX_MEMORY
+              value: "800MB"
+            - name: CHROMIUM_RESTART_AFTER
+              value: "100"
+            - name: CHROMIUM_AUTO_START
+              value: "true"
+            - name: HOME
+              value: /home/gotenberg
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+          # Patient: a busy render must not get the pod killed under it.
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 4
+          resources:
+            {{- toYaml $renderer.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/gotenberg
+            # The image's fonts are covered by empty mounts, so every glyph comes from a font sent
+            # with the request and nothing stands in for a bundled face that is missing.
+            {{- range $index, $path := list "X11" "opentype" "type1" "truetype/crosextra" "truetype/dejavu" "truetype/liberation" "truetype/noto" }}
+            - name: no-fonts
+              mountPath: /usr/share/fonts/{{ $path }}
+              readOnly: true
+            {{- end }}
+            - name: no-fonts
+              mountPath: /usr/local/share/fonts
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ $renderer.tmpSizeLimit }}
+        - name: home
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: no-fonts
+          emptyDir:
+            sizeLimit: 1Mi
+      {{- with $renderer.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $renderer.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $renderer.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

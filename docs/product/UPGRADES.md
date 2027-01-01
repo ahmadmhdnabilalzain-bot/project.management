@@ -53,7 +53,7 @@ reference. **Release** is the earliest planned delivery.
 
 | ID | Upgrade | Why it matters | Release |
 | --- | --- | --- | --- |
-| U-31 | Drawing reading: title-block extraction, register auto-fill, revision comparison | Removes manual data entry | R5 |
+| U-31 | Drawing reading: title-block extraction, register auto-fill, revision comparison | Removes manual data entry | R1 for number, title and revision, right after the showing (`competitor-gaps.md`); the rest R5 |
 | U-32 | BOQ extraction from PDF and Excel into structured items, with rate suggestions from history | Speeds up tenders | R5 |
 | U-33 | Submittal-versus-specification compliance check, with cited clauses | Faster, more consistent reviews | R5 |
 | U-34 | Bilingual drafting of letters, RFIs, MoM and progress narratives | Saves hours per week | R5 |
@@ -237,3 +237,15 @@ to three.
 - **U-58.** (1) A translated comment is marked machine translated and the original stays the record. (2) A machine translation never enters an official output without a person's review.
 - **U-59.** (1) A forwarded email from an unknown sender is held for review and is not attached to a record. (2) Its attachments pass the document pipeline (ADR-0007).
 - **U-60.** (1) The demo entry is refused when `DEPLOYMENT_PROFILE` is not `demo`. (2) The presenter's role switch has no route in any other profile. (3) Demo data is synthetic and the demo banner is always shown.
+
+## Upgrades from the comparison with other products (L-091)
+
+U-101 to U-112 are in #430. The comparison and the reasons are in [`competitor-gaps.md`](competitor-gaps.md).
+
+| ID | Upgrade | Why it matters | Release |
+| --- | --- | --- | --- |
+| U-113 | **Submittals from the specification.** A reader splits a specification book into its sections and proposes the submittals each one asks for, with the clause it read. A person accepts each line | The base of "specified against submitted" (L-083) is typed by hand today | R1, first group after the showing |
+| U-114 | **Programme written in the app**: activities, links, working calendar, critical path, bars, baseline | Import alone leaves the planner with Primavera or MS Project, against L-091 | R2, before the import |
+| U-115 | **Measuring on a drawing**: length, area and count at the scale of the sheet, kept with the revision and carried into the bill of quantities | Quantities are measured in another program today, against L-091 | R2 |
+| U-116 | **Patterns in the daily reports**: a hint when delay, safety or the same trouble returns over weeks, with the reports it read | Nobody sees a pattern across twenty reports | R5 |
+| U-117 | **Bills read into records**: supplier, date, lines and VAT proposed from a scanned bill, confirmed by a person | Daily work of a contractor's accounts office | R4 |

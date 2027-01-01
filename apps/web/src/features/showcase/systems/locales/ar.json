@@ -1,0 +1,204 @@
+{
+  "systems": "الأنظمة",
+  "systemsIntro": "لكل نظام: ما حدده التصميم، ومن يجوز أن يصنعه، وما قُدِّم، وأين وصلت المراجعة.",
+  "col": {
+    "system": "النظام",
+    "submitted": "المقدَّم",
+    "result": "مقارنة بالمواصفة",
+    "state": "الحالة",
+    "actor": "المطلوب منه",
+    "site": "موعد الحاجة في الموقع",
+    "clause": "البند والمتطلب",
+    "asked": "المحدد في التصميم",
+    "offered": "المعروض",
+    "earlier": "منذ الجولة السابقة",
+    "offeredResult": "المعروض مقابل المواصفة",
+    "actorAndDate": "المطلوب منه وموعده"
+  },
+  "filter": {
+    "state": "الحالة",
+    "actor": "المطلوب منه",
+    "discipline": "التخصص"
+  },
+  "discipline": {
+    "fire": "الحريق وسلامة الأرواح",
+    "electrical": "الكهرباء",
+    "elv": "التيار الخفيف",
+    "mechanical": "الميكانيكا",
+    "plumbing": "الأعمال الصحية",
+    "architecture": "العمارة",
+    "facade": "الواجهات",
+    "vertical": "النقل الرأسي"
+  },
+  "state": {
+    "not_submitted": "لم يُقدَّم",
+    "in_review": "قيد المراجعة",
+    "incomplete": "أُعيد لعدم الاكتمال",
+    "revise": "يُعدَّل ويعاد تقديمه (C)",
+    "rejected": "مرفوض (D)",
+    "with_developer": "لدى المطور",
+    "approved_comments": "معتمد مع ملاحظات (B)",
+    "approved": "معتمد (A)"
+  },
+  "actor": {
+    "consultant": "الاستشاري",
+    "contractor": "المقاول",
+    "developer": "المطور",
+    "none": "لا أحد"
+  },
+  "you": "{{who}} (أنت)",
+  "clauses": "{{number}} بنداً",
+  "makers": "{{number}} مصنّعين معتمدين",
+  "noSubmission": "لم يُقدَّم شيء بعد",
+  "verdict": {
+    "complies": "مطابق",
+    "better": "أفضل من المطلوب",
+    "deviates": "مخالف",
+    "missing": "ناقص",
+    "judge": "يحتاج تقديراً"
+  },
+  "count": {
+    "deviates": "مخالف: {{number}}",
+    "missing": "ناقص: {{number}}",
+    "judge": "يحتاج تقديراً: {{number}}",
+    "allMet": "الكل مستوفى"
+  },
+  "maker": {
+    "title": "المصنّع مقابل قائمة الموردين",
+    "listed": "ضمن القائمة",
+    "equal_proposed": "مقترح كبديل مكافئ",
+    "not_listed": "خارج القائمة",
+    "not_stated": "غير مذكور",
+    "offered": "المصنّع المعروض",
+    "model": "الطراز",
+    "origin": "بلد المنشأ",
+    "accepted": "المصنّعون المعتمدون",
+    "orEqual": "يجوز اقتراح بديل مكافئ. يقدّره الاستشاري ويقرره المطور.",
+    "noEqual": "لا يُسمح ببديل مكافئ لهذا النظام.",
+    "isOffered": "المعروض"
+  },
+  "deviation": {
+    "title": "الانحراف {{number}}",
+    "with_developer": "بانتظار قرار المطور",
+    "accepted": "قبله المطور",
+    "refused": "رفضه المطور",
+    "raised": "سُجِّل في {{date}}"
+  },
+  "rule": {
+    "at_least": "لا يقل عن {{value}}",
+    "at_most": "لا يزيد على {{value}}",
+    "equal": "يساوي {{value}}",
+    "between": "بين {{min}} و{{max}}",
+    "yes": "مطلوب",
+    "no": "غير مسموح",
+    "allOf": "وفق {{list}}",
+    "anyOf": "وفق {{list}}",
+    "and": " و ",
+    "or": " أو ",
+    "judged": "يقدّره المراجع"
+  },
+  "offer": {
+    "yes": "نعم",
+    "no": "لا",
+    "nothing": "غير موجود في المستند",
+    "page": "ورقة البيانات ص {{page}}"
+  },
+  "optional": "اختياري",
+  "comment": "ملاحظة المراجع",
+  "change": {
+    "resolved": "عولج",
+    "new_problem": "مشكلة جديدة",
+    "still_open": "ما زال مفتوحاً",
+    "changed": "تغيّر",
+    "unchanged": "دون تغيير",
+    "answered": "أُجيب عنه ويحتاج تقديراً"
+  },
+  "was": "كان: {{value}}",
+  "comparison": "المحدد والمعروض",
+  "round": "التقديم المعروض",
+  "roundName": "{{number}} مراجعة {{revision}} بتاريخ {{date}}",
+  "show": "عرض البنود",
+  "showOption": {
+    "all": "الكل",
+    "attention": "تحتاج انتباهاً",
+    "deviates": "المخالفة",
+    "missing": "الناقصة",
+    "judge": "تحتاج تقديراً",
+    "met": "المستوفاة"
+  },
+  "figure": {
+    "deviates": "مخالف",
+    "missing": "ناقص",
+    "judge": "يحتاج تقديراً",
+    "met": "مستوفى",
+    "of": "من {{total}} بنداً"
+  },
+  "course": {
+    "title": "مسار المراجعة",
+    "revision": "المستند والمراجعة",
+    "submitted": "تاريخ التقديم",
+    "due": "موعد المراجعة",
+    "reviewed": "تاريخ المراجعة",
+    "took": "الأيام المستغرقة",
+    "stamped": "تاريخ الختم",
+    "code": "الرمز",
+    "resubmit": "موعد إعادة التقديم",
+    "lateBy": "متأخر {{number}} يوماً",
+    "inTime": "في الموعد",
+    "open": "مفتوح",
+    "resubmitted": "أعيد تقديمه متأخراً {{number}} يوماً"
+  },
+  "late": "متأخر {{number}} يوماً",
+  "dueIn": "خلال {{number}} يوماً",
+  "dueToday": "اليوم",
+  "turn": {
+    "not_submitted": "لم يقدّم المقاول هذا النظام بعد.",
+    "in_review": "بانتظار مراجعة الاستشاري.",
+    "incomplete": "على المقاول استكمال المستندات وإعادة إرسالها.",
+    "revise": "على المقاول التعديل وإعادة التقديم.",
+    "rejected": "على المقاول اقتراح بديل آخر.",
+    "with_developer": "أجاب الاستشاري. بانتظار قرار المطور.",
+    "approved_comments": "معتمد. بقيت ملاحظات على المقاول إغلاقها.",
+    "approved": "معتمد. لا شيء معلق."
+  },
+  "about": {
+    "section": "قسم المواصفات {{section}}",
+    "contractor": "المقاول",
+    "subcontractor": "مقاول الباطن (يقدّم عن طريق المقاول)",
+    "reviewer": "جهة المراجعة",
+    "engineer": "مهندس التصميم",
+    "site": "موعد الحاجة في الموقع",
+    "neededBy": "يلزم التقديم قبل",
+    "drawings": "المخططات",
+    "related": "مستندات ذات صلة",
+    "none": "لا يوجد",
+    "fixedAt": "ثُبِّت المتطلب في",
+    "designStage": "مرحلة التصميم، وجُمِّد ضمن العقد عند المناقصة"
+  },
+  "sheet": {
+    "open": "ورقة المقارنة",
+    "title": "ورقة المقارنة: {{system}}",
+    "print": "طباعة",
+    "back": "العودة إلى النظام",
+    "note": "بيانات تجريبية. هذه الورقة ليست سجلاً موقعاً أو معتمداً.",
+    "summary": "مخالف: {{deviates}}، ناقص: {{missing}}، يحتاج تقديراً: {{judge}}، مستوفى: {{met}}"
+  },
+  "panel": {
+    "title": "المحدد والمقدَّم",
+    "open": "فتح المقارنة"
+  },
+  "figures": {
+    "waitingYou": "بانتظارك",
+    "withConsultant": "لدى الاستشاري",
+    "withContractor": "لدى المقاول",
+    "withDeveloper": "لدى المطور",
+    "approved": "المعتمدة",
+    "notSubmitted": "لم تُقدَّم بعد",
+    "ofSystems": "من {{total}} نظاماً",
+    "late": "المتأخر: {{number}}",
+    "none": "لا تأخير"
+  },
+  "commentOn": "ملاحظة على المراجعة {{revision}}",
+  "anotherProduct": "منتج آخر غير المقدَّم في {{number}}: لا تجري المقارنة بينهما.",
+  "anotherProductShort": "منتج آخر"
+}

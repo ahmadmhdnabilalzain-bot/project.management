@@ -2,7 +2,7 @@ import type { Type } from '@nestjs/common';
 import { SESSION_COOKIE } from '../../src/modules/auth-session/domain/cookies.js';
 import { randomBytes } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { PARAMS_PROVIDER_TOKEN } from 'nestjs-pino';
 import { AppModule } from '../../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../../src/bootstrap/configure-http-app.js';
@@ -60,6 +60,8 @@ export async function startAuthApp(
   database?: Database,
   /** Routes of the test's own, behind the same guards as the product's. */
   extraModules: readonly Type[] = [],
+  /** Providers the test stands in for. */
+  override?: (builder: TestingModuleBuilder) => void,
 ) {
   const config = testConfig({ ...AUTH_ENV, ...env });
   const store = new InMemorySessionStore();
@@ -114,6 +116,7 @@ export async function startAuthApp(
       .overrideProvider(Database)
       .useValue(Object.assign(Object.create(database), { onApplicationShutdown: () => undefined }));
   }
+  override?.(builder);
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   started.push(app);

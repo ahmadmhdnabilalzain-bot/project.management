@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cx } from './class-names';
 import { DIALOG_OPENING } from './dialog-events';
 import { CloseIcon } from './icons';
 import { IconButton } from './icon-button';
@@ -22,6 +23,8 @@ export interface DialogProps {
    * backdrop do nothing. Say in the dialog what is happening, and give a way out if it stalls.
    */
   readonly isDismissible?: boolean;
+  /** `wide` is for a picture or a drawing. */
+  readonly size?: 'normal' | 'wide';
 }
 
 const FOCUSABLE =
@@ -40,6 +43,7 @@ export function Dialog({
   children,
   footer,
   isDismissible = true,
+  size = 'normal',
 }: DialogProps) {
   const { t } = useTranslation('ui');
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -68,7 +72,10 @@ export function Dialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card border border-card-line bg-raised p-0 text-text shadow-elev-3 backdrop:bg-scrim/50"
+      className={cx(
+        'm-auto rounded-card border border-card-line bg-raised p-0 text-text shadow-elev-3 backdrop:bg-scrim/50',
+        size === 'wide' ? 'w-[min(64rem,calc(100%-2rem))]' : 'w-[min(32rem,calc(100%-2rem))]',
+      )}
       onCancel={(event) => {
         // Keep `isOpen` the single source of truth instead of letting the browser close it.
         event.preventDefault();

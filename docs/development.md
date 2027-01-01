@@ -1099,6 +1099,9 @@ process reads only its own settings:
 | `S3_REGION`, `S3_BUCKET`                                | worker  | required       | The store, as for the API; also `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`. Not needed in `local`.        |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`              | worker  | required       | The sweep identity (`infra/storage/sweep-policy.json`). The upload pair is refused.                 |
 | `S3_DOCUMENT_ACCESS_KEY_ID`, `..._SECRET_ACCESS_KEY`    | worker  | required       | The document jobs' identity (`infra/storage/document-policy.json`), while that module is on.        |
+| `RENDERER_URL`, `RENDERER_USERNAME`, `RENDERER_PASSWORD`| worker  | none           | The render instance. All three or none; without them documents stay queued.                         |
+| `DRAWING_CONVERSION_ENABLED`                            | worker  | `false`        | With `true` (set it on the API too) a DXF drawing may be uploaded and is converted to PDF.          |
+| `DRAWING_CONVERTER_PYTHON`                              | worker  | see runbook    | The interpreter with `apps/api/cad-converter/requirements.txt`. Default `/opt/pm-cad/bin/python`.   |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 

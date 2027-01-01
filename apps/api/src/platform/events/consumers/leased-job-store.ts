@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { integer, text, timestamp, uuid, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
+import type { FailureDetail } from './effect-failure.js';
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
@@ -23,7 +24,12 @@ export type JobClaim =
 export type JobEnd =
   | { readonly status: 'succeeded' }
   /** `queued` releases the job for a retry; both keep the code of what went wrong. */
-  | { readonly status: 'queued' | 'failed'; readonly code: string };
+  | {
+      readonly status: 'queued' | 'failed';
+      readonly code: string;
+      /** Written only by a table with a `failureDetail` column; cleared by every other end. */
+      readonly detail?: FailureDetail;
+    };
 
 /** What the outside-effect consumer needs from a feature's job table. */
 export interface LeasedJobStore {
@@ -46,7 +52,11 @@ export const leasedJobColumns = () => ({
   failureCode: text('failure_code'),
 });
 
-export type LeasedJobTable = PgTable & Record<keyof ReturnType<typeof leasedJobColumns>, PgColumn>;
+export type LeasedJobTable = PgTable &
+  Record<keyof ReturnType<typeof leasedJobColumns>, PgColumn> & {
+    /** Optional: a `jsonb` column for {@link FailureDetail}. */
+    readonly failureDetail?: PgColumn;
+  };
 
 /**
  * The lease statements over any table with {@link leasedJobColumns}, under the transaction's row
@@ -103,12 +113,17 @@ export function createTableJobStore(table: LeasedJobTable): LeasedJobStore {
 
     async finish(tx, { jobId, token }, end) {
       const code = end.status === 'succeeded' ? null : end.code;
+      const detail = end.status === 'succeeded' ? undefined : end.detail;
+      const detailSet =
+        table.failureDetail === undefined
+          ? sql``
+          : sql`, ${column(table.failureDetail)} = ${detail === undefined ? null : JSON.stringify(detail)}::jsonb`;
       const ended = await tx.execute(sql`
         update ${table}
         set ${status} = ${end.status},
             ${leaseToken} = null,
             ${leaseUntil} = null,
-            ${column(table.failureCode)} = ${code}
+            ${column(table.failureCode)} = ${code}${detailSet}
         where ${table.id} = ${jobId} and ${leaseToken} = ${token}
         returning 1`);
       return ended.rows.length === 1;

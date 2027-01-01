@@ -256,7 +256,7 @@ Each closure is also written to the append-only `review_action_closures` (pure G
 
 L-041: the submitter applies its organisation's stamp. The digital-signatures design session defines what a stamp is. This design defines where it is applied and what is recorded.
 
-**Where.** At submit (section 3.3), after the attached files are `ready` (E-04) and before the engine `start` call, the module requests a stamped rendition of each file with role `submittal_file` that is a PDF. The stamp is placed on page 1 at the position given by the organisation's stamp definition (default: bottom right inside the margin). The stamped rendition is a derived artefact of the document pipeline (ADR-0007), with provenance to the source document version. The source file is never modified. The reviewers open the stamped rendition as the primary view and can open the original. A non-PDF file with role `submittal_file` is rejected at submit with `422 VALIDATION_FAILED` when stamping is required.
+**Where.** At submit (section 3.3), after the attached files are `ready` (E-04) and before the engine `start` call, the module requests a stamped rendition of each file with role `submittal_file` that is a PDF. A stamp never covers what is drawn (RULINGS §32): it goes on a strip added under the lower edge of page 1 as displayed. A position from the organisation's stamp definition, or the first empty place on the sheet, may replace the strip later. The stamped rendition is a derived artefact of the document pipeline (ADR-0007), with provenance to the source document version. The source file is never modified. The reviewers open the stamped rendition as the primary view and can open the original. A non-PDF file with role `submittal_file` is rejected at submit with `422 VALIDATION_FAILED` when stamping is required.
 
 **Recorded**, one row per stamped file, in **`submittal_stamp_events`** (GRT child, append-only, UPDATE and DELETE blocked for all roles):
 
@@ -346,6 +346,21 @@ Required fields of the kind (R-24, for example `spec_section` or the datasheet) 
 
 **Named tests.** (1) A sheet with no revision in its title block, with the check at `block`, refuses the submit with `PRE_SUBMISSION_CHECK_FAILED`, lists the check in `errors[]` and stores one `fail` row. (2) The same check at `warn` lets the submit through, with the finding in `warnings`. (3) A scanned file with no text layer returns `not_checkable` and never blocks. (4) A revision marking `D` where the scheme expects `C` fails `revision_scheme` with `REVISION_UNEXPECTED`. (5) The document hash is the same before and after every run. (6) A file name that the pattern rejects gives `FILE_NAME_PATTERN_MISMATCH`, and a pattern given as a regular expression is refused by the settings schema. (7) A severity change leaves earlier rows unchanged.
 
+#### 2.4.8 Who reads a submittal without a step of it (ledger L-083, L-084)
+
+The client's side and the consultants who supervise the work have the full picture and never have to ask anybody.
+
+- **Who.** Every active company of the project with a login whose party type is `developer`, `pmc`, `cost_consultant`, `lead_consultant` or `supervision_consultant` reads every submittal. A design office (`mep_consultant`, `design_subconsultant`) may be the contractor's own, and the product does not record who appointed it: it reads the submittals it holds a step of, and those of a trade it answers for (an active responsibility row for the trade whose code is the submittal's discipline code, in lower case). Not another contractor, a subcontractor or a supplier.
+- **When.** When the submittal reaches the consultant's side: the first step that is not the contractor's own check opens, at the submit when there is no such check. Each later revision is given at the same moment of its own round. A draft and the contractor's own check stay inside the contractor.
+- **What.** A `copy` grant on the submittal and on the revision: the register, the page, dates, files and state. The outcome, comments, marks, sheet, stamped file, signatures and marked copy follow the rule of every other company (RULINGS §26 and §33): after the round has ended, and never the contractor's internal check. A company that reviews keeps the `reviewer` grant of its step.
+- **Read means read.** No work item, no notification and no action comes with it. In the database a company that holds `copy` inserts, updates and deletes no row of the submittal, its files, review steps and marks, or its approval. The company of a step that holds `copy` is given `reviewer` instead. The row of the contractor's own check in `submittal_review_steps` is read by the originator alone, and the engine's decision of that check by no company that holds `copy`.
+- **Asking again.** A reader may ask again for a failed document. Each company has its own limit of five after the first request.
+- **A sender that is suspended or removed** passes nothing on until it is active again.
+- **Priced kinds are not shared.** The code holds the list of shared kinds (`mas`, `shop_drawing`); a new kind states itself before it compiles.
+- **Who passes it on.** The contractor, as originator, in the transaction of the step. A company that becomes active later is given what has reached the consultant by a consumer of `participant.activated`, one transaction per submittal in the originator's scope. Submittals that existed when the rule was installed are granted once by a data migration.
+- **Removal.** A removed company loses these grants with all others. A `copy` grant never makes a record wait for a hand-over.
+- **Recall.** Once given to any other company, a revision is no longer recalled (section 4): withdraw and send a new one.
+
 ### 2.5 Submittal kinds and commercial content
 
 #### 2.5.1 Kinds and their required fields (R-24)
@@ -368,7 +383,7 @@ These are hooks only. The material-samples design (PR #94) builds on them.
 
 - **Kind.** `material_sample` runs the same engine, chain and gate as every kind. Its stable reference is the submittal's own `ref` (allocated at first submit by `NumberingService`, per project and not per revision, because a submittal keeps its `ref` across revisions). There is no separate sample reference and no separate numbering type.
 - **Attachment roles.** `sample_submitted` (the photos or files the contractor submits) and `sample_approved` (the photos fixed at approval), both on the GRT revision. Approved photos are **pinned to the approved revision**: links with role `sample_approved` are insert-only (a trigger on the `attachment_link_grt` table, D-8, blocks UPDATE and DELETE), carry `submittal_revision_id`, and a resubmission has its own set, so it cannot replace the approved photos of an earlier revision.
-- **No grant widening.** Approval does not give developer-class participants read access to the revision. Doing so would expose review comments, markups, actions and step history.
+- **No grant widening at approval.** Approval gives nobody access. Who reads a submittal without a step of it is the rule of section 2.4.8, which replaces the earlier statement that developer-class participants never read a revision (ledger L-083). Publication into `approved_samples` still copies an allow-listed field set only.
 - **Publish hook.** `submittal_kind_settings` (class TEN, project scoped) flags kinds with `publish_on_approval` (true for `material_sample` by default). The `onClosed` hook, on outcome A or B of a flagged kind, calls the material-samples port `MaterialSamples.publishApproved(tx, {...})`, which publishes an **allow-listed field set** (the submittal `ref`, title, spec section, a material description, the approved revision number and date) and **publication links** to that revision's `sample_approved` photos into the WSH `approved_samples` register owned by PR #94. No comments, markups, actions or step history are published. The publication links are the one sanctioned exception to R9-GRT: they are insert-only, audited, and registered in the fitness test as an exception. The port name and field list are confirmed in PR #94.
 - **Site mismatch.** A mismatch found on site is raised through the existing `DeviationRegister.raise` port. The variations design adds the source kind (CR-13).
 
@@ -1047,6 +1062,17 @@ These apply to a submittal revision or a drawing revision.
 #### RFIs
 
 `POST /rfis`, `GET /rfis`, `GET /rfis/{id}`, `PATCH /rfis/{id}`, `POST /rfis/{id}:issue`, `:answer` (through the engine step), `:request-clarification`, `:reply`, `:accept`, `:reject`, `:void`. Permissions as in section 3.6.
+
+**As built (M02-9a, API).** `rfis` and `rfi_entries` (the clarification, the reply, each answer and why one was sent back), both reached by record grants: the company that asks from the draft on, the company asked from the sending on. From the sending on, the client's side and the consultants who read submittals (ledger L-083, RULINGS §32) hold a `copy` grant: they read and write nothing. They see the effect on time and whether there is one on cost; a request holds no amount. `document-control.share-rfis-on-activation` gives the sent requests to a company that joins later. The company that asked sends an answer back with a reason (`rfi:reopen`): a new round with the whole time to answer and one clarification again. Each answer stays as an entry with its effect on time and cost. An accepted request is closed for good. An answer's files hang on their own record (`rfi_answer`, table `rfi_answers`): the answering company opens it with `PUT /rfis/{id}/answer-files`, and at the sending the company that asked and the readers get it with the answer. An answer waits until each of its files is clean; a refused one is removed first. A subcontractor is named only when the contract register shows the asking company as its employer. When the company asked leaves the project, its grants go with it: the request is to be sent again (`:redirect`), with the whole time to answer, to another company or to the same one once it is back. Only the `addressee` grant counts: a company that returns as a reader is still to be asked again. `rfi:reopen` is held by every role that raises or closes a request, for its own company's requests. Where the build differs from section 3.6:
+
+- **The module keeps the states itself.** `02.rfi` is not on the approval engine, which has no clarification pause yet (ER-2). A database trigger holds which company may make each move and freezes what was sent.
+- The clock is 7 calendar days, or fewer if the sender says so, moved off a day off. A reply moves the due date by the calendar days the clock stood.
+- Routes: `POST /rfis`, `GET /rfis`, `GET /rfis/{id}`, `PATCH`, and `/issue`, `/request-clarification`, `/reply`, `/answer`, `/close`, `/void`.
+- Files are added by the company that asks, while the request is a draft.
+- A request names its place, drawing and specification section in words. `GET /rfi-parties` lists who may be asked and for whom; the register has "waiting for us" and "late".
+- Screens: the register, one request with its answer and a printed sheet (`apps/web/src/features/rfis`). Files open as on submittals: a picture is saved to be viewed, because the content policy shows no image from storage.
+- Not built yet: a search of the register, a location picker,
+- Also not built: the deemed close after 5 working days, the overdue event and escalation, a link to a blocker, drawing or activity.
 
 #### Correspondence
 

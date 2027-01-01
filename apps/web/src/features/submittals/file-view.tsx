@@ -1,5 +1,5 @@
 import type { AttachmentResponse } from '@pm/contracts';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState, Heading, Skeleton } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
@@ -7,6 +7,8 @@ import { isRefusal, saveFile } from '../document-control/file-access';
 import { SheetRefusedError } from '../document-control/sheet-source';
 import { Statement } from '../document-control/sheet-statement';
 import { useFileLink } from './file-queries';
+import { useMarkup } from './markup/provider';
+import { useMarkupLayer } from './markup/use-markup-layer';
 
 /** The viewer of the drawing page. The PDF library is its own chunk, fetched only when shown. */
 const SheetViewer = lazy(async () => ({
@@ -19,13 +21,19 @@ export function FileView({
   file,
 }: {
   readonly projectId: string;
-  readonly file: AttachmentResponse;
+  readonly file: Pick<AttachmentResponse, 'id' | 'filename' | 'contentType'>;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const link = useFileLink(user, projectId, file.id);
+  // A file that can be marked is read from its copy for review, which the marks are measured on.
+  const marks = useMarkup()?.files.get(file.id);
+  const canvasId = marks?.canvasFileId ?? file.id;
+  const drawn = useFileLink(user, projectId, canvasId);
+  const aspect = useRef(1);
+  const layer = useMarkupLayer(file.id, () => aspect.current);
   const renewUrl = async (): Promise<string> => {
-    const next = await link.refetch();
+    const next = await drawn.refetch();
     if (next.error && isRefusal(next.error)) throw new SheetRefusedError('The link was refused.');
     if (next.error || !next.data) throw next.error ?? new Error('No new link.');
     return next.data.download.url;
@@ -51,25 +59,37 @@ export function FileView({
           )}
         </div>
       </div>
-      {link.error && !link.data ? (
+      {marks && !marks.isPending && !marks.hasFailed && marks.canvasFileId === null && (
+        <Statement>{t('markup.preparing')}</Statement>
+      )}
+      {drawn.error && !drawn.data ? (
         <ErrorState
           title={t('viewer.failed')}
-          error={link.error}
-          onRetry={() => void link.refetch()}
+          error={drawn.error}
+          onRetry={() => void drawn.refetch()}
           headingLevel={3}
         />
-      ) : !link.data ? (
+      ) : !drawn.data || marks?.isPending ? (
         <Skeleton />
       ) : file.contentType !== 'application/pdf' ? (
         <Statement>{t('viewer.notPdf', { name: file.filename })}</Statement>
       ) : (
         <Suspense fallback={<Skeleton />}>
           <SheetViewer
-            url={link.data.download.url}
+            url={drawn.data.download.url}
             renewUrl={renewUrl}
             refusal={t('drawing.downloadRefused')}
             label={t('submittals.files.viewerLabel', { name: file.filename })}
             canSave
+            layer={
+              layer && {
+                ...layer,
+                overlay: (page) => {
+                  aspect.current = page.aspect;
+                  return layer.overlay(page);
+                },
+              }
+            }
           />
         </Suspense>
       )}

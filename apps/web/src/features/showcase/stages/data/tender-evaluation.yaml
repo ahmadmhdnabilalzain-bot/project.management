@@ -1,0 +1,103 @@
+# Demo showcase: the bids and their comparison, loaded for those who evaluate them. Invented. Agrees with demo-seed/09 (a test holds it to it).
+technical_weight: 60
+commercial_weight: 40
+recommendation:
+  day: -760
+  note: 'Recommend the award to the highest-scoring compliant bidder.'
+  note_ar: 'التوصية بالترسية على مقدّم العطاء المطابق الأعلى تقييماً.'
+# Qualified bidders only: a company that fails prequalification is not priced.
+bidders:
+  - {
+      id: 'bid-ironbark',
+      name: 'Ironbark Contracting LLC',
+      status: 'awarded',
+      price_aed: 84000000,
+      programme_months: 22,
+      technical_score: 88,
+      commercial_score: 100,
+      total_score: 92.8,
+      rank: 1,
+      note: 'Lowest compliant price and the strongest programme (22 months)',
+      note_ar: 'أدنى سعر مطابق وأقوى برنامج زمني (22 شهراً)',
+    }
+  - {
+      id: 'bid-dunemark',
+      name: 'Dunemark Construction LLC',
+      status: 'evaluated',
+      price_aed: 88700000,
+      programme_months: 23,
+      technical_score: 82,
+      commercial_score: 94.7,
+      total_score: 87.1,
+      rank: 2,
+      note: 'Compliant, but higher priced and a longer programme',
+      note_ar: 'مطابق، لكنه أعلى سعراً وأطول مدة',
+    }
+invited:
+  - { name: 'Ironbark Contracting LLC', answer: 'bid' }
+  - { name: 'Dunemark Construction LLC', answer: 'bid' }
+  - { name: 'Wrenmoor Builders LLC', answer: 'not_qualified' }
+  - { name: 'Sable Ridge Contracting', answer: 'declined' }
+  - { name: 'Kestrel Yard Builders', answer: 'no_answer' }
+
+opening:
+  day: -789
+  present: ['Developer representative', 'Lead consultant', 'Cost consultant']
+  present_ar: ['ممثل المطوّر', 'الاستشاري الرئيسي', 'استشاري التكلفة']
+criteria:
+  - {
+      name: 'Method and site plan',
+      name_ar: 'منهجية التنفيذ وخطة الموقع',
+      weight: 30,
+      scores: { bid-ironbark: 27, bid-dunemark: 25 },
+    }
+  - {
+      name: 'Programme',
+      name_ar: 'البرنامج الزمني',
+      weight: 25,
+      scores: { bid-ironbark: 23, bid-dunemark: 20 },
+    }
+  - {
+      name: 'Team and key staff',
+      name_ar: 'الفريق والموظفون الرئيسيون',
+      weight: 20,
+      scores: { bid-ironbark: 17, bid-dunemark: 17 },
+    }
+  - {
+      name: 'Safety and quality',
+      name_ar: 'السلامة والجودة',
+      weight: 15,
+      scores: { bid-ironbark: 13, bid-dunemark: 12 },
+    }
+  - {
+      name: 'Similar buildings',
+      name_ar: 'مشاريع مماثلة',
+      weight: 10,
+      scores: { bid-ironbark: 8, bid-dunemark: 8 },
+    }
+bill:
+  - {
+      item: 'Substructure and piling',
+      item_ar: 'الأساسات والخوازيق',
+      prices: { bid-ironbark: 11400000, bid-dunemark: 12100000 },
+    }
+  - {
+      item: 'Superstructure',
+      item_ar: 'الهيكل العلوي',
+      prices: { bid-ironbark: 29600000, bid-dunemark: 31200000 },
+    }
+  - {
+      item: 'Facade and glazing',
+      item_ar: 'الواجهات والزجاج',
+      prices: { bid-ironbark: 14500000, bid-dunemark: 15300000 },
+    }
+  - {
+      item: 'Finishes',
+      item_ar: 'التشطيبات',
+      prices: { bid-ironbark: 20600000, bid-dunemark: 21800000 },
+    }
+  - {
+      item: 'External works and preliminaries',
+      item_ar: 'الأعمال الخارجية والمصاريف العامة',
+      prices: { bid-ironbark: 7900000, bid-dunemark: 8300000 },
+    }

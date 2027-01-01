@@ -534,6 +534,7 @@ export class WorkflowEngineService {
       before: loaded.state,
       transition,
       actor: userActor(command.actor),
+      resubmissionDueOn: (command as Partial<DecideCommand>).resubmissionDueOn,
       action,
       detail: detail?.(),
     });

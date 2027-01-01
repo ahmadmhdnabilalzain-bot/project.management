@@ -1,6 +1,14 @@
 import { EVENT_ERROR_CODES, EventError, isRetryableCode, type EventErrorCode } from '../errors.js';
 import { classifyFailure } from './error-sanitiser.js';
 
+/** What a job keeps about a content error: where, and which character. Never the text. */
+export type FailureDetail = readonly {
+  readonly kind: string;
+  readonly field?: string;
+  readonly codePoint?: string;
+  readonly font?: string;
+}[];
+
 /** A code is a constant, never text built from content: anything else is not taken. */
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,63}$/;
 
@@ -10,20 +18,28 @@ const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,63}$/;
  */
 export class EffectFailure extends Error {
   readonly retryable: boolean;
+  readonly detail: FailureDetail | undefined;
 
   constructor(
     readonly code: string,
-    options: { readonly retryable: boolean; readonly cause?: unknown },
+    options: {
+      readonly retryable: boolean;
+      readonly cause?: unknown;
+      /** Kept on the job when it has a column for it. Never a person's text. */
+      readonly detail?: FailureDetail;
+    },
   ) {
     super(code, { cause: options.cause });
     this.name = 'EffectFailure';
     this.retryable = options.retryable;
+    this.detail = options.detail;
   }
 }
 
 export interface EffectVerdict {
   readonly code: string;
   readonly retryable: boolean;
+  readonly detail?: FailureDetail;
 }
 
 /** The code the job row keeps and whether another attempt may succeed. Unknown errors retry. */
@@ -34,7 +50,8 @@ export function classifyEffectFailure(error: unknown): EffectVerdict {
   if (typeof error === 'object' && error !== null && 'retryable' in error && 'code' in error) {
     const { code, retryable } = error;
     if (typeof retryable === 'boolean' && typeof code === 'string' && CODE_PATTERN.test(code)) {
-      return { code, retryable };
+      const detail = error instanceof EffectFailure ? error.detail : undefined;
+      return { code, retryable, ...(detail === undefined ? {} : { detail }) };
     }
   }
   return { code: classifyFailure(error), retryable: true };

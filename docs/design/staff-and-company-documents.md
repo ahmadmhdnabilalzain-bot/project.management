@@ -206,6 +206,8 @@ Mandatory positions per party type for the chart's gap display: `party_type`, `s
 
 Unique `(tenant_id, owner_org_id, user_id)` and `(tenant_id, owner_org_id, worker_id)` where not null. A person record for a `user` is created when the user's membership is activated and the organisation has the compliance feature on (default on). A person record for a `worker` is created with the worker. The record holds no name: the name comes from `user` or `worker`.
 
+As built (M11-2a): `number_blind_idx`, `ref` and `scan_document_id` are not there yet. There is no key for a blind index, so duplicate numbers are not checked (RULINGS §29). The database makes the record with every new worker; `staff_role_id`, `emirate_profile` and `residency_regime` are null until the holder enters them, and such a person is not assessed. A person has one current (`submitted`) document of a type, except in the `competency` and `training` domains, which may have several.
+
 #### `person_document`
 
 | Column | Type | Notes |
@@ -231,6 +233,8 @@ Renewal creates a new row with `supersedes_id` set. When the new row is submitte
 #### `company_document`
 
 Columns: `id`, `tenant_id`, `owner_org_id` (the company), `ref` (`CDOC-<org>-<seq>`), `document_type_id` (`subject_kind = company`), `scope_project_id uuid NULL` (a project-specific document such as the Dubai project insurance, a plain column and not a policy input), `state` (same set as `person_document`), `supersedes_id`, `reference_no text NULL` (S1: licence or policy number), `issuer text NULL`, `issue_date`, `expiry_date`, `expiry_source` (`own` or `organisation_licence`), `created_by_user_id`, `submitted_by_user_id`, `submitted_at`, `scan_document_id`, `is_synthetic`.
+
+As built (M11-2a): `owner_org_id` is the organisation that holds the row and `company_org_id` is the company the document is about. They differ only for a record-only company, whose documents the main contractor holds (RULINGS §14), as for a worker. `ref` and `scan_document_id` are not there yet: record numbers belong to a project (RULINGS §5), and no private attachment table exists.
 
 For a type with `expiry_source = organisation_licence` (the trade licence) the expiry stays owned by `organisation` (glossary C-13, spec 06 R-48): the row holds the scan and `expiry_date` is NULL, and the watchtower reads the date through the organisation read port and re-evaluates on E-05 `organisation.licence_status_changed`. No second copy of the date exists.
 
@@ -867,6 +871,29 @@ A party type's `position_requirement` rows say which seats are expected. A seat 
 
 The tree is returned as nodes and edges (`GET .../org-chart`). The web app draws it as an accessible tree (keyboard navigable, a table alternative, RTL aware, no text in colour only), as in the dashboards design §5.3. An export to PDF or PNG goes through ADR-0017 with `commercialScope: none`.
 
+### 7.6 Rules decided at the review of M11-6a
+
+These replace anything above that says otherwise.
+
+1. **Each company manages its own seats.** `position:create`, `edit` and `remove` belong to the
+   leading project role of each party with a login: developer representative and project director,
+   the consultant's design manager (project lead) and resident engineer, the contractor's and
+   subcontractor's project manager. The main contractor also records the seats of a company without
+   a login. Nobody changes another company's seats, the host included.
+2. **Contacts.** A contact narrowed to `organisation` or `hidden` is shown only to the holder's own
+   company (and, for a company without a login, to the main contractor that records it). Another
+   contractor on the project reads companies, seats and the names of office staff, and a contact
+   only when its holder chose `project`.
+3. **Roles fit the company.** A seat takes only a staff role whose `partyTypes` include the
+   company's type, in the service and in the picker. `project_director` and `project_manager`
+   include `developer`.
+4. **Foremen.** A `foreman` seat is held only by a person who signs in, never by a named contact
+   (L-061, RULINGS §14).
+5. **Every company that works on the site.** A testing laboratory, inspection agency,
+   commissioning agent or hotel operator with a login reads the chart and fills its own seats
+   (role `Verifier lead`). A design subconsultant takes the design roles of the lead consultant.
+   An insurance broker and a bonding bank get neither the chart nor seats.
+
 ## 8. API
 
 ### 8.1 Conventions
@@ -906,6 +933,8 @@ All routes follow `docs/api/conventions.md` and the leader rulings. JSON is came
 | `DELETE .../documents/{documentId}` | create | Only a `draft` never submitted (soft delete). `204`. A second delete is `404` |
 | `GET .../people/{personId}/compliance` | `worker:view` | The person's own completeness: required types, which are met, which are missing or expiring. This is the employer's view. It never leaves the organisation |
 | Scan upload | `person_document:create` | Through the ADR-0007 presigned upload flow, with `recordType = person_document`. The attachments module asks this module's `canAttach` and `canView` (it never decides alone) |
+
+As built (M11-2a): list, create, read, change, `submit`, `renewals` and `POST .../{documentId}/archive` for both kinds of document, and list, create, read and change for people. Not built yet: `reveal`, `share-with-pro`, `DELETE`, `offboard`, `check-notes`, `compliance` and the scan upload, and the list filters `projectId`, `hasExpiring` and `validity`.
 
 Company documents mirror this shape: `GET`, `POST /v1/organisations/{organisationId}/company-documents`, `GET`, `PATCH .../{documentId}`, `submit`, `renewals`, `share-with-pro`, `DELETE`, with `company_document:*` permissions. A company document has no `reveal` (its file is S1) and its `GET` returns the reference number unmasked to holders of `company_document:view`.
 

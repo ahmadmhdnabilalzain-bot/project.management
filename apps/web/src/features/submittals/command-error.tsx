@@ -10,6 +10,7 @@ import { copyFailureTextKey } from '../../api/copy-failure-text';
 import { ApiError } from '../../api/errors';
 import { isTransient } from '../../api/query-client';
 import { ErrorState } from '../../components/ui';
+import { useFormatters } from '../../i18n/use-formatters';
 
 /** The fields the server may name, with the label each has on the form. */
 const FIELDS = [
@@ -39,14 +40,30 @@ interface Named {
  */
 function useNamed(error: unknown, files: readonly AttachmentResponse[]): readonly Named[] {
   const { t } = useTranslation(['document-control', 'errors']);
+  const format = useFormatters();
   if (!(error instanceof ApiError)) return [];
   const isRefusedCopy = error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused;
   const isCopy =
     isRefusedCopy || error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady;
+  // The words of the code also fit a drawing that waits for its approval; here it is the points.
+  const openPoints = error.problem?.params?.['openCount'];
+  if (typeof openPoints === 'number') {
+    return [{ key: 'points', label: t('points.unanswered', { count: openPoints }) }];
+  }
   if (!isCopy && error.code !== PROBLEM_CODES.validationFailed) return [];
 
   const label = (path: string, message: string): string | undefined => {
     if (isField(path)) return t(`submittals.field.${path}`);
+    if (path === 'resubmissionDueOn') {
+      // A code of the server, and for a day off the next working day after it.
+      const next = /^DAY_OFF:(\d{4}-\d{2}-\d{2})$/.exec(message)?.[1];
+      if (next !== undefined) {
+        return t('submittals.decision.sendAgainDayOff', { date: format.date(new Date(next)) });
+      }
+      if (message === 'TOO_FAR_AHEAD') return t('submittals.decision.sendAgainTooFar');
+      if (message === 'MUST_BE_AFTER_TODAY') return t('submittals.decision.sendAgainTooSoon');
+      return undefined;
+    }
     if (!path.startsWith('files.')) return undefined;
     const rest = path.slice('files.'.length);
     if (isRole(rest)) {

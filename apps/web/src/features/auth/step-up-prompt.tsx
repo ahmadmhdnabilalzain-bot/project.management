@@ -22,6 +22,7 @@ export function StepUpPrompt() {
   const { t } = useTranslation('auth');
   const { stepUp, storage } = useAuthPlatform();
   const level = useSyncExternalStore(stepUp.subscribe, stepUp.current);
+  const isWorkKept = useSyncExternalStore(stepUp.subscribe, stepUp.keepsInput);
   const router = useRouter();
   const location = useRouterState({ select: (state) => state.location.href });
   const { signIn, cancel, phase, problem } = useStepUpSignIn();
@@ -80,7 +81,10 @@ export function StepUpPrompt() {
   const state = isRequired ? (isWaiting ? 'wait' : 'required') : (mark?.kind ?? null);
   const isWaitOver = state === 'wait' && wait.isOver;
   const words = {
-    required: { title: t('stepUp.title'), body: t('stepUp.body') },
+    required: {
+      title: t('stepUp.title'),
+      body: t(isWorkKept ? 'stepUp.bodyKept' : 'stepUp.body'),
+    },
     failed: { title: t('stepUp.failedTitle'), body: t('stepUp.failedBody') },
     wait: {
       title: t(isWaitOver ? 'stepUp.waitOverTitle' : 'stepUp.waitTitle'),

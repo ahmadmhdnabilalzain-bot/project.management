@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-tidemark-wp-pm",
+    "nationality": "JO",
+    "startDay": -197,
+    "inductionDay": -197,
+    "attendance": "PPPLPPPPPPPPPPPPPPPPPPAPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0308",
+        "day": 519
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0309",
+        "day": 26
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0310",
+        "day": 593
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0311",
+        "day": 630
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0312",
+        "day": 667
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0313",
+        "day": 64
+      }
+    ]
+  },
+  {
+    "id": "pos-tidemark-wp-foreman",
+    "nationality": "LB",
+    "startDay": -309,
+    "inductionDay": -309,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPPPPPLPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0314",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0315",
+        "day": 138
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0316",
+        "day": 16
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0317",
+        "day": 212
+      }
+    ]
+  }
+]

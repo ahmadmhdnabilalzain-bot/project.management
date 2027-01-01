@@ -22,6 +22,7 @@ const step = (
   dueAt: null,
   decidedAt: null,
   rowVersion: 1,
+  signatureRequired: false,
   choices: [],
   ...changes,
 });
@@ -82,6 +83,9 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: contractor,
     handlerUserId: null,
+    reviewDueOn: null,
+    resubmissionDueOn: null,
+    proposedResubmissionOn: null,
     reviewSteps: [
       step('0e001', 0, contractor, {
         status: 'decided',
@@ -110,6 +114,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     createdAt: '2026-12-01T06:00:00.000Z',
     updatedAt: '2026-12-13T06:00:00.000Z',
     files: [],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f102'),
@@ -118,6 +124,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: null,
         outcomeCode: null,
         submittedAt: '2026-12-12T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
       {
         id: id('0f101'),
@@ -126,6 +134,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: 'revise_and_resubmit',
         outcomeCode: 'C',
         submittedAt: '2026-12-02T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
   };
@@ -154,6 +164,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         copyFailureCode: null,
       },
     ],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f201'),
@@ -162,6 +174,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: null,
         outcomeCode: null,
         submittedAt: null,
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
   };
@@ -205,6 +219,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     files: [
       { attachmentId: id('0a010'), role: 'primary', copyState: 'ready', copyFailureCode: null },
     ],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f302'),
@@ -213,6 +229,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: null,
         outcomeCode: null,
         submittedAt: '2026-12-02T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
   };

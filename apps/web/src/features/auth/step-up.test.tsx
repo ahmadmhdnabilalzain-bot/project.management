@@ -38,6 +38,19 @@ async function asked(options: Parameters<typeof renderApp>[0] = {}) {
 }
 
 describe('an action that needs a fresh sign-in', () => {
+  it('says_what_is_kept_only_when_every_held_action_keeps_it', async () => {
+    const app = await renderApp({ path: '/status' });
+    act(() => {
+      void app.stepUp.request(stepUpError(), { keepsInput: true });
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it’s you' });
+    expect(dialog).toHaveTextContent('What you entered for it is kept.');
+    act(() => {
+      void app.stepUp.request(stepUpError());
+    });
+    expect(dialog).toHaveTextContent('Anything typed here and not yet saved is lost.');
+  });
+
   it('explains_why_and_goes_to_the_step_up_route_with_the_page_to_come_back_to', async () => {
     const { assign } = await asked();
 

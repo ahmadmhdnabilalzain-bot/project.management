@@ -61,6 +61,7 @@ const holds = (found: CharacterCounts, wanted: CharacterCounts): boolean =>
   [...wanted].every(([char, count]) => (found.get(char) ?? 0) >= count);
 
 function footerIsMissing(bundle: RenderBundle, pages: ReturnType<typeof splitAtFooter>): boolean {
+  if (bundle.overlay) return false;
   return pages.some(({ footer }, i) => {
     const wanted = countCharacters(footerText(bundle.footer, i + 1, pages.length));
     return !holds(countCharacters(textOf(footer)), wanted);

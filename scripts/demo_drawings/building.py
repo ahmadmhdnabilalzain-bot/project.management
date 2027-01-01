@@ -14,6 +14,9 @@ from symbols import basin, column, door, urinal, wall, wc
 GX = {"1": 0, "2": 7200, "3": 14400, "4": 25100, "5": 32300, "6": 39500}
 GY = {"A": 0, "B": 6000, "C": 12000, "D": 17750}
 WIDTH, DEPTH = 39500, 17750
+# The two riser shafts of the core, north of the corridor between grids 3-4: (x1, y1, x2, y2).
+SERVICES_RISER = (21500, 16700, 23700, 17650)  # water: chilled water, sprinklers, fresh air
+ELECTRICAL_RISER = (23800, 16700, 25000, 17650)  # busbar, data and fire alarm, each boxed off
 CORRIDOR = (8100, 9900)  # inner faces of the corridor walls, between B and C
 BAYS = (0, 7200, 25100, 32300)  # left edges of the apartment bays, each 7200 wide
 UNIT_NUMBERS = {(0, -1): "01", (7200, -1): "02", (25100, -1): "03", (32300, -1): "04",
@@ -76,16 +79,17 @@ def apartment_fitout(v: Canvas, x0, face, side, depth, layer=None, furniture=Tru
     swing(4950, 850, 800, 90, -1)
     if not furniture:
         return
-    wc(v, m(7100, 1900), 270 if side > 0 else 270)
-    basin(v, m(5400, 350), 180 if side > 0 else 0)
+    fixed = layer or "A-FLOR-FIXT"
+    wc(v, m(7100, 1900), 270 if side > 0 else 270, fixed)
+    basin(v, m(5400, 350), 180 if side > 0 else 0, fixed)
     (ax, ay), (bx, by) = m(6000, 100), m(7100, 1200)
-    v.rect(ax, min(ay, by), bx, max(ay, by), "A-FLOR-FIXT")
-    v.line(m(6000, 100), m(7100, 1200), "A-FLOR-FIXT", 13)
+    v.rect(ax, min(ay, by), bx, max(ay, by), fixed)
+    v.line(m(6000, 100), m(7100, 1200), fixed, 13)
     (ax, ay), (bx, by) = m(100, 100), m(700, 2900)
-    v.rect(ax, min(ay, by), bx, max(ay, by), "A-FLOR-FIXT")
-    v.circle(m(400, 900), 180, "A-FLOR-FIXT")
+    v.rect(ax, min(ay, by), bx, max(ay, by), fixed)
+    v.circle(m(400, 900), 180, fixed)
     for dx, dy in ((-130, -130), (130, -130), (-130, 130), (130, 130)):
-        v.circle(m(400 + dx, 2100 + dy), 75, "A-FLOR-FIXT")
+        v.circle(m(400 + dx, 2100 + dy), 75, fixed)
     for x1, y1, x2, y2 in (
         (4600, depth - 2400, 6600, depth - 400),      # bed
         (600, depth - 1400, 2800, depth - 600),       # sofa
@@ -93,7 +97,7 @@ def apartment_fitout(v: Canvas, x0, face, side, depth, layer=None, furniture=Tru
         (3750, depth - 4100, 4350, depth - 2500),     # wardrobe
     ):
         (ax, ay), (bx, by) = m(x1, y1), m(x2, y2)
-        v.rect(ax, min(ay, by), bx, max(ay, by), "A-FLOR-SPEC")
+        v.rect(ax, min(ay, by), bx, max(ay, by), layer or "A-FLOR-SPEC")
 
 
 def unit_labels(v: Canvas, floor: str, size=2.0) -> None:
@@ -107,9 +111,12 @@ def unit_labels(v: Canvas, floor: str, size=2.0) -> None:
 
 
 def _external(v: Canvas, layer) -> None:
-    """The facade wall with a window to each living room and bedroom."""
+    """The facade wall with a window to each living room and bedroom, and to the two stairs."""
     for y0, y1 in ((-100, 100), (DEPTH - 100, DEPTH + 100)):
-        openings = sorted((x0 + a, x0 + b) for x0 in BAYS for a, b in ((700, 3100), (4500, 6300)))
+        openings = [(x0 + a, x0 + b) for x0 in BAYS for a, b in ((700, 3100), (4500, 6300))]
+        if y0 < 0:  # the stairs are on the south face
+            openings += [(15200, 16700), (22800, 24300)]
+        openings.sort()
         start = -100
         for a, b in openings:
             _solid_wall(v, start, y0, a, y1, layer)
@@ -128,7 +135,7 @@ def _solid_wall(v, x1, y1, x2, y2, layer):
         wall(v, x1, y1, x2, y2, "BLOCK")
 
 
-def core(v: Canvas, layer=None, label=True) -> None:
+def core(v: Canvas, layer=None, label=True, toilets=False) -> None:
     """Lifts and stairs south of the corridor, the toilet core north of it."""
     line = layer or "A-WALL"
     fine = layer or "A-DETL-THIN"
@@ -162,8 +169,11 @@ def core(v: Canvas, layer=None, label=True) -> None:
         v.room((19750, 5600), "LIFT LOBBY", "LB-01", 26.0, 2.2)
     # the core toilets, exactly as ARC-SD-501 draws them
     block = Canvas(v.sheet, v.space, (v.origin[0] + TOILETS[0], v.origin[1] + TOILETS[1]), v.s)
-    toilet_block(block, layer)
-    if label:
+    toilet_block(block, layer, fittings=toilets)
+    if label and not toilets:
+        block.text((5000, 3100), "CLEANER'S STORE", 1.8, "MC", bold=True)
+        block.text((5000, 2500), "THE TOILET CORE IS ON LEVEL 5: ARC-SD-501", 1.6, "MC")
+    if label and toilets:
         for x, y, name in ((1700, 3300, "MALE WC"), (5200, 3300, "FEMALE WC"), (8100, 3150, "ACC. WC"), (9900, 3150, "CL.")):
             block.text((x, y), name, 1.7, "MC", bold=True)
         for x, y, tag in ((2550, 1450, "D1"), (4350, 1450, "D2"), (7800, 1450, "D3"), (9900, 800, "D4")):
@@ -178,7 +188,7 @@ TOILETS = (GX["3"] + 100, GY["C"] + 100)
 LOBBY_OPENING = (4650, 5850)
 
 
-def toilet_block(v: Canvas, layer=None, revised: bool = True) -> None:
+def toilet_block(v: Canvas, layer=None, revised: bool = True, fittings: bool = True) -> None:
     """Walls, doors and fittings of the core toilets. `revised` is revision B of ARC-SD-501."""
 
     def part(x1, y1, x2, y2):
@@ -198,6 +208,11 @@ def toilet_block(v: Canvas, layer=None, revised: bool = True) -> None:
     part(-200, 5550, 10700, 5750)
     part(-200, 0, 0, 5550)
     part(10500, 0, 10700, 5550)
+    if not fittings:  # the floors without the toilet core keep the walls and the riser shafts
+        for box in ((6900, 4500, 9200, 4600), (9300, 4500, 10500, 4600), (6900, 4600, 7000, 5550), (9200, 4600, 9300, 5550)):
+            part(*box)
+        _core_columns(v, layer)
+        return
     d3 = (7300, 8300) if revised else (7350, 8150)
     start = 0
     for left, right in ((2100, 3000), (3900, 4800), d3, (9525, 10275)):
@@ -244,6 +259,10 @@ def toilet_block(v: Canvas, layer=None, revised: bool = True) -> None:
     v.line((8320, 3800), (8320, 4480), fitting, 50)
     v.rect(9550, 3950, 10250, 4450, fitting)
     v.circle((9900, 4200), 160, fitting)
+    _core_columns(v, layer)
+
+
+def _core_columns(v: Canvas, layer) -> None:
     for x in (-100, 10600):
         for y in (-100, 5650):
             if layer:
@@ -252,7 +271,7 @@ def toilet_block(v: Canvas, layer=None, revised: bool = True) -> None:
                 column(v, (x, y), 300, 600)
 
 
-def plate(v: Canvas, layer=None, furniture=True, labels=True) -> None:
+def plate(v: Canvas, layer=None, furniture=True, labels=True, toilets=False) -> None:
     """Walls, doors and fittings of a whole floor; `layer` greys it as a background."""
     _external(v, layer)
     for x in (7200, 32300):
@@ -276,7 +295,7 @@ def plate(v: Canvas, layer=None, furniture=True, labels=True) -> None:
             start = end
     for x0, face, side, depth, _ in units():
         apartment_fitout(v, x0, face, side, depth, layer, furniture)
-    core(v, layer, labels)
+    core(v, layer, labels, toilets)
     for gx in GX.values():
         for gy in GY.values():
             if gx in (GX["3"], GX["4"]) and gy >= GY["C"]:

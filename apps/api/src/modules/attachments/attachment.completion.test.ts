@@ -4,6 +4,7 @@ import { callerA1, UPLOADED_SHA256 } from '../../../test/support/attachments-fix
 import { ObjectChangedError, ObjectStorageError } from '../../platform/storage/index.js';
 import {
   AttachmentConcurrentChangeError,
+  AttachmentRecordClosedError,
   AttachmentStorageUnavailableError,
   AttachmentUploadContentMismatchError,
 } from './attachment.errors.js';
@@ -25,6 +26,26 @@ function expireLease({ repository }: ReturnType<typeof setup>): void {
     repository.rows.set(id, { ...row, completionLeaseUntil: new Date(0) });
   });
 }
+
+describe('a record that takes no more files', () => {
+  it('refuses the confirmation of a slot given before it closed', async () => {
+    const { context, complete, status } = await ready();
+    context.policy.takesFilesResult = false;
+
+    await expect(complete()).rejects.toBeInstanceOf(AttachmentRecordClosedError);
+
+    expect(status()).toBe('pending_upload');
+  });
+
+  it('refuses a new slot', async () => {
+    const context = setup();
+    context.policy.takesFilesResult = false;
+
+    await expect(uploaded(context)).rejects.toBeInstanceOf(AttachmentRecordClosedError);
+
+    expect(context.repository.rows.size).toBe(0);
+  });
+});
 
 describe('completeUpload when a step fails', () => {
   it.each(['copy', 'digest'] as const)(

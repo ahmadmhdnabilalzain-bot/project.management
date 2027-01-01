@@ -32,6 +32,13 @@ export const GRT_WRITE_POLICY_NAMES = {
   delete: 'grt_writer_delete',
 } as const;
 
+/** The restrictive policies that keep a `copy` grant read only, on the tables that carry them. */
+export const COPY_READS_ONLY_POLICY_NAMES = {
+  insert: 'grt_copy_insert',
+  update: 'grt_copy_update',
+  delete: 'grt_copy_delete',
+} as const;
+
 /**
  * The jobs that write GRT rows for the system, not for a person, and so pass the write check
  * whatever the status of the party whose scope they run in. Adding a name is a review decision.
@@ -43,3 +50,9 @@ export const SYSTEM_WRITERS = [
 ] as const;
 export type SystemWriter = (typeof SYSTEM_WRITERS)[number];
 export const GRT_TRIGGER_NAME = 'grt_originator_required';
+
+/**
+ * The approval steps whose decision a company holding `copy` does not read: the originator's own
+ * check before the record leaves it. The module that names its internal steps holds the same list.
+ */
+export const COPY_HIDDEN_STEP_KEYS = ['contractorCheck'] as const;

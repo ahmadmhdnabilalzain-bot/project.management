@@ -1,0 +1,22 @@
+[
+  {
+    "id": "cd-009",
+    "companyId": "lead-alder-finch",
+    "type": "O-TRADE",
+    "number": "999-TRADE-009",
+    "day": 73
+  },
+  {
+    "id": "cd-010",
+    "companyId": "lead-alder-finch",
+    "type": "O-VAT",
+    "number": "999-VAT-010"
+  },
+  {
+    "id": "cd-011",
+    "companyId": "lead-alder-finch",
+    "type": "O-INS-PI",
+    "number": "999-INS-PI-011",
+    "day": 155
+  }
+]

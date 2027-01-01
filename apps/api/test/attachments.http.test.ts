@@ -27,7 +27,7 @@ describe('attachments HTTP API: deny by default', () => {
     ['POST', `${base()}/${MISSING_ID}/complete`],
     ['GET', `${base()}/${MISSING_ID}`],
     ['GET', `${base()}/${MISSING_ID}/download`],
-    ['GET', `${base()}?recordType=rfi&recordId=${MISSING_ID}`],
+    ['GET', `${base()}?recordType=site_query&recordId=${MISSING_ID}`],
   ])('%s %s answers 401 without a session', async (method, url) => {
     const { app: running } = await start();
 
@@ -392,7 +392,7 @@ describe('attachments HTTP API: the files of one record', () => {
   it.each([
     ['a limit above the maximum', { ...ofRecord, limit: '201' }],
     ['a cursor of no list', { ...ofRecord, cursor: 'nonsense' }],
-    ['no record', { recordType: 'rfi' }],
+    ['no record', { recordType: 'site_query' }],
     ['an unknown parameter', { ...ofRecord, offset: '1' }],
   ])('refuses %s', async (_what, query) => {
     const running = await start();
@@ -411,7 +411,7 @@ describe('attachments HTTP API: the files of one record', () => {
 
     const response = await running.app.inject({
       method: 'GET',
-      url: listUrl({ recordType: 'rfi', recordId: MISSING_ID }),
+      url: listUrl({ recordType: 'site_query', recordId: MISSING_ID }),
       headers: engineer,
     });
 

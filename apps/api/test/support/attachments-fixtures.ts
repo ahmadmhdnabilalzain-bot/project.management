@@ -49,7 +49,7 @@ export const USER_2 = '22222222-2222-4222-8222-222222222222';
 export const ORG_1 = '0a0a0a0a-0a0a-40a0-80a0-0a0a0a0a0a0a';
 export const ORG_2 = '0b0b0b0b-0b0b-40b0-80b0-0b0b0b0b0b0b';
 export const RECORD_ID = '99999999-9999-4999-8999-999999999999';
-export const RECORD_TYPE = 'rfi';
+export const RECORD_TYPE = 'site_query';
 
 /** The hash of an upload simulated by size alone: that many zero bytes. */
 export const zeroesSha256 = (sizeBytes: number): string =>
@@ -293,7 +293,15 @@ export class StubPolicy extends AttachmentAccessPolicy {
     return Promise.resolve();
   }
 
+  mayReadFile(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+
   canAttachResult = true;
+  takesFilesResult = true;
+  takesFiles(): Promise<boolean> {
+    return Promise.resolve(this.takesFilesResult);
+  }
   canViewResult = true;
   readonly canView = vi.fn((): Promise<boolean> => Promise.resolve(this.canViewResult));
   readonly canAttach = vi.fn(
@@ -328,7 +336,7 @@ export class ScriptedScanner extends VirusScanner {
 }
 
 /**
- * A registry with the `rfi` record type. The record `RECORD_ID` exists in project 1 of tenant A,
+ * A registry with a stand-in record type, `site_query`,. The record `RECORD_ID` exists in project 1 of tenant A,
  * owned by organisation 1, in discipline GEN and location /site/b1; anything else does not exist.
  */
 export function rfiRegistry(): AttachableRecordRegistry {
