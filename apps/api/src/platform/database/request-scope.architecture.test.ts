@@ -226,6 +226,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/client-decisions/decision.attachments.ts',
   // The content port of decisions, in the reader's own scope (ADR-0015 D3).
   'modules/client-decisions/decision.describe.ts',
+  // The figures and reads of the log: tenant, the project asked about and the organisation of the
+  // viewer's authenticated principal, reads only. The route gives the request's principal.
+  'modules/client-decisions/decision.reads.ts',
   'modules/client-decisions/decision.service.ts',
 ];
 
@@ -376,6 +379,8 @@ const PARTY_BINDING_FILES = [
   // Decisions are held by record grant: these bind the principal's organisation, never one from
   // the request; the files bind the company the attachment layer took from the principal.
   'modules/client-decisions/decision.attachments.ts',
+  // Reads only, with the organisation of the viewer's authenticated principal.
+  'modules/client-decisions/decision.reads.ts',
   'modules/client-decisions/decision.service.ts',
 ];
 
