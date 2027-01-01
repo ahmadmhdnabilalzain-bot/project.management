@@ -125,6 +125,22 @@ All corrected in `docs/runbooks/first-administrator.md` on this branch.
 | F-4 | A drawing whose file the virus check refused stayed numbered, with no file and no reason. | Corrected in #572, waiting for review. Seen working in the running app. |
 | F-5 | No screen gives a company role (HR officer, timekeeper). | With the worker of the set-up screens. |
 | F-6 | `GET /api/health/details` refused every real sign-in. | Corrected in #554, waiting for review. |
+| F-7 | A person who may not see a page is told it "could not be loaded" and to contact support, in place of "Page not found": an inspection request, the meetings page, the two set-up pages. The refusal itself is right. | Open. Seen on the package `572b9ebf`. |
+| F-8 | On an Arabic page, free text written in English has no `dir="auto"`: its full stop shows on the left. Seen on the inspection request. | Open. Seen on the package `572b9ebf`. |
+
+## Walk of the package `572b9ebf`
+
+Walked on 1 January 2027, before its merge: production images built from `claude/nifty-galileo-ulmd49`.
+
+| Walk | Result |
+| --- | --- |
+| Upgrade of an installation with data (migrations 0102, 0103) | Passed: all 151 tables kept their row counts, the new tables are empty. |
+| Set-up from an empty database: operator steps, then companies, project, appointments, invitations and people on the screens | Passed. Arabic at 390 px: right to left, no sideways scroll. |
+| Inspection request from draft to its result | Passed on the screens. A company without a part in it sees no content. |
+| Minutes from the meeting to their issue | Passed through the routes (their screens are not in the package). Money in the text is refused. |
+| Owner's tender draft | Passed through the routes. Only the consultant's tender runner and the employer see it. |
+| State page and `GET /api/health/details` | Passed: details answer the host administrator and nobody else. |
+| Seen, not a product fault as far as checked | The worker job `attachments.rescan` fails with old scanner signatures: this machine runs in 2027 and gets no new signatures. The package does not change that code. |
 
 ## Seen once, not reproduced
 
