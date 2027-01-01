@@ -312,3 +312,22 @@ describe('a turn that must not be shown as finished', () => {
     expect(result.trace).toEqual([{ tool: 'list_rfis', outcome: 'timed_out', records: 0 }]);
   });
 });
+
+describe('a turn that fails while it is being set up', () => {
+  it('gives its reservation back at once', async () => {
+    const { dependencies, budget } = deps(
+      scripted(() => Promise.resolve(reply())),
+      {
+        context: context({
+          may: () => {
+            throw new Error('The rights could not be read.');
+          },
+        }),
+      },
+    );
+
+    await expect(runTurn(dependencies, TURN, 'Open RFIs?')).rejects.toThrow('could not be read');
+    expect(budget.reserve).toHaveBeenCalledTimes(1);
+    expect(budget.release).toHaveBeenCalledWith(TURN);
+  });
+});
