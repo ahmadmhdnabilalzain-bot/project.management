@@ -144,6 +144,21 @@ database up, upgrades, reads the record back, restores the backup into a new dat
 compares every table. Both checkouts need `pnpm install --frozen-lockfile`. The story stack keeps
 Keycloak's data in the container, so the Keycloak database is **not** part of the rehearsal.
 
+## Roll an installation back
+
+Only when `release` said the code cannot be rolled back alone, or the upgrade itself failed. What
+was entered after the backup is lost.
+
+1. Stop the API, the relay and the workers.
+2. Restore the backup taken before the upgrade into a **new** database instance
+   ([ADR-0019](../decisions/0019-backup-dr-and-data-lifecycle.md)).
+3. Start Valkey **empty**. Never keep or restore the old queue: its jobs belong to the other state of
+   the database.
+4. Start the images of the old release.
+5. Fill the queue from the outbox: `republish` with `--reason rollback`, once for **each** consumer
+   ([background processes](background-processes.md)). Without this, a job that was waiting at the
+   backup (a stamped file, an email) is never done.
+
 ## Check a copy for drift
 
 A copy's required `governance` job runs this on every pull request:

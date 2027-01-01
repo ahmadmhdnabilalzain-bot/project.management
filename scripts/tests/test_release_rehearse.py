@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -57,6 +60,56 @@ class ComparisonTests(unittest.TestCase):
     def test_the_stack_takes_the_name_it_is_given(self) -> None:
         compose = Path(__file__).resolve().parents[2] / "infra/story/compose.yaml"
         self.assertIn("CLIENT_NAME: ${STORY_CLIENT_NAME:-story}", compose.read_text())
+
+
+class FakeStack:
+    """Records what is asked of docker compose and answers like the republish command."""
+
+    def __init__(self, outcome: str = '{"message":"republish finished","sent":1}', code: int = 0):
+        self.calls: list[tuple[tuple[str, ...], dict]] = []
+        self.outcome, self.code = outcome, code
+
+    def compose(self, *arguments: str, **options: object) -> subprocess.CompletedProcess:
+        self.calls.append((arguments, options))
+        if "nobody" in arguments:
+            usage = 'no consumer is named "nobody" (registered: a.one, b.two). Usage: republish'
+            return subprocess.CompletedProcess(arguments, 2, json.dumps({"message": usage}), "")
+        return subprocess.CompletedProcess(arguments, self.code, "noise\n" + self.outcome, "")
+
+
+class QueueAfterARestoreTests(unittest.TestCase):
+    # ADR-0019: after a database restore the queue starts empty and is filled from the outbox.
+    SINCE = "2027-01-01T00:00:00Z"
+    VALUES = {"STORY_DB_APP_KEY": "k3y"}
+
+    def test_every_registered_consumer_is_sent_the_events_again(self) -> None:
+        stack = FakeStack()
+        rehearse.republish(stack, self.VALUES, self.SINCE)
+        sent = [call for call in stack.calls if "--execute" in call[0]]
+        self.assertEqual([c[0][c[0].index("--consumer") + 1] for c in sent], ["a.one", "b.two"])
+        for arguments, options in sent:
+            self.assertIn("rollback", arguments)
+            self.assertIn(self.SINCE, arguments)
+            # The password travels in the environment, never on the command line.
+            self.assertNotIn("k3y", " ".join(arguments))
+            self.assertIn("k3y", options["env"]["DATABASE_URL"])
+
+    def test_a_consumer_that_cannot_be_sent_to_stops_the_rehearsal(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "a.one"):
+            rehearse.republish(FakeStack('{"code":"REPUBLISH_NO_ROOM"}', code=1), self.VALUES, self.SINCE)
+
+    def test_no_list_of_consumers_stops_the_rehearsal(self) -> None:
+        stack = FakeStack()
+        stack.compose = lambda *a, **o: subprocess.CompletedProcess(a, 1, "boom", "")
+        with self.assertRaisesRegex(SystemExit, "consumers"):
+            rehearse.republish(stack, self.VALUES, self.SINCE)
+
+    def test_the_queue_is_emptied(self) -> None:
+        stack = FakeStack()
+        with mock.patch.object(rehearse.subprocess, "run") as run:
+            rehearse.empty_queue(stack)
+        self.assertEqual(stack.calls[0][0], ("rm", "--stop", "--force", "valkey"))
+        self.assertIn("pm-story_valkey_data", run.call_args.args[0])
 
 
 if __name__ == "__main__":

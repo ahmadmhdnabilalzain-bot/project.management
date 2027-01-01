@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[2]
@@ -98,7 +99,7 @@ class Stack:
             self.command += ["-f", str(override)]
 
     def compose(self, *arguments: str, **options: object) -> subprocess.CompletedProcess:
-        return subprocess.run([*self.command, *arguments], cwd=self.checkout, check=True, **options)
+        return subprocess.run([*self.command, *arguments], cwd=self.checkout, **{"check": True, **options})
 
     def psql(self, sql: str) -> list[list[str]]:
         answer = self.compose(
@@ -147,6 +148,35 @@ def read_back(values: dict[str, str]) -> None:
     )  # fmt: skip
 
 
+def empty_queue(stack: Stack) -> None:
+    """ADR-0019: a queue belongs to one state of the database and never survives a restore."""
+    stack.compose("rm", "--stop", "--force", "valkey")
+    subprocess.run(["docker", "volume", "rm", "--force", "pm-story_valkey_data"], check=True)
+
+
+def republish(stack: Stack, values: dict[str, str], since: str) -> None:
+    """Fill the empty queue from the restored outbox, as the background-processes runbook says."""
+    url = f"postgres://pm_app:{values['STORY_DB_APP_KEY']}@127.0.0.1:5432/pm"
+
+    def run(consumer: str, *extra: str) -> subprocess.CompletedProcess:
+        return stack.compose(
+            "run", "--rm", "-T", "--no-deps", "-e", "DATABASE_URL", "relay",
+            "node", "dist/processes/republish.js", "--consumer", consumer, "--since", since, *extra,
+            env={**os.environ, "DATABASE_URL": url}, check=False, capture_output=True, text=True,
+        )  # fmt: skip
+
+    # The command names its consumers when asked for one it does not have.
+    listed = re.search(r"\(registered: ([a-z0-9.,\- ]+)\)", run("nobody").stdout)
+    if listed is None:
+        raise SystemExit("the republish command did not list its consumers")
+    for consumer in listed[1].split(", "):
+        answer = run(consumer, "--execute", "--reason", "rollback")
+        last = (answer.stdout.strip().splitlines() or [answer.stderr.strip()])[-1]
+        print(f"{consumer}: {last}")
+        if answer.returncode != 0:
+            raise SystemExit(f"the events of {consumer} could not be sent again")
+
+
 def say(step: str) -> None:
     print(f"\n=== {step}", flush=True)
 
@@ -176,6 +206,7 @@ def rehearse(old: Path, new: Path, work: Path, way_back: bool = True) -> None:
     os.environ["STORY_CLIENT_NAME"] = client_name(old)
     values_file = old / ".story/env"
 
+    since = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     say("1. install the old version from empty and walk the story")
     subprocess.run([sys.executable, str(old / "scripts/story/run.py"), "test"], cwd=old, check=True)
     story.ENV_FILE = values_file
@@ -220,7 +251,10 @@ def rehearse(old: Path, new: Path, work: Path, way_back: bool = True) -> None:
     print(f"all {len(restored)} tables are as before the upgrade")
     for image in IMAGES:
         subprocess.run(["docker", "tag", f"{image}:before-upgrade", image], check=True)
+    empty_queue(back)
+    back.compose("up", "-d", "--wait", "valkey")
     back.start()
+    republish(back, values, since)
     read_back(values)
     say("rehearsal passed")
 
