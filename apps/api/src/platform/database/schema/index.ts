@@ -112,6 +112,11 @@ export {
 } from '../../../modules/attendance-events/attendance-event.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
+  sampleLogEntries,
+  sampleRevisionDetails,
+  sampleUsageLocations,
+} from '../../../modules/samples/sample.schema.js';
+export {
   contract,
   contractCommercial,
   contractParty,

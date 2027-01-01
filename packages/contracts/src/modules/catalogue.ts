@@ -175,6 +175,17 @@ export const PRODUCT_MODULES = {
     ...core('Who works on a project: attendance and staff documents build on it.'),
     resources: ['worker'],
   },
+  samples: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'document-control',
+        because: 'a material sample is a submittal (design material samples 2.1)',
+      },
+    ],
+    resources: ['approved_sample', 'material_check'],
+    recordTypes: [],
+  },
   site: {
     kind: 'switchable',
     requires: [],

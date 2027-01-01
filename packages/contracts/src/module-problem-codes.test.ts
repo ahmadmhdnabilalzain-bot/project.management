@@ -9,6 +9,7 @@ import {
   PAYMENT_CLAIM_PROBLEM_STATUS,
 } from './payment-claims/problem-codes.js';
 import { QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS } from './quality/problem-codes.js';
+import { SAMPLE_PROBLEM_CODES, SAMPLE_PROBLEM_STATUS } from './samples/problem-codes.js';
 
 /** Every code that is not a `422`. A new one needs its line here. */
 const NOT_422: Readonly<Record<string, number>> = {
@@ -20,6 +21,7 @@ describe.each([
   ['document control', DOCUMENT_CONTROL_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_STATUS],
   ['payment claims', PAYMENT_CLAIM_PROBLEM_CODES, PAYMENT_CLAIM_PROBLEM_STATUS],
   ['quality', QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS],
+  ['samples', SAMPLE_PROBLEM_CODES, SAMPLE_PROBLEM_STATUS],
 ] as const)('%s problem codes', (_name, codes, statuses) => {
   it('gives_every_code_a_status_of_422_unless_listed', () => {
     for (const code of Object.values<string>(codes)) {

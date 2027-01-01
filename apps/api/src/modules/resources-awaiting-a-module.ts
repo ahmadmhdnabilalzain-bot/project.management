@@ -12,7 +12,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   ai_settings
   api_key
   approval_step
-  approved_sample
   audit_log
   back_charge
   ball_in_court
@@ -77,7 +76,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   look_ahead
   man_hours
   margin
-  material_check
   meeting_action
   midday_schedule
   milestone

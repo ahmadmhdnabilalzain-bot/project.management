@@ -254,6 +254,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',
   [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
+  SAMPLE_SUBMITTER_NOT_RESPONSIBLE: 'The sender does not answer for this material',
 };
 
 const GENERIC_SERVER_DETAIL =
