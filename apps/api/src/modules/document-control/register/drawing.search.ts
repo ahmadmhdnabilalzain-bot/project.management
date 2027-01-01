@@ -1,6 +1,11 @@
 import { decide } from '@pm/policy';
-import { and, eq, inArray } from 'drizzle-orm';
-import { childWords, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import {
+  childWords,
+  SEARCH_LIMITS,
+  type SearchSource,
+  storedWords,
+} from '../../../platform/search/index.js';
 import * as repository from './drawing.repository.js';
 import { registerContext } from './drawing.resource.js';
 import { drawingRevisions, drawings } from './drawings.schema.js';
@@ -30,7 +35,9 @@ export function drawingSearchSource(): SearchSource {
               childWords(drawingRevisions, eq(drawingRevisions.drawingId, drawings.id)),
             ),
           ),
-        );
+        )
+        .orderBy(desc(drawings.updatedAt))
+        .limit(SEARCH_LIMITS.candidatesPerKind);
       if (candidates.length === 0) return [];
       const seen = await repository.listDrawings(tx, {
         ids: candidates.map((row) => row.id),

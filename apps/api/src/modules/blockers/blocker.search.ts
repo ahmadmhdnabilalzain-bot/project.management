@@ -15,9 +15,9 @@ export function blockerSearchSource(repository: BlockerRepository): SearchSource
       const { projectId } = viewer;
       const standing = await access.standing(tx, viewer);
       if (standing === null) return [];
-      const candidates = await repository.matchingIds(tx, projectId, match);
-      if (candidates.length === 0) return [];
       const visibility = await access.visibilityFor(tx, viewer, standing);
+      const candidates = await repository.matchingIds(tx, projectId, visibility, match);
+      if (candidates.length === 0) return [];
       const seen = await repository.findVisible(tx, projectId, visibility, candidates);
       if (seen.length === 0) return [];
       const history = await repository.notes(

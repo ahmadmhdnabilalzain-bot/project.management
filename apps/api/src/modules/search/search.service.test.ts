@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SearchSource, SearchViewer } from '../../platform/search/index.js';
 import { SearchService } from './search.service.js';
 
-const viewer = { projectId: 'project', principal: {} } as unknown as SearchViewer;
+const viewer = {
+  projectId: 'project',
+  principal: { userId: 'person', tenantId: 'tenant' },
+} as unknown as SearchViewer;
 const scope = { tenantId: 'tenant', projectId: 'project' };
 
 const source = (kind: SearchSource['kind'], recordType: string): SearchSource => ({
@@ -14,7 +17,12 @@ const source = (kind: SearchSource['kind'], recordType: string): SearchSource =>
 function serviceOf(sources: readonly SearchSource[], switchedOff: readonly string[] = []) {
   const logger = { info: vi.fn<(fields: Record<string, unknown>, message: string) => void>() };
   const service = new SearchService({
-    database: { withScope: (_scope, work) => work({} as never) },
+    // A place of the tenant is free.
+    database: {
+      withScope: (_scope, work) =>
+        work({ execute: () => Promise.resolve({ rows: [{ taken: true }] }) } as never),
+    },
+    counter: { incrementWindow: () => Promise.resolve(1) },
     sources: { all: () => sources },
     switches: { isRecordTypeEnabled: (recordType) => !switchedOff.includes(recordType) },
     logger,
@@ -51,5 +59,19 @@ describe('SearchService', () => {
 
     expect(logger.info).toHaveBeenCalledOnce();
     expect(JSON.stringify(logger.info.mock.calls)).not.toContain('confidential');
+  });
+
+  it('stays shut without a shared store to count requests in', async () => {
+    const service = new SearchService({
+      database: { withScope: () => Promise.reject(new Error('not reached')) },
+      sources: { all: () => [] },
+      switches: { isRecordTypeEnabled: () => true },
+      logger: { info: vi.fn() },
+      counter: undefined,
+    });
+
+    await expect(service.search(viewer, scope, { q: 'slab', limit: 5 })).rejects.toThrow(
+      'shared store',
+    );
   });
 });

@@ -4,7 +4,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { type SearchKind, searchResponseSchema, type SearchResponse } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { BlockerRepository } from '../src/modules/blockers/blocker.repository.js';
+import * as drawings from '../src/modules/document-control/register/drawing.repository.js';
+import { RfiRepository } from '../src/modules/document-control/rfis/rfi.repository.js';
+import { SubmittalRepository } from '../src/modules/document-control/submittals/submittal.repository.js';
+import { InspectionRepository } from '../src/modules/quality/inspections/inspection.repository.js';
+import { SEARCH_LIMITS } from '../src/platform/search/index.js';
 import { IDS } from './grants/grants-fixture.js';
 import {
   BASE,
@@ -86,6 +92,8 @@ const allIds = (found: SearchResponse): string[] =>
   found.groups.flatMap((group) => group.items.map((item) => item.id));
 
 beforeAll(async () => {
+  // These tests ask far more often than a person does; the limit has tests of its own.
+  SEARCH_LIMITS.perPersonPerMinute = 10_000;
   await startWorld();
   const activity = await node('wbs_nodes', 'project', 'P');
   const place = await node('location_nodes', 'building', 'B1');
@@ -315,4 +323,147 @@ describe('how words are matched', () => {
     );
     expect(response.statusCode).toBe(404);
   });
+});
+
+/** The reads a source makes after its prefilter: a record the caller may not open causes none. */
+function furtherReads() {
+  const spies = [
+    vi.spyOn(BlockerRepository.prototype, 'findVisible'),
+    vi.spyOn(InspectionRepository.prototype, 'list'),
+    vi.spyOn(SubmittalRepository.prototype, 'page'),
+    vi.spyOn(RfiRepository.prototype, 'page'),
+    vi.spyOn(drawings, 'listDrawings'),
+  ];
+  return {
+    made: () => spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0),
+    stop: () => {
+      for (const spy of spies) spy.mockRestore();
+    },
+  };
+}
+
+const EMPTY = { groups: [], total: 0 };
+
+describe('the time a search takes', () => {
+  it.each([
+    ['developer', 'bituminous', 'words of an inspection the client reads the status of'],
+    ['rival', 'coating', 'words of another company’s inspection'],
+    ['rival', 'scaffold', 'words of another company’s blocker'],
+    ['engineer', '-zz', 'a query that only leaves words out'],
+    ['engineer', 'lobby or -zz', 'a query that a missing word alone satisfies'],
+  ] as const)('%s searching %s reads nothing further: %s', async (who, q, _why) => {
+    const reads = furtherReads();
+    try {
+      expect(await search(who, q)).toEqual(EMPTY);
+      expect(reads.made()).toBe(0);
+    } finally {
+      reads.stop();
+    }
+  });
+});
+
+describe('the limits', () => {
+  it('refuses a NUL in the query', async () => {
+    const response = await call('engineer', 'GET', `${BASE}/search?q=lo%00bby`);
+    expect(response.statusCode, response.body).toBe(422);
+  });
+
+  it('answers a person so often a minute and then says when to ask again', async () => {
+    const usual = SEARCH_LIMITS.perPersonPerMinute;
+    SEARCH_LIMITS.perPersonPerMinute = 0;
+    try {
+      const response = await call('engineer', 'GET', `${BASE}/search?q=lobby`);
+      expect(response.statusCode, response.body).toBe(429);
+      expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    } finally {
+      SEARCH_LIMITS.perPersonPerMinute = usual;
+    }
+  });
+
+  it('runs only so many searches of a tenant at once', async () => {
+    const usual = SEARCH_LIMITS.perTenantAtOnce;
+    SEARCH_LIMITS.perTenantAtOnce = 0;
+    try {
+      const response = await call('engineer', 'GET', `${BASE}/search?q=lobby`);
+      expect(response.statusCode, response.body).toBe(429);
+    } finally {
+      SEARCH_LIMITS.perTenantAtOnce = usual;
+    }
+  });
+
+  it('reads no more records of a kind than the cap, the newest first', async () => {
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = 1;
+    try {
+      const found = await search('engineer', 'membrane', '&kind=rfi');
+      expect(idsOf(found, 'rfi')).toEqual([rfiDraft]);
+      expect(found.total).toBe(1);
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  });
+});
+
+/** Every record is found exactly when its page opens, as things now stand. */
+async function expectSearchToFollowThePages(who: Person): Promise<number> {
+  let opened = 0;
+  for (const { words, kind, record, page, name } of CASES) {
+    const opens = (await call(who, 'GET', `${BASE}/${page}/${record()}`)).statusCode === 200;
+    const response = await call(who, 'GET', `${BASE}/search?q=${encodeURIComponent(words)}`);
+    const found =
+      response.statusCode === 200 &&
+      idsOf(searchResponseSchema.parse(response.json()), kind).includes(record());
+    expect(found, `${who}: ${name}`).toBe(opens);
+    if (opens) opened += 1;
+  }
+  return opened;
+}
+
+const conditionsOf = (who: Person, conditions: object) =>
+  run(
+    `update project_member_roles set abac_conditions = $2 where project_member_id in
+       (select id from project_members where user_id = $1)`,
+    [userOf(who), JSON.stringify(conditions)],
+  );
+
+describe('a right that is lost', () => {
+  it('is lost to search at once, for a trade', async () => {
+    const before = await expectSearchToFollowThePages('resident');
+    await conditionsOf('resident', { disciplines: ['MEP'], locations: 'all' });
+    try {
+      expect(await expectSearchToFollowThePages('resident')).toBeLessThan(before);
+    } finally {
+      await conditionsOf('resident', { disciplines: 'all', locations: 'all' });
+    }
+  });
+
+  it('is kept from a blocker reader who is limited to another place', async () => {
+    expect(idsOf(await search('resident', 'scaffold'), 'blocker')).toEqual([blocker]);
+    await conditionsOf('resident', { disciplines: 'all', locations: ['/B2'] });
+    const reads = furtherReads();
+    try {
+      expect(await search('resident', 'scaffold')).toEqual(EMPTY);
+      expect(reads.made()).toBe(0);
+    } finally {
+      reads.stop();
+      await conditionsOf('resident', { disciplines: 'all', locations: 'all' });
+    }
+  });
+
+  it.each(['suspended', 'removed'] as const)(
+    'follows the pages of a %s company',
+    async (status) => {
+      const participation = (value: string) =>
+        run('update participants set status = $2 where organisation_id = $1', [
+          IDS.consultant,
+          value,
+        ]);
+      await participation(status);
+      try {
+        await expectSearchToFollowThePages('resident');
+      } finally {
+        await participation('active');
+      }
+    },
+  );
 });
