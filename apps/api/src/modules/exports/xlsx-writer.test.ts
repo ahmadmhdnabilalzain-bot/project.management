@@ -61,6 +61,11 @@ describe('xlsx writer', () => {
     '＠x',
     '=HYPERLINK("http://example.test","open")',
     "=cmd|' /C calc'!A0",
+    // Behind marks nobody sees: a direction mark, an isolate, a zero-width space.
+    '\u200f=1+1',
+    '\u061c =1+1',
+    ' \u2067@SUM(A1)',
+    '\u200b+1',
   ])('stores %j as text, never as a formula', async (value) => {
     const cell = await subject(value);
 

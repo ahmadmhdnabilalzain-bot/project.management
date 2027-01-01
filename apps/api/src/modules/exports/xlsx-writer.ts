@@ -15,8 +15,9 @@ const WIDTHS: Readonly<Record<ExportColumnKind, number>> = {
 };
 
 // What a spreadsheet may run as a formula: a leading sign, plain or full-width, also behind white
-// space, which some programs strip. The apostrophe makes the program read the cell as text.
-const FORMULA_START = /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/u;
+// space and marks nobody sees (direction marks, zero width), which some programs strip. The
+// apostrophe makes the program read the cell as text.
+const FORMULA_START = /^(?:[\t\r\n]|[\s\p{Cf}]*[=+\-@＝＋－＠])/u;
 // Not allowed in the XML of a workbook; one of them would make the file unreadable.
 // eslint-disable-next-line no-control-regex -- removing control characters is the point
 const NOT_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/gu;

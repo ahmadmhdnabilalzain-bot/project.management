@@ -65,6 +65,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 
 /** Signed-in routes whose permission depends on the record: where each one calls `decide()`. */
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
+  'SearchController.search':
+    'SearchService: each module returns only the records its own register and page show the caller.',
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
   'SignatureChallengeController.create':
@@ -84,6 +86,24 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and the party type that runs the kind.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'CloseoutItemController.list':
+    'CloseoutItemService.list: closeout:view; the package is read by every company.',
+  'CloseoutItemController.create':
+    'CloseoutItemService.create: closeout:create; a contractor only for itself.',
+  'CloseoutItemController.generate':
+    'CloseoutItemService.generate: closeout:create; a contractor only for itself.',
+  'CloseoutItemController.get': 'CloseoutItemService.get: closeout:view.',
+  'CloseoutItemController.update':
+    'CloseoutItemService.update: closeout:edit on the provider; required needs closeout:approve.',
+  'CloseoutItemController.setApplicability':
+    'CloseoutItemService.setApplicability: closeout:approve.',
+  'CloseoutItemController.submit':
+    'CloseoutSubmissionService.submit: closeout:submit, and only the providing company.',
+  'HandoverController.getSettings': 'HandoverSettingsService.get: closeout:view.',
+  'HandoverController.updateSettings': 'HandoverSettingsService.update: closeout:admin.',
+  'HandoverController.list': 'HandoverAttestationService.list: toc:view.',
+  'HandoverController.record': 'HandoverAttestationService.record: toc:approve.',
+  'HandoverController.revoke': 'HandoverAttestationService.revoke: toc:approve.',
   'PaymentClaimController.list':
     'PaymentClaimService.list: ipc:view; row security gives only claims the company holds.',
   'PaymentClaimController.create':

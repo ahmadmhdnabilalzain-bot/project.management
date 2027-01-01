@@ -2,11 +2,13 @@
 // holding this list would carry them all on its first load.
 import { ATTACHMENT_ROUTES } from './attachments/index.js';
 import { AUTH_ROUTES } from './auth/index.js';
+import { ASSISTANT_ROUTES } from './assistant/index.js';
 import { BLOCKER_ROUTES } from './blockers/index.js';
 import { EXPORT_ROUTES } from './documents/exports.js';
 import { TRANSMITTAL_ROUTES } from './documents/transmittals.js';
 import { DISTRIBUTION_LIST_ROUTES } from './documents/distribution-lists.js';
 import type { RouteContract } from './route-contract.js';
+import { SEARCH_ROUTES } from './search/index.js';
 import {
   disabledModulesRoute,
   healthDetailsRoute,
@@ -30,9 +32,11 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...AUTH_ROUTES,
   ...SIGNATURE_ROUTES,
   ...WORKFLOW_ROUTES,
+  ...ASSISTANT_ROUTES,
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,
   ...EXPORT_ROUTES,
   ...TRANSMITTAL_ROUTES,
   ...DISTRIBUTION_LIST_ROUTES,
+  ...SEARCH_ROUTES,
 ];

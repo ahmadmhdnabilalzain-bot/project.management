@@ -26,6 +26,19 @@ export const MAX_EXPORT_ROWS: Readonly<Record<ExportFormat, number>> = {
 /** How long a finished file can be fetched. */
 export const EXPORT_LIFETIME_DAYS = 7;
 
+/** A larger file is not kept (ADR-0017 D6). */
+export const MAX_EXPORT_BYTES = 100 * 1024 * 1024;
+
+/** One person may ask for this many in an hour, and one company may have this many waiting. */
+export const MAX_EXPORT_REQUESTS_PER_HOUR = 30;
+export const MAX_WAITING_EXPORTS = 50;
+
+/**
+ * Why a job failed, beside the `DOCGEN_*` codes of document generation. `EXPORT_ACCESS_LOST`: the
+ * person may no longer have the list, so no file was made.
+ */
+export const EXPORT_FAILURE_CODES = { accessLost: 'EXPORT_ACCESS_LOST' } as const;
+
 export const createExportSchema = z.strictObject({
   dataset: z.enum(EXPORT_DATASETS),
   format: z.enum(EXPORT_FORMATS),
@@ -41,7 +54,7 @@ export const exportJobSchema = z.object({
   format: z.enum(EXPORT_FORMATS),
   locale: z.enum(EXPORT_LOCALES),
   status: z.enum(EXPORT_STATUSES),
-  /** A `DOCGEN_*` code once the job has failed. */
+  /** A `DOCGEN_*` code or one of {@link EXPORT_FAILURE_CODES}, once the job has failed. */
   failureCode: z.string().nullable(),
   rowCount: z.int().nullable(),
   createdAt: z.iso.datetime(),
@@ -80,6 +93,7 @@ export const createExportRoute = defineRoute({
     400: problem('Bad body or `Idempotency-Key`.'),
     409: problem('The same `Idempotency-Key` is still in progress.'),
     422: problem('The filters are not those of this list.'),
+    429: problem('Too many exports in the last hour, or too many still waiting.'),
     ...readProblems,
   },
 });
