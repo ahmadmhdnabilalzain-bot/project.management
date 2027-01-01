@@ -49,7 +49,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` |
 | P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` |
 | L62-PAY-a | Through the routes: draft, amount, submit, accept, certify, client query, answer, certify again, approve, payment recorded. Refused: create by consultant, client and document controller; submit before an engineer is named. The amount is answered to the contractor quantity surveyor only; client, consultant and the contractor project manager get 403, and no list or record answer carries it. Names of people are told to their own company only. Left: return and revise, correct, due date change, reminders, late days | not proven | `6c61d5f` |
-| L61-PEOPLE | Not walked yet | not proven | - |
+| L61-PEOPLE | The contractor HR officer adds workers of the record-only subcontractor and reads the named list; every other party and role is answered not found. Headcount for the client and others carries no name and holds back counts under five. Left: change, end, headcount with five or more | not proven | `6c61d5f` |
 | L59-ONE | Not walked yet | not proven | - |
 | L59-SWITCH | Not walked yet | not proven | - |
 | L59-VERSION | Not walked yet | not proven | - |
@@ -75,10 +75,10 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M09-1 | Not walked yet | not proven | - |
 | M09-2 | Not walked yet | not proven | - |
 | M10-1 | Not walked yet | not proven | - |
-| M10-2a | Not walked yet | not proven | - |
-| M11-1a | Not walked yet | not proven | - |
-| M11-2a | Not walked yet | not proven | - |
-| M11-4a | Not walked yet | not proven | - |
+| M10-2a | A timekeeper types an entry (unverified), may not co-sign their own, the project manager co-signs it (verified); the consultant cannot reach it; a foreman reaches no crew (crews are a later release). Left: rejection, correction, screens | not proven | `6c61d5f` |
+| M11-1a | Catalogue of document types and staff roles is read; requirements are refused to client and roles without the right. Left: changing types and requirements | not proven | `6c61d5f` |
+| M11-2a | HR role given in the company by its administrator; company document created by HR, refused to the administrator without that role, and not found for every other party. Left: submit, renew, archive | not proven | `6c61d5f` |
+| M11-4a | HR adds a person and a document and submits it; the number is answered masked; nobody else, client and consultant included, reaches the person or the document. Left: health documents, renewals, archive | not proven | `6c61d5f` |
 | M11-6a | Not walked yet | not proven | - |
 | M12-1a | Not walked yet | not proven | - |
 | M18-1 | Not walked yet | not proven | - |
@@ -111,6 +111,7 @@ text, and no screen threw a script error. A screen reached by address without th
 | F-2 | A reviewer limited to a location can decide no submittal: the form has no location field, so the record has none, and the sender is told nobody can review it. | question for the leader |
 | F-3 | A company member who may not raise a blocker opens the page and is told it "needs a signal once to get ready", as if offline; the server had answered not found. | recorded |
 | F-4 | A drawing whose file the virus check refuses stays in the register, numbered and with no file, for every party. | recorded |
+| F-5 | No screen gives a company role (HR officer, timekeeper); a project seat with the same role name does not open the staff records. Routes only. | recorded |
 
 ## Seen once, not reproduced
 
