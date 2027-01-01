@@ -4,7 +4,7 @@
  */
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { healthDetailsResponseSchema } from '@pm/contracts';
-import { type Principal, ROLE_GRANTS, type RoleId } from '@pm/policy';
+import { type Principal, ROLE_GRANTS, companyRolesFor, type RoleId } from '@pm/policy';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startApp } from './support/http-app.js';
 
@@ -32,11 +32,24 @@ afterEach(async () => {
   app = undefined;
 });
 
+/** The company seat of the caller: the session source gives a company route its company roles. */
+const companyOf = (caller: Principal) => ({
+  userId: caller.userId,
+  tenantId: caller.tenantId,
+  orgId: caller.orgId,
+  hostTenant: true,
+  partyTypes: [{ id: 'lead_consultant', class: 'consultant' as const }],
+  roles: companyRolesFor(
+    true,
+    caller.assignments.map((assignment) => assignment.roleId),
+  ),
+});
+
 const start = async (caller?: Principal, databaseUp = true) => {
   app = await startApp({
     databaseUp,
     environment: identity,
-    ...(caller === undefined ? {} : { principal: caller }),
+    ...(caller === undefined ? {} : { principal: caller, company: companyOf(caller) }),
   });
   return app;
 };

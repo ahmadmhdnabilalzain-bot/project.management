@@ -155,6 +155,7 @@ describe('setting up an installation through its routes', () => {
     contractor = (
       await made<{ id: string }>(hostAdmin, '/companies', {
         legalNameEn: 'Gulf Build',
+        legalNameAr: 'الخليج للبناء',
         partyTypes: ['main_contractor'],
       })
     ).id;
@@ -175,7 +176,12 @@ describe('setting up an installation through its routes', () => {
     const waiting = await get(hostAdmin, `/project-register/${projectId}/participants`);
     expect(waiting.json()).toMatchObject({
       data: expect.arrayContaining([
-        expect.objectContaining({ organisationId: contractor, waitingFor: 'activation' }),
+        expect.objectContaining({
+          organisationId: contractor,
+          organisationName: 'Gulf Build',
+          organisationNameAr: 'الخليج للبناء',
+          waitingFor: 'activation',
+        }),
       ]) as unknown,
     });
     const active = await made<{ status: string; waitingFor: null }>(
@@ -574,6 +580,102 @@ describe('who seats whom (RULINGS 32)', () => {
     const response = await del(rivalAdmin, `${seatPath(person.seat)}/roles/timekeeper_hr`);
 
     expect(response.statusCode, response.body).toBe(409);
+  });
+
+  const assignable = (participant: string, userId: string) =>
+    `${membersOf(participant).replace(/members$/, 'assignable-roles')}?userId=${userId}`;
+
+  it('offers exactly roles that the write then accepts, each of them', async () => {
+    const person = await invited(rivalAdmin, rival);
+    const head = await invited(rivalAdmin, rival, 'organisation_admin');
+    const offered = async (by: Signed, userId: string) => {
+      const answer = await get(by, assignable(rivalParticipant, userId));
+      expect(answer.statusCode, answer.body).toBe(200);
+      return answer.json<{
+        data: { roleKey: string; needsDisciplines: boolean; needsLocations: boolean }[];
+      }>().data;
+    };
+    const conditionsOf = (role: { needsDisciplines: boolean; needsLocations: boolean }) => ({
+      ...(role.needsDisciplines ? { disciplines: 'all' } : {}),
+      ...(role.needsLocations ? { locations: 'all' } : {}),
+    });
+
+    const forPerson = await offered(rivalAdmin, person.userId);
+    expect(forPerson.length).toBeGreaterThan(10);
+    const [first, ...rest] = forPerson;
+    if (first === undefined) throw new Error('Nothing was offered.');
+    const seat = await made<{ projectMemberId: string }>(rivalAdmin, membersOf(rivalParticipant), {
+      userId: person.userId,
+      roles: [{ roleKey: first.roleKey, abacConditions: conditionsOf(first) }],
+    });
+    for (const role of rest) {
+      const given = await post(rivalAdmin, `${seatPath(seat.projectMemberId)}/roles`, {
+        roleKey: role.roleKey,
+        abacConditions: conditionsOf(role),
+      });
+      expect(given.statusCode, `${role.roleKey}: ${given.body}`).toBe(201);
+    }
+    expect(await offered(rivalAdmin, person.userId)).toEqual([]);
+
+    // The host gives a company's administrator no money role; their colleague gives only those.
+    const byHost = await offered(hostAdmin, head.userId);
+    const byColleague = await offered(rivalAdmin, head.userId);
+    const keys = (roles: { roleKey: string }[]) => roles.map((role) => role.roleKey);
+    expect(keys(byHost)).not.toContain('quantity_surveyor');
+    expect(keys(byColleague)).toContain('quantity_surveyor');
+    expect(keys(byHost).filter((key) => keys(byColleague).includes(key))).toEqual([]);
+    expect(await offered(hostAdmin, person.userId)).toEqual([]);
+    expect(await offered(rivalAdmin, rivalAdmin.userId)).toEqual([]);
+  });
+
+  it('says on each seat what the caller may do to it', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    const seenBy = async (by: Signed) => {
+      const answer = await get(by, membersOf(rivalParticipant));
+      expect(answer.statusCode, answer.body).toBe(200);
+      return answer
+        .json<{ data: { projectMemberId: string }[] }>()
+        .data.find((row) => row.projectMemberId === person.seat);
+    };
+
+    expect(await seenBy(rivalAdmin)).toMatchObject({
+      mayGiveRole: true,
+      removableRoles: ['timekeeper_hr'],
+      mayUnseat: true,
+    });
+    expect(await seenBy(hostAdmin)).toMatchObject({
+      mayGiveRole: false,
+      removableRoles: [],
+      mayUnseat: true,
+    });
+  });
+
+  it('offers a company nothing that would strand a review step; the host may still unseat', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    await admin.query(
+      `insert into work_item (tenant_id, project_id, owner_org_id, owner_user_id, instance_class,
+                              instance_id, step_id, step_key, record_type, record_id)
+       select tenant_id, project_id, $2, user_id, 'PRV', gen_random_uuid(), gen_random_uuid(),
+              'review', 'submittal', gen_random_uuid()
+         from project_members where id = $1`,
+      [person.seat, rival],
+    );
+    const seenBy = async (by: Signed) =>
+      (await get(by, `${membersOf(rivalParticipant)}?limit=100`))
+        .json<{ data: { projectMemberId: string }[] }>()
+        .data.find((row) => row.projectMemberId === person.seat);
+
+    expect(await seenBy(rivalAdmin)).toMatchObject({ removableRoles: [], mayUnseat: false });
+    expect(await seenBy(hostAdmin)).toMatchObject({ mayUnseat: true });
+  });
+
+  it('tells nothing about another company through the list of roles', async () => {
+    const answers = [
+      await get(contractorAdmin, assignable(rivalParticipant, rivalAdmin.userId)),
+      await get(contractorAdmin, assignable(contractorParticipant, rivalAdmin.userId)),
+    ];
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([404, 404]);
   });
 
   it('lets a suspended company take access away and give none', async () => {
