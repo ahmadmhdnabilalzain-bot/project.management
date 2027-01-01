@@ -1,0 +1,31 @@
+# Added to the story stack for the restore drill (scripts/ops/restore_drill.py): what an
+# installation has and the story does without. The identity provider keeps its data in
+# PostgreSQL, so it is backed up as the product's is, and the worker anchors the audit chain.
+
+services:
+  postgres:
+    volumes:
+      - ./drill-keycloak.sql:/docker-entrypoint-initdb.d/03-keycloak.sql:ro
+
+  keycloak:
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: postgres
+      KC_DB_URL_DATABASE: keycloak
+      # The one login the story runner leaves as it is. Synthetic data, one machine.
+      KC_DB_USERNAME: postgres
+      KC_DB_PASSWORD: ${STORY_DB_ROOT_KEY:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # PostgreSQL may answer before its first set-up has made the database.
+    restart: on-failure
+
+  worker:
+    environment:
+      # ADR-0019 D5.4: a restored database can be older than the file store, so the sweep of
+      # orphaned files only reports until someone has looked.
+      ATTACHMENT_ORPHAN_SWEEP: dry-run
+      AUDIT_ANCHOR_S3_BUCKET: pm-audit-anchors
+      AUDIT_ANCHOR_S3_ACCESS_KEY_ID: pm_anchor_dev
+      AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY: ${STORY_S3_ANCHOR_KEY:?}

@@ -34,8 +34,9 @@ ENV_FILE = STATE / "env"
 COMPOSE = ["docker", "compose", "--env-file", str(ENV_FILE), "-f", str(ROOT / "infra/story/compose.yaml")]
 # A machine behind its own proxy or registry mirror adds what its image builds need in a file of
 # its own, named by this variable; the file is never part of the repository.
-if os.environ.get("STORY_COMPOSE_EXTRA"):
-    COMPOSE += ["-f", os.environ["STORY_COMPOSE_EXTRA"]]
+# Several files are separated as paths are.
+for extra in filter(None, os.environ.get("STORY_COMPOSE_EXTRA", "").split(os.pathsep)):
+    COMPOSE += ["-f", extra]
 
 DEMO_OVERLAY = ROOT / "infra/story/demo/compose.yaml"
 # The variables the demo's set-up adds: one password per card, and the key of the private link.
