@@ -1,5 +1,11 @@
 import { BLOCKER_OVERSIGHT_PARTY_TYPES, type PartyType } from '@pm/contracts';
-import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
+import {
+  decide,
+  disciplineKey,
+  type Permission,
+  type Principal,
+  type ResourceContext,
+} from '@pm/policy';
 import type { BlockerViewer } from './blocker.model.js';
 
 /** The caller's organisation on one project, read from its participations. */
@@ -37,8 +43,9 @@ export interface BlockerPlacement {
   readonly discipline?: string | null | undefined;
 }
 
+/** One entry per discipline the caller's roles name, however each role spells it. */
 function ownDisciplines(principal: Principal): readonly string[] {
-  return [...new Set(principal.assignments.flatMap((a) => a.disciplines ?? []))];
+  return [...new Set(principal.assignments.flatMap((a) => a.disciplines ?? []).map(disciplineKey))];
 }
 
 /**

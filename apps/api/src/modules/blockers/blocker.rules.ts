@@ -1,3 +1,4 @@
+import { disciplineKey } from '@pm/policy';
 import { createHash } from 'node:crypto';
 import { BLOCKER_CAUSE_BY_PARTY_TYPE, PARTY_TYPES } from '@pm/contracts';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
@@ -60,7 +61,7 @@ export function raiseFingerprint(input: RaiseBlocker): string {
     source.refType,
     source.refId,
     // Appended only when sent, so a fingerprint stored before the field existed still matches.
-    ...(input.discipline === undefined ? [] : [input.discipline]),
+    ...(input.discipline === undefined ? [] : [disciplineKey(input.discipline)]),
     ...(input.tradeId === undefined ? [] : [`trade:${input.tradeId}`]),
   ].map((value) => value ?? null);
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');

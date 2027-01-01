@@ -11,6 +11,8 @@ import {
   editInspectionRoute,
   type EditInspectionRequest,
   getInspectionRoute,
+  inspectionChoicesRoute,
+  type InspectionChoices,
   type InspectionDetail,
   type InspectionList,
   inspectionSlotRequestSchema,
@@ -93,6 +95,16 @@ export class InspectionController {
       items: page.items,
       nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, bound, page.next),
     };
+  }
+
+  @Route(inspectionChoicesRoute)
+  @RequirePermission('wir:view', inspectionRoute('wir:view'))
+  async choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<InspectionChoices> {
+    const { caller, scope } = this.callerOf(request, projectId);
+    return this.database.withScope(scope, (tx) => this.reads.choices(tx, caller));
   }
 
   @Route(getInspectionRoute)

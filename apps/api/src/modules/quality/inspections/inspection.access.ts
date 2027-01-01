@@ -1,4 +1,11 @@
-import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
+import {
+  decide,
+  disciplineKey,
+  distinctDisciplines,
+  type Permission,
+  type Principal,
+  type ResourceContext,
+} from '@pm/policy';
 import { inspectionVisibilityWithin, type InspectionVisibility } from '../inspection-visibility.js';
 
 /** What the policy and the visibility rule read of one request. */
@@ -128,11 +135,44 @@ export function reachOf(
       )
       .map((place) => place.id);
   const codes = new Set(
-    principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
+    principal.assignments.flatMap((a) =>
+      a.disciplines === 'all' ? [] : (a.disciplines ?? []).map(disciplineKey),
+    ),
   );
   return {
     ...callerOf(principal),
     own: new Map([...codes].map((code) => [code, at(code)])),
     other: at(ANOTHER_DISCIPLINE),
   };
+}
+
+/**
+ * What to offer someone who raises a request, each code as it will be stored. A limited caller gets
+ * their own codes. Anyone else may raise any discipline: they get the codes the project's
+ * appointments use as well.
+ */
+export function raisableDisciplines(
+  principal: Principal,
+  projectId: string,
+  projectCodes: readonly string[],
+): { disciplines: string[]; anyDiscipline: boolean } {
+  const raises = (discipline: string): boolean =>
+    [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])].some(
+      (locationPath) =>
+        decide({
+          principal,
+          permission: 'wir:create',
+          resource: {
+            ...anywhereResource(principal, projectId, 'wir:create'),
+            discipline,
+            ...(locationPath === undefined ? {} : { locationPath }),
+          },
+        }).effect === 'allow',
+    );
+  const listed = principal.assignments.flatMap((a) =>
+    a.disciplines === 'all' ? [] : (a.disciplines ?? []),
+  );
+  const anyDiscipline = raises(ANOTHER_DISCIPLINE);
+  const codes = anyDiscipline ? projectCodes : listed.filter(raises);
+  return { disciplines: distinctDisciplines(codes.map(disciplineKey)).sort(), anyDiscipline };
 }
