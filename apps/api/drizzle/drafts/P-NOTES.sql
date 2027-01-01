@@ -42,7 +42,7 @@ ALTER TABLE "drawing_notes" ADD CONSTRAINT "drawing_notes_attachment_id_grt_atta
 ALTER TABLE "drawing_notes" ADD CONSTRAINT "drawing_notes_revision_fk" FOREIGN KEY ("tenant_id","project_id","drawing_revision_id") REFERENCES "public"."drawing_revisions"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "drawing_notes" ADD CONSTRAINT "drawing_notes_author_fk" FOREIGN KEY ("tenant_id","author_user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "drawing_notes" ADD CONSTRAINT "drawing_notes_author_org_fk" FOREIGN KEY ("tenant_id","author_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "drawing_note_drafts_layer_uq" ON "drawing_note_drafts" USING btree ("tenant_id","drawing_revision_id","author_user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "drawing_note_drafts_layer_uq" ON "drawing_note_drafts" USING btree ("tenant_id","drawing_revision_id","owner_org_id","author_user_id");--> statement-breakpoint
 CREATE INDEX "drawing_notes_revision_idx" ON "drawing_notes" USING btree ("tenant_id","drawing_revision_id");--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "drawing_note_drafts" AS PERMISSIVE FOR ALL TO "pm_app" USING ("drawing_note_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_note_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("drawing_note_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_note_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "drawing_note_drafts" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("drawing_note_drafts"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("drawing_note_drafts"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
@@ -91,7 +91,8 @@ BEGIN
 		AND r.attachment_id = NEW.attachment_id AND r.file_sha256 = NEW.file_sha256
 	FOR SHARE;
 	IF NOT FOUND THEN
-		RAISE EXCEPTION 'notes are written on the file of a published revision' USING ERRCODE = 'check_violation';
+		RAISE EXCEPTION 'notes are written on the file of a published revision'
+			USING ERRCODE = 'check_violation', CONSTRAINT = 'drawing_note_revision';
 	END IF;
 	IF TG_TABLE_NAME = 'drawing_notes' THEN
 		NEW.shared_at := transaction_timestamp();

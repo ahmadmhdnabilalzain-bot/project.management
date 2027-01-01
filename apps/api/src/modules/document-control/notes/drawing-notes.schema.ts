@@ -90,10 +90,12 @@ export const drawingNoteDrafts = pgTable(
     return [
       ...rowKeys(table, 'drawing_note_drafts'),
       orgKey(table.tenantId, table.ownerOrgId, 'drawing_note_drafts_owner_org_fk'),
-      // One private layer per person and revision: two people never write the same row.
+      // One private layer per person, company and revision. The company is part of it: a person who
+      // changes company cannot see the layer left behind, and must be able to start another.
       uniqueIndex('drawing_note_drafts_layer_uq').on(
         table.tenantId,
         table.drawingRevisionId,
+        table.ownerOrgId,
         table.authorUserId,
       ),
       check('drawing_note_drafts_row_version_positive', sql`${table.rowVersion} >= 1`),

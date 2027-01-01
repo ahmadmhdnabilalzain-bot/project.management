@@ -14,7 +14,9 @@ import { markupLayerSchema } from './markup-api.js';
 
 export const DRAWING_NOTE_LIMITS = { sharedPerRevisionAndAuthor: 20 } as const;
 
-export const drawingNoteLayerSchema = markupLayerSchema.omit({ stepId: true, stepKey: true });
+export const drawingNoteLayerSchema = markupLayerSchema
+  .omit({ stepId: true, stepKey: true })
+  .extend({ organisationNameAr: z.string().nullable() });
 export type DrawingNoteLayer = z.infer<typeof drawingNoteLayerSchema>;
 
 export const drawingNotesSchema = z.object({
@@ -60,24 +62,44 @@ export const listDrawingNotesRoute = defineRoute({
   },
 });
 
+const savedLayer = {
+  description: 'The layer; the `ETag` is its row version',
+  schema: drawingNoteLayerSchema,
+};
+const unwritable = problem('The revision cannot be noted on, or a text holds an amount');
+
 export const putDrawingNoteRoute = defineRoute({
   operationId: 'putDrawingNote',
   method: 'put',
   path: `${NOTES}/me`,
   summary:
-    'Save the caller’s private layer: the whole layer. The first save has no `If-Match`; later saves need it.',
+    'Start the caller’s private layer: the whole layer. A layer that exists is saved by its id.',
   tags,
   responses: {
-    200: {
-      description: 'The layer; the `ETag` is its row version',
-      schema: drawingNoteLayerSchema,
-    },
+    200: savedLayer,
+    400: problem('Invalid request'),
+    403: forbidden,
+    404: hidden,
+    422: unwritable,
+    428: problem('A private layer exists already'),
+  },
+});
+
+/** A new layer starts at version 1 again, so a later save names the layer it read as well. */
+export const putDrawingNoteLayerRoute = defineRoute({
+  operationId: 'putDrawingNoteLayer',
+  method: 'put',
+  path: `${NOTES}/{layerId}`,
+  summary: 'Save the caller’s own private layer again: the whole layer. Needs `If-Match`.',
+  tags,
+  responses: {
+    200: savedLayer,
     400: problem('Invalid request'),
     403: forbidden,
     404: hidden,
     409: stale,
-    422: problem('The revision cannot be noted on, or a text holds an amount'),
-    428: problem('A layer exists and `If-Match` is missing'),
+    422: unwritable,
+    428: problem('`If-Match` is missing'),
   },
 });
 
@@ -100,9 +122,9 @@ export const deleteDrawingNoteRoute = defineRoute({
 export const shareDrawingNoteRoute = defineRoute({
   operationId: 'shareDrawingNote',
   method: 'post',
-  path: `${NOTES}/me/share`,
+  path: `${NOTES}/{layerId}/share`,
   summary:
-    'Turn the caller’s private layer into a shared copy that nobody can change. Needs `If-Match` (the layer as it was seen) and `Idempotency-Key`.',
+    'Turn the caller’s own private layer into a shared copy that nobody can change. Needs `If-Match` (the layer as it was seen) and `Idempotency-Key`.',
   tags,
   responses: {
     201: { description: 'The shared copy', schema: drawingNoteLayerSchema },

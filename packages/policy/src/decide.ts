@@ -26,6 +26,7 @@ import {
   split,
   stageOf,
   visibilityPermission,
+  asSeen,
   isAllowedWhileSuspended,
 } from './decision-rules.js';
 import type { RoleDefinition } from './types.js';
@@ -220,9 +221,10 @@ function canSee(
 ): boolean {
   const viewPermission = visibilityPermission(permission);
   if (viewPermission === undefined) return true;
-  if (explicitlyDenied(principal, viewPermission, resource)) return false;
+  const seen = asSeen(permission, resource);
+  if (explicitlyDenied(principal, viewPermission, seen)) return false;
   return principal.assignments.some(
-    (a) => evaluate(principal, a, viewPermission, resource, provisionalParty, true) === null,
+    (a) => evaluate(principal, a, viewPermission, seen, provisionalParty, true) === null,
   );
 }
 

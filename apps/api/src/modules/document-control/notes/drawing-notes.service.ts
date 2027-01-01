@@ -14,6 +14,7 @@ import {
 import type { Database } from '../../../platform/database/database.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { isCheckViolation } from '../../../platform/database/pg-errors.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import {
   fingerprintRequest,
@@ -65,6 +66,7 @@ const toLayer = (note: StoredNote, userId: string): DrawingNoteLayer => ({
   mine: note.authorUserId === userId,
   organisationId: note.organisationId,
   organisationName: note.organisationName,
+  organisationNameAr: note.organisationNameAr,
   colour: colourOf(note.authorUserId),
   rowVersion: note.rowVersion,
   savedAt: note.savedAt.toISOString(),
@@ -97,30 +99,18 @@ export class DrawingNotesService {
     });
   }
 
-  async save(
-    request: NotesRequest,
-    expectedRowVersion: number | undefined,
-    document: MarkupDocument,
-  ): Promise<DrawingNoteLayer> {
+  /** The first save of the caller's private layer on this revision. */
+  async start(request: NotesRequest, document: MarkupDocument): Promise<DrawingNoteLayer> {
     const { caller, projectId, revisionId } = request;
-    const { repository, moneyGuard, clock } = this.dependencies;
-    return this.inScope(request, async (tx) => {
-      const canvas = await this.writableCanvas(tx, request);
-      moneyGuard.checkAll(
-        Object.fromEntries(
-          document.annotations.map((annotation, index) => [
-            `annotations.${String(index)}.text`,
-            'text' in annotation ? annotation.text : undefined,
-          ]),
-        ),
-      );
-      const draft = await repository.ownDraft(tx, revisionId, caller.userId);
-      const now = clock.now();
-      let id: string;
-      if (draft === undefined) {
-        // The caller read a layer that is gone: it was shared or deleted since.
-        if (expectedRowVersion !== undefined) throw new StaleVersionError(expectedRowVersion, 0);
-        id = randomUUID();
+    const { repository, clock } = this.dependencies;
+    return this.writing(
+      this.inScope(request, async (tx) => {
+        const canvas = await this.writableCanvas(tx, request);
+        this.refuseAmounts(document);
+        if ((await repository.ownDraft(tx, revisionId, caller.userId)) !== undefined) {
+          throw new PreconditionRequiredError();
+        }
+        const id = randomUUID();
         const inserted = await repository.insertDraft(tx, {
           id,
           tenantId: caller.tenantId,
@@ -131,23 +121,30 @@ export class DrawingNotesService {
           attachmentId: canvas.id,
           fileSha256: canvas.sha256,
           document,
-          updatedAt: now,
+          updatedAt: clock.now(),
         });
         if (!inserted) throw new PreconditionRequiredError();
-      } else {
-        if (expectedRowVersion === undefined) throw new PreconditionRequiredError();
-        if (expectedRowVersion !== draft.rowVersion) {
-          throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
-        }
-        id = draft.id;
-        await repository.updateDraft(tx, id, { document, updatedAt: now });
-      }
-      await this.record(tx, request, 'drawing_note.save', {
-        layerId: id,
-        annotations: document.annotations.length,
-      });
-      return this.layer(tx, request, id);
-    });
+        return this.saved(tx, request, id, document);
+      }),
+    );
+  }
+
+  async save(
+    request: NotesRequest,
+    layerId: string,
+    expectedRowVersion: number,
+    document: MarkupDocument,
+  ): Promise<DrawingNoteLayer> {
+    const { repository, clock } = this.dependencies;
+    return this.writing(
+      this.inScope(request, async (tx) => {
+        await this.writableCanvas(tx, request);
+        this.refuseAmounts(document);
+        await this.seenDraft(tx, request, layerId, expectedRowVersion);
+        await repository.updateDraft(tx, layerId, { document, updatedAt: clock.now() });
+        return this.saved(tx, request, layerId, document);
+      }),
+    );
   }
 
   /** Any layer of the company, also on a superseded revision. A shared copy is not found here. */
@@ -173,9 +170,9 @@ export class DrawingNotesService {
     });
   }
 
-  async share(request: NotesRequest, key: string, expectedRowVersion: number) {
+  async share(request: NotesRequest, layerId: string, key: string, expectedRowVersion: number) {
     const { caller, scope, projectId, drawingId, revisionId } = request;
-    return this.dependencies.idempotency.execute(
+    const answer = this.dependencies.idempotency.execute(
       {
         tenantId: caller.tenantId,
         userId: caller.userId,
@@ -184,35 +181,33 @@ export class DrawingNotesService {
         fingerprint: fingerprintRequest({
           method: 'POST',
           routeTemplate: shareDrawingNoteRoute.path,
-          pathParams: { projectId, drawingId, revisionId },
+          pathParams: { projectId, drawingId, revisionId, layerId },
           body: { rowVersion: expectedRowVersion },
         }),
       },
       async (tx) => ({
         status: 201,
         headers: { 'content-type': 'application/json' },
-        body: await this.shareIn(tx, request, expectedRowVersion),
+        body: await this.shareIn(tx, request, layerId, expectedRowVersion),
       }),
       // A key outlives no permission: a replay shows the copy only to who may still read it.
       async (tx) => {
         await this.held(tx, request);
       },
     );
+    return this.writing(answer);
   }
 
   private async shareIn(
     tx: TenantTransaction,
     request: NotesRequest,
+    layerId: string,
     expectedRowVersion: number,
   ): Promise<DrawingNoteLayer> {
     const { caller, projectId, revisionId } = request;
     const { repository, clock } = this.dependencies;
     const canvas = await this.writableCanvas(tx, request);
-    const draft = await repository.ownDraft(tx, revisionId, caller.userId);
-    if (draft === undefined) throw new StaleVersionError(expectedRowVersion, 0);
-    if (draft.rowVersion !== expectedRowVersion) {
-      throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
-    }
+    const draft = await this.seenDraft(tx, request, layerId, expectedRowVersion);
     const { annotations } = draft.document as MarkupDocument;
     if (annotations.length === 0) throw nothingToShare();
     const shared = await repository.countShared(tx, revisionId, caller.userId);
@@ -236,6 +231,58 @@ export class DrawingNotesService {
       annotations: annotations.length,
     });
     return this.layer(tx, request, id);
+  }
+
+  /**
+   * The caller's own private layer, as it was read: the same layer at the same version. Another
+   * layer means the one read was shared or deleted since, whatever its version says.
+   */
+  private async seenDraft(
+    tx: TenantTransaction,
+    { caller, revisionId }: NotesRequest,
+    layerId: string,
+    expectedRowVersion: number,
+  ) {
+    const draft = await this.dependencies.repository.ownDraft(tx, revisionId, caller.userId);
+    if (draft?.id !== layerId) throw new StaleVersionError(expectedRowVersion, 0);
+    if (draft.rowVersion !== expectedRowVersion) {
+      throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
+    }
+    return draft;
+  }
+
+  private refuseAmounts(document: MarkupDocument): void {
+    this.dependencies.moneyGuard.checkAll(
+      Object.fromEntries(
+        document.annotations.map((annotation, index) => [
+          `annotations.${String(index)}.text`,
+          'text' in annotation ? annotation.text : undefined,
+        ]),
+      ),
+    );
+  }
+
+  /** The database checks the revision again as the row is written: a supersede may have won. */
+  private async writing<T>(work: Promise<T>): Promise<T> {
+    try {
+      return await work;
+    } catch (error) {
+      if (isCheckViolation(error, 'drawing_note_revision')) throw notPublished();
+      throw error;
+    }
+  }
+
+  private async saved(
+    tx: TenantTransaction,
+    request: NotesRequest,
+    layerId: string,
+    { annotations }: MarkupDocument,
+  ): Promise<DrawingNoteLayer> {
+    await this.record(tx, request, 'drawing_note.save', {
+      layerId,
+      annotations: annotations.length,
+    });
+    return this.layer(tx, request, layerId);
   }
 
   /** A revision the caller's company takes part in and holds. */

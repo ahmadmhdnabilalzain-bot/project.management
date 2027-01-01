@@ -15,10 +15,13 @@ export interface StoredNote {
   readonly authorUserId: string;
   readonly organisationId: string;
   readonly organisationName: string;
+  readonly organisationNameAr: string | null;
   readonly rowVersion: number | null;
   readonly savedAt: Date;
   readonly document: MarkupDocument;
 }
+
+const arabic = { organisationNameAr: organisations.legalNameAr };
 
 /** Row security gives a revision to its holders only, and a private layer to its company only. */
 export class DrawingNotesRepository {
@@ -34,34 +37,36 @@ export class DrawingNotesRepository {
   /** The shared copies, oldest first, then the private layers of the caller's company. */
   async notes(tx: TenantTransaction, revisionId: string): Promise<StoredNote[]> {
     const shared = await tx
-      .select({ note: drawingNotes, organisationName: organisations.legalNameEn })
+      .select({ note: drawingNotes, organisationName: organisations.legalNameEn, ...arabic })
       .from(drawingNotes)
       .innerJoin(organisations, eq(organisations.id, drawingNotes.authorOrgId))
       .where(eq(drawingNotes.drawingRevisionId, revisionId))
       .orderBy(asc(drawingNotes.sharedAt), asc(drawingNotes.id));
     const drafts = await tx
-      .select({ note: drawingNoteDrafts, organisationName: organisations.legalNameEn })
+      .select({ note: drawingNoteDrafts, organisationName: organisations.legalNameEn, ...arabic })
       .from(drawingNoteDrafts)
       .innerJoin(organisations, eq(organisations.id, drawingNoteDrafts.ownerOrgId))
       .where(eq(drawingNoteDrafts.drawingRevisionId, revisionId))
       .orderBy(asc(drawingNoteDrafts.updatedAt), asc(drawingNoteDrafts.id));
     return [
-      ...shared.map(({ note, organisationName }) => ({
+      ...shared.map(({ note, organisationName, organisationNameAr }) => ({
         layerId: note.id,
         state: 'sealed' as const,
         authorUserId: note.authorUserId,
         organisationId: note.authorOrgId,
         organisationName,
+        organisationNameAr,
         rowVersion: null,
         savedAt: note.sharedAt,
         document: note.document as MarkupDocument,
       })),
-      ...drafts.map(({ note, organisationName }) => ({
+      ...drafts.map(({ note, organisationName, organisationNameAr }) => ({
         layerId: note.id,
         state: 'draft' as const,
         authorUserId: note.authorUserId,
         organisationId: note.ownerOrgId,
         organisationName,
+        organisationNameAr,
         rowVersion: note.rowVersion,
         savedAt: note.updatedAt,
         document: note.document as MarkupDocument,

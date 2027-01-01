@@ -24,6 +24,21 @@ describe('drawing_note:create', () => {
     expect(visibilityPermission('drawing_note:create')).toBe('drawing:view');
   });
 
+  // The register shows every drawing to everyone on the project, so a person limited to another
+  // discipline sees the notes of this one, and is told that writing is not theirs.
+  it('refuses a person limited to another discipline, who may still see the drawing', () => {
+    const decision = decide({
+      principal: principal(
+        [assignment('site_engineer', { disciplines: ['STR'], locationPrefixes: 'all' })],
+        'contractor',
+      ),
+      permission: 'drawing_note:create',
+      resource: resource({ discipline: 'ARC' }),
+    });
+
+    expect(decision).toMatchObject({ effect: 'deny', visibility: 'visible' });
+  });
+
   it.each([
     ['read_only_auditor', 'visible'],
     ['storekeeper', 'hidden'],

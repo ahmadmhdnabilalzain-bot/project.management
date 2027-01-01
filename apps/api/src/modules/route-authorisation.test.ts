@@ -338,6 +338,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingNotesController.remove',
   'DrawingNotesController.save',
   'DrawingNotesController.share',
+  'DrawingNotesController.start',
   // As the work package choices: a read under `submittal:create`.
   // Work inspections are site records: raising, answering, sending, booking and cancelling.
   'InspectionController.accept',

@@ -7,6 +7,7 @@ import {
   type MarkupDocument,
   markupDocumentSchema,
   PROBLEM_CODES,
+  putDrawingNoteLayerRoute,
   putDrawingNoteRoute,
   shareDrawingNoteRoute,
 } from '@pm/contracts';
@@ -48,6 +49,11 @@ function requestOf(
   return { caller: { tenantId, userId, orgId }, scope, projectId, drawingId, revisionId };
 }
 
+function withEtag(reply: FastifyReply, layer: DrawingNoteLayer): DrawingNoteLayer {
+  reply.header('etag', formatRowVersionEtag(layer.rowVersion ?? 1));
+  return layer;
+}
+
 /**
  * Reading asks for the drawing register; writing and sharing ask for `drawing_note:create` on the
  * drawing's discipline and location. Which revision a company may see is row security.
@@ -79,22 +85,32 @@ export class DrawingNotesController {
 
   @Route(putDrawingNoteRoute)
   @RequirePermission('drawing_note:create', noteResource)
+  async start(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Body(new ZodValidationPipe(markupDocumentSchema)) body: MarkupDocument,
+  ): Promise<DrawingNoteLayer> {
+    const at = requestOf(request, projectId, drawingId, revisionId);
+    return withEtag(reply, await this.notes.start(at, body));
+  }
+
+  @Route(putDrawingNoteLayerRoute)
+  @RequirePermission('drawing_note:create', noteResource)
   async save(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('drawingId', idPipe) drawingId: string,
     @Param('revisionId', idPipe) revisionId: string,
+    @Param('layerId', idPipe) layerId: string,
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(markupDocumentSchema)) body: MarkupDocument,
   ): Promise<DrawingNoteLayer> {
-    const layer = await this.notes.save(
-      requestOf(request, projectId, drawingId, revisionId),
-      ifMatch === undefined ? undefined : parseIfMatch(ifMatch),
-      body,
-    );
-    reply.header('etag', formatRowVersionEtag(layer.rowVersion ?? 1));
-    return layer;
+    const at = requestOf(request, projectId, drawingId, revisionId);
+    return withEtag(reply, await this.notes.save(at, layerId, parseIfMatch(ifMatch), body));
   }
 
   @Route(deleteDrawingNoteRoute)
@@ -122,6 +138,7 @@ export class DrawingNotesController {
     @Param('projectId', idPipe) projectId: string,
     @Param('drawingId', idPipe) drawingId: string,
     @Param('revisionId', idPipe) revisionId: string,
+    @Param('layerId', idPipe) layerId: string,
     @Headers('if-match') ifMatch: string | undefined,
     @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
   ): Promise<DrawingNoteLayer> {
@@ -129,6 +146,7 @@ export class DrawingNotesController {
     if (key === undefined) throw new Error('A required idempotency key is never absent.');
     const { response, replayed } = await this.notes.share(
       requestOf(request, projectId, drawingId, revisionId),
+      layerId,
       key,
       parseIfMatch(ifMatch),
     );

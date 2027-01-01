@@ -3,7 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { RecordFileLinks } from '../../src/modules/attachments/record-file-links.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
-import type { DrawingNoteLayer, DrawingNotesResponse, MarkupDocument } from '@pm/contracts';
+import {
+  DRAWING_NOTE_LIMITS,
+  type DrawingNoteLayer,
+  type DrawingNotesResponse,
+  type MarkupDocument,
+} from '@pm/contracts';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
@@ -70,7 +75,7 @@ const post = (who: SignedIn, url: string, payload: object, headers: Record<strin
   );
 
 /** A shop drawing with its first revision in work in progress, its file uploaded and scanned. */
-async function drawingWithFile(author: SignedIn) {
+async function drawingWithFile(author: SignedIn, contentType?: string) {
   const drawing = await post(author, base, {
     titleEn: 'Ground floor plan',
     disciplineCode: 'ARC',
@@ -87,6 +92,7 @@ async function drawingWithFile(author: SignedIn) {
     userId: author.person.userId,
     orgId: author.person.organisationId,
     revisionId: revision.id,
+    ...(contentType === undefined ? {} : { contentType }),
   });
   return { drawingId: id, revisionId: revision.id, at: `${base}/${id}/revisions/${revision.id}` };
 }
@@ -148,8 +154,8 @@ const marks = (text = WORDS): MarkupDocument => ({
 });
 
 /** A published drawing of `author` that `reader` holds. */
-async function published(author: SignedIn, reader?: SignedIn) {
-  const drawing = await drawingWithFile(author);
+async function published(author: SignedIn, reader?: SignedIn, contentType?: string) {
+  const drawing = await drawingWithFile(author, contentType);
   const shared = await post(
     author,
     `${drawing.at}/share`,
@@ -188,8 +194,18 @@ const change = (
     payload,
   );
 
-const save = (who: SignedIn, notes: string, version?: number, document = marks()) =>
-  change(who, 'PUT', `${notes}/me`, version, document);
+/** The first save of a layer. */
+const save = (who: SignedIn, notes: string, document = marks()) =>
+  change(who, 'PUT', `${notes}/me`, undefined, document);
+
+/** Every later save names the layer it read, and its version. */
+const resave = (
+  who: SignedIn,
+  notes: string,
+  layerId: string,
+  version: number | undefined,
+  document = marks(),
+) => change(who, 'PUT', `${notes}/${layerId}`, version, document);
 
 async function saved(who: SignedIn, notes: string): Promise<DrawingNoteLayer> {
   const answer = await save(who, notes);
@@ -197,10 +213,16 @@ async function saved(who: SignedIn, notes: string): Promise<DrawingNoteLayer> {
   return answer.json<DrawingNoteLayer>();
 }
 
-const shareNote = (who: SignedIn, notes: string, version: number, key = randomUUID()) =>
+const shareNote = (
+  who: SignedIn,
+  notes: string,
+  layerId: string,
+  version: number,
+  key = randomUUID(),
+) =>
   post(
     who,
-    `${notes}/me/share`,
+    `${notes}/${layerId}/share`,
     {},
     { 'if-match': `"${String(version)}"`, 'idempotency-key': `"${key}"` },
   );
@@ -244,12 +266,14 @@ describe('a private note on a published drawing', () => {
   it('is saved whole, and a stale or unconditional second save is refused', async () => {
     const author = await documentController();
     const { notes } = await published(author);
-    await saved(author, notes);
+    const { layerId } = await saved(author, notes);
 
-    const unconditional = await save(author, notes);
-    const second = await save(author, notes, 1, marks('Moved'));
-    const stale = await save(author, notes, 1);
+    const again = await save(author, notes);
+    const unconditional = await resave(author, notes, layerId, undefined);
+    const second = await resave(author, notes, layerId, 1, marks('Moved'));
+    const stale = await resave(author, notes, layerId, 1);
 
+    expect(again.statusCode, again.body).toBe(428);
     expect(unconditional.statusCode, unconditional.body).toBe(428);
     expect(second.json<DrawingNoteLayer>().rowVersion).toBe(2);
     expect(second.headers.etag).toBe('"2"');
@@ -280,7 +304,7 @@ describe('a private note on a published drawing', () => {
     const author = await documentController();
     const { notes } = await published(author);
 
-    const refused = await save(author, notes, undefined, marks('Extra cost AED 4,500'));
+    const refused = await save(author, notes, marks('Extra cost AED 4,500'));
 
     expect(refused.statusCode, refused.body).toBe(422);
     expect((await read(author, notes)).data).toEqual([]);
@@ -294,7 +318,7 @@ describe('a private note on a published drawing', () => {
 
     const draft = await saved(engineer, notes);
     expect((await read(engineer, notes)).editable).toBe(true);
-    const shared = await shareNote(engineer, notes, 1);
+    const shared = await shareNote(engineer, notes, draft.layerId, 1);
 
     expect(shared.statusCode, shared.body).toBe(201);
     expect((await read(reader, notes)).data).toMatchObject([{ state: 'sealed', mine: false }]);
@@ -319,7 +343,7 @@ describe('a private note on a published drawing', () => {
 
     for (const who of [storekeeper, stranger]) {
       expect((await save(who, notes)).statusCode).toBe(404);
-      expect((await shareNote(who, notes, 1)).statusCode).toBe(404);
+      expect((await shareNote(who, notes, randomUUID(), 1)).statusCode).toBe(404);
       expect((await list(who, notes)).statusCode).toBe(404);
     }
   });
@@ -328,7 +352,7 @@ describe('a private note on a published drawing', () => {
     const author = await documentController();
     const { notes } = await published(author);
 
-    const refused = await save(author, notes, undefined, {
+    const refused = await save(author, notes, {
       schema: 1,
       annotations: [{ page: 2001, kind: 'cloud', geometry: { rect: [1, 2, 3, 4] } }],
     });
@@ -345,8 +369,8 @@ describe('sharing a note', () => {
     const draft = await saved(author, notes);
     const key = randomUUID();
 
-    const shared = await shareNote(author, notes, 1, key);
-    const replay = await shareNote(author, notes, 1, key);
+    const shared = await shareNote(author, notes, draft.layerId, 1, key);
+    const replay = await shareNote(author, notes, draft.layerId, 1, key);
 
     expect(shared.statusCode, shared.body).toBe(201);
     const copy = shared.json<DrawingNoteLayer>();
@@ -386,19 +410,302 @@ describe('sharing a note', () => {
   it('needs the layer as it was seen, and something drawn on it', async () => {
     const author = await documentController();
     const { notes } = await published(author);
-    const nothing = await shareNote(author, notes, 1);
-    await save(author, notes, undefined, { schema: 1, annotations: [] });
+    const nothing = await shareNote(author, notes, randomUUID(), 1);
+    const { layerId } = (
+      await save(author, notes, { schema: 1, annotations: [] })
+    ).json<DrawingNoteLayer>();
 
-    const empty = await shareNote(author, notes, 1);
-    await save(author, notes, 1);
-    const stale = await shareNote(author, notes, 1);
+    const empty = await shareNote(author, notes, layerId, 1);
+    await resave(author, notes, layerId, 1);
+    const stale = await shareNote(author, notes, layerId, 1);
 
     expect(nothing.statusCode, nothing.body).toBe(409);
     expect(empty.statusCode, empty.body).toBe(422);
     expect(stale.statusCode, stale.body).toBe(409);
   });
+
+  // A new layer starts at version 1 again, so a version alone would name the wrong layer.
+  it('never lets an old tab share or overwrite a newer draft it did not show', async () => {
+    const author = await documentController();
+    const reader = await documentController();
+    const { notes } = await published(author, reader);
+    const first = await saved(author, notes);
+    const key = randomUUID();
+    const sent = await shareNote(author, notes, first.layerId, 1, key);
+    expect(sent.statusCode, sent.body).toBe(201);
+    const second = await saved(author, notes);
+
+    const oldShare = await shareNote(author, notes, first.layerId, 1);
+    const oldSave = await resave(author, notes, first.layerId, 1, marks('Old tab'));
+    const keyReused = await shareNote(author, notes, second.layerId, 1, key);
+
+    expect(oldShare.statusCode, oldShare.body).toBe(409);
+    expect(oldSave.statusCode, oldSave.body).toBe(409);
+    expect(keyReused.statusCode, keyReused.body).toBe(422);
+    expect((await read(reader, notes)).data).toMatchObject([
+      { layerId: sent.json<DrawingNoteLayer>().layerId },
+    ]);
+    expect((await read(author, notes)).myDraftLayerId).toBe(second.layerId);
+  });
+
+  it('does not let a colleague save or share a layer that is not their own', async () => {
+    const author = await documentController();
+    const { notes } = await published(author);
+    const colleague = await colleagueOf(author, 'contractor_document_controller');
+    const { layerId } = await saved(author, notes);
+
+    const theirSave = await resave(colleague, notes, layerId, 1, marks('Theirs'));
+    const theirShare = await shareNote(colleague, notes, layerId, 1);
+
+    expect(theirSave.statusCode, theirSave.body).toBe(409);
+    expect(theirShare.statusCode, theirShare.body).toBe(409);
+    expect((await read(author, notes)).data).toMatchObject([{ state: 'draft', document: marks() }]);
+  });
+
+  it('stops at twenty shared layers of one person on a revision', async () => {
+    const author = await documentController();
+    const { notes } = await published(author);
+    for (let shared = 0; shared < DRAWING_NOTE_LIMITS.sharedPerRevisionAndAuthor; shared += 1) {
+      const { layerId } = await saved(author, notes);
+      expect((await shareNote(author, notes, layerId, 1)).statusCode).toBe(201);
+    }
+    const { layerId } = await saved(author, notes);
+
+    const refused = await shareNote(author, notes, layerId, 1);
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect((await read(author, notes)).myDraftLayerId).toBe(layerId);
+  });
+
+  it('shows no copy to a repeated share once the company has left', async () => {
+    const author = await documentController();
+    const reader = await documentController();
+    const { notes } = await published(author, reader);
+    const { layerId } = await saved(reader, notes);
+    const key = randomUUID();
+    expect((await shareNote(reader, notes, layerId, 1, key)).statusCode).toBe(201);
+    await run(`update participants set status = 'removed' where id = $1`, [
+      reader.person.participantId,
+    ]);
+
+    const replay = await shareNote(reader, notes, layerId, 1, key);
+
+    expect([403, 404]).toContain(replay.statusCode);
+    expect(replay.body).not.toContain('Core drill');
+  });
 });
 
+/** A person of another side of the project, with the role that side gives. */
+async function partyOf(partyType: string, roleKey: string): Promise<SignedIn> {
+  const person = await people.seat(PROJECT, partyType);
+  await run(
+    `update project_member_roles set role_key = $2,
+       abac_conditions = '{"disciplines": "all", "locations": "all"}'
+     where project_member_id in (select id from project_members where user_id = $1)`,
+    [person.userId, roleKey],
+  );
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return { person, browser };
+}
+
+describe.each([
+  ['client', 'developer', 'developer_representative'],
+  ['consultant', 'lead_consultant', 'resident_engineer'],
+])('notes for the %s', (_side, partyType, role) => {
+  it('keeps private layers apart, and shows shared copies to holders of the drawing', async () => {
+    const author = await documentController();
+    const holder = await partyOf(partyType, role);
+    const { notes } = await published(author, holder);
+    // Publication gives the revision to the companies on the project then; this one joins later.
+    const outsider = await partyOf(partyType, role);
+    const theirs = await saved(author, notes);
+
+    expect((await read(holder, notes)).data).toEqual([]);
+    const own = await saved(holder, notes);
+    expect((await read(author, notes)).data).toMatchObject([{ layerId: theirs.layerId }]);
+    expect((await read(holder, notes)).data).toMatchObject([{ layerId: own.layerId }]);
+
+    const shared = await shareNote(holder, notes, own.layerId, 1);
+    expect(shared.statusCode, shared.body).toBe(201);
+    const copy = shared.json<DrawingNoteLayer>();
+    expect((await read(author, notes)).data).toMatchObject([
+      { layerId: copy.layerId, state: 'sealed', mine: false },
+      { layerId: theirs.layerId, state: 'draft' },
+    ]);
+    const next = await saved(holder, notes);
+    const removed = await change(holder, 'DELETE', `${notes}/${next.layerId}`, 1);
+    expect(removed.statusCode, removed.body).toBe(200);
+
+    for (const refused of [
+      await list(outsider, notes),
+      await save(outsider, notes),
+      await resave(outsider, notes, theirs.layerId, 1),
+      await shareNote(outsider, notes, theirs.layerId, 1),
+      await change(outsider, 'DELETE', `${notes}/${theirs.layerId}`, 1),
+    ]) {
+      expect(refused.statusCode, refused.body).toBe(404);
+    }
+  });
+});
+
+describe('what a person may do at this moment', () => {
+  it('lets a person limited to another discipline read the notes and write none', async () => {
+    const author = await documentController();
+    const { notes } = await published(author);
+    const engineer = await colleagueOf(author, 'site_engineer');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines": ["STR"], "locations": "all"}'
+       where project_member_id in (select id from project_members where user_id = $1)`,
+      [engineer.person.userId],
+    );
+
+    const seen = await read(engineer, notes);
+    const written = await save(engineer, notes);
+
+    expect(seen.editable).toBe(false);
+    expect(written.statusCode, written.body).toBe(403);
+  });
+
+  it('refuses a person whose role is taken away during the session', async () => {
+    const author = await documentController();
+    const { notes } = await published(author);
+    const engineer = await colleagueOf(author, 'site_engineer');
+    const { layerId } = await saved(engineer, notes);
+
+    await run(
+      `delete from project_member_roles
+       where project_member_id in (select id from project_members where user_id = $1)`,
+      [engineer.person.userId],
+    );
+
+    expect([403, 404]).toContain((await list(engineer, notes)).statusCode);
+    expect([403, 404]).toContain((await resave(engineer, notes, layerId, 1)).statusCode);
+    expect([403, 404]).toContain((await shareNote(engineer, notes, layerId, 1)).statusCode);
+  });
+
+  it('deletes only the version it saw, and only with a condition', async () => {
+    const author = await documentController();
+    const { notes } = await published(author);
+    const { layerId } = await saved(author, notes);
+    await resave(author, notes, layerId, 1, marks('Moved'));
+
+    const old = await change(author, 'DELETE', `${notes}/${layerId}`, 1);
+    const unconditional = await change(author, 'DELETE', `${notes}/${layerId}`, undefined);
+
+    expect(old.statusCode, old.body).toBe(409);
+    expect(unconditional.statusCode, unconditional.body).toBe(428);
+    expect((await read(author, notes)).myDraftLayerId).toBe(layerId);
+  });
+
+  it('takes no notes on a revision whose file is not a PDF', async () => {
+    const author = await documentController();
+    const { notes } = await published(author, undefined, 'image/png');
+
+    const refused = await save(author, notes);
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(await read(author, notes)).toMatchObject({ canvasFileId: null, editable: false });
+  });
+
+  it('lets a person who moved to another company start a layer of their own there', async () => {
+    const author = await documentController();
+    const other = await documentController();
+    const { notes } = await published(author, other);
+    const mover = await colleagueOf(author, 'site_engineer');
+    await saved(mover, notes);
+
+    // A membership never moves: the old one ends, and the person joins the other company.
+    const { userId } = mover.person;
+    await run(
+      `delete from project_member_roles
+       where project_member_id in (select id from project_members where user_id = $1)`,
+      [userId],
+    );
+    await run(`delete from project_members where user_id = $1`, [userId]);
+    await run(`delete from memberships where user_id = $1`, [userId]);
+    await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
+      TENANT,
+      userId,
+      other.person.organisationId,
+    ]);
+    const seatId = randomUUID();
+    await run(
+      `insert into project_members (id, tenant_id, project_id, user_id, participant_id)
+       values ($1, $2, $3, $4, $5)`,
+      [seatId, TENANT, PROJECT, userId, other.person.participantId],
+    );
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       values ($1, $2, 'site_engineer', '{"disciplines": "all", "locations": "all"}')`,
+      [TENANT, seatId],
+    );
+    const browser = new Browser(app);
+    await browser.signIn(mover.person.subject);
+    const moved = { person: mover.person, browser };
+
+    const first = await save(moved, notes, marks('From the new company'));
+
+    expect(first.statusCode, first.body).toBe(200);
+    expect((await read(moved, notes)).data).toMatchObject([
+      { organisationId: other.person.organisationId },
+    ]);
+  });
+
+  it('names the company of a layer in both languages', async () => {
+    const author = await documentController();
+    const { notes } = await published(author);
+    await run(`update organisations set legal_name_ar = $2 where id = $1`, [
+      author.person.organisationId,
+      'شركة',
+    ]);
+
+    const layer = await saved(author, notes);
+
+    expect(layer).toMatchObject({ organisationName: 'Org', organisationNameAr: 'شركة' });
+  });
+});
+
+// The revision is checked when the note is written; a supersede can land in between.
+describe('a note that races a supersede', () => {
+  async function whileSuperseding(revisionId: string, act: () => ReturnType<typeof save>) {
+    const holder = await fixture.adminPool.connect();
+    try {
+      await holder.query('begin');
+      await holder.query(
+        `update drawing_revisions set container = 'archived', archive_reason = 'superseded' where id = $1`,
+        [revisionId],
+      );
+      const answer = act();
+      await expect
+        .poll(
+          async () =>
+            (await run(`select 1 from pg_stat_activity where wait_event_type = 'Lock'`, []))
+              .rowCount,
+          { timeout: 10_000 },
+        )
+        .toBeGreaterThan(0);
+      await holder.query('commit');
+      return await answer;
+    } finally {
+      holder.release();
+    }
+  }
+
+  it('is answered 422 for a first save and for a share', async () => {
+    const author = await documentController();
+    const saving = await published(author);
+    const refusedSave = await whileSuperseding(saving.revisionId, () => save(author, saving.notes));
+    const sharing = await published(author);
+    const { layerId } = await saved(author, sharing.notes);
+    const refusedShare = await whileSuperseding(sharing.revisionId, () =>
+      shareNote(author, sharing.notes, layerId, 1),
+    );
+
+    expect(refusedSave.statusCode, refusedSave.body).toBe(422);
+    expect(refusedShare.statusCode, refusedShare.body).toBe(422);
+  });
+});
 describe('the revision a note belongs to', () => {
   it('takes none before it is published', async () => {
     const author = await documentController();
@@ -415,8 +722,8 @@ describe('the revision a note belongs to', () => {
     const author = await documentController();
     const reader = await documentController();
     const { notes, drawingId } = await published(author, reader);
-    await saved(author, notes);
-    expect((await shareNote(author, notes, 1)).statusCode).toBe(201);
+    const sent = await saved(author, notes);
+    expect((await shareNote(author, notes, sent.layerId, 1)).statusCode).toBe(201);
     const left = await saved(author, notes);
     const next = (
       await post(author, `${base}/${drawingId}/revisions`, { reasonForIssue: 'Second issue' })
@@ -436,8 +743,8 @@ describe('the revision a note belongs to', () => {
     );
     await publish(author, drawingId, next.id);
 
-    const saveAfter = await save(author, notes, 1);
-    const shareAfter = await shareNote(author, notes, 1);
+    const saveAfter = await resave(author, notes, left.layerId, 1);
+    const shareAfter = await shareNote(author, notes, left.layerId, 1);
     const old = await read(reader, notes);
 
     expect(saveAfter.statusCode, saveAfter.body).toBe(422);
@@ -456,19 +763,19 @@ describe('a company that lost its place', () => {
     const author = await documentController();
     const reader = await documentController();
     const { notes } = await published(author, reader);
-    await saved(reader, notes);
+    const { layerId } = await saved(reader, notes);
 
     await run(`update participants set status = 'suspended' where id = $1`, [
       reader.person.participantId,
     ]);
-    const whileSuspended = await save(reader, notes, 1);
-    const sharing = await shareNote(reader, notes, 1);
+    const whileSuspended = await resave(reader, notes, layerId, 1);
+    const sharing = await shareNote(reader, notes, layerId, 1);
     expect((await read(reader, notes)).editable).toBe(false);
     await run(`update participants set status = 'removed' where id = $1`, [
       reader.person.participantId,
     ]);
     const afterRemoval = await list(reader, notes);
-    const writing = await save(reader, notes, 1);
+    const writing = await resave(reader, notes, layerId, 1);
 
     expect(whileSuspended.statusCode, whileSuspended.body).toBe(403);
     expect(sharing.statusCode, sharing.body).toBe(403);

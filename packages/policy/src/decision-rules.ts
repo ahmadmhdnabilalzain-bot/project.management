@@ -13,6 +13,7 @@ import {
 } from './party-narrowing.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
 import { type Principal, ReasonCode, type ResourceContext, type RoleAssignment } from './model.js';
+import type { DimensionlessType } from './dimensionless.js';
 import { isWithinPrefix } from './location.js';
 import type { RoleDefinition } from './types.js';
 
@@ -60,17 +61,30 @@ export function grants(assignment: RoleAssignment, permission: string): boolean 
   );
 }
 
-/** Resources without a `view` of their own, seen by whoever sees what they hang on. */
-const SEEN_THROUGH: ReadonlyMap<string, Permission> = new Map([['drawing_note', 'drawing:view']]);
+/**
+ * Resources without a `view` of their own, seen by whoever sees what they hang on. `listedAs` is the
+ * list that shows the thing hung on, when that list belongs to no trade and no area: a person is
+ * then not told that a record on a drawing they can open does not exist.
+ */
+const SEEN_THROUGH: ReadonlyMap<string, { view: Permission; listedAs?: DimensionlessType }> =
+  new Map([['drawing_note', { view: 'drawing:view', listedAs: 'drawing_register' }]]);
 
 /** The permission that lets a principal see a record of the same resource, if the catalogue has one. */
 export function visibilityPermission(permission: Permission): Permission | undefined {
   const { resource } = split(permission);
   const seenThrough = SEEN_THROUGH.get(resource);
-  if (seenThrough !== undefined) return seenThrough;
+  if (seenThrough !== undefined) return seenThrough.view;
   return ['view', 'read']
     .map((action) => `${resource}:${action}`)
     .find((candidate): candidate is Permission => KNOWN.has(candidate));
+}
+
+/** The resource as the question "may this person see it" is put for `permission`. */
+export function asSeen(permission: Permission, resource: ResourceContext): ResourceContext {
+  const listedAs = SEEN_THROUGH.get(split(permission).resource)?.listedAs;
+  if (listedAs === undefined) return resource;
+  const { discipline: _discipline, locationPath: _locationPath, ...rest } = resource;
+  return { ...rest, dimensions: 'none', resourceType: listedAs };
 }
 
 export function scopeApplies(assignment: RoleAssignment, resource: ResourceContext): boolean {

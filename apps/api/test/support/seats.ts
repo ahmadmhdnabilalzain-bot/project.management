@@ -13,11 +13,11 @@ type Run = (text: string, values: unknown[]) => Promise<unknown>;
 
 /** People of one tenant with a sign-in, a company and a seat, written straight into the tables. */
 export function seatsOn(run: Run, tenantId: string) {
-  const organisation = async (name: string): Promise<string> => {
+  const organisation = async (name: string, partyType = 'main_contractor'): Promise<string> => {
     const id = randomUUID();
     await run(
-      `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, $3, '{main_contractor}')`,
-      [id, tenantId, name],
+      `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, $3, array[$4])`,
+      [id, tenantId, name, partyType],
     );
     return id;
   };
@@ -35,13 +35,14 @@ export function seatsOn(run: Run, tenantId: string) {
     userId: string,
     organisationId: string,
     projectId: string,
+    partyType = 'main_contractor',
   ): Promise<string> => {
     const participantId = randomUUID();
     const memberId = randomUUID();
     await run(
       `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
-       values ($1, $2, $3, $4, 'main_contractor', 'active')`,
-      [participantId, tenantId, projectId, organisationId],
+       values ($1, $2, $3, $4, $5, 'active')`,
+      [participantId, tenantId, projectId, organisationId, partyType],
     );
     await run(
       `insert into project_members (id, tenant_id, project_id, user_id, participant_id) values ($1, $2, $3, $4, $5)`,
@@ -54,8 +55,8 @@ export function seatsOn(run: Run, tenantId: string) {
     return participantId;
   };
 
-  /** A contractor project manager seated on the project, linked to a sign-in. */
-  const seat = async (projectId: string): Promise<Person> => {
+  /** A project manager seated on the project, linked to a sign-in; a contractor unless told. */
+  const seat = async (projectId: string, partyType = 'main_contractor'): Promise<Person> => {
     const identityId = randomUUID();
     const userId = randomUUID();
     const subject = randomUUID();
@@ -72,9 +73,9 @@ export function seatsOn(run: Run, tenantId: string) {
       identityId,
       tenantId,
     ]);
-    const organisationId = await organisation('Org');
+    const organisationId = await organisation('Org', partyType);
     await join(userId, organisationId);
-    const participantId = await sit(userId, organisationId, projectId);
+    const participantId = await sit(userId, organisationId, projectId, partyType);
     return { userId, identityId, organisationId, participantId, subject };
   };
 

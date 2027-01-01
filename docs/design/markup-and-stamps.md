@@ -102,10 +102,13 @@ are those of §3, without a step.
 | Method and path | Permission | Notes |
 | --- | --- | --- |
 | `GET /drawings/{id}/revisions/{revisionId}/notes` | `drawing:view` | Shared copies, and the private layers of the caller's company |
-| `PUT .../notes/me` | `drawing_note:create` | The caller's private layer; `If-Match` after the first save |
-| `DELETE .../notes/{layerId}` | `drawing_note:create` | A private layer of the company |
-| `POST .../notes/me/share` | `drawing_note:create` | `If-Match` and `Idempotency-Key` |
+| `PUT .../notes/me` | `drawing_note:create` | The first save of the caller's private layer |
+| `PUT .../notes/{layerId}` | `drawing_note:create` | A later save of one's own layer; `If-Match` |
+| `DELETE .../notes/{layerId}` | `drawing_note:create` | A private layer of the company; `If-Match` |
+| `POST .../notes/{layerId}/share` | `drawing_note:create` | One's own layer; `If-Match` and `Idempotency-Key` |
 
+- **A later save and a share name the layer.** A new layer starts again at version 1, so a version
+  alone would let an old tab publish, for good, a newer draft it never showed.
 - **Private** means the company that wrote it. Row security allows no other.
 - **Who writes.** `drawing_note:create`, a permission of its own because a mark in a review is an
   official act and a note is not. Every role that opens drawings holds it, on every side, except
