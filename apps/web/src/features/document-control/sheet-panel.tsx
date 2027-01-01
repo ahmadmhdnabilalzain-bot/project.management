@@ -6,6 +6,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { useSheetLink } from './drawing-queries';
 import { isRefusal, refusalKey } from './file-access';
 import { SheetRefusedError } from './sheet-source';
+import type { SheetLayer } from './sheet-layer';
 import { Statement } from './sheet-statement';
 
 /** The PDF library is its own chunk, fetched only when a sheet is shown. */
@@ -15,6 +16,8 @@ interface SheetPanelProps {
   readonly projectId: string;
   readonly drawing: DrawingDetail;
   readonly revision: DrawingRevision;
+  /** What lies on top of the sheet, such as pins. */
+  readonly layer?: SheetLayer | undefined;
 }
 
 /** The sheet of the revision shown, or a plain statement of why there is none. */
@@ -24,7 +27,9 @@ export function SheetPanel(props: SheetPanelProps) {
   // A dense sheet is slow on a phone (design §8), so there it is drawn only when asked for. Once
   // shown it stays: narrowing the window must not throw away the page and zoom.
   const [isShown, setShown] = useState(!isPhone);
-  if (!isPhone && !isShown) setShown(true);
+  // Also when something on the sheet was asked for, such as a pin from its list.
+  const isWanted = props.layer?.focus !== undefined || props.layer?.keysWanted !== undefined;
+  if ((!isPhone || isWanted) && !isShown) setShown(true);
 
   if (!isShown) {
     return (
@@ -41,7 +46,7 @@ export function SheetPanel(props: SheetPanelProps) {
   return <LinkedSheet {...props} />;
 }
 
-function LinkedSheet({ projectId, drawing, revision }: SheetPanelProps) {
+function LinkedSheet({ projectId, drawing, revision, layer }: SheetPanelProps) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const link = useSheetLink(user, projectId, drawing.id, revision);
@@ -75,6 +80,7 @@ function LinkedSheet({ projectId, drawing, revision }: SheetPanelProps) {
     <Suspense fallback={<Skeleton />}>
       <SheetViewer
         url={link.data.url}
+        layer={layer}
         renewUrl={renewUrl}
         refusal={refusal}
         // The name of the sheet says what the red strip says.

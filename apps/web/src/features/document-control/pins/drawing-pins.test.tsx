@@ -1,0 +1,298 @@
+import { createPinRoute, placePinRoute, removePinRoute } from '@pm/contracts';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../../test/fake-api';
+import { blocker } from '../../../test/fake-blockers';
+import { detail, SUPERSEDED } from '../../../test/fake-drawings';
+import { fakePins, pin, type FakePins } from '../../../test/fake-pins';
+import { renderApp } from '../../../test/render-app';
+
+const openSheet = vi.hoisted(() => vi.fn());
+vi.mock('../sheet-renderer', () => ({ openSheet }));
+const drawn = { width: 1000, height: 700, isSharp: true };
+
+beforeEach(() => {
+  openSheet.mockReset();
+  openSheet.mockImplementation(() =>
+    Promise.resolve({
+      pageCount: 2,
+      render: () => ({ done: Promise.resolve(drawn), cancel: () => undefined }),
+      destroy: () => undefined,
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const base = `/projects/${TEST_PROJECT.projectId}/document-control/drawings/${detail().id}`;
+const ALL = [
+  'drawing:view',
+  'drawing_pin:view',
+  'drawing_pin:create',
+  'drawing_pin:edit',
+  'blocker:view',
+];
+const READER = ['drawing:view', 'drawing_pin:view', 'blocker:view'];
+
+interface Opened {
+  readonly path?: string;
+  readonly permissions?: readonly string[];
+  readonly language?: 'en' | 'ar';
+}
+
+async function open(
+  server: FakePins = {},
+  { path = base, permissions = ALL, language = 'en' }: Opened = {},
+) {
+  const fake = fakePins(server);
+  await renderApp({ path, apiClient: fake.client, permissions, language });
+  const sent = (operationId: string) =>
+    fake.call.mock.calls.filter(([route]) => route.operationId === operationId);
+  return { server, sent, user: userEvent.setup() };
+}
+
+const marker = (reference = 'MT1-BLK-0001') =>
+  screen.findByRole('button', { name: new RegExp(`^Pin on ${reference}`) });
+const sheet = () => screen.getByRole('region', { name: /^Sheet of/ });
+
+/** The surface that takes a tap, given a size: the test DOM has none. */
+function surface() {
+  const element = screen.getByTestId('pin-placing');
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 200));
+  return element;
+}
+
+async function chooseBlocker(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Add a pin' }));
+  await user.selectOptions(await screen.findByLabelText('Blocker'), blocker().id);
+  await user.click(screen.getByRole('button', { name: 'Choose its place' }));
+}
+
+describe('pins on a drawing', () => {
+  it('shows_each_pin_at_its_place_named_by_its_record', async () => {
+    await open({ pins: [pin({ status: 'needs_review' })] });
+
+    const found = await marker();
+
+    expect(found).toHaveAccessibleName(
+      'Pin on MT1-BLK-0001: Ceiling void not ready. Check the place',
+    );
+    expect(found.style.insetInlineStart).toBe('20%');
+    expect(found.style.insetBlockStart).toBe('30%');
+  });
+
+  it('opens_the_record_of_a_pin', async () => {
+    const { user } = await open();
+
+    await user.click(await marker());
+
+    const link = screen.getByRole('link', { name: 'Open the blocker' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/projects/${TEST_PROJECT.projectId}/blockers/${blocker().id}`,
+    );
+  });
+
+  it('places_a_pin_by_pointer_only_after_it_is_saved', async () => {
+    const { user, sent } = await open({ pins: [] });
+    await chooseBlocker(user);
+
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 100, clientY: 100 },
+    });
+    expect(sent(createPinRoute.operationId)).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Save the pin' }));
+
+    await waitFor(() => {
+      expect(sent(createPinRoute.operationId)).toHaveLength(1);
+    });
+    const [, options] = sent(createPinRoute.operationId)[0] ?? [];
+    expect(options?.body).toEqual({
+      revisionId: detail().currentRevision?.id,
+      page: 1,
+      x: 0.25,
+      y: 0.5,
+      recordType: 'blocker',
+      recordId: blocker().id,
+    });
+    expect(options?.idempotencyKey).toEqual(expect.any(String));
+    expect(await marker()).toBeVisible();
+  });
+
+  it('places_a_pin_by_keyboard_from_the_middle_of_the_view', async () => {
+    const { user, sent } = await open({ pins: [] });
+    await chooseBlocker(user);
+    await waitFor(() => {
+      expect(sheet()).toHaveFocus();
+    });
+
+    await user.keyboard('{Enter}{Shift>}{ArrowRight}{/Shift}{ArrowDown}{Enter}');
+
+    await waitFor(() => {
+      expect(sent(createPinRoute.operationId)).toHaveLength(1);
+    });
+    const [, options] = sent(createPinRoute.operationId)[0] ?? [];
+    expect(options?.body).toMatchObject({ x: 0.52, y: 0.5025 });
+  });
+
+  it('leaves_placing_by_escape', async () => {
+    const { user, sent } = await open({ pins: [] });
+    await chooseBlocker(user);
+    await waitFor(() => {
+      expect(sheet()).toHaveFocus();
+    });
+
+    await user.keyboard('{Enter}{Escape}');
+
+    expect(screen.queryByTestId('pin-placing')).not.toBeInTheDocument();
+    expect(sent(createPinRoute.operationId)).toHaveLength(0);
+  });
+
+  it('moves_a_pin_on_the_version_that_was_read', async () => {
+    const { user, sent } = await open();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 200, clientY: 50 },
+    });
+    await user.click(screen.getByRole('button', { name: 'Save the pin' }));
+
+    await waitFor(() => {
+      expect(sent(placePinRoute.operationId)).toHaveLength(1);
+    });
+    const [, options] = sent(placePinRoute.operationId)[0] ?? [];
+    expect(options).toMatchObject({
+      body: { page: 1, x: 0.5, y: 0.25 },
+      params: { pinId: pin().id },
+      ifMatch: 3,
+    });
+  });
+
+  it('confirms_the_place_a_new_revision_could_not_be_sure_of', async () => {
+    const { user, sent } = await open({ pins: [pin({ status: 'needs_review' })] });
+    await user.click(await marker());
+
+    await user.click(screen.getByRole('button', { name: 'The place is right' }));
+
+    await waitFor(() => {
+      expect(sent(placePinRoute.operationId)).toHaveLength(1);
+    });
+    const [, options] = sent(placePinRoute.operationId)[0] ?? [];
+    expect(options?.body).toEqual({ revisionId: pin().revisionId, page: 1, x: 0.2, y: 0.3 });
+  });
+
+  it('removes_a_pin_after_asking', async () => {
+    const { user, sent } = await open();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove this pin?' });
+    expect(sent(removePinRoute.operationId)).toHaveLength(0);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Remove the pin' }));
+
+    await waitFor(() => {
+      expect(sent(removePinRoute.operationId)).toHaveLength(1);
+    });
+    expect(sent(removePinRoute.operationId)[0]?.[1]).toMatchObject({ ifMatch: 3 });
+  });
+
+  it('says_why_a_pin_was_not_saved_and_keeps_the_place', async () => {
+    const { user } = await open({
+      pins: [],
+      changeFailure: refusal(422, 'PIN_ALREADY_PLACED', createPinRoute.operationId),
+    });
+    await chooseBlocker(user);
+    await waitFor(() => {
+      expect(sheet()).toHaveFocus();
+    });
+
+    await user.keyboard('{Enter}{Enter}');
+
+    expect(await screen.findByText('This record is already pinned on this drawing.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save the pin' })).toBeEnabled();
+  });
+
+  it('offers_only_blockers_of_my_company_that_have_no_pin_yet', async () => {
+    const other = '0190c7a1-0000-7000-8000-0000000fffff';
+    const mine = blocker({
+      id: '0190c7a1-0000-7000-8000-00000000b002',
+      ref: 'MT1-BLK-0002',
+      blockingOrgId: TEST_ORGANISATION_ID,
+    });
+    const theirs = blocker({
+      id: '0190c7a1-0000-7000-8000-00000000b003',
+      ref: 'MT1-BLK-0003',
+      ownerOrgId: other,
+      blockedOrgId: other,
+      blockingOrgId: other,
+    });
+    const { user } = await open({ blockers: [blocker(), mine, theirs] });
+
+    await user.click(await screen.findByRole('button', { name: 'Add a pin' }));
+
+    const options = within(await screen.findByLabelText('Blocker')).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Choose a blocker',
+      'MT1-BLK-0002 · Ceiling void not ready',
+    ]);
+  });
+
+  it('gives_a_reader_the_pins_and_no_way_to_change_them', async () => {
+    const { user } = await open({ pins: [pin({ mayChange: false })] }, { permissions: READER });
+
+    await user.click(await marker());
+
+    expect(screen.getByRole('link', { name: 'Open the blocker' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add a pin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('takes_no_new_pin_on_a_revision_that_was_replaced', async () => {
+    const { user } = await open(
+      { pins: [pin({ revisionId: SUPERSEDED.id })] },
+      { path: `${base}?rev=${SUPERSEDED.id}` },
+    );
+
+    await user.click(await marker());
+
+    expect(screen.queryByRole('button', { name: 'Add a pin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
+  });
+
+  it('shows_the_pins_of_closed_blockers_only_when_asked', async () => {
+    const closed = pin({ record: { ...pin().record, closed: true } });
+    const { user } = await open({ pins: [closed] });
+    expect(await screen.findByText('No open pins on this drawing.')).toBeVisible();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Show closed ones too' }));
+
+    expect(await marker()).toHaveAccessibleName(/Closed$/);
+  });
+
+  it('asks_nothing_of_pins_without_the_right_to_see_them', async () => {
+    const fake = fakePins();
+    await renderApp({ path: base, apiClient: fake.client, permissions: ['drawing:view'] });
+    await screen.findByText('Page 1 of 2');
+
+    expect(screen.queryByRole('heading', { name: 'Pins' })).not.toBeInTheDocument();
+    expect(fake.call.mock.calls.map(([route]) => route.operationId)).not.toContain('listSheetPins');
+  });
+
+  it('speaks_arabic', async () => {
+    await open({}, { language: 'ar' });
+
+    expect(await screen.findByRole('heading', { name: 'الدبابيس' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: /^دبوس على MT1-BLK-0001: فراغ السقف غير جاهز/ }),
+    ).toBeVisible();
+  });
+});
