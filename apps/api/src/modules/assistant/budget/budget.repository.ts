@@ -3,13 +3,13 @@
  * reservation row changes state once: it decides, and the period follows only when it changed.
  */
 import { and, eq, lt, sql } from 'drizzle-orm';
-import { ASSISTANT_FEATURE, ASSISTANT_STATEMENT_VERSION } from '@pm/contracts';
 import {
   aiBudgetPeriods,
   aiBudgetReservations,
   aiFeatureSettings,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { type AiFeature, ASSISTANT } from '../settings/ai-feature.js';
 
 /** The first day of the month of an instant, in UTC. */
 export const periodStartOf = (at: Date): string => `${at.toISOString().slice(0, 7)}-01`;
@@ -22,6 +22,8 @@ export interface ClosedReservation {
 const ofTurn = (turnId: string) => eq(aiBudgetReservations.turnId, turnId);
 
 export class AiBudgetRepository {
+  constructor(readonly of: AiFeature = ASSISTANT) {}
+
   /**
    * Whether money may be spent now. The month's row outlives a switch-off, so it is the setting
    * that decides; the share lock makes a switch-off wait for this reservation.
@@ -32,9 +34,9 @@ export class AiBudgetRepository {
       .from(aiFeatureSettings)
       .where(
         and(
-          eq(aiFeatureSettings.feature, ASSISTANT_FEATURE),
+          eq(aiFeatureSettings.feature, this.of.feature),
           eq(aiFeatureSettings.enabled, true),
-          eq(aiFeatureSettings.statementVersion, ASSISTANT_STATEMENT_VERSION),
+          eq(aiFeatureSettings.statementVersion, this.of.statementVersion),
         ),
       )
       .for('share');
@@ -48,7 +50,7 @@ export class AiBudgetRepository {
       select ${aiFeatureSettings.tenantId}, ${aiFeatureSettings.feature}, ${periodStart}::date,
              ${aiFeatureSettings.monthlyBudgetMicroUsd}
         from ${aiFeatureSettings}
-       where ${aiFeatureSettings.feature} = ${ASSISTANT_FEATURE} and ${aiFeatureSettings.enabled}
+       where ${aiFeatureSettings.feature} = ${this.of.feature} and ${aiFeatureSettings.enabled}
       on conflict (tenant_id, feature, period_start) do nothing`);
   }
 
@@ -58,7 +60,7 @@ export class AiBudgetRepository {
       .from(aiBudgetPeriods)
       .where(
         and(
-          eq(aiBudgetPeriods.feature, ASSISTANT_FEATURE),
+          eq(aiBudgetPeriods.feature, this.of.feature),
           eq(aiBudgetPeriods.periodStart, periodStart),
         ),
       );

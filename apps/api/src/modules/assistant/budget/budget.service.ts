@@ -1,4 +1,4 @@
-import { ASSISTANT_FEATURE, ASSISTANT_LIMITS } from '@pm/contracts';
+import { ASSISTANT_LIMITS } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -85,7 +85,7 @@ export class AiBudgetService {
     const closed = await this.deps.repository.close(tx, turn.turnId, null);
     if (!closed) return false;
     await this.deps.repository.book(tx, { ...closed }, 0);
-    await this.record(tx, turn, 'ai.budget.released', { feature: ASSISTANT_FEATURE });
+    await this.record(tx, turn, 'ai.budget.released', { feature: this.deps.repository.of.feature });
     return true;
   }
 

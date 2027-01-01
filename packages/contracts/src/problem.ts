@@ -216,6 +216,9 @@ export const PROBLEM_CODES = {
   aiClassNotAllowed: 'AI_CLASS_NOT_ALLOWED',
   /** 422: a project's hints need the confirmation that its guests were told. */
   aiGuestTermsMissing: 'AI_GUEST_TERMS_MISSING',
+  aiHintSubjectStateInvalid: 'AI_HINT_SUBJECT_STATE_INVALID',
+  aiHintNoFile: 'AI_HINT_NO_FILE',
+  aiHintBudgetExhausted: 'AI_HINT_BUDGET_EXHAUSTED',
   /** 422: a step cannot be reassigned, because nobody who holds its role may take it. */
   noEligibleAssignee: 'NO_ELIGIBLE_ASSIGNEE',
   /** 422: a step cannot be reassigned, because its role resolves to the same people. */

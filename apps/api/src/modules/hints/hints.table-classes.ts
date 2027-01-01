@@ -1,0 +1,8 @@
+import type { AreaTableClasses } from '../../platform/database/table-class.js';
+
+/** The tables the AI hints own, each with one class. */
+export const tableClasses: AreaTableClasses = {
+  ai_hint_clause_refs: 'GRT',
+  ai_hint_runs: 'GRT',
+  ai_hints: 'GRT',
+};

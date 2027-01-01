@@ -169,6 +169,8 @@ const verifyKeys = requiredText.transform((value, context) => {
 const RELAY_ONLY = ['EVENTS_SIGNING_PRIVATE_KEY', 'EVENTS_RELAY_DATABASE_URL'] as const;
 
 const workerShape = {
+  /** Unset means government: no AI job runs. */
+  AI_CLIENT_SECTOR: z.enum(['commercial', 'government']).default('government'),
   ...commonShape,
   EVENTS_WORKER_HEALTH_PORT: integerVariable(0, 65535).default(3002),
   DATABASE_URL: databaseUrl,
@@ -347,6 +349,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly drawingConverterPython: string | null;
   readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
+  /** Unset means government: no AI runs. */
+  readonly aiClientSector: 'commercial' | 'government';
   readonly workflowTimers: WorkflowTimerConfig;
   /** Opens the addresses of contacts; `null` when no key is set. */
   readonly contactSealing: ContactSealingConfig | null;
@@ -496,6 +500,7 @@ export function loadWorkerConfig(
     }),
     scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
+    aiClientSector: env.AI_CLIENT_SECTOR,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     drawingConverterPython:
       env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,

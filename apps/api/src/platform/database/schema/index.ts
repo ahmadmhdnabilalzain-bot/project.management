@@ -150,6 +150,7 @@ export {
   submittalRevisions,
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
+export { aiHintClauseRefs, aiHintRuns, aiHints } from '../../../modules/hints/hints.schema.js';
 export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
 export {
   markupAnnotations,

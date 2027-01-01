@@ -132,9 +132,10 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [
       { module: 'assistant', because: 'it uses the AI switches, the budget and the model port' },
+      { module: 'document-control', because: 'it reviews the files of a submittal revision' },
     ],
     resources: ['ai_document', 'ai_hint', 'code_basis'],
-    recordTypes: [],
+    recordTypes: ['ai_hint', 'ai_hint_run'],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
