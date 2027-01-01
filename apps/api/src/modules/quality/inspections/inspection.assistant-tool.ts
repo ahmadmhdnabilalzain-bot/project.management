@@ -27,7 +27,7 @@ export function inspectionListTool(
         more: page.next !== null,
         records: page.items.map((inspection) =>
           projectRecord({
-            recordType: 'inspection_request',
+            recordType: 'wir',
             recordId: inspection.id,
             ref: inspection.ref,
             status: inspection.status,

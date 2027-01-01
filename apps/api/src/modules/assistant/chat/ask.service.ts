@@ -33,6 +33,7 @@ import {
 } from '../settings/settings.repository.js';
 import { runTurn, type TurnResult } from '../turn/turn-runner.js';
 import { type Asker, mayOnProject } from './asker.js';
+import { failureOf } from '../turn/failure.js';
 import { recordConversationEvent } from './conversation.audit.js';
 import type { ConversationRepository, TurnRow } from './conversation.repository.js';
 import { historyOf, toTurn } from './turn.mapper.js';
@@ -96,7 +97,7 @@ export class AssistantAskService {
     const opened = await this.open(asker, requestKey, request);
     let result: TurnResult;
     try {
-      result = await this.answer(asker, opened, { gate, model, tenant });
+      result = await this.answer(asker, opened, { model, tenant });
     } catch (error) {
       // Nothing was answered, so nothing stays: the same key may be sent again.
       await this.discard(asker, opened);
@@ -187,14 +188,14 @@ export class AssistantAskService {
   private async answer(
     asker: Asker,
     { row, history }: Opened,
-    switches: { gate: GateInput; model: AssistantModelPort; tenant: TenantSettings | undefined },
+    switches: { model: AssistantModelPort; tenant: TenantSettings | undefined },
   ): Promise<TurnResult> {
     const { principal, projectId, scope } = asker;
     const { tenantId, userId, orgId } = principal;
     const { logger, budget, tools } = this.deps;
     return runTurn(
       {
-        gate: switches.gate,
+        gate: async () => (await this.switches(asker)).gate,
         model: switches.model,
         budget,
         history,
@@ -210,7 +211,10 @@ export class AssistantAskService {
           maxClass: switches.tenant?.maxClass === 'S2' ? 'S2' : 'S1',
         },
         onFailure: (tool, error) => {
-          logger.error({ turnId: row.id, tool, err: error }, 'Assistant tool failed');
+          logger.error(
+            { turnId: row.id, tool, failure: failureOf(error) },
+            'Assistant tool failed',
+          );
         },
         onModelError: (error) => {
           logger.error({ turnId: row.id, err: error }, 'Assistant model unavailable');

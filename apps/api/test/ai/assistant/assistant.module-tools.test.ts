@@ -127,7 +127,7 @@ describe('the register tools', () => {
       { status: 'submitted' },
       25,
     );
-    expect(reading.records[0]).toMatchObject({ recordType: 'inspection_request', ref: 'WIR-001' });
+    expect(reading.records[0]).toMatchObject({ recordType: 'wir', ref: 'WIR-001' });
     expect(reading.records[0]?.path).toBeUndefined();
   });
 });

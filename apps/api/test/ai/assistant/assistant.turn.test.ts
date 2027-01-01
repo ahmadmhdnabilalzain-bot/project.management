@@ -15,10 +15,17 @@ import {
   ModelUnavailableError,
 } from '../../../src/modules/assistant/model/model.port.js';
 import { runTurn, type TurnDependencies } from '../../../src/modules/assistant/turn/turn-runner.js';
+import type { GateInput } from '../../../src/modules/assistant/gate.js';
 import { AS_OF, context, reading, record, tool } from './support.js';
 
 const TURN = { tenantId: context().tenantId, turnId: 'turn-1', userId: context().userId };
 const PRICING = { input: 1_000_000, output: 1_000_000 };
+
+const OPEN: GateInput = {
+  sector: 'commercial',
+  tenant: { enabled: true, statementVersion: ASSISTANT_STATEMENT_VERSION },
+  project: undefined,
+};
 
 function deps(model: AssistantModelPort, over: Partial<TurnDependencies> = {}) {
   const budget = {
@@ -31,11 +38,7 @@ function deps(model: AssistantModelPort, over: Partial<TurnDependencies> = {}) {
   const dependencies: TurnDependencies = {
     model,
     budget,
-    gate: {
-      sector: 'commercial',
-      tenant: { enabled: true, statementVersion: ASSISTANT_STATEMENT_VERSION },
-      project: undefined,
-    },
+    gate: () => Promise.resolve(OPEN),
     tools: [tool(read)],
     context: context(),
     onFailure: vi.fn(),
@@ -101,9 +104,11 @@ describe('one turn', () => {
   ] as const)('neither reserves nor calls a model for %s', async (_name, change, error) => {
     const complete = vi.fn(() => Promise.resolve(reply()));
     const { dependencies, budget } = deps(scripted(complete));
-    const gate = { ...dependencies.gate, ...change } as TurnDependencies['gate'];
+    const gate = { ...OPEN, ...change } as GateInput;
 
-    await expect(runTurn({ ...dependencies, gate }, TURN, 'q')).rejects.toThrow(error);
+    await expect(
+      runTurn({ ...dependencies, gate: () => Promise.resolve(gate) }, TURN, 'q'),
+    ).rejects.toThrow(error);
 
     expect(budget.reserve).not.toHaveBeenCalled();
     expect(complete).not.toHaveBeenCalled();
@@ -218,5 +223,23 @@ describe('one turn', () => {
     expect(requests[1]?.system).not.toContain('Question 1');
     expect(JSON.stringify(requests[1]?.messages.at(-1))).toContain('Question 1');
     expect(requests[1]?.messages.at(-1)?.role).toBe('tool');
+  });
+});
+
+describe('the switches during a turn', () => {
+  it('are read again before every model call, and a switch turned off stops the turn', async () => {
+    let open = true;
+    const complete = vi.fn(() => {
+      open = false;
+      return Promise.resolve(reply({ toolCalls: [toolCall], stop: 'tool_use' }));
+    });
+    const { dependencies, budget } = deps(scripted(complete), {
+      gate: () => Promise.resolve(open ? OPEN : { ...OPEN, tenant: undefined }),
+    });
+
+    await expect(runTurn(dependencies, TURN, 'q')).rejects.toThrow(AssistantNotEnabledError);
+
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(budget.settle).toHaveBeenCalledWith(TURN, 110);
   });
 });

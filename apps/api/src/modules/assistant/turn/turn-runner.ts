@@ -36,8 +36,11 @@ export type TurnResult = {
 );
 
 export interface TurnDependencies extends ExecutorDependencies {
-  /** The switches as they are now: a turn checks them itself, so no caller can forget to. */
-  readonly gate: GateInput;
+  /**
+   * Reads the switches as they are now. The turn asks before it starts and before every model
+   * call, so that no caller can forget to, and a switch turned off stops a turn that is running.
+   */
+  readonly gate: () => Promise<GateInput>;
   readonly model: AssistantModelPort;
   /** Earlier questions of the conversation and what was listed for them, oldest first. */
   readonly history?: readonly ModelMessage[];
@@ -68,6 +71,11 @@ const GATE_REFUSALS = {
   not_enabled: AssistantNotEnabledError,
   statement_pending: AiStatementNotAcceptedError,
 } as const;
+
+async function assertOpen(deps: TurnDependencies): Promise<void> {
+  const gate = evaluateGate(await deps.gate());
+  if (gate !== 'ok') throw new GATE_REFUSALS[gate]();
+}
 
 class Conversation {
   readonly spent: Spent = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
@@ -109,6 +117,7 @@ class Conversation {
       signal.addEventListener('abort', give, { once: true });
     });
     if (signal.aborted) throw new ModelUnavailableError('timeout');
+    await assertOpen(this.deps);
     const request: ModelRequest = {
       system: SYSTEM_PROMPT,
       messages: [...this.messages],
@@ -148,8 +157,7 @@ export async function runTurn(
   turn: BudgetTurn,
   question: string,
 ): Promise<TurnResult> {
-  const gate = evaluateGate(deps.gate);
-  if (gate !== 'ok') throw new GATE_REFUSALS[gate]();
+  await assertOpen(deps);
   await deps.budget.reserve(turn);
   const executor = new ToolExecutor(deps);
   const conversation = new Conversation(deps, executor, question);
