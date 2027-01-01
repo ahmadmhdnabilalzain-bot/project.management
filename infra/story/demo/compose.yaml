@@ -27,6 +27,7 @@ services:
     build:
       args:
         EDGE_GATE: demo
+        VITE_SIGN_IN_CARDS: 'true'
     environment:
       DEMO_ACCESS_KEY: ${DEMO_ACCESS_KEY:?}
       DEMO_AUTH_ORIGIN: https://127.0.0.1:8443

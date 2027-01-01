@@ -32,12 +32,19 @@ describe('without a session', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
-  it('goes_straight_to_the_cards_of_a_demo_which_are_its_choice_of_party', async () => {
-    const { assign } = await renderApp({ user: null, path: '/status', deploymentProfile: 'demo' });
+  it('goes_straight_to_sign_in_cards_which_are_themselves_the_choice_of_party', async () => {
+    const { assign } = await renderApp({ user: null, path: '/status', hasSignInCards: true });
 
     await waitFor(() => {
       expect(assign).toHaveBeenCalledExactlyOnceWith('/api/auth/login?return_to=%2Fstatus');
     });
+  });
+
+  it('asks_for_the_party_first_in_a_demo_that_signs_in_with_passwords', async () => {
+    const { router } = await renderApp({ user: null, path: '/status', deploymentProfile: 'demo' });
+
+    await screen.findByRole('heading', { level: 1, name: 'Who are you signing in as?' });
+    expect(router.state.location.href).toBe('/sign-in?return_to=%2Fstatus');
   });
 
   it('does_not_sign_back_in_by_itself_after_the_server_ended_the_session', async () => {
