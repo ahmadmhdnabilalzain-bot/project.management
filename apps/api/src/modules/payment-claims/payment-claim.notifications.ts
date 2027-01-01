@@ -50,16 +50,29 @@ function peopleOf(
           return (onContract?.engineers ?? []).map((engineer) => engineer.organisationId);
         }
         const readers = await repository.readersOfProject(scoped, projectId);
-        return [claim.ownerOrgId, ...readers.map((reader) => reader.organisationId)];
+        // After a hand-over the company that holds the claim is not the one that wrote it.
+        const holders = await repository.holdersOfClaim(scoped, claimId);
+        return [claim.ownerOrgId, ...holders, ...readers.map((reader) => reader.organisationId)];
       });
     // A company that left the project holds no grant on its own claim any more. The claim is then
-    // read as the company that acted: the employer for a reminder, the person's own for a step.
+    // read as the company that acted (the employer for a reminder, the person's own for a step), and
+    // when that one has left too, as a company of the client's side or a consultant.
     const acting = actor.type === 'organisation' ? actor.id : null;
     let companies = await companiesSeenBy(acting ?? contractorOrgId);
     if (companies === undefined && actor.type === 'user' && actor.id !== null) {
       const seat = await seatOf(tx, { tenantId, userId: actor.id, projectId });
       if (seat !== null) {
         companies = await companiesSeenBy(seat.principal.orgId);
+      }
+    }
+    if (companies === undefined) {
+      const readers = await database.withScope(
+        { tenantId, projectId, partyOrgId: contractorOrgId },
+        (scoped) => repository.readersOfProject(scoped, projectId),
+      );
+      for (const { organisationId } of readers) {
+        companies = await companiesSeenBy(organisationId);
+        if (companies !== undefined) break;
       }
     }
     const told: { userId: string; organisationId: string }[] = [];

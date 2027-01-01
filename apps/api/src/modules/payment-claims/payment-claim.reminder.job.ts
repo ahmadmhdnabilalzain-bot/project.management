@@ -62,29 +62,27 @@ export interface ReminderDependencies {
 }
 
 /**
- * Who writes the notice: the contractor while it is active, else the employer, who must still hear
- * of a late claim. A suspended contractor reads the contract itself. One that left the project
- * reads nothing any more, and the host finds the employer for it.
+ * Who writes the notice: the contractor while it is active and still holds the claim, else the
+ * employer, who must still hear of a late claim. A contractor that left reads no claim any more,
+ * also when it is appointed again, and still reads its contract, which names the employer.
  */
 async function actingCompany(
   database: ReminderDependencies['database'],
   claim: DueClaim,
 ): Promise<string | undefined> {
-  const scope = { tenantId: claim.tenant_id, projectId: claim.project_id };
-  const { active, host } = await database.withScope(scope, async (tx) => ({
-    active: await repository.activeCompanies(tx, claim.project_id),
-    host: await repository.hostCompany(tx, claim.project_id),
-  }));
-  if (active.includes(claim.owner_org_id)) return claim.owner_org_id;
-  for (const partyOrgId of [claim.owner_org_id, host]) {
-    if (partyOrgId === undefined) continue;
-    const contracts = await database.withScope({ ...scope, partyOrgId }, (tx) =>
-      repository.contractsOf(tx, [claim.contract_id]),
-    );
+  const scope = {
+    tenantId: claim.tenant_id,
+    projectId: claim.project_id,
+    partyOrgId: claim.owner_org_id,
+  };
+  return database.withScope(scope, async (tx) => {
+    const active = await repository.activeCompanies(tx, claim.project_id);
+    const holds = (await repository.findClaim(tx, claim.id)) !== undefined;
+    if (holds && active.includes(claim.owner_org_id)) return claim.owner_org_id;
+    const contracts = await repository.contractsOf(tx, [claim.contract_id]);
     const employer = contracts.get(claim.contract_id)?.employer?.organisationId;
-    if (employer !== undefined) return active.includes(employer) ? employer : undefined;
-  }
-  return undefined;
+    return employer !== undefined && active.includes(employer) ? employer : undefined;
+  });
 }
 
 /** Writes the notice and its event once; `false` when it was written before. */

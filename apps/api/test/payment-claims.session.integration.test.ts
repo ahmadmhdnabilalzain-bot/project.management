@@ -848,20 +848,38 @@ describe('a contractor that left the project', () => {
     }
     const director = await seatsOn(run, TENANT).colleague(PROJECT, who.finance, 'project_director');
     const { id } = await raise(who.surveyor, contractId);
-    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(3) });
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(20) });
 
+    const other = await seatsOn(run, TENANT).seat(PROJECT);
+    await company(other, 'main_contractor', 'quantity_surveyor', 'Redwood');
     const removed = await call(
       director,
       'POST',
       `/api/v1/projects/${PROJECT}/participants/${who.surveyor.participantId}/removal`,
-      { body: { reason: 'Left the project.', handOverTo: who.finance.organisationId } },
+      { body: { reason: 'Left the project.', handOverTo: other.organisationId } },
     );
     expect(removed.statusCode, removed.body).toBe(200);
     await deliverNotices();
+    // Submitted before the removal and told after it: the engineer still hears.
+    expect(await titlesFor(who.certifier, id)).toContain('commercial.claim_moved');
 
-    await remindOn(10);
+    await remindOn(15);
+    await deliverNotices();
+    expect(await titlesFor(who.representative, id)).toContain('commercial.claim_due_soon');
+
+    // The same company on the project again holds nothing of what it had: the employer still hears.
+    await run(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       select tenant_id, project_id, organisation_id, party_type, 'active', access_mode
+       from participants where id = $1`,
+      [who.surveyor.participantId],
+    );
+    await remindOn(21);
     await deliverNotices();
     expect(await titlesFor(who.representative, id)).toContain('commercial.claim_late');
+    // The company that received the records hears of the dates with the others.
+    expect(await titlesFor(other, id)).toContain('commercial.claim_late');
     expect(await titlesFor(who.surveyor, id)).not.toContain('commercial.claim_late');
 
     await step(who.certifier, id, { action: 'accept' });
@@ -870,5 +888,6 @@ describe('a contractor that left the project', () => {
     expect((await read(who.representative, id)).stage).toBe('certified');
     expect(await titlesFor(who.representative, id)).toContain('commercial.claim_moved');
     expect((await call(who.surveyor, 'GET', `${CLAIMS}/${id}`)).statusCode).not.toBe(200);
+    expect(await titlesFor(who.surveyor, id)).not.toContain('commercial.claim_late');
   });
 });
