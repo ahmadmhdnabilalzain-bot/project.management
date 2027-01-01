@@ -17,8 +17,15 @@ const canonical = (value: unknown): string => {
   return JSON.stringify(value);
 };
 
-export function rightsOf(principal: Principal): string {
+export function rightsOf(principal: Principal, participantId: string): string {
   const { partyType, partyTypeId, hostTenant, assignments, clearances } = principal;
-  const held = canonical({ partyType, partyTypeId, hostTenant, assignments, clearances });
+  const held = canonical({
+    participantId,
+    partyType,
+    partyTypeId,
+    hostTenant,
+    assignments,
+    clearances,
+  });
   return createHash('sha256').update(held).digest('hex');
 }

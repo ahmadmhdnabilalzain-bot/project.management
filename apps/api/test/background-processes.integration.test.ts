@@ -231,7 +231,10 @@ describe('the relay and worker processes', () => {
       output
         .join('')
         .split('\n')
-        .find((entry) => entry.includes('job run finished')),
+        .find(
+          (entry) =>
+            entry.includes('job run finished') && entry.includes('attachments.orphan-sweep'),
+        ),
     );
     const ids = await emit(3);
     await waitForHandled(ids);

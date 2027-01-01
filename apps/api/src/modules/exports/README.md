@@ -26,8 +26,12 @@ A job is visible to its requester only. Anyone else gets `404`.
 | File size                                 | 100 MB           |
 | Exports a worker makes at once            | 1                |
 
-The counts are read project by project, before the insert: two requests at the very same moment may
-both pass. Measured on 4 cores: 50,000 rows of the request register took 20 s and about 450 MB of
+Requests of one company in one project take turns, so two never both get the last place. The
+company's other projects are counted just before: requests made in two projects at the same moment
+may both pass. A job is left to the worker that holds its lease; the cleanup also removes the file a
+dead worker stored and never recorded.
+
+Measured on 4 cores: 50,000 rows of the request register took 20 s and about 450 MB of
 memory above the worker's own, which is why a worker makes one export at a time (its limit is
 1280 MiB).
 

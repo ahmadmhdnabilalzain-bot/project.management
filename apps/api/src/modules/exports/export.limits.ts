@@ -3,7 +3,7 @@
  * projects are counted one by one, each in its own scope.
  */
 import { MAX_EXPORT_REQUESTS_PER_HOUR, MAX_WAITING_EXPORTS, PROBLEM_CODES } from '@pm/contracts';
-import { and, count, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../platform/database/database.js';
 import { participants } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -23,6 +23,14 @@ export interface ExportLoad {
   readonly recent: number;
   /** Of this company, still to be made. */
   readonly waiting: number;
+}
+
+/**
+ * Requests of one company wait for each other from here to their commit, so that two never both
+ * find the last free place. Its other projects are counted before, without this lock.
+ */
+export async function takeTurn(tx: TenantTransaction, orgId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`exports:${orgId}`}, 0))`);
 }
 
 export async function loadIn(

@@ -249,6 +249,31 @@ describe('how much may be asked for', () => {
     expect((await ask('checker')).statusCode).toBe(202);
   });
 
+  it('counts only after whoever of the company is asking has written', async () => {
+    await seed(49, 'queued', 0, 'checker');
+    const other = await fixture.postgres.adminPool.connect();
+    try {
+      // Another request of the company, between its count and its commit.
+      await other.query('begin');
+      await other.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `exports:${IDS.contractor}`,
+      ]);
+      const pending = Promise.resolve(ask('engineer'));
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await other.query(
+        `insert into document_export_jobs (id, tenant_id, project_id, owner_org_id, requested_by,
+           dataset, format, locale, filters, status, created_at)
+         select gen_random_uuid(), tenant_id, project_id, owner_org_id, requested_by, dataset,
+           format, locale, filters, status, created_at from document_export_jobs limit 1`,
+      );
+      await other.query('commit');
+
+      expect((await pending).statusCode).toBe(429);
+    } finally {
+      other.release();
+    }
+  });
+
   it('forgets the requests of more than an hour ago', async () => {
     await seed(30, 'succeeded', HOUR_MS + 60_000);
 
@@ -313,6 +338,37 @@ describe('what is left of exports', () => {
     expect(await outcomeOf(young)).toEqual([
       { status: 'queued', failure_code: null, object_key: null },
     ]);
+  });
+});
+
+describe('a job that a worker still holds, and a file it left behind', () => {
+  const old = (id: string, status: string, leaseMs: number) =>
+    run(
+      `update document_export_jobs set created_at = now() - interval '61 minutes', status = $2,
+         lease_token = gen_random_uuid(), lease_until = now() + ($3::bigint * interval '1 millisecond')
+       where id = $1`,
+      [id, status, leaseMs],
+    );
+
+  it('is left alone while the lease runs, and swept with its file once it has run out', async () => {
+    const { id } = (await ask('engineer')).json<ExportJob>();
+    // The worker stored the file and never recorded it.
+    const key = `t/${IDS.tenantA}/${IDS.projectA1}/stored/export-${id}`;
+    await worker.storage.put({ key, contentType: 'x/y', body: new Uint8Array(3) });
+
+    await old(id, 'running', 60_000);
+    await worker.cleanUp(fixture.database, IDS.tenantA);
+    expect(await outcomeOf(id)).toEqual([
+      { status: 'running', failure_code: null, object_key: null },
+    ]);
+    expect(worker.file(id)).toHaveLength(3);
+
+    await old(id, 'running', -60_000);
+    await worker.cleanUp(fixture.database, IDS.tenantA);
+    expect(await outcomeOf(id)).toEqual([
+      { status: 'failed', failure_code: 'DOCGEN_STALLED', object_key: null },
+    ]);
+    expect(() => worker.file(id)).toThrow();
   });
 });
 

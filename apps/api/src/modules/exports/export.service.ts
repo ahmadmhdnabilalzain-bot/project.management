@@ -30,7 +30,13 @@ import type { ExportDataset, ExportDatasets, ExportSeat } from './export-dataset
 import { CONTENT_TYPES } from './export-file.js';
 import { rightsOf } from './export-rights.js';
 import { exportNotFound, exportNotReady } from './export.errors.js';
-import { assertWithinLimits, type ExportLoad, loadElsewhere, loadIn } from './export.limits.js';
+import {
+  assertWithinLimits,
+  type ExportLoad,
+  loadElsewhere,
+  loadIn,
+  takeTurn,
+} from './export.limits.js';
 import { documentExportJobs } from './export.schema.js';
 
 const ACCEPTED = 202;
@@ -119,7 +125,7 @@ export class ExportService {
     if (expiresAt === null || expiresAt <= this.deps.clock.now() || objectKey === null) {
       throw exportNotFound();
     }
-    if (rightsSha256 !== rightsOf(seat.principal)) throw forbidden();
+    if (rightsSha256 !== rightsOf(seat.principal, seat.scope.participantId)) throw forbidden();
     await this.deps.database.withScope(seat.scope, (tx) =>
       this.deps.audit.record(tx, {
         actorType: 'user',
@@ -169,6 +175,7 @@ export class ExportService {
     elsewhere: ExportLoad,
   ): Promise<Row> {
     const { principal, projectId } = seat;
+    await takeTurn(tx, principal.orgId);
     assertWithinLimits(await loadIn(tx, seat, this.deps.clock.now()), elsewhere);
     const [row] = await tx
       .insert(documentExportJobs)

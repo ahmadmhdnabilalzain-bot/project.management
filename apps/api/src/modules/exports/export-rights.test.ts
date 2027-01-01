@@ -25,8 +25,13 @@ describe('rightsOf', () => {
         principal({
           assignments: [manager, { ...engineer, disciplines: ['STR', 'ARC'] }],
         }),
+        'seat',
       ),
-    ).toBe(rightsOf(principal()));
+    ).toBe(rightsOf(principal(), 'seat'));
+  });
+
+  it('differs for another appointment of the same company', () => {
+    expect(rightsOf(principal(), 'another')).not.toBe(rightsOf(principal(), 'seat'));
   });
 
   it.each<[string, Partial<Principal>]>([
@@ -42,6 +47,6 @@ describe('rightsOf', () => {
     ],
     ['the company has another place', { partyType: 'consultant' }],
   ])('differs when %s', (_, patch) => {
-    expect(rightsOf(principal(patch))).not.toBe(rightsOf(principal()));
+    expect(rightsOf(principal(patch), 'seat')).not.toBe(rightsOf(principal(), 'seat'));
   });
 });

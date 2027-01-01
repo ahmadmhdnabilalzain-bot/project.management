@@ -4,13 +4,14 @@
  * binds every change.
  */
 import { DOCUMENT_GENERATION_ERROR_CODES } from '@pm/contracts';
-import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, lte, or } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Database } from '../../platform/database/database.js';
 import { participants, projects } from '../../platform/database/schema/index.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { ObjectStorage } from '../../platform/storage/index.js';
+import { exportKeyFor } from './export-key.js';
 import { EXPORT_STALL_AFTER_MS } from './export.limits.js';
 import { documentExportJobs } from './export.schema.js';
 
@@ -28,12 +29,29 @@ export interface ExportCleanupCounts {
 
 const BATCH = 200;
 
+/**
+ * A job too old to be finished, that no worker holds now. A worker may have stored its file and
+ * never recorded it, so the file goes by the name it would have had.
+ */
 async function failStalled(
   deps: ExportCleanupDependencies,
   scope: RequestScope,
   now: Date,
 ): Promise<number> {
   const jobs = documentExportJobs;
+  const unfinished = and(
+    or(eq(jobs.status, 'queued'), and(eq(jobs.status, 'running'), lte(jobs.leaseUntil, now))),
+    lte(jobs.createdAt, new Date(now.getTime() - EXPORT_STALL_AFTER_MS)),
+  );
+  const stale = await deps.database.withScope(scope, (tx) =>
+    tx
+      .select({ id: jobs.id, tenantId: jobs.tenantId, projectId: jobs.projectId })
+      .from(jobs)
+      .where(unfinished)
+      .limit(BATCH),
+  );
+  for (const job of stale) await deps.storage.delete(exportKeyFor(job));
+  if (stale.length === 0) return 0;
   return deps.database.withScope(scope, async (tx) => {
     const failed = await tx
       .update(jobs)
@@ -45,8 +63,11 @@ async function failStalled(
       })
       .where(
         and(
-          inArray(jobs.status, ['queued', 'running']),
-          lte(jobs.createdAt, new Date(now.getTime() - EXPORT_STALL_AFTER_MS)),
+          inArray(
+            jobs.id,
+            stale.map(({ id }) => id),
+          ),
+          unfinished,
         ),
       )
       .returning({ id: jobs.id });

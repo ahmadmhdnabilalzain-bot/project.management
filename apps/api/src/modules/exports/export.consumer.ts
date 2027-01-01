@@ -144,7 +144,7 @@ async function make(
     sha256: createHash('sha256').update(body).digest('hex'),
     sizeBytes: body.length,
     rowCount: table.rows.length,
-    rightsSha256: rightsOf(seat.principal),
+    rightsSha256: rightsOf(seat.principal, seat.scope.participantId),
   };
 }
 
