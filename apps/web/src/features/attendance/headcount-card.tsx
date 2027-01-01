@@ -71,7 +71,10 @@ export function HeadcountCard({
         ).map(([key, value]) => (
           <div key={key} className="flex flex-col-reverse justify-end">
             <dt className="text-sm text-text-muted">{t(`headcount.${key}`)}</dt>
-            <dd className="text-2xl font-semibold">{number(value)}</dd>
+            {/* A figure is large; the words for a hidden one are not, or a phone cannot hold them. */}
+            <dd className={value === null ? 'text-base' : 'text-2xl font-semibold'}>
+              {number(value)}
+            </dd>
           </div>
         ))}
       </dl>
