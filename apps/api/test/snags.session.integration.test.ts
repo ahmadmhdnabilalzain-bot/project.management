@@ -452,7 +452,8 @@ describe('what the pages are given', () => {
     ]);
 
     const client = await offered(developer);
-    expect(client).toMatchObject({ canLog: false, locations: [], companies: [] });
+    // The role of the client's representative logs snags too, and gives none out.
+    expect(client).toMatchObject({ canLog: true, companies: [], mainContractors: [] });
   });
 
   it('names the place and the companies, and says what the reader may do', async () => {
