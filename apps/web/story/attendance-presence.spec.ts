@@ -250,7 +250,7 @@ test('who is on site, for each party', async ({ browser }) => {
   for (const refused of [engineer, client]) {
     expect((await call(refused, '/attendance/review-queue')).status).toBe(404);
   }
-  await walkQueue(timekeeper, manager, NAMES[0]);
+  await walkQueue(timekeeper, manager, NAMES[0] ?? '');
   const after = await call<Muster>(manager, '/attendance/muster');
   expect(names(after.body.accountedFor)).toEqual(NAMES.slice(1));
 
