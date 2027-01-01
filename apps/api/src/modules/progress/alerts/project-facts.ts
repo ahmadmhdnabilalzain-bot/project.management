@@ -10,6 +10,7 @@ import {
   lagMilliWorkingDays,
   type LeafFacts,
   plannedPpmByNode,
+  plannedSpanOf,
   type WorkCalendar,
 } from '@pm/progress';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -59,7 +60,7 @@ export async function loadProjectFacts(
   if (nodes.length === 0) return { leaves: new Map(), calendar: null, varianceBp: null };
   const ids = nodes.map((node) => node.id);
   const weights = await reads.activeWeights(tx, projectId);
-  const baseline = await reads.lockedBaseline(tx, projectId, today, ids);
+  const baseline = await reads.baselinePlan(tx, projectId, ids);
   const programme = await reads.programmeItems(tx, projectId);
   const attributes = await reads.leafAttributes(tx, projectId);
   const values = await reads.currentValues(tx, projectId);
@@ -91,7 +92,12 @@ export async function loadProjectFacts(
   const leaves = nodes
     .filter((node) => node.id !== view.tree.rootId && view.tree.children.get(node.id)?.length === 0)
     .map((node): [string, LeafState] => {
-      const dates = programme.get(node.id);
+      const plan = baseline?.plans.get(node.id);
+      const item = programme.get(node.id);
+      // The programme's own dates; where it holds only a curve, the dates the curve shows.
+      const span = plan === undefined ? undefined : plannedSpanOf(plan);
+      const plannedStart = item?.plannedStart ?? span?.start ?? null;
+      const plannedFinish = item?.plannedFinish ?? span?.finish ?? null;
       const planned = plannedPpm.get(node.id) ?? 0;
       const actual = values.get(node.id)?.claimedPpm ?? 0;
       return [
@@ -101,15 +107,15 @@ export async function loadProjectFacts(
           code: node.code,
           name: node.name,
           responsibleOrgId: attributes.get(node.id)?.responsibleOrgId ?? null,
-          plannedStart: dates?.plannedStart ?? null,
-          plannedFinish: dates?.plannedFinish ?? null,
-          totalFloatDays: dates?.totalFloatDays ?? null,
+          plannedStart,
+          plannedFinish,
+          totalFloatDays: item?.totalFloatDays ?? null,
           plannedPpm: planned,
           actualPpm: actual,
           forecastFinish:
-            dates === undefined || calendar === null
+            plannedStart === null || plannedFinish === null || calendar === null
               ? null
-              : forecastFinish(calendar, dates, planned, actual),
+              : forecastFinish(calendar, { plannedStart, plannedFinish }, planned, actual),
         },
       ];
     });

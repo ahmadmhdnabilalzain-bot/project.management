@@ -10,7 +10,11 @@ import {
   progressAlertListSchema,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dubaiDateOf, addDays } from '../src/platform/calendar/civil-date.js';
+import { describeProgressAlerts } from '../src/modules/progress/alerts/alert.describe-record.js';
+import { progressAlertNotifications } from '../src/modules/progress/alerts/alert.notifications.js';
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
+import type { ConsumedEvent } from '../src/platform/events/consumers/handler.js';
+import { recordingLogger } from './events/support.js';
 import {
   type CastKey,
   NODES,
@@ -181,6 +185,53 @@ describe('a missed milestone', () => {
 
   it('is shown to the client as well as to the main contractor', async () => {
     await expect(alerts('developer')).resolves.toEqual(await alerts('planner'));
+  });
+
+  const notification = async () => {
+    const [raised] = await world.run<{ id: string; actor_id: string | null; payload: object }>(
+      `select id, actor_id, payload from outbox_event where payload ->> 'subject_id' = $1`,
+      [missed.id],
+    );
+    if (raised === undefined) throw new Error('The alert told no event.');
+    const event = {
+      envelope: { tenantId: TENANT, projectId: PROJECT, actor: { type: 'system' } },
+      payload: raised.payload,
+    } as unknown as ConsumedEvent;
+    const [watch, late] = progressAlertNotifications(world.database, recordingLogger());
+    if (watch === undefined || late === undefined) throw new Error('Two types are declared.');
+    const told = (type: typeof watch) =>
+      world.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
+        type.recipients({ tx, event }),
+      );
+    return { watch: await told(watch), late: await told(late) };
+  };
+
+  it('tells the people who may read it, by the severity of the alert', async () => {
+    const { watch, late } = await notification();
+
+    // The planner holds no role that is told of a milestone, and this resident engineer has no
+    // discipline on their seat, so sees no activity and hence not the whole project.
+    expect(late.map((person) => person.userId)).toEqual([world.members.developer.userId]);
+    expect(watch).toEqual([]);
+  });
+
+  it('shows the notified record only to whoever may read the alert now', async () => {
+    const [alert] = (await alerts('planner')).filter((one) => one.subjectId === missed.id);
+    const describeRecords = describeProgressAlerts(world.database, recordingLogger());
+    const seenBy = async (who: CastKey) => {
+      const { userId, organisationId } = world.members[who];
+      const viewer = { tenantId: TENANT, userId, organisationId, locale: 'en' as const };
+      const shown = await describeRecords(viewer, [
+        { type: 'progress_alert', id: alert?.id ?? '', projectId: PROJECT },
+      ]);
+      return [...shown.values()];
+    };
+
+    await expect(seenBy('developer')).resolves.toMatchObject([
+      { reference: 'LATE', title: 'Milestone LATE', status: 'missed', projectName: 'Tower' },
+    ]);
+    await expect(seenBy('otherPlanner')).resolves.toEqual([]);
+    await expect(seenBy('resident')).resolves.toEqual([]);
   });
 
   it('writes the change into the audit log', async () => {

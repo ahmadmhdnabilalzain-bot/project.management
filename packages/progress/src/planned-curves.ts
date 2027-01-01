@@ -88,6 +88,26 @@ export function plannedPpmAt(plan: LeafPlan, calendar: WorkCalendar, asOf: IsoDa
     : linearPlannedPpm(calendar, plan.plannedStart, plan.plannedFinish, asOf);
 }
 
+/** When a plan says the work starts and is done; null where the plan does not say. */
+export interface PlannedSpan {
+  readonly start: IsoDate | null;
+  readonly finish: IsoDate | null;
+}
+
+/**
+ * The dates of a plan. A curve starts on the last day it still stands at nothing (its first point
+ * when it never does) and finishes on the first day it is full.
+ */
+export function plannedSpanOf(plan: LeafPlan): PlannedSpan {
+  if (plan.kind === 'linear') return { start: plan.plannedStart, finish: plan.plannedFinish };
+  const points = [...plan.points].sort((a, b) => a.date.localeCompare(b.date));
+  const rises = points.findIndex((point) => point.ppm > 0);
+  if (rises === -1) return { start: null, finish: null };
+  const start = points[Math.max(rises - 1, 0)]?.date ?? null;
+  const finish = points.find((point) => point.ppm >= PPM_FULL)?.date ?? null;
+  return { start, finish };
+}
+
 /**
  * `plannedPpmAt` for many nodes at once. The working days are counted once, from the earliest
  * start to the latest finish, and each linear plan looks its two counts up: the cost is the

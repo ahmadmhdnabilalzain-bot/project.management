@@ -44,6 +44,41 @@ happens at read, so a change of weights or baseline needs no rebuild.
 - A curve that lags a claim by more than a few seconds: look at the outbox and the dead letters of
   the consumer.
 
+## Milestones and the countdown
+
+`milestones/`: dated points of the project, kept by the main contractor, certified by the
+consultant, read by both and the client. No amount of money exists here. The kind `handover` is the
+one the countdown runs to; the count stops when it is certified (L-042). The forecast is the latest
+carry-forward finish of the linked activities, else the date typed in. A certified milestone does
+not change.
+
+## Delay alerts
+
+`alerts/`: the rules are pure functions in `@pm/progress` (`alerts.ts`); `evaluate-project.ts`
+applies them to one project and holds the project's advisory lock, so two evaluators queue.
+
+- **When:** on a claim, a certification, new weights or a locked baseline
+  (`progress.alert-evaluator` consumer), on a milestone change (same transaction), and every hour
+  from 06:00 to midnight in Dubai (`progress.alert-evaluation` job).
+- **Life:** one open row per rule and subject. It is raised or escalated with
+  `progress_alert.raised.v1`, and closes after two separate days without its condition with
+  `progress_alert.cleared.v1`.
+- **Who reads:** `alert-visibility.ts`, used by the list and the notifications alike. An activity's
+  alert follows the activity; a milestone's or the project's is for those who see every activity.
+- **Who is told:** `alert-audience.ts` (L-039), then filtered by the rule above.
+- **Dates of an activity:** the programme's start and finish; where the baseline holds only a curve,
+  the last day at nothing and the first day at the whole.
+- **Not built:** the two rules about logged delays (there is no delay record yet), per-project rule
+  settings, and the look-ahead list.
+
+Troubleshooting:
+
+- `PROGRESS_ALERTS_FAILED` in the log names the project; the next run tries again.
+- An alert that does not close: its condition still holds, or it has had one clean day only
+  (`clear_streak`, `last_clean_on`).
+- A person who is not told: check their seat can read the alert, then their role in
+  `alert-audience.ts`.
+
 ## Demo seed
 
 `seedDemoProgress` writes the configuration, the weight set and the locked baseline, which the

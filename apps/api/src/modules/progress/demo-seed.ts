@@ -10,6 +10,7 @@ import {
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { lockBaseline } from './baseline-lock.js';
+import { seedDemoMilestones } from './demo-milestones.js';
 import type { ProgressRepository } from './progress.repository.js';
 import { rebuildLeaf } from './series/series-build.js';
 import { SeriesRepository } from './series/series.repository.js';
@@ -97,6 +98,7 @@ export async function seedDemoProgress(
     const key = { tenantId, projectId, wbsNodeId: context.nodeIdOf(item.key) };
     await rebuildLeaf(tx, key, series);
   }
+  await seedDemoMilestones(tx, context);
 }
 
 async function seedConfiguration(tx: TenantTransaction, context: DemoProgressContext) {
