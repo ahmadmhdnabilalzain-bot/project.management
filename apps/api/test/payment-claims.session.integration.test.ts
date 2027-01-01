@@ -925,6 +925,29 @@ describe('the claim status widget (W14)', () => {
     expect(shown === 'not offered').toBe(register !== 200);
   });
 
+  it('finds the latest claim however many newer ones are unpaid', async () => {
+    await run(
+      `with made as (
+         insert into payment_claim (id, tenant_id, project_id, contract_id, owner_org_id, claim_no,
+           period_from, period_to, created_by)
+         select gen_random_uuid(), tenant_id, project_id, contract_id, owner_org_id, 2000 + n,
+           '2027-01-01', '2027-01-31', created_by
+           from payment_claim, generate_series(1, 200) n where id = $1
+         returning id, tenant_id, project_id, owner_org_id)
+       insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+         grant_role, granted_by_org_id)
+       select tenant_id, project_id, 'payment_claim', id, owner_org_id, 'originator', owner_org_id
+         from made`,
+      [lateId],
+    );
+
+    const [first] = (await offered(who.surveyor)).items;
+
+    expect(first?.claimId).toBe(lateId);
+    await run(`update payment_claim set stage = 'paid', paid_on = current_date
+      where claim_no >= 2000`);
+  });
+
   it('drops a claim once it is paid', async () => {
     await run(`update payment_claim set stage = 'paid', paid_on = current_date where id = $1`, [
       lateId,

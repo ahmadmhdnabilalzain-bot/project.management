@@ -2,12 +2,7 @@
  * W14, where the unpaid payment claims stand. The claims are those the register lists to the
  * caller's company, told without any amount (L-062).
  */
-import {
-  type ClaimStatusWidget,
-  OVERSIGHT_WIDGET_ROWS,
-  PAYMENT_CLAIM_LIST_MAX,
-  type PaymentClaim,
-} from '@pm/contracts';
+import { type ClaimStatusWidget, OVERSIGHT_WIDGET_ROWS, type PaymentClaim } from '@pm/contracts';
 import type { DecideOptions } from '@pm/policy';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -17,10 +12,6 @@ import type { WidgetProvider, WidgetRequest } from '../dashboards/widget-provide
 import { claimPermitted } from './payment-claim.decisions.js';
 import { describeClaims } from './payment-claim.describe.js';
 import * as repository from './payment-claim.repository.js';
-
-/** The latest first, then the soonest due; a claim with no due date last. */
-const mostPressing = (a: PaymentClaim, b: PaymentClaim): number =>
-  b.daysLate - a.daysLate || (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31');
 
 const rowOf = (projectId: string, claim: PaymentClaim): ClaimStatusWidget['items'][number] => ({
   claimId: claim.id,
@@ -46,12 +37,12 @@ export function claimStatusWidget(
   const admits: WidgetProvider['admits'] = (principal, projectId) =>
     claimPermitted(principal, projectId, 'ipc:view', principal.orgId, policy);
   const read = async (tx: TenantTransaction, { projectId }: WidgetRequest) => {
-    const claims = await repository.listClaims(tx, PAYMENT_CLAIM_LIST_MAX);
-    const described = await describeClaims(tx, claims, clock.now());
-    const unpaid = described.filter((claim) => claim.stage !== 'paid').sort(mostPressing);
+    // One more than the card holds, to say when there are more.
+    const claims = await repository.unpaidByDueDate(tx, OVERSIGHT_WIDGET_ROWS + 1);
+    const described = await describeClaims(tx, claims.slice(0, OVERSIGHT_WIDGET_ROWS), clock.now());
     return {
-      items: unpaid.slice(0, OVERSIGHT_WIDGET_ROWS).map((claim) => rowOf(projectId, claim)),
-      hasMore: unpaid.length > OVERSIGHT_WIDGET_ROWS,
+      items: described.map((claim) => rowOf(projectId, claim)),
+      hasMore: claims.length > OVERSIGHT_WIDGET_ROWS,
     } satisfies ClaimStatusWidget;
   };
   return scopedWidget('W14', database, read, { admits });
