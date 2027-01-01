@@ -384,3 +384,10 @@ GRANT SELECT, INSERT ON "transmittal_items" TO "pm_app";
 GRANT SELECT, INSERT ON "transmittal_recipients" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("first_viewed_at", "acknowledged_at", "acknowledged_by") ON "transmittal_recipients" TO "pm_app";
+--> statement-breakpoint
+CREATE POLICY "transmittal_written_by_sender" ON "transmittals" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("transmittals"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "transmittal_changed_by_sender" ON "transmittals" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ("transmittals"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "transmittal_recipient_starts_unread" ON "transmittal_recipients" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("transmittal_recipients"."first_viewed_at" is null and "transmittal_recipients"."acknowledged_at" is null
+        and "transmittal_recipients"."acknowledged_by" is null);

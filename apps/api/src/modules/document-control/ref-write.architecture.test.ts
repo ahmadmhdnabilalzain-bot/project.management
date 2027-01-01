@@ -31,6 +31,8 @@ const ALLOWED = new Set([
   'register/drawing.contract.ts',
   // Declares the column; it writes nothing.
   'transmittals/transmittal.schema.ts',
+  // Stores what `NumberingService.allocateNumber` returned, as a hand-off is recorded.
+  'transmittals/transmittal.issuer.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {

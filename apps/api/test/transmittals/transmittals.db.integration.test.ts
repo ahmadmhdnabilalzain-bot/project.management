@@ -137,6 +137,75 @@ describe('transmittal tables', () => {
     );
   });
 
+  it('is not voided by the company addressed', async () => {
+    const id = newId();
+    await fixture.asParty(SENDER, async (tx) => {
+      await tx.execute(sql`
+        insert into transmittals (id, tenant_id, project_id, owner_org_id, ref, purpose, state,
+          origin, issued_at)
+        values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${SENDER}, 'TMT-AAA1-9001',
+          'for_record', 'issued', 'manual', now())
+      `);
+      await tx.execute(
+        sql`select pm_grants.grant_record_access('transmittal', ${id}::uuid, ${SENDER}::uuid, 'originator')`,
+      );
+      await tx.execute(
+        sql`select pm_grants.grant_record_access('transmittal', ${id}::uuid, ${RECIPIENT}::uuid, 'addressee')`,
+      );
+    });
+    const voidIt = sql`update transmittals set state = 'void' where id = ${id}`;
+
+    await expect(fixture.asParty(RECIPIENT, (tx) => tx.execute(voidIt))).rejects.toMatchObject(
+      denied,
+    );
+    await expect(fixture.asParty(SENDER, (tx) => tx.execute(voidIt))).resolves.toMatchObject({
+      rowCount: 1,
+    });
+  });
+
+  it('is written in the name of the company that writes it only', async () => {
+    const id = newId();
+
+    await expect(
+      fixture.asParty(RECIPIENT, async (tx) => {
+        await tx.execute(sql`
+          insert into transmittals (id, tenant_id, project_id, owner_org_id, purpose, origin)
+          values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${SENDER}, 'for_record', 'manual')
+        `);
+        await tx.execute(
+          sql`select pm_grants.grant_record_access('transmittal', ${id}::uuid, ${SENDER}::uuid, 'originator')`,
+        );
+      }),
+    ).rejects.toMatchObject(denied);
+  });
+
+  it.each(['first_viewed_at', 'acknowledged_at'])(
+    'takes no recipient that already carries %s',
+    async (column) => {
+      const id = newId();
+
+      await expect(
+        fixture.asParty(SENDER, async (tx) => {
+          await tx.execute(sql`
+            insert into transmittals (id, tenant_id, project_id, owner_org_id, purpose, origin)
+            values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${SENDER}, 'for_record', 'manual')
+          `);
+          await tx.execute(
+            sql`select pm_grants.grant_record_access('transmittal', ${id}::uuid, ${SENDER}::uuid, 'originator')`,
+          );
+          const by = column === 'acknowledged_at' ? sql`, acknowledged_by` : sql``;
+          const byValue = column === 'acknowledged_at' ? sql`, ${newId()}` : sql``;
+          await tx.execute(sql`
+            insert into transmittal_recipients (tenant_id, project_id, transmittal_id,
+              participant_id, org_id, kind, ${sql.identifier(column)}${by})
+            values (${IDS.tenantA}, ${IDS.projectA1}, ${id}, ${newId()}, ${RECIPIENT}, 'to',
+              now()${byValue})
+          `);
+        }),
+      ).rejects.toMatchObject(denied);
+    },
+  );
+
   it('refuses a transmittal to its own sender (RULINGS §14)', async () => {
     await expect(
       fixture.asParty(SENDER, (tx) =>

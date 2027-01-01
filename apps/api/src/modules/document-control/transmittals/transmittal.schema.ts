@@ -128,6 +128,20 @@ export const transmittals = pgTable(
       sql`(${table.state} = 'draft') = (${table.issuedAt} is null)
         and (${table.issuedAt} is null) = (${table.ref} is null)`,
     ),
+    // Written in the sender's name, by the sender: the company addressed reads it and no more.
+    pgPolicy('transmittal_written_by_sender', {
+      as: 'restrictive',
+      for: 'insert',
+      to: APP_ROLE,
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    }),
+    pgPolicy('transmittal_changed_by_sender', {
+      as: 'restrictive',
+      for: 'update',
+      to: APP_ROLE,
+      using: sql`true`,
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    }),
     ...grtPolicies(table, TRANSMITTAL_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(table, { type: TRANSMITTAL_RECORD_TYPE, id: table.id }),
   ],
@@ -216,6 +230,14 @@ export const transmittalRecipients = pgTable(
       'transmittal_recipients_acknowledged_complete',
       sql`(${table.acknowledgedAt} is null) = (${table.acknowledgedBy} is null)`,
     ),
+    // A new recipient has seen and acknowledged nothing.
+    pgPolicy('transmittal_recipient_starts_unread', {
+      as: 'restrictive',
+      for: 'insert',
+      to: APP_ROLE,
+      withCheck: sql`${table.firstViewedAt} is null and ${table.acknowledgedAt} is null
+        and ${table.acknowledgedBy} is null`,
+    }),
     // Only the company addressed writes its own receipt.
     pgPolicy('transmittal_receipt_of_the_recipient', {
       as: 'restrictive',
