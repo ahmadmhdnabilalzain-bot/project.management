@@ -14,6 +14,7 @@ import {
   developer,
   holder,
   HOUR,
+  newPlace,
   issuer,
   ok,
   prepared,
@@ -108,7 +109,7 @@ describe('a command the person or the company may not give', () => {
     expect(adviser.organisationId).not.toBe(developer.organisationId);
   });
 
-  it('refuses a place or an activity the project does not have, or the person does not reach', async () => {
+  it('refuses a place or an activity the project does not have', async () => {
     const body = await requestBody({});
     await refused(
       send(holder, 'POST', '/permits', { ...body, locationNodeId: randomUUID() }),
@@ -120,15 +121,41 @@ describe('a command the person or the company may not give', () => {
       422,
       'wbsNodeId',
     );
-    const narrowed = await colleague(holder, 'hse_officer');
-    await run(
-      `update project_member_roles set abac_conditions = $2 where project_member_id in
-         (select id from project_members where user_id = $1)`,
-      [narrowed.userId, { disciplines: 'all', locations: ['/B-none'] }],
+  });
+});
+
+describe('a right that does not reach this permit', () => {
+  const reaches = (userId: string, role: string, locations: readonly string[]) =>
+    run(
+      `update project_member_roles set abac_conditions = $3 where role_key = $2 and
+         project_member_id in (select id from project_members where user_id = $1)`,
+      [userId, role, { disciplines: 'all', locations }],
     );
-    const got = await send(narrowed, 'POST', '/permits', body);
-    // Hidden or refused, by how far the person's places reach.
-    expect([403, 404], got.body).toContain(got.statusCode);
+
+  it('stops no work: the permit is seen, but the right is for other places', async () => {
+    const id = await active();
+    const elsewhere = await colleague(adviser, 'consultant_hse_adviser');
+    await reaches(elsewhere.userId, 'consultant_hse_adviser', [await newPlace()]);
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'inspector', '{"disciplines":"all","locations":"all"}'
+         from project_members where user_id = $1`,
+      [elsewhere.userId],
+    );
+    await refused(act(elsewhere, id, '/suspend', STOP), 403);
+  });
+
+  it('asks for nothing outside the person’s places', async () => {
+    const narrowed = await colleague(holder, 'hse_officer');
+    const [mine, theirs] = [await requestBody({}), await requestBody({})];
+    // Conditions are stored as the ids of the places.
+    await reaches(narrowed.userId, 'hse_officer', [mine.locationNodeId]);
+    await refused(send(narrowed, 'POST', '/permits', theirs), 403);
+  });
+
+  it('is refused before anything it names is looked at', async () => {
+    const body = { ...(await requestBody({})), locationNodeId: randomUUID() };
+    await refused(send(adviser, 'POST', '/permits', body), 403);
   });
 });
 
