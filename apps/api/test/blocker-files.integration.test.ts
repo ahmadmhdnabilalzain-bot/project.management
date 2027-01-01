@@ -4,6 +4,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -75,7 +76,7 @@ const raise = async (person: Person, headers: Record<string, string> = {}) =>
       titleEn: 'No access',
       wbsNodeId: activityId,
       locationId: placeId,
-      neededBy: '2099-01-01',
+      neededBy: addDays(dubaiDateOf(new Date()), 7),
       impactLevel: 'high',
       source: { kind: 'manual' },
     },
@@ -156,7 +157,7 @@ beforeAll(async () => {
     reasonCategory: 'preceding_work',
     titleEn: 'Slab not cast',
     wbsNodeId: activityId,
-    neededBy: '2099-01-01',
+    neededBy: addDays(dubaiDateOf(new Date()), 7),
     impactLevel: 'high',
     source: { kind: 'manual' },
   });
