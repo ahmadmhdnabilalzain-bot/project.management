@@ -125,7 +125,7 @@ const toAttendee = (row: AttendeeRow): AuthorityVisitDetail['attendees'][number]
 });
 
 function toAction(caller: Caller, row: ActionRow, visit: VisitRow, today: string): AuthorityAction {
-  const confirms = row.status === 'done' && mayConfirm(caller, row, visit);
+  const confirms = row.status === 'done' && mayConfirm(caller, row);
   return {
     id: row.id,
     inspectionId: row.inspectionId,

@@ -1,4 +1,4 @@
-# Authority approvals (slices AA-1 and M12-2a)
+# Authority approvals (slices AA-1, M12-2a and M12-3a)
 
 Derives a project's authority requirements (approvals, NOCs, permits, certificates) from the rule pack
 and stores them in `authority_requirements` (class WSH). The register over them keeps the project's facts,
@@ -62,6 +62,15 @@ and after) and one for the run (`project`).
 - **Fee receipts are not attached here.** An attachment on a requirement is readable by every party
   that sees the register, and receipts carry amounts. They wait for a private attachment kind.
 
+## Inspection visits
+
+- The main contractor requests a visit and becomes its **visit host**. Only the host schedules,
+  records the result, adds files (until the result is in) and requests the next attempt.
+- Comments of the authority become actions. The company an action is for, or the host, marks it
+  done. A resident engineer or the project director confirms it or sends it back, never the person
+  who marked it done (`04.authority_action` on the engine, and `inspections/inspection.access.ts`).
+- No due date on the engine's steps yet: the action's `dueOn` says what is late.
+
 ## Run and test
 
 ```bash
@@ -99,7 +108,7 @@ pnpm --filter @pm/api test:integration   # needs Docker (Testcontainers)
 
 ## Not here yet
 
-Inspection results as evidence, fines and visit windows, revision requests, approved-sets checks, the
+Fines and visit windows, revision requests, approved-sets checks, the
 tenant's own requirements, marking not applicable with `noc:close`, due notifications, the stage-gate
 status table and its event, the real Dubai and Sharjah packs, and the other triggers (rule pack
 published, participants joining or leaving).

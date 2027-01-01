@@ -41,9 +41,13 @@ let app: StartedAuthApp;
 let host: Person;
 /** The main contractor's permits liaison: requests and runs visits. */
 let liaison: Person;
-/** A second person of the main contractor, who can confirm work. */
+/** A second person of the main contractor: sees the work, and confirms none of it. */
 let manager: Person;
+/** The resident engineer and a colleague: they confirm work. */
 let consultant: Person;
+let engineer: Person;
+/** A second main contractor on the project, who hosts none of these visits. */
+let rival: Person;
 /** Another contractor on the project, whom comments may be for. */
 let sub: Person;
 /** On another project only. */
@@ -223,6 +227,9 @@ beforeAll(async () => {
   await seatAs(manager, 'project_manager');
   consultant = await company('lead_consultant', 'resident_engineer');
   sub = await company('enabling_contractor', 'permits_liaison');
+  engineer = await seatsOn(run, TENANT).colleague(PROJECT, consultant, 'resident_engineer');
+  await seatAs(engineer, 'resident_engineer');
+  rival = await company('main_contractor', 'permits_liaison');
   stranger = await company('main_contractor', 'permits_liaison', OTHER_PROJECT);
   for (const [id, codeName] of [
     [PLACE, 'TA'],
@@ -403,6 +410,28 @@ describe('the authority’s answer (AC-AA-16)', () => {
   });
 });
 
+describe('files on a visit', () => {
+  /** A slot for a file, which is where the record is asked whether it takes one. */
+  const slot = (person: Person, visitId: string) =>
+    send(person, '/attachments', {
+      recordType: 'authority_inspection',
+      recordId: visitId,
+      filename: 'report.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 10,
+    });
+
+  it('are added by the visit host only, until the result is in', async () => {
+    const visit = await heldVisit();
+    expect((await slot(rival, visit.id)).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await slot(liaison, visit.id)).statusCode).toBe(201);
+    const recorded = await visitOf(
+      resultOf(visit, { result: 'passed', reportAttachmentId: await report(liaison, visit.id) }),
+    );
+    expect((await slot(liaison, recorded.id)).statusCode).toBeGreaterThanOrEqual(400);
+  });
+});
+
 describe('comments, their actions and the register (AC-AA-17, 18, 20)', () => {
   let visit: AuthorityVisitDetail;
   let first: AuthorityAction;
@@ -465,6 +494,9 @@ describe('comments, their actions and the register (AC-AA-17, 18, 20)', () => {
     ]);
     const url = `/authority-inspections/${visit.id}/request-reinspection`;
     await ok(send(consultant, url), 403);
+    // Another main contractor may request visits, and follows none of this one's.
+    await ok(send(rival, url), 403);
+    expect((await read(rival, visit.id)).may.reinspect).toBe(false);
     const next = await visitOf(send(liaison, url), 201);
     expect(next).toMatchObject({
       attemptNo: 2,
@@ -485,7 +517,7 @@ describe('comments, their actions and the register (AC-AA-17, 18, 20)', () => {
     );
   });
 
-  it('is marked done by the company it is for, and confirmed by a second person', async () => {
+  it('is marked done by the company it is for, and confirmed by the resident engineer', async () => {
     await ok(act(consultant, first, 'done'), 403);
     // The other company's action is not this one's to finish.
     await ok(act(sub, second, 'done'), 403);
@@ -493,26 +525,33 @@ describe('comments, their actions and the register (AC-AA-17, 18, 20)', () => {
 
     const done = await actionOf(act(sub, first, 'done'));
     expect(done.status).toBe('done');
-    await ok(act(sub, done, 'close'), 403);
-    await ok(act(consultant, done, 'close'), 403);
+    // No contractor confirms, not even the visit host.
+    for (const person of [sub, liaison, manager]) await ok(act(person, done, 'close'), 403);
 
     const own = await actionOf(act(liaison, second, 'done'));
-    // Whoever marked it done does not sign it off (AC-AA-18).
     await ok(act(liaison, own, 'close'), 403);
-    const closed = await actionOf(act(manager, own, 'close'));
+    // Nor does a confirmer the record names as the one who did the work (AC-AA-18).
+    const marker = (userId: string) =>
+      run('update authority_inspection_actions set done_by = $1 where id = $2', [userId, own.id]);
+    await marker(consultant.userId);
+    await ok(act(consultant, own, 'close'), 403);
+    await marker(liaison.userId);
+    // Both writes moved the version on.
+    const fresh = (await read(liaison, visit.id)).actions.find((one) => one.id === own.id);
+    const closed = await actionOf(act(consultant, fresh ?? own, 'close'));
     expect(closed).toMatchObject({ status: 'closed', may: { close: false, reopen: false } });
     expect((await requirement(ITEM)).state).toBe('open_actions');
     first = done;
   });
 
   it('can be sent back, done again and closed, and then the item is met', async () => {
-    await ok(act(manager, first, 'reopen', {}), 400);
-    const back = await actionOf(act(manager, first, 'reopen', { reason: 'Still leaking.' }));
+    await ok(act(consultant, first, 'reopen', {}), 400);
+    const back = await actionOf(act(consultant, first, 'reopen', { reason: 'Still leaking.' }));
     expect(back).toMatchObject({ status: 'open', doneAt: null });
-    await ok(act(manager, first, 'close'), 409);
+    await ok(act(consultant, first, 'close'), 409);
 
     const again = await actionOf(act(sub, back, 'done'));
-    await actionOf(act(manager, again, 'close'));
+    await actionOf(act(consultant, again, 'close'));
     expect((await requirement(ITEM)).state).toBe('met');
     expect((await list(host, '?hasOpenActions=true')).items).toEqual([]);
   });
@@ -548,7 +587,7 @@ describe('the work items of an action (design §4)', () => {
   const action = async () =>
     (await read(liaison, visitId)).actions.find((one) => one.id === actionId);
 
-  it('reaches whoever can fix it, then a second person of the visit host', async () => {
+  it('reaches whoever can fix it, then the resident engineers', async () => {
     const visit = await heldVisit({ inspectionType: 'hse_site' });
     const recorded = await visitOf(
       resultOf(visit, {
@@ -568,15 +607,17 @@ describe('the work items of an action (design §4)', () => {
 
     await ok(await answerStep(liaison, actionId, 'fix', { outcome: 'approved' }));
     expect((await action())?.status).toBe('done');
-    // The second step is the host's, and never the person who marked it done.
-    expect(await waiting(manager)).toHaveLength(1);
+    // The second step is not the contractor's.
+    expect(await waiting(consultant)).toHaveLength(1);
+    expect(await waiting(engineer)).toHaveLength(1);
+    expect(await waiting(manager)).toEqual([]);
     expect(await waiting(liaison)).toEqual([]);
     expect(await waiting(sub)).toEqual([]);
   });
 
   it('takes work sent back from My Work, and offers it again once it is marked done', async () => {
     await ok(
-      await answerStep(manager, actionId, 'confirm', {
+      await answerStep(consultant, actionId, 'confirm', {
         outcome: 'rejected',
         comment: 'Not sealed.',
       }),
@@ -585,7 +626,7 @@ describe('the work items of an action (design §4)', () => {
     const back = await action();
     if (back === undefined) throw new Error('The action is gone.');
     await actionOf(act(sub, back, 'done'));
-    expect(await waiting(manager)).toHaveLength(1);
+    expect(await waiting(consultant)).toHaveLength(1);
     expect((await action())?.status).toBe('done');
   });
 });

@@ -4,6 +4,8 @@ import type { AttachableRecordType } from '../../attachments/attachable-record-r
 import { registerResource } from '../register/authority.access.js';
 import { type AuthorityVisitRepository, VISIT_RECORD_TYPE } from './inspection.repository.js';
 
+const OPEN: ReadonlySet<string> = new Set(['requested', 'scheduled', 'held']);
+
 export function visitAttachments(
   database: Pick<Database, 'withScope'>,
   visits: AuthorityVisitRepository,
@@ -13,10 +15,11 @@ export function visitAttachments(
     recordClass: 'WSH',
     parentViewPermission: 'authority_inspection:view',
     parentWritePermission: 'authority_inspection:record_result',
-    takesFiles: ({ tenantId, projectId }, id) =>
+    // Only the visit host adds the authority's report and photos, and only until the result is in.
+    takesFiles: ({ tenantId, projectId, partyOrgId }, id) =>
       database.withScope({ tenantId, projectId }, async (tx) => {
         const visit = await visits.find(tx, projectId, id);
-        return visit !== null && visit.status !== 'cancelled';
+        return visit !== null && visit.hostOrgId === partyOrgId && OPEN.has(visit.status);
       }),
     resolve: ({ tenantId, projectId, principal }, id) => {
       // Without the person nothing can be decided, so the record does not exist for them.

@@ -14,7 +14,7 @@ import { allowsReinspection, nextStatus, type VisitCommand } from '../domain/ins
 import type { VisitResult, VisitStatus } from '../domain/inspection.js';
 import type { Caller } from '../register/authority.access.js';
 import { forbidden, referenceInvalid, requirementNotFound } from '../register/authority.errors.js';
-import { mayRequest, mayRun } from './inspection.access.js';
+import { mayRequest, mayRun, mayReinspect } from './inspection.access.js';
 import { actionsOpen, reinspectionNotAllowed, visitNotOpen } from './inspection.errors.js';
 import {
   type AuthorityVisitRepository,
@@ -101,7 +101,7 @@ export class AuthorityVisitService {
     const { visits } = this.deps;
     const { principal, projectId } = caller;
     const visit = await this.held(tx, caller, id);
-    this.assertMayRequest(caller);
+    if (!mayReinspect(caller, visit)) throw forbidden();
     const chain = await visits.chain(tx, projectId, visit.chainRootId);
     const latest = chain.at(-1);
     if (latest?.id !== visit.id || !allowsReinspection(visit.result as VisitResult | null)) {

@@ -1,6 +1,6 @@
 /**
  * The chain of one comment of an authority (`04.authority_action`, design §4): whoever fixes it,
- * then a second person of the visit host. The engine takes no due date per record, so the chain
+ * then the resident engineer's side. The engine takes no due date per record, so the chain
  * carries no clock: the action's own `dueOn` says what is late.
  */
 import { sql } from 'drizzle-orm';
@@ -31,13 +31,13 @@ export const DEFAULT_ACTION_CHAIN = {
       step: {
         key: ACTION_STEPS.confirm,
         label: { en: 'Confirm the work', ar: 'تأكيد إنجاز العمل' },
-        permission: 'authority_inspection:edit',
+        permission: 'authority_inspection:close_action',
         constraints: { actorNot: ['step:fix.actor'] },
         outcomes: [
-          { outcome: 'approved', permission: 'authority_inspection:edit' },
-          { outcome: 'rejected', permission: 'authority_inspection:edit' },
+          { outcome: 'approved', permission: 'authority_inspection:close_action' },
+          { outcome: 'rejected', permission: 'authority_inspection:close_action' },
         ],
-        assigneeRule: { kind: 'role', role: 'project_manager' },
+        assigneeRule: { kind: 'role', role: 'resident_engineer' },
       },
     },
   ],
