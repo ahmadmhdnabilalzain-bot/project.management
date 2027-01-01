@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { REVEALS_PER_HOUR } from '../src/modules/staff-documents/person-document-reveal.js';
 import {
   type Company,
   type CompanyPapers,
@@ -131,5 +133,100 @@ describe.each([
     const timekeeper = await world.browserOf(colleague);
 
     expect((await remove(timekeeper, timekeeper.path(paper.path), 1)).status).toBe(200);
+  });
+});
+
+describe('revealing the number of a document', () => {
+  const reveal = (who: Company, path: string, body: object = { reasonCode: 'document_check' }) =>
+    who.post(`${path}/reveal`, body);
+
+  it('answers the holder’s people the full number, audited with the reason and never cached', async () => {
+    const paper = await personPaper();
+
+    const shown = await reveal(hr, paper.path);
+
+    expect([shown.status, shown.body]).toEqual([200, { number: NUMBER }]);
+    expect(shown.headers['cache-control']).toBe('no-store');
+    const audited = await world.run<{ actor_id: string; row: string }>(
+      `select actor_id, row_to_json(e)::text as row from audit_event e
+        where record_id = $1 and action = 'person_document.revealed.document_check'`,
+      [paper.id],
+    );
+    expect(audited.rows.map((row) => row.actor_id)).toEqual([hr.who.userId]);
+    expect(audited.rows[0]?.row).not.toContain(NUMBER);
+    expect(world.lines.join('\n')).not.toContain(NUMBER);
+  });
+
+  it('needs a reason from the list', async () => {
+    const paper = await personPaper();
+
+    for (const body of [{}, { reasonCode: 'curiosity' }]) {
+      const refused = await reveal(hr, paper.path, body);
+      expect(refused.status).toBe(400);
+      expect(refused.text).not.toContain(NUMBER);
+    }
+  });
+
+  it('is not there when the document belongs to another person', async () => {
+    const paper = await personPaper();
+    const other = await world.newPerson(hr);
+
+    const refused = await reveal(hr, `people/${other.id}/documents/${paper.id}`);
+
+    expect(refused.status).toBe(404);
+    expect(refused.text).not.toContain(NUMBER);
+  });
+
+  it('says so when the document has no number', async () => {
+    const person = await world.newPerson(hr);
+    const draft = await hr.post(`people/${person.id}/documents`, {
+      documentTypeId: await world.typeId('P-PASSPORT'),
+      expiryDate: '2030-01-01',
+    });
+
+    const refused = await reveal(hr, `people/${person.id}/documents/${draft.body.id}`);
+
+    expect([refused.status, refused.body.code]).toEqual([422, 'DOCUMENT_TYPE_NOT_APPLICABLE']);
+  });
+
+  it.each([
+    ['another contractor’s HR officer', ['hr_officer'], 'main_contractor'],
+    ['a contractor with no staff-paper job', [], 'main_contractor'],
+    ['the client', [], 'developer'],
+    ['the consultant', [], 'lead_consultant'],
+  ])('tells %s nothing', async (_who, roles, partyType) => {
+    const paper = await personPaper();
+    const stranger = await world.signedIn(roles, { partyType });
+    const url = stranger.path(`${paper.path}/reveal`, hr.who.organisationId);
+
+    const refused = await stranger.call(
+      'POST',
+      url,
+      { 'idempotency-key': `"${randomUUID()}"` },
+      { reasonCode: 'audit' },
+    );
+
+    expect(refused.status).toBe(404);
+    expect(refused.text).not.toContain(NUMBER);
+  });
+
+  it('stops at the hourly limit of one person, and says when to try again', async () => {
+    const officer = await world.signedIn(['hr_officer']);
+    const person = await world.newPerson(officer);
+    const draft = await officer.post(`people/${person.id}/documents`, {
+      documentTypeId: await world.typeId('P-PASSPORT'),
+      number: NUMBER,
+      expiryDate: '2030-01-01',
+    });
+    const path = `people/${person.id}/documents/${draft.body.id}`;
+    const answers = await Promise.all(
+      Array.from({ length: REVEALS_PER_HOUR + 2 }, () => reveal(officer, path)),
+    );
+
+    const refused = answers.filter((answer) => answer.status === 429);
+    expect(answers.filter((answer) => answer.status === 200)).toHaveLength(REVEALS_PER_HOUR);
+    expect(refused).toHaveLength(2);
+    expect(refused[0]?.headers['retry-after']).toBe('3600');
+    expect(refused[0]?.text).not.toContain(NUMBER);
   });
 });

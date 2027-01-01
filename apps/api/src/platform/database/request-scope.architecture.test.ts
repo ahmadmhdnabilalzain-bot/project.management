@@ -68,6 +68,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/staff-documents/company-document.service.ts',
   // Reads across one company's papers, in that company's scope from the company guard.
   'modules/staff-documents/company-watch.service.ts',
+  // One document's number, after the document service has found it in the same company scope.
+  'modules/staff-documents/person-document-reveal.ts',
   'modules/staff-documents/person-document.service.ts',
   'modules/staff-documents/person-record.service.ts',
   // Provisioning of the demo company documents: binds the holder it derived from the participant

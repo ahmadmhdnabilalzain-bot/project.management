@@ -1,4 +1,14 @@
-import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
@@ -24,8 +34,14 @@ import {
   renewPersonDocumentSchema,
 } from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
-import { personDocumentRoutes as routes } from '@pm/contracts';
+import {
+  personDocumentRoutes as routes,
+  revealDocumentNumberRoute,
+  type RevealNumber,
+  revealNumberSchema,
+} from '@pm/contracts';
 import { maskDocumentNumber } from './person-document-number.js';
+import { PersonDocumentRevealService, RevealLimitError } from './person-document-reveal.js';
 import { PersonDocumentService } from './person-document.service.js';
 
 const organisation = new ZodValidationPipe(organisationParamSchema);
@@ -46,6 +62,7 @@ const masked = <T extends { number?: string | null | undefined }>(body: T) =>
 export class PersonDocumentController {
   constructor(
     @Inject(PersonDocumentService) private readonly service: PersonDocumentService,
+    @Inject(PersonDocumentRevealService) private readonly reveals: PersonDocumentRevealService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -189,6 +206,34 @@ export class PersonDocumentController {
       documentId,
       parseIfMatch(ifMatch),
     );
+  }
+
+  @Route(revealDocumentNumberRoute)
+  // Reads a value, so it answers as a read does.
+  @HttpCode(200)
+  @CompanyRoute()
+  @RequirePermission('worker:view_identity', companyPapers)
+  async reveal(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('personId', record) personId: string,
+    @Param('documentId', record) documentId: string,
+    @Body(new ZodValidationPipe(revealNumberSchema)) body: RevealNumber,
+  ): Promise<{ number: string }> {
+    void reply.header('cache-control', 'no-store');
+    try {
+      return await this.reveals.reveal(
+        companyActorOf(request),
+        personId,
+        documentId,
+        body.reasonCode,
+      );
+    } catch (error) {
+      if (error instanceof RevealLimitError) {
+        void reply.header('retry-after', String(error.retryAfterSeconds));
+      }
+      throw error;
+    }
   }
 
   @Route(routes.renew)

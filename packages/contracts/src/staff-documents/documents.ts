@@ -198,3 +198,15 @@ export type PersonDocumentList = z.infer<typeof personDocumentListSchema>;
 
 /** An empty body: submit and archive take nothing but `If-Match` and the key. */
 export const noBodySchema = z.strictObject({}).optional();
+
+/** Why somebody needs the full number. Written to the audit log with each reveal. */
+export const REVEAL_REASONS = [
+  'document_check',
+  'renewal_filing',
+  'gate_dispute',
+  'audit',
+] as const;
+export type RevealReason = (typeof REVEAL_REASONS)[number];
+export const revealNumberSchema = z.strictObject({ reasonCode: z.enum(REVEAL_REASONS) });
+export type RevealNumber = z.infer<typeof revealNumberSchema>;
+export const revealedNumberSchema = z.object({ number: z.string() });

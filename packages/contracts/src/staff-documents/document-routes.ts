@@ -8,6 +8,7 @@ import {
   personDocumentSchema,
   personRecordListSchema,
   personRecordSchema,
+  revealedNumberSchema,
 } from './documents.js';
 import { expiryWatchSchema, heldCompaniesSchema } from './watch.js';
 
@@ -113,6 +114,19 @@ export const personDocumentRoutes = documentRoutes(
   personDocumentListSchema,
 );
 
+export const revealDocumentNumberRoute = defineRoute({
+  operationId: 'revealPersonDocumentNumber',
+  method: 'post',
+  path: `${PERSON}/documents/{documentId}/reveal`,
+  summary: 'The full number of a document, for a stated reason (audited, limited by the hour)',
+  tags,
+  responses: {
+    200: { description: 'The number.', schema: revealedNumberSchema },
+    422: rules,
+    429: problem('Too many reveals in the last hour; see Retry-After.'),
+  },
+});
+
 export const personRecordRoutes = {
   list: defineRoute({
     operationId: 'listPersonRecords',
@@ -174,6 +188,7 @@ export const heldCompaniesRoute = defineRoute({
 export const DOCUMENT_ROUTES = [
   expiryWatchRoute,
   heldCompaniesRoute,
+  revealDocumentNumberRoute,
   ...Object.values(personRecordRoutes),
   ...Object.values(personDocumentRoutes),
   ...Object.values(companyDocumentRoutes),

@@ -17,7 +17,7 @@ export function maskDocumentNumber(number: string): string {
 }
 
 /** Where the sealed value lives: what the envelope is bound to. */
-const binding = (documentId: string) => ({
+export const documentNumberBinding = (documentId: string) => ({
   table: 'person_document',
   column: 'number_enc',
   rowId: documentId,
@@ -41,7 +41,7 @@ export async function sealDocumentNumber(
   const numberEnc = await encryption.encryptText(transaction, {
     subjectId: personId,
     text: number,
-    binding: binding(documentId),
+    binding: documentNumberBinding(documentId),
   });
   return { numberEnc, numberMask: maskDocumentNumber(number) };
 }
