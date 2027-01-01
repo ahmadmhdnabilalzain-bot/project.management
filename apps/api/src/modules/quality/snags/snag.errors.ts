@@ -19,7 +19,11 @@ export const snagNotEditable = (): DomainError =>
   );
 
 export const snagNotOpen = (): DomainError =>
-  new DomainError(QUALITY_PROBLEM_CODES.snagNotOpen, 422, 'Only an open snag is assigned.');
+  new DomainError(
+    QUALITY_PROBLEM_CODES.snagNotOpen,
+    422,
+    'Only an open snag is assigned or waived.',
+  );
 
 export const proofRequired = (): DomainError =>
   new DomainError(

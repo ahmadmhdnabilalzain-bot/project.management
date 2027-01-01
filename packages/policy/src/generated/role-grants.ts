@@ -722,6 +722,7 @@ export const ROLE_GRANTS: Grants = {
       'signature:create',
       'site_certified_item:view',
       'site_stock:view',
+      'snag:close',
       'snag:create',
       'snag:view',
       'soil_investigation:view',

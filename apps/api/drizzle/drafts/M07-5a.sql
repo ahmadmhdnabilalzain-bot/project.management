@@ -53,6 +53,9 @@ CREATE TABLE "snags" (
 	"rectified_at" timestamp with time zone,
 	"verified_at" timestamp with time zone,
 	"accepted_at" timestamp with time zone,
+	"waived_by" uuid,
+	"waived_at" timestamp with time zone,
+	"waived_reason" text,
 	"workflow_instance_id" uuid,
 	"row_version" integer DEFAULT 1 NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -61,11 +64,12 @@ CREATE TABLE "snags" (
 	"created_by" uuid NOT NULL,
 	CONSTRAINT "snags_ref_uq" UNIQUE("tenant_id","project_id","ref"),
 	CONSTRAINT "snags_scope_uq" UNIQUE("tenant_id","project_id","id"),
-	CONSTRAINT "snags_status_valid" CHECK ("snags"."status" in ('open', 'assigned', 'rectified', 'verified', 'accepted')),
+	CONSTRAINT "snags_status_valid" CHECK ("snags"."status" in ('open', 'assigned', 'rectified', 'verified', 'accepted', 'waived')),
+	CONSTRAINT "snags_waived_whole" CHECK (("snags"."status" = 'waived') = ("snags"."waived_by" is not null) and ("snags"."waived_by" is null) = ("snags"."waived_at" is null) and ("snags"."waived_by" is null) = ("snags"."waived_reason" is null)),
 	CONSTRAINT "snags_criticality_valid" CHECK ("snags"."criticality" in ('normal', 'critical')),
 	CONSTRAINT "snags_priority_valid" CHECK ("snags"."priority" between 1 and 3),
 	CONSTRAINT "snags_lang_valid" CHECK ("snags"."lang" in ('en', 'ar')),
-	CONSTRAINT "snags_assigned_whole" CHECK (("snags"."status" = 'open') or "snags"."fixing_org_id" is not null)
+	CONSTRAINT "snags_assigned_whole" CHECK (("snags"."status" in ('open', 'waived')) or "snags"."fixing_org_id" is not null)
 );
 --> statement-breakpoint
 ALTER TABLE "snags" ENABLE ROW LEVEL SECURITY;
@@ -124,6 +128,6 @@ GRANT SELECT, INSERT ON "snag_lists" TO "pm_app";
 GRANT SELECT, INSERT ON "snags" TO "pm_app";
 --> statement-breakpoint
 -- The number, the list, the logger and the moment of logging never change.
-GRANT UPDATE ("status", "title", "description", "lang", "location_node_id", "discipline_code", "priority", "criticality", "due_on", "assigned_org_id", "fixing_org_id", "checker_org_id", "assigned_at", "rectified_at", "verified_at", "accepted_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "snags" TO "pm_app";
+GRANT UPDATE ("status", "title", "description", "lang", "location_node_id", "discipline_code", "priority", "criticality", "due_on", "assigned_org_id", "fixing_org_id", "checker_org_id", "assigned_at", "rectified_at", "verified_at", "accepted_at", "waived_by", "waived_at", "waived_reason", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "snags" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "snag_status_history" TO "pm_app";

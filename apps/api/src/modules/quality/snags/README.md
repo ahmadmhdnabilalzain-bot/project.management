@@ -12,4 +12,6 @@ Design: `docs/design/04-quality.md` §2.8, §3.4.
   here.
 - Subcontractors have no sign-in (L-061), so AC-28 has no reader: their snags are handled by the
   main contractor.
-- Waiving is not built: the permission catalogue gives no developer role `snag:close`.
+- The client waives an open snag with a reason (`POST .../waive`, `snag:close`). Only a company of
+  party type `developer` does: consultants hold the same permission to accept repairs, and a PMC is
+  not the client. A waived snag is shown as waived by the client, never as repaired.

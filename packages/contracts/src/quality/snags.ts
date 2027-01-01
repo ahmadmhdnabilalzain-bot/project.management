@@ -9,7 +9,7 @@ import { visibleTextSchema } from '../visible-text.js';
  * is put on a drawing through the pin routes with record type `snag`.
  */
 
-export const SNAG_STATUSES = ['open', 'assigned', 'rectified', 'verified', 'accepted'] as const;
+export const SNAG_STATUSES = ['open', 'assigned', 'rectified', 'verified', 'accepted', 'waived'] as const;
 export type SnagStatus = (typeof SNAG_STATUSES)[number];
 export const SNAG_CRITICALITIES = ['normal', 'critical'] as const;
 export type SnagCriticality = (typeof SNAG_CRITICALITIES)[number];
@@ -68,6 +68,12 @@ export const assignSnagRequestSchema = z.strictObject({
 });
 export type AssignSnagRequest = z.infer<typeof assignSnagRequestSchema>;
 
+/** The client accepts the defect as it is. It is not a repair and is never shown as one. */
+export const waiveSnagRequestSchema = z.strictObject({
+  reason: visibleTextSchema(SNAG_LIMITS.text),
+});
+export type WaiveSnagRequest = z.infer<typeof waiveSnagRequestSchema>;
+
 export const snagSummarySchema = z.object({
   id: z.uuid(),
   ref: z.string(),
@@ -107,6 +113,8 @@ export const snagDetailSchema = snagSummarySchema.extend({
   rectifiedAt: instant.nullable(),
   verifiedAt: instant.nullable(),
   acceptedAt: instant.nullable(),
+  waivedAt: instant.nullable(),
+  waivedReason: z.string().nullable(),
   history: z.array(
     z.object({
       from: z.enum(SNAG_STATUSES).nullable(),
@@ -209,6 +217,15 @@ export const assignSnagRoute = defineRoute({
   responses: { 200: { description: 'The snag', schema: snagDetailSchema }, ...written },
 });
 
+export const waiveSnagRoute = defineRoute({
+  operationId: 'waiveSnag',
+  method: 'post',
+  path: `${ONE}/waive`,
+  summary: 'The client waives an open snag. Needs `If-Match` and `Idempotency-Key`.',
+  tags,
+  responses: { 200: { description: 'The snag', schema: snagDetailSchema }, ...written },
+});
+
 export const SNAG_ROUTES = [
   listSnagListsRoute,
   createSnagListRoute,
@@ -218,4 +235,5 @@ export const SNAG_ROUTES = [
   createSnagRoute,
   editSnagRoute,
   assignSnagRoute,
+  waiveSnagRoute,
 ] as const;

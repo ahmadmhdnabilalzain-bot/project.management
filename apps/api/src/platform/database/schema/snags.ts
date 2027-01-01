@@ -100,6 +100,9 @@ export const snags = pgTable(
     rectifiedAt: instant('rectified_at'),
     verifiedAt: instant('verified_at'),
     acceptedAt: instant('accepted_at'),
+    waivedBy: uuid('waived_by'),
+    waivedAt: timestamp('waived_at', { withTimezone: true }),
+    waivedReason: text('waived_reason'),
     workflowInstanceId: uuid('workflow_instance_id'),
     rowVersion: integer('row_version').notNull().default(1),
     updatedAt: instant('updated_at').notNull().defaultNow(),
@@ -124,7 +127,11 @@ export const snags = pgTable(
     check('snags_lang_valid', sql`${table.lang} in ('en', 'ar')`),
     check(
       'snags_assigned_whole',
-      sql`(${table.status} = 'open') or ${table.fixingOrgId} is not null`,
+      sql`(${table.status} in ('open', 'waived')) or ${table.fixingOrgId} is not null`,
+    ),
+    check(
+      'snags_waived_whole',
+      sql`(${table.status} = 'waived') = (${table.waivedBy} is not null) and (${table.waivedBy} is null) = (${table.waivedAt} is null) and (${table.waivedBy} is null) = (${table.waivedReason} is null)`,
     ),
     foreignKey({
       name: 'snags_list_fk',

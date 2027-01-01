@@ -35,7 +35,7 @@ function summaryOf(snag: StoredSnag): SnagSummary {
   };
 }
 
-const FINISHED: ReadonlySet<string> = new Set(['accepted']);
+const FINISHED: ReadonlySet<string> = new Set(['accepted', 'waived']);
 
 /** Open and logged counts at the end of each day, from the moves in order. */
 export function burndown(
@@ -131,6 +131,8 @@ export class SnagReads {
       rectifiedAt: iso(snag.rectifiedAt),
       verifiedAt: iso(snag.verifiedAt),
       acceptedAt: iso(snag.acceptedAt),
+      waivedAt: iso(snag.waivedAt),
+      waivedReason: snag.waivedReason,
       history: history.map((move) => ({
         from: move.fromStatus as SnagDetail['status'] | null,
         to: move.toStatus as SnagDetail['status'],

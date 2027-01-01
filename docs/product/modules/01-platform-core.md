@@ -514,7 +514,7 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Project director, Developer | R2 | `contract:approve`, `ipc:view`, `variation:view`, `variation:approve`, `eot_claim:view`, `eot_claim:approve`, `bond:view`, `insurance_policy:view`, `risk:view`, `risk:create`, `risk:edit`, `cashflow_forecast:view`, `schedule:view`, `evm:view_progress`, `delay_event:view`, `mobilisation:view`, `mobilisation:approve`, `contract_notice:view`, `contract_notice:create`, `contract_notice:edit`, `contract_event:view`, `contract_event:create` |
 | Project director, Developer | R3 | `po:view`, `po:approve`, `vendor:view`, `vendor:approve` |
 | Project director, Developer | R4 | `budget:view`, `commitment:view`, `actual:view`, `taxinvoice:view`, `trn:view`, `pdc:view`, `toc:view`, `toc:approve`, `green:view`, `green:approve`, `warranty:view`, `dispute_matter:view` |
-| Developer representative | R1 | `ncr:decide_cost`, `progress:view`, `minutes:view`, `minutes:comment`, `minutes:approve`, `report_profile:view`, `hsekpi:view`, `compliance_status:view_counts`, `contract:view`, `position:create`, `position:edit`, `position:remove` |
+| Developer representative | R1 | `ncr:decide_cost`, `progress:view`, `minutes:view`, `minutes:comment`, `minutes:approve`, `report_profile:view`, `hsekpi:view`, `compliance_status:view_counts`, `contract:view`, `position:create`, `position:edit`, `position:remove`, `snag:close` |
 | Developer representative | R2 | `ipc:view`, `variation:view`, `eot_claim:view` |
 | Site engineer, Contractor and Subcontractor | R1 | `progress:view`, `progress:edit`, `labtest:view`, `report_profile:view` |
 | Site engineer, Contractor and Subcontractor | R2 | `booking:view`, `booking:create` |

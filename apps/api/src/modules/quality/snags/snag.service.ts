@@ -1,4 +1,4 @@
-/** Lists, logging, editing and assigning. Repair, check and acceptance are engine decisions. */
+/** Lists, logging, editing, assigning, waiving. Repair, check and acceptance are engine decisions. */
 import { randomUUID } from 'node:crypto';
 import {
   type AssignSnagRequest,
@@ -10,6 +10,7 @@ import {
   type SnagListRecord,
   type SnagLists,
   type SnagPriority,
+  type WaiveSnagRequest,
 } from '@pm/contracts';
 import { decide, type Permission } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -201,6 +202,34 @@ export class SnagService {
     const instanceId = await this.startSteps(tx, change.actor, snag);
     await repository.update(tx, snag.id, { workflowInstanceId: instanceId });
     await this.note(tx, change.caller, SNAG_RECORD_TYPE, snag.id, 'snag.assigned');
+  }
+
+  /** The client accepts an open defect as it is (design 04 §3.4). No repair is recorded. */
+  async waive(tx: TenantTransaction, change: SnagChange, input: WaiveSnagRequest): Promise<void> {
+    const { repository, parties, moneyGuard, clock } = this.deps;
+    const { principal, projectId } = change.caller;
+    const snag = await this.held(tx, change, 'snag:close');
+    // Consultants accept repairs under the same permission, and a PMC is not the client.
+    const own = await parties.party(tx, projectId, principal.orgId);
+    if (own?.partyType !== 'developer') throw snagForbidden();
+    if (snag.status !== 'open') throw snagNotOpen();
+    moneyGuard.checkAll({ reason: input.reason });
+    const at = clock.now();
+    await repository.update(tx, snag.id, {
+      status: 'waived',
+      waivedBy: principal.userId,
+      waivedAt: at,
+      waivedReason: input.reason,
+      updatedBy: principal.userId,
+      updatedAt: at,
+    });
+    await repository.addHistory(tx, snag, {
+      from: 'open',
+      to: 'waived',
+      at,
+      byUser: principal.userId,
+    });
+    await this.note(tx, change.caller, SNAG_RECORD_TYPE, snag.id, 'snag.waived');
   }
 
   private async startSteps(
