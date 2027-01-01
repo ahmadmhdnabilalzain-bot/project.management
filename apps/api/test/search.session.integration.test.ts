@@ -9,6 +9,8 @@ import { IDS } from './grants/grants-fixture.js';
 import {
   BASE,
   call,
+  decide,
+  deliver,
   type Person,
   run,
   sent,
@@ -17,7 +19,8 @@ import {
   userOf,
 } from './support/submittal-world.js';
 
-const EVERYONE: readonly Person[] = ['engineer', 'resident', 'developer', 'rival'];
+/** The writer, the reviewer, the same reviewer limited to another trade, the client, a stranger. */
+const EVERYONE: readonly Person[] = ['engineer', 'resident', 'mechanical', 'developer', 'rival'];
 
 let submittal: string;
 let submittalDraft: string;
@@ -49,6 +52,27 @@ async function node(table: 'wbs_nodes' | 'location_nodes', type: string, code: s
   return row.id;
 }
 
+/** Answers the checklist and sends the request, so that other companies may read it. */
+async function send(id: string): Promise<void> {
+  const url = `${BASE}/inspection-requests/${id}`;
+  const version = async () =>
+    (await call('engineer', 'GET', url)).json<{ rowVersion: number }>().rowVersion;
+  const items = ['approved_drawings', 'approved_materials', 'area_ready'].map((itemKey) => ({
+    itemKey,
+    answer: 'yes',
+  }));
+  const answered = await call('engineer', 'PUT', `${url}/checklist`, {
+    body: { items },
+    version: await version(),
+  });
+  expect(answered.statusCode, answered.body).toBe(200);
+  const submitted = await call('engineer', 'POST', `${url}/submit`, {
+    body: { startsAt: '2099-01-05T06:00:00.000Z', endsAt: '2099-01-05T07:00:00.000Z' },
+    version: await version(),
+  });
+  expect(submitted.statusCode, submitted.body).toBe(200);
+}
+
 async function search(who: Person, q: string, extra = ''): Promise<SearchResponse> {
   const response = await call(who, 'GET', `${BASE}/search?q=${encodeURIComponent(q)}${extra}`);
   expect(response.statusCode, response.body).toBe(200);
@@ -67,6 +91,9 @@ beforeAll(async () => {
   const place = await node('location_nodes', 'building', 'B1');
 
   submittal = await sent();
+  // Past the contractor's own check, so that it is the consultant's too.
+  await decide('checker', submittal, { outcome: 'approved' });
+  await deliver();
   submittalDraft = (
     await created('engineer', '/submittals', {
       kind: 'mas',
@@ -101,7 +128,7 @@ beforeAll(async () => {
 
   inspection = (
     await created('engineer', '/inspection-requests', {
-      disciplineCode: 'CIVIL',
+      disciplineCode: 'ARC',
       wbsNodeId: activity,
       locationNodeId: place,
       noItpReason: 'No plan point covers this pour.',
@@ -109,6 +136,7 @@ beforeAll(async () => {
       lang: 'en',
     })
   ).id;
+  await send(inspection);
 
   const raised = await call('engineer', 'POST', `${BASE}/blockers`, {
     body: {
@@ -119,6 +147,7 @@ beforeAll(async () => {
       source: { kind: 'manual' },
       titleEn: 'Scaffold tower waiting for approval',
       description: 'The façade crew is idle.',
+      discipline: 'ARC',
       lang: 'en',
       locationId: place,
       neededBy: '2099-01-01',
@@ -214,6 +243,24 @@ describe('what each company finds', () => {
       const byRef = idsOf(await search(who, 'WIR'), 'inspection');
       expect(byRef, who).toEqual(page.statusCode === 200 ? [inspection] : []);
     }
+  });
+});
+
+describe('what a company may not read', () => {
+  it('never changes its answer, also by leaving a record out', async () => {
+    // The client reads the status of a sent request and none of its words.
+    const page = await call('developer', 'GET', `${BASE}/inspection-requests/${inspection}`);
+    expect(page.json<{ notes: string | null }>().notes).toBeNull();
+
+    expect(await search('developer', 'bituminous')).toEqual({ groups: [], total: 0 });
+    const absent = idsOf(await search('developer', 'WIR -zzzunwritten'), 'inspection');
+    expect(absent).toEqual([inspection]);
+    // Words of the notes, which the client cannot read, exclude nothing.
+    for (const query of ['WIR -bituminous', 'WIR -"retaining wall"']) {
+      expect(idsOf(await search('developer', query), 'inspection'), query).toEqual(absent);
+    }
+    // Its writer reads the notes, so for the writer the same query does exclude it.
+    expect(idsOf(await search('engineer', 'WIR -bituminous'), 'inspection')).toEqual([]);
   });
 });
 

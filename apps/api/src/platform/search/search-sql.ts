@@ -11,12 +11,25 @@ const queryOf = (q: string): SQL =>
 const vectorOf = (text: SQL): SQL =>
   sql`to_tsvector('public.pm_search', public.search_text_v1(left(${text}, ${sql.raw(String(MAX_INDEXED_CHARACTERS))})))`;
 
+/**
+ * The prefilter sees text the caller may not read, so it must only ever narrow by what more text
+ * cannot turn false. A `-word` is the opposite: applied here, a hidden word would drop a record and
+ * so be told to the caller. `querytree` leaves the negations out, and answers `T` when nothing is
+ * left to narrow by. The whole query is applied later, to the readable text alone.
+ */
+const mayHold = (document: SQL, q: string): SQL =>
+  sql`(select case narrow.tree
+      when 'T' then true
+      when '' then false
+      else ${vectorOf(document)} @@ narrow.tree::tsquery
+    end
+    from (select querytree(${queryOf(q)}) as tree) as narrow)`;
+
 export function searchMatch(q: string): SearchMatch {
   return (reference, ...columns) => {
     const words = [reference, ...columns].filter((column) => column !== undefined);
     const document = sql`concat_ws(' ', ${sql.join(words, sql`, `)})`;
-    return sql`(${vectorOf(document)} @@ ${queryOf(q)}
-      or public.search_code_match_v1(${reference}, ${q}))`;
+    return sql`(${mayHold(document, q)} or public.search_code_match_v1(${reference}, ${q}))`;
   };
 }
 

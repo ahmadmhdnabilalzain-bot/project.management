@@ -73,16 +73,14 @@ export function inspectionSearchSource(repository: InspectionRepository): Search
         tx,
         rows.map((row) => row.id),
       );
-      return rows
-        .filter((row) => visibilityOf(principal, projectId, row) !== 'hidden')
-        .map((row) =>
-          foundAs(
-            principal,
-            projectId,
-            row,
-            attempts.filter((one) => one.requestId === row.id),
-          ),
-        );
+      return rows.map((row) =>
+        foundAs(
+          principal,
+          projectId,
+          row,
+          attempts.filter((one) => one.requestId === row.id),
+        ),
+      );
     },
   };
 }
