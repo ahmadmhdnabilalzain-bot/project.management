@@ -22,7 +22,7 @@ export function SignedOutPage() {
   const hasExpired = reason === 'expired';
   const signIn = hasExpired
     ? loginUrl(apiBasePath, sanitizeReturnTo(params.get('return_to')), { isFresh: true })
-    : loginUrl(apiBasePath, '/');
+    : '/sign-in';
 
   return (
     <AuthScreen>

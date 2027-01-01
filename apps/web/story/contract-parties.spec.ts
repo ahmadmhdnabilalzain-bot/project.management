@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { pickParty } from './acts';
 
 // The contract register against the real product: each party signs in, and nobody is sent the money
 // of a contract its company is not a contracting party to, or that its role may not read. The
@@ -44,6 +45,13 @@ interface Seat {
   readonly answers: () => string;
 }
 
+const PORTAL = {
+  client: 'Client',
+  consultant: 'Consultant',
+  main: 'Main contractor',
+  second: 'Main contractor',
+} as const satisfies Record<Party, string>;
+
 async function signIn(browser: Browser, party: Party): Promise<Seat> {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -57,6 +65,7 @@ async function signIn(browser: Browser, party: Party): Promise<Seat> {
     await route.fulfill({ response, body });
   });
   await page.goto(REGISTER);
+  await pickParty(page, PORTAL[party]);
   await expect(page.locator('#password')).toBeVisible();
   await page.locator('#username').fill(`contracts.${party}`);
   await page.locator('#password').fill(PASSWORD);

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { pickParty } from './acts';
 
 // A request for information on the real stack: the contractor raises it, the consultant answers,
 // and the contractor closes it. Real sign-ins, the real API and worker; the data is that of
@@ -13,6 +14,7 @@ async function signIn(browser: Browser, person: 'story.manager' | 'story.enginee
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(REGISTER);
+  await pickParty(page, person === 'story.engineer' ? 'Consultant' : 'Main contractor');
   await expect(page.locator('#password')).toBeVisible();
   await page.locator('#username').fill(person);
   const field = page.locator('#password');

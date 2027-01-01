@@ -16,6 +16,13 @@ export async function picture(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
+export type Party = 'Client' | 'Consultant' | 'Main contractor';
+
+/** The product's own sign-in page: the party first, then the identity provider's form (L-061). */
+export async function pickParty(page: Page, party: Party) {
+  await page.getByRole('button', { name: party, exact: true }).click();
+}
+
 /** A one-page PDF with a line of text: synthetic, and made by the same browser that will read it. */
 export async function pdf(browser: Browser, words: string): Promise<Buffer> {
   const page = await browser.newPage();

@@ -6,6 +6,9 @@ test('signs in and returns to the page asked for, then signs out', async ({ page
   const server = await fakeServer(page);
   await page.goto('/status');
 
+  // Without a session: the party first, then the identity provider, then the page asked for.
+  await expect(page).toHaveURL('/sign-in?return_to=%2Fstatus');
+  await page.getByRole('button', { name: 'Main contractor' }).click();
   await expect(page).toHaveURL('/status');
   await expect(
     page.getByRole('button', { name: new RegExp(`Account menu for ${DEV_DISPLAY_NAME}`) }),
@@ -27,7 +30,11 @@ test('signs in and returns to the page asked for, then signs out', async ({ page
   expect(server.changes).toEqual([{ path: '/auth/logout', csrf: '1' }]);
 
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText(`Welcome, ${DEV_DISPLAY_NAME}`)).toBeVisible();
+  // The account is a main contractor's: picking another portal is said, and changes nothing else.
+  await page.getByRole('button', { name: 'Consultant' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'You picked the Consultant portal. Your account belongs to the Main contractor portal',
+  );
 });
 
 test('a person of two companies chooses one, then picks a project', async ({ page }) => {

@@ -22,15 +22,22 @@ const operations = (call: ReturnType<typeof createFakeApi>['call']) =>
   call.mock.calls.map(([route]) => route.operationId);
 
 describe('without a session', () => {
-  it('sends_the_visitor_to_the_login_route_with_the_page_they_asked_for', async () => {
-    const { assign } = await renderApp({ user: null, path: '/status' });
+  it('sends_the_visitor_to_the_sign_in_page_with_the_page_they_asked_for', async () => {
+    const { assign, router } = await renderApp({ user: null, path: '/status' });
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2Fstatus');
+      expect(router.state.location.href).toBe('/sign-in?return_to=%2Fstatus');
     });
-    expect(assign).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('status')).toHaveTextContent('Redirecting to sign in…');
+    expect(assign).not.toHaveBeenCalled();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('goes_straight_to_the_cards_of_a_demo_which_are_its_choice_of_party', async () => {
+    const { assign } = await renderApp({ user: null, path: '/status', deploymentProfile: 'demo' });
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledExactlyOnceWith('/api/auth/login?return_to=%2Fstatus');
+    });
   });
 
   it('does_not_sign_back_in_by_itself_after_the_server_ended_the_session', async () => {
@@ -204,7 +211,7 @@ describe('the public pages', () => {
     expect(assign).not.toHaveBeenCalled();
     expect(api.call).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2F');
+    expect(assign).toHaveBeenCalledWith('/sign-in');
   });
 
   it.each([
