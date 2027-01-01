@@ -40,7 +40,11 @@ const own = (changes: Parameters<typeof detail>[0] = {}) =>
   detail({ originatorOrgId: TEST_ORGANISATION_ID, ...changes });
 
 /** A file of the revision as the attachment list gives it. */
-const upload = (filename: string, status: 'clean' | 'infected') => ({
+const upload = (
+  filename: string,
+  status: 'clean' | 'infected' | 'quarantined' | 'scan_failed' | 'deleted',
+  refusalReason: 'encrypted' | null = null,
+) => ({
   id: crypto.randomUUID(),
   projectId: TEST_PROJECT.projectId,
   recordType: 'drawing_revision',
@@ -49,7 +53,7 @@ const upload = (filename: string, status: 'clean' | 'infected') => ({
   contentType: 'application/pdf',
   sizeBytes: 10,
   status,
-  refusalReason: null,
+  refusalReason,
   createdAt: '2026-12-22T08:00:00.000Z',
 });
 
@@ -175,7 +179,7 @@ describe('a file the virus check refused', () => {
     await open(server);
 
     const refused = await screen.findByRole('alert', {}, { timeout: 5000 });
-    expect(refused).toHaveTextContent('The virus check refused “plan-l3.pdf”');
+    expect(refused).toHaveTextContent('plan-l3.pdf was refused by the virus check.');
     await userEvent.click(within(refused).getByRole('button', { name: 'Upload another file' }));
 
     expect(await button('Upload')).toBeInTheDocument();
@@ -202,6 +206,65 @@ describe('a file the virus check refused', () => {
     expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('v2');
     expect(await button('Send for review')).toBeInTheDocument();
     expect(screen.queryByText('This revision has no file yet.')).toBeNull();
+  });
+
+  const needingTheFile = /Download|Print|Send for review|Publish/;
+
+  it('says a password-protected file was refused and offers nothing that needs it', async () => {
+    const files = [
+      upload('locked.pdf', 'scan_failed', 'encrypted'),
+      upload('plan-l3.pdf', 'clean'),
+    ];
+    await open(fakeServer(shown, undefined, files), [...EVERY, 'drawing:download']);
+
+    const refused = await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(refused).toHaveTextContent('locked.pdf is password protected and was refused');
+    expect(
+      within(refused).getByRole('button', { name: 'Upload another file' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('This revision has no file yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: needingTheFile })).toBeNull();
+  });
+
+  it.each(['quarantined', 'scan_failed'] as const)(
+    'offers nothing while the file under the refused one is %s, and does not call it missing',
+    async (status) => {
+      const files = [upload('late.pdf', 'infected'), upload('plan-l3.pdf', status)];
+      await open(fakeServer(shown, undefined, files), [...EVERY, 'drawing:download']);
+
+      await screen.findByRole('alert', {}, { timeout: 5000 });
+      expect(screen.getByText(/has not passed the virus check yet/)).toBeInTheDocument();
+      expect(screen.queryByText('This revision has no file yet.')).toBeNull();
+      expect(screen.queryByRole('button', { name: needingTheFile })).toBeNull();
+    },
+  );
+
+  it('does not count a removed upload', async () => {
+    const files = [upload('gone.pdf', 'deleted'), upload('late.pdf', 'infected')];
+    await open(fakeServer(shown, undefined, files));
+
+    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('late.pdf');
+  });
+
+  it('offers no publishing without a file', async () => {
+    const publishable = revision({ container: 'wip', actions: ['publish'], publishedAt: null });
+    const server = fakeServer(own({ revisions: [publishable], currentRevision: null }), undefined, [
+      upload('plan-l3.pdf', 'infected'),
+    ]);
+    await open(server);
+
+    await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull();
+  });
+
+  it('is not asked about on a void drawing', async () => {
+    const voided = own({ status: 'void', revisions: [wip], currentRevision: null });
+    const server = fakeServer(voided, undefined, [upload('plan-l3.pdf', 'infected')]);
+    await open(server);
+
+    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
+    expect(server.of(listAttachmentsRoute)).toHaveLength(0);
+    expect(screen.queryByText(/was refused/)).toBeNull();
   });
 
   it('is said to a reader of the own company, without an offer to upload', async () => {

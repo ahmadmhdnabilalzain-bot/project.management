@@ -67,7 +67,9 @@ function Drawing({
   const revision = shownRevision(drawing, search.rev);
   const user = useSignedInUser();
   const { conversion, confirm, refetch } = useConversion(user, projectId, drawing.id, revision?.id);
-  const hasNoFile = useRefusedFile(user, projectId, drawing, revision)?.hasFile === false;
+  const refused = useRefusedFile(user, projectId, drawing, revision);
+  // A refused upload with no checked file under it: nothing here can be shown or handed out.
+  const lacksFile = refused !== undefined && refused.fileLeft !== 'ready';
   // Until the PDF exists there is no sheet to show: the file is still the drawing itself.
   const isUnmade = conversion !== null && conversion.status !== 'ready';
   // The register is open to the whole project; a revision is open only to those it was granted to.
@@ -115,7 +117,7 @@ function Drawing({
             )}
           </p>
         }
-        {...(revision === undefined || hasNoFile
+        {...(revision === undefined || lacksFile
           ? {}
           : {
               actions: (
@@ -166,7 +168,7 @@ function Drawing({
         <div
           className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
         >
-          {revision && !isUnmade && !hasNoFile ? (
+          {revision && !isUnmade && !lacksFile ? (
             <SheetPanel
               // A revision superseded while open starts afresh: its unmarked sheet must go.
               key={`${revision.id}:${revision.container}`}
@@ -179,8 +181,8 @@ function Drawing({
             <Statement>
               {isUnmade
                 ? t('conversion.noSheet')
-                : hasNoFile
-                  ? t('refused.noFile')
+                : lacksFile
+                  ? t(refused.fileLeft === 'none' ? 'refused.noFile' : 'refused.waiting')
                   : (closedMessage ?? t('viewer.nothing'))}
             </Statement>
           )}

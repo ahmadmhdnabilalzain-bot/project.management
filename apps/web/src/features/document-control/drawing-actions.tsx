@@ -39,12 +39,12 @@ export function DrawingActions({
   );
   const mayRevise = mayAdd && !inProgress;
   const mayFile = mayAdd && revision?.container === 'wip';
-  // Nothing goes out without a file.
-  const hasNoFile = refused?.hasFile === false;
+  // Nothing goes out without a checked file.
+  const lacksFile = refused !== undefined && refused.fileLeft !== 'ready';
   const mayShare =
-    !hasNoFile && isOwn && can('drawing:submit') && revision?.actions.includes('share');
+    !lacksFile && isOwn && can('drawing:submit') && revision?.actions.includes('share');
   const publishable =
-    !hasNoFile && isOwn && can('drawing:publish') && revision?.actions.includes('publish')
+    !lacksFile && isOwn && can('drawing:publish') && revision?.actions.includes('publish')
       ? revision
       : undefined;
   if (!mayRevise && !mayFile && !mayShare && !publishable && refused === undefined) {
@@ -62,7 +62,10 @@ export function DrawingActions({
           role="alert"
           className="flex flex-col items-start gap-3 rounded-card border border-critical-line bg-critical-tint p-4"
         >
-          <p>{t('refused.body', { name: refused.name })}</p>
+          <p>
+            <bdi dir="ltr">{refused.name}</bdi>{' '}
+            {t(refused.reason === 'encrypted' ? 'add.encrypted' : 'add.infected')}
+          </p>
           {mayFile && (
             <Button
               variant="secondary"

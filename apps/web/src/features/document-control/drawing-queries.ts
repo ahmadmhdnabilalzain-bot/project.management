@@ -25,6 +25,7 @@ import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { DISCIPLINE_CODES, disciplineOf } from './disciplines';
 import { MIN_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
 import { REVISION_RECORD_TYPE } from './use-upload-drawings';
+import { refusedFile, type RefusedFile } from './refused-file';
 
 /**
  * How the server is to hand over a revision's file. `inline` needs `drawing:view`, so whoever may
@@ -170,16 +171,15 @@ export function useSheetLink(
 }
 
 /**
- * The newest upload of a work-in-progress revision, when the virus check refused it, and whether an
- * earlier file still stands. Asked only by the company that uploads the revision's files: nobody
- * else is told of another company's upload.
+ * The newest upload of a work-in-progress revision, when it was refused. Asked only by the company
+ * that uploads the revision's files: nobody else is told of another company's upload.
  */
 export function useRefusedFile(
   user: ProjectScope & { readonly organisationId: string | null },
   projectId: string,
   drawing: DrawingDetail,
   revision: DrawingRevision | undefined,
-): { readonly name: string; readonly hasFile: boolean } | undefined {
+): RefusedFile | undefined {
   const client = useApiClient();
   const asked =
     drawing.originatorOrgId === user.organisationId &&
@@ -197,10 +197,7 @@ export function useRefusedFile(
         query: { recordType: REVISION_RECORD_TYPE, recordId: asked ?? '', limit: '10' },
       });
       if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
-      const [newest, ...earlier] = data.items;
-      return newest?.status === 'infected'
-        ? { name: newest.filename, hasFile: earlier.some((file) => file.status === 'clean') }
-        : null;
+      return refusedFile(data.items);
     },
   });
   return query.data ?? undefined;
