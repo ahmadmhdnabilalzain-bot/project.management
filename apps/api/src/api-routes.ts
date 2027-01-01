@@ -1,9 +1,6 @@
 import {
   ASSISTANT_ROUTES,
-  getHintProjectSettingsRoute,
-  getHintSettingsRoute,
-  putHintProjectSettingsRoute,
-  putHintSettingsRoute,
+  HINT_SETTINGS_ROUTES,
   addContractPartyRoute,
   createContractRoute,
   getContractAuthorityRoute,
@@ -289,10 +286,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   healthDetailsRoute,
   // The AI switches are the host administrator's, also the one of a project.
   ...ASSISTANT_ROUTES,
-  getHintSettingsRoute,
-  putHintSettingsRoute,
-  getHintProjectSettingsRoute,
-  putHintProjectSettingsRoute,
+  ...HINT_SETTINGS_ROUTES,
 ];
 
 /**

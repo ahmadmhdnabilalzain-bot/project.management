@@ -92,3 +92,10 @@ export const putHintProjectSettingsRoute = defineRoute({
     428: NO_IF_MATCH,
   },
 });
+
+export const HINT_SETTINGS_ROUTES = [
+  getHintSettingsRoute,
+  putHintSettingsRoute,
+  getHintProjectSettingsRoute,
+  putHintProjectSettingsRoute,
+] as const;
