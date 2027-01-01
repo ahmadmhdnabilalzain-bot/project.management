@@ -18,6 +18,7 @@ import {
   run,
   startStory,
   stopStory,
+  userOf,
   type Person,
   type Sent,
 } from './submittal-story.fixture.js';
@@ -103,8 +104,6 @@ async function listed(who: Person, query = ''): Promise<string[]> {
   expect(response.statusCode, response.body).toBe(200);
   return response.json<CorrespondenceListResponse>().data.map((row) => row.id);
 }
-
-const code = (response: { json: <T>() => T }) => response.json<{ code: string }>().code;
 
 describe('who may write what to whom', () => {
   it('offers a consultant instructions, and a contractor letters and memos only', async () => {
@@ -365,7 +364,7 @@ describe('a letter', () => {
     });
 
     expect(response.statusCode, response.body).toBe(422);
-    expect(code(response)).toBe('REFERENCE_INVALID');
+    expect(response.json<{ code: string }>().code).toBe('REFERENCE_INVALID');
   });
 });
 
@@ -439,7 +438,7 @@ describe('the database', () => {
         IDS.client,
         `update correspondence set state = 'closed', closed_at = now() where id = '${id}'`,
       ),
-    ).rejects.toMatchObject({ cause: { code: expect.stringMatching(/^(23514|42501)$/) } });
+    ).rejects.toMatchObject({ cause: { code: '23514' } });
     expect((await read('resident', id)).state).toBe('sent');
   });
 
@@ -459,5 +458,60 @@ describe('the database', () => {
         acknowledged_at = now(), acknowledged_by = gen_random_uuid() where id = '${id}'`,
       ),
     ).rejects.toMatchObject({ cause: { code: '23514' } });
+  });
+});
+
+describe('a person limited to one trade', () => {
+  const limit = (disciplines: string) =>
+    run(
+      `update project_member_roles set abac_conditions = $1 where project_member_id in
+         (select id from project_members where user_id = $2)`,
+      [`{"disciplines": ${disciplines}, "locations": "all"}`, userOf('checker')],
+    );
+  // A person limited to a trade sees only records that name it.
+  const architectural = { ...LETTER, disciplineCode: 'ARC' };
+  const answerTo = (id: string) => ({ ...architectural, repliesToId: id });
+  let instruction = '';
+  let letter = '';
+
+  beforeAll(async () => {
+    instruction = await sent('resident', INSTRUCTION);
+    letter = await sent('manager', architectural);
+    await limit('["ARC"]');
+  });
+  afterAll(async () => {
+    await limit('"all"');
+  });
+
+  it('neither reads nor answers a record of another trade', async () => {
+    expect(await seen('checker', instruction)).toBe(404);
+
+    const response = await create('checker', answerTo(instruction));
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect((await read('resident', instruction)).state).toBe('sent');
+  });
+
+  it('is not shown what a record answers, or is answered by, in another trade', async () => {
+    const reply = await sent('manager', answerTo(instruction));
+    const instructed = await sent('resident', { ...INSTRUCTION, repliesToId: letter });
+
+    expect((await read('checker', reply)).repliesTo).toBeNull();
+    expect((await read('checker', letter)).replies).toEqual([]);
+    expect((await read('manager', reply)).repliesTo).toMatchObject({ id: instruction });
+    expect((await read('manager', letter)).replies).toMatchObject([{ id: instructed }]);
+  });
+});
+
+describe('the log', () => {
+  it('carries no text, so a record is read only by opening it', async () => {
+    const id = await sent('resident', INSTRUCTION);
+
+    const response = await call('manager', 'GET', '/correspondence?limit=100');
+    const row = response.json<CorrespondenceListResponse>().data.find((entry) => entry.id === id);
+
+    expect(row).toMatchObject({ subject: INSTRUCTION.subject });
+    expect(response.body).not.toContain(INSTRUCTION.body);
+    expect((await read('manager', id)).body).toBe(INSTRUCTION.body);
   });
 });

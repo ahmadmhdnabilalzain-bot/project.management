@@ -125,7 +125,6 @@ export const correspondenceSchema = z.object({
   reference: z.string().nullable(),
   state: z.enum(CORRESPONDENCE_STATES),
   subject: z.string(),
-  body: z.string(),
   lang,
   disciplineCode: z.string().nullable(),
   locationNodeId: z.uuid().nullable(),
@@ -171,6 +170,8 @@ const linkedSchema = z.object({
 });
 
 export const correspondenceDetailSchema = correspondenceSchema.extend({
+  /** Only here: the log carries no text, so a recipient reads it by opening the record. */
+  body: z.string(),
   /** What this one answers; null when none, or when the caller's company does not hold it. */
   repliesTo: linkedSchema.nullable(),
   /** What answers this one, oldest first, as far as the caller's company holds it. */

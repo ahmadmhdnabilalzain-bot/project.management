@@ -15,7 +15,12 @@ import {
   exactInstant,
   type InstantPosition,
 } from '../../../platform/http/cursor/instant-position.js';
-import type { Correspondence, LinkedCorrespondence, NamedCompany } from './correspondence.model.js';
+import type {
+  Correspondence,
+  CorrespondenceAttributes,
+  LinkedCorrespondence,
+  NamedCompany,
+} from './correspondence.model.js';
 import { CORRESPONDENCE_RECORD_TYPE } from './correspondence.schema.js';
 
 export interface CorrespondenceCriteria {
@@ -28,6 +33,11 @@ export interface CorrespondenceCriteria {
   readonly effect?: 'cost' | 'time' | undefined;
   readonly after?: InstantPosition | undefined;
   readonly limit: number;
+}
+
+export interface LinkedRow {
+  readonly entry: LinkedCorrespondence;
+  readonly attributes: CorrespondenceAttributes;
 }
 
 export type CorrespondenceListRow = Correspondence & { readonly cursorAt: string };
@@ -168,32 +178,43 @@ export class CorrespondenceRepository {
     return this.withCopies(tx, found);
   }
 
-  private linked(tx: TenantTransaction) {
-    return tx
+  /** The records one record is linked to, with what the view rule needs of each. */
+  private async linked(tx: TenantTransaction, where: SQL): Promise<LinkedRow[]> {
+    const rows = await tx
       .select({
-        id: correspondence.id,
-        kind: correspondence.kind,
-        reference: correspondence.ref,
-        subject: correspondence.subject,
-        state: correspondence.state,
-        fromOrganisationName: organisations.legalNameEn,
+        entry: {
+          id: correspondence.id,
+          kind: correspondence.kind,
+          reference: correspondence.ref,
+          subject: correspondence.subject,
+          state: correspondence.state,
+          fromOrganisationName: organisations.legalNameEn,
+        },
+        attributes: {
+          id: correspondence.id,
+          ownerOrgId: correspondence.ownerOrgId,
+          addressedOrgId: correspondence.addressedOrgId,
+          createdBy: correspondence.createdBy,
+          disciplineCode: correspondence.disciplineCode,
+          locationPath: locationNodes.path,
+        },
       })
       .from(correspondence)
       .innerJoin(organisations, eq(organisations.id, correspondence.ownerOrgId))
-      .$dynamic();
+      .leftJoin(locationNodes, eq(locationNodes.id, correspondence.locationNodeId))
+      .where(where)
+      .orderBy(asc(correspondence.createdAt), asc(correspondence.id));
+    return rows as LinkedRow[];
   }
 
-  async linkedById(tx: TenantTransaction, id: string): Promise<LinkedCorrespondence | null> {
-    const [row] = await this.linked(tx).where(eq(correspondence.id, id));
-    return (row as LinkedCorrespondence | undefined) ?? null;
+  async linkedById(tx: TenantTransaction, id: string): Promise<LinkedRow | null> {
+    const [row] = await this.linked(tx, eq(correspondence.id, id));
+    return row ?? null;
   }
 
   /** What answers a record, oldest first; another company's unsent draft is not held, so not read. */
-  async repliesTo(tx: TenantTransaction, id: string): Promise<LinkedCorrespondence[]> {
-    const rows = await this.linked(tx)
-      .where(eq(correspondence.repliesToId, id))
-      .orderBy(asc(correspondence.createdAt), asc(correspondence.id));
-    return rows as LinkedCorrespondence[];
+  repliesTo(tx: TenantTransaction, id: string): Promise<LinkedRow[]> {
+    return this.linked(tx, eq(correspondence.repliesToId, id));
   }
 
   /** The files of a record that have not been taken off. */

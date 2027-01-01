@@ -42,6 +42,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { correspondenceAccess } from './correspondence.access.js';
 import { CorrespondenceCommands } from './correspondence.commands.js';
+import { CorrespondenceReader } from './correspondence.reader.js';
 import { toCorrespondenceDetail, toCorrespondenceResponse } from './correspondence.mapper.js';
 import { correspondenceRouteResource } from './correspondence.resource.js';
 import { type CorrespondenceCommand, CorrespondenceService } from './correspondence.service.js';
@@ -83,6 +84,7 @@ function nextLink(projectId: string, query: ListCorrespondenceQuery, cursor: str
 export class CorrespondenceController {
   constructor(
     @Inject(CorrespondenceService) private readonly service: CorrespondenceService,
+    @Inject(CorrespondenceReader) private readonly reader: CorrespondenceReader,
     @Inject(CorrespondenceCommands) private readonly commands: CorrespondenceCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(CORRESPONDENCE_CLOCK) private readonly clock: Clock,
@@ -120,7 +122,7 @@ export class CorrespondenceController {
     const { cursor } = query;
     const scope = listScope(caller.tenantId, { ...query, projectId });
     const after = cursor === undefined ? undefined : this.cursors.decode(CURSOR, scope, cursor);
-    const page = await this.service.list(caller, projectId, access, query, after);
+    const page = await this.reader.list(caller, projectId, access, query, after);
     const nextCursor = page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next);
     if (nextCursor !== null) reply.header('link', nextLink(projectId, query, nextCursor));
     const viewer = { access, now: this.clock.now() };
@@ -136,7 +138,7 @@ export class CorrespondenceController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<CorrespondenceParties> {
-    return this.service.parties(contextOf(request, projectId).caller, projectId);
+    return this.reader.parties(contextOf(request, projectId).caller, projectId);
   }
 
   @Route(getCorrespondenceRoute)
@@ -148,7 +150,7 @@ export class CorrespondenceController {
     @Param('correspondenceId', idPipe) id: string,
   ): Promise<CorrespondenceDetail> {
     const context = contextOf(request, projectId);
-    const thread = await this.service.get({ ...context, id });
+    const thread = await this.reader.get({ ...context, id });
     reply.header('etag', formatRowVersionEtag(thread.record.rowVersion));
     return toCorrespondenceDetail(thread, { access: context.access, now: this.clock.now() });
   }

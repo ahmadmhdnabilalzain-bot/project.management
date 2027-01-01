@@ -64,3 +64,11 @@ export interface CorrespondenceAccess {
   mayAcknowledge(record: CorrespondenceAttributes): boolean;
   mayReply(record: CorrespondenceAttributes): boolean;
 }
+
+/** One record, and who acts on it. */
+export interface CorrespondenceTarget {
+  readonly caller: CorrespondenceCaller;
+  readonly projectId: string;
+  readonly access: CorrespondenceAccess;
+  readonly id: string;
+}

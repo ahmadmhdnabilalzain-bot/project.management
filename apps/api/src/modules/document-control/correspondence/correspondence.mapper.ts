@@ -30,7 +30,6 @@ export function toCorrespondenceResponse(
     reference: record.ref,
     state: record.state,
     subject: record.subject,
-    body: record.body,
     lang: record.lang,
     disciplineCode: record.disciplineCode,
     locationNodeId: record.locationNodeId,
@@ -72,6 +71,7 @@ export const toCorrespondenceDetail = (
   viewer: CorrespondenceViewer,
 ): CorrespondenceDetail => ({
   ...toCorrespondenceResponse(record, viewer),
+  body: record.body,
   repliesTo,
   replies: [...replies],
 });

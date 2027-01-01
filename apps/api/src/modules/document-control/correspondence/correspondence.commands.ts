@@ -19,12 +19,8 @@ import {
   type IdempotencyService,
 } from '../../../platform/idempotency/index.js';
 import { toCorrespondenceDetail } from './correspondence.mapper.js';
-import type { CorrespondenceThread } from './correspondence.model.js';
-import type {
-  CorrespondenceCommand,
-  CorrespondenceService,
-  CorrespondenceTarget,
-} from './correspondence.service.js';
+import type { CorrespondenceTarget, CorrespondenceThread } from './correspondence.model.js';
+import type { CorrespondenceCommand, CorrespondenceService } from './correspondence.service.js';
 
 export interface CorrespondenceAnswer {
   readonly status: number;

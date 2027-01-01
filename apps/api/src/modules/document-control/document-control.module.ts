@@ -37,6 +37,7 @@ import {
   CORRESPONDENCE_CLOCK,
   CorrespondenceController,
 } from './correspondence/correspondence.controller.js';
+import { CorrespondenceReader } from './correspondence/correspondence.reader.js';
 import { CorrespondenceRepository } from './correspondence/correspondence.repository.js';
 import { CorrespondenceService } from './correspondence/correspondence.service.js';
 import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
@@ -172,10 +173,18 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     { provide: CLOCK, useValue: systemClock },
     { provide: CORRESPONDENCE_CLOCK, useExisting: CLOCK },
+    { provide: CorrespondenceRepository, useFactory: () => new CorrespondenceRepository() },
+    {
+      provide: CorrespondenceReader,
+      inject: [Database, CorrespondenceRepository, CLOCK],
+      useFactory: (database: Database, repository: CorrespondenceRepository, clock: Clock) =>
+        new CorrespondenceReader({ database, repository, clock }),
+    },
     {
       provide: CorrespondenceService,
       inject: [
-        Database,
+        CorrespondenceReader,
+        CorrespondenceRepository,
         RecordGrantService,
         NumberingService,
         AuditWriter,
@@ -184,7 +193,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         PinoLogger,
       ],
       useFactory: (
-        database: Database,
+        reader: CorrespondenceReader,
+        repository: CorrespondenceRepository,
         grants: RecordGrantService,
         numbering: NumberingService,
         audit: AuditWriter,
@@ -194,8 +204,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       ) => {
         logger.setContext(CorrespondenceService.name);
         return new CorrespondenceService({
-          database,
-          repository: new CorrespondenceRepository(),
+          reader,
+          repository,
           grants,
           numbering,
           audit,
