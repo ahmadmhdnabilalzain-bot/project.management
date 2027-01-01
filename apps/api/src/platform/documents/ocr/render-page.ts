@@ -56,7 +56,7 @@ class CanvasFactory {
 }
 
 const startsWith = (source: Uint8Array, at: number, bytes: string): boolean =>
-  [...bytes].every((byte, index) => source[at + index] === byte.charCodeAt(0));
+  Array.from(bytes).every((byte, index) => source[at + index] === byte.charCodeAt(0));
 
 /** A photograph or a scan saved as a picture, by its first bytes: PNG, JPEG or WebP. */
 const isPicture = (source: Uint8Array): boolean =>

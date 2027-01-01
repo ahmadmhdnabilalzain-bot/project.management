@@ -1,6 +1,6 @@
 import { privateDocumentCheckRequestedV1 } from '@pm/contracts';
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import {
   documentCheckNotes,
   prvAttachments,

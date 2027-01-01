@@ -84,7 +84,7 @@ function datesIn(text: string): ReadonlySet<string> {
 const LEAST_ENDING = 4;
 
 const significant = (value: string): string[] =>
-  [...folded(value).toUpperCase()].filter((c) => /[\p{L}\p{N}]/u.test(c));
+  Array.from(folded(value).toUpperCase()).filter((c) => /[\p{L}\p{N}]/u.test(c));
 
 /**
  * Whether the text shows these characters, however they are spaced or punctuated: as a whole
@@ -104,9 +104,10 @@ export function compareDocument(entered: EnteredFields, fileText: string): Compa
   const dates = datesIn(text);
   const differs: CheckedField[] = [];
   const ending = significant(entered.numberEnding ?? '');
-  const numberMissing =
-    (entered.number && !shows(text, significant(entered.number), true)) ||
-    (ending.length >= LEAST_ENDING && !shows(text, ending, false));
+  // A number that was not entered has no characters, and is not looked for.
+  const wholeMissing = !shows(text, significant(entered.number ?? ''), true);
+  const endingMissing = ending.length >= LEAST_ENDING && !shows(text, ending, false);
+  const numberMissing = wholeMissing || endingMissing;
   if (numberMissing) differs.push('number');
   if (entered.issueDate && !dates.has(entered.issueDate)) differs.push('issue_date');
   if (entered.expiryDate && !dates.has(entered.expiryDate)) differs.push('expiry_date');
