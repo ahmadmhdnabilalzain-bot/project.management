@@ -102,6 +102,8 @@ describe('where the checklist of a request comes from', () => {
   it('takes the host’s list for the discipline, then its general one, which it may write', async () => {
     const general = await publish('quality.wir.general', 'house_rule');
     expect(await keysOf('CIVIL')).toEqual(['house_rule']);
+    // A discipline coded like the shipped list's key does not put that list before the host's.
+    expect(await keysOf('DEFAULT')).toEqual(['house_rule']);
     const civil = await publish('quality.wir.civil', 'cover_to_rebar');
     const id = await raise('CIVIL');
     expect(await asked(id)).toEqual(['cover_to_rebar']);

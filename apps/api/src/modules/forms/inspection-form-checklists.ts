@@ -57,7 +57,11 @@ export class InspectionFormChecklists {
     projectId: string,
     disciplineCode: string,
   ): Promise<ChecklistTemplate> {
-    const keys = [disciplineChecklistKey(disciplineCode), GENERAL_WIR_KEY, DEFAULT_WIR_KEY];
+    // A discipline may be coded like the shipped list's key; that list is still the last one.
+    const own = disciplineChecklistKey(disciplineCode);
+    const keys = [
+      ...new Set([...(own === DEFAULT_WIR_KEY ? [] : [own]), GENERAL_WIR_KEY, DEFAULT_WIR_KEY]),
+    ];
     const isInstallationWide = sql<boolean>`${formVersion.projectId} is null`;
     const newest = await tx
       .selectDistinctOn([formDefinition.key, isInstallationWide], {
