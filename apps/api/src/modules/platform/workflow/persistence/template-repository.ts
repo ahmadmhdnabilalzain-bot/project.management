@@ -10,6 +10,7 @@ import {
 } from '../domain/index.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from '../domain/errors.js';
 import { definitionSchema } from '../domain/definition.js';
+import { currentProjectId } from '../../../../platform/database/schema/current-scope.js';
 import { insertRow, jsonb } from './sql.js';
 
 export interface StoredTemplate {
@@ -28,6 +29,10 @@ type Row = Record<string, unknown>;
  * its key, and never edits a published row: the table refuses UPDATE and DELETE for every role.
  * `load` re-checks the stored hash, so a definition altered behind the application's back is
  * refused instead of run.
+ *
+ * A version belongs to the tenant, or to one project (ADR-0014 D3). Version numbers run through
+ * both, so a key and a number always name one definition. "The latest" is the project's own
+ * where it has one, and the tenant's otherwise.
  */
 export class TemplateRepository {
   async publish(
@@ -38,23 +43,31 @@ export class TemplateRepository {
       readonly definition: unknown;
       readonly publishedBy: string | null;
       readonly catalogue?: PermissionCatalogue;
+      readonly requiredSteps?: readonly string[];
+      /** Set for a version only this project runs. */
+      readonly scopeProjectId?: string;
     },
   ): Promise<StoredTemplate> {
-    const definition = validateDefinition(
-      input.definition,
-      input.catalogue === undefined ? {} : { catalogue: input.catalogue },
-    );
+    const definition = validateDefinition(input.definition, {
+      ...(input.catalogue === undefined ? {} : { catalogue: input.catalogue }),
+      ...(input.requiredSteps === undefined ? {} : { requiredSteps: input.requiredSteps }),
+    });
+    const scope = input.scopeProjectId ?? null;
     // Concurrent publishers of one key serialise on the advisory lock, so versions are gap-free.
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${input.templateKey}`}, 0))`,
     );
     const earlier = await tx.execute<Row>(sql`
-      select version, definition from workflow_template_version
+      select version, definition, scope_project_id from workflow_template_version
        where tenant_id = ${input.tenantId} and template_key = ${input.templateKey}
        order by version
     `);
+    // Keys stay for the instances that can move to this version: the tenant's, and this project's.
+    const followed = earlier.rows.filter(
+      (row) => row['scope_project_id'] === null || row['scope_project_id'] === scope,
+    );
     const issues = missingPermanentKeys(
-      earlier.rows.map((row) => definitionSchema.parse(row['definition'])),
+      followed.map((row) => definitionSchema.parse(row['definition'])),
       definition,
     );
     if (issues.length > 0) {
@@ -68,6 +81,7 @@ export class TemplateRepository {
       definition: jsonb(definition),
       definition_hash: definitionHash(definition),
       published_by: input.publishedBy,
+      scope_project_id: scope,
     });
     return {
       templateKey: input.templateKey,
@@ -77,7 +91,7 @@ export class TemplateRepository {
     };
   }
 
-  /** The given version, or the latest when `version` is omitted. */
+  /** The given version, or the latest the bound project runs when `version` is omitted. */
   async load(
     tx: TenantTransaction,
     templateKey: string,
@@ -86,7 +100,9 @@ export class TemplateRepository {
     const result = await tx.execute<Row>(
       version === undefined
         ? sql`select version, definition, definition_hash, published_by from workflow_template_version
-               where template_key = ${templateKey} order by version desc limit 1`
+               where template_key = ${templateKey}
+                 and coalesce(scope_project_id = ${currentProjectId}, scope_project_id is null)
+               order by (scope_project_id is null), version desc limit 1`
         : sql`select version, definition, definition_hash, published_by from workflow_template_version
                where template_key = ${templateKey} and version = ${version}`,
     );

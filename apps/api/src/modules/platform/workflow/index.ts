@@ -28,5 +28,10 @@ export {
   type BusinessCalendarSource,
 } from './tenant-business-calendar.js';
 export { WorkflowModule } from './workflow.module.js';
-export { WorkflowRegistry, type WorkflowRegistration } from './workflow-registry.js';
+export {
+  WorkflowRegistry,
+  type TemplateContract,
+  type WorkflowRegistration,
+} from './workflow-registry.js';
+export { ProjectTemplates, type ProjectTemplateCommand } from './project-templates.js';
 export { WORKFLOW_HOOK_FAILED, WorkflowHookError } from './hook-error.js';

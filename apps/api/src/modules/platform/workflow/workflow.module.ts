@@ -21,6 +21,7 @@ import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
 import { StepReassignCommands } from './step-reassign.commands.js';
 import { StepReassignService } from './step-reassign.service.js';
+import { ProjectTemplates } from './project-templates.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
 import { WorkflowRegistry } from './workflow-registry.js';
@@ -49,6 +50,16 @@ const LOG_CONTEXT = 'Workflow';
       inject: [WORKFLOW_RECORD_TYPES, MODULE_SWITCHES],
       useFactory: (recordTypes: readonly string[], switches: ModuleSwitches) =>
         new WorkflowRegistry(recordTypes, (type) => switches.isRecordTypeEnabled(type)),
+    },
+    {
+      provide: ProjectTemplates,
+      inject: [WorkflowRegistry, AuditWriter, getLoggerToken(LOG_CONTEXT)],
+      useFactory: (
+        registry: WorkflowRegistry,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): ProjectTemplates =>
+        new ProjectTemplates({ registry, templates: new TemplateRepository(), audit, logger }),
     },
     { provide: WORKFLOW_MODULE_REGISTRY, useExisting: WorkflowRegistry },
     { provide: WORKFLOW_ASSIGNEE_RESOLVER, useExisting: WorkflowRegistry },
@@ -159,7 +170,7 @@ const LOG_CONTEXT = 'Workflow';
     },
   ],
   // A record module registers on the first and submits through the second; signing asks the third.
-  exports: [WorkflowRegistry, WorkflowEngineService, StepDecisionService],
+  exports: [WorkflowRegistry, WorkflowEngineService, StepDecisionService, ProjectTemplates],
 })
 export class WorkflowModule implements OnApplicationBootstrap {
   constructor(

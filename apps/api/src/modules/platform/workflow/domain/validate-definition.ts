@@ -27,6 +27,8 @@ export interface PermissionCatalogue {
 export interface ValidateOptions {
   /** When given, every permission named by the definition must be in it. */
   readonly catalogue?: PermissionCatalogue;
+  /** Step keys the record's module reads by name: a definition without one cannot run its records. */
+  readonly requiredSteps?: readonly string[];
 }
 
 /** The hash stored with a published version, so a later edit is detectable. */
@@ -86,6 +88,7 @@ function definitionIssues(
     checkCatalogue(entry, options.catalogue, where, add);
   }
   checkDeemed(definition, flat, add);
+  checkRequiredSteps(flat, options.requiredSteps ?? [], add);
   return issues;
 }
 
@@ -255,6 +258,17 @@ function checkCommercialUse(condition: Condition, where: string, add: Add): void
     .every((p) => p.startsWith('threshold.'));
   if (touchesCommercial && (paths.length !== 2 || !onlyThreshold)) {
     add(where, 'a commercial fact is compared only with a threshold path, never a literal');
+  }
+}
+
+function checkRequiredSteps(
+  flat: readonly FlatStep[],
+  required: readonly string[],
+  add: Add,
+): void {
+  const present = new Set(flat.map((entry) => entry.step.key));
+  for (const key of required.filter((candidate) => !present.has(candidate))) {
+    add('stages', `the step "${key}" is required for this record type`);
   }
 }
 

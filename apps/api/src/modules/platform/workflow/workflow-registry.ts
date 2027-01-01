@@ -5,12 +5,21 @@ import { WorkflowPortMissingError } from './missing-ports.js';
 import type { AssigneeContext, Candidate, StepDefinition } from './domain/index.js';
 import type { AssigneeResolver, ModuleRegistry, WorkflowModulePort } from './ports.js';
 
+/** A template key a record module runs, and what a project's own version of it must keep. */
+export interface TemplateContract {
+  readonly templateKey: string;
+  /** Step keys the module reads by name. */
+  readonly requiredSteps: readonly string[];
+}
+
 /** What a record module gives the engine for one record type. */
 export interface WorkflowRegistration {
   readonly recordType: string;
   readonly module: WorkflowModulePort;
   /** Who may act on a step of this record type. */
   readonly resolver: AssigneeResolver;
+  /** The templates a project may publish its own version of. */
+  readonly templates?: readonly TemplateContract[];
 }
 
 /**
@@ -42,6 +51,13 @@ export class WorkflowRegistry implements ModuleRegistry, AssigneeResolver {
       throw new WorkflowUsageError(`"${recordType}" was registered twice.`);
     }
     this.registrations.set(recordType, registration);
+  }
+
+  /** What the module that runs this key asks of it; undefined for a key nobody registered. */
+  templateContract(templateKey: string): TemplateContract | undefined {
+    return [...this.registrations.values()]
+      .flatMap((registration) => registration.templates ?? [])
+      .find((contract) => contract.templateKey === templateKey);
   }
 
   /** The declared record types whose module is switched off: the engine refuses them. */

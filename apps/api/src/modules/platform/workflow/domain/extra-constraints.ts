@@ -7,33 +7,51 @@ import type { ExtraConstraint } from './state.js';
  * instance keeps every one it was ever given: a resubmission adds to them and never replaces them.
  */
 
+interface Problem {
+  readonly message: string;
+  /** The definition has no such step: the template is short, whatever the module passed. */
+  readonly stepMissing: boolean;
+}
+
 /** What is wrong with a constraint against a definition, or null when every rule can take effect. */
 function problemWith(
   definition: WorkflowDefinition,
   extra: readonly ExtraConstraint[],
-): string | null {
+): Problem | null {
   const flat = flattenSteps(definition);
   for (const constraint of extra) {
     const constrained = flat.find((entry) => entry.step.key === constraint.stepKey);
     if (constrained === undefined) {
-      return `extraConstraints names the unknown step "${constraint.stepKey}".`;
+      const message = `extraConstraints names the unknown step "${constraint.stepKey}".`;
+      return { message, stepMissing: true };
     }
     const unusable = constraint.actorNot.find((ref) => !isUsableActorRef(ref, constrained, flat));
     if (unusable !== undefined) {
-      return `extraConstraints has the invalid reference "${unusable}" on step "${constraint.stepKey}".`;
+      const message = `extraConstraints has the invalid reference "${unusable}" on step "${constraint.stepKey}".`;
+      return { message, stepMissing: false };
     }
   }
   return null;
 }
 
-/** Constraints a module passes now. A name that does not resolve is the module's bug. */
+/**
+ * Constraints a module passes now. A step the template lacks is the template's fault (a published
+ * definition is data) and answers TEMPLATE_INVALID; a reference that cannot take effect is the
+ * module's bug.
+ */
 export function assertExtraConstraints(
   definition: WorkflowDefinition,
   extra: readonly ExtraConstraint[],
 ): void {
   const problem = problemWith(definition, extra);
+  if (problem?.stepMissing === true) {
+    throw new WorkflowRuleError(
+      WORKFLOW_RULES.templateInvalid,
+      `The workflow template lacks a step this record needs. ${problem.message}`,
+    );
+  }
   if (problem !== null) {
-    throw new WorkflowUsageError(problem);
+    throw new WorkflowUsageError(problem.message);
   }
 }
 
@@ -49,7 +67,7 @@ export function assertStillApplies(
   if (problem !== null) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.templateInvalid,
-      `The current template version cannot keep a rule of this workflow. ${problem}`,
+      `The current template version cannot keep a rule of this workflow. ${problem.message}`,
     );
   }
 }

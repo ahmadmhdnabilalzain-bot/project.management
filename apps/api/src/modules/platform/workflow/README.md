@@ -67,6 +67,16 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 - `submit` takes an optional `submitter` for when the person acting is not the one the instance is
   for (a reassignment keeps the raiser as submitter).
 
+## A project's own template
+
+`ProjectTemplates.publishProjectTemplate` (ADR-0014 ER-5) stores a version for the bound project
+(`scope_project_id`). Version numbers run across the tenant's and every project's versions, so a key
+and a number always name one definition. The next submission in that project runs its own latest
+version; other projects keep the tenant's. A module lists in its registration the templates a
+project may change and the step keys it reads by name (`templates.requiredSteps`). A definition
+without one is `TEMPLATE_INVALID` at publish, and one published before this rule answers the same
+when a record is sent.
+
 ## Rules worth knowing before you call the service
 
 - **Template version**: `submit` and `resubmit` always run on the current published version.

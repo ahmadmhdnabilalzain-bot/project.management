@@ -1,5 +1,6 @@
 import {
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -11,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { tenantIdColumn, tenantPolicy } from '../../../../../platform/database/schema/common.js';
+import { projects } from '../../../../../platform/database/schema/projects.js';
 
 /**
  * Immutable, versioned workflow definitions (ADR-0014 D1). Table class TEN: tenant-wide
@@ -32,12 +34,24 @@ export const workflowTemplateVersion = pgTable(
     definition: jsonb('definition').notNull(),
     definitionHash: text('definition_hash').notNull(),
     publishedBy: uuid('published_by'),
+    /** Null for a version the whole tenant runs; otherwise the one project that does. */
+    scopeProjectId: uuid('scope_project_id'),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     // Target of the composite foreign key every instance table holds.
     unique('workflow_template_version_key_uq').on(table.tenantId, table.templateKey, table.version),
     index('workflow_template_version_tenant_idx').on(table.tenantId),
+    index('workflow_template_version_scope_idx').on(
+      table.tenantId,
+      table.scopeProjectId,
+      table.templateKey,
+    ),
+    foreignKey({
+      name: 'workflow_template_version_scope_project_fk',
+      columns: [table.tenantId, table.scopeProjectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }),
     check('workflow_template_version_version_positive', sql`${table.version} >= 1`),
     check('workflow_template_version_hash_valid', sql`${table.definitionHash} ~ '^[0-9a-f]{64}$'`),
     check(
