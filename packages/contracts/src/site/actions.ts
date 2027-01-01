@@ -18,6 +18,8 @@ export const actionRemarkRequestSchema = z.strictObject({ note: note.nullable().
 export type ActionRemarkRequest = z.infer<typeof actionRemarkRequestSchema>;
 
 export const meetingActionDetailSchema = meetingActionSchema.extend({
+  /** The issued minutes that asked for it, readable by every company given the action. */
+  minutesId: z.uuid().nullable(),
   history: z.array(
     z.object({
       kind: z.enum(MEETING_ACTION_EVENT_KINDS),

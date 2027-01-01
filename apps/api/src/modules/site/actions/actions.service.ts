@@ -55,7 +55,7 @@ export interface ActionStep {
 export interface ActionsDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly actions: ActionsRepository;
-  readonly names: Pick<MinutesRepository, 'companyNames'>;
+  readonly minutes: Pick<MinutesRepository, 'companyNames' | 'issued'>;
   readonly settings: Pick<SiteSettingsRepository, 'find' | 'projectExists'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
@@ -211,8 +211,10 @@ export class ActionsService {
       events.map((event) => event.byOrgId),
     );
     const today = await this.today(tx, projectId);
+    const minutes = await this.deps.minutes.issued(tx, projectId, { meetingId: action.meetingId });
     return {
       ...toAction(action, names, today),
+      minutesId: minutes?.id ?? null,
       history: events.map((event) => ({
         kind: event.kind as MeetingActionEventKind,
         note: event.note,
@@ -228,7 +230,7 @@ export class ActionsService {
     rows: readonly ActionRow[],
     also: readonly string[] = [],
   ) {
-    return this.deps.names.companyNames(tx, [
+    return this.deps.minutes.companyNames(tx, [
       ...also,
       ...rows.flatMap((row) => [
         row.assigneeOrgId,

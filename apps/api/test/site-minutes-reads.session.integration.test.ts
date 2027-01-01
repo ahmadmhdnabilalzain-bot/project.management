@@ -1,4 +1,8 @@
-import { issuedMinutesSchema, latestMinutesSchema } from '@pm/contracts';
+import {
+  issuedMinutesSchema,
+  latestMinutesSchema,
+  meetingActionDetailSchema,
+} from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   BASE,
@@ -15,6 +19,7 @@ import {
   read,
   recordOnly,
   setStanding,
+  task,
   type Party,
 } from './support/minutes-world.js';
 
@@ -73,6 +78,18 @@ describe('the latest issued minutes', () => {
     expect(found?.id).toBe(issued.id);
     expect(found?.items.map((item) => item.textEn)).toEqual(['For the tagged one']);
     expect(found?.withoutCopy).toEqual([]);
+  });
+});
+
+describe('an action', () => {
+  it('leads_to_its_minutes_also_for_a_company_that_was_not_invited', async () => {
+    const issued = await issuedOf('LINK', [task('Send the method statement')]);
+    const actionId = issued.items[0]?.action?.id ?? '';
+
+    const answer = await read(client, `${BASE}/meeting-actions/${actionId}`);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(meetingActionDetailSchema.parse(answer.json()).minutesId).toBe(issued.id);
   });
 });
 
