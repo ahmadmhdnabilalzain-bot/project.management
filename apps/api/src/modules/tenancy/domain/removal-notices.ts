@@ -29,13 +29,13 @@ const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[
     code: 'RFIS_READ_ONLY',
     types: ['rfi', 'rfi_answer'],
     message:
-      'The receiving company can read these requests for information and their answers but cannot change or close them. One it was asked stays its to answer.',
+      'The receiving company can read these requests for information and their answers but cannot change or close them, and companies that join later will not be given them. One it was asked stays its to answer. A receiving company that was not part of a question cannot open the files of its answer.',
   },
   {
     code: 'CLAIMS_WITHOUT_AMOUNT',
     types: ['payment_claim'],
     message:
-      'The receiving company can read these payment claims but cannot act on them, and is not shown their amounts.',
+      'The receiving company can read these payment claims but cannot act on them and is not shown their amounts, and companies that join later will not be given them.',
   },
 ];
 
@@ -65,7 +65,7 @@ export function noticesFor(recordTypes: readonly string[], left: LeftBehind): No
   if (left.openBlockers > 0) {
     notices.push({
       code: 'OPEN_BLOCKERS',
-      message: `This company holds or raised ${left.openBlockers} open blocker(s). Reassign them in the blockers register.`,
+      message: `This company holds or raised ${left.openBlockers} open blocker(s). Reassign the open ones in the blockers register; a resolved one only waits to be closed.`,
     });
   }
   if (left.rfisAwaitingAnswer > 0) {
@@ -77,7 +77,7 @@ export function noticesFor(recordTypes: readonly string[], left: LeftBehind): No
   if (left.openInspections > 0) {
     notices.push({
       code: 'OPEN_INSPECTIONS',
-      message: `This company has ${left.openInspections} inspection request(s) without a final result. They stay with it: the reviewer can still decide them, but nobody can change or send them again.`,
+      message: `This company has ${left.openInspections} inspection request(s) without a final result. They stay with it: the reviewer can still decide one that was sent, one that was returned cannot go on, and nobody can change or send them again.`,
     });
   }
   return notices;

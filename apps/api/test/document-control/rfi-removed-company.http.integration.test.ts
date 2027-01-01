@@ -212,7 +212,23 @@ describe('a request whose company asked has left', () => {
 
 describe('the host, before it removes a company that was asked', () => {
   it('is told how many questions wait for its answer, and nothing of what they ask', async () => {
+    // One is from before the company left and came back, as a reader of it: it waits for nobody,
+    // and is not counted.
+    const old = await abandoned();
     await returns();
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(`select pm_grants.grant_record_access('rfi', '${old}', '${DESIGNER}', 'copy')`),
+    );
+    const asked = await call('engineer', 'POST', `${BASE}/rfis`, {
+      body: {
+        subject: 'Parapet height',
+        question: 'Which drawing governs?',
+        lang: 'en',
+        disciplineCode: 'ARC',
+        addressedOrganisationId: DESIGNER,
+      },
+    });
+    await done('engineer', asked.json<RfiDetail>().id, 'issue');
     await hostedByTheConsultant();
     const { rows } = await run<{ id: string; waiting: number }>(
       `select p.id, (select count(*)::int from rfis r where r.addressed_org_id = p.organisation_id

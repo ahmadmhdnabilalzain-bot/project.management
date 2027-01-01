@@ -795,6 +795,14 @@ describe('a work inspection, from draft to result', () => {
 // Last: it ends a company's appointment for good.
 describe('a company that leaves with an inspection still open', () => {
   it('is counted for the host, and the request is decided and read without it', async () => {
+    // Neither a request that was never sent nor one with a final result is counted.
+    await draft({}, rival);
+    const closed = await draft({}, rival);
+    await ok(act(rival, closed, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(rival, closed, '/submit', SLOT));
+    await ok(act(inspector, closed, '/slots', { action: 'accept' }));
+    await ok(act(inspector, closed, '/checklist', answers('yes'), 'PUT'));
+    expect((await decide(closed, 'approved')).statusCode).toBe(200);
     const id = await draft({}, rival);
     await ok(act(rival, id, '/checklist', answers('yes'), 'PUT'));
     await ok(act(rival, id, '/submit', SLOT));
