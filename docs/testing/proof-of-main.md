@@ -48,7 +48,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-CAL | Not walked yet | not proven | - |
 | P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` |
 | P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` |
-| L62-PAY-a | Not walked yet | not proven | - |
+| L62-PAY-a | Through the routes: draft, amount, submit, accept, certify, client query, answer, certify again, approve, payment recorded. Refused: create by consultant, client and document controller; submit before an engineer is named. The amount is answered to the contractor quantity surveyor only; client, consultant and the contractor project manager get 403, and no list or record answer carries it. Names of people are told to their own company only. Left: return and revise, correct, due date change, reminders, late days | not proven | `6c61d5f` |
 | L61-PEOPLE | Not walked yet | not proven | - |
 | L59-ONE | Not walked yet | not proven | - |
 | L59-SWITCH | Not walked yet | not proven | - |
