@@ -39,6 +39,9 @@ describe('buildOpenApiDocument', () => {
       '/ready',
       '/v1/ai-settings/assistant',
       '/v1/ai-settings/hints',
+      '/v1/projects/{projectId}/ai-hint-runs/{runId}',
+      '/v1/projects/{projectId}/ai-hints',
+      '/v1/projects/{projectId}/ai-hints/{hintId}',
       '/v1/projects/{projectId}/ai-settings/assistant',
       '/v1/projects/{projectId}/ai-settings/hints',
       '/v1/projects/{projectId}/attachments',
@@ -59,6 +62,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/blockers/{blockerId}/resolve',
       '/v1/projects/{projectId}/search',
       '/v1/projects/{projectId}/signatures/challenges',
+      '/v1/projects/{projectId}/submittal-revisions/{revisionId}/ai-hint-runs',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/reassign',
     ]);

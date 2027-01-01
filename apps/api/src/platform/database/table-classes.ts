@@ -72,7 +72,6 @@ export function composeTableClasses(
  */
 export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'assistant', tableClasses: assistant },
-  { area: 'hints', tableClasses: hints },
   { area: 'attachments', tableClasses: attachments },
   { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'attendance-events', tableClasses: attendanceEvents },
@@ -88,6 +87,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
   { area: 'handover', tableClasses: handover },
+  { area: 'hints', tableClasses: hints },
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'org-chart', tableClasses: orgChart },

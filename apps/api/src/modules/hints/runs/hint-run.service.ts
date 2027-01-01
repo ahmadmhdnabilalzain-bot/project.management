@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { aiHintRunRequestedV1, type Hint, type HintRun, type HintRunMode } from '@pm/contracts';
-import { and, asc, count, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -19,15 +19,15 @@ import {
   HintBudgetExhaustedError,
   HintNoFileError,
   HintNotFoundError,
-  HintRateLimitedError,
   HintSubjectStateError,
 } from '../hints.errors.js';
 import type { HintAccess } from '../hints.resources.js';
 import { aiHintClauseRefs, aiHintRuns, aiHints, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
 import type { HintReviewPort } from '../review/hint-review.port.js';
 import { type HintGateDependencies, hintsAreOn, MAX_HINT_FILE_BYTES } from './hint-gates.js';
+import { takeRunAllowance } from './hint-rate.js';
+import { QUEUED_RESERVATION_SECONDS } from './hint-reservation.js';
 
-export const RUNS_PER_USER_PER_HOUR = 20;
 const OUTPUT_TOKENS_ASSUMED = 4_000;
 
 export interface HintCaller {
@@ -109,9 +109,9 @@ export class HintRunService {
       const wanted = files.filter(
         (file) => !active.some((run) => run.attachmentId === file.attachmentId),
       );
-      await this.assertWithinRate(tx, caller, wanted.length);
       return { active, wanted, checkIds: checks.map((check) => check.checkId) };
     });
+    await takeRunAllowance(this.deps.database, caller, plan.wanted.length);
     const made: RunRow[] = [];
     for (const file of plan.wanted) {
       const id = randomUUID();
@@ -205,29 +205,12 @@ export class HintRunService {
     return subject;
   }
 
-  private async assertWithinRate(
-    tx: TenantTransaction,
-    caller: HintCaller,
-    more: number,
-  ): Promise<void> {
-    const [row] = await tx
-      .select({ runs: count() })
-      .from(aiHintRuns)
-      .where(
-        and(
-          eq(aiHintRuns.requestedBy, caller.userId),
-          gt(aiHintRuns.createdAt, new Date(Date.now() - 3_600_000)),
-        ),
-      );
-    if ((row?.runs ?? 0) + more > RUNS_PER_USER_PER_HOUR) throw new HintRateLimitedError();
-  }
-
   private async reserve(
     turn: { tenantId: string; turnId: string; userId: string },
     amount: number,
   ): Promise<void> {
     try {
-      await this.deps.budget.reserve(turn, amount);
+      await this.deps.budget.reserve(turn, amount, QUEUED_RESERVATION_SECONDS);
     } catch (error) {
       if (error instanceof AssistantBudgetExhaustedError) throw new HintBudgetExhaustedError();
       throw error;
@@ -303,7 +286,7 @@ export class HintRunService {
         .flatMap((ref) => {
           const clause = this.deps.corpus.find(ref.clauseId);
           // Another edition in the corpus now: the words shown would not be the words used.
-          if (clause === undefined || clause.edition !== ref.edition) return [];
+          if (clause?.edition !== ref.edition) return [];
           return [clause];
         });
       // A hint whose source can no longer be shown is not shown.

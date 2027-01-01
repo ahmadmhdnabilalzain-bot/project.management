@@ -1,10 +1,10 @@
 # AI hints
 
-Design: `docs/design/ai-review-hints.md`, ADR-0008 and RULINGS §8. This is slice M20-1a: the
-switches, the check catalogue and the clause port. No run is made yet; that is M20-2a.
+Design: `docs/design/ai-review-hints.md`, ADR-0008 and RULINGS §8. Built so far: the switches, the
+check catalogue and the clause port (M20-1a), and the runs (M20-2a).
 
 The switches, the budget and the statement are the assistant's own code
-(`modules/assistant/settings`), set up with `hints.feature.ts`. The module needs `assistant`.
+(`modules/assistant/settings`), set up with `hints.feature.ts`. The module needs `assistant` and `document-control`.
 
 ## What differs from the assistant
 
@@ -14,6 +14,19 @@ The switches, the budget and the statement are the assistant's own code
 | Budget 0 until set, and nothing can be switched on without one   | the same, and a check in the database              |
 | A project is on only with its guest terms confirmed              | the settings service, and a check in the database  |
 | A hint is shown only with its source clause                      | every catalogue entry names clauses (`catalogue/`) |
+
+## A run
+
+1. `runs/hint-run.service.ts` checks the switches and the caller, takes the person's hourly
+   allowance (`hint-rate.ts`), sets the money aside, and writes the run with its event.
+2. `runs/hint-run.consumer.ts` reads the switches and the file again as the company that asked,
+   renews the reservation, reads the file and calls the model with no transaction open.
+3. `runs/hint-validator.ts` drops what does not cite a supplied clause or speaks of money.
+
+Only the fake model exists (`review/fake-review.adapter.ts`), and the gates in `hint-gates.ts`
+refuse any model outside the process and any corpus that is not invented. An uploader asks on a
+draft of their company; a reviewer only while the company's review step is open, and reads those
+hints only for that long. Every run and hint is seen by its owning company alone.
 
 ## The corpus
 
@@ -29,3 +42,6 @@ permission (ADR-0008 H1). A check whose clause the corpus does not hold does not
 | `AI_GOVERNMENT_APPROVAL_REQUIRED` | `AI_CLIENT_SECTOR`, which is `government` when unset                 |
 | `AI_GUEST_TERMS_MISSING`          | the project needs `guestTermsConfirmed: true` once                   |
 | Who changed a switch              | `audit_event` with action `ai.setting.changed`                       |
+| A run stays `queued`              | the worker, its `AI_CLIENT_SECTOR`, and consumer `hints.run`         |
+| A run ends `unavailable`          | its `unavailableReason`; audit `ai_review_hints.unavailable`         |
+| A run ends `completed`, no hints  | `dropped_count` of the run: candidates without a supplied clause     |

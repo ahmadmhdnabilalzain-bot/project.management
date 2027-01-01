@@ -17,6 +17,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -24,7 +25,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { projects } from '../../platform/database/schema/projects.js';
-import { inList } from '../../platform/database/schema/common.js';
+import { inList, tenantIdColumn, tenantPolicy } from '../../platform/database/schema/common.js';
 import { grtChildPolicies, grtPolicies } from '../../platform/grants/index.js';
 
 export const HINT_RUN_RECORD_TYPE = 'ai_hint_run';
@@ -130,5 +131,26 @@ export const aiHintClauseRefs = pgTable(
     }),
     unique('ai_hint_clause_refs_once_uq').on(table.tenantId, table.hintId, table.clauseId),
     ...grtChildPolicies({ ...table, parentId: table.hintId }, HINT_RECORD_TYPE),
+  ],
+).enableRLS();
+
+/**
+ * How many runs one person asked for in one hour, across all projects. One row per person and
+ * hour, raised in a single statement, so two requests at once cannot both take the last place.
+ */
+export const aiHintRateWindows = pgTable(
+  'ai_hint_rate_windows',
+  {
+    tenantId: tenantIdColumn(),
+    userId: uuid('user_id').notNull(),
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    runs: integer('runs').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'ai_hint_rate_windows_pk',
+      columns: [table.tenantId, table.userId, table.windowStart],
+    }),
+    tenantPolicy(table),
   ],
 ).enableRLS();

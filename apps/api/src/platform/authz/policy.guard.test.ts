@@ -518,7 +518,11 @@ describe('a suspended party taking a copy of something', () => {
   afterEach(() => recordSuspendedRead.mockClear());
 
   it('refuses a module that is off before the suspended-party path, and records nothing', async () => {
-    const response = await get('/documents/rfi-1/rfi', true, ['document-control', 'quality', 'hints']);
+    const response = await get('/documents/rfi-1/rfi', true, [
+      'document-control',
+      'quality',
+      'hints',
+    ]);
 
     expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
     expect(recordSuspendedRead).not.toHaveBeenCalled();

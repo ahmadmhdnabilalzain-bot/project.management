@@ -92,7 +92,12 @@ describe('the storage identity of the document jobs', () => {
   });
 
   it('is asked for while the module is off, because the virus scan reads with it', () => {
-    const off = { ...WORKER, ...BUCKET, ...SWEEP, MODULES_DISABLED: 'quality,document-control,hints' };
+    const off = {
+      ...WORKER,
+      ...BUCKET,
+      ...SWEEP,
+      MODULES_DISABLED: 'quality,document-control,hints',
+    };
 
     expect(refused(off)).toContain('S3_DOCUMENT_ACCESS_KEY_ID');
   });

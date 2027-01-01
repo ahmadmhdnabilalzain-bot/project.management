@@ -28,6 +28,7 @@ import {
 } from '../hints.schema.js';
 import type { HintCheck, HintReviewPort } from '../review/hint-review.port.js';
 import { type HintGateDependencies, hintsAreOn } from './hint-gates.js';
+import { RUNNING_RESERVATION_SECONDS } from './hint-reservation.js';
 import { validateHints, type Validation } from './hint-validator.js';
 
 export const RUN_HINTS_CONSUMER = 'hints.run';
@@ -40,7 +41,7 @@ export interface HintConsumerDependencies extends HintGateDependencies {
   readonly documents: Pick<DeferredDocumentJobs, 'storage' | 'maxSourceBytes'>;
   readonly catalogue: Catalogue;
   readonly model: HintReviewPort;
-  readonly budget: Pick<AiBudgetService, 'settle' | 'release'>;
+  readonly budget: Pick<AiBudgetService, 'settle' | 'release' | 'renew'>;
   readonly grants: Pick<RecordGrantService, 'grant'>;
   readonly guard: Pick<MoneyGuard, 'check'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -119,6 +120,11 @@ async function review(
   if (input.kind === 'stop') return { kind: 'stop', reason: input.reason };
   const { storage, maxSourceBytes } = deps.documents;
   const document = await readSource({ storage, maxSourceBytes }, input.file, signal);
+  // No model is called for money that was already given back: it may be another run's by now.
+  const turn = { tenantId: input.tenantId, turnId: input.runId, userId: null };
+  if (!(await deps.budget.renew(turn, RUNNING_RESERVATION_SECONDS))) {
+    return { kind: 'stop', reason: 'budget' };
+  }
   let reply;
   try {
     reply = await deps.model.reviewHints({ document, checks: input.checks, signal });

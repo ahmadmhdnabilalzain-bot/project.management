@@ -1,4 +1,5 @@
--- M20-2a: the runs and hints of the AI hints, each seen by its owning company alone.
+-- M20-2a: the runs and hints of the AI hints, each seen by its owning company alone, and the
+-- hourly count of runs per person.
 CREATE TABLE "ai_hint_clause_refs" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -13,6 +14,16 @@ CREATE TABLE "ai_hint_clause_refs" (
 );
 --> statement-breakpoint
 ALTER TABLE "ai_hint_clause_refs" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "ai_hint_rate_windows" (
+	"tenant_id" uuid NOT NULL,
+	"user_id" uuid NOT NULL,
+	"window_start" timestamp with time zone NOT NULL,
+	"runs" integer NOT NULL,
+	CONSTRAINT "ai_hint_rate_windows_pk" PRIMARY KEY("tenant_id","user_id","window_start")
+);
+--> statement-breakpoint
+ALTER TABLE "ai_hint_rate_windows" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE TABLE "ai_hint_runs" (
 	"id" uuid PRIMARY KEY NOT NULL,
@@ -70,6 +81,8 @@ ALTER TABLE "ai_hints" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "ai_hint_clause_refs" ADD CONSTRAINT "ai_hint_clause_refs_hint_fk" FOREIGN KEY ("tenant_id","project_id","hint_id") REFERENCES "public"."ai_hints"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
+ALTER TABLE "ai_hint_rate_windows" ADD CONSTRAINT "ai_hint_rate_windows_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
 ALTER TABLE "ai_hint_runs" ADD CONSTRAINT "ai_hint_runs_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "ai_hints" ADD CONSTRAINT "ai_hints_run_fk" FOREIGN KEY ("tenant_id","project_id","run_id") REFERENCES "public"."ai_hint_runs"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
@@ -107,6 +120,8 @@ CREATE POLICY "grt_writer_insert" ON "ai_hint_clause_refs" AS RESTRICTIVE FOR IN
 CREATE POLICY "grt_writer_update" ON "ai_hint_clause_refs" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "ai_hint_clause_refs" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_hint_rate_windows" AS PERMISSIVE FOR ALL TO public USING ("ai_hint_rate_windows"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("ai_hint_rate_windows"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "ai_hint_runs" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ai_hint_runs"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ai_hint_runs"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ai_hint_runs"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ai_hint_runs"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
@@ -165,3 +180,9 @@ SELECT public.grt_declare_child_table('ai_hint_clause_refs'::regclass, 'ai_hint'
 GRANT SELECT, INSERT ON "ai_hint_runs", "ai_hints", "ai_hint_clause_refs" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("status", "unavailable_reason", "input_tokens", "output_tokens", "hint_count", "dropped_count", "finished_at") ON "ai_hint_runs" TO "pm_app";
+--> statement-breakpoint
+ALTER TABLE "ai_hint_rate_windows" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "ai_hint_rate_windows" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("runs") ON "ai_hint_rate_windows" TO "pm_app";

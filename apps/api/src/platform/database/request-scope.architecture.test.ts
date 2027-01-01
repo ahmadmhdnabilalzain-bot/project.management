@@ -235,6 +235,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
   'modules/payment-claims/demo-seed.ts',
+  // AI hints: tenant and project of the route with the caller's own company, as the session built
+  // it, so a run and its hints are read and written by that company alone.
+  'modules/hints/runs/hint-run.service.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -383,6 +386,10 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
+  // AI hints: the service binds the caller's company; the job binds the company that asked, which
+  // its signed event names, and reads only what that company may read.
+  'modules/hints/runs/hint-run.consumer.ts',
+  'modules/hints/runs/hint-run.service.ts',
 ];
 
 /**

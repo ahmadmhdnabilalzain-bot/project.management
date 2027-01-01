@@ -28,6 +28,7 @@ export class AiBudgetService {
   async reserve(
     turn: BudgetTurn,
     amount: number = ASSISTANT_LIMITS.reservationMicroUsd,
+    ttlSeconds: number = ASSISTANT_LIMITS.reservationTtlSeconds,
   ): Promise<void> {
     const { database, repository } = this.deps;
     await database.withTenant(turn.tenantId, async (tx) => {
@@ -37,7 +38,7 @@ export class AiBudgetService {
       const periodId = await repository.periodId(tx, periodStart);
       if (periodId === undefined) throw new AssistantNotEnabledError();
       if (!(await repository.take(tx, periodId, amount))) throw new AssistantBudgetExhaustedError();
-      const ttl = ASSISTANT_LIMITS.reservationTtlSeconds * 1_000;
+      const ttl = ttlSeconds * 1_000;
       await repository.insertReservation(tx, {
         tenantId: turn.tenantId,
         turnId: turn.turnId,
@@ -47,6 +48,17 @@ export class AiBudgetService {
       });
       await this.record(tx, turn, 'ai.budget.reserved', { amount });
     });
+  }
+
+  /**
+   * Keeps a reservation alive before the money is spent. `false`: it was released, so the model
+   * must not be called. A settled one is already paid for, so a repeat may go on.
+   */
+  async renew(turn: BudgetTurn, ttlSeconds: number): Promise<boolean> {
+    const expiresAt = new Date(this.now().getTime() + ttlSeconds * 1_000);
+    return this.deps.database.withTenant(turn.tenantId, (tx) =>
+      this.deps.repository.extend(tx, turn.turnId, expiresAt),
+    );
   }
 
   /** Books what the turn cost. Safe to repeat, and safe after the sweeper released it. */

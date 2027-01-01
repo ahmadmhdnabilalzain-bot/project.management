@@ -24,8 +24,8 @@ export interface HintReviewReply {
 
 export interface HintReviewPort {
   readonly modelId: string;
-  /** `in_process` sends nothing anywhere. No other value may run yet. */
-  readonly processingLocation: 'in_process';
+  /** `in_process` sends nothing anywhere. The gates refuse `external`: no decision allows it yet. */
+  readonly processingLocation: 'in_process' | 'external';
   /** Micro-US-dollars per million tokens. */
   readonly pricing: { readonly input: number; readonly output: number };
   reviewHints(request: HintReviewRequest): Promise<HintReviewReply>;

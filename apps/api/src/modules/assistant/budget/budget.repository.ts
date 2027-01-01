@@ -89,6 +89,21 @@ export class AiBudgetRepository {
     await tx.insert(aiBudgetReservations).values(values);
   }
 
+  /** `false`: there is no reservation left to spend from. */
+  async extend(tx: TenantTransaction, turnId: string, expiresAt: Date): Promise<boolean> {
+    const rows = await tx
+      .update(aiBudgetReservations)
+      .set({ expiresAt })
+      .where(and(ofTurn(turnId), eq(aiBudgetReservations.state, 'reserved')))
+      .returning({ turnId: aiBudgetReservations.turnId });
+    if (rows.length > 0) return true;
+    const [row] = await tx
+      .select({ state: aiBudgetReservations.state })
+      .from(aiBudgetReservations)
+      .where(ofTurn(turnId));
+    return row?.state === 'settled';
+  }
+
   /** `undefined`: the reservation was already settled or released. */
   async close(
     tx: TenantTransaction,
