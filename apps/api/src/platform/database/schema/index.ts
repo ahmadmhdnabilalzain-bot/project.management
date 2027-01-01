@@ -207,6 +207,7 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export { ncrResponses, ncrs } from './ncrs.js';
 export {
   paymentClaim,
   paymentClaimAmount,
@@ -218,6 +219,7 @@ export {
   drawingNoteDrafts,
   drawingNotes,
 } from '../../../modules/document-control/notes/drawing-notes.schema.js';
+export { ncrCostDeciders, ncrCosts } from '../../../modules/quality/ncr/persistence/schema.js';
 export {
   closeoutItem,
   closeoutItemDueChange,
