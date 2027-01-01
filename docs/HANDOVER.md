@@ -186,7 +186,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W2 | `session_01VEtrwjeaRa6qkKar69Hswv` | One rule for the spelling of a discipline, #495, #501, rest of M07-2a |
 | W3 | `session_01VEtrwjEngZMcZzC47PXbaR` | Meetings #411, #500, #506 |
 | W4 | `session_01VEtrwoSJ6tr7i7XDWYdzKJ` | Daily report #494, its second half, M06-7a |
-| W5 | `session_01VEtrwn3k1EVYueWTebdih4` | #503, M11-3a, M11-5a, M11-8a |
+| W5 | `session_01VEtrwn3k1EVYueWTebdih4` | #503, rest of M11-2a, M11-3a, M11-5a, M11-8a |
 | W6 | `session_01VEtrwnHEMgsFZXFrsx9p9s` | #502, #449, pins on the drawing page |
 | W7 | `session_01VEtrwnhwQnn7KURjHu2VQv` | P-DOC2, M02-8a, M02-13b |
 | W8 | `session_01VEtrwnUdi9HoWLzgPDUcUK` | P-ENG2, P-NTF3 |
