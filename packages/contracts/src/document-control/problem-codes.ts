@@ -31,6 +31,7 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   submittalCopyRefused: 'SUBMITTAL_COPY_REFUSED',
   /** A check of the files set to `block` failed. `errors[]` names each file and check. */
   preSubmissionCheckFailed: 'PRE_SUBMISSION_CHECK_FAILED',
+  routeUnresolved: 'ROUTE_UNRESOLVED',
   /** A specification submittal names a section the project's index does not have. */
   specSectionUnknown: 'SPEC_SECTION_UNKNOWN',
   /** The index already has a section with this number. */
@@ -77,6 +78,7 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   PIN_NOT_CURRENT_REVISION: 422,
   SUBMITTAL_COPY_NOT_READY: 422,
   PRE_SUBMISSION_CHECK_FAILED: 422,
+  ROUTE_UNRESOLVED: 422,
   SPEC_SECTION_UNKNOWN: 422,
   SPEC_SECTION_DUPLICATE: 422,
   SUBMITTAL_COPY_REFUSED: 422,

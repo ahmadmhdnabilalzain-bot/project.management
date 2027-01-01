@@ -83,6 +83,7 @@ const WITH_SCOPE_CALLERS = [
   // The specification index: party scope from the caller; who may write is `maintainers.ts`.
   'modules/document-control/spec-sections/spec-section.controller.ts',
   'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
@@ -257,6 +258,7 @@ const PARTY_BINDING_FILES = [
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/spec-sections/spec-section.controller.ts',
   'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',

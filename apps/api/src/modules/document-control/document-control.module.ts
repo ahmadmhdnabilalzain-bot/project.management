@@ -84,6 +84,8 @@ import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { PrecheckController } from './submittals/precheck/precheck.controller.js';
 import { PrecheckService } from './submittals/precheck/precheck.service.js';
+import { RoutingRuleController } from './submittals/routing/routing-rule.controller.js';
+import { RoutingRuleService } from './submittals/routing/routing-rule.service.js';
 import { SHEET_READER } from './submittals/precheck/sheet-text.js';
 import { checkSlots } from './submittals/precheck/check-slots.js';
 import type { SheetTextReader } from '../../platform/documents/overlay/sandbox.js';
@@ -122,6 +124,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     RfiController,
     SpecSectionController,
     PrecheckController,
+    RoutingRuleController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -560,6 +563,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         createOverlayCompositor({
           limits: { timeoutMs: 20_000, maxMemoryBytes: 384 * 1024 * 1024 },
         }),
+    },
+    {
+      provide: RoutingRuleService,
+      inject: [Database, AuditWriter],
+      useFactory: (database: Database, audit: AuditWriter) =>
+        new RoutingRuleService(database, audit),
     },
     {
       provide: PrecheckService,

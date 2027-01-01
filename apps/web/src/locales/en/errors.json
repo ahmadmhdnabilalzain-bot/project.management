@@ -16,6 +16,7 @@
   },
   "code": {
     "PRE_SUBMISSION_CHECK_FAILED": "A file does not pass the checks of this project. See the checks below, correct the file and upload it again.",
+    "ROUTE_UNRESOLVED": "The consultant set for this discipline can no longer review on this project. Ask the consultant's side or the client to set it again.",
     "PIN_ALREADY_PLACED": "This record is already pinned on this drawing.",
     "PIN_NOT_CURRENT_REVISION": "A pin goes on the current published revision of a drawing.",
     "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",

@@ -8,6 +8,7 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Permission, Principal } from '@pm/policy';
 import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
+import { routedConsultant } from './routing/routing-rule.repository.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalAttributes } from './submittal.model.js';
 
@@ -57,6 +58,11 @@ export class SubmittalReviewersRepository {
       .orderBy(participants.createdAt, participants.id)
       .limit(1);
     return row ?? null;
+  }
+
+  /** The consultant a rule sends the discipline to, if the project has one for it. */
+  routed(tx: TenantTransaction, projectId: string, disciplineCode: string) {
+    return routedConsultant(tx, projectId, disciplineCode);
   }
 
   /**

@@ -74,10 +74,13 @@ export const outcomeCodeSchema = z.string().regex(/^[A-Z0-9]{1,3}$/);
 export const DEFAULT_SUBMITTAL_LIST_LIMIT = 50;
 export const MAX_SUBMITTAL_LIST_LIMIT = 200;
 
+/** A discipline of the project’s own list, by its code. */
+export const disciplineCodeSchema = z.string().regex(/^[A-Z0-9]{1,10}$/);
+
 const editableFields = {
   titleEn: moneyFreeText(typedTitle(200)),
   titleAr: moneyFreeText(typedTitle(200)),
-  disciplineCode: z.string().regex(/^[A-Z0-9]{1,10}$/),
+  disciplineCode: disciplineCodeSchema,
   wbsNodeId: z.uuid(),
   /** The activity of the work breakdown a method statement or RAMS is for. */
   activityNodeId: z.uuid(),
