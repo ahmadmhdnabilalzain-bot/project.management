@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RaiseBlocker } from '../src/modules/blockers/blocker.model.js';
+import { BlockerReading } from '../src/modules/blockers/blocker.reading.js';
+import { BlockerRepository } from '../src/modules/blockers/blocker.repository.js';
 import { may } from '../src/modules/blockers/blocker.visibility.js';
 import {
   type BlockerFixture,
@@ -188,5 +190,47 @@ describe('raising with a discipline', () => {
     await expect(
       raise(f.raiseInput(main, other, { source: source() }), [engineer(['MEP'])]),
     ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('a discipline typed in another case', () => {
+  const idsOf = (filter: string, roles: Roles) =>
+    f.as(
+      main,
+      async (tx, viewer) => {
+        const page = await f.service.list(tx, viewer, { limit: 100, discipline: filter });
+        return page.items.map((item) => item.id).sort();
+      },
+      { roles },
+    );
+
+  it('limits the list and the single record as the same discipline', async () => {
+    const upper = await listed([engineer(['MEP'])]);
+
+    expect(upper.length).toBeGreaterThan(0);
+    await expect(listed([engineer(['mep'])])).resolves.toEqual(upper);
+  });
+
+  it('is found by the register filter, and offered once', async () => {
+    const roles = [role('project_manager')];
+    const { blockerId } = await raise(f.raiseInput(main, other, { discipline: 'mep' }));
+
+    const found = await idsOf('Mep', roles);
+    expect(found).toContain(blockerId);
+    await expect(idsOf('MEP', roles)).resolves.toEqual(found);
+    const reading = new BlockerReading(new BlockerRepository());
+    const { disciplines } = await f.as(main, (tx, viewer) => reading.directory(tx, viewer), {
+      roles,
+    });
+    expect(disciplines.map((code) => code.toUpperCase())).toEqual(['ARC', 'CIV', 'MEP']);
+  });
+
+  it('is the discipline of the source record', async () => {
+    f.sources.register('permit', () => Promise.resolve({ discipline: 'CIV' }));
+    const source = { kind: 'inspection', refType: 'permit', refId: randomUUID() } as const;
+
+    await expect(
+      raise(f.raiseInput(main, other, { source, discipline: 'civ' }), [engineer(['civ'])]),
+    ).resolves.toMatchObject({ created: true });
   });
 });

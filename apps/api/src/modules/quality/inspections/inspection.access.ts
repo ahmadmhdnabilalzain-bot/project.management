@@ -1,4 +1,10 @@
-import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
+import {
+  decide,
+  disciplineKey,
+  type Permission,
+  type Principal,
+  type ResourceContext,
+} from '@pm/policy';
 import { inspectionVisibilityWithin, type InspectionVisibility } from '../inspection-visibility.js';
 
 /** What the policy and the visibility rule read of one request. */
@@ -131,7 +137,9 @@ export function reachOf(
       )
       .map((place) => place.id);
   const codes = new Set(
-    principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
+    principal.assignments.flatMap((a) =>
+      a.disciplines === 'all' ? [] : (a.disciplines ?? []).map(disciplineKey),
+    ),
   );
   return {
     ...callerOf(principal),

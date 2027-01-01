@@ -1,3 +1,4 @@
+import { disciplineKey } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -193,7 +194,9 @@ export class BlockerService extends Blockers {
     if (seen === null) throw referenceInvalid('source');
     const { discipline } = seen;
     if (discipline === null) return chosen ?? null;
-    if (chosen !== undefined && chosen !== discipline) throw referenceInvalid('discipline');
+    if (chosen !== undefined && disciplineKey(chosen) !== disciplineKey(discipline)) {
+      throw referenceInvalid('discipline');
+    }
     if (!may(viewer, 'blocker:create', { locationPath, discipline })) throw blockerForbidden();
     return discipline;
   }
