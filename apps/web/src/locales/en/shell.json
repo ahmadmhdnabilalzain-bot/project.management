@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "responsibility": "Responsibilities"
+    "responsibility": "Responsibilities",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",
