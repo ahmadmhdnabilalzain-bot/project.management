@@ -899,6 +899,15 @@ describe('the claim list as a file', () => {
     expect(await jobs()).toEqual(before);
   });
 
+  it('makes no file rather than one that leaves claims out', async () => {
+    const { id } = (await ask(who.surveyor)).json<ExportJob>();
+
+    await expect(exporter.run(database, id, 1)).rejects.toThrow();
+
+    const { rows } = await run(`select failure_code from document_export_jobs where id = $1`, [id]);
+    expect(rows).toEqual([{ failure_code: 'DOCGEN_EXPORT_TOO_LARGE' }]);
+  });
+
   it('takes no filter, for the screen has none', async () => {
     const response = await ask(who.surveyor, { filters: { stage: 'paid' } });
 

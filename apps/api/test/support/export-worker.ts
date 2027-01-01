@@ -2,7 +2,9 @@
  * The export job as the worker runs it: the product's consumer, lists, tables and row security,
  * with object storage in memory and a renderer that answers with the page it was given.
  */
+import { createHash } from 'node:crypto';
 import { exportDatasets } from '../../src/modules/export-datasets.js';
+import type { ExportDataset, ExportDatasets } from '../../src/modules/exports/index.js';
 import { exportConsumers } from '../../src/modules/exports/register-consumers.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { deferredDatabase } from '../../src/platform/database/deferred-database.js';
@@ -14,7 +16,7 @@ import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
 import { switchesWithOff } from './module-switches.js';
 
-type Query = <T>(text: string, values: unknown[]) => Promise<{ rows: T[] }>;
+type Query = (text: string, values: unknown[]) => Promise<{ rows: unknown[] }>;
 
 interface RequestedRow {
   id: string;
@@ -26,34 +28,60 @@ interface RequestedRow {
   actor_id: string;
 }
 
+/** The product's lists, asked for fewer rows than the format holds. */
+function limited(datasets: ExportDatasets, listLimit: number | undefined): ExportDatasets {
+  if (listLimit === undefined) return datasets;
+  const capped = (dataset: ExportDataset): ExportDataset => ({
+    ...dataset,
+    read: (seat, request) => dataset.read(seat, { ...request, limit: listLimit }),
+  });
+  return { rfis: capped(datasets.rfis), 'payment-claims': capped(datasets['payment-claims']) };
+}
+
 export function exportWorker(query: Query) {
   const storage = new InMemoryObjectStorage();
   const logger = recordingLogger();
 
   /** Delivers the request of one export, as the relay and the worker would. */
-  async function run(database: Database, jobId: string): Promise<string> {
+  async function run(
+    database: Database,
+    jobId: string,
+    /** Makes the lists of this run hold no more than this, to reach the refusal of a long one. */
+    listLimit?: number,
+  ): Promise<string> {
     const deferred = deferredDatabase();
     deferred.bind(database);
     const documents = deferredDocumentJobs();
     documents.bind(storage, 10_000_000);
     documents.bindRenderer({
-      render: ({ bundle }) =>
-        Promise.resolve({ pdf: new TextEncoder().encode(bundle.indexHtml), pageCount: 1 }),
+      render: ({ bundle }) => {
+        const pdf = new TextEncoder().encode(bundle.indexHtml);
+        return Promise.resolve({
+          pdf,
+          sha256: createHash('sha256').update(pdf).digest('hex'),
+          pageCount: 1,
+          profile: bundle.archivalProfile,
+          rendererVersion: 'stand-in',
+        });
+      },
     });
     const [consumer] = exportConsumers(
       switchesWithOff(),
       deferred,
       documents,
-      exportDatasets({ database: deferred, logger, policy: {}, clock: systemClock }),
+      limited(
+        exportDatasets({ database: deferred, logger, policy: {}, clock: systemClock }),
+        listLimit,
+      ),
     );
     if (consumer === undefined) throw new Error('No export consumer.');
-    const { rows } = await query<RequestedRow>(
+    const { rows } = await query(
       `select id, tenant_id, project_id, aggregate_id, aggregate_type, payload, actor_id
          from outbox_event
         where event_type = 'document.export_requested.v1' and aggregate_id = $1`,
       [jobId],
     );
-    const [event] = rows;
+    const [event] = rows as RequestedRow[];
     if (event === undefined) throw new Error(`Export ${jobId} was never announced.`);
     const keys = new InMemoryEventKeys();
     keys.rotateTo('k1');

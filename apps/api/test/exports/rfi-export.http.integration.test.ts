@@ -116,6 +116,86 @@ describe('the register as a PDF', () => {
   });
 });
 
+/** What the audit trail and the row say of a job the worker gave up on. */
+const outcomeOf = async (id: string) =>
+  (
+    await run(`select status, failure_code, object_key from document_export_jobs where id = $1`, [
+      id,
+    ])
+  ).rows;
+
+const LOST = [{ status: 'failed', failure_code: 'EXPORT_ACCESS_LOST', object_key: null }];
+
+/** A role that may not see requests for information. */
+const WITHOUT_RFIS = 'certifier';
+
+const setRole = (who: Person, role: string) =>
+  run(
+    `update project_member_roles set role_key = $2
+      where project_member_id in (select id from project_members where user_id = $1)`,
+    [userOf(who), role],
+  );
+
+describe('rights that change after an export is asked for', () => {
+  afterAll(async () => {
+    await setRole('manager', 'project_manager');
+  });
+
+  it('gives no link to a file made before the right was lost', async () => {
+    const { id } = await exported('manager');
+    expect((await call('manager', 'GET', `/exports/${id}/download`)).statusCode).toBe(200);
+
+    await setRole('manager', WITHOUT_RFIS);
+
+    const response = await call('manager', 'GET', `/exports/${id}/download`);
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
+  it('makes no file for a right lost before the worker came', async () => {
+    await setRole('manager', 'project_manager');
+    const { id } = (await ask('manager')).json<ExportJob>();
+    await setRole('manager', WITHOUT_RFIS);
+
+    await expect(worker.run(fixture.database, id)).rejects.toThrow();
+
+    expect(await outcomeOf(id)).toEqual(LOST);
+  });
+
+  it('makes no file for a person who now sits on the project for another company', async () => {
+    await setRole('manager', 'project_manager');
+    const { id } = (await ask('manager')).json<ExportJob>();
+    await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
+      IDS.tenantA,
+      userOf('manager'),
+      IDS.consultant,
+    ]);
+    await run(
+      `update project_members set participant_id = (
+         select id from participants where project_id = $2 and organisation_id = $3)
+        where user_id = $1`,
+      [userOf('manager'), IDS.projectA1, IDS.consultant],
+    );
+    // A seat that may read the register, so that only the change of company can refuse the job.
+    await setRole('manager', 'resident_engineer');
+
+    await expect(worker.run(fixture.database, id)).rejects.toThrow();
+
+    expect(await outcomeOf(id)).toEqual(LOST);
+  });
+});
+
+describe('a list longer than the file holds', () => {
+  it('makes no file rather than a shortened one', async () => {
+    const { id } = (await ask('engineer')).json<ExportJob>();
+
+    await expect(worker.run(fixture.database, id, 1)).rejects.toThrow();
+
+    expect(await outcomeOf(id)).toEqual([
+      { status: 'failed', failure_code: 'DOCGEN_EXPORT_TOO_LARGE', object_key: null },
+    ]);
+  });
+});
+
 describe('an export', () => {
   it('is its requester’s alone: a colleague and another company are told it is not there', async () => {
     const { id } = await exported('engineer');
@@ -170,13 +250,7 @@ describe('an export', () => {
 
     await expect(worker.run(fixture.database, id)).rejects.toThrow();
 
-    const { rows } = await run(
-      `select status, failure_code, object_key from document_export_jobs where id = $1`,
-      [id],
-    );
-    expect(rows).toEqual([
-      { status: 'failed', failure_code: 'EXPORT_ACCESS_LOST', object_key: null },
-    ]);
+    expect(await outcomeOf(id)).toEqual(LOST);
   });
 
   it('is another company’s in no statement: row security gives its row to its own alone', async () => {
