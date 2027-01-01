@@ -41,7 +41,7 @@ type Statement = ReturnType<typeof sql>;
 const as = (company: Company, statement: Statement) =>
   world.database.withScope(
     { tenantId: world.tenantId, partyOrgId: company.who.organisationId },
-    (tx) => tx.execute<Record<string, unknown>>(statement),
+    (tx) => tx.execute(statement),
   );
 
 interface FileInput {
@@ -116,7 +116,7 @@ describe('what a file may hang on', () => {
 
   it('is never a file in another company’s name', async () => {
     await expect(addFile(hr, { owner: other.who.organisationId })).rejects.toMatchObject({
-      cause: { code: expect.stringMatching(/^(42501|AT003)$/) },
+      cause: { code: expect.stringMatching(/^(42501|AT003)$/) as string },
     });
   });
 
@@ -165,9 +165,9 @@ describe('how a file changes', () => {
   it('is never deleted by the application', async () => {
     const file = await addFile(hr);
 
-    await expect(
-      as(hr, sql`delete from prv_attachments where id = ${file}`),
-    ).rejects.toMatchObject(sqlState('42501'));
+    await expect(as(hr, sql`delete from prv_attachments where id = ${file}`)).rejects.toMatchObject(
+      sqlState('42501'),
+    );
   });
 });
 

@@ -13,10 +13,14 @@ export type AttachmentLogger = Pick<PinoLogger, 'info' | 'warn'>;
  */
 export const PENDING_PREFIX = 'pending/';
 
-/** The row-level security scope a key was built for. */
-interface KeyScope {
+/**
+ * Where a row lives: in one project, or, for a private file, under the company that holds it.
+ * Exactly one of the two is set.
+ */
+export interface FileHome {
   readonly tenantId: string;
-  readonly projectId: string;
+  readonly projectId?: string | undefined;
+  readonly ownerOrgId?: string | undefined;
 }
 
 /**
@@ -24,52 +28,64 @@ interface KeyScope {
  * know such an object when it sees one, so the database requires the mark (migration P-GRTA).
  */
 const PROTECTED_MARK = 'protected-';
+/** Precedes the holding company in the key of a private file. */
+const PRIVATE_SEGMENT = 'private/';
 
-interface KeyOwner extends KeyScope {
+interface KeyOwner extends FileHome {
   readonly protectedFor?: string;
 }
+
+/** The row or key does not name exactly one place: never sign, read or copy it. */
+export class AttachmentKeyMismatchError extends Error {
+  constructor() {
+    super('A storage key does not belong to the tenant and home of its attachment');
+    this.name = 'AttachmentKeyMismatchError';
+  }
+}
+
+const homeSegment = ({ projectId, ownerOrgId }: FileHome): string => {
+  if (projectId !== undefined && ownerOrgId === undefined) return projectId;
+  if (ownerOrgId !== undefined && projectId === undefined) return `${PRIVATE_SEGMENT}${ownerOrgId}`;
+  throw new AttachmentKeyMismatchError();
+};
 
 const nameOf = ({ protectedFor }: KeyOwner, id: string): string =>
   protectedFor === undefined ? id : `${PROTECTED_MARK}${id}`;
 
 export const pendingKeyFor = (owner: KeyOwner, id: string): string =>
-  `${PENDING_PREFIX}${owner.tenantId}/${owner.projectId}/${nameOf(owner, id)}`;
+  `${PENDING_PREFIX}${owner.tenantId}/${homeSegment(owner)}/${nameOf(owner, id)}`;
 
 export const storedKeyFor = (owner: KeyOwner, id: string): string =>
-  `t/${owner.tenantId}/${owner.projectId}/stored/${nameOf(owner, id)}`;
+  `t/${owner.tenantId}/${homeSegment(owner)}/stored/${nameOf(owner, id)}`;
 
 export const isProtectedKey = (key: string): boolean =>
   key.slice(key.lastIndexOf('/') + 1).startsWith(PROTECTED_MARK);
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const HOME = `((?:${PRIVATE_SEGMENT})?${UUID})`;
 /**
- * The two layouts an upload object can have, each naming tenant then project: a row can only be
- * looked up under both. Matches "pending/<uuid>/<uuid>/<uuid>" and
- * "t/<uuid>/<uuid>/stored/<uuid>"; rejects "pending/<uuid>/<uuid>".
+ * The two layouts an upload object can have, each naming the tenant, then the home: a row can only
+ * be looked up under both. Matches "pending/<uuid>/<uuid>/<uuid>", "t/<uuid>/<uuid>/stored/<uuid>"
+ * and the same with "private/<uuid>" as the home; rejects "pending/<uuid>/<uuid>".
  */
 const UPLOAD_KEY = new RegExp(
-  `^(?:pending/(${UUID})/(${UUID})|t/(${UUID})/(${UUID})/stored)/(?:${PROTECTED_MARK})?${UUID}$`,
+  `^(?:pending/(${UUID})/${HOME}|t/(${UUID})/${HOME}/stored)/(?:${PROTECTED_MARK})?${UUID}$`,
 );
 
 /** The scope a key was built for, or `undefined` if uploads do not write keys of that shape. */
-export function scopeOfKey(key: string): KeyScope | undefined {
+export function scopeOfKey(key: string): FileHome | undefined {
   const match = UPLOAD_KEY.exec(key);
   const tenantId = match?.[1] ?? match?.[3];
-  const projectId = match?.[2] ?? match?.[4];
-  return tenantId === undefined || projectId === undefined ? undefined : { tenantId, projectId };
+  const home = match?.[2] ?? match?.[4];
+  if (tenantId === undefined || home === undefined) return undefined;
+  return home.startsWith(PRIVATE_SEGMENT)
+    ? { tenantId, ownerOrgId: home.slice(PRIVATE_SEGMENT.length) }
+    : { tenantId, projectId: home };
 }
 
-/** The row names a key outside its tenant and project: never sign, read or copy it. */
-export class AttachmentKeyMismatchError extends Error {
-  constructor() {
-    super('A storage key does not belong to the tenant and project of its attachment');
-    this.name = 'AttachmentKeyMismatchError';
-  }
-}
-
-export function assertOwnKey(attachment: KeyScope & { readonly storageKey: string }): void {
+export function assertOwnKey(attachment: FileHome & { readonly storageKey: string }): void {
   const scope = scopeOfKey(attachment.storageKey);
-  if (scope?.tenantId !== attachment.tenantId || scope.projectId !== attachment.projectId) {
+  if (scope?.tenantId !== attachment.tenantId || homeSegment(scope) !== homeSegment(attachment)) {
     throw new AttachmentKeyMismatchError();
   }
 }

@@ -9,8 +9,10 @@ import type { Database } from '../../platform/database/database.js';
 import {
   attachments,
   grtAttachments,
+  organisations,
   participants,
   projects,
+  prvAttachments,
 } from '../../platform/database/schema/index.js';
 import type { AttachmentScope } from './attachment.repository.js';
 
@@ -45,9 +47,28 @@ export class WaitingFiles {
     const found = await this.database.withTenant(tenantId, (tx) =>
       tx.select({ id: projects.id }).from(projects).orderBy(asc(projects.id)),
     );
-    const files: WaitingFile[] = [];
+    const files: WaitingFile[] = await this.privateFiles(tenantId, filter);
     for (const { id: projectId } of found) {
       files.push(...(await this.ofProject({ tenantId, projectId }, filter)));
+    }
+    return files;
+  }
+
+  /** Private files have no project: one company at a time, which is all row security shows. */
+  private async privateFiles(tenantId: string, filter: WaitingFilter): Promise<WaitingFile[]> {
+    const holders = await this.database.withTenant(tenantId, (tx) =>
+      tx.select({ id: organisations.id }).from(organisations).orderBy(asc(organisations.id)),
+    );
+    const files: WaitingFile[] = [];
+    for (const { id: ownerOrgId } of holders) {
+      const home = { tenantId, ownerOrgId };
+      const own = await this.database.withScope({ tenantId, partyOrgId: ownerOrgId }, (tx) =>
+        tx
+          .select(columnsOf(prvAttachments))
+          .from(prvAttachments)
+          .where(hasWork(prvAttachments, filter)),
+      );
+      files.push(...own.map((file) => ({ ...home, ...file })));
     }
     return files;
   }
@@ -81,7 +102,7 @@ export class WaitingFiles {
   }
 }
 
-type FileTable = typeof attachments | typeof grtAttachments;
+type FileTable = typeof attachments | typeof grtAttachments | typeof prvAttachments;
 
 const columnsOf = (table: FileTable) => ({
   id: table.id,

@@ -8,30 +8,21 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage, type PresignedRequest } from '../../platform/storage/index.js';
-import {
-  attachmentContentDisposition,
-  normaliseContentType,
-  normaliseFilename,
-} from './attachment-filename.js';
-import { AttachmentScanService } from './attachment-scan.service.js';
-import { HashingSlots, underCompletionLease } from './attachment.completion-admission.js';
+import { attachmentContentDisposition } from './attachment-filename.js';
 import { readLinkSeconds } from './attachment-link-lifetime.js';
+import { checkDeclaredFile } from './declared-file.js';
+import { UploadPipeline } from './upload-pipeline.js';
 import { isDownloadable } from './attachment-status.js';
 import {
-  AttachmentContentTypeNotAllowedError,
-  AttachmentEncryptedError,
-  AttachmentFilenameInvalidError,
   AttachmentNotFoundError,
   AttachmentRecordClosedError,
   AttachmentRecordInvalidError,
-  AttachmentTooLargeError,
 } from './attachment.errors.js';
 import type { AttachmentCaller, AttachmentRecord, RecordReference } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { type Admission, AttachmentRepository, type RecordPage } from './attachment.repository.js';
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { assertOwnKey, pendingKeyFor } from './attachment.storage.js';
-import { UploadCompletion } from './attachment.upload-completion.js';
 import { callStorage } from './storage-call.js';
 
 export interface UploadSlotRequest {
@@ -81,14 +72,6 @@ interface Decision {
  * one, and has the scanner reach a verdict. Only `clean` files are ever served, and only through a
  * parent record the caller may read.
  */
-/** What a confirmation answers: a file refused by its scan is an error with its own message. */
-function accepted(scanned: AttachmentRecord): AttachmentRecord {
-  if (scanned.refusalReason === 'encrypted') {
-    throw new AttachmentEncryptedError();
-  }
-  return scanned;
-}
-
 @Injectable()
 export class AttachmentService {
   constructor(
@@ -97,15 +80,11 @@ export class AttachmentService {
     @Inject(AttachmentAccessPolicy) private readonly policy: AttachmentAccessPolicy,
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Inject(AttachmentScanService) private readonly scans: AttachmentScanService,
+    @Inject(UploadPipeline) private readonly pipeline: UploadPipeline,
     @InjectPinoLogger(AttachmentService.name) private readonly logger: ServiceLogger,
     @Inject(MODULE_SWITCHES)
     private readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>,
-  ) {
-    this.hashing = new HashingSlots(config.attachments.maxConcurrentCompletions);
-  }
-
-  private readonly hashing: HashingSlots;
+  ) {}
 
   async requestUpload(caller: AttachmentCaller, request: UploadSlotRequest): Promise<UploadSlot> {
     const issue = await this.prepareUpload(caller, request);
@@ -123,24 +102,11 @@ export class AttachmentService {
     caller: AttachmentCaller,
     request: UploadSlotRequest,
   ): Promise<(tx?: TenantTransaction) => Promise<UploadSlot>> {
-    const contentType = normaliseContentType(request.contentType);
-    if (
-      contentType === undefined ||
-      !this.config.attachments.allowedContentTypes.includes(contentType)
-    ) {
-      throw new AttachmentContentTypeNotAllowedError(request.contentType.slice(0, 100));
-    }
-    if (request.sizeBytes > this.config.attachments.maxSizeBytes) {
-      throw new AttachmentTooLargeError(this.config.attachments.maxSizeBytes);
-    }
-    const filename = normaliseFilename(request.filename);
-    if (filename === undefined) {
-      throw new AttachmentFilenameInvalidError();
-    }
+    const declared = checkDeclaredFile(this.config.attachments, request);
     const record = { recordType: request.recordType, recordId: request.recordId };
     await this.requireAttachable(caller, record, new AttachmentRecordInvalidError());
     await this.requireOpenRecord(caller, record);
-    const file = { record, filename, contentType, sizeBytes: request.sizeBytes };
+    const file = { record, ...declared };
     return (tx) => this.issueSlot(caller, file, tx);
   }
 
@@ -212,28 +178,15 @@ export class AttachmentService {
     if (attachment.uploadedBy !== caller.userId || otherCompany) {
       throw new AttachmentNotFoundError();
     }
-    // Hashing and scanning both read the whole file, so both run inside the slot.
     if (attachment.status !== 'pending_upload') {
-      return accepted(
-        await this.hashing.use(attachment.sizeBytes, () => this.scans.scan(attachment)),
-      );
+      return this.pipeline.completeAndScan(attachment, sha256);
     }
-    const { repository, runtime, logger } = this;
     // Asked again where the file joins the record: it may have been closed since the slot.
     await this.requireOpenRecord(caller, attachment);
     // The same for a submittal, which holds the answer under its own lock.
     const admit =
       attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
-    const completion = new UploadCompletion(repository, this.storage, runtime, logger);
-    return accepted(
-      await this.hashing.use(attachment.sizeBytes, async () =>
-        this.scans.scan(
-          await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-            completion.confirm(leased, sha256, admit),
-          ),
-        ),
-      ),
-    );
+    return this.pipeline.completeAndScan(attachment, sha256, admit);
   }
 
   /**
