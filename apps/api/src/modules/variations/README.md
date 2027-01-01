@@ -51,6 +51,7 @@ is recorded or it is submitted; a draft is the raising company's alone. It holds
   it yet (rule R-EOT-7).
 - Not built: delay event links (they need M04-5a), the determination and acceptance chain and the
   entry in the contract-date ledger (part 2).
+
 ## The deviation register (`deviation/`)
 
 Departures from the specification. The register row (`deviations`, WSH) is read
