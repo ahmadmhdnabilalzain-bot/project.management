@@ -519,6 +519,7 @@ describe('a second main contractor', () => {
   });
 
   it('leaves a third company’s incident to that company when there are two', async () => {
+    const second = await company('main_contractor', 'hse_manager');
     const report = await send(rivalManager, 'POST', '/incidents', {
       reportedKind: 'near_miss',
       occurredAt: new Date(Date.now() - 60_000).toISOString(),
@@ -533,7 +534,9 @@ describe('a second main contractor', () => {
     const incident = incidentDetailSchema.parse(report.json());
 
     // Which of the two would it be? Neither, until somebody says.
-    await refused(get(manager, url(incident, '/investigation')), 403);
+    for (const person of [manager, second]) {
+      await refused(get(person, url(incident, '/investigation')), 403);
+    }
   });
 
   it('keeps its own incident to itself, also while it is suspended', async () => {
