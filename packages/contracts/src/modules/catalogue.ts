@@ -187,6 +187,7 @@ export const PRODUCT_MODULES = {
       'site_weather_entry',
     ],
   },
+  search: core('One search over every module; it reads only what those that are on give it.'),
   signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),
   'staff-documents': {
     kind: 'switchable',

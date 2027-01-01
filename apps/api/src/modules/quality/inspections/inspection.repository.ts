@@ -82,15 +82,21 @@ export class InspectionRepository {
     tx: TenantTransaction,
     projectId: string,
     reach: InspectionReach,
-    filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
+    filter: {
+      /** Only these requests. */
+      readonly ids?: readonly string[] | undefined;
+      readonly status?: string | undefined;
+      readonly after?: InstantPosition | undefined;
+    },
     limit: number,
   ): Promise<(StoredRequest & { readonly position: InstantPosition })[]> {
-    const { status, after } = filter;
+    const { ids, status, after } = filter;
     const rows = await this.requests(tx)
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
           withinReach(reach),
+          ids === undefined ? undefined : inArray(inspectionRequests.id, [...ids]),
           status === undefined ? undefined : eq(shownStatus(reach), status),
           after === undefined
             ? undefined
@@ -189,6 +195,15 @@ export class InspectionRepository {
       .select()
       .from(inspectionAttempts)
       .where(eq(inspectionAttempts.requestId, requestId))
+      .orderBy(asc(inspectionAttempts.attemptNo));
+  }
+
+  /** The attempts of several requests, in the order they were made. */
+  attemptsOf(tx: TenantTransaction, requestIds: readonly string[]): Promise<AttemptRow[]> {
+    return tx
+      .select()
+      .from(inspectionAttempts)
+      .where(inArray(inspectionAttempts.requestId, [...requestIds]))
       .orderBy(asc(inspectionAttempts.attemptNo));
   }
 

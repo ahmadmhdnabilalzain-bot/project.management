@@ -1,4 +1,4 @@
-import type { ResourceContext } from '@pm/policy';
+import type { Principal, ResourceContext } from '@pm/policy';
 import type { ResourceResolver } from '../../../platform/authz/require-permission.decorator.js';
 import {
   getRequestPrincipal,
@@ -66,16 +66,17 @@ function target(request: Parameters<ResourceResolver>[0]) {
 }
 
 /** The register as a whole: decision of the leader, on the list `TYPES_WITHOUT_DIMENSIONS`. */
+export const registerContext = (principal: Principal, projectId: string): ResourceContext => ({
+  tenantId: principal.tenantId,
+  projectId,
+  ownerOrgId: principal.orgId,
+  dimensions: 'none',
+  resourceType: 'drawing_register',
+});
+
 export const registerResource: ResourceResolver = (request) => {
   const at = target(request);
-  if (at === null) return undefined;
-  return {
-    tenantId: at.principal.tenantId,
-    projectId: at.projectId,
-    ownerOrgId: at.principal.orgId,
-    dimensions: 'none',
-    resourceType: 'drawing_register',
-  };
+  return at === null ? undefined : registerContext(at.principal, at.projectId);
 };
 
 /** The choices of the form that adds or sends a drawing: they belong to no trade and no area. */

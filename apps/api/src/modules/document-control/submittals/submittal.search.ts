@@ -1,0 +1,51 @@
+import { and, eq } from 'drizzle-orm';
+import type { SearchSource } from '../../../platform/search/index.js';
+import { submittalAccess } from './submittal.access.js';
+import type { SubmittalRepository } from './submittal.repository.js';
+import { SUBMITTAL_RECORD_TYPE, submittalRevisions, submittals } from './submittal.schema.js';
+
+/**
+ * Submittals in search. A record is found by what the register shows of it to this company: the
+ * latest revision it holds, and only when the policy lets the person view it.
+ */
+export function submittalSearchSource(repository: SubmittalRepository): SearchSource {
+  return {
+    kind: 'submittal',
+    recordType: SUBMITTAL_RECORD_TYPE,
+    find: async (tx, { principal, projectId }, match) => {
+      const candidates = await tx
+        .selectDistinct({ id: submittals.id })
+        .from(submittals)
+        .innerJoin(submittalRevisions, eq(submittalRevisions.submittalId, submittals.id))
+        .where(
+          and(
+            eq(submittals.projectId, projectId),
+            match(
+              submittals.ref,
+              submittalRevisions.titleEn,
+              submittalRevisions.titleAr,
+              submittalRevisions.specSection,
+              submittalRevisions.drawingRef,
+              submittalRevisions.countryOfOrigin,
+            ),
+          ),
+        );
+      if (candidates.length === 0) return [];
+      const access = submittalAccess(principal, projectId);
+      const { items } = await repository.page(tx, projectId, {
+        ids: candidates.map((row) => row.id),
+        limit: candidates.length,
+      });
+      return items
+        .filter((row) => access.mayView(row))
+        .map((row) => ({
+          id: row.id,
+          reference: row.ref,
+          titleEn: row.titleEn,
+          titleAr: row.titleAr,
+          body: [row.specSection, row.drawingRef, row.countryOfOrigin],
+          updatedAt: row.updatedAt,
+        }));
+    },
+  };
+}

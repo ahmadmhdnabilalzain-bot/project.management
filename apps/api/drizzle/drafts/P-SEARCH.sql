@@ -1,0 +1,41 @@
+-- Search (ADR-0016 decision 2): the text rules of Arabic and English, used the same way on stored
+-- text and on queries. Source columns never change: only the search copy is normalised. A new
+-- rule ships as a _v2 function beside these (expand and contract).
+--
+-- No table, no role and no extension: search reads the records themselves under row-level
+-- security (modules/search/README.md).
+--
+-- Rollback/restore: drop the configuration public.pm_search and the three functions. No data.
+
+CREATE TEXT SEARCH CONFIGURATION public.pm_search (COPY = pg_catalog.english);--> statement-breakpoint
+-- Arabic-script words take the Arabic stemmer; ASCII words keep the English one.
+ALTER TEXT SEARCH CONFIGURATION public.pm_search
+  ALTER MAPPING FOR word, hword_part, hword WITH pg_catalog.arabic_stem;--> statement-breakpoint
+
+-- Lower case; tashkeel, dagger alef and tatweel dropped; alef forms, alef maqsura, ta marbuta,
+-- Persian ya and kaf folded; Arabic-Indic and Persian digits made ASCII.
+CREATE FUNCTION public.search_normalize_v1(input text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT translate(
+    regexp_replace(lower(coalesce(input, '')), E'[\u064B-\u065F\u0670\u0640]', '', 'g'),
+    E'\u0623\u0625\u0622\u0671\u0649\u06CC\u0629\u06A9\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9',
+    E'\u0627\u0627\u0627\u0627\u064A\u064A\u0647\u064301234567890123456789')
+$$;--> statement-breakpoint
+
+-- The text as it is indexed: a code such as STR-ARC-0042 becomes its parts, then normalised.
+CREATE FUNCTION public.search_text_v1(input text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT public.search_normalize_v1(
+    regexp_replace(coalesce(input, ''), '([[:alnum:]])[-_/.](?=[[:alnum:]])', '\1 ', 'g'))
+$$;--> statement-breakpoint
+
+-- Whether a query that holds a digit is part of a reference, separators aside: A101 finds A-101.
+CREATE FUNCTION public.search_code_match_v1(reference text, query text) RETURNS boolean
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT q.key ~ '[0-9]' AND length(q.key) >= 2
+    AND position(q.key IN regexp_replace(public.search_normalize_v1(reference), '[-_/. ]', '', 'g')) > 0
+  FROM (SELECT regexp_replace(public.search_normalize_v1(query), '[-_/. ]', '', 'g') AS key) q
+$$;--> statement-breakpoint
+
+GRANT EXECUTE ON FUNCTION public.search_normalize_v1(text), public.search_text_v1(text),
+  public.search_code_match_v1(text, text) TO pm_app;

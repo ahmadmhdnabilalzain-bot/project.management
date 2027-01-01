@@ -60,6 +60,24 @@ function asLastSent(request: StoredRequest, sent: AttemptRow): StoredRequest {
   return { ...request, status, currentAttemptNo: sent.attemptNo, rowVersion: 1 };
 }
 
+/**
+ * Which attempt a caller reads. Outside the company that writes it, an attempt that was never sent
+ * is read as the one before it, and its own words are not shown.
+ */
+export function readingOf(
+  principal: Principal,
+  request: StoredRequest,
+  current: AttemptRow,
+  lastSent: AttemptRow | undefined,
+) {
+  const unsent = principal.orgId !== request.ownerOrgId && current.submittedAt === null;
+  const sent = unsent ? lastSent : undefined;
+  const hidesRedraft = sent !== undefined && request.status === 'draft';
+  const attempt = hidesRedraft ? sent : current;
+  // An attempt that was not sent stays inside the company that is writing it.
+  return { sent, hidesRedraft, attempt, showsAttempt: !unsent || hidesRedraft };
+}
+
 export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
@@ -125,16 +143,19 @@ export class InspectionReads {
     const { request, isInvolved, readsDetail } = await this.visible(tx, caller, id);
     const { principal } = caller;
     const current = await this.repository.attempt(tx, request);
-    // Outside its writer, an attempt that was never sent is read as the one before it.
-    const unsent = principal.orgId !== request.ownerOrgId && current.submittedAt === null;
-    const sent = unsent ? await this.lastSent(tx, request.id) : undefined;
-    const hidesRedraft = sent !== undefined && request.status === 'draft';
-    const attempt = hidesRedraft ? sent : current;
-    const shown = hidesRedraft ? asLastSent(request, sent) : request;
+    const isWriter = principal.orgId === request.ownerOrgId;
+    const lastSent =
+      !isWriter && current.submittedAt === null ? await this.lastSent(tx, request.id) : undefined;
+    const { sent, hidesRedraft, attempt, showsAttempt } = readingOf(
+      principal,
+      request,
+      current,
+      lastSent,
+    );
+    const shown = hidesRedraft && sent ? asLastSent(request, sent) : request;
     const scheduled = await this.repository.scheduledTimes(tx, [shown]);
     const isInspector = principal.orgId === request.counterpartOrgId;
-    // An attempt that was not sent stays inside the company that is writing it.
-    const readsAttempt = readsDetail && (!unsent || hidesRedraft);
+    const readsAttempt = readsDetail && showsAttempt;
     const attempts = readsDetail ? await this.repository.attempts(tx, request.id) : [];
     const agreed = await this.repository.agreedTimes(
       tx,

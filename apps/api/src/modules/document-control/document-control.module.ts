@@ -35,6 +35,10 @@ import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
 import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
 import { RfiRepository } from './rfis/rfi.repository.js';
+import { rfiSearchSource } from './rfis/rfi.search.js';
+import { drawingSearchSource } from './register/drawing.search.js';
+import { submittalSearchSource } from './submittals/submittal.search.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { RfiService } from './rfis/rfi.service.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
@@ -98,6 +102,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
  */
 @Module({
   imports: [
+    SearchSourcesModule,
     AttachmentsModule,
     IdempotencyModule,
     MoneyGuardModule,
@@ -540,6 +545,8 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
@@ -550,6 +557,9 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(rfiAnswerFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
+    this.search.register(drawingSearchSource());
+    this.search.register(submittalSearchSource(this.submittals));
+    this.search.register(rfiSearchSource(new RfiRepository()));
   }
 
   onModuleDestroy(): void {

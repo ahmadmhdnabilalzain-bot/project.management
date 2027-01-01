@@ -28,6 +28,7 @@ export * from './payment-claims/index.js';
 export * from './progress/index.js';
 export * from './project-stage/index.js';
 export * from './project-structure/index.js';
+export * from './search/index.js';
 export * from './quality/index.js';
 export * from './signatures/index.js';
 export * from './site/index.js';

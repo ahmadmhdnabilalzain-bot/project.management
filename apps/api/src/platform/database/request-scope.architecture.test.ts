@@ -169,6 +169,8 @@ const WITH_SCOPE_CALLERS = [
   // Runs the key row and the work in the scope of an already authorised request: the project of
   // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
+  // Search: the scope of the signed-in caller as the guard set it, company and seat included.
+  'modules/search/search.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',

@@ -33,6 +33,8 @@ type DrawingInsert = typeof drawings.$inferInsert;
 type RevisionInsert = typeof drawingRevisions.$inferInsert;
 
 export interface DrawingFilter {
+  /** Only these drawings. */
+  readonly ids?: readonly string[] | undefined;
   readonly disciplineCodes?: readonly string[] | undefined;
   readonly drawingTypes?: readonly DrawingType[] | undefined;
   readonly containers?: readonly Container[] | undefined;
@@ -89,6 +91,7 @@ export type DrawingRecord = Awaited<ReturnType<typeof listDrawings>>[number];
 export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter) {
   const { after, containers } = filter;
   const wanted: (SQL | undefined)[] = [
+    filter.ids === undefined ? undefined : inArray(drawings.id, [...filter.ids]),
     filter.disciplineCodes === undefined
       ? undefined
       : // A project writes its codes in any case; `ARC` and `arc` are one discipline.
