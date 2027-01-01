@@ -114,6 +114,19 @@ export const overviewResource: ResourceResolver = async (request) => {
 };
 
 /**
+ * `…/progress/s-curve`: the curve of the whole project is decided like the overview; the curve of
+ * a package like the node list, and the service then wants every leaf under it to be visible.
+ */
+export const seriesResource: ResourceResolver = async (request) => {
+  const { scope } = request.query as { readonly scope?: unknown };
+  return scope === undefined || scope === PROJECT_SCOPE
+    ? overviewResource(request)
+    : nodeListResource(request);
+};
+
+export const PROJECT_SCOPE = 'project';
+
+/**
  * `…/progress/nodes`: open to anyone who may see at least one leaf. The service then filters the
  * page leaf by leaf, so the guard only needs one leaf the caller can see.
  */

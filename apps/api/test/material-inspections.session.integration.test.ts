@@ -3,7 +3,12 @@
  * the consultant inspects, what does not match the approval is not approved, and the other kind of
  * inspection is not reachable through these routes.
  */
-import { inspectionDetailSchema, inspectionListSchema, type InspectionDetail } from '@pm/contracts';
+import {
+  inspectionDetailSchema,
+  inspectionListSchema,
+  searchResponseSchema,
+  type InspectionDetail,
+} from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
@@ -343,6 +348,17 @@ describe('a material inspection', () => {
       inspectionListSchema.parse((await get(engineer, url)).json()).items.map((item) => item.id);
     expect(await listed('/material-inspections')).toContain(id);
     expect(await listed('/material-inspections')).not.toContain(workId);
+
+    // Search reads under `wir:view`, so it finds the work request and never the material one.
+    const found = async (q: string) => {
+      const response = await get(engineer, `/search?q=${q}`);
+      expect(response.statusCode, response.body).toBe(200);
+      return searchResponseSchema
+        .parse(response.json())
+        .groups.flatMap((group) => group.items.map((item) => item.id));
+    };
+    expect(await found('WIR')).toContain(workId);
+    expect(await found('MIR')).toEqual([]);
     expect(await listed('/inspection-requests')).toContain(workId);
     expect(await listed('/inspection-requests')).not.toContain(id);
 

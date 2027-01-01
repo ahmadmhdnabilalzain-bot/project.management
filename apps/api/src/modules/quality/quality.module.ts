@@ -30,6 +30,8 @@ import { ExternalRecordRepository } from './external-records/external-record.rep
 import { ExternalRecordService } from './external-records/external-record.service.js';
 import { Database } from '../../platform/database/database.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
+import { inspectionSearchSource } from './inspections/inspection.search.js';
 
 /**
  * Quality: inspections (WIR and MIR), NCRs and snags (spec 04, design `docs/design/04-quality.md`).
@@ -37,7 +39,13 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  imports: [
+    AttachmentsModule,
+    IdempotencyModule,
+    MoneyGuardModule,
+    SearchSourcesModule,
+    WorkflowModule,
+  ],
   controllers: [InspectionController, MaterialInspectionController, ExternalRecordController],
   providers: [
     { provide: ExternalRecordRepository, useFactory: () => new ExternalRecordRepository() },
@@ -173,10 +181,13 @@ export class QualityModule implements OnModuleInit {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(Database) private readonly database: Database,
     @Inject(ExternalRecordRepository) private readonly external: ExternalRecordRepository,
+    @Inject(InspectionRepository) private readonly repository: InspectionRepository,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
     for (const one of inspectionRegistrations(this.inspections)) this.workflows.register(one);
     this.attachable.register(externalRecordAttachments(this.database, this.external));
+    this.search.register(inspectionSearchSource(this.repository));
   }
 }
