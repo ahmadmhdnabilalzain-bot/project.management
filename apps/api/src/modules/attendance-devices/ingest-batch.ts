@@ -223,8 +223,11 @@ export class IngestBatchApplier {
       });
     }
     const rejectedNotKept = await this.keepRejected(tx, record.deviceId, refused);
-    // Every accepted batch, a repeated one too: it shows that the gate is still heard.
-    await this.repository.noteBatch(tx, record.deviceId, { lastSeq: highestSeq, receivedAt });
+    // Only new swipes show that the gate is heard: a signed batch has no age limit, so one sent
+    // again says nothing about the gate.
+    if (accepted > 0) {
+      await this.repository.noteBatch(tx, record.deviceId, { lastSeq: highestSeq, receivedAt });
+    }
     if (reused > 0) {
       await this.trail.sequenceReused(tx, record, reused);
     }

@@ -16,7 +16,7 @@
 -- A correction is granted to the holder only, so without this another company's gate would keep
 -- showing the swipe the holder put right.
 --
--- attendance_devices.last_received_at is when the server last accepted a batch from a gate, so the
+-- attendance_devices.last_received_at is when a batch with new swipes last came from a gate, so the
 -- muster can say that a gate is silent and the list may miss people.
 --
 -- Data: the new column is NULL on every device until it next sends; such a gate reads as silent.

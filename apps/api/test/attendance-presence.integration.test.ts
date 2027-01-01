@@ -316,18 +316,25 @@ describe('a gate that has gone quiet', () => {
     return { muster, line: muster.gates.find((each) => each.deviceId === gate.id) };
   };
 
-  it('is noted by every batch the gate sends, a repeated one too', async () => {
-    const batch = [scan(WORKERS.main, 'out', dubai('27', '07:00'))];
-    await post(gate, batch);
-    await heardAt(null);
-    await post(gate, batch);
-
+  const heard = async () => {
     const { rows } = await fixture.postgres.adminPool.query<{ heard: Date | null }>(
       'select last_received_at as heard from attendance_devices where id = $1',
       [gate.id],
     );
+    return rows[0]?.heard ?? null;
+  };
 
-    expect(Date.now() - (rows[0]?.heard?.getTime() ?? 0)).toBeLessThan(60_000);
+  it('is noted by a batch with new swipes, and not by an old one sent again', async () => {
+    const batch = [scan(WORKERS.main, 'out', dubai('27', '07:00'))];
+    await heardAt(null);
+    await post(gate, batch);
+    const first = await heard();
+    // Nothing limits the age of a signed batch: a copy of one must not make a dead gate look alive.
+    await heardAt(dubai('12', '06:00'));
+    await post(gate, batch);
+
+    expect(Date.now() - (first?.getTime() ?? 0)).toBeLessThan(60_000);
+    expect(await heard()).toEqual(dubai('12', '06:00'));
   });
 
   it('makes the muster say it may be incomplete, with the time it was last heard', async () => {
@@ -365,6 +372,41 @@ describe('a gate that has gone quiet', () => {
     const listed = after.gates.map((each) => each.deviceId);
     expect(listed).toContain(gate.id);
     expect(listed).not.toContain(other.id);
+  });
+
+  it('names a gate to the company that runs it, and counts it for anybody else', async () => {
+    const theirs = await activeDevice();
+    await heardAt(null);
+    const owner = (orgId: string) =>
+      fixture.adminExec('update attendance_devices set owner_org_id = $1 where id = $2', [
+        orgId,
+        theirs.id,
+      ]);
+    const ids = async (orgId: string) => {
+      const muster = await readsAt(dubai('12', '08:00')).muster(as(orgId), PROJECT_A1);
+      return {
+        named: muster.gates.map((each) => each.deviceId),
+        others: muster.otherSilentGates,
+        complete: muster.complete,
+      };
+    };
+    // A subcontractor without a login: its main contractor runs its devices (RULINGS section 14).
+    await owner(SUB);
+    const asMain = await ids(MAIN);
+    const asConsultant = await ids(CONSULTANT);
+
+    expect(asMain.named).toEqual(expect.arrayContaining([gate.id, theirs.id]));
+    expect(asMain.others).toBe(0);
+    expect(asConsultant.named).not.toContain(gate.id);
+    expect(asConsultant.named).not.toContain(theirs.id);
+    // The gate of the scene and the subcontractor's were never heard from.
+    expect(asConsultant.others).toBeGreaterThanOrEqual(2);
+    expect(asConsultant.complete).toBe(false);
+    await fixture.adminExec(
+      `update attendance_devices set status = 'suspended', suspended_by = approved_by,
+         suspended_at = now(), suspend_reason = 'faulty' where id = $1`,
+      [theirs.id],
+    );
   });
 });
 
