@@ -916,6 +916,11 @@
     "sheetNumber": "Number on the sheet",
     "sheetRevision": "Revision on the sheet"
   },
+  "refused": {
+    "upload": "Upload another file",
+    "noFile": "This revision has no file yet.",
+    "waiting": "The file of this revision has not passed the virus check yet."
+  },
   "revise": {
     "next": "New revision",
     "files": "Add or replace the file",
