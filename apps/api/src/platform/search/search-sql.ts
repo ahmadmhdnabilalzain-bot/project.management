@@ -1,6 +1,6 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
-import type { SearchMatch, SearchRecord } from './search-source.js';
+import type { SearchMatch, SearchPart, SearchRecord } from './search-source.js';
 
 /** PostgreSQL refuses a tsvector of 1 MB; this keeps far below it. */
 const MAX_INDEXED_CHARACTERS = 200_000;
@@ -12,28 +12,39 @@ const vectorOf = (text: SQL): SQL =>
   sql`to_tsvector('public.pm_search', public.search_text_v1(left(${text}, ${sql.raw(String(MAX_INDEXED_CHARACTERS))})))`;
 
 /** The words the database keeps of a row of `table` (its generated `search_words` column). */
-export const storedWords = (table: SQLWrapper): SQL => sql`${table}.search_words`;
+export const storedWords =
+  (table: SQLWrapper): SearchPart =>
+  (anyWord) =>
+    sql`${table}.search_words @@ ${anyWord}`;
 
-/** The words of the rows of `table` that belong to a record, as one. */
-export const childWords = (table: SQLWrapper, belongs: SQL): SQL =>
-  sql`(select public.search_words_of(${table}.search_words) from ${table} where ${belongs})`;
+/**
+ * The same for the rows of `table` that belong to a record. Row by row, never joined into one:
+ * a long history would pass the size PostgreSQL allows a search vector, and fail every search.
+ */
+export const childWords =
+  (table: SQLWrapper, belongs: SQL): SearchPart =>
+  (anyWord) =>
+    sql`exists (select 1 from ${table} where ${belongs} and ${table}.search_words @@ ${anyWord})`;
 
 /**
  * The prefilter sees text the caller may not read, so it must only ever narrow by what more text
- * cannot turn false. A `-word` is the opposite: applied here, a hidden word would drop a record and
- * so be told to the caller. `querytree` leaves the negations out, and answers `T` when nothing is
- * left to narrow by. The whole query is applied later, to the readable text alone.
+ * cannot turn false: it keeps a record that holds any one word the query asks for. A `-word` is
+ * never applied here, because a hidden word would then drop a record and so be told to the caller;
+ * `querytree` leaves the negations out, and answers `T` when nothing is left to narrow by. The
+ * whole query is applied later, to the readable text alone.
  */
-const mayHold = (words: SQL, q: string): SQL => {
-  const tree = sql`(select querytree(${queryOf(q)}))`;
-  return sql`case ${tree} when 'T' then true when '' then false
-    else ${words} @@ ${tree}::tsquery end`;
-};
-
 export function searchMatch(q: string): SearchMatch {
-  return (reference, ...words) =>
-    sql`(${mayHold(sql.join(words, sql` || `), q)}
+  const tree = sql`(select querytree(${queryOf(q)}))`;
+  const anyWord = sql`(select coalesce(string_agg(word[1], ' | '), '')::tsquery
+    from regexp_matches(${tree}, '(''(?:[^'']|'''')*'')', 'g') as word)`;
+  return (reference, ...parts) => {
+    const held = sql.join(
+      parts.map((part) => part(anyWord)),
+      sql` or `,
+    );
+    return sql`(case ${tree} when 'T' then true when '' then false else ${held} end
       or public.search_code_match_v1(${reference}, ${q}))`;
+  };
 }
 
 export interface RankedRecord {

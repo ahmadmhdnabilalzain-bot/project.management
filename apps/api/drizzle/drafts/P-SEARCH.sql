@@ -7,7 +7,7 @@
 -- they are worked out once when a row is written and not on every search. Adding it rewrites the
 -- table, under a lock, once.
 --
--- Rollback/restore: drop the search_words columns, then the aggregate, the configuration
+-- Rollback/restore: drop the search_words columns, then the configuration
 -- public.pm_search and the four functions. Derived data only.
 
 CREATE TEXT SEARCH CONFIGURATION public.pm_search (COPY = pg_catalog.english);--> statement-breakpoint
@@ -50,14 +50,7 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
   SELECT to_tsvector('public.pm_search', public.search_text_v1(left(input, 200000)))
 $$;--> statement-breakpoint
 
--- The words of a record's child rows (answers, notes, attempts) as one.
-CREATE AGGREGATE public.search_words_of(tsvector) (
-  SFUNC = pg_catalog.tsvector_concat, STYPE = tsvector, INITCOND = ''
-);--> statement-breakpoint
-
-GRANT EXECUTE ON FUNCTION public.search_vector_v1(text), public.search_words_of(tsvector)
-  TO pm_app;
---> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.search_vector_v1(text) TO pm_app;--> statement-breakpoint
 ALTER TABLE public.drawings ADD COLUMN search_words tsvector
   GENERATED ALWAYS AS (public.search_vector_v1(coalesce(ref, '') || ' ' || coalesce(title_en, '') || ' ' || coalesce(title_ar, ''))) STORED;
 --> statement-breakpoint

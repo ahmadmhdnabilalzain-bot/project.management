@@ -53,6 +53,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/blockers/{blockerId}/redate',
       '/v1/projects/{projectId}/blockers/{blockerId}/reopen',
       '/v1/projects/{projectId}/blockers/{blockerId}/resolve',
+      '/v1/projects/{projectId}/search',
       '/v1/projects/{projectId}/signatures/challenges',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/reassign',

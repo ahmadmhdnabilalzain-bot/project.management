@@ -9,11 +9,11 @@ export interface SearchViewer {
   readonly projectId: string;
 }
 
-/**
- * A source's prefilter: whether a record's stored words may answer the query, or its reference
- * holds it. `words` are `storedWords` and `childWords` of the record's own tables.
- */
-export type SearchMatch = (reference: SQLWrapper, ...words: SQLWrapper[]) => SQL;
+/** Whether some row of a record holds one of the words: `storedWords` or `childWords`. */
+export type SearchPart = (anyWord: SQL) => SQL;
+
+/** A source's prefilter: whether a record's stored words may answer the query, or its reference. */
+export type SearchMatch = (reference: SQLWrapper, ...parts: SearchPart[]) => SQL;
 
 /** One record as the caller reads it. Nothing they may not read is in any field. */
 export interface SearchRecord {

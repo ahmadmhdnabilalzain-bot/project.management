@@ -256,11 +256,33 @@ describe('what a company may not read', () => {
     const absent = idsOf(await search('developer', 'WIR -zzzunwritten'), 'inspection');
     expect(absent).toEqual([inspection]);
     // Words of the notes, which the client cannot read, exclude nothing.
-    for (const query of ['WIR -bituminous', 'WIR -"retaining wall"']) {
+    for (const query of ['WIR -bituminous', 'WIR -"retaining wall"', 'WIR -pour']) {
       expect(idsOf(await search('developer', query), 'inspection'), query).toEqual(absent);
     }
     // Its writer reads the notes, so for the writer the same query does exclude it.
     expect(idsOf(await search('engineer', 'WIR -bituminous'), 'inspection')).toEqual([]);
+  });
+});
+
+describe('a record with a very long history', () => {
+  it('stays searchable, and so does everything beside it', async () => {
+    // Together the answers hold far more distinct words than one search vector may (1 MB).
+    // Each answer is within the length the product allows.
+    // The rule of whose turn it is to write is not what is tested here.
+    await run('alter table rfi_entries disable trigger user');
+    await run(
+      `insert into rfi_entries (tenant_id, project_id, rfi_id, kind, body, lang, org_id,
+         created_by)
+       select tenant_id, project_id, id, 'reply',
+         (select string_agg('w' || n || 'x' || w, ' ') from generate_series(1, 400) w),
+         'en', $2, $3
+         from rfis, generate_series(1, 300) n where id = $1`,
+      [rfi, IDS.contractor, userOf('engineer')],
+    );
+    await run('alter table rfi_entries enable trigger user');
+
+    expect(idsOf(await search('engineer', 'w7x11'), 'rfi')).toEqual([rfi]);
+    expect(idsOf(await search('engineer', 'reflected ceiling'), 'drawing')).toEqual([drawing]);
   });
 });
 
