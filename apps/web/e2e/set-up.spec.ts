@@ -110,7 +110,13 @@ async function open(page: Page, companies: readonly (typeof GUEST)[] = [HOST, GU
     (url) => url.pathname.endsWith('/stage'),
     (route) =>
       route.fulfill({
-        json: { stage: 'design', earlyWorks: false, mayOpen: true, mayMarkEarlyWorks: false },
+        json: {
+          stage: 'design',
+          earlyWorks: false,
+          mayOpen: true,
+          mayMarkEarlyWorks: false,
+          submissionsOpen: false,
+        },
       }),
   );
   await page.route(
