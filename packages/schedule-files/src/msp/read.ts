@@ -1,8 +1,8 @@
 /** A Project XML export as a {@link FileProgramme}: summary tasks become the WBS. */
 import type { IsoDate } from '@pm/progress';
-import { decodeFile } from '../decode.js';
+import { decodeXml } from '../decode.js';
 import { ScheduleFileError } from '../errors.js';
-import { Report } from '../faults.js';
+import { refOf, Report } from '../faults.js';
 import { FILE_LIMITS } from '../limits.js';
 import type {
   FileActivity,
@@ -30,6 +30,8 @@ const CONSTRAINTS: readonly (readonly (keyof FileConstraints)[] | null)[] = [
   ['finishNoEarlierThan'],
   ['finishNoLaterThan'],
 ];
+/** `LagFormat` of working time, plain and estimated; percent and elapsed time are not read. */
+const LAG_FORMATS = new Set(['', '3', '5', '7', '9', '11', '35', '37', '39', '41', '43', '53']);
 const DURATION = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.\d+)?S)?$/;
 
 interface Context {
@@ -47,7 +49,7 @@ export function readMspXml(bytes: Uint8Array): FileProgramme {
 
 /** As {@link readMspXml}, with the calendars no activity uses: a writer must not add them again. */
 export function readAll(bytes: Uint8Array): FileProgramme {
-  const { text, warnings } = decodeFile(bytes);
+  const { text, warnings } = decodeXml(bytes);
   const project = readTree(text);
   if (project.name !== 'Project') {
     throw new ScheduleFileError('FILE_NOT_RECOGNISED', 'The file is not a Project export.');
@@ -111,12 +113,16 @@ function readTasks(project: XmlElement, context: Context): Tasks {
   const predecessors = new Map<string, readonly XmlElement[]>();
   /** The summary tasks above the current row, by outline level. */
   const above: { level: number; key: string }[] = [];
+  const seen = new Set<string>();
   for (const task of childrenOf(child(project, 'Tasks'), 'Task')) {
     const key = value(task, 'UID');
     const level = Number(value(task, 'OutlineLevel') || '1');
     // UID 0 is the project itself; a blank row has no name and no dates.
     if (key === '0' || value(task, 'IsNull') === '1') continue;
-    if (!/^\d{1,12}$/.test(key)) context.report.fault('Task', String(activities.length), 'UID');
+    const row = wbs.length + activities.length + 1;
+    if (!/^\d{1,12}$/.test(key)) context.report.fault('Task', String(row), 'UID');
+    if (seen.has(key)) context.report.fault('Task', refOf(key, row), 'UID');
+    seen.add(key);
     while (above.length > 0 && (above.at(-1)?.level ?? 0) >= level) above.pop();
     const parentKey = above.at(-1)?.key ?? null;
     if (value(task, 'Summary') === '1') {
@@ -153,13 +159,15 @@ function readActivity(
   const days = (field: string): number => {
     const text = value(task, field);
     const parts = DURATION.exec(text === '' ? 'PT0H' : text);
-    if (parts === null) {
+    // A bare "PT" matches the pattern and states no duration at all.
+    if (!parts?.slice(1).some(Boolean)) {
       report.fault('Task', key, field);
       return 0;
     }
     const [, d = '0', h = '0', m = '0', s = '0'] = parts;
     const hours = Number(d) * 24 + Number(h) + Number(m) / 60 + Number(s) / 3600;
     const result = durationDays(hours, context.hoursPerDay);
+    if (result.days > FILE_LIMITS.days) report.fault('Task', key, field);
     if (result.rounded) report.warn('DURATION_ROUNDED', key);
     return result.days;
   };
@@ -213,6 +221,7 @@ function readLinks(
 ): FileLink[] {
   const byKey = new Map(activities.map((activity) => [activity.key, activity]));
   const links: FileLink[] = [];
+  const seen = new Set<string>();
   for (const [successorKey, elements] of predecessors) {
     for (const element of elements) {
       const predecessor = byKey.get(value(element, 'PredecessorUID'));
@@ -225,10 +234,20 @@ function readLinks(
       const tenths = numberOf(orNull(value(element, 'LinkLag')) ?? '0');
       if (type === undefined) context.report.fault('PredecessorLink', successorKey, 'Type');
       if (tenths === undefined) context.report.fault('PredecessorLink', successorKey, 'LinkLag');
+      if (!LAG_FORMATS.has(value(element, 'LagFormat'))) {
+        context.report.fault('PredecessorLink', successorKey, 'LagFormat');
+        continue;
+      }
       if (type === undefined || tenths === undefined) continue;
+      const pair = [predecessor.key, successorKey, type].join('\t');
+      if (seen.has(pair)) context.report.fault('PredecessorLink', successorKey, 'Type');
+      seen.add(pair);
       const perDay =
         context.calendars.get(predecessor.calendarKey)?.hoursPerDay ?? context.hoursPerDay;
       const lag = daysOfHours(tenths / 600, perDay);
+      if (Math.abs(lag.days) > FILE_LIMITS.days) {
+        context.report.fault('PredecessorLink', successorKey, 'LinkLag');
+      }
       if (lag.rounded) context.report.warn('LAG_ROUNDED', successorKey);
       links.push({ predecessorKey: predecessor.key, successorKey, type, lagDays: lag.days });
       if (links.length > FILE_LIMITS.links) {

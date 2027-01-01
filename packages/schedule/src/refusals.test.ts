@@ -67,6 +67,47 @@ describe('what is refused', () => {
       'SCHEDULE_OUT_OF_RANGE',
     ],
     [
+      'a start milestone reached by a finish',
+      {
+        dataDate: '2027-01-08',
+        activities: [
+          { ...A, kind: 'start_milestone' as const, duration: 0, actualFinish: '2027-01-05' },
+        ],
+      },
+      'SCHEDULE_ACTUAL_INVALID',
+    ],
+    [
+      'a finish milestone reached by a start',
+      {
+        dataDate: '2027-01-08',
+        activities: [
+          { ...A, kind: 'finish_milestone' as const, duration: 0, actualStart: '2027-01-05' },
+        ],
+      },
+      'SCHEDULE_ACTUAL_INVALID',
+    ],
+    [
+      'an actual finish after the data date',
+      {
+        dataDate: '2027-01-08',
+        activities: [{ ...A, actualStart: '2027-01-04', actualFinish: '2027-01-11' }],
+      },
+      'SCHEDULE_ACTUAL_INVALID',
+    ],
+    [
+      'a duration over the limit',
+      { activities: [{ ...A, duration: 20_001 }] },
+      'SCHEDULE_INPUT_INVALID',
+    ],
+    [
+      'remaining days of none',
+      {
+        dataDate: '2027-01-08',
+        activities: [{ ...A, actualStart: '2027-01-05', remainingDuration: 0 }],
+      },
+      'SCHEDULE_ACTUAL_INVALID',
+    ],
+    [
       'an actual without a data date',
       { activities: [{ ...A, actualStart: '2027-01-04' }] },
       'SCHEDULE_ACTUAL_INVALID',

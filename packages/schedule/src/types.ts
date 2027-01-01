@@ -44,7 +44,7 @@ export interface ScheduleInput {
   /** The status date of an update: nothing unfinished is planned before it. */
   readonly dataDate?: IsoDate;
   readonly mustFinishBy?: IsoDate;
-  /** Whose calendar counts a lag. Primavera's default is the predecessor's. */
+  /** Whose calendar counts a lag; the predecessor's when not given. */
   readonly lagCalendar?: 'predecessor' | 'successor';
   readonly calendars: readonly CalendarInput[];
   readonly activities: readonly ActivityInput[];

@@ -1,0 +1,151 @@
+/** Files that state something the reader must not guess at: each is read fully or refused. */
+import { describe, expect, it } from 'vitest';
+import { FILE_LIMITS } from './limits.js';
+import { readMspXml } from './msp/read.js';
+import { writeMspXml } from './msp/write.js';
+import { ARABIC, ARABIC_1256, bytesOf, refusal, utf8 } from '../test/refusal.js';
+
+const xmlTask = (uid: string, more = ''): string =>
+  `<Task><UID>${uid}</UID><Name>Work</Name><OutlineLevel>1</OutlineLevel>` +
+  `<Duration>PT40H0M0S</Duration>${more}</Task>`;
+
+interface Msp {
+  readonly tasks?: string;
+  readonly calendars?: string;
+  readonly declaration?: string;
+}
+
+const calendar = (inner = '', uid = '1'): string =>
+  `<Calendar><UID>${uid}</UID><Name>Site</Name>${inner}</Calendar>`;
+
+const xml = (given: Msp = {}): string =>
+  `${given.declaration ?? '<?xml version="1.0" encoding="UTF-8"?>'}<Project>` +
+  '<StartDate>2027-01-04T08:00:00</StartDate><CalendarUID>1</CalendarUID>' +
+  `<Calendars>${given.calendars ?? calendar()}</Calendars>` +
+  `<Tasks>${given.tasks ?? xmlTask('1') + xmlTask('2')}</Tasks></Project>`;
+
+const exception = (inner: string): string =>
+  `<Exceptions><Exception>${inner}<DayWorking>0</DayWorking></Exception></Exceptions>`;
+const period = (from: string, to: string): string =>
+  `<TimePeriod><FromDate>${from}T00:00:00</FromDate><ToDate>${to}T23:59:00</ToDate></TimePeriod>`;
+
+const holidaysOf = (inner: string): readonly string[] =>
+  readMspXml(utf8(xml({ calendars: calendar(exception(inner)) }))).calendars[0]?.holidays ?? [];
+
+describe('a recurring exception of a Project calendar', () => {
+  const THREE_YEARS = period('2027-12-02', '2029-12-02');
+
+  it('is one day a year, not every day of its period', () => {
+    const yearly = '<Type>2</Type><Month>11</Month><MonthDay>2</MonthDay>';
+    expect(holidaysOf(`${THREE_YEARS}<Occurrences>3</Occurrences>${yearly}`)).toEqual([
+      '2027-12-02',
+      '2028-12-02',
+      '2029-12-02',
+    ]);
+  });
+
+  it('stops at its number of occurrences, every Period days', () => {
+    const daily = '<Type>1</Type><Period>2</Period><Occurrences>3</Occurrences>';
+    expect(holidaysOf(`${period('2027-03-01', '2027-03-31')}${daily}`)).toEqual([
+      '2027-03-01',
+      '2027-03-03',
+      '2027-03-05',
+    ]);
+  });
+
+  it.each([
+    ['weekly', '<Type>6</Type><Period>1</Period>'],
+    ['by position in a month', '<Type>5</Type>'],
+    ['a period without a type', '<Period>2</Period>'],
+    [
+      'a yearly day that is not the first day of its period',
+      '<Type>2</Type><MonthDay>9</MonthDay>',
+    ],
+  ])('is refused when it is %s', (_name, recurrence) => {
+    const error = refusal(() => holidaysOf(`${THREE_YEARS}${recurrence}`));
+    expect(error.code).toBe('FILE_ROW_INVALID');
+  });
+});
+
+describe('a Project XML that cannot be read faithfully', () => {
+  const link = (type = '1', more = ''): string =>
+    `<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>${type}</Type>` +
+    `<LinkLag>4800</LinkLag>${more}</PredecessorLink>`;
+
+  it.each([
+    ['a task UID twice', { tasks: xmlTask('1') + xmlTask('1') }, 'UID'],
+    ['a calendar UID twice', { calendars: calendar() + calendar() }, 'UID'],
+    ['the same link twice', { tasks: xmlTask('1') + xmlTask('2', link() + link()) }, 'Type'],
+    [
+      'a lag in percent',
+      { tasks: xmlTask('1') + xmlTask('2', link('1', '<LagFormat>19</LagFormat>')) },
+      'LagFormat',
+    ],
+    [
+      'a lag in elapsed days',
+      { tasks: xmlTask('1') + xmlTask('2', link('1', '<LagFormat>8</LagFormat>')) },
+      'LagFormat',
+    ],
+    [
+      'a duration that says nothing',
+      { tasks: xmlTask('1').replace('PT40H0M0S', 'PT') },
+      'Duration',
+    ],
+    [
+      'a duration beyond 20 000 days',
+      { tasks: xmlTask('1').replace('PT40H', 'PT999999999H') },
+      'Duration',
+    ],
+    [
+      'a lag beyond 20 000 days',
+      { tasks: xmlTask('1') + xmlTask('2', link().replace('4800', '999999999999')) },
+      'LinkLag',
+    ],
+  ])('refuses %s', (_name, given, field) => {
+    const error = refusal(() => readMspXml(utf8(xml(given))));
+    expect(error.code).toBe('FILE_ROW_INVALID');
+    expect(error.faults.map((fault) => fault.field)).toContain(field);
+  });
+
+  it('reads the code page its declaration names', () => {
+    const declared = xml({
+      declaration: '<?xml version="1.0" encoding="windows-1256"?>',
+      tasks: xmlTask('1').replace('Work', ARABIC_1256),
+    });
+    expect(readMspXml(bytesOf(declared)).activities[0]?.name).toBe(ARABIC);
+  });
+
+  it('refuses a declaration that names a code page it cannot read', () => {
+    const declared = xml({ declaration: '<?xml version="1.0" encoding="shift_jis"?>' });
+    expect(refusal(() => readMspXml(utf8(declared))).code).toBe('FILE_ENCODING_UNKNOWN');
+  });
+
+  it('refuses bytes that are not what the declaration says', () => {
+    const wrong = bytesOf(xml({ tasks: xmlTask('1').replace('Work', ARABIC_1256) }));
+    expect(refusal(() => readMspXml(wrong)).code).toBe('FILE_ENCODING_UNKNOWN');
+  });
+
+  it('refuses more activities than the limit', () => {
+    const tasks = Array.from({ length: FILE_LIMITS.activities + 1 }, (_, i) =>
+      xmlTask(String(i + 1)),
+    ).join('');
+    expect(refusal(() => readMspXml(utf8(xml({ tasks })))).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it('writes a finished task as complete', () => {
+    const original = utf8(xml({ tasks: xmlTask('1', '<PercentComplete>40</PercentComplete>') }));
+    const was = readMspXml(original);
+    const programme = {
+      ...was,
+      activities: was.activities.map((a) => ({
+        ...a,
+        actualStart: '2027-01-04',
+        actualFinish: '2027-01-08',
+      })),
+    };
+    const { bytes } = writeMspXml({ original, programme });
+    const written = Buffer.from(bytes).toString('utf8');
+    expect(written).toContain('<PercentComplete>100</PercentComplete>');
+    expect(written).toContain('<RemainingDuration>PT0H0M0S</RemainingDuration>');
+  });
+});

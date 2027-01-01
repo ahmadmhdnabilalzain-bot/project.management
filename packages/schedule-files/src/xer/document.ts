@@ -2,6 +2,7 @@
  * An XER file held as its own lines, so that whatever is not changed stays byte for byte. Text is
  * latin1 here: one character is one byte. {@link encoder} turns new values into those bytes.
  */
+import type { CodePage, Decoded } from '../decode.js';
 import { ScheduleFileError } from '../errors.js';
 
 export interface Row {
@@ -25,6 +26,12 @@ interface Line {
   removed?: boolean;
   added: Row[];
 }
+
+/** Fields that only repeat what the file says elsewhere. */
+const IMPLIED: ReadonlySet<string> = new Set(['proj_id', 'pred_proj_id', 'proj_node_flag']);
+
+const noColumn = (): ScheduleFileError =>
+  new ScheduleFileError('FILE_CANNOT_HOLD', 'The file has no column for a value that changed.');
 
 export class XerDocument {
   private readonly lines: Line[];
@@ -66,18 +73,33 @@ export class XerDocument {
     return at === -1 ? '' : (row.text.split('\t')[at + 1] ?? '');
   }
 
-  /** Writes a field the table has; a file is not given columns it did not export. */
+  /**
+   * Writes a field. A file is not given columns it did not export, so a value it has no column
+   * for is refused: dropping it would lose the edit without a word.
+   */
   set(row: Row, field: string, value: string): void {
     const at = row.table.fields.indexOf(field);
-    if (at === -1) return;
+    if (at === -1) {
+      if (value !== '') throw noColumn();
+      return;
+    }
     const values = row.text.split('\t');
     while (values.length <= at + 1) values.push('');
     values[at + 1] = value;
     row.text = values.join('\t');
   }
 
+  /** For what the other product calculates again by itself. */
+  setIfHeld(row: Row, field: string, value: string): void {
+    if (row.table.fields.includes(field)) this.set(row, field, value);
+  }
+
   append(name: string, fields: readonly string[], record: Readonly<Record<string, string>>): Row {
     const table = this.tables.get(name) ?? this.addTable(name, fields);
+    const lost = Object.entries(record).some(
+      ([field, value]) => value !== '' && !IMPLIED.has(field) && !table.fields.includes(field),
+    );
+    if (lost) throw noColumn();
     const text = ['%R', ...table.fields.map((field) => record[field] ?? '')].join('\t');
     const row: Row = { table, text, end: this.newline, removed: false };
     table.rows.push(row);
@@ -108,36 +130,31 @@ export class XerDocument {
   }
 }
 
-const CP1252 = new TextDecoder('windows-1252');
-const FROM_CP1252 = new Map(
-  Array.from({ length: 256 }, (_, byte) => [CP1252.decode(Uint8Array.of(byte)), byte]),
-);
+/** The bytes of one code page by the character each stands for. */
+function byteOf(page: CodePage): ReadonlyMap<string, number> {
+  const decoder = new TextDecoder(page);
+  return new Map(
+    Array.from({ length: 256 }, (_, byte) => [decoder.decode(Uint8Array.of(byte)), byte]),
+  );
+}
 
-const isUtf8 = (bytes: Uint8Array): boolean => {
-  try {
-    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    return true;
-  } catch (error) {
-    if (!(error instanceof TypeError)) throw error;
-    return false;
-  }
-};
+const cannotHold = (): ScheduleFileError =>
+  new ScheduleFileError(
+    'FILE_CANNOT_HOLD',
+    'The file uses a code page that cannot hold a character of the programme.',
+  );
 
 /** New text as the bytes of the file, without anything that would break a line or a field. */
-export function encoder(original: Uint8Array): (value: string) => string {
-  const utf8 = isUtf8(original);
+export function encoder(codePage: Decoded['codePage']): (value: string) => string {
+  const bytes = codePage === 'ascii' || codePage === 'utf-8' ? undefined : byteOf(codePage);
   return (value) => {
     const clean = value.replace(/\p{Cc}+/gu, ' ');
-    if (utf8) return Buffer.from(clean, 'utf8').toString('latin1');
+    if (codePage === 'utf-8') return Buffer.from(clean, 'utf8').toString('latin1');
     return Array.from(clean)
       .map((character) => {
-        const byte = FROM_CP1252.get(character);
-        if (byte === undefined) {
-          throw new ScheduleFileError(
-            'FILE_CANNOT_HOLD',
-            'The file uses a code page that cannot hold a character of the programme.',
-          );
-        }
+        // A file with plain characters only does not show its code page: none is assumed.
+        const byte = bytes?.get(character) ?? character.charCodeAt(0);
+        if (bytes === undefined ? byte > 0x7f : !bytes.has(character)) throw cannotHold();
         return String.fromCharCode(byte);
       })
       .join('');

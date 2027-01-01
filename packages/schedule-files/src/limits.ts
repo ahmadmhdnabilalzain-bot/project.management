@@ -5,6 +5,8 @@ export const FILE_LIMITS = {
   columns: 300,
   depth: 40,
   text: 400,
+  /** A duration or a lag, either way (design programme.md §3.5). */
+  days: 20_000,
   faults: 100,
   activities: 20_000,
   links: 60_000,

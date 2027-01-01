@@ -283,3 +283,56 @@ describe('progress up to the data date', () => {
     expect(reached.early('B')[0]).toBe('2027-01-11');
   });
 });
+
+describe('links and constraints that no longer hold anything', () => {
+  const dataDate = '2027-01-11';
+
+  it('takes no float from an open activity for a successor that has finished', () => {
+    const done = { actualStart: '2027-01-04', actualFinish: '2027-01-05' };
+    const { of } = run(
+      input([task('A', 2), task('B', 2, done), task('C', 5)], [link('A', 'B')], { dataDate }),
+    );
+    expect([of('A').totalFloat, of('A').freeFloat]).toEqual([3, 3]);
+  });
+
+  it('ignores a latest start once the work has started', () => {
+    const { of } = run(
+      input(
+        [
+          task('A', 3, {
+            actualStart: '2027-01-05',
+            remainingDuration: 2,
+            startNoLaterThan: '2027-01-04',
+          }),
+        ],
+        [],
+        { dataDate },
+      ),
+    );
+    expect(of('A').totalFloat).toBe(0);
+  });
+
+  it('schedules a long lead although early days would count back past the calendar', () => {
+    // B may start on the first day of the calendar at the latest, so A's latest finish is some
+    // 7,000 working days later: the search has to pass days from which the lead cannot be counted.
+    const { of } = run(
+      input(
+        [task('A', 2), task('B', 1, { startNoLaterThan: '2000-01-03' })],
+        [link('A', 'B', 'FS', -7000)],
+      ),
+    );
+    expect(of('A').lateFinish).toBe('2026-10-30');
+    expect(of('A').totalFloat).toBeLessThan(0);
+  });
+
+  it('refuses to count days on an activity that is not in the programme', () => {
+    const { result } = run(input([task('A', 1)]));
+    expect(() => result.addWorkingDays('Z', '2027-01-04', 1)).toThrow('SCHEDULE_INPUT_INVALID');
+  });
+
+  it('says what an actual without a data date lacks', () => {
+    expect(() => run(input([task('A', 1, { actualStart: '2027-01-04' })]))).toThrow(
+      'needs a data date',
+    );
+  });
+});
