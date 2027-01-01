@@ -107,7 +107,8 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
       partyOrgId: caller.principal.orgId,
       principal: caller.principal,
     };
-    const resource = await registration.resolve(scope, record.recordId);
+    const purpose = needsParentWrite ? 'write' : 'read';
+    const resource = await registration.resolve(scope, record.recordId, purpose);
     // Whatever the module returns, the record must belong to this request's tenant and project.
     if (resource?.tenantId !== caller.tenantId || resource.projectId !== caller.projectId) {
       return false;

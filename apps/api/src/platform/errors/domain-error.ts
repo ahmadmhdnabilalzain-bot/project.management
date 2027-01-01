@@ -2,6 +2,7 @@ import type {
   ContractProblemCode,
   PaymentClaimProblemCode,
   DocumentControlProblemCode,
+  HandoverProblemCode,
   ProblemCode,
   ProblemFieldError,
   ProblemParams,
@@ -16,7 +17,8 @@ export type DomainProblemCode =
   | DocumentControlProblemCode
   | QualityProblemCode
   | PaymentClaimProblemCode
-  | VariationProblemCode;
+  | VariationProblemCode
+  | HandoverProblemCode;
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is
