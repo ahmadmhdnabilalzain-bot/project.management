@@ -114,7 +114,7 @@ export interface ResourceContext {
    * Honoured only for a `resourceType` on the list `TYPES_WITHOUT_DIMENSIONS`. Never derived from
    * the two being empty.
    */
-  readonly dimensions?: 'none';
+  readonly dimensions?: 'none' | 'no_discipline';
   readonly resourceType?: DimensionlessType;
   readonly createdBy?: string;
   /** Toolbox-talk presenter. Needed by permissions carrying the PRESENTER condition. */

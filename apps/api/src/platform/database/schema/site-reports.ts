@@ -281,6 +281,7 @@ export const dsrWorkLines = pgTable(
     wbsNodeId: uuid('wbs_node_id'),
     workTypeText: text('work_type_text'),
     locationId: uuid('location_id').notNull(),
+    disciplineCode: text('discipline_code'),
     description: text('description').notNull(),
     lang: text('lang').notNull().default('en'),
     quantityDone: numeric('quantity_done', { precision: 14, scale: 3, mode: 'number' }),
@@ -309,6 +310,10 @@ export const dsrWorkLines = pgTable(
       columns: [table.tenantId, table.projectId, table.wbsNodeId],
       foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
     }).onDelete('restrict'),
+    check(
+      'dsr_work_lines_discipline_code',
+      sql`${table.disciplineCode} is null or ${table.disciplineCode} ~ '^[A-Za-z0-9_-]{1,32}$'`,
+    ),
     ...actorForeignKeys(table, 'dsr_work_lines'),
     uniqueIndex('dsr_work_lines_client_uq')
       .on(table.tenantId, table.sectionId, table.clientId)

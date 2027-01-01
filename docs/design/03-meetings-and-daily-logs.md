@@ -138,6 +138,8 @@ CREATE UNIQUE INDEX daily_site_reports_key_uq
   WHERE deleted_at IS NULL;
 ```
 
+A report covers every trade, so a role limited to disciplines opens it and writes its own company's section whatever the setting. The limit counts for each line of work: a line names its discipline, and a person limited to disciplines writes only lines of theirs (a line that names none is refused to them). The limit by place counts for the report of a place and for every line.
+
 The spec says one report per project, day and reporting organisation (R-1). The leader brief adds the location. The index has both, so a project in `site` granularity (default) has one report per organisation per day with `location_id` NULL, and a project in `location` granularity has one report per organisation, location and day. The setting `dsr_granularity` fixes which, and the create path rejects a mismatch with `VALIDATION_FAILED`. Nested locations (a report for Tower A and another for Tower A level 3) would double-count manpower. The create transaction therefore takes `pg_advisory_xact_lock(hashtextextended(tenant || project || report_date || owner_org_id, 0))` and rejects a location that is an ancestor or a descendant of an existing report's location for that organisation and day with `DSR_DUPLICATE`. The advisory lock is per key, so unrelated days and organisations never wait on each other.
 
 Two entry points, both safe when raced:

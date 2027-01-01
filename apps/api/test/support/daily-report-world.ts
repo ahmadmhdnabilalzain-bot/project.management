@@ -106,7 +106,14 @@ const principalFor = ({ userId, orgId, partyType, role }: Seated): Principal => 
   orgId,
   partyType: PARTY_TYPE_CATALOGUE[partyType].class,
   partyTypeId: partyType,
-  assignments: [{ roleId: role, scope: { level: 'project', projectId: PROJECT_A1 } }],
+  assignments: [
+    {
+      roleId: role,
+      scope: { level: 'project', projectId: PROJECT_A1 },
+      disciplines: 'all',
+      locationPrefixes: 'all',
+    },
+  ],
 });
 
 const call = (

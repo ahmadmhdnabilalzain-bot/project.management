@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { disciplineCode } from '../blockers/raise.js';
 import { scanForMoney } from '../money-guard/scan.js';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
@@ -41,6 +42,7 @@ export const dsrWorkLineSchema = z.object({
   wbsNodeId: z.uuid().nullable(),
   workTypeText: z.string().nullable(),
   locationId: z.uuid(),
+  disciplineCode: z.string().nullable(),
   description: z.string(),
   lang,
   quantityDone: z.number().nullable(),
@@ -182,6 +184,8 @@ const workLineFields = {
   wbsNodeId: z.uuid().nullish(),
   workTypeText: moneyFreeText(z.string().trim().min(1).max(200)).nullish(),
   locationId: z.uuid(),
+  /** The trade discipline of the work. A person limited to disciplines has to name one of theirs. */
+  disciplineCode: disciplineCode.nullish(),
   description: words,
   lang: lang.default('en'),
   quantityDone: z.number().min(0).max(99_999_999_999).nullish(),

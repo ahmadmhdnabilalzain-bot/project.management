@@ -33,7 +33,12 @@ interface Ids {
   readonly line: string;
 }
 
-const LINE = { locationId: LOCATION, workTypeText: 'Blockwork', description: 'Partitions' };
+const LINE = {
+  disciplineCode: 'CIV',
+  locationId: LOCATION,
+  workTypeText: 'Blockwork',
+  description: 'Partitions',
+};
 
 /** Every route but `ensure`, on the compiler's report and section. */
 const ROUTES: Readonly<Record<string, (ids: Ids) => readonly [Method, string, object?]>> = {

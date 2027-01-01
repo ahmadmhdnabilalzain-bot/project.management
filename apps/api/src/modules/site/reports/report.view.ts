@@ -75,6 +75,7 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
           wbsNodeId: line.wbsNodeId,
           workTypeText: line.workTypeText,
           locationId: line.locationId,
+          disciplineCode: line.disciplineCode,
           description: line.description,
           lang: line.lang as 'en',
           quantityDone: line.quantityDone,

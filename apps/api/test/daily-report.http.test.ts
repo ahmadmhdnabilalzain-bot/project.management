@@ -55,8 +55,10 @@ const signedIn = (company: Company, ...roles: Parameters<typeof principalOf>[1])
   ...principalOf(company, roles),
   partyTypeId: company.partyType,
 });
+/** A real assignment states its limits; one without a list writes no line of work. */
+const UNLIMITED = { disciplines: 'all', locationPrefixes: 'all' } as const;
 const asEngineer = () => {
-  caller = signedIn(main, role('site_engineer'));
+  caller = signedIn(main, role('site_engineer', UNLIMITED));
 };
 const asManager = () => {
   caller = signedIn(main, role('project_manager'));
@@ -263,7 +265,7 @@ describe('writing the day', () => {
     if (theirs === undefined) throw new Error('The section is missing.');
 
     const mine = await send('POST', `/dsr-sections/${theirs.id}/work-lines`, line());
-    caller = signedIn(enabling, role('site_engineer'));
+    caller = signedIn(enabling, role('site_engineer', UNLIMITED));
     const read = await get(`/daily-reports/${report.id}`);
     const written = await send('POST', `/dsr-sections/${theirs.id}/work-lines`, line());
 

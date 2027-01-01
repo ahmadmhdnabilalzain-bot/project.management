@@ -8,8 +8,9 @@ export interface ReportPlacement {
 }
 
 /**
- * A report of the whole site belongs to no area, and says so (`TYPES_WITHOUT_DIMENSIONS`). One of a
- * level or a zone is judged by its place, so a role limited to other places has no part in it.
+ * A report covers every trade, so a limit by discipline does not count for it; its lines carry
+ * theirs. One of the whole site belongs to no area either. One of a level or a zone is judged by its
+ * place, so a role limited to other places has no part in it (`TYPES_WITHOUT_DIMENSIONS`).
  */
 export function reportContext(
   principal: Principal,
@@ -22,7 +23,9 @@ export function reportContext(
     ownerOrgId,
     resourceType: 'daily_site_report',
     createdBy: createdBy ?? principal.userId,
-    ...(locationPath === undefined ? { dimensions: 'none' } : { locationPath }),
+    ...(locationPath === undefined
+      ? { dimensions: 'none' }
+      : { dimensions: 'no_discipline', locationPath }),
   };
 }
 
@@ -34,3 +37,26 @@ export const mayOnReport = (
 ): boolean =>
   decide({ principal, permission, resource: reportContext(principal, projectId, placement) })
     .effect === 'allow';
+
+/**
+ * A line of work has a place and, where it says so, a discipline: both limits count for it. One that
+ * names no discipline is nobody's who is limited by one.
+ */
+export const mayOnLine = (
+  principal: Principal,
+  projectId: string,
+  line: { ownerOrgId: string; locationPath: string; disciplineCode?: string | null | undefined },
+): boolean =>
+  decide({
+    principal,
+    permission: 'dsr:edit',
+    resource: {
+      tenantId: principal.tenantId,
+      projectId,
+      ownerOrgId: line.ownerOrgId,
+      resourceType: 'daily_site_report',
+      createdBy: principal.userId,
+      locationPath: line.locationPath,
+      ...(line.disciplineCode ? { discipline: line.disciplineCode } : {}),
+    },
+  }).effect === 'allow';

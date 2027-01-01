@@ -154,6 +154,7 @@ CREATE TABLE "dsr_work_lines" (
 	"wbs_node_id" uuid,
 	"work_type_text" text,
 	"location_id" uuid NOT NULL,
+	"discipline_code" text,
 	"description" text NOT NULL,
 	"lang" text DEFAULT 'en' NOT NULL,
 	"quantity_done" numeric(14, 3),
@@ -164,6 +165,7 @@ CREATE TABLE "dsr_work_lines" (
 	"row_version" integer DEFAULT 1 NOT NULL,
 	"created_by" uuid,
 	"updated_by" uuid,
+	CONSTRAINT "dsr_work_lines_discipline_code" CHECK ("dsr_work_lines"."discipline_code" is null or "dsr_work_lines"."discipline_code" ~ '^[A-Za-z0-9_-]{1,32}$'),
 	CONSTRAINT "dsr_work_lines_names_the_work" CHECK ("dsr_work_lines"."wbs_node_id" is not null or "dsr_work_lines"."work_type_text" is not null),
 	CONSTRAINT "dsr_work_lines_work_type_text" CHECK ("dsr_work_lines"."work_type_text" is null or (length("dsr_work_lines"."work_type_text") between 1 and 4000 and "dsr_work_lines"."work_type_text" ~ '[^[:space:]]')),
 	CONSTRAINT "dsr_work_lines_description_text" CHECK ("dsr_work_lines"."description" is null or (length("dsr_work_lines"."description") between 1 and 4000 and "dsr_work_lines"."description" ~ '[^[:space:]]')),
@@ -377,7 +379,7 @@ GRANT UPDATE ("status", "site_status", "stop_reason", "working_hours_start", "wo
 --> statement-breakpoint
 GRANT UPDATE ("status", "no_activity", "summary_text", "lang", "submitted_at", "submitted_by", "updated_at", "updated_by") ON "dsr_sections" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("wbs_node_id", "work_type_text", "location_id", "description", "lang", "quantity_done", "uom", "deleted_at", "updated_at", "updated_by") ON "dsr_work_lines" TO "pm_app";
+GRANT UPDATE ("wbs_node_id", "work_type_text", "location_id", "discipline_code", "description", "lang", "quantity_done", "uom", "deleted_at", "updated_at", "updated_by") ON "dsr_work_lines" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("basis", "min_temp_c", "max_temp_c", "max_humidity_pct", "max_wind_kmh", "rain_mm", "events", "observation_count", "station_id", "distance_to_site_m", "override_reason", "entered_by", "captured_at") ON "dsr_weather_summaries" TO "pm_app";
 --> statement-breakpoint

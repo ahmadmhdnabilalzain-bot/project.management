@@ -93,25 +93,38 @@ export const TYPES_WITHOUT_DIMENSIONS = {
 
 export type DimensionlessType = keyof typeof TYPES_WITHOUT_DIMENSIONS;
 
+/** Which of the discipline (A3) and location (A4) conditions have nothing to judge on a record. */
+export interface AbsentDimensions {
+  readonly discipline: boolean;
+  readonly location: boolean;
+}
+
+export const NOTHING_ABSENT: AbsentDimensions = { discipline: false, location: false };
+
 /**
- * True when the resource declares `dimensions: 'none'`, its type is on the list, the permission is
- * one of that type's, and the record carries neither a discipline nor a location. Anything else, an
- * unknown type included, is judged by the conditions as usual.
+ * A resource declares what it lacks by nature: `'none'` both dimensions, `'no_discipline'` a record
+ * of one place that covers every trade. It counts only when its type is on the list, the permission is one of that type's, and what
+ * is declared absent has no value. Anything else, an unknown type included, is judged by the
+ * conditions as usual.
  */
-export function hasNoDimensions(
+export function absentDimensions(
   resource: {
-    readonly dimensions?: 'none';
+    readonly dimensions?: 'none' | 'no_discipline';
     readonly resourceType?: string;
     readonly discipline?: string;
     readonly locationPath?: string;
   },
   permission: string,
-): boolean {
+): AbsentDimensions {
   const { dimensions, resourceType, discipline, locationPath } = resource;
-  if (dimensions !== 'none' || discipline !== undefined || locationPath !== undefined) return false;
+  if (dimensions === undefined) return NOTHING_ABSENT;
   if (resourceType === undefined || !Object.hasOwn(TYPES_WITHOUT_DIMENSIONS, resourceType)) {
-    return false;
+    return NOTHING_ABSENT;
   }
   const declared = TYPES_WITHOUT_DIMENSIONS[resourceType as DimensionlessType];
-  return (declared.permissions as readonly string[]).includes(permission);
+  if (!(declared.permissions as readonly string[]).includes(permission)) return NOTHING_ABSENT;
+  const noDiscipline = discipline === undefined;
+  const noLocation = locationPath === undefined;
+  if (dimensions === 'no_discipline') return { discipline: noDiscipline, location: false };
+  return noDiscipline && noLocation ? { discipline: true, location: true } : NOTHING_ABSENT;
 }

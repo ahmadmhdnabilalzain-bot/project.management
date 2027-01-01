@@ -13,6 +13,7 @@ import {
 const TODAY = dubaiDateOf(new Date());
 const PHOTO = { filename: 'slab.jpg', contentType: 'image/jpeg', sizeBytes: 1000 };
 const LINE = {
+  disciplineCode: 'CIV',
   clientId: '7f0b7c1e-2c7a-4d6e-9a2f-6f3f0a4b9c11',
   locationId: LOCATION,
   workTypeText: 'Blockwork',

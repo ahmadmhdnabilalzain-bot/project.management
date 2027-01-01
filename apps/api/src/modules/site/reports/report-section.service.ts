@@ -13,6 +13,7 @@ import { findSharedRecordUploaders } from '../../attachments/record-files.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import { ProjectReadOnlyError } from '../site.errors.js';
 import { ReportCommandBase, type OpenReport } from './report.base.js';
+import { mayOnLine } from './report.access.js';
 import {
   ReportForbiddenError,
   ReportNotEditableError,
@@ -161,6 +162,7 @@ export class ReportSectionService extends ReportCommandBase {
         }
       }
       await this.assertPlaces(tx, target.projectId, line);
+      await this.assertMayWrite(tx, target, line);
       const { tenantId, projectId, ownerOrgId, id: sectionId } = section;
       await this.reports.insertWorkLine(tx, {
         ...line,
@@ -182,12 +184,15 @@ export class ReportSectionService extends ReportCommandBase {
     line: UpdateDsrWorkLineRequest,
   ): Promise<ReportFamily> {
     return this.ownOpenSection(target, 'dsr:edit', async (tx, found) => {
-      this.assertLine(found, lineId, expectedRowVersion);
+      const before = this.assertLine(found, lineId, expectedRowVersion);
       await this.assertPlaces(tx, target.projectId, line);
+      await this.assertMayWrite(tx, target, before);
+      await this.assertMayWrite(tx, target, line);
       await this.reports.updateWorkLine(tx, lineId, {
         wbsNodeId: line.wbsNodeId ?? null,
         workTypeText: line.workTypeText ?? null,
         locationId: line.locationId,
+        disciplineCode: line.disciplineCode ?? null,
         description: line.description,
         lang: line.lang,
         quantityDone: line.quantityDone ?? null,
@@ -204,7 +209,7 @@ export class ReportSectionService extends ReportCommandBase {
     expectedRowVersion: number,
   ): Promise<ReportFamily> {
     return this.ownOpenSection(target, 'dsr:edit', async (tx, found) => {
-      this.assertLine(found, lineId, expectedRowVersion);
+      await this.assertMayWrite(tx, target, this.assertLine(found, lineId, expectedRowVersion));
       await this.reports.updateWorkLine(tx, lineId, {
         deletedAt: new Date(),
         updatedBy: target.principal.userId,
@@ -294,10 +299,28 @@ export class ReportSectionService extends ReportCommandBase {
     });
   }
 
-  private assertLine({ family, section }: Found, lineId: string, expected: number): void {
+  private assertLine({ family, section }: Found, lineId: string, expected: number) {
     const line = family.workLines.find((one) => one.id === lineId && one.sectionId === section.id);
     if (line === undefined) throw new ReportNotFoundError();
     this.assertVersion(expected, line.rowVersion);
+    return line;
+  }
+
+  /** The limits of the person by discipline and place, for a line as it is or as it would be. */
+  private async assertMayWrite(
+    tx: TenantTransaction,
+    { principal, projectId }: SectionTarget,
+    line: { locationId: string; disciplineCode?: string | null | undefined },
+  ): Promise<void> {
+    const place = await this.reports.location(tx, projectId, line.locationId);
+    const allowed =
+      place !== undefined &&
+      mayOnLine(principal, projectId, {
+        ownerOrgId: principal.orgId,
+        locationPath: place.path,
+        disciplineCode: line.disciplineCode,
+      });
+    if (!allowed) throw new ReportForbiddenError();
   }
 
   private async assertPlaces(

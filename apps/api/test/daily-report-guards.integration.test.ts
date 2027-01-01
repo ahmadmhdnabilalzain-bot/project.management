@@ -15,6 +15,7 @@ import {
 const TODAY = dubaiDateOf(new Date());
 const line = () => ({
   clientId: randomUUID(),
+  disciplineCode: 'CIV',
   locationId: LOCATION,
   workTypeText: 'Blockwork',
   description: 'Level two.',

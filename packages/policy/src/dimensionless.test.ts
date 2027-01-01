@@ -144,3 +144,38 @@ describe('a declared record type', () => {
     expect(run(wrongParty, wholeSite()).reason).toBe(ReasonCode.PartyRoleMismatch);
   });
 });
+
+describe('a record that lacks one dimension by nature (a report of one place)', () => {
+  const report = (extra: Partial<ResourceContext> = {}): ResourceContext => {
+    const { discipline: _trade, ...record } = resource();
+    return { ...record, resourceType: 'daily_site_report', locationPath: '/site/b1', ...extra };
+  };
+  const limited = (more = {}) =>
+    principal([assignment('site_engineer', { disciplines: ['CIV'], ...more })]);
+
+  it('skips the discipline for a report of one place, and still checks the place', () => {
+    const here = report({ dimensions: 'no_discipline' });
+
+    expect(run(limited({ locationPrefixes: ['/site/b1'] }), here, 'dsr:edit').effect).toBe('allow');
+    expect(run(limited({ locationPrefixes: ['/site/b2'] }), here, 'dsr:edit')).toMatchObject({
+      reason: ReasonCode.LocationOutOfScope,
+    });
+    expect(run(limited(), report(), 'dsr:edit')).toMatchObject({
+      reason: ReasonCode.DisciplineMismatch,
+    });
+  });
+
+  it('is honoured only for a listed type and permission, and never over a value that is there', () => {
+    const who = limited({ locationPrefixes: ['/site/b1'] });
+    const unlisted = report({
+      dimensions: 'no_discipline',
+      resourceType: 'toString' as DimensionlessType,
+    });
+
+    expect(run(who, unlisted, 'dsr:edit').effect).toBe('deny');
+    expect(run(who, report({ dimensions: 'no_discipline' }), 'dsr:export').effect).toBe('deny');
+    expect(
+      run(who, report({ dimensions: 'no_discipline', discipline: 'MEP' }), 'dsr:edit').effect,
+    ).toBe('deny');
+  });
+});
