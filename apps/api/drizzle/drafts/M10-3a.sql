@@ -6,7 +6,7 @@
 -- from the request settings and the instant is the last full quarter of an hour, so a caller can
 -- neither choose a moment nor watch one arrival. The companies that get a line of their own are
 -- those of roster_deployed_headcount(); a number is NULL, never zero, unless it holds at least five
--- and either one holding organisation put all of it there or five remain without the largest.
+-- and either only one organisation holds people there or five remain without the largest.
 -- The counting itself is in attendance_presence_counts_at(timestamptz), which no running role may
 -- execute, so that tests can set the instant.
 --
@@ -49,6 +49,12 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 		WHERE a.status = 'active'
 			AND a.from_date <= (now() AT TIME ZONE 'Asia/Dubai')::date
 			AND (a.to_date IS NULL OR a.to_date >= (now() AT TIME ZONE 'Asia/Dubai')::date)
+			AND EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = a.tenant_id AND p.project_id = a.project_id
+					AND p.organisation_id = a.employer_org_id
+					AND p.status <> 'removed' AND p.deleted_at IS NULL
+			)
 	), "swipes" AS (
 		-- What counted at that instant: nothing that arrived or was decided later.
 		SELECT e.id, e.worker_id, e.direction, e.device_time
@@ -89,11 +95,12 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 			OR EXISTS (SELECT 1 FROM "published" WHERE row_kind = 'others')
 		GROUP BY 1, 2, 3
 	)
+	-- "One holder" means one that holds people there, present or not: a second one with nobody
+	-- present would otherwise tell the first that it has nobody.
 	SELECT kind, org,
-		CASE WHEN sum(on_site) >= 5 AND (sum(on_site) - max(on_site) = 0 OR sum(on_site) - max(on_site) >= 5)
+		CASE WHEN sum(on_site) >= 5 AND (count(*) = 1 OR sum(on_site) - max(on_site) >= 5)
 			THEN sum(on_site)::integer END,
-		CASE WHEN sum(present_today) >= 5
-				AND (sum(present_today) - max(present_today) = 0 OR sum(present_today) - max(present_today) >= 5)
+		CASE WHEN sum(present_today) >= 5 AND (count(*) = 1 OR sum(present_today) - max(present_today) >= 5)
 			THEN sum(present_today)::integer END
 	FROM "by_holder" GROUP BY kind, org
 $$;--> statement-breakpoint

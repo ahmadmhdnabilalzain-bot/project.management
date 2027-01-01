@@ -8,13 +8,13 @@ module owns no table.
 
 All under `/v1/projects/{projectId}/attendance/`, permission `attendance_event:view`.
 
-| Route | Answers |
-| --- | --- |
-| `GET presence` | The people inside now, newest arrival first, paged. |
-| `GET muster` | The emergency list: accounted for, low assurance, and arrivals nobody has confirmed. |
-| `GET late?day=` | The caller's own workers whose first arrival was after the grace period. |
-| `GET absent?day=` | The caller's own workers with no confirmed arrival, once the cutoff has passed. |
-| `GET manpower?day=` | The caller's own workers who arrived, by employer and trade. |
+| Route               | Answers                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `GET presence`      | The people inside now, newest arrival first, paged.                                  |
+| `GET muster`        | The emergency list: accounted for, low assurance, and arrivals nobody has confirmed. |
+| `GET late?day=`     | The caller's own workers whose first arrival was after the grace period.             |
+| `GET absent?day=`   | The caller's own workers with no confirmed arrival, once the cutoff has passed.      |
+| `GET manpower?day=` | The caller's own workers who arrived, by employer and trade.                         |
 
 ## Who sees what
 
@@ -39,12 +39,24 @@ All under `/v1/projects/{projectId}/attendance/`, permission `attendance_event:v
 A correction is granted to the holder only. Another company's gate learns its direction and time
 through `attendance_superseded()`, and nothing else, so its list is right too.
 
+## Presence counts by company
+
+`GET headcount` (module `attendance-headcount`) adds presence to the deployment counts, for every
+party that may see counts.
+
+- Other companies' numbers are those of the last full quarter hour (`asOf`). The database function
+  `attendance_presence_counts()` chooses that instant and applies the small-count rule, so a hidden
+  number is `null`, never zero, and never reaches the application.
+- `own` is the caller's own workers, live and exact.
+- A number that looks wrong: check `asOf` first, then whether a second holding company deploys
+  people there (that hides small remainders).
+
 ## Troubleshooting
 
-| Symptom | Cause and check |
-| --- | --- |
-| `complete: false` and the warning `attendance presence cut at the swipe limit` | The span holds more swipes than one answer reads. The log line names the project and company. |
-| A person who swiped is not on the muster | Look at the event in the event list: `unverified` (then they are under `unconfirmed`), older than 16 hours, or dated ahead of the server (check the device clock). |
-| A name is missing | The caller's company does not hold the worker. |
-| `400 CURSOR_INVALID` on `presence` | The cursor belongs to another person, company or project, or was changed. Start from the first page. |
-| Nobody absent | Before the cutoff (`due: false`), or not a working day (`workingDay: false`). |
+| Symptom                                                                        | Cause and check                                                                                                                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `complete: false` and the warning `attendance presence cut at the swipe limit` | The span holds more swipes than one answer reads. The log line names the project and company.                                                                      |
+| A person who swiped is not on the muster                                       | Look at the event in the event list: `unverified` (then they are under `unconfirmed`), older than 16 hours, or dated ahead of the server (check the device clock). |
+| A name is missing                                                              | The caller's company does not hold the worker.                                                                                                                     |
+| `400 CURSOR_INVALID` on `presence`                                             | The cursor belongs to another person, company or project, or was changed. Start from the first page.                                                               |
+| Nobody absent                                                                  | Before the cutoff (`due: false`), or not a working day (`workingDay: false`).                                                                                      |

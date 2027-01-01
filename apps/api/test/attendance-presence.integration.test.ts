@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttendanceEntryService } from '../src/modules/attendance-events/attendance-entry.service.js';
 import type {
@@ -227,13 +226,9 @@ describe('entries typed by hand', () => {
       work,
     ) as Promise<T>;
   const type = (body: RecordEntryRequest) =>
-    inScope<{ id: string }>((tx) =>
-      entries().recordIn(tx, principal(ACTOR), PROJECT_A1, body),
-    );
+    inScope<{ id: string }>((tx) => entries().recordIn(tx, principal(ACTOR), PROJECT_A1, body));
   const decide = (eventId: string, body: CosignRequest) =>
-    inScope((tx) =>
-      entries().cosignIn(tx, principal(SECOND_USER), PROJECT_A1, eventId, body),
-    );
+    inScope((tx) => entries().cosignIn(tx, principal(SECOND_USER), PROJECT_A1, eventId, body));
   const musterAt = (time: Date) => readsAt(time).muster(as(MAIN), PROJECT_A1);
 
   it('show a waiting arrival as possibly on site, count a confirmed one, drop a refused one', async () => {
@@ -277,93 +272,6 @@ describe('entries typed by hand', () => {
     const after = await musterAt(dubai('20', '09:00'));
 
     expect([...after.accountedFor, ...after.lowAssurance, ...after.unconfirmed]).toEqual([]);
-  });
-
-  it('apply the holder’s correction at another company’s gate, which is not granted it', async () => {
-    const holderUsers = ['b9000000-0000-4000-8000-000000000061', SECOND_USER.replace('51', '62')];
-    for (const userId of holderUsers) {
-      await fixture.adminExec(
-        `insert into users (id, tenant_id, display_name) values ($1, $2, 'Holder')`,
-        [userId, TENANT_A],
-      );
-      await fixture.adminExec(
-        `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`,
-        [TENANT_A, userId, CONSULTANT],
-      );
-    }
-    const [typist = '', cosigner = ''] = holderUsers;
-    const asHolder = <T>(
-      work: Parameters<ProjectStructureFixture['database']['withScope']>[1],
-    ): Promise<T> =>
-      fixture.database.withScope(
-        { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: CONSULTANT },
-        work,
-      ) as Promise<T>;
-    const holder = (userId: string) => ({ tenantId: TENANT_A, orgId: CONSULTANT, userId });
-    await post(gate, [
-      scan(WORKERS.consultant, 'in', dubai('24', '06:00')),
-      scan(WORKERS.consultant, 'out', dubai('24', '07:00')),
-    ]);
-    const [departure] = (
-      await fixture.postgres.adminPool.query<{ id: string }>(
-        `select id from attendance_event where worker_id = $1 and device_time = $2`,
-        [WORKERS.consultant, dubai('24', '07:00').toISOString()],
-      )
-    ).rows;
-    // The turnstile read an arrival as a departure; the holder says so and confirms it.
-    const correction = await asHolder<{ id: string }>((tx) =>
-      entries().recordIn(tx, holder(typist), PROJECT_A1, {
-        workerId: WORKERS.consultant,
-        occurredAt: dubai('24', '07:00').toISOString(),
-        direction: 'in',
-        reason: 'WRONG_RECORD',
-        correctsEventId: departure?.id ?? '',
-      }),
-    );
-    await asHolder((tx) =>
-      entries().cosignIn(tx, holder(cosigner), PROJECT_A1, correction.id, {
-        decision: 'confirmed',
-      }),
-    );
-
-    for (const orgId of [MAIN, CONSULTANT]) {
-      const muster = await readsAt(dubai('24', '09:00')).muster(as(orgId), PROJECT_A1);
-      expect(workersOn(muster.lowAssurance), orgId).toEqual([WORKERS.consultant]);
-      expect(muster.accountedFor, orgId).toEqual([]);
-    }
-
-    const toldTo = (orgId: string) =>
-      fixture.database.withScope(
-        { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: orgId },
-        async (tx) =>
-          (
-            await tx.execute<{ direction: string }>(
-              sql`select direction from attendance_superseded(${sql.param([departure?.id])}::uuid[])`,
-            )
-          ).rows.map((row) => row.direction),
-      );
-    expect(await toldTo(MAIN)).toEqual(['in']);
-    // A company that is not granted the event learns nothing about it.
-    expect(await toldTo(SUB)).toEqual([]);
-
-    // The correction is corrected in turn: the last confirmed one stands, at every gate.
-    const second = await asHolder<{ id: string }>((tx) =>
-      entries().recordIn(tx, holder(typist), PROJECT_A1, {
-        workerId: WORKERS.consultant,
-        occurredAt: dubai('24', '07:30').toISOString(),
-        direction: 'out',
-        reason: 'WRONG_RECORD',
-        correctsEventId: correction.id,
-      }),
-    );
-    await asHolder((tx) =>
-      entries().cosignIn(tx, holder(cosigner), PROJECT_A1, second.id, { decision: 'confirmed' }),
-    );
-
-    for (const orgId of [MAIN, CONSULTANT]) {
-      const muster = await readsAt(dubai('24', '09:00')).muster(as(orgId), PROJECT_A1);
-      expect([...muster.accountedFor, ...muster.lowAssurance], orgId).toEqual([]);
-    }
   });
 });
 

@@ -33,13 +33,18 @@ let app: StartedAuthApp;
 const workerOf = (company: number, index: number) =>
   `c0000000-0000-4000-8000-000000000${company}${String(index).padStart(2, '0')}`;
 
-const seated = async (partyType: string, company: number, deployed: number) => {
+const seated = async (partyType: string, role: string, company: number, deployed: number) => {
   const people = seatsOn((text, values) => fixture.adminExec(text, values), TENANT_A);
   const person = await people.seat(PROJECT_A1);
   await fixture.adminExec(`update participants set party_type = $1 where id = $2`, [
     partyType,
     person.participantId,
   ]);
+  await fixture.adminExec(
+    `update project_member_roles set role_key = $1
+     where project_member_id in (select id from project_members where participant_id = $2)`,
+    [role, person.participantId],
+  );
   const workers = Array.from({ length: deployed }, (_, index) => workerOf(company, index));
   await Promise.all(
     workers.map((id) => onRoster(id, person.organisationId, person.organisationId, null)),
@@ -69,10 +74,10 @@ let developer: Seat;
 beforeAll(async () => {
   fixture = await startAttendanceScene();
   app = await startAuthApp({}, undefined, fixture.database);
-  contractor = await seated('main_contractor', CONTRACTOR, ABOVE);
-  small = await seated('main_contractor', SMALL, THRESHOLD);
-  consultant = await seated('supervision_consultant', CONSULTANT, 1);
-  developer = await seated('developer', DEVELOPER, 0);
+  contractor = await seated('main_contractor', 'project_manager', CONTRACTOR, ABOVE);
+  small = await seated('main_contractor', 'project_manager', SMALL, THRESHOLD);
+  consultant = await seated('supervision_consultant', 'resident_engineer', CONSULTANT, 1);
+  developer = await seated('developer', 'developer_representative', DEVELOPER, 0);
   // The last quarter hour, which is the instant the counts are taken at.
   const asOf = new Date(Math.floor(Date.now() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS);
   const inside = [

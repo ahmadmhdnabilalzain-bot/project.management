@@ -44,6 +44,20 @@ async function companyOn(projectId: string): Promise<string> {
   return orgId;
 }
 
+/** An employer without a login, whose people a main contractor holds. */
+async function recordOnlyOn(projectId: string): Promise<string> {
+  const orgId = await fixture.company({
+    partyType: 'domestic_subcontractor',
+    accessMode: 'record_only',
+  });
+  await admin(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+     values ($1, $2, $3, 'domestic_subcontractor', 'record_only', 'active')`,
+    [fixture.tenantId, projectId, orgId],
+  );
+  return orgId;
+}
+
 async function deploy(
   projectId: string,
   holder: string,
@@ -206,15 +220,7 @@ describe('presence counts by company', () => {
   it('hides a number a holder could subtract its own part from', async () => {
     const projectId = await newProject();
     const [main, other] = [await companyOn(projectId), await companyOn(projectId)];
-    const sub = await fixture.company({
-      partyType: 'domestic_subcontractor',
-      accessMode: 'record_only',
-    });
-    await admin(
-      `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
-       values ($1, $2, $3, 'domestic_subcontractor', 'record_only', 'active')`,
-      [fixture.tenantId, projectId, sub],
-    );
+    const sub = await recordOnlyOn(projectId);
     const ofMain = await deploy(projectId, main, 6, sub);
     const ofOther = await deploy(projectId, other, 5, sub);
     await arrive(projectId, main, ofMain, '2027-01-10T07:00:00+04:00');
@@ -225,6 +231,34 @@ describe('presence counts by company', () => {
       onSite: null,
       today: null,
     });
+  });
+
+  it('hides a number from a second holder who has nobody present', async () => {
+    const projectId = await newProject();
+    const [main, other] = [await companyOn(projectId), await companyOn(projectId)];
+    const sub = await recordOnlyOn(projectId);
+    const ofMain = await deploy(projectId, main, 6, sub);
+    await deploy(projectId, other, 5, sub);
+    await arrive(projectId, main, ofMain, '2027-01-10T07:00:00+04:00');
+
+    expect(line(await countsAt(projectId, '2027-01-10T08:00:00+04:00'), sub)).toEqual({
+      onSite: null,
+      today: null,
+    });
+  });
+
+  it('leaves out the people of an employer that was removed from the project', async () => {
+    const projectId = await newProject();
+    const orgId = await companyOn(projectId);
+    const gone = await recordOnlyOn(projectId);
+    const ids = await deploy(projectId, orgId, 6, gone);
+    await arrive(projectId, orgId, ids, '2027-01-10T07:00:00+04:00');
+    await fixture.postgres.adminPool.query(
+      `update participants set status = 'removed' where project_id = $1 and organisation_id = $2`,
+      [projectId, gone],
+    );
+
+    expect(await countsAt(projectId, '2027-01-10T08:00:00+04:00')).toEqual([]);
   });
 
   it('lets the application read the last quarter hour only, and choose no instant', async () => {
@@ -242,7 +276,7 @@ describe('presence counts by company', () => {
     expect(asOf.getTime() % 900_000).toBe(0);
     expect(Date.now() - asOf.getTime()).toBeLessThan(900_000 + 60_000);
     await expect(
-      inScope("select * from attendance_presence_counts_at(now())"),
+      inScope('select * from attendance_presence_counts_at(now())'),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
   });
 });

@@ -5,14 +5,18 @@ import { RequirePermission, type RequestPrincipal } from '../../platform/authz/i
 import { Database } from '../../platform/database/database.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
-import { readDeployedHeadcount } from '../roster/index.js';
+import { PresenceReads } from '../attendance-presence/index.js';
 import { type Headcount, headcountRoute } from './headcount.contract.js';
+import { readHeadcount } from './headcount.read.js';
 import { headcountResource } from './headcount.resource.js';
 
-/** HTTP transport of the headcount. The counting, and what may be published, is the roster's. */
+/** HTTP transport of the headcount. What may be published is decided in the database. */
 @Controller()
 export class HeadcountController {
-  constructor(@Inject(Database) private readonly database: Database) {}
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(PresenceReads) private readonly presence: PresenceReads,
+  ) {}
 
   @Route(headcountRoute)
   @RequirePermission('attendance_headcount:view', headcountResource)
@@ -20,6 +24,6 @@ export class HeadcountController {
     @CurrentPrincipal() principal: RequestPrincipal,
     @Param('projectId', new ZodValidationPipe(z.uuid())) projectId: string,
   ): Promise<Headcount> {
-    return readDeployedHeadcount(this.database, principal.tenantId, projectId);
+    return readHeadcount(this.database, this.presence, principal, projectId);
   }
 }

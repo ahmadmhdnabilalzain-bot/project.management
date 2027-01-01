@@ -133,6 +133,32 @@ export class PresenceReads {
     };
   }
 
+  /** The caller's own held workers, live and exact however few. */
+  async ownCounts(
+    reader: PresenceReader,
+    projectId: string,
+  ): Promise<{ onSiteNow: number; presentToday: number }> {
+    const now = this.deps.clock.now();
+    const today = dayWindow(dubaiDateOf(now));
+    const shiftStart = now.getTime() - LOOKBACK_MILLISECONDS;
+    const { swipes } = await this.inScope(reader, projectId, (tx) =>
+      this.swipes(tx, reader, projectId, new Date(Math.min(today.start.getTime(), shiftStart))),
+    );
+    const own = swipes.filter((swipe) => swipe.holderOrgId === reader.orgId);
+    const inside = musterOf(own, now);
+    const arrived = own.filter(
+      (swipe) =>
+        swipe.state === 'verified' &&
+        swipe.direction === 'in' &&
+        swipe.time >= today.start &&
+        swipe.time <= now,
+    );
+    return {
+      onSiteNow: inside.accountedFor.length + inside.lowAssurance.length,
+      presentToday: new Set(arrived.map((swipe) => swipe.personKey)).size,
+    };
+  }
+
   async late(reader: PresenceReader, projectId: string, day?: string): Promise<Late> {
     const { window, workingDay, swipes, workers, complete } = await this.day(
       reader,
@@ -267,12 +293,17 @@ export class PresenceReads {
             ...(to === undefined ? {} : { to }),
             limit: AHEAD_LIMIT,
           });
-    const waiting = future.swipes.filter(
-      (swipe) => swipe.state === 'unverified' && swipe.direction === 'in',
+    // A swipe dated ahead that the holder put right now carries the corrected time, and counts.
+    const believed = future.swipes.filter(
+      (swipe) => swipe.time < ahead || (swipe.state === 'unverified' && swipe.direction === 'in'),
     );
     const complete = past.complete && future.complete;
     if (!complete) this.deps.onTruncated(projectId, orgId);
-    return { swipes: [...waiting, ...past.swipes], complete };
+    // A correction may have moved a swipe out of the span it was read in.
+    const inSpan = [...believed, ...past.swipes].filter(
+      (swipe) => swipe.time >= from && (to === undefined || swipe.time < to),
+    );
+    return { swipes: inSpan, complete };
   }
 
   private inScope<T>(
