@@ -6,8 +6,9 @@ import { ensureChain } from './ensure-chain.js';
 export const VARIATION_TEMPLATE_KEY = '05.variation';
 
 /**
- * The consultant assesses, then the owner approves where the contract asks for it. The assessor
- * sets no amount, because a consultant reads none (L-086), so nothing is re-planned after the step.
+ * The consultant assesses, then the owner approves, every time: no variation is approved without a
+ * signature, and a consultant, who reads no amount (L-086), approves none. Delegating within an
+ * authority waits until a variation can be signed (`APPROVAL_DELEGATION_UNAVAILABLE`).
  * `stepUp` waits for a fresh sign-in check in the engine; the owner's signature is asked now, and
  * a decision without one is refused.
  */
@@ -36,7 +37,6 @@ export const DEFAULT_VARIATION_CHAIN = {
         key: VARIATION_STEPS.owner,
         label: { en: 'Owner approval', ar: 'موافقة المالك' },
         permission: 'variation:approve',
-        when: { eq: ['facts.ownerRequired', true] },
         constraints: { actorNot: ['instance.submitter'] },
         signatureRequired: true,
         allowDeemed: false,

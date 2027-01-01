@@ -29,6 +29,7 @@ import {
   variationForbidden,
   variationNotEditable,
   variationNotFound,
+  delegationUnavailable,
 } from './variation.errors.js';
 import type { VariationRecords } from './variation.records.js';
 import * as repository from './variation.repository.js';
@@ -207,6 +208,7 @@ export class VariationMoneyService {
     );
     if (!employer) throw variationForbidden();
     await this.deps.decisions.require(tx, caller, 'contract:edit');
+    if (!input.ownerApprovalAlways) throw delegationUnavailable();
     const current = await this.deps.prices.storedPolicy(tx, contractId, { lock: true });
     if (current?.rowVersion !== ifMatch) throw staleVariation();
     const rowVersion = await this.deps.prices.savePolicy(tx, caller, contractId, input, current);

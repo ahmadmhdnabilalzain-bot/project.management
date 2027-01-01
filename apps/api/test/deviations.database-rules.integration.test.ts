@@ -71,6 +71,40 @@ describe('the register row of a deviation', () => {
     );
   });
 
+  it('is raised against a contract by its parties alone, a mismatch with a sample aside', async () => {
+    const other = (kind: string) => sql`
+      insert into deviations (id, tenant_id, project_id, contract_id, source_kind, title_en, lang,
+                              category, severity, raised_by_org_id, raised_by_participant_id,
+                              created_by, location_node_id)
+      values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${ids.main}, ${kind}, 'Tile', 'en',
+              'material_substitution', 'minor', ${PARTY.mepContractor}, ${PARTY.mepContractor},
+              ${randomUUID()}, null)`;
+    for (const kind of ['substitution_request', 'value_engineering', 'technical_query']) {
+      expect(await refused('mepContractor', other(kind)), kind).toBe(DENIED);
+    }
+    // The policy lets a mismatch through: only the rule that it names a place stops this one.
+    expect(await refused('mepContractor', other('sample_mismatch'))).toBe(CHECK);
+  });
+
+  it('is written in the name of its writer alone', async () => {
+    const borrowed = sql`
+      insert into deviations (id, tenant_id, project_id, contract_id, source_kind, title_en, lang,
+                              category, severity, raised_by_org_id, raised_by_participant_id,
+                              created_by)
+      values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${ids.main}, 'substitution_request', 'Tile',
+              'en', 'material_substitution', 'minor', ${PARTY.mainContractor},
+              ${PARTY.mainContractor}, ${randomUUID()})`;
+    expect(await refused('developer', borrowed)).toBe(DENIED);
+  });
+
+  it('is frozen once ended, its words and its reason too', async () => {
+    const id = await raised();
+    await withdraw(id);
+    for (const change of [sql`title_en = 'Later'`, sql`severity = 'critical'`]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
+    }
+  });
+
   it('starts without the words that only a later step may write', async () => {
     for (const column of ['conditions', 'no_adjustment_reason', 'end_reason']) {
       const id = randomUUID();
@@ -86,19 +120,19 @@ describe('the register row of a deviation', () => {
   });
 
   it('keeps the finding and its gravity to its raiser', async () => {
-    const id = await raised('leadConsultant');
+    const id = await raised('supervision');
     for (const change of [sql`title_en = 'Reworded'`, sql`severity = 'critical'`]) {
       expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
-      await rows('leadConsultant', set(id, change));
+      await rows('supervision', set(id, change));
     }
   });
 
   it('is only withdrawn by its raiser, or marked a duplicate on the contract', async () => {
-    const id = await raised('leadConsultant');
+    const id = await raised('supervision');
     expect(await refused('mainContractor', set(id, sql`status = 'withdrawn'`))).toBe(CHECK);
     expect(await refused('mainContractor', set(id, sql`status = 'superseded'`))).toBe(CHECK);
     await rows('supervision', set(id, sql`status = 'superseded', end_reason = 'Twice'`));
-    expect(await refused('leadConsultant', set(id, sql`status = 'raised'`))).toBe(CHECK);
+    expect(await refused('supervision', set(id, sql`status = 'raised'`))).toBe(CHECK);
   });
 
   it('takes no kind, owner flag, number or decision from anyone on the side', async () => {
@@ -124,7 +158,7 @@ describe('the register row of a deviation', () => {
   });
 
   it('flags a cost the contractor states on a finding of another company', async () => {
-    const id = await raised('leadConsultant');
+    const id = await raised('supervision');
     await rows('mainContractor', insertCost(id, 'mainContractor'));
     expect(await rows('pmc', sql`select has_cost from deviations where id = ${id}`)).toEqual([
       { has_cost: true },
@@ -158,18 +192,18 @@ describe('the cost row of a deviation', () => {
 
 describe('a suspended party', () => {
   it('neither raises a finding nor changes one it raised before', async () => {
-    const id = await raised('leadConsultant');
+    const id = await raised('supervision');
     const status = (value: string) =>
       world.postgres.adminPool.query(`update participants set status = $2 where id = $1`, [
-        PARTY.leadConsultant,
+        PARTY.supervision,
         value,
       ]);
     await status('suspended');
     try {
-      expect(await refused('leadConsultant', insertDeviation(randomUUID(), 'leadConsultant'))).toBe(
+      expect(await refused('supervision', insertDeviation(randomUUID(), 'supervision'))).toBe(
         DENIED,
       );
-      expect(await rows('leadConsultant', set(id, sql`title_en = 'Later'`))).toEqual([]);
+      expect(await rows('supervision', set(id, sql`title_en = 'Later'`))).toEqual([]);
     } finally {
       await status('active');
     }
@@ -286,7 +320,7 @@ describe('the chain of a deviation', () => {
   });
 
   it('keeps its words, gravity and number once started', async () => {
-    const id = await raised('leadConsultant');
+    const id = await raised('pmc');
     await rows('supervision', start(id));
     for (const change of [
       sql`title_en = 'Later'`,
@@ -294,7 +328,7 @@ describe('the chain of a deviation', () => {
       sql`spec_section_ref = 'x'`,
       sql`ref = 'DEV-0'`,
     ]) {
-      for (const who of ['leadConsultant', 'supervision'] as const) {
+      for (const who of ['pmc', 'supervision'] as const) {
         expect(await refused(who, set(id, change)), who).toBe(CHECK);
       }
     }
