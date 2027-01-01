@@ -64,4 +64,3 @@ the approval engine.
 A widget that shows more than its register is a fault. To check one, compare its figures with the
 list route of the register as the same person; `dashboards.registers.session.integration.test.ts`
 does this for each party.
-
