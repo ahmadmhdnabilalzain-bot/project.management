@@ -1,4 +1,4 @@
-/** Problem codes that HSE owns (design `docs/design/04-hse-core.md` §6.4). Each is `422`. */
+/** Problem codes that HSE owns (designs `docs/design/04-hse-core.md` §6.4 and `04-hse-incidents.md` §7.3). Each is `422`. */
 export const HSE_PROBLEM_CODES = {
   ptwLeadTimeNotMet: 'PTW_LEAD_TIME_NOT_MET',
   ptwNotEditable: 'PTW_NOT_EDITABLE',
@@ -12,6 +12,8 @@ export const HSE_PROBLEM_CODES = {
   ptwNotIssued: 'PTW_NOT_ISSUED',
   ptwNotActive: 'PTW_NOT_ACTIVE',
   ptwNotSuspended: 'PTW_NOT_SUSPENDED',
+  incidentOccurredInFuture: 'INCIDENT_OCCURRED_IN_FUTURE',
+  personalIdentifierInText: 'PERSONAL_IDENTIFIER_IN_TEXT',
 } as const;
 
 export type HseProblemCode = (typeof HSE_PROBLEM_CODES)[keyof typeof HSE_PROBLEM_CODES];

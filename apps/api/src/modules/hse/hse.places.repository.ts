@@ -1,6 +1,11 @@
 /** The places, work breakdown and companies a site safety record names. Runs inside `withScope`. */
-import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { locationNodes, organisations, wbsNodes } from '../../platform/database/schema/index.js';
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import {
+  locationNodes,
+  organisations,
+  participants,
+  wbsNodes,
+} from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 export interface CompanyName {
@@ -57,5 +62,25 @@ export class HsePlaces {
       .from(organisations)
       .where(inArray(organisations.id, [...new Set(organisationIds)]));
     return new Map(rows.map(({ id, en, ar }) => [id, { en, ar }]));
+  }
+
+  /** The appointment of a company on the project; null when it has none. */
+  async participantOf(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<string | null> {
+    const [row] = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, organisationId),
+          ne(participants.status, 'removed'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return row?.id ?? null;
   }
 }

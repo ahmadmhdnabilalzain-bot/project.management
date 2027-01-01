@@ -18,6 +18,7 @@ import {
 import { HseLimitController } from './limits/hse-limit.controller.js';
 import { HseLimitRepository } from './limits/hse-limit.repository.js';
 import { HseLimitService } from './limits/hse-limit.service.js';
+import { incidentControllers, incidentProviders } from './incidents/incident.providers.js';
 import { permitAttachments } from './permits/permit.attachments.js';
 import { PermitCommands } from './permits/permit.commands.js';
 import { PermitController } from './permits/permit.controller.js';
@@ -34,12 +35,13 @@ import { PermitWorkflow } from './permits/permit.workflow.js';
 
 /**
  * Health, safety and environment (spec 04, designs `docs/design/04-hse-*.md`). Permits to work are
- * built (`permits/`). Registered in `modules/registry.ts`.
+ * built (`permits/`); incidents are wired from `incidents/`. Registered in `modules/registry.ts`.
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [PermitController, HseLimitController],
+  controllers: [PermitController, HseLimitController, ...incidentControllers],
   providers: [
+    ...incidentProviders,
     { provide: PermitRepository, useFactory: () => new PermitRepository() },
     { provide: HseLimitRepository, useFactory: () => new HseLimitRepository() },
     {

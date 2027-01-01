@@ -219,6 +219,8 @@ const WITH_SCOPE_CALLERS = [
   // Acts as each main contractor, read from the contract register, to grant its own claims.
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // Permits and gas limits: the scope of the request, as the guard built it from the seat.
+  // Incidents: the scope of the request, as the guard built it from the seat.
+  'modules/hse/incidents/incident.controller.ts',
   'modules/hse/limits/hse-limit.controller.ts',
   // The expiry sweep: no user; each permit is moved in its own company's scope.
   'modules/hse/permits/permit-expiry.job.ts',

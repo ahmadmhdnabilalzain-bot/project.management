@@ -24,7 +24,7 @@ import { rosterEmployers } from '../../roster/index.js';
 import type { HseLimitRepository } from '../limits/hse-limit.repository.js';
 import { gasWithinLimit } from './domain/checks.js';
 import { isOver, leadTimeMet, validityAllowed } from './domain/lifecycle.js';
-import { may } from '../hse.access.js';
+import { may, mayAnywhere } from '../hse.access.js';
 import {
   leadTimeNotMet,
   notEditable,
@@ -61,11 +61,7 @@ export class PermitService {
   constructor(private readonly deps: ServiceDependencies) {}
 
   assertMayCreate({ principal, projectId }: Caller): void {
-    const anyPlace = principal.assignments.flatMap((a) => a.locationPrefixes ?? []);
-    const allowed = [null, ...anyPlace].some((locationPath) =>
-      may(principal, projectId, 'ptw:create', { ownerOrgId: principal.orgId, locationPath }),
-    );
-    if (!allowed) throw permitForbidden();
+    if (!mayAnywhere(principal, projectId, 'ptw:create')) throw permitForbidden();
   }
 
   async create(tx: TenantTransaction, caller: Caller, input: CreatePermit): Promise<string> {

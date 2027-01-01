@@ -1,0 +1,124 @@
+/** Reading incidents: one file decides who sees which, and nothing private passes through it. */
+import type { IncidentDetail, IncidentList, IncidentStatus, IncidentSummary } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
+import { may } from '../hse.access.js';
+import type { Caller } from '../hse.commands.js';
+import { hseNotFound } from '../hse.errors.js';
+import { canReadIncident } from './incident.access.js';
+import type { IncidentRepository, IncidentRow, StoredIncident } from './incident.repository.js';
+import { seesEveryIncident } from './incident.visibility.js';
+
+/** A company that is not this one: the policy tells own records from others' by it alone. */
+const ANOTHER_COMPANY = '00000000-0000-0000-0000-000000000000';
+
+const summaryOf = (incident: IncidentRow): IncidentSummary => ({
+  id: incident.id,
+  ref: incident.ref,
+  status: incident.status as IncidentSummary['status'],
+  class: incident.class as IncidentSummary['class'],
+  reportedKind: incident.reportedKind as IncidentSummary['reportedKind'],
+  occurredAt: incident.occurredAt.toISOString(),
+  locationNodeId: incident.locationNodeId,
+  ownerOrgId: incident.ownerOrgId,
+  workStopped: incident.workStopped,
+  personsInjured: incident.personsInjured,
+  rowVersion: incident.rowVersion,
+});
+
+export class IncidentReads {
+  constructor(private readonly repository: IncidentRepository) {}
+
+  /** An incident the caller may see; else `404`. */
+  async visible(tx: TenantTransaction, caller: Caller, id: string): Promise<StoredIncident> {
+    const { principal, projectId } = caller;
+    const incident = await this.repository.find(tx, id);
+    if (
+      incident?.projectId !== projectId ||
+      !canReadIncident(
+        principal,
+        incident,
+        await this.repository.employsInjured(tx, id, principal.orgId),
+      )
+    ) {
+      throw hseNotFound();
+    }
+    return incident;
+  }
+
+  async list(
+    tx: TenantTransaction,
+    { principal, projectId }: Caller,
+    filter: {
+      readonly status?: IncidentStatus | undefined;
+      readonly after?: InstantPosition | undefined;
+    },
+    limit: number,
+  ): Promise<{ items: IncidentList['items']; next: InstantPosition | null }> {
+    const rows = await this.repository.list(
+      tx,
+      projectId,
+      await this.reach(tx, principal, projectId),
+      filter,
+      limit + 1,
+    );
+    const page = rows.slice(0, limit);
+    return {
+      items: page.map(summaryOf),
+      next: rows.length > limit ? (page.at(-1)?.position ?? null) : null,
+    };
+  }
+
+  async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<IncidentDetail> {
+    return this.full(tx, await this.visible(tx, caller, id));
+  }
+
+  /**
+   * The report as its writer gets it back. Not every role that reports has `incident:view`, and
+   * each reads what it has just written: the command names the record, never the request.
+   */
+  async written(tx: TenantTransaction, { projectId }: Caller, id: string): Promise<IncidentDetail> {
+    const incident = await this.repository.find(tx, id);
+    if (incident?.projectId !== projectId) throw hseNotFound();
+    return this.full(tx, incident);
+  }
+
+  private async reach(tx: TenantTransaction, principal: Principal, projectId: string) {
+    const places = await this.repository.places(tx, projectId);
+    const readableFor = (ownerOrgId: string) =>
+      places
+        .filter(({ path }) =>
+          may(principal, projectId, 'incident:view', { ownerOrgId, locationPath: path }),
+        )
+        .map((place) => place.id);
+    return {
+      organisationId: principal.orgId,
+      everyIncident: seesEveryIncident(principal),
+      ownPlaces: readableFor(principal.orgId),
+      otherPlaces: readableFor(ANOTHER_COMPANY),
+    };
+  }
+
+  private async full(tx: TenantTransaction, incident: StoredIncident): Promise<IncidentDetail> {
+    const cases = await this.repository.cases(tx, incident.id);
+    return {
+      ...summaryOf(incident),
+      wbsNodeId: incident.wbsNodeId,
+      summary: incident.summary,
+      summaryLanguage: incident.summaryLanguage as IncidentDetail['summaryLanguage'],
+      reportedOnBehalfOf: incident.reportedOnBehalfOf,
+      potentialSeverity: incident.potentialSeverity as IncidentDetail['potentialSeverity'],
+      reportedAt: incident.reportedAt.toISOString(),
+      reportedBy: incident.reportedBy,
+      cases: cases.map((one) => ({
+        id: one.id,
+        caseNo: one.caseNo,
+        employerOrgId: one.employerOrgId,
+        tradeId: one.tradeId,
+        injuryClass: one.injuryClass as IncidentDetail['cases'][number]['injuryClass'],
+        lostDays: one.lostDays,
+      })),
+    };
+  }
+}

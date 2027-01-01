@@ -61,3 +61,17 @@ export function anywhereResource(
     readings(principal, projectId, { ownerOrgId: principal.orgId, locationPath: null })[0]
   );
 }
+
+/** For a command that names nothing yet: may the caller do this anywhere in the project. */
+export function mayAnywhere(
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+): boolean {
+  const places = principal.assignments.flatMap((a) =>
+    a.locationPrefixes === 'all' ? [] : (a.locationPrefixes ?? []),
+  );
+  return [null, ...places].some((locationPath) =>
+    may(principal, projectId, permission, { ownerOrgId: principal.orgId, locationPath }),
+  );
+}
