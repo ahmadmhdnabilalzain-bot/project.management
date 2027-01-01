@@ -39,6 +39,7 @@ export interface EvidenceFacts {
   readonly projectId: string;
   readonly signer: Signer;
   readonly signerDescription: SignerDescription;
+  readonly actingForUserId: string | null;
   readonly record: SignableRecord;
   readonly intent: IntentText;
   readonly localeShown: 'en' | 'ar';
@@ -99,7 +100,7 @@ export async function buildSignatureRows(
       idpSub: facts.signerDescription.idpSub,
       organisationId: signer.organisationId,
       roleKey: facts.signerDescription.roleKey,
-      actingForUserId: null,
+      actingForUserId: facts.actingForUserId,
       snapshotHmac,
     },
     intent: {
@@ -159,6 +160,7 @@ export async function buildSignatureRows(
       subjectId,
       signerUserId: signer.userId,
       signerOrganisationId: signer.organisationId,
+      actingForUserId: statement.signer.actingForUserId,
       roleKey: statement.signer.roleKey,
       intentCode: statement.intent.code,
       intentVersion: statement.intent.version,

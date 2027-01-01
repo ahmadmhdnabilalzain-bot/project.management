@@ -53,6 +53,7 @@ function signedFor(statement: Buffer, check: SignatureCheck): boolean {
   if (!parsed.ok || parsed.statement.kind !== 'signature') return false;
   const { context, intent } = parsed.statement;
   return (
+    parsed.statement.signer.actingForUserId === check.actingForId &&
     context.workflowInstanceId === check.instanceId &&
     context.stepId === check.stepId &&
     context.cycle === check.cycle &&

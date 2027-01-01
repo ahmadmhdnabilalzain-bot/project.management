@@ -44,6 +44,7 @@ async function signedStep(change: Signed = {}): Promise<SignatureCheck> {
     signatureEventId: evidence.eventId,
     actorId: IDS.userReviewer,
     actorOrganisationId: IDS.orgConsultant,
+    actingForId: null,
     outcome: 'approved',
   };
 }
@@ -64,6 +65,7 @@ describe('a signature on a step decision', () => {
     ['another step', { stepId: randomUUID() }],
     ['another cycle', { cycle: 1 }],
     ['an unknown signature', { signatureEventId: randomUUID() }],
+    ['a person acted for that the signature does not name', { actingForId: randomUUID() }],
     ['another outcome', { outcome: 'rejected' as const }],
     ['another company of the signer', { actorOrganisationId: IDS.orgContractor }],
   ])('is refused for %s', async (_name, change) => {

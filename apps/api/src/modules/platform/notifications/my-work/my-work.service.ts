@@ -5,7 +5,12 @@ import {
   type SeatPrincipal,
 } from '../../../auth-session/index.js';
 import type { Database } from '../../../../platform/database/database.js';
-import { openWorkItems, type OpenWorkItem, type WorkItemPosition } from '../../workflow/index.js';
+import {
+  type DelegatedWork,
+  openWorkItems,
+  type OpenWorkItem,
+  type WorkItemPosition,
+} from '../../workflow/index.js';
 import { presentationOf, type PresentDependencies, visibleRecords } from '../feed/present.js';
 import type {
   NotificationViewer,
@@ -50,6 +55,7 @@ export interface MyWorkDependencies extends Omit<PresentDependencies, 'types'> {
   readonly database: Pick<Database, 'withTenant' | 'withScope'>;
   readonly clock: { readonly now: () => Date };
   readonly workSources: readonly WorkSource[];
+  readonly delegated: Pick<DelegatedWork, 'delegatorsOf' | 'mayTake'>;
 }
 
 /** The steps that have a kind of their own; any other step is just a step. */
@@ -58,10 +64,13 @@ const KIND_OF_STEP: ReadonlyMap<string, WorkKind> = new Map<string, WorkKind>([
   ['consultantReview', 'consultantReview'],
 ]);
 
-const asCandidate = ({ stepKey, ...item }: OpenWorkItem): WorkCandidate => ({
+const asCandidate = (
+  { stepKey, instanceId: _instance, stepId: _step, ownerUserId: _owner, ...item }: OpenWorkItem,
+  actionable: boolean,
+): WorkCandidate => ({
   ...item,
   kind: KIND_OF_STEP.get(stepKey) ?? 'step',
-  actionable: true,
+  actionable,
 });
 
 /** Due date first and none last, then the id: the order the database gives within a project. */
@@ -132,8 +141,16 @@ export class MyWork {
     const found: WorkCandidate[] = [];
     for (const seat of await this.seats(viewer, filters.project)) {
       await this.deps.database.withScope(seat.scope, async (tx) => {
-        const query = { userId: viewer.userId, recordTypes, after, dueBy, limit };
-        found.push(...(await openWorkItems(tx, query)).map(asCandidate));
+        const actor = { userId: viewer.userId, organisationId: viewer.organisationId };
+        const delegatorIds = await this.deps.delegated.delegatorsOf(tx, actor);
+        const query = { userId: viewer.userId, delegatorIds, recordTypes, after, dueBy, limit };
+        for (const item of await openWorkItems(tx, query)) {
+          // A colleague's item stays in the page when refused, so that paging never stops short.
+          const mine =
+            item.ownerUserId === viewer.userId ||
+            (await this.deps.delegated.mayTake(tx, item, actor));
+          found.push(asCandidate(item, mine));
+        }
         for (const source of sources) {
           found.push(...(await source.waiting(tx, seat, { after, dueBy, limit })));
         }

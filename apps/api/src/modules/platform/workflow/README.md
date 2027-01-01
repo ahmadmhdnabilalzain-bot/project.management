@@ -292,13 +292,17 @@ A person hands their steps to a colleague of the same company, with an end date 
 `POST` and `DELETE /v1/projects/{projectId}/workflow/delegations`.
 
 - Only one's own steps, and only to an active member of the project from the same company.
-- Eligibility is judged when the delegate acts, with the delegate's own permissions. The decision
-  keeps both people: `actor_id` and `acting_for_user_id`. Maker-checker is applied to both.
+- Both people are judged when the delegate acts (Q-3, R-7). The delegate needs their own
+  permission on the record. The person acted for must still be someone the module's resolver would
+  hand the step to: role, outcome, discipline and place. A role change ends what they lend.
 - A chain is followed for at most three hops (`domain/delegation.ts`).
 - `workflow_delegation` is PRV. Another company's transaction, such as a submission that opens a
   reviewer's step, reads only the delegations in force through `workflow_delegations_in_force`.
-- The delegate gets a work item for each step that waits or opens while the delegation runs.
+- No work item is copied. My Work reads the delegators' items when it is asked
+  (`delegated-work.ts`), so a start date, an end date and a revocation need no job and nothing can
+  outlive a delegation or count as a second holder of a step. The delegate gets no notice when a
+  step opens for their colleague.
 
 Troubleshooting: "the delegate cannot decide" is answered by the audit rows `workflow.delegated`
 and `workflow.delegation_revoked` on the project, then by the dates (days in the UAE), the template
-key, and the delegate's own role.
+key, the delegate's own role, and whether the person acted for may still decide that record.

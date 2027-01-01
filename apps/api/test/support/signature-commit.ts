@@ -195,6 +195,7 @@ export async function commit(
         outcome: null,
         commentSha256: null,
         permission: 'submittal:approve',
+        actingForUserId: null,
         client: {
           channel: options.channel ?? 'web_bff',
           appVersion: '1.0.0',

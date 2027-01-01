@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "delegation": "Delegation"
+    "delegation": "Delegation",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",

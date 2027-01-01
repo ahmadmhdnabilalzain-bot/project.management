@@ -57,6 +57,11 @@ interface RoundRow extends Record<string, unknown> {
   readonly awaiting_since: string | null;
   readonly clarifications: StepState['clarifications'];
   readonly submitter_organisation_id: string;
+  readonly tenant_id: string;
+  readonly project_id: string;
+  readonly owner_org_id: string;
+  readonly discipline_code: string | null;
+  readonly location_path: string | null;
 }
 
 /** Each question with the answer that followed it: the engine takes no second one before. */
@@ -80,6 +85,9 @@ function paired(
 
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
+import type { Permission } from '@pm/policy';
+import { ParticipationRepository } from '../../auth-session/index.js';
+import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 /** A company waits for a revision when one of its steps of it is open. */
 export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`
   exists (
@@ -98,6 +106,10 @@ export class SubmittalReviewRepository {
   constructor(
     private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
     private readonly standIns: Pick<StepStandIns, 'of'> = new StepStandIns(),
+    private readonly reviewers: Pick<
+      SubmittalReviewersRepository,
+      'eligible'
+    > = new SubmittalReviewersRepository(new ParticipationRepository()),
   ) {}
 
   async stepOpened(tx: TenantTransaction, step: OpenedReviewStep): Promise<void> {
@@ -215,8 +227,10 @@ export class SubmittalReviewRepository {
              o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
              s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids, i.submitter_id,
              i.template_key, i.template_version, i.submitter_organisation_id,
-             g.awaiting_since, coalesce(g.clarifications, '[]'::jsonb) as clarifications
+             g.awaiting_since, coalesce(g.clarifications, '[]'::jsonb) as clarifications,
+             v.tenant_id, v.project_id, v.owner_org_id, v.discipline_code, l.path as location_path
         from submittal_revisions v
+        left join location_nodes l on l.id = v.location_node_id
          -- A recalled revision is sent again on a new instance, whose cycles start over.
         join workflow_step_all s
           on s.instance_id = v.workflow_instance_id and s.cycle = v.workflow_cycle
@@ -249,7 +263,7 @@ export class SubmittalReviewRepository {
         dueAt: dateOf(row.due_at),
         decidedAt: dateOf(row.decided_at),
         rowVersion: Number(row.row_version),
-        candidateUserIds: await this.peopleOf(tx, row),
+        candidateUserIds: await this.peopleOf(tx, row, step),
         submitterIds: row.submitter_ids,
         submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
@@ -284,13 +298,29 @@ export class SubmittalReviewRepository {
   }
 
   /** The step's people, and for an open step whoever stands in for one of them today. */
-  private async peopleOf(tx: TenantTransaction, row: RoundRow): Promise<readonly string[]> {
+  private async peopleOf(
+    tx: TenantTransaction,
+    row: RoundRow,
+    step: StepDefinition,
+  ): Promise<readonly string[]> {
     const named = row.candidates.map((candidate) => candidate.userId);
     if (row.status !== 'open') return named;
     const standIns = await this.standIns.of(tx, {
       templateKey: row.template_key,
       candidates: row.candidates,
       submitterIds: row.submitter_ids,
+      eligibleNow: (organisationId) =>
+        this.reviewers.eligible(tx, {
+          tenantId: row.tenant_id,
+          projectId: row.project_id,
+          organisationId,
+          permissions: [...new Set(stepOutcomePermissions(step).values())] as Permission[],
+          record: {
+            ownerOrgId: row.owner_org_id,
+            disciplineCode: row.discipline_code,
+            locationPath: row.location_path,
+          },
+        }),
     });
     return [...new Set([...named, ...standIns])];
   }

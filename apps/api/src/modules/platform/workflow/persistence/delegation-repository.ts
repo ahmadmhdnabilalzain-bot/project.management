@@ -7,18 +7,6 @@ import { workflowDelegation } from './schema/delegation-table.js';
 export type DelegationRow = typeof workflowDelegation.$inferSelect;
 export type NewDelegation = Omit<DelegationRow, 'id' | 'createdAt' | 'revokedAt'>;
 
-/** An open work item of one person, as far as a copy of it needs. */
-export interface OpenStepItem {
-  readonly instanceClass: 'wsh' | 'grt' | 'con';
-  readonly instanceId: string;
-  readonly stepId: string;
-  readonly stepKey: string;
-  readonly recordType: string;
-  readonly recordId: string;
-  readonly contractId: string | null;
-  readonly dueAt: Date | null;
-}
-
 export interface RunningRow {
   readonly id: string;
   readonly delegatorUserId: string;
@@ -28,7 +16,7 @@ export interface RunningRow {
   readonly endsOn: string;
 }
 
-/** Delegations, and what granting or ending one reads of the work already handed out. */
+/** Delegations: who has handed their steps to whom. */
 export class DelegationRepository {
   /**
    * The delegations of a company that cover a workflow of the bound project on a day. Read through
@@ -143,29 +131,5 @@ export class DelegationRepository {
       )
       .returning();
     return row ?? null;
-  }
-
-  /** The open items of one person on the bound project. RLS gives the caller's company only. */
-  async openItemsOf(tx: TenantTransaction, userId: string): Promise<readonly OpenStepItem[]> {
-    const result = await tx.execute(sql`
-      select instance_class, instance_id, step_id, step_key, record_type, record_id,
-             null::uuid as contract_id, due_at
-        from work_item where owner_user_id = ${userId} and status = 'open'
-      union all
-      select instance_class, instance_id, step_id, step_key, record_type, record_id,
-             contract_id, due_at
-        from con_work_item where owner_user_id = ${userId} and status = 'open'
-      order by step_id
-    `);
-    return result.rows.map((row) => ({
-      instanceClass: row['instance_class'] as OpenStepItem['instanceClass'],
-      instanceId: row['instance_id'] as string,
-      stepId: row['step_id'] as string,
-      stepKey: row['step_key'] as string,
-      recordType: row['record_type'] as string,
-      recordId: row['record_id'] as string,
-      contractId: row['contract_id'] as string | null,
-      dueAt: row['due_at'] === null ? null : new Date(row['due_at'] as string),
-    }));
   }
 }

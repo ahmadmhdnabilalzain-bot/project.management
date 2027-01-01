@@ -131,6 +131,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/responsibility/responsibility.controller.ts',
   // Tenders: binds the scope the session built for the route's project, unchanged.
   'modules/tendering/tendering.controller.ts',
+  // Ending a delegation: binds the session's scope unchanged; the id is the only input.
   'modules/platform/workflow/delegation.commands.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
@@ -158,6 +159,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
+  'modules/site/minutes/minutes.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
   'modules/site/weather/weather-entry.service.ts',
@@ -295,6 +297,7 @@ const PARTY_BINDING_FILES = [
   // from the request.
   'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
+  'modules/site/minutes/minutes.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
   // actor. It binds that scope unchanged: nothing from headers or body.

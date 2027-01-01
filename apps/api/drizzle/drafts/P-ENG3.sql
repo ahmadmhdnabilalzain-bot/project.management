@@ -78,5 +78,8 @@ CREATE POLICY "grt_copy_delete" ON "submittal_clarification_answers" AS RESTRICT
 --> statement-breakpoint
 ALTER TABLE "submittal_clarification_answers" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
+-- Parts of a submittal revision: visible with it, and never moved to another one.
+SELECT public.grt_declare_child_table('submittal_clarification_answers'::regclass, 'submittal_revision', 'submittal_revision_id');
+--> statement-breakpoint
 -- An answer is evidence: written once, never changed.
 GRANT SELECT, INSERT ON "submittal_clarification_answers" TO "pm_app";

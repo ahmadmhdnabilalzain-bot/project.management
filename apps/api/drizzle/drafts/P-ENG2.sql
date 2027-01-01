@@ -11,7 +11,10 @@ CREATE INDEX "workflow_template_version_scope_idx" ON "workflow_template_version
 --> statement-breakpoint
 -- The clarification pause (ADR-0014 D3): a question waits on an open step, the clock may stop.
 -- Rollback: drop the triggers, the function and the three columns, set 'paused' timers to
--- 'cancelled' and restore the old status checks.
+-- 'cancelled', restore the old status checks, and on all three timer tables drop the partial
+-- unique index and put back the unique constraint `*_workflow_timer_step_kind_level_uq`. The
+-- constraint needs one row per step, kind and level: delete the cancelled rows that have a
+-- replacement first.
 ALTER TABLE "workflow_step" ADD COLUMN "awaiting_since" timestamp with time zone;
 --> statement-breakpoint
 ALTER TABLE "workflow_step" ADD COLUMN "remaining_business_ms" bigint;

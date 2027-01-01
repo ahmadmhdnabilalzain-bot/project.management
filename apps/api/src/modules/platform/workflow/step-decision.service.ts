@@ -48,6 +48,8 @@ export interface DecidableStep {
   /** The permission the outcome needs. */
   readonly permission: Permission;
   readonly resource: ResourceContext;
+  /** Whose step the caller takes as their delegate, or null in their own name. */
+  readonly actingForUserId: string | null;
 }
 
 export interface StepDecisionDependencies {
@@ -227,7 +229,14 @@ export class StepDecisionService {
         ? undefined
         : stepOutcomePermissions(definition).get(request.outcome);
     const permission = (outcomePermission ?? definition.permission) as Permission;
-    const actingFor = await this.dependencies.engine.actingFor(tx, state, step, request.actor);
+    const actingFor = await this.dependencies.engine.actingFor(
+      tx,
+      state,
+      step,
+      request.actor,
+      // A question has no outcome; the step's own permission guards it.
+      request.outcome,
+    );
     const resource: ResourceContext = {
       ...(await module.policyResource(tx, record)),
       tenantId: state.tenantId,
@@ -268,6 +277,7 @@ export class StepDecisionService {
       definition,
       permission,
       resource,
+      actingForUserId: actingFor,
     };
   }
 
