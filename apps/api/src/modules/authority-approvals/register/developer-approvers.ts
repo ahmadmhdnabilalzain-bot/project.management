@@ -30,7 +30,8 @@ export async function developerApprovers(
   // In turn: the transaction holds one connection.
   for (const { userId, organisationId } of seated) {
     const principal = (await seatOf(tx, { tenantId, userId, projectId }))?.principal;
-    if (principal === undefined || principal.suspended === true) continue;
+    // `decide` itself refuses an approval to a suspended seat.
+    if (principal === undefined) continue;
     const resource = registerResource(principal, projectId);
     if (decide({ principal, permission: 'noc:approve', resource }).effect === 'allow') {
       found.push({ userId, organisationId });
