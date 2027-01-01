@@ -14,7 +14,7 @@ const WIDGETS = [
   card('W02', 'Ball in court', 'الطرف المسؤول عن الإجراء التالي', 'ready'),
   card('W06', 'Submittals status', 'حالة طلبات الاعتماد', 'ready'),
   card('W05', 'Open RFIs', 'طلبات المعلومات المفتوحة', 'ready'),
-  card('W32', 'Approval queue', 'قائمة الاعتماد', 'ready'),
+  card('W32', 'Waiting for your approval', 'بانتظار اعتمادكم', 'ready'),
   card('W27', 'Drawing register status', 'حالة سجل المخططات', 'ready'),
   card('W22', 'Meetings and actions', 'الاجتماعات والإجراءات', 'not_built'),
 ];

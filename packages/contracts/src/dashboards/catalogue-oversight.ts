@@ -92,7 +92,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     'R1',
     { allOf: ['approval_step:review'] },
     { module: 'platform', port: 'ApprovalQueue' },
-    { en: 'Approval queue with SLA clock', ar: 'قائمة الموافقات مع مؤقت الاتفاقية' },
+    { en: 'Waiting for your approval', ar: 'بانتظار اعتمادكم' },
     { version: 2, schema: workListWidgetSchema },
   ),
   widget(
