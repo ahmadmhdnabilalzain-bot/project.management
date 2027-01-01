@@ -1,4 +1,5 @@
 import {
+  blockerChoicesRoute,
   blockerDetailSchema,
   blockerDirectorySchema,
   editBlockerRoute,
@@ -333,6 +334,51 @@ describe('raising a blocker', () => {
 
     expect(await heading('Page not found')).toBeInTheDocument();
     expect(screen.queryByLabelText('Title in English')).not.toBeInTheDocument();
+  });
+
+  it('keeps_the_form_away_when_the_signal_is_lost_after_a_refusal', async () => {
+    const server: FakeBlockers = {
+      failOnce: { getBlockerChoices: [refusal(404, 'NOT_FOUND', 'getBlockerChoices')] },
+    };
+    const { sent } = await open(`${REGISTER}/new`, server);
+    await heading('Page not found');
+
+    server.failOnce = { getBlockerChoices: [new TypeError('Failed to fetch')] };
+    act(() => {
+      draftsChanged();
+    });
+    await waitFor(() => {
+      expect(sent(blockerChoicesRoute)).toHaveLength(2);
+    });
+
+    expect(await heading('Page not found')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Title in English')).not.toBeInTheDocument();
+  });
+
+  it('brings_the_form_and_its_title_back_when_access_returns', async () => {
+    await open(`${REGISTER}/new`, {
+      failOnce: { getBlockerChoices: [refusal(404, 'NOT_FOUND', 'getBlockerChoices')] },
+    });
+    await heading('Page not found');
+
+    act(() => {
+      draftsChanged();
+    });
+
+    expect(await screen.findByLabelText('Title in English')).toBeInTheDocument();
+    expect(document.title).not.toContain('Page not found');
+  });
+
+  it('asks_again_on_the_next_visit_after_a_refusal', async () => {
+    const { router } = await open(`${REGISTER}/new`, {
+      failOnce: { getBlockerChoices: [refusal(404, 'NOT_FOUND', 'getBlockerChoices')] },
+    });
+    await heading('Page not found');
+
+    await act(() => router.navigate({ to: REGISTER }));
+    await act(() => router.navigate({ to: `${REGISTER}/new` }));
+
+    expect(await screen.findByLabelText('Title in English')).toBeInTheDocument();
   });
 
   it('asks_for_what_is_missing_and_sends_nothing', async () => {

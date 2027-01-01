@@ -2,7 +2,6 @@ import type { BlockerDirectory } from '@pm/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/api-client-context';
-import { ApiError } from '../../api/errors';
 import { ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useCan } from '../../shell/permissions';
@@ -20,22 +19,39 @@ import { WaitingList } from './waiting-list';
 
 /** Raising a blocker: who is stopped, by whom, where, and by when it must be cleared. */
 export function NewBlockerPage() {
-  const { t } = useTranslation('blockers');
-  useDocumentTitle(t('form.newTitle'));
   const projectId = useProjectId() ?? '';
-  const can = useCan();
   const client = useApiClient();
   const choices = useBlockerChoices(projectId);
-  const { outbox, drafts, error } = useDrafts(projectId);
+  const device = useDrafts(projectId);
   // Sent from the page's own code too: a part that failed to load without a signal stays failed
   // until a reload, and whoever can write here must also be able to send.
   useEffect(() => startSending(client), [client]);
-  // An answer that refuses is not a lost signal. Hidden and missing look the same.
-  const refusal = choices.error;
-  const refused = refusal instanceof ApiError && (refusal.status === 404 || refusal.status === 403);
-  if (refused) {
-    return <NotFoundPage />;
-  }
+
+  if (choices.data === null) return <NotFoundPage />;
+  return (
+    <RaisePage
+      projectId={projectId}
+      directory={choices.data}
+      error={device.error ?? choices.error}
+      outbox={device.outbox}
+      drafts={device.drafts}
+    />
+  );
+}
+
+interface RaisePageProps {
+  readonly projectId: string;
+  readonly directory: BlockerDirectory | undefined;
+  readonly outbox: Outbox<BlockerDraft> | undefined;
+  readonly drafts: readonly Draft<BlockerDraft>[] | undefined;
+  readonly error: Error | null;
+}
+
+/** Its own component, so that the title is set again when it takes the place of "Page not found". */
+function RaisePage({ projectId, directory, outbox, drafts, error }: RaisePageProps) {
+  const { t } = useTranslation('blockers');
+  useDocumentTitle(t('form.newTitle'));
+  const can = useCan();
 
   return (
     <>
@@ -50,10 +66,10 @@ export function NewBlockerPage() {
           ],
         })}
       />
-      {outbox && drafts && choices.data ? (
-        <Workspace projectId={projectId} directory={choices.data} outbox={outbox} drafts={drafts} />
-      ) : error || choices.error ? (
-        <ErrorState title={t('offline.unavailable')} error={error ?? choices.error} />
+      {outbox && drafts && directory ? (
+        <Workspace projectId={projectId} directory={directory} outbox={outbox} drafts={drafts} />
+      ) : error ? (
+        <ErrorState title={t('offline.unavailable')} error={error} />
       ) : (
         <Skeleton className="h-64" />
       )}
