@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeAuthApps } from './support/auth-session-harness.js';
 import {
@@ -203,5 +204,70 @@ describe('a subcontractor named by the main contractor', () => {
     expect(response.statusCode, response.body).toBe(201);
     const hidden = await consultant.browser.request('GET', invitations(tender));
     expect(hidden.statusCode).toBe(404);
+  });
+});
+
+/** The same with no service in the way (RULINGS §18). */
+describe('the database', () => {
+  it('shows and changes the invitations of a tender only for its members', async () => {
+    // An MEP tender: it may still be drafted after the stage has moved on above.
+    const created = await draft(consultant, ownerTender(developer.participantId, 'mep_contract'));
+    expect(created.statusCode, created.body).toBe(201);
+    const { id } = created.json<{ id: string }>();
+    expect((await invite(consultant, id, bidder)).statusCode).toBe(201);
+    const { otherContractor } = world.members;
+    const organisationOfOutsider = await organisationOf(otherContractor);
+    const outsider = {
+      tenantId: TENANT,
+      projectId: PROJECT,
+      participantId: otherContractor.participantId,
+    };
+
+    await world.database.withScope(outsider, async (tx) => {
+      const seen = await tx.execute(sql`select 1 from tender_invitations where tender_id = ${id}`);
+      const removed = await tx.execute(sql`delete from tender_invitations where tender_id = ${id}`);
+
+      expect([seen.rowCount, removed.rowCount]).toEqual([0, 0]);
+    });
+    const added = world.database.withScope(outsider, (tx) =>
+      tx.execute(sql`
+        insert into tender_invitations (tenant_id, project_id, tender_id, bidder_org_id,
+          invited_by)
+        values (${TENANT}, ${PROJECT}, ${id}, ${organisationOfOutsider}, ${otherContractor.userId})`),
+    );
+
+    await expect(added).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  /** A suspended member still sees the tender, so only the write policy stops the removal. */
+  it('lets a suspended member read an invitation and not remove it', async () => {
+    const created = await draft(consultant, ownerTender(developer.participantId, 'mep_contract'));
+    const { id } = created.json<{ id: string }>();
+    expect((await invite(consultant, id, bidder)).statusCode).toBe(201);
+    const setStatus = (status: string) =>
+      world.run(`update participants set status = $2 where id = $1`, [
+        consultant.participantId,
+        status,
+      ]);
+    await setStatus('suspended');
+    try {
+      const runner = {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        participantId: consultant.participantId,
+      };
+      await world.database.withScope(runner, async (tx) => {
+        const seen = await tx.execute(
+          sql`select 1 from tender_invitations where tender_id = ${id}`,
+        );
+        const removed = await tx.execute(
+          sql`delete from tender_invitations where tender_id = ${id}`,
+        );
+
+        expect([seen.rowCount, removed.rowCount]).toEqual([1, 0]);
+      });
+    } finally {
+      await setStatus('active');
+    }
   });
 });
