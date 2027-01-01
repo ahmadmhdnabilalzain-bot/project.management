@@ -111,6 +111,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'dsr_work_lines.description': {
     guardedBy: 'addDsrWorkLineRequestSchema.description (moneyFreeText)',
   },
+  'dsr_work_lines.discipline_code': {
+    guardedBy: 'addDsrWorkLineRequestSchema.disciplineCode (moneyFreeText)',
+  },
   'dsr_work_lines.lang': { notFreeText: 'CHECK list' },
   'dsr_work_lines.uom': {
     guardedBy: 'addDsrWorkLineRequestSchema.uom (moneyFreeText, and with its quantity)',

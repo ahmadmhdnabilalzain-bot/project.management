@@ -19,3 +19,15 @@ describe('the quantity of a work line', () => {
     },
   );
 });
+
+describe('the trade of a work line', () => {
+  it.each([addDsrWorkLineRequestSchema, updateDsrWorkLineRequestSchema])(
+    'is a code, never a price',
+    (schema) => {
+      const withCode = (disciplineCode: string) => ({ ...line(40, 'm2'), disciplineCode });
+
+      expect(schema.safeParse(withCode('CIV')).success).toBe(true);
+      expect(schema.safeParse(withCode('AED5000')).success).toBe(false);
+    },
+  );
+});
