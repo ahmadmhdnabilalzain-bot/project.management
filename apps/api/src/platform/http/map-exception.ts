@@ -33,6 +33,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [VARIATION_PROBLEM_CODES.variationReviewerMissing]: 'Variation Reviewer Missing',
   [VARIATION_PROBLEM_CODES.deviationAlreadyDecided]: 'Step No Longer Possible',
   [VARIATION_PROBLEM_CODES.deviationLocationRequired]: 'Location Required',
+  [VARIATION_PROBLEM_CODES.deviationBaselineRequired]: 'Baseline Required',
+  [VARIATION_PROBLEM_CODES.deviationReviewerMissing]: 'Deviation Reviewer Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

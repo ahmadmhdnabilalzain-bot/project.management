@@ -87,20 +87,16 @@ describe('the register row of a deviation', () => {
     expect(await refused('leadConsultant', set(id, sql`status = 'raised'`))).toBe(CHECK);
   });
 
-  it('is not assessed or decided by anybody yet', async () => {
+  it('takes no kind, owner flag, number or decision from anyone on the side', async () => {
     const id = await raised();
-    for (const status of ['under_assessment', 'accepted', 'rejected', 'closed']) {
-      for (const who of ['mainContractor', 'supervision', 'developer'] as const) {
-        expect(await refused(who, set(id, sql`status = ${status}`)), status).toBe(CHECK);
-      }
-    }
     for (const change of [
-      sql`ref = 'DEV-1'`,
       sql`source_kind = 'value_engineering'`,
       sql`owner_approval_required = false`,
-      sql`decision = 'accepted'`,
     ]) {
       expect(await refused('mainContractor', set(id, change))).toBe(DENIED);
+    }
+    for (const change of [sql`ref = 'DEV-9'`, sql`decision = 'accepted', decided_at = now()`]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
     }
   });
 
@@ -163,5 +159,120 @@ describe('a suspended party', () => {
     } finally {
       await status('active');
     }
+  });
+});
+
+/** Starts the assessment as the engineer on the contract does. */
+const start = (id: string, extra: SQL = sql``) =>
+  set(
+    id,
+    sql`status = 'under_assessment', ref = ${`DEV-${id.slice(0, 8)}`}, spec_section_ref = '09 30 00'${extra}`,
+  );
+const accept = sql`status = 'accepted', decision = 'accepted', decided_at = now()`;
+const reject = sql`status = 'rejected', decision = 'rejected_rework', decided_at = now()`;
+const ownerFlag = async (id: string) =>
+  (
+    await rows(
+      'supervision',
+      sql`select owner_approval_required as owner from deviations where id = ${id}`,
+    )
+  )[0]?.['owner'];
+
+describe('the chain of a deviation', () => {
+  beforeAll(async () => {
+    await rows(
+      'developer',
+      sql`insert into contract_approval_policies
+            (tenant_id, project_id, contract_id, currency, owner_approval_always,
+             owner_reserved_deviation_severities, set_by_participant_id)
+          values (${TENANT}, ${PROJECT}, ${ids.main}, 'AED', false, '{major}', ${PARTY.developer})`,
+    );
+  });
+
+  it('is started by a consultant of the contract, with a number and a clause', async () => {
+    const id = await raised();
+    for (const who of ['mainContractor', 'developer'] as const) {
+      expect(await refused(who, start(id)), who).toBe(CHECK);
+    }
+    expect(await refused('supervision', set(id, sql`status = 'under_assessment'`))).toBe(CHECK);
+    await rows('supervision', start(id));
+    expect(await ownerFlag(id)).toBe(false);
+  });
+
+  it.each([
+    ['a severity the contract reserves', sql`, severity = 'major'`],
+    ['a critical one', sql`, severity = 'critical'`],
+    ['one that touches an authority approval', sql`, affects_authority_approval = true`],
+  ])('goes to the owner for %s', async (_, extra) => {
+    const id = await raised();
+    await rows('supervision', start(id, extra));
+    expect(await ownerFlag(id)).toBe(true);
+    expect(await refused('supervision', set(id, accept))).toBe(CHECK);
+  });
+
+  it('goes to the owner when it has a cost, which is then frozen', async () => {
+    const id = await raised();
+    await rows('mainContractor', insertCost(id, 'mainContractor'));
+    await rows('supervision', start(id));
+    expect(await ownerFlag(id)).toBe(true);
+    const late = await raised();
+    await rows('supervision', start(late));
+    expect(await refused('mainContractor', insertCost(late, 'mainContractor'))).toBe(DENIED);
+  });
+
+  it('is accepted by the consultant where the owner need not, and by nobody else', async () => {
+    const id = await raised();
+    await rows('supervision', start(id));
+    for (const who of ['mainContractor', 'developer'] as const) {
+      expect(await refused(who, set(id, accept)), who).toBe(CHECK);
+    }
+    expect(await refused('supervision', set(id, sql`status = 'awaiting_owner'`))).toBe(CHECK);
+    expect(await refused('supervision', set(id, sql`status = 'accepted'`))).toBe(CHECK);
+    await rows('supervision', set(id, accept));
+    expect(await refused('supervision', set(id, reject))).toBe(CHECK);
+  });
+
+  it('waits for the owner, whom the consultant cannot stand in for', async () => {
+    const id = await raised();
+    await rows('supervision', start(id, sql`, severity = 'major'`));
+    await rows('supervision', set(id, sql`status = 'awaiting_owner'`));
+    for (const who of ['supervision', 'mainContractor'] as const) {
+      expect(await refused(who, set(id, accept)), who).toBe(CHECK);
+    }
+    await rows('developer', set(id, accept));
+  });
+
+  it('keeps its words, gravity and number once started', async () => {
+    const id = await raised('leadConsultant');
+    await rows('supervision', start(id));
+    for (const change of [
+      sql`title_en = 'Later'`,
+      sql`severity = 'critical'`,
+      sql`spec_section_ref = 'x'`,
+      sql`ref = 'DEV-0'`,
+    ]) {
+      for (const who of ['leadConsultant', 'supervision'] as const) {
+        expect(await refused(who, set(id, change)), who).toBe(CHECK);
+      }
+    }
+  });
+
+  it('follows the policy through a mirror that only the employer writes', async () => {
+    const mirror = sql`select owner_always from deviation_owner_rules where contract_id = ${ids.main}`;
+    expect(await rows('supervision', mirror)).toEqual([{ owner_always: false }]);
+    const loosen = sql`update deviation_owner_rules set reserved_severities = '{}'
+                        where contract_id = ${ids.main} returning contract_id`;
+    for (const who of ['mainContractor', 'supervision'] as const) {
+      expect(await rows(who, loosen), who).toEqual([]);
+    }
+    await rows(
+      'developer',
+      sql`update contract_approval_policies set owner_approval_always = true
+           where contract_id = ${ids.main}`,
+    );
+    expect(await rows('supervision', mirror)).toEqual([{ owner_always: true }]);
+    const id = await raised();
+    await rows('supervision', start(id));
+    expect(await ownerFlag(id)).toBe(true);
   });
 });

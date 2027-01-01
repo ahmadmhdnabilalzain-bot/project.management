@@ -90,6 +90,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'DeviationService.withdraw: deviation:edit, and the company that raised it.',
   'DeviationController.supersede':
     'DeviationService.supersede: deviation:review; the database asks for a reviewer on the contract.',
+  'DeviationController.startAssessment':
+    'DeviationService.lock: deviation:review, and a consultant of the main contract.',
   'DeviationCostController.read':
     'DeviationCostService.read: the money side of the contract, deviation:view.',
   'DeviationCostController.put':

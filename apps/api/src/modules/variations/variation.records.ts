@@ -25,6 +25,7 @@ export type VariationAuditAction =
   | 'deviation.updated'
   | 'deviation.withdrawn'
   | 'deviation.superseded'
+  | 'deviation.assessment_started'
   | 'deviation.cost_set'
   | 'deviation.cost_read'
   | 'deviation.cost_refused';
@@ -76,6 +77,17 @@ export class VariationRecords {
       after: { projectId: row.projectId, status: row.status },
     });
     await this.announce(tx, row, { type: 'system' });
+  }
+
+  /** The status of a deviation that follows a step of its chain. It has no event of its own. */
+  async deviationFollowed(tx: TenantTransaction, row: RecordedChange): Promise<void> {
+    await this.audit.record(tx, {
+      actorType: 'system',
+      action: 'deviation.status_changed',
+      recordType: 'deviation',
+      recordId: row.id,
+      after: { projectId: row.projectId, status: row.status },
+    });
   }
 
   /** A change of the register row: on record, and announced. */

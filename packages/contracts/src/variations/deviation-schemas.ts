@@ -66,6 +66,16 @@ export const editDeviationSchema = z
 
 export const deviationReasonSchema = z.strictObject({ reason });
 
+/**
+ * What the assessing consultant states before the chain starts (design §5.4): how grave it is, and
+ * the clause it departs from where the raiser named none.
+ */
+export const startDeviationAssessmentSchema = z.strictObject({
+  severity: finding.severity,
+  affectsAuthorityApproval: finding.affectsAuthorityApproval,
+  specSectionRef: moneyFreeText(z.string().trim().min(1).max(MAX_CLAUSE)).optional(),
+});
+
 export const deviationSchema = z.strictObject({
   id: z.uuid(),
   contractId: z.uuid(),
@@ -93,6 +103,8 @@ export const deviationDetailSchema = deviationSchema.extend({
   description: z.string(),
   lang: language,
   actions: z.array(z.enum(DEVIATION_ACTIONS)),
+  /** The step of the chain this caller may decide, through the workflow routes. */
+  openStep: z.strictObject({ stepId: z.uuid(), rowVersion: z.int() }).nullable(),
 });
 
 export const deviationListQuerySchema = z.strictObject({
@@ -123,6 +135,7 @@ export const deviationCostSchema = deviationCostInputSchema.extend({ rowVersion:
 export type CreateDeviation = z.infer<typeof createDeviationSchema>;
 export type EditDeviation = z.infer<typeof editDeviationSchema>;
 export type DeviationReason = z.infer<typeof deviationReasonSchema>;
+export type StartDeviationAssessment = z.infer<typeof startDeviationAssessmentSchema>;
 export type Deviation = z.infer<typeof deviationSchema>;
 export type DeviationDetail = z.infer<typeof deviationDetailSchema>;
 export type DeviationList = z.infer<typeof deviationListSchema>;

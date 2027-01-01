@@ -21,6 +21,26 @@ const actorOf = ({ principal, participantId }: ContractCaller) => ({
   participantId,
 });
 
+/** The open step the caller may decide, by the people it opened for. */
+export async function openStepOf(
+  engine: Pick<RoundEngine, 'get'>,
+  tx: TenantTransaction,
+  { principal }: ContractCaller,
+  instanceId: string | null,
+): Promise<VariationDetail['openStep']> {
+  if (instanceId === null) return null;
+  const { state } = await engine.get(tx, instanceId);
+  const step = state.steps.find(
+    (one) =>
+      one.status === 'open' &&
+      one.candidates.some(
+        (candidate) =>
+          candidate.userId === principal.userId && candidate.organisationId === principal.orgId,
+      ),
+  );
+  return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
+}
+
 export class VariationRounds {
   constructor(
     private readonly engine: RoundEngine,
@@ -68,23 +88,12 @@ export class VariationRounds {
     await this.engine.systemWithdraw(tx, { instanceId: state.id, reasonCode: 'cancelled' });
   }
 
-  /** The open step the caller may decide, by the people it opened for. */
-  async openStep(
+  openStep(
     tx: TenantTransaction,
-    { principal }: ContractCaller,
+    caller: ContractCaller,
     row: StoredVariation,
   ): Promise<VariationDetail['openStep']> {
-    if (row.workflowInstanceId === null) return null;
-    const { state } = await this.engine.get(tx, row.workflowInstanceId);
-    const step = state.steps.find(
-      (one) =>
-        one.status === 'open' &&
-        one.candidates.some(
-          (candidate) =>
-            candidate.userId === principal.userId && candidate.organisationId === principal.orgId,
-        ),
-    );
-    return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
+    return openStepOf(this.engine, tx, caller, row.workflowInstanceId);
   }
 
   private async open(

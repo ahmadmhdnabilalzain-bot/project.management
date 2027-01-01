@@ -1,6 +1,6 @@
 /**
  * The deviation register: raising, changing, withdrawing and marking a duplicate. Every write takes
- * the row's lock and the caller's version. Assessment and approval are not here yet.
+ * the row's lock and the caller's version. The start of an assessment is its own service.
  */
 import type {
   CreateDeviation,
@@ -14,7 +14,10 @@ import type { Permission } from '@pm/policy';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
-import { getContract, type ContractCaller } from '../../contracts/index.js';
+import { contractParties, getContract, type ContractCaller } from '../../contracts/index.js';
+import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
+import { ASSESSOR_ROLES } from '../approval/variation.reviewers.js';
+import { openStepOf } from '../approval/variation.rounds.js';
 import type { VariationDecisions } from '../variation.decisions.js';
 import {
   contractKindNotSupported,
@@ -39,12 +42,14 @@ export interface DeviationServiceDependencies {
   readonly decisions: VariationDecisions;
   readonly records: VariationRecords;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly engine: Pick<WorkflowEngineService, 'get'>;
 }
 
 const PERMISSION_OF: Readonly<Record<DeviationRegisterAction, Permission>> = {
   edit: 'deviation:edit',
   withdraw: 'deviation:edit',
   supersede: 'deviation:review',
+  start_assessment: 'deviation:review',
 };
 const REGISTER_ACTIONS = Object.keys(PERMISSION_OF) as DeviationRegisterAction[];
 
@@ -79,7 +84,7 @@ export class DeviationService {
     await this.deps.decisions.require(tx, caller, 'deviation:view');
     const row = await repository.findDeviation(tx, id);
     if (row === undefined) throw deviationNotFound();
-    return this.detail(caller, row);
+    return this.detail(tx, caller, row);
   }
 
   async create(
@@ -107,7 +112,7 @@ export class DeviationService {
       createdBy: principal.userId,
     });
     await this.deps.records.note(tx, caller, 'deviation.raised', row.id);
-    return this.detail(caller, row);
+    return this.detail(tx, caller, row);
   }
 
   async edit(
@@ -127,7 +132,7 @@ export class DeviationService {
     );
     const stored = await repository.updateDeviation(tx, id, given);
     await this.deps.records.note(tx, caller, 'deviation.updated', id);
-    return this.detail(caller, stored);
+    return this.detail(tx, caller, stored);
   }
 
   withdraw(
@@ -163,11 +168,11 @@ export class DeviationService {
     const status = action === 'withdraw' ? 'withdrawn' : 'superseded';
     const stored = await repository.updateDeviation(tx, id, { status, endReason: reason });
     await this.deps.records.note(tx, caller, `deviation.${status}`, id);
-    return this.detail(caller, stored);
+    return this.detail(tx, caller, stored);
   }
 
   /** `404` unless visible, `403` unless the role and the company allow the step. */
-  private async lock(
+  async lock(
     tx: TenantTransaction,
     caller: ContractCaller,
     id: string,
@@ -177,7 +182,7 @@ export class DeviationService {
     await this.deps.decisions.require(tx, caller, 'deviation:view');
     const seen = await repository.findDeviation(tx, id);
     if (seen === undefined) throw deviationNotFound();
-    if (!this.mayTake(caller, seen, action)) throw variationForbidden();
+    if (!(await this.mayTake(tx, caller, seen, action))) throw variationForbidden();
     await this.deps.decisions.require(tx, caller, PERMISSION_OF[action]);
     const locked = await repository.findDeviation(tx, id, { lock: true });
     // Row security lets only the raiser and the main contract's parties lock.
@@ -188,14 +193,23 @@ export class DeviationService {
     return locked;
   }
 
-  /** The raiser changes and withdraws its finding; a consultant marks another's as a duplicate. */
-  private mayTake(
-    { principal }: ContractCaller,
+  /**
+   * The raiser changes and withdraws its finding. A consultant marks a duplicate; an assessment is
+   * started by a consultant on the contract that did not raise the finding as a contractor.
+   */
+  private async mayTake(
+    tx: TenantTransaction,
+    { principal, participantId }: ContractCaller,
     row: StoredDeviation,
     action: DeviationRegisterAction,
-  ): boolean {
-    if (action === 'supersede') return principal.partyType === 'consultant';
-    return row.raisedByOrgId === principal.orgId;
+  ): Promise<boolean> {
+    if (action === 'edit' || action === 'withdraw') return row.raisedByOrgId === principal.orgId;
+    if (principal.partyType !== 'consultant') return false;
+    if (action === 'supersede') return true;
+    const parties = await contractParties(tx, row.contractId);
+    return parties.some(
+      (party) => party.participantId === participantId && ASSESSOR_ROLES.includes(party.role),
+    );
   }
 
   private async assertLocation(
@@ -213,16 +227,22 @@ export class DeviationService {
     this.deps.moneyGuard.checkAll({ titleEn, titleAr, description, specSectionRef });
   }
 
-  private detail(caller: ContractCaller, row: StoredDeviation): DeviationDetail {
-    const allowed = deviationActionsOf(row.status as Deviation['status']);
-    return toDeviationDetail(
-      row,
-      REGISTER_ACTIONS.filter(
-        (action) =>
-          allowed.includes(action) &&
-          this.mayTake(caller, row, action) &&
-          this.deps.decisions.may(caller, PERMISSION_OF[action]),
-      ),
-    );
+  async detail(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    row: StoredDeviation,
+  ): Promise<DeviationDetail> {
+    const actions: DeviationRegisterAction[] = [];
+    for (const action of REGISTER_ACTIONS) {
+      if (
+        deviationActionsOf(row.status as Deviation['status']).includes(action) &&
+        this.deps.decisions.may(caller, PERMISSION_OF[action]) &&
+        (await this.mayTake(tx, caller, row, action))
+      ) {
+        actions.push(action);
+      }
+    }
+    const openStep = await openStepOf(this.deps.engine, tx, caller, row.workflowInstanceId);
+    return toDeviationDetail(row, actions, openStep);
   }
 }

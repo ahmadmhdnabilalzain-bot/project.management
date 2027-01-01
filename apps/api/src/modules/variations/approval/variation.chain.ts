@@ -1,12 +1,7 @@
 /** The approval chain of a variation (design §5.5, template `05.variation`). */
-import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import {
-  TemplateRepository,
-  WORKFLOW_RULES,
-  WorkflowRuleError,
-} from '../../platform/workflow/index.js';
 import { VARIATION_STEPS } from '../domain/approval.js';
+import { ensureChain } from './ensure-chain.js';
 
 export const VARIATION_TEMPLATE_KEY = '05.variation';
 
@@ -56,33 +51,9 @@ export const DEFAULT_VARIATION_CHAIN = {
   ],
 } as const;
 
-const templates = new TemplateRepository();
-
-/** A tenant that published its own chain, or holds this revision, is left alone. */
-async function isDue(tx: TenantTransaction): Promise<boolean> {
-  try {
-    const latest = await templates.load(tx, VARIATION_TEMPLATE_KEY);
-    return (
-      latest.publishedBy === null &&
-      (latest.definition.revision ?? 0) < DEFAULT_VARIATION_CHAIN.revision
-    );
-  } catch (error) {
-    if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) return true;
-    throw error;
-  }
-}
-
-/** Gives a tenant the product's chain at its first submit, so it never fails for lack of set-up. */
-export async function ensureVariationChain(tx: TenantTransaction, tenantId: string): Promise<void> {
-  if (!(await isDue(tx))) return;
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${VARIATION_TEMPLATE_KEY}`}, 0))`,
-  );
-  if (!(await isDue(tx))) return;
-  await templates.publish(tx, {
-    tenantId,
+/** Gives a tenant the product's chain at its first submit. */
+export const ensureVariationChain = (tx: TenantTransaction, tenantId: string): Promise<void> =>
+  ensureChain(tx, tenantId, {
     templateKey: VARIATION_TEMPLATE_KEY,
     definition: DEFAULT_VARIATION_CHAIN,
-    publishedBy: null,
   });
-}

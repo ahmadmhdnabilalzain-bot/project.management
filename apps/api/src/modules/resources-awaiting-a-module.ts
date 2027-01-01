@@ -42,7 +42,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   dashboard
   delay_event
   delivery
-  deviation
   dispute_matter
   dlc
   dlp

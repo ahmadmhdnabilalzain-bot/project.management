@@ -33,6 +33,7 @@ import {
   contract,
   tenantProjectScope,
 } from '../../../contracts/index.js';
+import { employerPolicyWrites } from '../../persistence/policies.js';
 import { variation } from '../../persistence/schema.js';
 import { DEVIATION_DECISIONS } from '../domain/types.js';
 import {
@@ -178,5 +179,31 @@ export const deviationCommercial = pgTable(
     onVisibleDeviation(table),
     contractorCostInsert(table),
     contractorCostUpdate(table),
+  ],
+).enableRLS();
+
+/**
+ * What of a contract's approval policy says who decides a deviation, and no money: the consultant
+ * who starts an assessment may not read the policy itself. Written only by the trigger that follows
+ * `contract_approval_policies`. No row: the owner decides.
+ */
+export const deviationOwnerRule = pgTable(
+  'deviation_owner_rules',
+  {
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    contractId: uuid('contract_id').notNull(),
+    ownerAlways: boolean('owner_always').notNull(),
+    reservedSeverities: text('reserved_severities').array().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'deviation_owner_rules_pk', columns: [table.tenantId, table.contractId] }),
+    foreignKey({
+      name: 'deviation_owner_rules_contract_fk',
+      columns: [table.tenantId, table.projectId, table.contractId],
+      foreignColumns: [contract.tenantId, contract.projectId, contract.id],
+    }).onDelete('restrict'),
+    tenantProjectScope(table),
+    ...employerPolicyWrites(table),
   ],
 ).enableRLS();

@@ -47,10 +47,18 @@ the contractor alone, and stated by the contractor while the row is `raised`.
   (`domain/raisable.ts`).
 - The raiser changes or withdraws its finding. A consultant on the contract
   marks a duplicate.
-- Assessment, the owner's decision, conversion to a variation and closing are not
-  built. The database refuses them and grants no decision column.
-  `domain/owner-rule.ts` and `closingBlock` are their rules, tested and not yet
-  called.
+- A consultant on the contract starts the assessment (`deviation-assessment.service.ts`):
+  it states the gravity and the clause, the record is numbered `DEV-…`, and the
+  chain `05.deviation` begins. The design manager of the lead consultant decides;
+  the person who raised the finding does not.
+- The database sets `owner_approval_required` (trigger `deviations_keep_history`):
+  any cost, `critical`, an authority approval, value engineering, or the contract's
+  policy. The consultant cannot read the policy, so its two flags without money are
+  mirrored into `deviation_owner_rules`.
+- The owner's step needs a signature that cannot be made yet, so such a deviation
+  stays at `awaiting_owner`.
+- Conversion to a variation, closing, conditions of an acceptance and baseline
+  links are not built. `closingBlock` is the closing rule, tested and not yet called.
 
 ## Where to look
 
@@ -68,6 +76,5 @@ and every response carries a request id that the logs repeat.
 
 ## Not here yet
 
-Prior approval and the emergency path, the assessment of a deviation, extensions
-of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
+Prior approval and the emergency path, closing a deviation, extensions of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
 clarification pause wait for the engine work (P-ENG2).

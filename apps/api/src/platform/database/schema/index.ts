@@ -210,4 +210,5 @@ export {
 export {
   deviation,
   deviationCommercial,
+  deviationOwnerRule,
 } from '../../../modules/variations/deviation/persistence/schema.js';
