@@ -154,4 +154,3 @@ published, participants joining or leaving).
 - The amount is in no event, audit entry, notification or error.
 - A company that joins the project after the amount was first typed has no grant on it. Typing a
   correction does not add one.
-
