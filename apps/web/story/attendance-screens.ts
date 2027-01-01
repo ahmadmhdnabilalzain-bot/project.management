@@ -94,12 +94,11 @@ const QUEUE = {
     none: 'Nothing waits for you.',
     open: 'Confirm the entry of',
     send: 'Confirm',
-    own: 'nobody confirms what they typed',
   },
   ar: { title: 'قيود بانتظار التأكيد' },
 } as const;
 
-/** The typist is shown why they cannot confirm; another person confirms the same entry. */
+/** The queue in both languages and widths, then a second person confirms the entry. */
 export async function walkQueue(typist: Page, second: Page, name: string): Promise<void> {
   const path = `${PROJECT_PAGES}/review`;
   for (const language of LANGUAGES) {
@@ -117,17 +116,16 @@ export async function walkQueue(typist: Page, second: Page, name: string): Promi
     window.localStorage.removeItem('pm.language');
   });
 
+  // The typist reads the queue and is offered no decision: their role does not confirm.
   const words = QUEUE.en;
-  const confirm = async (page: Page) => {
-    await opened(page, path, words.title);
-    await page.getByRole('button', { name: `${words.open} ${name}` }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: words.send }).click();
-    return dialog;
-  };
-  const refused = await confirm(typist);
-  await expect(refused.getByRole('alert')).toContainText(words.own);
-  await shot(typist, 'timekeeper-en-review-refused');
-  await expect(await confirm(second)).toHaveCount(0);
+  expect(await opened(typist, path, words.title)).toContain(name);
+  await expect(typist.getByRole('button', { name: `${words.open} ${name}` })).toHaveCount(0);
+  await shot(typist, 'timekeeper-en-review');
+
+  await opened(second, path, words.title);
+  await second.getByRole('button', { name: `${words.open} ${name}` }).click();
+  const dialog = second.getByRole('dialog');
+  await dialog.getByRole('button', { name: words.send }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(second.getByText(words.none)).toBeVisible();
 }
