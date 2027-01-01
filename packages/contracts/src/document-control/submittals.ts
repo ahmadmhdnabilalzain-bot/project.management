@@ -2,6 +2,7 @@ import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
+import { SIGNATURE_VERDICTS } from '../signatures/verdict.js';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { typedLine } from '../typed-line.js';
 import { typedTitle } from '../typed-text.js';
@@ -320,16 +321,6 @@ export const submittalListSchema = z.object({
   page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type SubmittalListResponse = z.infer<typeof submittalListSchema>;
-
-/** What a check of the stored evidence says, worst first (signatures design 5.4). */
-export const SIGNATURE_VERDICTS = [
-  'invalid',
-  'revoked',
-  'superseded',
-  'indeterminate',
-  'valid',
-] as const;
-export type SignatureVerdict = (typeof SIGNATURE_VERDICTS)[number];
 
 /**
  * One signature on a submittal as another company may read it: who, in which role, for which

@@ -83,6 +83,7 @@ import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.serv
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
 import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
+import { submittalSignatureReading } from './submittals/submittal-signature.reading.js';
 import { SubmittalSignatureService } from './submittals/submittal-signature.service.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
 import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
@@ -587,7 +588,10 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(rfiFiles(this.database));
     this.attachable.register(rfiAnswerFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
-    this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
+    this.signable.register({
+      ...signableSubmittalWith(submittalDays(this.clock)),
+      reading: submittalSignatureReading(this.submittals, new SubmittalReviewRepository()),
+    });
     this.search.register(drawingSearchSource());
     this.search.register(submittalSearchSource(this.submittals));
     this.search.register(rfiSearchSource(new RfiRepository()));
