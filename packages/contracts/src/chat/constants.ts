@@ -5,6 +5,9 @@ export const CHAT_UNREAD_CAP = 99;
 export const CHAT_PAGE_MAX = 100;
 export const CHAT_PAGE_DEFAULT = 50;
 
+export const CHAT_LIST_MAX = 200;
+export const CHAT_LIST_DEFAULT = 50;
+
 export const CHAT_KINDS = ['dm', 'channel'] as const;
 
 /** Characters that reorder the text around them, refused in a message (ADR-0020 D11). */

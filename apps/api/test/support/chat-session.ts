@@ -4,6 +4,7 @@ import { KEY_PORT } from '../../src/platform/crypto/crypto.tokens.js';
 import {
   Browser,
   closeAuthApps,
+  type LogCapture,
   ORIGIN,
   startAuthApp,
   type StartedAuthApp,
@@ -69,7 +70,7 @@ export let client: Signed;
 export let contractor: Signed;
 export let outsider: Signed;
 
-export async function startChatSession(): Promise<void> {
+export async function startChatSession(logs?: LogCapture): Promise<void> {
   fixture = await startMigratedPostgres();
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
   for (const id of [PROJECT, OTHER_PROJECT]) {
@@ -77,9 +78,15 @@ export async function startChatSession(): Promise<void> {
   }
   people = seatsOn(run, TENANT);
   database = fixture.createAppDatabase(4);
-  app = await startAuthApp({}, undefined, database, [], (builder) => {
-    builder.overrideProvider(KEY_PORT).useValue(keyPort);
-  });
+  app = await startAuthApp(
+    logs === undefined ? {} : { LOG_LEVEL: 'trace' },
+    logs,
+    database,
+    [],
+    (builder) => {
+      builder.overrideProvider(KEY_PORT).useValue(keyPort);
+    },
+  );
   consultant = await signedIn('Consultant', 'lead_consultant');
   client = await signedIn('Client', 'developer');
   contractor = await signedIn('Contractor', 'main_contractor');
