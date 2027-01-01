@@ -59,6 +59,7 @@
     "BLOCKER_HOLDER_AMBIGUOUS": "More than one company is on record for this work. Choose who holds the blocker.",
     "BLOCKER_NOT_OPEN": "This blocker is no longer open. Refresh and check it again.",
     "DSR_NOT_EDITABLE": "This report has been sent or locked and can no longer be changed here.",
+    "DSR_NOT_LOCKED": "Only a locked report is corrected by an amendment. Until then, change the report itself.",
     "DSR_DUPLICATE": "Your company already has a report for this day that covers this place.",
     "DSR_LATE_REASON_REQUIRED": "This day is past the time for reports. Say why the report is late.",
     "DSR_WEATHER_MISSING": "Record the weather of this day before sending the report.",
