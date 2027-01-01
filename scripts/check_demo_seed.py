@@ -644,15 +644,27 @@ def _tokens(folded: str) -> list[str]:
     return out
 
 
-def _walk_strings(value: Any, path: str = "$"):
-    if isinstance(value, str):
-        yield path, value
-    elif isinstance(value, list):
-        for i, item in enumerate(value):
-            yield from _walk_strings(item, f"{path}[{i}]")
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            yield from _walk_strings(item, f"{path}.{key}")
+def _walk_strings(value: Any, path: str = "$") -> list[tuple[str, str]]:
+    """(path, text) of every string, in document order."""
+    found: list[tuple[str, str]] = []
+
+    def visit(item: Any, where: str) -> None:
+        if isinstance(item, str):
+            found.append((where, item))
+        elif isinstance(item, list):
+            for i, child in enumerate(item):
+                visit(child, f"{where}[{i}]")
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                visit(child, f"{where}.{key}")
+
+    visit(value, path)
+    return found
+
+
+# What a rule says about one text depends on that text alone. The functions marked with this remember
+# it, because the unit tests check the same texts hundreds of times, each with one deliberate defect.
+_per_text = lru_cache(maxsize=32_768)
 
 
 def _items(doc: dict, collection: str) -> list[dict]:
@@ -752,19 +764,24 @@ def check_refs(doc: dict) -> list[Finding]:
     return out
 
 
+@_per_text
+def _email_addresses(text: str) -> tuple[str, ...]:
+    return tuple(EMAIL_RE.findall(text))
+
+
 def check_email(doc: dict) -> list[Finding]:
     out = []
     for path, text in _walk_strings(doc):
-        for match in EMAIL_RE.findall(text):
+        for match in _email_addresses(text):
             domain = match.rsplit("@", 1)[1].lower().rstrip(".")
             if domain != "example.com" and not domain.endswith(".example.com"):
                 out.append(Finding("EMAIL", path, f"email address on a non-example.com domain: {match!r}"))
     return out
 
 
-@lru_cache(maxsize=32_768)
+@_per_text
 def _folded_tokens(text: str) -> tuple[str, ...]:
-    """Folded words of a dataset string. Cached: the unit tests check the same strings hundreds of times."""
+    """Folded words of a dataset string."""
     return tuple(_tokens(fold(text)))
 
 
@@ -786,13 +803,17 @@ def _compile_deny(entries: list[str]) -> list[tuple[str, bool, tuple[str, ...]]]
 
 def check_deny(doc: dict, names: list[str]) -> list[Finding]:
     compiled = [(label, whole, needle, "".join(needle)) for label, whole, needle in _compile_deny(names)]
+    # Every kind of match below needs the joined name inside the joined text, so one search settles most texts.
+    any_name = re.compile("|".join(re.escape(joined) for *_, joined in compiled))
     out = []
     for path, text in _walk_strings(doc):
         tokens = _folded_tokens(text)
         squashed = "".join(tokens)
+        if not any_name.search(squashed):
+            continue
         for label, whole, needle, joined in compiled:
             if joined not in squashed:
-                continue  # every kind of match below implies this one, and it settles nearly all names
+                continue
             if whole:
                 hit = needle == tokens or any(tokens[i : i + len(needle)] == needle for i in range(len(tokens)))
             elif len(needle) == 1:
@@ -804,11 +825,16 @@ def check_deny(doc: dict, names: list[str]) -> list[Finding]:
     return out
 
 
+@_per_text
+def _has_forbidden_character(text: str) -> bool:
+    return any(c in "<>" or unicodedata.category(c) in FORBIDDEN_CATEGORIES for c in text)
+
+
 def check_text(doc: dict) -> list[Finding]:
     return [
         Finding("TEXT", path, "contains an angle bracket, control, format (zero-width or bidirectional) or unassigned character")
         for path, text in _walk_strings(doc)
-        if any(c in "<>" or unicodedata.category(c) in FORBIDDEN_CATEGORIES for c in text)
+        if _has_forbidden_character(text)
     ]
 
 
@@ -1093,7 +1119,8 @@ SCALED_AMOUNT = re.compile(
 SCALES = {"m": 1_000_000, "mn": 1_000_000, "million": 1_000_000, "k": 1_000, "thousand": 1_000}
 
 
-def _scaled_amounts(text: str) -> list[tuple[float, float]]:
+@_per_text
+def _scaled_amounts(text: str) -> tuple[tuple[float, float], ...]:
     """(value, half of the last written digit) for every amount written with a scale."""
     out = []
     for match in SCALED_AMOUNT.finditer(text):
@@ -1101,7 +1128,7 @@ def _scaled_amounts(text: str) -> list[tuple[float, float]]:
         scale = SCALES[(match["letter"] or match["word"]).lower()]
         decimals = len(number.partition(".")[2])
         out.append((float(number) * scale, 0.5 * scale / 10 ** decimals))
-    return out
+    return tuple(out)
 
 
 def _check_claim_amounts(doc: dict) -> list[Finding]:
@@ -3398,6 +3425,11 @@ MEETING_RE = re.compile(r"\bmeeting (\d+)\b", re.IGNORECASE)
 FINISHED_WORK_CATEGORIES = {"as_built_drawing", "test_commissioning_certificate"}
 
 
+@_per_text
+def _named_floors(text: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in FLOOR_RE.findall(text))
+
+
 def check_text_of_records(doc: dict) -> list[Finding]:
     """Floors exist, one project code is used, and no text a person reads speaks in seed day numbers."""
     out: list[Finding] = []
@@ -3405,9 +3437,10 @@ def check_text_of_records(doc: dict) -> list[Finding]:
     rfi_numbers = {r["number"] for r in doc.get("rfis", [])}
     for path, text in _walk_strings(doc):
         # {due:RFI-...} is the due date of a request that exists, filled by the page that shows it.
-        for number in rfi_numbers:
-            text = text.replace("{due:" + number + "}", "")
-        if any(int(n) > floors for n in FLOOR_RE.findall(text)):
+        if "{due:" in text:
+            for number in rfi_numbers:
+                text = text.replace("{due:" + number + "}", "")
+        if any(n > floors for n in _named_floors(text)):
             out.append(Finding("FLOORS", path, f"names a floor above L{floors}, the top floor of the building"))
         if DAY_TEXT_RE.search(text):
             out.append(Finding("DAY-TEXT", path, "says 'day N': write {date:N}, which the seed runner turns into a date"))
