@@ -1,187 +1,48 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedStaffDocumentCatalogue } from '../src/modules/staff-documents/index.js';
-import { Database } from '../src/platform/database/database.js';
 import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
-import { type Person, seatsOn } from './support/seats.js';
+  type Body,
+  type Company,
+  type CompanyPapers,
+  type Method,
+  NAME,
+  NUMBER,
+  startCompanyPapers,
+} from './support/company-papers.js';
 
 /**
- * The routes of a company's own papers for signed-in browsers, so that the roles are the ones the
- * session source reads from the database. Every route is called here.
+ * The routes of a company's own papers for signed-in browsers. Every route is called here; which
+ * party and role may read is in `company-papers-parties.session.integration.test.ts`.
  */
 
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const NUMBER = 'X7731905';
-const NAME = 'Canary Worker Name';
-
-let fixture: MigratedPostgres;
-let database: Database;
-let app: StartedAuthApp;
-let people: ReturnType<typeof seatsOn>;
-const lines: string[] = [];
-
-const run = <T extends object>(text: string, values: unknown[] = []) =>
-  fixture.adminPool.query<T>(text, values);
-const scalar = async (text: string, values: unknown[] = []) =>
-  (await run<{ value: string }>(text, values)).rows[0]?.value ?? '';
-
-/** A signed-in member of a new company with these company roles. */
-async function signedIn(roles: readonly string[], host = false): Promise<Company> {
-  const made = await people.seat(PROJECT);
-  if (host) {
-    const trigger = 'trigger organisations_tenant_owned_stays';
-    await run(`alter table organisations disable ${trigger}`);
-    await run(`update organisations set tenant_owned = false where tenant_owned`);
-    await run(`update organisations set tenant_owned = true where id = $1`, [made.organisationId]);
-    await run(`alter table organisations enable ${trigger}`);
-  }
-  await run(
-    `insert into organisation_member_roles (tenant_id, membership_id, role_key)
-     select tenant_id, id, role from memberships, unnest($2::text[]) role where user_id = $1`,
-    [made.userId, roles],
-  );
-  const browser = new Browser(app);
-  await browser.signIn(made.subject);
-  return new Company(browser, made);
-}
-
-interface Body {
-  readonly id: string;
-  readonly code: string;
-  readonly rowVersion: number;
-  readonly state: string;
-  readonly numberMask: string | null;
-  readonly fullName: string;
-  readonly residencyRegime?: string;
-  readonly employerOrganisationId: string;
-  readonly companyOrganisationId: string;
-  readonly referenceNo: string | null;
-  readonly issuer: string | null;
-  readonly data: readonly Body[];
-}
-
-type Method = 'GET' | 'POST' | 'PATCH';
-
-/** One signed-in company and the paths of its papers. */
-class Company {
-  constructor(
-    private readonly browser: Browser,
-    readonly who: Person,
-  ) {}
-
-  path(rest: string, organisationId = this.who.organisationId): string {
-    return `/api/v1/organisations/${organisationId}/${rest}`;
-  }
-
-  async call(method: Method, url: string, headers: Record<string, string> = {}, body?: object) {
-    const sent = method === 'GET' ? {} : { 'x-pm-csrf': '1', origin: ORIGIN, ...headers };
-    const reply = await this.browser.request(method, url, sent, undefined, body);
-    return {
-      status: reply.statusCode,
-      headers: reply.headers,
-      text: reply.body,
-      body: reply.json<Body>(),
-    };
-  }
-
-  get = (rest: string) => this.call('GET', this.path(rest));
-  post = (rest: string, body: object, key: string = randomUUID()) =>
-    this.call('POST', this.path(rest), { 'idempotency-key': `"${key}"` }, body);
-  command = (rest: string, version: number, key: string = randomUUID()) =>
-    this.call(
-      'POST',
-      this.path(rest),
-      { 'idempotency-key': `"${key}"`, 'if-match': `"${String(version)}"` },
-      {},
-    );
-  patch = (rest: string, version: number, body: object) =>
-    this.call('PATCH', this.path(rest), { 'if-match': `"${String(version)}"` }, body);
-}
-
-const typeId = (code: string) =>
-  scalar(`select id as value from document_type where code = $1`, [code]);
-const roleId = () => scalar(`select id as value from staff_role where code = 'site_engineer'`);
-
-async function newPerson(company: Company, extra: object = {}): Promise<Body> {
-  const reply = await company.post('people', {
-    fullName: NAME,
-    staffRoleId: await roleId(),
-    emirateProfile: 'dubai',
-    residencyRegime: 'expatriate',
-    ...extra,
-  });
-  expect(reply.status, reply.text).toBe(201);
-  return reply.body;
-}
+let world: CompanyPapers;
+let hr: Company;
+let other: Company;
 
 const passport = async () => ({
-  documentTypeId: await typeId('P-PASSPORT'),
+  documentTypeId: await world.typeId('P-PASSPORT'),
   number: NUMBER,
   issueDate: '2026-01-01',
   expiryDate: '2031-01-01',
 });
 const classification = async () => ({
-  documentTypeId: await typeId('O-CLASS-DM'),
+  documentTypeId: await world.typeId('O-CLASS-DM'),
   referenceNo: '999-CLASS-001',
   issueDate: '2026-01-01',
   expiryDate: '2027-01-01',
 });
 
-/** A record-only subcontractor the company is the main contractor of. */
-async function recordOnlySubcontractor(): Promise<string> {
-  const id = await people.organisation('Sub');
-  await run(
-    `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
-     values ($1, $2, $3, 'domestic_subcontractor', 'record_only', 'active')`,
-    [TENANT, PROJECT, id],
-  );
-  return id;
-}
-
-let hr: Company;
-let other: Company;
-
 beforeAll(async () => {
-  fixture = await startMigratedPostgres();
-  database = fixture.createAppDatabase(4);
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await run(`insert into projects (id, tenant_id, name) values ($1, $2, 'Tower')`, [
-    PROJECT,
-    TENANT,
-  ]);
-  const provisioning = new Database(fixture.adminPool, 10_000, { requireRestrictedRole: false });
-  await provisioning.withTenant(TENANT, (tx) => seedStaffDocumentCatalogue(tx, TENANT));
-  people = seatsOn(run, TENANT);
-  app = await startAuthApp(
-    {
-      LOG_LEVEL: 'debug',
-      CRYPTO_KEY_PROVIDER: 'development',
-      CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
-      CRYPTO_ESCROW_KEY_FILE: '',
-    },
-    { write: (line) => lines.push(line) },
-    database,
-  );
-  hr = await signedIn(['hr_officer']);
-  other = await signedIn(['timekeeper_hr']);
+  world = await startCompanyPapers();
+  hr = await world.signedIn(['hr_officer']);
+  other = await world.signedIn(['timekeeper_hr']);
 });
 
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
+afterAll(() => world.stop());
 
 describe('people', () => {
   it('adds, lists, reads and changes a worker, with the regime on a read only', async () => {
-    const created = await newPerson(hr);
+    const created = await world.newPerson(hr);
     expect(created).toMatchObject({
       fullName: NAME,
       employerOrganisationId: hr.who.organisationId,
@@ -207,8 +68,8 @@ describe('people', () => {
   });
 
   it('pages with a cursor', async () => {
-    await newPerson(hr);
-    await newPerson(hr);
+    await world.newPerson(hr);
+    await world.newPerson(hr);
 
     const first = await hr.get('people?limit=1');
 
@@ -219,13 +80,13 @@ describe('people', () => {
   });
 
   it('holds a record-only subcontractor’s worker, and nobody else’s', async () => {
-    const sub = await recordOnlySubcontractor();
-    const held = await newPerson(hr, { employerOrganisationId: sub });
+    const sub = await world.recordOnlySubcontractor();
+    const held = await world.newPerson(hr, { employerOrganisationId: sub });
     expect(held.employerOrganisationId).toBe(sub);
 
     const foreign = await hr.post('people', {
       fullName: NAME,
-      staffRoleId: await roleId(),
+      staffRoleId: await world.roleId(),
       emirateProfile: 'dubai',
       residencyRegime: 'expatriate',
       employerOrganisationId: other.who.organisationId,
@@ -243,7 +104,7 @@ describe('people', () => {
 
 describe('the documents of a person', () => {
   it('are added, submitted, renewed and archived, with the number masked', async () => {
-    const person = await newPerson(hr);
+    const person = await world.newPerson(hr);
     const base = `people/${person.id}/documents`;
     const created = await hr.post(base, await passport());
     expect(created.status, created.text).toBe(201);
@@ -280,37 +141,37 @@ describe('the documents of a person', () => {
   });
 
   it('keeps the number sealed, and out of the logs, the audit log and the stored answers', async () => {
-    const person = await newPerson(hr);
+    const person = await world.newPerson(hr);
     const created = await hr.post(`people/${person.id}/documents`, await passport());
 
-    const stored = await scalar(
+    const stored = await world.scalar(
       `select encode(number_enc, 'escape') as value from person_document where id = $1`,
       [created.body.id],
     );
     expect(stored).not.toContain(NUMBER);
-    const kept = await scalar(
+    const kept = await world.scalar(
       `select coalesce(string_agg(t.row, ''), '') as value from (
          select a::text as row from audit_event a
          union all select k::text from idempotency_key k) t`,
     );
     expect(kept).not.toContain(NUMBER);
-    const logged = lines.join('');
+    const logged = world.lines.join('');
     expect(logged).toContain('Person document written');
     expect(logged).not.toContain(NUMBER);
     expect(logged).not.toContain(NAME);
   });
 
   it('answers each rule with its own code', async () => {
-    const person = await newPerson(hr);
+    const person = await world.newPerson(hr);
     const base = `people/${person.id}/documents`;
-    const bare = await hr.post(base, { documentTypeId: await typeId('P-PASSPORT') });
+    const bare = await hr.post(base, { documentTypeId: await world.typeId('P-PASSPORT') });
     const submit = await hr.command(`${base}/${bare.body.id}/submit`, 1);
     expect([submit.status, submit.body.code]).toEqual([422, 'DOCUMENT_DATES_INVALID']);
     await hr.patch(`${base}/${bare.body.id}`, 1, { expiryDate: '2031-01-01' });
     const noNumber = await hr.command(`${base}/${bare.body.id}/submit`, 2);
     expect(noNumber.body.code).toBe('DOCUMENT_NUMBER_REQUIRED');
 
-    const company = await hr.post(base, { documentTypeId: await typeId('O-ISO') });
+    const company = await hr.post(base, { documentTypeId: await world.typeId('O-ISO') });
     expect(company.body.code).toBe('DOCUMENT_TYPE_NOT_APPLICABLE');
     const unknown = await hr.post(base, { documentTypeId: randomUUID() });
     expect(unknown.body.code).toBe('REFERENCE_INVALID');
@@ -319,7 +180,7 @@ describe('the documents of a person', () => {
     const renew = await hr.post(`${base}/${bare.body.id}/renewals`, {});
     expect(renew.body.code).toBe('DOCUMENT_ALREADY_SUPERSEDED');
 
-    await run(
+    await world.run(
       `update person_record set status = 'offboarded', offboarded_at = now(),
          end_of_service_at = current_date where id = $1`,
       [person.id],
@@ -329,7 +190,7 @@ describe('the documents of a person', () => {
   });
 
   it('runs a command once per key, and needs both headers', async () => {
-    const person = await newPerson(hr);
+    const person = await world.newPerson(hr);
     const base = `people/${person.id}/documents`;
     const key = randomUUID();
     const body = await passport();
@@ -373,22 +234,14 @@ describe('what the screens read across a company’s papers', () => {
   }
   const items = (body: Body) => body.data as unknown as readonly Item[];
 
-  async function submittedPaper(company: Company, base: string, values: object): Promise<string> {
-    const created = await company.post(base, values);
-    expect(created.status, created.text).toBe(201);
-    const done = await company.command(`${base}/${created.body.id}/submit`, 1);
-    expect(done.status, done.text).toBe(200);
-    return created.body.id;
-  }
-
   /** A company with one worker holding an expired, a soon-due and a far paper, and a health one. */
   async function company() {
-    const holder = await signedIn(['hr_officer']);
-    const person = await newPerson(holder);
+    const holder = await world.signedIn(['hr_officer']);
+    const person = await world.newPerson(holder);
     const base = `people/${person.id}/documents`;
     const paper = async (code: string, days: number) =>
-      submittedPaper(holder, base, {
-        documentTypeId: await typeId(code),
+      world.submitted(holder, base, {
+        documentTypeId: await world.typeId(code),
         number: NUMBER,
         issueDate: '2020-01-01',
         expiryDate: inDays(days),
@@ -396,7 +249,7 @@ describe('what the screens read across a company’s papers', () => {
     const expired = await paper('P-PASSPORT', -3);
     const soon = await paper('P-EID', 20);
     const far = await paper('P-RESVISA', 400);
-    const licence = await submittedPaper(holder, 'company-documents', {
+    const licence = await world.submitted(holder, 'company-documents', {
       ...(await classification()),
       expiryDate: inDays(45),
     });
@@ -436,7 +289,7 @@ describe('what the screens read across a company’s papers', () => {
       expiryDate: inDays(5),
     });
     const person = await s.holder.post(s.base, {
-      documentTypeId: await typeId('P-DRVLIC'),
+      documentTypeId: await world.typeId('P-DRVLIC'),
       number: NUMBER,
       expiryDate: inDays(5),
     });
@@ -444,7 +297,7 @@ describe('what the screens read across a company’s papers', () => {
     expect(shown).not.toContain(draft.body.id);
     expect(shown).not.toContain(person.body.id);
 
-    await run(
+    await world.run(
       `update person_record set status = 'offboarded', offboarded_at = now(),
          end_of_service_at = current_date where id = $1`,
       [s.person.id],
@@ -475,18 +328,18 @@ describe('what the screens read across a company’s papers', () => {
       const foreign = await other.call('GET', other.path(rest, s.holder.who.organisationId));
       expect([rest, foreign.status]).toEqual([rest, 404]);
     }
-    const manager = await signedIn([]);
+    const manager = await world.signedIn([]);
     for (const rest of ['expiry-watch', 'held-companies']) {
       expect([rest, (await manager.get(rest)).status]).toEqual([rest, 404]);
     }
   });
 
   it('names the companies whose papers it holds: itself and its record-only subcontractors', async () => {
-    const holder = await signedIn(['hr_officer']);
-    await run(`update participants set party_type = 'main_contractor' where id = $1`, [
+    const holder = await world.signedIn(['hr_officer']);
+    await world.run(`update participants set party_type = 'main_contractor' where id = $1`, [
       holder.who.participantId,
     ]);
-    const sub = await recordOnlySubcontractor();
+    const sub = await world.recordOnlySubcontractor();
 
     const listed = await holder.get('held-companies');
 
@@ -496,8 +349,8 @@ describe('what the screens read across a company’s papers', () => {
     expect(held.map((row) => row.organisationId)).toContain(sub);
     expect(held.map((row) => row.organisationId)).not.toContain(other.who.organisationId);
     // Only a main contractor holds another company's papers.
-    const enabling = await signedIn(['hr_officer']);
-    await run(`update participants set party_type = 'enabling_contractor' where id = $1`, [
+    const enabling = await world.signedIn(['hr_officer']);
+    await world.run(`update participants set party_type = 'enabling_contractor' where id = $1`, [
       enabling.who.participantId,
     ]);
     const plain = (await enabling.get('held-companies')).body.data as unknown as { own: boolean }[];
@@ -512,7 +365,7 @@ describe('company documents', () => {
     const id = created.body.id;
     const base = `company-documents/${id}`;
 
-    const changed = await hr.patch(base, 1, { issuer: 'DM', projectId: PROJECT });
+    const changed = await hr.patch(base, 1, { issuer: 'DM', projectId: world.projectId });
     expect(changed.body.issuer).toBe('DM');
     expect((await hr.command(`${base}/submit`, 2)).body.state).toBe('submitted');
     const listed = await hr.get('company-documents?typeCode=O-CLASS-DM&state=submitted');
@@ -532,7 +385,7 @@ describe('company documents', () => {
   });
 
   it('holds those of a record-only subcontractor, on projects it is on', async () => {
-    const sub = await recordOnlySubcontractor();
+    const sub = await world.recordOnlySubcontractor();
     const held = await hr.post('company-documents', {
       ...(await classification()),
       companyOrganisationId: sub,
@@ -555,7 +408,7 @@ describe('company documents', () => {
 describe('another company and other roles', () => {
   /** One of everything of the first company, and every route that would reach it. */
   async function routes() {
-    const person = await newPerson(hr);
+    const person = await world.newPerson(hr);
     const document = await hr.post(`people/${person.id}/documents`, await passport());
     const paper = await hr.post('company-documents', await classification());
     const documents = `people/${person.id}/documents`;
@@ -573,7 +426,7 @@ describe('another company and other roles', () => {
         'people',
         {
           fullName: 'x',
-          staffRoleId: await roleId(),
+          staffRoleId: await world.roleId(),
           emirateProfile: 'dubai',
           residencyRegime: 'expatriate',
         },
@@ -632,7 +485,7 @@ describe('another company and other roles', () => {
     ['the company’s administrator', ['organisation_admin'], false],
     ['the host’s tenant administrator', ['tenant_admin'], true],
   ])('gives %s nothing of their own company', async (_who, roles, host) => {
-    const company = await signedIn(roles, host);
+    const company = await world.signedIn(roles, { host });
 
     for (const rest of ['people', 'company-documents']) {
       expect([rest, (await company.get(rest)).status]).toEqual([rest, 404]);
@@ -640,8 +493,8 @@ describe('another company and other roles', () => {
   });
 
   it('refuses every write of a suspended company', async () => {
-    const company = await signedIn(['hr_officer']);
-    await run(`update participants set status = 'suspended' where id = $1`, [
+    const company = await world.signedIn(['hr_officer']);
+    await world.run(`update participants set status = 'suspended' where id = $1`, [
       company.who.participantId,
     ]);
 

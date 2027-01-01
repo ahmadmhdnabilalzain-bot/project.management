@@ -23,7 +23,7 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { CallOptions } from '../../api/client';
 import { useSignedInUser } from '../auth/session-context';
-import { useOperationKey } from '../submittals/operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 
 /** One company's answers, never read by another person or another company. */
 export function useCompany() {

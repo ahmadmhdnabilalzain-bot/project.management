@@ -20,7 +20,7 @@ import {
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 100;
 
-export const idParamSchema = z.uuid();
+export const staffDocumentIdParamSchema = z.uuid();
 
 const text = (max: number) =>
   moneyFreeText(z.string().trim().min(1).max(max)).refine(

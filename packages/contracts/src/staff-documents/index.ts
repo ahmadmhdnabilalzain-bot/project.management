@@ -5,7 +5,7 @@ export * from './reference-routes.js';
 export * from './vocabulary.js';
 export * from './watch.js';
 export {
-  idParamSchema,
+  staffDocumentIdParamSchema,
   listDocumentTypesQuerySchema,
   createDocumentTypeSchema,
   lockedFieldsIn,

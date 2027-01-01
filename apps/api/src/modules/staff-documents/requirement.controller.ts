@@ -11,7 +11,7 @@ import { RequirementService } from './requirement.service.js';
 import {
   type CreateRequirement,
   createRequirementSchema,
-  idParamSchema,
+  staffDocumentIdParamSchema,
   type ListRequirementsQuery,
   listRequirementsQuerySchema,
   type PatchRequirement,
@@ -27,7 +27,7 @@ import {
   patchRequirementRoute,
 } from '@pm/contracts';
 
-const requirementId = new ZodValidationPipe(idParamSchema);
+const requirementId = new ZodValidationPipe(staffDocumentIdParamSchema);
 
 /** HTTP transport for the required-documents matrix. */
 @Controller()

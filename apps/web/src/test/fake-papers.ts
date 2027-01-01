@@ -172,7 +172,10 @@ export function fakePapers(server: FakePapers = {}) {
         return Promise.reject(new Error(`No fake for ${operationId}`));
     }
   });
-  const client: ApiClient = { call: call as unknown as ApiClient['call'] };
+  const client: ApiClient = {
+    call: call as unknown as ApiClient['call'],
+    file: (route) => Promise.reject(new Error(`No fake file for ${route.operationId}`)),
+  };
   const sent = (operationId: string) =>
     call.mock.calls
       .filter(([route]) => route.operationId === operationId)

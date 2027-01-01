@@ -13,7 +13,7 @@ import {
   createDocumentTypeSchema,
   type DocumentTypeListResponse,
   type DocumentTypeResponse,
-  idParamSchema,
+  staffDocumentIdParamSchema,
   type ListDocumentTypesQuery,
   listDocumentTypesQuerySchema,
   type ListStaffRolesQuery,
@@ -75,7 +75,7 @@ export class ComplianceCatalogueController {
   async updateType(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
-    @Param('documentTypeId', new ZodValidationPipe(idParamSchema)) documentTypeId: string,
+    @Param('documentTypeId', new ZodValidationPipe(staffDocumentIdParamSchema)) documentTypeId: string,
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(patchDocumentTypeSchema)) body: PatchDocumentType,
   ): Promise<DocumentTypeResponse> {
