@@ -2,7 +2,7 @@
 
 The register of changes to a main contract and what each one costs (design
 [variations and deviations](../../../../../docs/design/variations-and-deviations.md),
-slices M13-1a and M13-2a).
+slices M13-1a, M13-2a and part of M13-3a).
 
 ## Money wall (L-086, L-090)
 
@@ -36,6 +36,22 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
   The database refuses the other moves (triggers `variations_keep_history` and
   `variations_guard_review`).
 
+## The deviation register (`deviation/`)
+
+Departures from the specification. The register row (`deviations`, WSH) is read
+by every party; its cost effect (`deviation_commercial`, CON) by the employer and
+the contractor alone, and stated by the contractor while the row is `raised`.
+
+- The consultant and the contractor raise any kind; the owner's side and the
+  subcontractors only a mismatch with an approved sample
+  (`domain/raisable.ts`).
+- The raiser changes or withdraws its finding. A consultant on the contract
+  marks a duplicate.
+- Assessment, the owner's decision, conversion to a variation and closing are not
+  built. The database refuses them and grants no decision column.
+  `domain/owner-rule.ts` and `closingBlock` are their rules, tested and not yet
+  called.
+
 ## Where to look
 
 | Question                            | File                                                                |
@@ -52,6 +68,6 @@ and every response carries a request id that the logs repeat.
 
 ## Not here yet
 
-Prior approval and the emergency path, deviations (M13-3a), extensions of time
-(M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
+Prior approval and the emergency path, the assessment of a deviation, extensions
+of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
 clarification pause wait for the engine work (P-ENG2).
