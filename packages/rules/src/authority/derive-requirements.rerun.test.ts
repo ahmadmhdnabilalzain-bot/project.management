@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyChanges as apply,
   deriveInput as input,
+  SOURCE,
   storedRow,
   testRule as rule,
 } from './derive-fixtures.js';
@@ -22,6 +23,7 @@ describe('deriveRequirementChanges reruns (design section 2.4)', () => {
   const row = (overrides: Partial<ExistingRequirement> = {}) =>
     storedRow('tall', {
       obtainedByPartyType: 'main_contractor',
+      obtainedByAllowed: ['main_contractor'],
       appliesWhen: [{ attr: 'storeysAboveGround', gte: 4 }],
       ...overrides,
     });
@@ -164,5 +166,45 @@ describe('a rerun over a version 2 entry that asks a question', () => {
     expect(changes.filter((change) => change.kind === 'update' && change.applicability)).toEqual(
       [],
     );
+  });
+});
+
+describe('what a row copies from its rule (M12-2a)', () => {
+  const entry = rule('tall', {
+    obtainedBy: { default: 'main_contractor', allowed: ['main_contractor', 'lead_consultant'] },
+  });
+  const current = (overrides: Partial<ExistingRequirement> = {}) =>
+    storedRow('tall', {
+      obtainedByPartyType: 'main_contractor',
+      source: SOURCE,
+      obtainedByAllowed: ['main_contractor', 'lead_consultant'],
+      ...overrides,
+    });
+  const plan = (existing: ExistingRequirement) =>
+    deriveRequirementChanges(input({ rules: [entry], existing: [existing] }));
+  const recopy = {
+    kind: 'recopy',
+    requirementKey: 'tall',
+    source: SOURCE,
+    obtainedByAllowed: ['main_contractor', 'lead_consultant'],
+  };
+
+  it.each([
+    ['a source that was verified and no longer is', { source: { ...SOURCE, verified: true } }],
+    ['another title', { source: { ...SOURCE, title: 'An older title' } }],
+    ['another address', { source: { ...SOURCE, url: 'https://example.ae/old' } }],
+    ['no source at all', { source: null }],
+    ['other companies it may be given to', { obtainedByAllowed: ['main_contractor'] as const }],
+  ])('follows the rule in force after %s', (_case, stale) => {
+    expect(plan(current(stale))).toEqual([recopy]);
+  });
+
+  it('follows it on a waived row too, whose decision it leaves alone', () => {
+    const waived = current({ decision: 'waived', source: { ...SOURCE, verified: true } });
+    expect(plan(waived)).toEqual([recopy]);
+  });
+
+  it('plans nothing when the copy is current', () => {
+    expect(plan(current())).toEqual([]);
   });
 });

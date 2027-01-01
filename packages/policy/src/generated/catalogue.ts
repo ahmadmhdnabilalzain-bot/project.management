@@ -849,6 +849,7 @@ export const PARTY_CEILINGS = {
     'correspondence:send',
     'correspondence:acknowledge',
     'noc:view',
+    'noc:create',
     'noc:approve',
     'noc:view_fee',
     'noc:accept',

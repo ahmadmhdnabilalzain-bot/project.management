@@ -6,6 +6,7 @@ import { Database } from '../platform/database/database.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MODULE_SWITCHES } from '../platform/modules/module-switches.token.js';
+import { authorityRemovedFromGateNotification } from './authority-approvals/register/authority.notifications.js';
 import { describeAuthorityRequirements } from './authority-approvals/register/authority.describe.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
 import {
@@ -64,6 +65,7 @@ export function notificationSources(
       workflowRecordReturned,
       workflowRecordClosed,
       workflowRecordWithdrawn,
+      authorityRemovedFromGateNotification(logger),
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),

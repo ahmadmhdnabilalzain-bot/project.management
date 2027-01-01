@@ -17,6 +17,8 @@ export const AUTHORITY_PROBLEM_CODES = {
   requirementNotOpen: 'REQUIREMENT_NOT_OPEN',
   /** No jurisdiction was set for the project, so there is nothing to derive the list from. */
   authorityProfileMissing: 'AUTHORITY_PROFILE_MISSING',
+  /** New project facts take a required item off a stage gate, and no reason was given. */
+  authorityReasonRequired: 'AUTHORITY_REASON_REQUIRED',
 } as const;
 
 export type AuthorityProblemCode =

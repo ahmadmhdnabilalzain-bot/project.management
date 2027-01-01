@@ -85,4 +85,5 @@ GRANT SELECT, INSERT ON "authority_documents" TO "pm_app";--> statement-breakpoi
 GRANT UPDATE ("status", "accepted_at", "accepted_by") ON "authority_documents" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT ON "authority_project_profiles" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("jurisdiction_level", "emirate", "free_zone", "attributes", "updated_at", "updated_by") ON "authority_project_profiles" TO "pm_app";--> statement-breakpoint
+GRANT UPDATE ("obtained_by_allowed", "source_title", "source_url", "source_verified") ON "authority_requirements" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("waiver_reason", "waiver_requested_by", "waiver_requested_by_org_id", "waiver_instance_id", "waived_at", "waived_by") ON "authority_requirements" TO "pm_app";

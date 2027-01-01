@@ -7,7 +7,7 @@ import {
   authorityGateListSchema,
   authorityGateSchema,
   authorityRequirementPatchSchema,
-  authorityProfileSchema,
+  authorityProfileSaveSchema,
   authorityProfileViewSchema,
   authorityRefreshResultSchema,
   authorityRequirementListSchema,
@@ -52,7 +52,7 @@ export const putAuthorityProfileRoute = defineRoute({
   path: `${PROJECT}/authority-profile`,
   summary: 'The host sets the jurisdiction and project facts. `If-Match` once they are set.',
   tags,
-  request: { body: authorityProfileSchema },
+  request: { body: authorityProfileSaveSchema },
   responses: {
     200: { description: 'The facts', schema: authorityProfileViewSchema },
     400: problem('Invalid request'),

@@ -20,6 +20,7 @@ import {
 import { AuthorityRequirementGenerator } from './authority-requirement.generator.js';
 import { AuthorityRequirementRepository } from './authority-requirement.repository.js';
 import { RefreshAuthorityRequirementsJob } from './refresh-requirements.job.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { authorityAttachments } from './register/authority.attachments.js';
 import { AuthorityController } from './register/authority.controller.js';
 import { DocumentEvidenceProbe } from './register/authority-evidence.probe.js';
@@ -119,13 +120,31 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
     },
     {
       provide: AuthorityProfileService,
-      inject: [AuthorityRegisterRepository, Database, RefreshAuthorityRequirementsJob, AuditWriter],
+      inject: [
+        AuthorityRegisterRepository,
+        Database,
+        RefreshAuthorityRequirementsJob,
+        AuditWriter,
+        AuthorityRequirementGenerator,
+        MoneyGuard,
+      ],
       useFactory: (
         repository: AuthorityRegisterRepository,
         database: Database,
         job: RefreshAuthorityRequirementsJob,
         audit: AuditWriter,
-      ) => new AuthorityProfileService({ repository, database, job, audit }),
+        planner: AuthorityRequirementGenerator,
+        moneyGuard: MoneyGuard,
+      ) =>
+        new AuthorityProfileService({
+          repository,
+          database,
+          job,
+          audit,
+          planner,
+          moneyGuard,
+          outbox: new Outbox(),
+        }),
     },
     {
       provide: AuthorityRegisterService,

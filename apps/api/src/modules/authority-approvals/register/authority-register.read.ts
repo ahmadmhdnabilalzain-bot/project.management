@@ -16,12 +16,13 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { evaluateGate } from '../domain/gate.js';
 import { computeState, countsAsMet, type RequirementState } from '../domain/requirement-state.js';
 import {
-  type Caller,
   isHostOfficer,
   isResponsibleParty,
-  may,
+  mayAcceptFile,
   mayAnswer,
+  mayFile,
   speaksFor,
+  type Caller,
 } from './authority.access.js';
 import { requirementNotFound } from './authority.errors.js';
 import type {
@@ -195,13 +196,16 @@ function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequ
       open &&
       row.evidenceKind !== 'inspection' &&
       isResponsibleParty(caller, row.obtainedByOrgId) &&
-      may(caller, 'noc:create'),
+      mayFile(caller),
     accept:
       open &&
       row.needsAcceptance &&
       current !== null &&
       current.document.acceptedAt === null &&
-      may(caller, 'noc:accept'),
+      mayAcceptFile(caller, {
+        uploadedByUserId: current.document.uploadedByUserId,
+        fileStatus: current.fileStatus,
+      }),
     // Offered when some answer would change something.
     answerApplicability:
       open &&

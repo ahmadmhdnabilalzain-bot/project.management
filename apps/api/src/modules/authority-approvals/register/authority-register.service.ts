@@ -13,7 +13,9 @@ import {
   isHostOfficer,
   isResponsibleParty,
   may,
+  mayAcceptFile,
   mayAnswer,
+  mayFile,
 } from './authority.access.js';
 import {
   dependencyUnmet,
@@ -109,12 +111,16 @@ export class AuthorityRegisterService {
     const row = await this.held(tx, caller, change.id);
     this.assertMayAccept(caller);
     assertRowVersionMatches(change.expectedRowVersion, row.rowVersion);
-    const current = (await repository.documentsOf(tx, caller.projectId, row.id)).find(
-      (document) => document.status === 'current',
+    const held = (await repository.currentDocuments(tx, caller.projectId)).find(
+      (one) => one.document.requirementId === row.id,
     );
+    const current = held?.document;
     if (row.decision !== 'open' || !row.needsAcceptance || current?.acceptedAt !== null) {
       throw notOpen();
     }
+    const file = { uploadedByUserId: current.uploadedByUserId, fileStatus: held?.fileStatus ?? '' };
+    if (file.fileStatus !== 'clean') throw notOpen();
+    if (!mayAcceptFile(caller, file)) throw forbidden();
     await repository.accept(tx, current.id, caller.principal.userId, clock.now());
     // The row's version moves too, so that a screen that shows the old state is told it is stale.
     await repository.update(tx, row.id, {}, caller.principal.userId);
@@ -124,7 +130,7 @@ export class AuthorityRegisterService {
   }
 
   assertMayUpload(caller: Caller, row?: RequirementRow): void {
-    if (!may(caller, 'noc:create')) throw forbidden();
+    if (!mayFile(caller)) throw forbidden();
     if (row !== undefined && !isResponsibleParty(caller, row.obtainedByOrgId)) {
       throw uploaderNotResponsible();
     }

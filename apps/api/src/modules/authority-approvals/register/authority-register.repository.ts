@@ -196,22 +196,25 @@ export class AuthorityRegisterRepository {
     return row ?? null;
   }
 
-  /** Inserts the first answer, or replaces the row the caller holds locked. */
+  /**
+   * Inserts the first answer, or replaces the row the caller holds locked. `null` when a first
+   * answer finds that another one got there while it was reading.
+   */
   async saveProfile(
     tx: TenantTransaction,
     values: typeof authorityProjectProfiles.$inferInsert,
-  ): Promise<ProfileRow> {
+    { first }: { readonly first: boolean },
+  ): Promise<ProfileRow | null> {
     const { tenantId: _tenant, projectId: _project, ...changes } = values;
-    const [row] = await tx
-      .insert(authorityProjectProfiles)
-      .values(values)
-      .onConflictDoUpdate({
-        target: [authorityProjectProfiles.tenantId, authorityProjectProfiles.projectId],
-        set: { ...changes, updatedAt: sql`now()` },
-      })
-      .returning();
-    if (row === undefined) throw new Error('Saving the project facts returned no row.');
-    return row;
+    const target = [authorityProjectProfiles.tenantId, authorityProjectProfiles.projectId];
+    const insert = tx.insert(authorityProjectProfiles).values(values);
+    const [row] = await (
+      first
+        ? insert.onConflictDoNothing({ target })
+        : insert.onConflictDoUpdate({ target, set: { ...changes, updatedAt: sql`now()` } })
+    ).returning();
+    if (row === undefined && !first) throw new Error('Saving the project facts returned no row.');
+    return row ?? null;
   }
 
   activeParticipants(tx: TenantTransaction, projectId: string): Promise<ActiveParticipant[]> {
@@ -229,6 +232,26 @@ export class AuthorityRegisterRepository {
         ),
       )
       .orderBy(participants.createdAt, participants.id);
+  }
+
+  async isHostOrMainContractor(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<boolean> {
+    const [found] = await tx
+      .select({ host: organisations.tenantOwned, partyType: participants.partyType })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, organisationId),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return found?.host === true || found?.partyType === 'main_contractor';
   }
 
   async companyNames(

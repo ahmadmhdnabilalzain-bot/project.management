@@ -69,6 +69,40 @@ export class AuthorityRequirementGenerator {
     private readonly logger: Pick<PinoLogger, 'info' | 'warn'>,
   ) {}
 
+  /** The keys a refresh with these facts would stop asking for. Nothing is written. */
+  async wouldDrop(tx: TenantTransaction, input: RefreshRequirementsInput): Promise<string[]> {
+    const rules = loadRuleRequirements(this.registry, {
+      jurisdiction: input.jurisdiction,
+      at: toUaeCalendarDate(this.clock()),
+    });
+    const changes = await this.plan(tx, input, rules);
+    return changes.flatMap((change) =>
+      change.kind === 'withdraw' ||
+      (change.kind === 'update' && change.applicability === 'not_applicable')
+        ? [change.requirementKey]
+        : [],
+    );
+  }
+
+  private async plan(
+    tx: TenantTransaction,
+    input: RefreshRequirementsInput,
+    rules: ReturnType<typeof loadRuleRequirements>,
+  ) {
+    const stored = await this.repository.list(tx, input.projectId);
+    const withEvidence = await this.evidence.requirementKeysWithEvidence(tx, input.projectId);
+    return deriveRequirementChanges({
+      rules,
+      attributes: input.attributes,
+      organisationsByPartyType: input.organisationsByPartyType,
+      existing: stored.map((row) => ({
+        ...row,
+        hasEvidence: withEvidence.has(row.requirementKey),
+      })),
+      today: toUaeCalendarDate(this.clock()),
+    });
+  }
+
   async refresh(
     tx: TenantTransaction,
     input: RefreshRequirementsInput,
@@ -83,18 +117,7 @@ export class AuthorityRequirementGenerator {
 
     await this.repository.lockProject(tx, projectId);
     const stored = await this.repository.list(tx, projectId);
-    const withEvidence = await this.evidence.requirementKeysWithEvidence(tx, projectId);
-    const changes = deriveRequirementChanges({
-      rules,
-      attributes: input.attributes,
-      organisationsByPartyType: input.organisationsByPartyType,
-      existing: stored.map((row) => ({
-        ...row,
-        hasEvidence: withEvidence.has(row.requirementKey),
-      })),
-      today,
-    });
-
+    const changes = await this.plan(tx, input, rules);
     // Net state per row: a row reinstated and then recomputed is one change and one audit event.
     const audited = new Map<string, { before?: RequirementState; after: RequirementState }>();
     const record = (rows: readonly RowChange[]): string[] =>
@@ -132,11 +155,16 @@ export class AuthorityRequirementGenerator {
       await this.repository.reinstate(tx, projectId, keysOf('reinstate')),
     );
     // After the reinstatements, so a returned row is open again when its answers are recomputed.
-    const updatedIds: string[] = [];
+    const changed = new Set<string>();
     for (const change of changes) {
-      if (change.kind !== 'update') continue;
-      updatedIds.push(...record(await this.repository.update(tx, projectId, change)));
+      if (change.kind !== 'update' && change.kind !== 'recopy') continue;
+      const rows =
+        change.kind === 'update'
+          ? await this.repository.update(tx, projectId, change)
+          : await this.repository.recopy(tx, projectId, change);
+      for (const id of record(rows)) changed.add(id);
     }
+    const updatedIds = [...changed];
     const flagged = changes.flatMap((change) => (change.kind === 'flag_withdrawn' ? [change] : []));
     const flaggedIds: string[] = [];
     for (const [on, group] of Map.groupBy(flagged, (change) => change.on)) {
