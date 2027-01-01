@@ -64,13 +64,12 @@ const toPerson = (row: PersonRow): ProjectPerson => ({
   participantId: row.participantId,
 });
 
-const isRoleId = (key: string): key is RoleId => (ROLE_IDS as readonly string[]).includes(key);
-
 /** As the request path reads a seat: a company's administrator role gives nothing on it. */
-const chats = (roleKey: string): boolean =>
-  isRoleId(roleKey) &&
-  !isCompanyOnlyRole(roleKey) &&
-  ROLE_GRANTS[roleKey].permissions.includes('chat_message:create');
+const chats = (roleKey: RoleId): boolean =>
+  !isCompanyOnlyRole(roleKey) && ROLE_GRANTS[roleKey].permissions.includes('chat_message:create');
+
+/** The roles that let a seat read and write messages. */
+export const CHAT_ROLE_KEYS: readonly string[] = ROLE_IDS.filter(chats);
 
 /** Everyone with a live seat whose role can read and write messages, in order of name. */
 export function peopleWhoChat(tx: TenantTransaction, projectId: string): Promise<ProjectPerson[]> {
@@ -101,7 +100,9 @@ async function chattingPeople(
         rows.map((row) => row.memberId),
       ),
     );
-  const able = new Set(roles.filter((r) => chats(r.roleKey)).map((r) => r.memberId));
+  const able = new Set(
+    roles.filter((r) => CHAT_ROLE_KEYS.includes(r.roleKey)).map((r) => r.memberId),
+  );
   return rows
     .filter((row) => able.has(row.memberId))
     .map(toPerson)

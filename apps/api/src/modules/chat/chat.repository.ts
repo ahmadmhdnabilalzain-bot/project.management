@@ -1,7 +1,7 @@
 /** Conversations and memberships. Row security shows the caller their own only. */
 import { randomUUID } from 'node:crypto';
 import type { ChatPerson } from '@pm/contracts';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   chatCompanyWindows,
@@ -9,6 +9,7 @@ import {
   chatMembers,
   organisations,
   participants,
+  projectMemberRoles,
   projectMembers,
   users,
 } from '../../platform/database/schema/index.js';
@@ -16,6 +17,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { CompanyWindow } from './chat.history.js';
 import type { ChatViewer } from './chat.model.js';
+import { CHAT_ROLE_KEYS } from './chat.people.js';
 
 export type ConversationRow = typeof chatConversations.$inferSelect;
 
@@ -32,7 +34,7 @@ export interface MyConversation {
 }
 
 export interface Counterpart extends ChatPerson {
-  /** They can still be written to: their seat, their account and their company are all active. */
+  /** They can still be written to: their seat, role, account and company all allow it. */
   readonly live: boolean;
 }
 
@@ -66,9 +68,19 @@ const activity = sql`coalesce(
   ${chatConversations.createdAt})`;
 const position = sql<string>`to_char(${activity} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
-/** A person's seat for that company: live if any row of it is. */
+/**
+ * A person's seat for that company: live if any row of it is, and writing if the role on a live row
+ * still lets them read and write messages.
+ */
 const seatState = sql`(
-  select bool_or(${projectMembers.deletedAt} is null) as live from ${projectMembers}
+  select bool_or(${projectMembers.deletedAt} is null) as live,
+         bool_or(${projectMembers.deletedAt} is null and exists (
+           select 1 from ${projectMemberRoles}
+            where ${projectMemberRoles.tenantId} = ${projectMembers.tenantId}
+              and ${projectMemberRoles.projectMemberId} = ${projectMembers.id}
+              and ${inArray(projectMemberRoles.roleKey, [...CHAT_ROLE_KEYS])}
+         )) as writes
+    from ${projectMembers}
    where ${projectMembers.tenantId} = ${otherMember.tenantId}
      and ${projectMembers.projectId} = ${otherMember.projectId}
      and ${projectMembers.userId} = ${otherMember.userId}
@@ -101,7 +113,7 @@ function myConversations(tx: TenantTransaction, viewer: ChatViewer) {
       organisationName: organisations.legalNameEn,
       organisationNameAr: organisations.legalNameAr,
       partyType: participants.partyType,
-      live: sql<boolean>`"seat".live and ${users.deletedAt} is null
+      live: sql<boolean>`"seat".writes and ${users.deletedAt} is null
         and ${participants.status} = 'active' and ${participants.accessMode} = 'user'`,
       seated: sql<boolean | null>`"seat".live`,
     })
