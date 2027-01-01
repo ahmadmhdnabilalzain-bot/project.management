@@ -211,6 +211,15 @@ describe('the demo drawings', () => {
     expect(await found(['ar'])).toEqual([]);
   });
 
+  it('are written with their discipline in upper case', async () => {
+    const created = await service.create(
+      { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: IDS.user, orgId: IDS.contractor },
+      { titleEn: 'Plant room, shop drawing', disciplineCode: 'mep', drawingType: 'shop_drawing' },
+    );
+
+    expect(created.disciplineCode).toBe('MEP');
+  });
+
   it('put the shared sheets in front of the consultant', async () => {
     const page = await service.list(
       { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: IDS.user, orgId: IDS.consultant },

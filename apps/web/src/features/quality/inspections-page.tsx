@@ -1,16 +1,159 @@
+import { INSPECTION_STATUSES, type InspectionStatus } from '@pm/contracts';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EmptyState, PageHeader } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Select,
+  Skeleton,
+} from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
+import { useProjectId } from '../../shell/use-project-id';
+import { useSignedInUser } from '../auth/session-context';
+import { attemptRef, STATUS_TONE, useNames } from './names';
+import { NodePath } from './node-path';
+import { useCreateInspection, useInspectionChoices, useInspectionList } from './queries';
+import { RequestDialog } from './request-dialog';
+import { useSlotTime } from './slot-time';
 
-/** The inspection list. Empty until the quality module ships its first slice (design 04, S2). */
+export const INSPECTION_PATH = '/projects/$projectId/quality/inspections/$inspectionId';
+
+/** The work inspection requests the caller's company may see, newest first. */
 export function InspectionsPage() {
   const { t } = useTranslation('quality');
   useDocumentTitle(t('inspections.title'));
+  const projectId = useProjectId() ?? '';
+  const user = useSignedInUser();
+  const navigate = useNavigate();
+  const slotTime = useSlotTime();
+  const { name } = useNames();
+  const [status, setStatus] = useState<InspectionStatus>();
+  const [isCreating, setCreating] = useState(false);
+  const list = useInspectionList(user, projectId, status);
+  const choices = useInspectionChoices(user, projectId);
+  const create = useCreateInspection(user, projectId);
+  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const openRecord = (inspectionId: string) =>
+    navigate({ to: INSPECTION_PATH, params: { projectId, inspectionId } });
 
   return (
     <>
-      <PageHeader title={t('inspections.title')} description={t('inspections.description')} />
-      <EmptyState title={t('inspections.emptyTitle')} description={t('inspections.emptyBody')} />
+      <PageHeader
+        title={t('inspections.title')}
+        description={t('inspections.description')}
+        actions={
+          choices.data?.canCreate && (
+            <Button
+              onClick={() => {
+                create.reset();
+                setCreating(true);
+              }}
+            >
+              {t('inspection.new')}
+            </Button>
+          )
+        }
+      />
+      <Select
+        className="mb-4 max-w-72"
+        label={t('inspection.status')}
+        value={status ?? ''}
+        placeholder={t('inspection.allStatuses')}
+        options={INSPECTION_STATUSES.map((value) => ({
+          value,
+          label: t(`inspection.state.${value}`),
+        }))}
+        onChange={(event) => {
+          setStatus(INSPECTION_STATUSES.find((value) => value === event.target.value));
+        }}
+      />
+      {list.isPending && <Skeleton />}
+      {list.error && !list.data && (
+        <ErrorState
+          title={t('inspection.loadFailed')}
+          error={list.error}
+          onRetry={() => void list.refetch()}
+          headingLevel={2}
+        />
+      )}
+      {list.data && rows.length === 0 && (
+        <EmptyState
+          headingLevel={2}
+          title={t(status ? 'inspections.noMatch' : 'inspections.emptyTitle')}
+          {...(status ? {} : { description: t('inspections.emptyBody') })}
+        />
+      )}
+      {rows.length > 0 && (
+        <ul
+          aria-label={t('inspections.title')}
+          className="rounded-card border border-card-line bg-surface"
+        >
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className="grid gap-x-4 gap-y-1 border-b border-divider p-3 last:border-b-0 lg:grid-cols-[13rem_1fr_13rem]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start">
+                <Link
+                  to={INSPECTION_PATH}
+                  params={{ projectId, inspectionId: row.id }}
+                  className="inline-flex min-h-11 items-center font-medium text-accent-text underline"
+                >
+                  <bdi>{attemptRef(row.ref, row.attemptNo)}</bdi>
+                </Link>
+                <Badge tone={STATUS_TONE[row.status]}>{t(`inspection.state.${row.status}`)}</Badge>
+              </div>
+              <div className="min-w-0">
+                <p className="break-words">
+                  <NodePath node={row.location} />
+                </p>
+                <p className="text-sm break-words text-text-muted">
+                  <NodePath node={row.workPackage} />
+                </p>
+              </div>
+              <div className="text-sm text-text-muted">
+                <p>
+                  <bdi>{name(row.ownerName)}</bdi>
+                </p>
+                <p>{row.scheduledFor ? slotTime(row.scheduledFor) : t('inspection.noTime')}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.hasNextPage && (
+        <Button
+          className="mt-3"
+          variant="secondary"
+          disabled={list.isFetchingNextPage}
+          onClick={() => void list.fetchNextPage()}
+        >
+          {t('inspections.more')}
+        </Button>
+      )}
+      {isCreating && choices.data && (
+        <RequestDialog
+          choices={choices.data}
+          isBusy={create.isPending}
+          error={create.error}
+          onClose={() => {
+            setCreating(false);
+          }}
+          onSave={({ notes, ...body }) => {
+            create.mutate(typeof notes === 'string' ? { ...body, notes } : body, {
+              onSuccess: (id) => {
+                setCreating(false);
+                void openRecord(id);
+              },
+            });
+          }}
+        />
+      )}
     </>
   );
 }
