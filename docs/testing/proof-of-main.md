@@ -4,7 +4,7 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Rows:** 0 passed, 0 failed, 52 not proven.
+**Rows:** 2 passed, 0 failed, 50 not proven.
 
 ## How the product is run
 
@@ -33,40 +33,40 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 
 | Slice | Story, and what was seen | Result | Head |
 | --- | --- | --- | --- |
-| P-HOT | Not walked yet | not proven | - |
-| P-MIG | Not walked yet | not proven | - |
-| P-CAT | Not walked yet | not proven | - |
+| P-HOT | Module registry and boundary tests pass; every module of the walked installation loads through it | not proven | `6c61d5f` |
+| P-MIG | The installation was built by migrating an empty database; the migration runner tests pass | passed | `6c61d5f` |
+| P-CAT | Policy package tests pass (1538), which hold the permission and role catalogue; refusals seen per party in the walk | not proven | `6c61d5f` |
 | P-WEB2 | Nine people sign in through the identity provider and reach their project routes, EN and AR, 390 and 1440. Left: session expiry, sign-out | not proven | `6c61d5f` |
 | P-NUM | The main contractor document controller sets the inspection number pattern; the next request takes it, the earlier keeps its number, the sequence goes on. Client, consultant and other contractor roles are refused. Left: preview, scopes | not proven | `6c61d5f` |
 | P-NTF1 | The bell and My work show the notices of the submittal story to the right person. Left: unread counts, other parties | not proven | `6c61d5f` |
 | P-NTF2 | My work lists the waiting review and the waiting answer. Left: every other source | not proven | `6c61d5f` |
 | P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` |
-| P-GRT | Not walked yet | not proven | - |
+| P-GRT | Grant service and architecture tests pass; the walk reads records through grants (submittals, claims, meetings) | not proven | `6c61d5f` |
 | P-CON | Client writes a main contract and a consultancy, the contractor a subcontract. What each party is sent, over the register and every record: client its two sums, contractor project manager and quantity surveyor their two, consultants, document controllers and site engineer none, a person without a seat sees no register. EN 1440. Left: AR and 390 with contracts on screen, contract parties and dates | not proven | `6c61d5f` |
-| P-PTY | Not walked yet | not proven | - |
+| P-PTY | Party catalogue and appointment tests pass; client, consultant, contractor and subcontractor created through the product | not proven | `6c61d5f` |
 | P-MG | The contract money wall holds in the answers of the routes (see P-CON). Left: money typed into free text | not proven | `6c61d5f` |
-| P-CAL | Not walked yet | not proven | - |
+| P-CAL | Calendar unit tests pass; meetings and reply dates of the walk use it. Left: a holiday moved in the running app | not proven | `6c61d5f` |
 | P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` |
 | P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` |
 | L62-PAY-a | Through the routes: draft, amount, submit, accept, certify, client query, answer, certify again, approve, payment recorded. Refused: create by consultant, client and document controller; submit before an engineer is named. The amount is answered to the contractor quantity surveyor only; client, consultant and the contractor project manager get 403, and no list or record answer carries it. Names of people are told to their own company only. Left: return and revise, correct, due date change, reminders, late days | not proven | `6c61d5f` |
 | L61-PEOPLE | The contractor HR officer adds workers of the record-only subcontractor and reads the named list; every other party and role is answered not found. Headcount for the client and others carries no name and holds back counts under five. Left: change, end, headcount with five or more | not proven | `6c61d5f` |
-| L59-ONE | Not walked yet | not proven | - |
+| L59-ONE | Start-up guard tests against a real database pass; the walked installation starts with one tenant. Not tried: a second tenant on the running stack | not proven | `6c61d5f` |
 | L59-SWITCH | Blockers switched off and on again on the running installation: routes answer MODULE_DISABLED, the menu entry goes, the page says the part is not on, the records are there after switching back. A name that is no module, or a core one, stops the API with the list of those that can be off. Left: jobs of the module while off | not proven | `6c61d5f` |
 | L59-VERSION | Every log line carries client, version and commit; public health says nothing of them. Left: the details route as an administrator of the host | not proven | `6c61d5f` |
-| M02-1 | Not walked yet | not proven | - |
+| M02-1 | Skeleton of the module: boundary and registry tests pass; drawings and submittals of the walk run on it | not proven | `6c61d5f` |
 | M02-2a | Two drawings uploaded, numbered and listed as not published for contractor, consultant and client (register open to the project, RULINGS). Left: send, publish, watermark, who may open the files | not proven | `6c61d5f` |
-| M02-3a | Not walked yet | not proven | - |
+| M02-3a | Review marks and the stamped file were produced in the submittal story. Left: layers, review comments, flatten after sealing, who sees a draft mark | not proven | `6c61d5f` |
 | M02-4a | Submittal story: create, two files, submit, contractor check, consultant returns with C, contractor sends revision 2, approved A (controller, project manager, resident engineer; EN 1440). Register and record open in EN and AR at 390 and 1440. Left: recall, withdraw, register filters, refused parties on each route | not proven | `6c61d5f` |
-| M02-5a | Not walked yet | not proven | - |
+| M02-5a | Not walked: no route lists review actions in this build apart from the inspection comment actions | not proven | `6c61d5f` |
 | M02-9a | RFI story: raised, sent, answered by the consultant, closed by the contractor, reached from My work (EN 1440). Left: overdue, clarification pause, refused parties | not proven | `6c61d5f` |
 | M02-11b | A submitted PDF opens in the viewer. Left: drawing register with drawings, markup | not proven | `6c61d5f` |
 | M02-12b | Same story through the screens; code A, code C with reason, signature dialog, re-sign-in. Left: codes B and D, comment actions and the gate screen, AR and 390 during the acts | not proven | `6c61d5f` |
 | M03-1 | Signatures of the story verify as Valid in the app. Left: a changed statement | not proven | `6c61d5f` |
 | M03-2 | The production installation signs through the key store. Left: rotation | not proven | `6c61d5f` |
 | M03-3a | Decisions signed after a fresh sign-in; each signature shows Valid to the contractor. Left: append-only and refusal cases | not proven | `6c61d5f` |
-| M04-1 | Not walked yet | not proven | - |
+| M04-1 | A library: package tests pass (171, with the golden vectors); claim and verify in the app use it | passed | `6c61d5f` |
 | M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. Left: weights and roll-up (no active weight set, so the totals are empty), corrections | not proven | `6c61d5f` |
-| M04-3a | Not walked yet | not proven | - |
+| M04-3a | Through the routes: the project manager imports a programme file, weights activate, the contractor planner submits, the consultant design manager gives no objection on the hash shown, the planner locks, client and resident engineer acknowledge. Others find no plan. No screen. Left: weekly import, return, revised baseline, planned curve after the start date | not proven | `6c61d5f` |
 | M05-1a | Contractor raises a blocker against the consultant; seen, dated, marked cleared, confirmed, closed; client and quantity surveyor read it; a person without the right is refused. EN 1440. Left: photos, offline queue, escalate, hand to another company | not proven | `6c61d5f` |
 | M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` |
 | M06-1a | Site settings changed and read back; the weather month shows. Left: saving a weather day, AR with saved values | not proven | `6c61d5f` |
@@ -83,8 +83,8 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M12-1a | Rules and a generator job with no route or screen in this build, so nothing to walk in the app. Not run | not proven | - |
 | M18-1 | The definition language runs in the app through the form library: lint names what is wrong in English and Arabic, publish refuses it. Package tests: 709 passed. Left: every field type published and filled | not proven | `6c61d5f` |
 | M18-2 | A standalone template is created and published by a company administrator; a critical form needs a second person. Others find no library. Left: fill a published form (no route yet), export, versions of the same key | not proven | `6c61d5f` |
-| M23-4b | Not walked yet | not proven | - |
-| M23-6b | Not walked yet | not proven | - |
+| M23-4b | Not walked: needs a submittal with required documents and dates | not proven | `6c61d5f` |
+| M23-6b | Partly: contact routes walked. The send button shows only on an answered submittal of a subcontractor, which the walk has not made. Left: send and contact screens | not proven | `6c61d5f` |
 
 ## Screen sweep
 
