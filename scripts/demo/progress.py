@@ -76,6 +76,8 @@ REASONS = {
 # Where on the sheet each blocker is pinned, as parts of its width and height. The demo's sheets are
 # not drawn per blocker, so all of them stand on one, which the presenter opens.
 PIN_PLACES = {"blk-001": (0.28, 0.42), "blk-002": (0.55, 0.35), "blk-003": (0.68, 0.58), "blk-004": (0.40, 0.66)}
+# The rectangle of the demo's one note, in millionths of the sheet: left, top, width, height.
+NOTE_PLACE = (180_000, 180_000, 220_000, 140_000)
 AGENDA = ("Progress against the programme", "سير العمل مقارنة بالبرنامج الزمني")
 
 
@@ -299,6 +301,20 @@ def pin_blockers(people: dict) -> int:
     return added
 
 
+def note_sheet(people: dict) -> int:
+    """The consultant's shared note on the sheet of the pins, once. Returns how many were added."""
+    consultant = people["consultant"]
+    sheet = sheet_to_pin(people["manager"])
+    notes = consultant.api(f"/drawings/{sheet['id']}/revisions/{sheet['currentRevision']['id']}/notes")
+    if consultant.get(notes)["data"]:
+        return 0
+    layer = consultant.call("PUT", f"{notes}/me", {"schema": 1, "annotations": [
+        {"page": 1, "kind": "cloud", "geometry": {"rect": list(NOTE_PLACE)}},
+    ]})  # fmt: skip
+    consultant.call("POST", f"{notes}/{layer['layerId']}/share", version=layer["rowVersion"])
+    return 1
+
+
 def hold_due_meetings(people: dict, today: datetime.date) -> int:
     """Every meeting of an earlier day is held: agenda, attendance, closed. Today's may be ahead."""
     chair = people["consultant"]
@@ -373,6 +389,11 @@ def run(people: dict, day: int | None) -> list[str]:
         print(f"        {pin_blockers(people)} pins added")
 
     step("pins", pins)
+
+    def notes() -> None:
+        print(f"        {note_sheet(people)} notes added")
+
+    step("notes", notes)
     return failed
 
 
