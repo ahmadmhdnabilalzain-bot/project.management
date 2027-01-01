@@ -868,7 +868,8 @@ describe('the claim list as a file', () => {
       `select count(*)::int as n from payment_claim where owner_org_id = $1`,
       [who.surveyor.organisationId],
     );
-    expect(rows).toHaveLength((own as { n: number }[])[0]!.n + 1);
+    const [held] = own as { n: number }[];
+    expect(rows).toHaveLength((held?.n ?? 0) + 1);
     expect(shown.length).toBeLessThan(rows.length);
     expect(new Set(rows.slice(1).map((row) => row[2]))).toEqual(new Set(['Ironbark']));
     expect(clientRows.length).toBeGreaterThan(1);
@@ -887,8 +888,10 @@ describe('the claim list as a file', () => {
   });
 
   it('is refused to whoever may not export claims, and leaves no job behind', async () => {
-    const jobs = async () =>
-      (await run(`select count(*)::int as n from document_export_jobs`)).rows;
+    const jobs = async (): Promise<unknown[]> => {
+      const { rows } = await run(`select count(*)::int as n from document_export_jobs`);
+      return rows as unknown[];
+    };
     const before = await jobs();
 
     const answers: Record<string, number> = {};

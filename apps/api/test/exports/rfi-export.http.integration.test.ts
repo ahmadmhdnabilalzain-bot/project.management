@@ -117,12 +117,13 @@ describe('the register as a PDF', () => {
 });
 
 /** What the audit trail and the row say of a job the worker gave up on. */
-const outcomeOf = async (id: string) =>
-  (
-    await run(`select status, failure_code, object_key from document_export_jobs where id = $1`, [
-      id,
-    ])
-  ).rows;
+const outcomeOf = async (id: string): Promise<unknown[]> => {
+  const { rows } = await run(
+    `select status, failure_code, object_key from document_export_jobs where id = $1`,
+    [id],
+  );
+  return rows as unknown[];
+};
 
 const LOST = [{ status: 'failed', failure_code: 'EXPORT_ACCESS_LOST', object_key: null }];
 
