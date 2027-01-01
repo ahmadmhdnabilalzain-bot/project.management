@@ -9,6 +9,7 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   inspection_attempts: 'WSH',
   inspection_checklist_items: 'WSH',
+  inspection_materials: 'WSH',
   inspection_requests: 'WSH',
   inspection_slots: 'WSH',
   wir_comment_actions: 'WSH',

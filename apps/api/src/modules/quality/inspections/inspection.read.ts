@@ -12,7 +12,9 @@ import type { InstantPosition } from '../../../platform/http/cursor/instant-posi
 import { actionsFor, outcomesFor } from './inspection.actions.js';
 import {
   anywhereResource,
+  type InspectionKind,
   may,
+  permissionOf,
   raisableDisciplines,
   reachOf,
   visibilityOf,
@@ -24,6 +26,8 @@ import type { AttemptRow, InspectionRepository, StoredRequest } from './inspecti
 export interface Caller {
   readonly principal: Principal;
   readonly projectId: string;
+  /** Which inspections this route deals in; a request of the other kind is not there. */
+  readonly kind?: InspectionKind;
 }
 
 /** The open step of a workflow instance, for whoever may decide it. */
@@ -99,12 +103,12 @@ export class InspectionReads {
   /** A request the caller may see at all, with how much of it; else `404`. */
   async visible(
     tx: TenantTransaction,
-    { principal, projectId }: Caller,
+    { principal, projectId, kind = 'work' }: Caller,
     id: string,
     options: { readonly lock?: boolean } = {},
   ) {
     const request = await this.repository.find(tx, id, options);
-    if (request?.projectId !== projectId) throw inspectionNotFound();
+    if (request?.projectId !== projectId || request.kind !== kind) throw inspectionNotFound();
     const visibility = visibilityOf(principal, projectId, request);
     if (visibility === 'hidden') throw inspectionNotFound();
     return {
@@ -117,13 +121,13 @@ export class InspectionReads {
   /** A page of what the caller may see. The query holds the filter: hidden rows are not read. */
   async list(
     tx: TenantTransaction,
-    { principal, projectId }: Caller,
+    { principal, projectId, kind = 'work' }: Caller,
     filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
     limit: number,
   ): Promise<{ items: InspectionList['items']; next: InstantPosition | null }> {
     const places = await this.repository.places(tx, projectId);
-    const reach = reachOf(principal, projectId, places);
-    const rows = await this.repository.list(tx, projectId, reach, filter, limit + 1);
+    const reach = reachOf(principal, projectId, places, kind);
+    const rows = await this.repository.list(tx, projectId, reach, { ...filter, kind }, limit + 1);
     const shown = rows.slice(0, limit);
     const next = rows.length > limit ? (shown.at(-1)?.position ?? null) : null;
     const client = principal.partyType === 'developer';
@@ -155,11 +159,12 @@ export class InspectionReads {
 
   /** What a new request may name, for whoever raises one. */
   async choices(tx: TenantTransaction, caller: Caller): Promise<InspectionChoices> {
-    const { principal, projectId } = caller;
+    const { principal, projectId, kind = 'work' } = caller;
+    const create = permissionOf('wir:create', kind);
     const raises = principal.partyType === 'contractor' || principal.partyType === 'subcontractor';
-    const resource = anywhereResource(principal, projectId, 'wir:create');
+    const resource = anywhereResource(principal, projectId, create);
     const canCreate =
-      raises && decide({ principal, permission: 'wir:create', resource }).effect === 'allow';
+      raises && decide({ principal, permission: create, resource }).effect === 'allow';
     if (!canCreate) {
       const none = { disciplines: [], anyDiscipline: false, locations: [], workPackages: [] };
       return { canCreate, ...none };
@@ -168,11 +173,11 @@ export class InspectionReads {
     const nodes = await projectNodes(tx, projectId);
     // Only places the caller's own trade and area reach; the write checks the trade again.
     const mayRaiseAt = (path: string) => {
-      const at = anywhereResource(principal, projectId, 'wir:create');
+      const at = anywhereResource(principal, projectId, create);
       return (
         decide({
           principal,
-          permission: 'wir:create',
+          permission: create,
           resource: { ...at, locationPath: path },
         }).effect === 'allow'
       );
@@ -181,7 +186,7 @@ export class InspectionReads {
       list.filter((one) => one.isNamable).slice(0, INSPECTION_LIMITS.choices);
     return {
       canCreate,
-      ...raisableDisciplines(principal, projectId, appointed),
+      ...raisableDisciplines(principal, projectId, appointed, kind),
       locations: namable(nodes.locations.filter((one) => mayRaiseAt(one.path))).map((x) => x.node),
       workPackages: namable(nodes.workPackages).map((one) => one.node),
     };
@@ -221,6 +226,11 @@ export class InspectionReads {
         ? await this.openStepOf(tx, request.workflowInstanceId, principal.orgId, principal.userId)
         : null;
     const latest = slots.at(-1);
+    // The delivery is fixed once sent, so a redraft shows a reader nothing new.
+    const material =
+      request.kind === 'material' && readsDetail
+        ? await this.repository.material(tx, request.id)
+        : null;
     return {
       ...of(shown),
       counterpartName: request.counterpartOrgId === null ? null : company(request.counterpartOrgId),
@@ -246,6 +256,7 @@ export class InspectionReads {
       decisions: attempts.flatMap((one) => decisionOf(one, agreed.get(one.id))),
       isInvolved,
       isStatusOnly: !readsDetail,
+      ...(material === null ? {} : { material }),
       checklist: items.map((item) => ({
         itemKey: item.itemKey,
         textEn: item.textEn,

@@ -3,6 +3,7 @@ import type {
   CreateInspectionRequest,
   EditInspectionRequest,
   InspectionStatus,
+  MaterialRequest,
   PutChecklistRequest,
   PutCommentActionsRequest,
 } from '@pm/contracts';
@@ -17,7 +18,7 @@ import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { QualityNumbering } from '../quality.numbering.js';
 import type { InspectionChecklists } from './checklist.port.js';
 import { hasResult, takesNewAttempt } from './domain/rules.js';
-import { anywhereResource, may } from './inspection.access.js';
+import { anywhereResource, may, permissionOf, recordTypeOf } from './inspection.access.js';
 import {
   actionNotOpen,
   alreadyDecided,
@@ -27,8 +28,6 @@ import {
 } from './inspection.errors.js';
 import type { Caller, InspectionReads } from './inspection.read.js';
 import type { InspectionRepository, StoredRequest } from './inspection.repository.js';
-
-export const INSPECTION_RECORD_TYPE = 'wir';
 
 type Touched = Omit<Parameters<InspectionRepository['update']>[2], 'updatedBy' | 'updatedAt'>;
 
@@ -53,9 +52,10 @@ export class InspectionService {
   constructor(private readonly deps: InspectionDependencies) {}
 
   /** Whether the caller may raise a request anywhere: asked before a stored answer is replayed. */
-  assertMayCreate({ principal, projectId }: Caller): void {
-    const resource = anywhereResource(principal, projectId, 'wir:create');
-    if (decide({ principal, permission: 'wir:create', resource }).effect !== 'allow') {
+  assertMayCreate({ principal, projectId, kind }: Caller): void {
+    const permission = permissionOf('wir:create', kind);
+    const resource = anywhereResource(principal, projectId, permission);
+    if (decide({ principal, permission, resource }).effect !== 'allow') {
       throw inspectionForbidden();
     }
   }
@@ -63,9 +63,9 @@ export class InspectionService {
   async create(
     tx: TenantTransaction,
     caller: Caller,
-    input: CreateInspectionRequest,
+    input: CreateInspectionRequest & { readonly material?: MaterialRequest | undefined },
   ): Promise<string> {
-    const { principal, projectId } = caller;
+    const { principal, projectId, kind = 'work' } = caller;
     const { repository, checklists, numbering, clock } = this.deps;
     // Requests are raised by a contractor or a subcontractor (design 04 §3.1).
     if (principal.partyType !== 'contractor' && principal.partyType !== 'subcontractor') {
@@ -75,6 +75,7 @@ export class InspectionService {
     if (locationPath === null) throw referenceInvalid('locationNodeId');
     const disciplineCode = disciplineKey(input.disciplineCode);
     const record = {
+      kind,
       ownerOrgId: principal.orgId,
       disciplineCode,
       locationPath,
@@ -84,14 +85,17 @@ export class InspectionService {
       throw referenceInvalid('wbsNodeId');
     }
     this.deps.moneyGuard.checkAll({ noItpReason: input.noItpReason, notes: input.notes });
+    const { material } = input;
+    if (material !== undefined) await this.assertDelivery(tx, caller, material);
     const id = randomUUID();
-    const { formatted: ref } = await numbering.allocate(tx, projectId, 'wir');
+    const { formatted: ref } = await numbering.allocate(tx, projectId, recordTypeOf(kind));
     const at = clock.now();
     const owner = { tenantId: principal.tenantId, projectId };
     await repository.insert(tx, {
       ...owner,
       id,
       ref,
+      kind,
       ownerOrgId: principal.orgId,
       disciplineCode,
       wbsNodeId: input.wbsNodeId,
@@ -102,7 +106,10 @@ export class InspectionService {
       createdAt: at,
       updatedAt: at,
     });
-    const template = await checklists.genericFor(tx, projectId, disciplineCode);
+    if (material !== undefined) {
+      await repository.saveMaterial(tx, { ...owner, requestId: id }, material);
+    }
+    const template = await checklists.genericFor(tx, projectId, disciplineCode, kind);
     const attemptId = randomUUID();
     await repository.insertAttempt(
       tx,
@@ -120,13 +127,19 @@ export class InspectionService {
     return id;
   }
 
-  async edit(tx: TenantTransaction, change: Change, patch: EditInspectionRequest): Promise<void> {
+  async edit(
+    tx: TenantTransaction,
+    change: Change,
+    patch: EditInspectionRequest & { readonly material?: MaterialRequest | undefined },
+  ): Promise<void> {
     const { request } = await this.owned(tx, change, 'wir:edit');
     this.assertDraft(request);
     const { repository, moneyGuard } = this.deps;
     const { projectId } = change.caller;
     // Once sent, the place and the activity say which inspection this is.
-    const moves = patch.locationNodeId !== undefined || patch.wbsNodeId !== undefined;
+    const moves = [patch.locationNodeId, patch.wbsNodeId, patch.material].some(
+      (value) => value !== undefined,
+    );
     if (request.currentAttemptNo > 1 && moves) throw notEditable();
     moneyGuard.checkAll({ noItpReason: patch.noItpReason, notes: patch.notes ?? undefined });
     if (patch.locationNodeId !== undefined) {
@@ -149,7 +162,12 @@ export class InspectionService {
         ...(patch.lang === undefined ? {} : { lang: patch.lang }),
       });
     }
-    const { notes: _notes, lang: _lang, ...header } = patch;
+    if (patch.material !== undefined) {
+      await this.assertDelivery(tx, change.caller, patch.material);
+      const { tenantId, id: requestId } = request;
+      await repository.saveMaterial(tx, { tenantId, projectId, requestId }, patch.material);
+    }
+    const { notes: _notes, lang: _lang, material: _material, ...header } = patch;
     // The request schema has no `undefined` values: an absent field is an absent key.
     await this.touch(tx, change.caller, request.id, header as Touched);
     await this.record(tx, change.caller, request.id, 'wir.edited', {
@@ -309,6 +327,22 @@ export class InspectionService {
     return { action, actions };
   }
 
+  /** The approval named must be one the caller reads, and no text may carry a price. */
+  private async assertDelivery(
+    tx: TenantTransaction,
+    { projectId }: Caller,
+    material: MaterialRequest,
+  ): Promise<void> {
+    const { materialSubmittalId, quantity: _quantity, damageFound: _found, ...texts } = material;
+    this.deps.moneyGuard.checkAll(texts);
+    if (
+      materialSubmittalId !== undefined &&
+      !(await this.deps.repository.isApprovedMaterial(tx, projectId, materialSubmittalId))
+    ) {
+      throw referenceInvalid('materialSubmittalId');
+    }
+  }
+
   /** The request, locked, at the version the caller read. */
   async held(tx: TenantTransaction, { caller, id, expectedRowVersion }: Change) {
     const found = await this.deps.reads.visible(tx, caller, id, { lock: true });
@@ -359,9 +393,10 @@ export class InspectionService {
     });
   }
 
+  /** Actions are named `wir.*` here and written as `mir.*` for a material inspection. */
   private async record(
     tx: TenantTransaction,
-    { principal }: Caller,
+    { principal, kind }: Caller,
     id: string,
     action: string,
     after: Readonly<Record<string, unknown>>,
@@ -369,8 +404,8 @@ export class InspectionService {
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
-      action,
-      recordType: INSPECTION_RECORD_TYPE,
+      action: action.replace(/^wir/, recordTypeOf(kind)),
+      recordType: recordTypeOf(kind),
       recordId: id,
       after,
     });

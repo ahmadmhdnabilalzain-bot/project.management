@@ -15,8 +15,9 @@ import { BuiltInChecklists, InspectionChecklists } from './inspections/checklist
 import { InspectionBookingService } from './inspections/inspection-booking.service.js';
 import { InspectionCommands } from './inspections/inspection.commands.js';
 import { InspectionController } from './inspections/inspection.controller.js';
+import { MaterialInspectionController } from './inspections/material-inspection.controller.js';
 import { InspectionReads } from './inspections/inspection.read.js';
-import { inspectionRegistration } from './inspections/inspection.registration.js';
+import { inspectionRegistrations } from './inspections/inspection.registration.js';
 import { InspectionRepository } from './inspections/inspection.repository.js';
 import { InspectionReviewers } from './inspections/inspection.reviewers.js';
 import { InspectionService } from './inspections/inspection.service.js';
@@ -30,7 +31,7 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
  */
 @Module({
   imports: [IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [InspectionController],
+  controllers: [InspectionController, MaterialInspectionController],
   providers: [
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
     { provide: InspectionChecklists, useFactory: () => new BuiltInChecklists() },
@@ -139,6 +140,6 @@ export class QualityModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.workflows.register(inspectionRegistration(this.inspections));
+    for (const one of inspectionRegistrations(this.inspections)) this.workflows.register(one);
   }
 }

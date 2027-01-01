@@ -8,8 +8,19 @@ import {
 } from '@pm/policy';
 import { inspectionVisibilityWithin, type InspectionVisibility } from '../inspection-visibility.js';
 
+export type InspectionKind = 'work' | 'material';
+
+/** A material inspection asks the `mir:*` twin of each `wir:*` right. */
+export const permissionOf = (permission: Permission, kind: InspectionKind = 'work'): Permission =>
+  kind === 'material' ? (permission.replace(/^wir:/, 'mir:') as Permission) : permission;
+
+/** The workflow, audit and numbering name of a request. */
+export const recordTypeOf = (kind: InspectionKind = 'work'): 'wir' | 'mir' =>
+  kind === 'material' ? 'mir' : 'wir';
+
 /** What the policy and the visibility rule read of one request. */
 export interface InspectionAttributes {
+  readonly kind?: InspectionKind;
   readonly ownerOrgId: string;
   readonly counterpartOrgId: string | null;
   readonly disciplineCode: string;
@@ -21,7 +32,7 @@ export interface InspectionAttributes {
 
 type Judged = Pick<
   InspectionAttributes,
-  'ownerOrgId' | 'disciplineCode' | 'locationPath' | 'createdBy'
+  'kind' | 'ownerOrgId' | 'disciplineCode' | 'locationPath' | 'createdBy'
 >;
 
 export function inspectionResource(
@@ -48,8 +59,11 @@ export const may = (
   permission: Permission,
   record: Judged,
 ): boolean =>
-  decide({ principal, permission, resource: inspectionResource(principal, projectId, record) })
-    .effect === 'allow';
+  decide({
+    principal,
+    permission: permissionOf(permission, record.kind),
+    resource: inspectionResource(principal, projectId, record),
+  }).effect === 'allow';
 
 /** The consultants that read every sent request of the project (RULINGS §32). */
 const MAIN_CONSULTANTS: ReadonlySet<string> = new Set([
@@ -126,11 +140,13 @@ export function reachOf(
   principal: Principal,
   projectId: string,
   places: readonly { readonly id: string; readonly path: string }[],
+  kind: InspectionKind = 'work',
 ): InspectionReach {
   const at = (disciplineCode: string): readonly string[] =>
     places
       .filter(({ path }) =>
         may(principal, projectId, 'wir:view', {
+          kind,
           ownerOrgId: principal.orgId,
           disciplineCode,
           locationPath: path,
@@ -158,15 +174,16 @@ export function raisableDisciplines(
   principal: Principal,
   projectId: string,
   projectCodes: readonly string[],
+  kind: InspectionKind = 'work',
 ): { disciplines: string[]; anyDiscipline: boolean } {
   const raises = (discipline: string): boolean =>
     [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])].some(
       (locationPath) =>
         decide({
           principal,
-          permission: 'wir:create',
+          permission: permissionOf('wir:create', kind),
           resource: {
-            ...anywhereResource(principal, projectId, 'wir:create'),
+            ...anywhereResource(principal, projectId, permissionOf('wir:create', kind)),
             discipline,
             ...(locationPath === undefined ? {} : { locationPath }),
           },

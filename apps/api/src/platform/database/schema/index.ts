@@ -191,6 +191,7 @@ export {
 export {
   inspectionAttempts,
   inspectionChecklistItems,
+  inspectionMaterials,
   inspectionRequests,
   inspectionSlots,
   wirCommentActions,

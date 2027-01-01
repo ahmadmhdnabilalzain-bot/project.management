@@ -5,11 +5,16 @@ import {
   WORKFLOW_RULES,
   WorkflowRuleError,
 } from '../../platform/workflow/index.js';
+import { type InspectionKind, permissionOf } from './inspection.access.js';
 
-export const WIR_TEMPLATE_KEY = '04.wir_inspection';
+const TEMPLATE_KEYS: Record<InspectionKind, string> = {
+  work: '04.wir_inspection',
+  material: '04.mir_inspection',
+};
+export const templateKeyOf = (kind: InspectionKind): string => TEMPLATE_KEYS[kind];
 
 /** One inspection by the consultant (design 04 §4.1). Who exactly is decided when the step opens. */
-export const DEFAULT_WIR_CHAIN = {
+export const inspectionChain = (kind: InspectionKind) => ({
   // Raise it with every change below, or no tenant that holds the chain gets the change.
   revision: 1,
   stages: [
@@ -17,28 +22,29 @@ export const DEFAULT_WIR_CHAIN = {
       step: {
         key: 'inspect',
         label: { en: 'Inspection', ar: 'المعاينة' },
-        permission: 'wir:inspect',
+        permission: permissionOf('wir:inspect', kind),
         constraints: { actorNot: ['instance.submitter'] },
         outcomes: [
-          { outcome: 'approved', permission: 'wir:approve' },
-          { outcome: 'approved_with_comments', permission: 'wir:approve' },
-          { outcome: 'revise_and_resubmit', permission: 'wir:inspect' },
-          { outcome: 'rejected', permission: 'wir:reject' },
+          { outcome: 'approved', permission: permissionOf('wir:approve', kind) },
+          { outcome: 'approved_with_comments', permission: permissionOf('wir:approve', kind) },
+          { outcome: 'revise_and_resubmit', permission: permissionOf('wir:inspect', kind) },
+          { outcome: 'rejected', permission: permissionOf('wir:reject', kind) },
         ],
         assigneeRule: { kind: 'role', role: 'resident_engineer' },
       },
     },
   ],
-} as const;
+});
 
 const templates = new TemplateRepository();
 
 /** A tenant that published its own chain, or holds this revision, is left alone. */
-async function isDue(tx: TenantTransaction): Promise<boolean> {
+async function isDue(tx: TenantTransaction, kind: InspectionKind): Promise<boolean> {
   try {
-    const latest = await templates.load(tx, WIR_TEMPLATE_KEY);
+    const latest = await templates.load(tx, templateKeyOf(kind));
     return (
-      latest.publishedBy === null && (latest.definition.revision ?? 0) < DEFAULT_WIR_CHAIN.revision
+      latest.publishedBy === null &&
+      (latest.definition.revision ?? 0) < inspectionChain(kind).revision
     );
   } catch (error) {
     if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) return true;
@@ -50,16 +56,18 @@ async function isDue(tx: TenantTransaction): Promise<boolean> {
 export async function ensureInspectionChain(
   tx: TenantTransaction,
   tenantId: string,
+  kind: InspectionKind,
 ): Promise<void> {
-  if (!(await isDue(tx))) return;
+  const templateKey = templateKeyOf(kind);
+  if (!(await isDue(tx, kind))) return;
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${WIR_TEMPLATE_KEY}`}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${templateKey}`}, 0))`,
   );
-  if (!(await isDue(tx))) return;
+  if (!(await isDue(tx, kind))) return;
   await templates.publish(tx, {
     tenantId,
-    templateKey: WIR_TEMPLATE_KEY,
-    definition: DEFAULT_WIR_CHAIN,
+    templateKey,
+    definition: inspectionChain(kind),
     publishedBy: null,
   });
 }

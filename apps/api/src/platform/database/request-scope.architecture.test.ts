@@ -153,6 +153,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/quality/inspections/inspection.describe.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
+  'modules/quality/inspections/inspection.http.ts',
+  'modules/quality/inspections/material-inspection.controller.ts',
   'modules/signatures/services/step-challenge.commands.ts',
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting-screen.service.ts',

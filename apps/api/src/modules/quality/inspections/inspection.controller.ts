@@ -35,47 +35,36 @@ import {
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import {
-  getRequestPrincipal,
-  getRequestScope,
-  RequirePermission,
-} from '../../../platform/authz/index.js';
-import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
+import { RequirePermission } from '../../../platform/authz/index.js';
+import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
 import { Database } from '../../../platform/database/database.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { instantList, listScope } from '../../../platform/http/cursor/instant-position.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
-import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { InspectionBookingService } from './inspection-booking.service.js';
-import { InspectionCommands, type Answered } from './inspection.commands.js';
-import { inspectionForbidden } from './inspection.errors.js';
-import { type Caller, InspectionReads } from './inspection.read.js';
+import { InspectionCommands } from './inspection.commands.js';
+import { InspectionHttp, keyOf } from './inspection.http.js';
+import { InspectionReads } from './inspection.read.js';
 import { inspectionRoute } from './inspection.resource.js';
-import { type Change, InspectionService } from './inspection.service.js';
+import { InspectionService } from './inspection.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 const CURSOR = instantList('inspections', 'createdAt desc,id desc');
 
-interface At {
-  readonly request: FastifyRequest;
-  readonly reply: FastifyReply;
-  readonly projectId: string;
-  readonly inspectionId: string;
-}
-
 /** Identify the caller, open the scope, call the service. */
 @Controller()
-export class InspectionController {
+export class InspectionController extends InspectionHttp {
   constructor(
     @Inject(InspectionService) private readonly service: InspectionService,
     @Inject(InspectionBookingService) private readonly booking: InspectionBookingService,
     @Inject(InspectionReads) private readonly reads: InspectionReads,
-    @Inject(InspectionCommands) private readonly commands: InspectionCommands,
-    @Inject(Database) private readonly database: Database,
+    @Inject(InspectionCommands) commands: InspectionCommands,
+    @Inject(Database) database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
-  ) {}
+  ) {
+    super('work', database, commands, reads);
+  }
 
   @Route(listInspectionsRoute)
   @RequirePermission('wir:view', inspectionRoute('wir:view'))
@@ -287,67 +276,4 @@ export class InspectionController {
       this.service.acceptAction(tx, change, actionId),
     );
   }
-
-  /** A `PATCH` or `PUT`: the version in `If-Match`, the request and its new `ETag` out. */
-  private async change(
-    { request, reply, projectId, inspectionId }: At,
-    work: (tx: TenantTransaction, change: Change) => Promise<void>,
-  ): Promise<InspectionDetail> {
-    const { caller, scope } = this.callerOf(request, projectId);
-    const expectedRowVersion = parseIfMatch(request.headers['if-match']);
-    const detail = await this.database.withScope(scope, async (tx) => {
-      await work(tx, { caller, id: inspectionId, expectedRowVersion });
-      return this.reads.detail(tx, caller, inspectionId);
-    });
-    reply.header('etag', formatRowVersionEtag(detail.rowVersion));
-    return detail;
-  }
-
-  /** A `POST`: the same under an idempotency key. */
-  private async command(
-    { request, reply, projectId, inspectionId }: At,
-    template: string,
-    body: unknown,
-    work: (tx: TenantTransaction, change: Change) => Promise<void>,
-  ): Promise<InspectionDetail> {
-    const { caller, scope } = this.callerOf(request, projectId);
-    return this.answer(
-      reply,
-      await this.commands.run({
-        caller,
-        scope,
-        keyHeader: keyOf(request),
-        route: { template, params: { inspectionId } },
-        body,
-        status: 200,
-        authorise: (tx) => this.reads.visible(tx, caller, inspectionId),
-        work: async (tx) => {
-          // Read inside the work: a replay returns the stored answer and checks no version.
-          const expectedRowVersion = parseIfMatch(request.headers['if-match']);
-          await work(tx, { caller, id: inspectionId, expectedRowVersion });
-          return inspectionId;
-        },
-      }),
-    );
-  }
-
-  private answer(reply: FastifyReply, result: Answered): InspectionDetail {
-    reply.status(result.status);
-    void reply.headers(result.headers);
-    return result.body;
-  }
-
-  private callerOf(request: FastifyRequest, projectId: string) {
-    const principal = getRequestPrincipal(request);
-    const scope = getRequestScope(request);
-    // The guard answers 401 first; this only protects a route wired without it.
-    if (principal === undefined || scope === undefined) throw inspectionForbidden();
-    const caller: Caller = { principal, projectId };
-    return { caller, scope };
-  }
 }
-
-const keyOf = (request: FastifyRequest): string | undefined => {
-  const header = request.headers[IDEMPOTENCY_KEY_HEADER];
-  return Array.isArray(header) ? header[0] : header;
-};
