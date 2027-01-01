@@ -42,7 +42,7 @@ TEST_PIN = re.compile(r"""POSTGRES_IMAGE\s*=\s*['"]postgres:([^@\s'"]+)(?:@[^'"]
 COMPOSE_REFERENCE = re.compile(r"^\s*image:\s*['\"]?postgres:([^\s'\"]+@sha256:[0-9a-f]{64})", re.MULTILINE)
 # Every stage of the deployed image that starts from Postgres, in any of its spellings.
 ADMIN_STAGE = re.compile(
-    r"^\s*FROM\s+(?:--\S+\s+)*((?:docker\.io/)?(?:library/)?postgres(?:[:@]\S+)?)(?:\s|$)",
+    r"^\s*FROM\s+(?:--\S+\s+)*((?:(?:registry-1\.|index\.)?docker\.io/)?(?:library/)?postgres(?:[:@]\S+)?)(?:\s|$)",
     re.MULTILINE | re.IGNORECASE,
 )
 STRAY_PIN = re.compile(r"""['"`]postgres:\d""")

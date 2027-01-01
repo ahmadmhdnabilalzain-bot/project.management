@@ -114,6 +114,22 @@ class PostgresPinTests(unittest.TestCase):
         self.assertEqual(run_main(self.tree(admin_digest=""))[0], 2)
         self.assertEqual(run_main(self.tree(digest=""))[0], 2)
 
+    def test_a_deployed_image_with_no_postgres_stage_cannot_be_checked(self):
+        # Another registry is not recognised: the check must say so, never pass it.
+        root = self.tree()
+        (root / cpp.ADMIN_FILE).write_text("FROM mirror.example/postgres:18.7-alpine\n", encoding="utf-8")
+        code, _, err = run_main(root)
+        self.assertEqual(code, 2)
+        self.assertIn(f"no postgres image pin found in {cpp.ADMIN_FILE}", err)
+
+    def test_the_other_names_of_docker_hub_are_compared_too(self):
+        for registry in ("registry-1.docker.io", "index.docker.io"):
+            with self.subTest(registry):
+                root = self.tree()
+                with (root / cpp.ADMIN_FILE).open("a", encoding="utf-8") as file:
+                    file.write(f"FROM {registry}/library/postgres:18.6-alpine{DIGEST}\n")
+                self.assertEqual(run_main(root)[0], 1)
+
     def test_different_major_fails_and_names_both_files(self):
         code, _, err = run_main(self.tree(compose_tag="19.0-alpine"))
         self.assertEqual(code, 1)
