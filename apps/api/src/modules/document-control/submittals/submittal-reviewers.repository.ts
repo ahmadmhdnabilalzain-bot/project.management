@@ -1,3 +1,4 @@
+import { takesStep } from './domain/review-chain.js';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
   organisations,
@@ -32,7 +33,10 @@ export interface ReviewerSearch {
 /** Who on the project can take a review step. */
 export class SubmittalReviewersRepository {
   constructor(
-    private readonly participations: Pick<ParticipationRepository, 'loadParticipation'>,
+    private readonly participations: Pick<
+      ParticipationRepository,
+      'findSeat' | 'loadParticipation'
+    >,
   ) {}
 
   /** The active party of this type that signs in, or null. The first appointed when several. */
@@ -64,6 +68,18 @@ export class SubmittalReviewersRepository {
    * principal by the session's own rule, and the policy answers as it would on the request. So a
    * step never goes to somebody the request would refuse (RULINGS §26).
    */
+  /** Whether the user's seat still holds the HSE adviser's role. */
+  async mayStillAdvise(
+    tx: TenantTransaction,
+    tenantId: string,
+    userId: string,
+    projectId: string,
+  ): Promise<boolean> {
+    const seat = await this.participations.findSeat(tx, tenantId, userId, projectId);
+    const roles = seat?.roles.map((role) => role.roleKey) ?? [];
+    return takesStep('method_statement', 'hseReview', roles);
+  }
+
   async eligible(tx: TenantTransaction, search: ReviewerSearch): Promise<string[]> {
     const { tenantId, projectId, organisationId, permissions, record } = search;
     const mayDecide = (principal: Principal) => {

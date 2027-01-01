@@ -147,6 +147,12 @@ describe('decide: discipline (A3) and location (A4)', () => {
     [['MEP'], 'ARCH', false],
     [['MEP'], undefined, false],
     [[], 'ARCH', false],
+    // One discipline however it is typed: the limit and the record may be spelled differently.
+    [['mep'], 'MEP', true],
+    [['MEP'], ' mep ', true],
+    [[' Mep'], 'MEP', true],
+    [['mep'], 'ARCH', false],
+    [['MEP'], '  ', false],
   ])('disciplines %j vs %s', (disciplines, value, allowed) => {
     const p = principal([assignment('site_engineer', { disciplines })]);
     const d = run(p, 'rfi:view', resource({ discipline: value }));

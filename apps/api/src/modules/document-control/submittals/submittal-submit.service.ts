@@ -19,7 +19,14 @@ import type {
 } from '../../platform/workflow/index.js';
 import { specSectionIdOf } from '../spec-sections/spec-section.reference.js';
 import { seriesOf } from '../document-control.numbering.js';
-import { REVIEW_STEPS, type ReviewChain, reviewChainOf, takesStep } from './domain/review-chain.js';
+import {
+  type ReviewStepKey,
+  twoCanAnswer,
+  REVIEW_STEPS,
+  type ReviewChain,
+  reviewChainOf,
+  takesStep,
+} from './domain/review-chain.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
@@ -307,6 +314,7 @@ export class SubmittalSubmitService {
     const { reviewers } = this.dependencies;
     const { projectId } = draft;
     const facts: Record<string, string> = { submittalId: draft.id };
+    const answerers = new Map<ReviewStepKey, readonly string[]>();
     for (const stepKey of reviewChainOf(draft.kind).stepKeys) {
       const step = REVIEW_STEPS[stepKey];
       const party =
@@ -329,7 +337,21 @@ export class SubmittalSubmitService {
         throw noReviewer(who, step.decidedWith);
       }
       facts[step.fact] = party.organisationId;
+      answerers.set(
+        stepKey,
+        holders.filter((userId) => !makers.includes(userId)),
+      );
     }
+    assertTwoReviewers(answerers);
     return facts;
   }
+}
+
+/** One person never answers both reviews, so a round that only one could answer is not started. */
+function assertTwoReviewers(answerers: ReadonlyMap<ReviewStepKey, readonly string[]>): void {
+  if (twoCanAnswer(answerers.get('consultantReview'), answerers.get('hseReview'))) return;
+  throw noReviewer(
+    'The consultant, beside its HSE adviser,',
+    REVIEW_STEPS.consultantReview.decidedWith,
+  );
 }

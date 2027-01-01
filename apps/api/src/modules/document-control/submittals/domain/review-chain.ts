@@ -52,7 +52,32 @@ export const isReviewStepKey = (key: string): key is ReviewStepKey =>
 export const isConsultantStep = (key: string): boolean =>
   key === 'consultantReview' || key === 'hseReview';
 
-const hasHseReview = (kind: SubmittalKind): boolean =>
+/**
+ * Whether this person has answered the consultant's other review. The engine refuses them the
+ * second one (two people answer the two, also when one holds the rights of both), so it is not
+ * offered.
+ */
+export const answeredTheOtherReview = (
+  stepKey: string,
+  userId: string,
+  answers: readonly { readonly stepKey: string; readonly actorId: string | null }[],
+): boolean =>
+  isConsultantStep(stepKey) &&
+  answers.some(
+    (answer) =>
+      isConsultantStep(answer.stepKey) && answer.stepKey !== stepKey && answer.actorId === userId,
+  );
+
+/** Whether the two consultant reviews of a chain that has both can go to two people. */
+export function twoCanAnswer(
+  consultant: readonly string[] | undefined,
+  adviser: readonly string[] | undefined,
+): boolean {
+  if (consultant === undefined || adviser === undefined) return true;
+  return consultant.some((one) => adviser.some((other) => other !== one));
+}
+
+export const hasHseReview = (kind: SubmittalKind): boolean =>
   kind === 'method_statement' || kind === 'rams';
 
 /**

@@ -76,10 +76,8 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   look_ahead
   man_hours
   margin
-  meeting_action
   midday_schedule
   milestone
-  minutes
   mobilisation
   mr
   my_work
