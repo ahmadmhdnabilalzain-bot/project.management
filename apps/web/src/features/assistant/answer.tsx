@@ -9,7 +9,15 @@ type Part = Answer['parts'][number];
 type AnswerRecord = Extract<Part, { kind: 'records' }>['records'][number];
 
 /** One record with its reference, which is its source, and the link to its own page. */
-function RecordItem({ record, language }: { record: AnswerRecord; language: Language }) {
+function RecordItem({
+  record,
+  language,
+  onFollow,
+}: {
+  record: AnswerRecord;
+  language: Language;
+  onFollow: (() => void) | undefined;
+}) {
   const heading = (
     <>
       <bdi className="font-medium">{record.ref}</bdi>
@@ -26,7 +34,7 @@ function RecordItem({ record, language }: { record: AnswerRecord; language: Lang
       {record.path === undefined ? (
         <span>{heading}</span>
       ) : (
-        <Link to={record.path} className="underline underline-offset-4">
+        <Link to={record.path} className="underline underline-offset-4" onClick={onFollow}>
           {heading}
         </Link>
       )}
@@ -47,7 +55,16 @@ function RecordItem({ record, language }: { record: AnswerRecord; language: Lang
 }
 
 /** What the server composed. Every line is shown as text: nothing of it is read as markup. */
-export function AnswerView({ answer, language }: { answer: Answer; language: Language }) {
+export function AnswerView({
+  answer,
+  language,
+  onFollow,
+}: {
+  answer: Answer;
+  language: Language;
+  /** Called when a record's link is followed. */
+  onFollow: (() => void) | undefined;
+}) {
   const { t } = useTranslation('assistant');
   const formatters = useFormatters();
   return (
@@ -56,7 +73,12 @@ export function AnswerView({ answer, language }: { answer: Answer; language: Lan
         part.kind === 'records' ? (
           <ul key={index}>
             {part.records.map((record) => (
-              <RecordItem key={record.recordId} record={record} language={language} />
+              <RecordItem
+                key={record.recordId}
+                record={record}
+                language={language}
+                onFollow={onFollow}
+              />
             ))}
           </ul>
         ) : (

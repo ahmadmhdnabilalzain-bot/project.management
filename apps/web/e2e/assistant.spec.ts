@@ -90,3 +90,22 @@ for (const width of WIDTHS) {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/assistant-ar-${width}.png` });
   });
 }
+
+test('on a phone, following a record shows its page, and the panel comes back with the answer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page);
+  await page.goto(`/projects/${PROJECT.projectId}`);
+  const launcher = page.getByRole('button', { name: 'Assistant', exact: true });
+  await launcher.click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('Which blockers are open?');
+  await page.keyboard.press('Enter');
+
+  await page.getByRole('link', { name: /BLK-MT1-0001/ }).click();
+
+  await expect(page).toHaveURL(/\/blockers\//);
+  await expect(page.getByRole('dialog', { name: 'Assistant' })).toHaveCount(0);
+  await launcher.click();
+  await expect(page.getByRole('link', { name: /BLK-MT1-0001/ })).toBeVisible();
+});

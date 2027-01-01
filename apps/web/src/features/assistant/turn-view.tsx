@@ -5,7 +5,13 @@ import { AnswerView } from './answer';
 import { languageOfQuestion } from './question-language';
 
 /** One question and what came of it. */
-export function TurnView({ turn }: { turn: AssistantTurnResponse }) {
+export function TurnView({
+  turn,
+  onFollow,
+}: {
+  turn: AssistantTurnResponse;
+  onFollow: (() => void) | undefined;
+}) {
   const { t, i18n } = useTranslation('assistant');
   const screen = isLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : DEFAULT_LANGUAGE;
   return (
@@ -23,7 +29,11 @@ export function TurnView({ turn }: { turn: AssistantTurnResponse }) {
               : t(`unavailable.${turn.unavailableReason}`)}
           </p>
         ) : (
-          <AnswerView answer={turn.answer} language={languageOfQuestion(turn.question, screen)} />
+          <AnswerView
+            answer={turn.answer}
+            language={languageOfQuestion(turn.question, screen)}
+            onFollow={onFollow}
+          />
         )}
       </div>
     </li>

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { problemTextKey } from '../../api/problem-text';
 import { Button } from '../../components/ui/button';
 import { TextArea } from '../../components/ui/text-area';
+import { PHONE_QUERY, useMediaQuery } from '../../components/ui';
 import { TurnView } from './turn-view';
 import { useAsk } from './queries';
 
@@ -24,6 +25,8 @@ interface PanelProps {
 
 /** Docked at the bottom and not modal: the page behind stays usable (design §8). */
 export function AssistantPanel({ projectId, conversation, onChange, onClose }: PanelProps) {
+  // On a phone the panel covers the page, so following a record has to put it away.
+  const onFollow = useMediaQuery(PHONE_QUERY) ? onClose : undefined;
   const { t } = useTranslation(['assistant', 'errors']);
   const titleId = useId();
   const question = useRef<HTMLTextAreaElement>(null);
@@ -94,7 +97,7 @@ export function AssistantPanel({ projectId, conversation, onChange, onClose }: P
         <div role="log" aria-live="polite">
           <ol className="flex flex-col gap-4">
             {turns.map((turn) => (
-              <TurnView key={turn.turnId} turn={turn} />
+              <TurnView key={turn.turnId} turn={turn} onFollow={onFollow} />
             ))}
           </ol>
         </div>
