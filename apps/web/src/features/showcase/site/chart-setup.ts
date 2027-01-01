@@ -18,7 +18,7 @@ export function useChartSetup(site: Site) {
         actual: t('progress.actual'),
         certified: t('progress.certified'),
         forecast: t('progress.forecast'),
-        today: t('programme.today'),
+        today: t('progress.today'),
       },
     }),
     [t, format, language],

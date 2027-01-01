@@ -99,6 +99,11 @@ function Drawing({
         subtitle={
           <p className="flex flex-wrap items-center gap-3">
             <bdi className="text-lg font-semibold">{drawing.ref}</bdi>
+            {revision?.sheetNumber && (
+              <span className="text-text-muted">
+                {t('register.onSheet')} <bdi dir="ltr">{revision.sheetNumber}</bdi>
+              </span>
+            )}
             {/* With a revision withheld and none to show, "not published" would be untrue. */}
             {isVoid ? (
               <Badge>{t('register.void')}</Badge>

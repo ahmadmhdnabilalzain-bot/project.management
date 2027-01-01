@@ -8,6 +8,7 @@ const node = (id: string, parentId: string | null, sortOrder = 0): ViewNode => (
   code: id.toUpperCase(),
   sortOrder,
   name: id,
+  nameAr: null,
 });
 
 // root -> group (a, b), c

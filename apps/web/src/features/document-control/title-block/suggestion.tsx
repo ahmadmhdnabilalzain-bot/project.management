@@ -7,6 +7,7 @@ import { useApiClient } from '../../../api/api-client-context';
 import { projectQueryKeys } from '../../../api/query-keys';
 import { Button } from '../../../components/ui';
 import { useSignedInUser } from '../../auth/session-context';
+import type { SheetFields } from '../use-upload-drawings';
 import type { TitleBlock } from './read';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
@@ -25,7 +26,13 @@ function useRegistered(projectId: string, number: string | undefined) {
         query: { q: number },
       });
       if (!('page' in page)) throw unexpectedAnswer(listDrawingsRoute.operationId, status);
-      return page.data.find((row) => row.ref.toLowerCase() === number?.toLowerCase()) ?? null;
+      const wanted = number?.toLowerCase();
+      // By our number, or by the one printed on the sheet of a drawing given to this company.
+      return (
+        page.data.find((row) =>
+          [row.ref, row.sheetNumber].some((held) => held?.toLowerCase() === wanted),
+        ) ?? null
+      );
     },
   });
   return data;
@@ -41,6 +48,8 @@ export function TitleBlockOffer({
   title,
   isLocked,
   onUseTitle,
+  sheet,
+  onUseSheet,
 }: {
   readonly projectId: string;
   /** Nothing is shown until something was found. */
@@ -49,11 +58,17 @@ export function TitleBlockOffer({
   readonly title: string;
   readonly isLocked: boolean;
   readonly onUseTitle: (title: string) => void;
+  /** What the number and revision fields hold now. */
+  readonly sheet: SheetFields;
+  readonly onUseSheet: (sheet: SheetFields) => void;
 }) {
   const { t } = useTranslation('document-control');
   const { number, title: read, revision, scale } = block?.values ?? {};
   const registered = useRegistered(projectId, number);
   if (!block) return null;
+  // Each field is filled only on a press, and only with what was read.
+  const offered = { number: number ?? sheet.number, revision: revision ?? sheet.revision };
+  const isNew = offered.number !== sheet.number || offered.revision !== sheet.revision;
   const facts = [
     { key: 'number', value: number },
     { key: 'revision', value: revision },
@@ -95,6 +110,17 @@ export function TitleBlockOffer({
           ),
         )}
       </dl>
+      {isNew && !isLocked && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            onUseSheet(offered);
+          }}
+        >
+          {t('add.read.useSheet')}
+        </Button>
+      )}
       {number !== undefined && <p className="text-text-muted">{t('add.read.ownNumber')}</p>}
       {/* Said before sending; once this drawing is registered, it would find itself. */}
       {registered && !isLocked && (

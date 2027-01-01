@@ -263,6 +263,52 @@ describe('adding drawings', () => {
     expect(screen.getByRole('link', { name: `Open ${drawing().ref}` })).toBeInTheDocument();
   });
 
+  const revisionBody = (server: ReturnType<typeof fakeServer>) =>
+    server.calls.find(([operation]) => operation === createRevisionRoute.operationId)?.[1].body;
+  const read = () => block({ number: 'HV-220', revision: 'B' });
+
+  it('saves nothing of the sheet that the person did not take', async () => {
+    titleBlock.mockResolvedValueOnce(read());
+    const server = fakeServer();
+    await open(server);
+    await userEvent.upload(await pick(), pdf);
+    await screen.findByRole('button', { name: 'Use number and revision' });
+
+    await fill();
+    await send();
+    await uploaded();
+
+    expect(revisionBody(server)).toEqual({ reasonForIssue: 'First issue' });
+  });
+
+  it('saves the number and revision of the sheet once taken, as they stand then', async () => {
+    titleBlock.mockResolvedValueOnce(read());
+    const server = fakeServer();
+    await open(server);
+    await userEvent.upload(await pick(), pdf);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Use number and revision' }));
+    expect(screen.getByLabelText('Number on the sheet')).toHaveValue('HV-220');
+    await userEvent.type(screen.getByLabelText('Number on the sheet'), '/7');
+    await fill();
+    await send();
+    await uploaded();
+
+    expect(revisionBody(server)).toEqual({
+      reasonForIssue: 'First issue',
+      sheetNumber: 'HV-220/7',
+      sheetRevision: 'B',
+    });
+  });
+
+  it('finds a drawing by the number on its sheet before a second one is made', async () => {
+    titleBlock.mockResolvedValueOnce(block({ number: 'HV-220' }));
+    await open(fakeServer({ register: [drawing({ sheetNumber: 'hv-220' })] }));
+    await userEvent.upload(await pick(), pdf);
+
+    expect(await screen.findByRole('link', { name: `Open ${drawing().ref}` })).toBeInTheDocument();
+  });
+
   it('says why a file was refused', async () => {
     await open(fakeServer({ file: { status: 'quarantined', refusalReason: 'encrypted' } }));
     await userEvent.upload(await pick(), pdf);

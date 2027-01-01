@@ -26,6 +26,22 @@ export function statusOf(
   return submittal.status === 'returned_incomplete' ? 'returned' : 'in_review';
 }
 
+/** A submittal in one of these states has not left the contractor: draft, or its own check. */
+const WITH_CONTRACTOR: readonly string[] = [
+  'draft',
+  'submitted',
+  'contractor_check',
+  'returned_incomplete',
+];
+
+/** Whether the register holds this submittal for the viewer, so that a link to it finds it. */
+export const mayOpenSubmittal = (
+  material: Pick<Material, 'responsible_company'>,
+  submittal: Pick<Submittal, 'status'>,
+  viewer: Who,
+): boolean =>
+  !WITH_CONTRACTOR.includes(submittal.status) || viewer.companyId === material.responsible_company;
+
 /** The client side sees what was approved, and nothing before (material-samples design MS-2). */
 export const maySee = (material: Pick<Material, 'status'>, viewer: Who): boolean =>
   viewer.side !== 'client' || isApproved(material);

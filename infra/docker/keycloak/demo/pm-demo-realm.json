@@ -10,7 +10,7 @@
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
   "failureFactor": 5,
-  "loginTheme": "mubinflow",
+  "loginTheme": "mubinflow-demo",
   "internationalizationEnabled": true,
   "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
@@ -22,14 +22,30 @@
   "ssoSessionMaxLifespan": 28800,
   "roles": {
     "realm": [
-      { "name": "party-developer", "description": "Demo party type: developer (client or owner)" },
       {
         "name": "party-consultant",
         "description": "Demo party type: consultant (engineer or supervisor)"
       },
-      { "name": "party-contractor", "description": "Demo party type: main contractor" }
+      { "name": "party-contractor", "description": "Demo party type: main contractor" },
+      { "name": "party-client", "description": "Demo party type: client" }
     ]
   },
+  "requiredActions": [
+    { "alias": "CONFIGURE_RECOVERY_AUTHN_CODES", "providerId": "CONFIGURE_RECOVERY_AUTHN_CODES", "name": "CONFIGURE_RECOVERY_AUTHN_CODES", "enabled": false, "defaultAction": false },
+    { "alias": "CONFIGURE_TOTP", "providerId": "CONFIGURE_TOTP", "name": "CONFIGURE_TOTP", "enabled": false, "defaultAction": false },
+    { "alias": "TERMS_AND_CONDITIONS", "providerId": "TERMS_AND_CONDITIONS", "name": "TERMS_AND_CONDITIONS", "enabled": false, "defaultAction": false },
+    { "alias": "UPDATE_EMAIL", "providerId": "UPDATE_EMAIL", "name": "UPDATE_EMAIL", "enabled": false, "defaultAction": false },
+    { "alias": "UPDATE_PASSWORD", "providerId": "UPDATE_PASSWORD", "name": "UPDATE_PASSWORD", "enabled": false, "defaultAction": false },
+    { "alias": "UPDATE_PROFILE", "providerId": "UPDATE_PROFILE", "name": "UPDATE_PROFILE", "enabled": false, "defaultAction": false },
+    { "alias": "VERIFY_EMAIL", "providerId": "VERIFY_EMAIL", "name": "VERIFY_EMAIL", "enabled": false, "defaultAction": false },
+    { "alias": "VERIFY_PROFILE", "providerId": "VERIFY_PROFILE", "name": "VERIFY_PROFILE", "enabled": false, "defaultAction": false },
+    { "alias": "delete_account", "providerId": "delete_account", "name": "delete_account", "enabled": false, "defaultAction": false },
+    { "alias": "delete_credential", "providerId": "delete_credential", "name": "delete_credential", "enabled": false, "defaultAction": false },
+    { "alias": "idp_link", "providerId": "idp_link", "name": "idp_link", "enabled": false, "defaultAction": false },
+    { "alias": "update_user_locale", "providerId": "update_user_locale", "name": "update_user_locale", "enabled": false, "defaultAction": false },
+    { "alias": "webauthn-register", "providerId": "webauthn-register", "name": "webauthn-register", "enabled": false, "defaultAction": false },
+    { "alias": "webauthn-register-passwordless", "providerId": "webauthn-register-passwordless", "name": "webauthn-register-passwordless", "enabled": false, "defaultAction": false }
+  ],
   "clients": [
     {
       "clientId": "pm-web",
@@ -55,39 +71,55 @@
   ],
   "users": [
     {
-      "username": "demo.developer@example.com",
+      "id": "70000000-0000-4000-8000-000000000002",
+      "username": "anouk.farouk@alderfinch.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Developer",
-      "email": "demo.developer@example.com",
-      "realmRoles": ["party-developer"],
-      "credentials": [
-        { "type": "password", "value": "${DEMO_PASSWORD_DEVELOPER}", "temporary": false }
-      ]
-    },
-    {
-      "username": "demo.consultant@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Consultant",
-      "email": "demo.consultant@example.com",
+      "firstName": "Anouk",
+      "lastName": "Farouk",
+      "email": "anouk.farouk@alderfinch.example.com",
       "realmRoles": ["party-consultant"],
       "credentials": [
         { "type": "password", "value": "${DEMO_PASSWORD_CONSULTANT}", "temporary": false }
       ]
     },
     {
-      "username": "demo.contractor@example.com",
+      "id": "70000000-0000-4000-8000-000000000003",
+      "username": "dina.karlsson@ironbark.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Contractor",
-      "email": "demo.contractor@example.com",
+      "firstName": "Dina",
+      "lastName": "Karlsson",
+      "email": "dina.karlsson@ironbark.example.com",
       "realmRoles": ["party-contractor"],
       "credentials": [
         { "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000004",
+      "username": "faris.delacroix@ironbark.example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Faris",
+      "lastName": "Delacroix",
+      "email": "faris.delacroix@ironbark.example.com",
+      "realmRoles": ["party-contractor"],
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000005",
+      "username": "nadia.voss@cedarplateau.example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nadia",
+      "lastName": "Voss",
+      "email": "nadia.voss@cedarplateau.example.com",
+      "realmRoles": ["party-client"],
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_CLIENT}", "temporary": false }
       ]
     }
   ]

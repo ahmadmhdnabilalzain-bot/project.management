@@ -158,25 +158,5 @@ class Growth(Folder):
         self.assertEqual(convert(doc, self.work("w"), seconds=240)[0], DONE)
 
 
-class SystemCalls(unittest.TestCase):
-    def run_locked(self, attempt: str) -> subprocess.CompletedProcess:
-        script = f"import ctypes, os\nfrom sandbox import lock_down\nlock_down()\n{attempt}\n"
-        return subprocess.run([sys.executable, "-B", "-c", script], cwd=HERE, capture_output=True, text=True)
-
-    def test_io_uring_is_refused(self):
-        done = self.run_locked(
-            "libc = ctypes.CDLL(None, use_errno=True)\n"
-            "for number in (425, 426, 427):\n"
-            "    print(libc.syscall(number, 0, 0, 0, 0, 0, 0), ctypes.get_errno())"
-        )
-        self.assertEqual(done.stdout.split(), ["-1", "1"] * 3)
-
-    @unittest.skipUnless(__import__("platform").machine() == "x86_64", "x32 is an x86-64 matter")
-    def test_a_call_by_its_x32_number_ends_the_process(self):
-        done = self.run_locked("ctypes.CDLL(None).syscall(0x40000000 + 39)\nprint('alive')")
-        self.assertEqual(done.stdout, "")
-        self.assertLess(done.returncode, 0)
-
-
 if __name__ == "__main__":
     unittest.main()

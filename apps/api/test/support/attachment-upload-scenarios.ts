@@ -67,7 +67,7 @@ function context(backend: UploadBackend) {
   );
   const slot = async (caller: AttachmentCaller = callerA1) => {
     const issued = await service.requestUpload(caller, {
-      recordType: 'rfi',
+      recordType: 'site_query',
       recordId: RECORD_ID,
       filename: 'Site plan.pdf',
       contentType: 'application/pdf',

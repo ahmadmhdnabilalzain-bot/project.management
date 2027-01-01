@@ -68,7 +68,7 @@ export function ProgressPanel({
   readonly id: string;
   readonly overview: ProgressOverview;
 }) {
-  const { t } = useTranslation('overview');
+  const { t, i18n } = useTranslation('overview');
   const format = useFormatters();
   const percent = usePercent();
   const [isTable, setTable] = useState(false);
@@ -76,9 +76,22 @@ export function ProgressPanel({
   const nodes = [overview, ...overview.packages];
   // A series nobody has a figure for is not shown: an empty one reads as nothing done.
   const series = SERIES.filter(({ key }) => nodes.some((node) => node[key] !== null));
+  const isArabic = i18n.resolvedLanguage === 'ar';
   const rows = [
-    { id: 'total', name: t('wholeProject'), node: overview as ProgressFigures },
-    ...overview.packages.map((node) => ({ id: node.wbsNodeId, name: node.name, node })),
+    {
+      id: 'total',
+      name: t('wholeProject'),
+      lang: undefined,
+      node: overview as ProgressFigures,
+    },
+    // A name is shown as somebody wrote it: the Arabic one where the node has it.
+    ...overview.packages.map((node) => ({
+      id: node.wbsNodeId,
+      ...(isArabic && node.nameAr
+        ? { name: node.nameAr, lang: 'ar' }
+        : { name: node.name, lang: 'en' }),
+      node,
+    })),
   ];
 
   return (
@@ -137,7 +150,7 @@ export function ProgressPanel({
                   row.id !== 'total' && 'font-normal',
                 )}
               >
-                <bdi>{row.name}</bdi>
+                <bdi lang={row.lang}>{row.name}</bdi>
               </th>
               {!isTable && (
                 <td className="px-2 max-sm:hidden">

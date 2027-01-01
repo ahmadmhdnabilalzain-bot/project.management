@@ -27,6 +27,8 @@ export function revision(changes: Partial<DrawingRevision> = {}): DrawingRevisio
     container: 'published',
     statusCode: 'IFC',
     reasonForIssue: 'Issued for construction',
+    sheetNumber: null,
+    sheetRevision: null,
     issuedAt: '2026-12-12T06:00:00.000Z',
     publishedAt: '2026-12-12T06:00:00.000Z',
     archivedAt: null,
@@ -60,6 +62,7 @@ export function drawing(changes: Partial<Drawing> = {}): Drawing {
     originatorOrgId: id('0000a'),
     originatorName: 'Gulf Build',
     status: 'active',
+    sheetNumber: null,
     currentRevision: {
       id: id('0c202'),
       code: 'C02',

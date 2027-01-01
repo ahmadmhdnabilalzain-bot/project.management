@@ -109,6 +109,16 @@ export class SessionProjectService implements ProfileReader {
     };
   }
 
+  /** The person and the company they act for now; 404 while a company is not chosen. */
+  async actingAs(session: ActiveSession, caller: CallerContext) {
+    const { tenantId, userId } = seatedUser(session);
+    if (tenantId === null || userId === null) throw notFound();
+    const { profile } = await this.asLiveUser(session, caller, () => Promise.resolve(null));
+    const organisationId = activeOrganisation(session.record, profile);
+    if (organisationId === null) throw notFound();
+    return { tenantId, userId, organisationId };
+  }
+
   /** Accepts only a company the person is an active member of. */
   async chooseOrganisation(
     session: ActiveSession,

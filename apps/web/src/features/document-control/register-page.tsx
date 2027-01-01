@@ -169,13 +169,20 @@ function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
   const text = useDrawingText();
 
   const number = (drawing: Drawing) => (
-    <Link
-      to={DRAWING_PATH}
-      params={{ projectId, drawingId: drawing.id }}
-      className="inline-flex min-h-6 items-center font-semibold whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
-    >
-      <bdi>{drawing.ref}</bdi>
-    </Link>
+    <span className="flex flex-col items-start">
+      <Link
+        to={DRAWING_PATH}
+        params={{ projectId, drawingId: drawing.id }}
+        className="inline-flex min-h-6 items-center font-semibold whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
+      >
+        <bdi>{drawing.ref}</bdi>
+      </Link>
+      {drawing.sheetNumber !== null && drawing.sheetNumber !== drawing.ref && (
+        <span className="text-sm text-text-muted">
+          {t('register.onSheet')} <bdi dir="ltr">{drawing.sheetNumber}</bdi>
+        </span>
+      )}
+    </span>
   );
 
   if (isPhone) {

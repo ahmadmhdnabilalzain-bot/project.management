@@ -3,16 +3,21 @@ import {
   addContractPartyRoute,
   type Contract,
   type ContractList,
+  contractListItemSchema,
   type ContractListQuery,
   contractListQuerySchema,
   type ContractParty,
+  type ContractPartyChoice,
+  contractPartyChoiceSchema,
   contractPartySchema,
+  type ContractPartyView,
   contractSchema,
   createContractRoute,
   createContractSchema,
   type CreateContract,
   getContractRoute,
   listContractPartiesRoute,
+  listContractPartyChoicesRoute,
   listContractsRoute,
   removeContractPartyRoute,
   type UpdateContract,
@@ -68,7 +73,7 @@ export class ContractController {
       this.register.list(tx, { ...filter, ...(afterReference ? { afterReference } : {}) }),
     );
     return {
-      items: page.items.map((item) => contractSchema.parse(item)),
+      items: page.items.map((item) => contractListItemSchema.parse(item)),
       nextCursor: page.next === null ? null : encodeCursor(page.next),
     };
   }
@@ -93,12 +98,25 @@ export class ContractController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
     @Param('contractId', idPipe) contractId: string,
-  ): Promise<{ items: ContractParty[] }> {
+  ): Promise<{ items: ContractPartyView[] }> {
     const { scope } = contractRequest(request, projectId);
     const items = await this.database.withScope(scope, (tx) =>
       this.register.parties(tx, contractId),
     );
     return { items };
+  }
+
+  @Route(listContractPartyChoicesRoute)
+  @AuthorisedInService()
+  async partyChoices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<{ items: ContractPartyChoice[] }> {
+    const { caller, scope } = contractRequest(request, projectId);
+    const items = await this.database.withScope(scope, (tx) =>
+      this.register.partyChoices(tx, caller),
+    );
+    return { items: items.map((item) => contractPartyChoiceSchema.parse(item)) };
   }
 
   @Route(createContractRoute)

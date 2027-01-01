@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import { problemDetailsSchema, weatherEntryListSchema, weatherEntrySchema } from '@pm/contracts';
+import {
+  problemDetailsSchema,
+  siteCompanyListSchema,
+  weatherEntryListSchema,
+  weatherEntrySchema,
+} from '@pm/contracts';
 import type { PartyType, Principal, RoleId } from '@pm/policy';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -501,5 +506,54 @@ describe('demo story from the demo seed', () => {
     expect(list.items.map((item) => [item.date, item.basis, item.reason])).toEqual(
       seed.map((entry) => [siteDay(entry.day), 'manual', entry.reason]),
     );
+  });
+});
+
+describe('the companies of the site', () => {
+  const companies = async () => {
+    const response = await get(`${P}/site-companies`);
+    expect(response.statusCode).toBe(200);
+    return siteCompanyListSchema.parse(response.json()).items;
+  };
+
+  it('names the companies with a login, and which of them can report today', async () => {
+    caller = engineer;
+    // An earlier test left a removed company on the required list, which would keep its name.
+    await postgres.adminPool.query(
+      `update site_project_settings set required_reporter_org_ids = '{}' where project_id = $1`,
+      [PROJECT_A1],
+    );
+
+    const found = new Map((await companies()).map((one) => [one.organisationId, one.canReport]));
+
+    expect(found.get(ORG_A)).toBe(true);
+    expect(found.get(CONSULTANT_ORG)).toBe(true);
+    expect(found.get(SUSPENDED_ORG)).toBe(false);
+    // Removed, deleted, and on no setting or entry: nothing of theirs needs a name.
+    expect(found.has(NOT_TAKING_PART.removed)).toBe(false);
+    expect(found.has(NOT_TAKING_PART.deleted)).toBe(false);
+    expect(found.has(NOT_TAKING_PART.record_only)).toBe(false);
+    expect(found.has(NOT_TAKING_PART.stranger)).toBe(false);
+  });
+
+  it('keeps the name of a removed company that a setting still refers to', async () => {
+    caller = engineer;
+    await postgres.adminPool.query(
+      `insert into site_project_settings (tenant_id, project_id, required_reporter_org_ids, updated_by)
+       values ($1, $2, array[$3]::uuid[], $4)
+       on conflict (tenant_id, project_id)
+       do update set required_reporter_org_ids = excluded.required_reporter_org_ids`,
+      [TENANT_A, PROJECT_A1, NOT_TAKING_PART.removed, ENGINEER],
+    );
+
+    const found = new Map((await companies()).map((one) => [one.organisationId, one.canReport]));
+
+    expect(found.get(NOT_TAKING_PART.removed)).toBe(false);
+  });
+
+  it('is absent for a company that takes no part', async () => {
+    caller = person('site_engineer', 'contractor', NOT_TAKING_PART.stranger);
+
+    expect((await get(`${P}/site-companies`)).statusCode).toBe(404);
   });
 });

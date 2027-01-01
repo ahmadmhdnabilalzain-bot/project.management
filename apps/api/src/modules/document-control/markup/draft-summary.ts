@@ -1,6 +1,7 @@
 import type { MarkupDocument, ReviewDrafts } from '@pm/contracts';
 import { eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
+import { verdictDraftVersions } from '../closeout/closeout.sealing.js';
 import { markupDrafts, reviewCommentDrafts } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
@@ -24,7 +25,11 @@ export async function summariseDrafts(
     .select({ id: reviewCommentDrafts.id, version: reviewCommentDrafts.rowVersion })
     .from(reviewCommentDrafts)
     .where(eq(reviewCommentDrafts.workflowStepId, stepId));
-  const versions = [...layers, ...comments].map((row) => `${row.id}:${String(row.version)}`);
+  const versions = [
+    ...[...layers, ...comments].map((row) => `${row.id}:${String(row.version)}`),
+    // Verdicts on answers are in the digest, not in the counts the dialog names.
+    ...(await verdictDraftVersions(tx, stepId)),
+  ];
   return {
     marks: layers.reduce(
       (total, layer) => total + (layer.document as MarkupDocument).annotations.length,

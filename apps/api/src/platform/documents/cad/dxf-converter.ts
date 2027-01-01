@@ -1,13 +1,15 @@
 /**
  * One DXF file to one PDF (`apps/api/cad-converter`), in a process of its own for each file: no
- * environment to speak of, a limit on memory, output and time. The program itself takes away its
- * network before it reads a byte.
+ * environment to speak of, a limit on memory, output and time, and only its own files, without a
+ * connection or another program (`platform/process/confine`).
  */
 import { spawn } from 'node:child_process';
-import { readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { confined, programFolder } from '../../process/confine.js';
+import { HelperFileError, readHelperFile } from '../../process/helper-file.js';
 import { withFolder } from '../overlay/workspace.js';
 
 export const CAD_FAILURES = [
@@ -60,6 +62,8 @@ export interface DxfConverterOptions {
   readonly maxOutputBytes?: number;
 }
 
+/** The report holds 500 names at most, of 120 characters each. */
+const MAX_REPORT_BYTES = 1024 * 1024;
 const SCRIPT = fileURLToPath(new URL('../../../../cad-converter/convert_dxf.py', import.meta.url));
 /** What `convert_dxf.py` exits with when the file is the reason. */
 const REFUSALS: Readonly<Record<number, CadFailure>> = {
@@ -122,21 +126,37 @@ export function createDxfConverter({
       await writeFile(join(folder, 'in.dxf'), source);
       const deadline = AbortSignal.timeout(timeoutMs);
       const stop = signal === undefined ? deadline : AbortSignal.any([signal, deadline]);
+      const python = confined(
+        pythonPath,
+        [
+          // Nothing from the environment or the user's folder is loaded, and nothing is written.
+          '-E',
+          '-s',
+          '-B',
+          scriptPath,
+          'in.dxf',
+          'out.pdf',
+          'report.json',
+          fontDirectory,
+        ],
+        {
+          // The environment of `requirements.txt` and the interpreter it was made from.
+          read: [
+            dirname(dirname(pythonPath)),
+            programFolder(pythonPath),
+            dirname(scriptPath),
+            fontDirectory,
+          ],
+          write: [folder],
+        },
+      );
       const args = [
         `--as=${String(maxAddressBytes)}`,
         `--fsize=${String(maxOutputBytes)}`,
         `--cpu=${String(Math.ceil(timeoutMs / 1000))}`,
         '--',
-        pythonPath,
-        // Nothing from the environment or the user's folder is loaded, and nothing is written.
-        '-E',
-        '-s',
-        '-B',
-        scriptPath,
-        'in.dxf',
-        'out.pdf',
-        'report.json',
-        fontDirectory,
+        python.command,
+        ...python.args,
       ];
       const exit = await run(prlimitPath, args, folder, stop).catch((cause: unknown) => {
         throw new CadError('FAILED', { cause });
@@ -147,12 +167,15 @@ export function createDxfConverter({
         const ended = `the converter ended with ${String(exit.signal ?? exit.code)}`;
         throw new CadError(failureOf(exit), { cause: new Error(ended) });
       }
+      const taken = (name: string, maxBytes: number) =>
+        readHelperFile(join(folder, name), maxBytes).catch((cause: unknown) => {
+          const isLarge = cause instanceof HelperFileError && cause.tooLarge;
+          throw new CadError(isLarge ? 'TOO_LARGE' : 'FAILED', { cause });
+        });
       const report = reportSchema.parse(
-        JSON.parse(await readFile(join(folder, 'report.json'), 'utf8')),
+        JSON.parse((await taken('report.json', MAX_REPORT_BYTES)).toString('utf8')),
       );
-      const { size } = await stat(join(folder, 'out.pdf'));
-      if (size > maxOutputBytes) throw new CadError('TOO_LARGE');
-      return { ...report, pdf: await readFile(join(folder, 'out.pdf')) };
+      return { ...report, pdf: await taken('out.pdf', maxOutputBytes) };
     });
   };
 }

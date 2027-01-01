@@ -1,4 +1,5 @@
 import {
+  ACTING_AS_HEADER,
   PROBLEM_CODES,
   PROBLEM_CONTENT_TYPE,
   problemDetailsSchema,
@@ -58,6 +59,8 @@ export interface CallOptions {
   readonly ifMatch?: number;
   /** One per operation the person asks for, and the same one on its retries (section 4). */
   readonly idempotencyKey?: string;
+  /** Whoever wrote it, as `userId:organisationId`, for a request written earlier and sent now. */
+  readonly actingAs?: string;
   /** Asked by a timer, not by the person: it must not keep their session alive. */
   readonly isBackground?: boolean;
 }
@@ -167,7 +170,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     path: string,
     requestId: string,
     timeout: AbortSignal,
-    { signal, body, ifMatch, idempotencyKey, isBackground }: CallOptions,
+    { signal, body, ifMatch, idempotencyKey, actingAs, isBackground }: CallOptions,
   ): Promise<Response> {
     const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
@@ -177,6 +180,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     // Both are quoted: an entity tag, and a structured field string.
     if (ifMatch !== undefined) headers.set('If-Match', `"${String(ifMatch)}"`);
     if (idempotencyKey !== undefined) headers.set('Idempotency-Key', `"${idempotencyKey}"`);
+    if (actingAs !== undefined) headers.set(ACTING_AS_HEADER, actingAs);
     return fetchFn(`${options.baseUrl}${path}`, {
       method,
       headers,

@@ -32,6 +32,8 @@ export const drawingSchema = z.object({
   originatorOrgId: z.uuid(),
   originatorName: z.string(),
   status: z.string(),
+  /** The number printed on the sheet of the newest revision given to you that says one. */
+  sheetNumber: z.string().nullable(),
   currentRevision: z
     .object({
       id: z.uuid(),
@@ -54,6 +56,9 @@ export const drawingRevisionSchema = z.object({
   container: z.enum(DRAWING_CONTAINERS),
   statusCode: z.string().nullable(),
   reasonForIssue: z.string(),
+  /** As printed on the sheet, for information: not our number or revision code. */
+  sheetNumber: z.string().nullable(),
+  sheetRevision: z.string().nullable(),
   issuedAt: z.iso.datetime().nullable(),
   publishedAt: z.iso.datetime().nullable(),
   archivedAt: z.iso.datetime().nullable(),
@@ -314,6 +319,9 @@ export const createRevisionRequestSchema = z.strictObject({
   reasonForIssue: text(1000),
   /** The suitability code, for example `IFC`. */
   statusCode: moneyFreeText(z.string().max(32).regex(CODE)).optional(),
+  /** The number and revision printed on the sheet, confirmed by the person. Information only. */
+  sheetNumber: moneyFreeText(z.string().trim().min(1).max(60)).optional(),
+  sheetRevision: moneyFreeText(z.string().trim().min(1).max(20)).optional(),
   /** Shop and as-built drawings: the shop-drawing submittal revision this sheet answers. */
   sourceSubmittalRevisionId: z.uuid().optional(),
 });

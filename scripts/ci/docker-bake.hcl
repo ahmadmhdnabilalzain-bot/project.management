@@ -33,7 +33,7 @@ function "cache_to" {
 }
 
 group "default" {
-  targets = ["api", "web", "auth-edge", "keycloak"]
+  targets = ["api", "web", "auth-edge", "keycloak", "demo-admin"]
 }
 
 target "api" {
@@ -82,4 +82,13 @@ target "keycloak" {
   no-cache-filter = ["os-fixes"]
   cache-from = cache_from("keycloak")
   cache-to   = cache_to("keycloak")
+}
+
+target "demo-admin" {
+  context    = "."
+  dockerfile = "infra/render/admin/Dockerfile"
+  tags       = ["pm-demo-admin:ci"]
+  no-cache-filter = ["os-fixes"]
+  cache-from = cache_from("demo-admin")
+  cache-to   = cache_to("demo-admin")
 }

@@ -56,6 +56,8 @@ import {
   revisionStateInvalid,
   saveNotPermitted,
 } from './drawing.errors.js';
+import { type PinHooks, carryPins as carryPinsBy } from '../pins/carry.js';
+import { recordedSheets } from '../pins/sheet-sizes.js';
 import { grantCopies } from './grant-copies.js';
 import * as repository from './drawing.repository.js';
 import type { DrawingFilter, DrawingRecord, RevisionRow } from './drawing.repository.js';
@@ -102,6 +104,10 @@ export class DrawingService {
     private readonly audit: AuditWriter,
     private readonly links: RecordFileLinks,
     private readonly approval: DrawingApproval,
+    private readonly pins: PinHooks = {
+      shared: () => Promise.resolve(),
+      published: carryPinsBy(recordedSheets),
+    },
     private readonly shortCodes: Pick<PartyShortCodes, 'issue'> = new PartyShortCodes(),
   ) {}
 
@@ -394,6 +400,8 @@ export class DrawingService {
         seq,
         code: revisionCode(drawing.revisionPhase, seq),
         reasonForIssue: body.reasonForIssue,
+        sheetNumber: body.sheetNumber ?? null,
+        sheetRevision: body.sheetRevision ?? null,
         statusCode: body.statusCode ?? null,
         supersedesRevisionId: drawing.currentPublishedRevisionId,
         sourceSubmittalRevisionId: source ?? null,
@@ -457,6 +465,8 @@ export class DrawingService {
             },
             caller.userId,
           );
+          const version = revision.version + 1;
+          await this.pins.shared(tx, { ...caller, drawingId, revisionId, version });
           break;
         }
         case 'withdraw-to-wip':
@@ -596,6 +606,9 @@ export class DrawingService {
     for (const orgId of others.filter((id) => !held.includes(id))) {
       await this.grant(tx, caller, revision.id, orgId, 'copy');
     }
+    const { tenantId, projectId, userId } = caller;
+    const { drawingId, id: revisionId } = revision;
+    await this.pins.published(tx, { tenantId, projectId, drawingId, revisionId, userId });
   }
 
   private async requireMayPublish(
@@ -693,6 +706,7 @@ export class DrawingService {
       originatorOrgId: drawing.ownerOrgId,
       originatorName: row.originatorName,
       status: drawing.status,
+      sheetNumber: row.sheetNumber,
       currentRevision:
         row.current === null
           ? null

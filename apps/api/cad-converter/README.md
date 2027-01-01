@@ -4,14 +4,16 @@ One DXF file to one PDF, with a list of everything that could not be drawn as it
 (`docs/design/cad-and-print.md` §3.1 and §4). The API calls it through
 `src/platform/documents/cad/`; nothing else does yet.
 
-| File             | Job                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `convert_dxf.py` | The program: reads, draws each paper layout, reports.                                      |
-| `shaping.py`     | Arabic: HarfBuzz shaping and right-to-left order, which `ezdxf` lacks.                     |
-| `sandbox.py`     | Before the file is read, takes sockets, new programs and all other files from the process. |
+| File             | Job                                                                    |
+| ---------------- | ---------------------------------------------------------------------- |
+| `convert_dxf.py` | The program: reads, draws each paper layout, reports.                  |
+| `shaping.py`     | Arabic: HarfBuzz shaping and right-to-left order, which `ezdxf` lacks. |
 
 Libraries: `ezdxf` (MIT), Matplotlib (PSF), `uharfbuzz` (Apache-2.0). Fonts: those of
 `@pm/doc-templates`, no other.
+
+The API starts it through `apps/api/confine/confine.pl`, which gives it its own files and nothing
+else: no connection and no other process. Run by hand, as below, it is not confined.
 
 ## Run and test
 
@@ -36,3 +38,15 @@ pnpm --filter @pm/api exec vitest run dxf-converter  # uses .venv, or PM_CAD_PYT
 - AutoCAD's SHX fonts are not shipped: the text is drawn in our font, and the font is named.
 - External drawings, pictures and underlays are not in a DXF: each is named, none is drawn.
 - Plot style tables (`.ctb`, `.stb`) are not in the file: named, colours come from the layers.
+
+## Before DWG: the check on real drawings
+
+DWG is not part of the product. `tools/check_dwg.py` answers whether the free LibreDWG is good enough
+to build on (`docs/design/cad-and-print.md` §3.2). Build LibreDWG's `dwg2dxf` and `dwgread` from the
+[GNU release](https://ftp.gnu.org/gnu/libredwg/), check its signature, then:
+
+```sh
+.venv/bin/python tools/check_dwg.py path/to/libredwg/programs path/to/drawings path/to/output
+```
+
+Open each PDF in `output` beside its drawing. A client's drawings never go into this repository.

@@ -22,6 +22,7 @@ import { ChosenFiles, FilePicker } from './file-picker';
 import { JobStatus } from './job-status';
 import { TitleBlockOffer } from './title-block/suggestion';
 import { useTitleBlocks } from './title-block/use-title-blocks';
+import { NO_SHEET_FIELDS, SheetFieldInputs } from './sheet-fields';
 import { useUploadDrawings, type NewDrawingFields, type UploadJob } from './use-upload-drawings';
 
 /** New drawings, several at once: what they share, then one title and one or two files each. */
@@ -77,6 +78,7 @@ function AddForm({
   const [files, setFiles] = useState<readonly File[]>([]);
   const [titles, setTitles] = useState<Readonly<Record<string, string>>>({});
   const [isTried, setTried] = useState(false);
+  const [sheets, setSheets] = useState<Readonly<Record<string, typeof NO_SHEET_FIELDS>>>({});
   const headingId = useId();
   const grouped: Grouped = useMemo(
     () => groupFiles(files, options.acceptsDxf),
@@ -87,6 +89,7 @@ function AddForm({
     id: group.stem.toLowerCase(),
     title: (titles[group.stem.toLowerCase()] ?? group.stem).trim(),
     files: group.files,
+    sheet: sheets[group.stem.toLowerCase()] ?? NO_SHEET_FIELDS,
   }));
   const fields: NewDrawingFields | undefined =
     discipline && type && reason.trim()
@@ -209,11 +212,22 @@ function AddForm({
                   isDisabled={isRunning}
                   onRemove={remove}
                 />
+                <SheetFieldInputs
+                  value={job.sheet ?? NO_SHEET_FIELDS}
+                  isDisabled={isRunning || isRegistered(job.id)}
+                  onChange={(value) => {
+                    setSheets((current) => ({ ...current, [job.id]: value }));
+                  }}
+                />
                 <TitleBlockOffer
                   projectId={projectId}
                   block={blocks[job.id]}
                   title={titles[job.id] ?? job.title}
                   isLocked={isRunning || isRegistered(job.id)}
+                  sheet={job.sheet ?? NO_SHEET_FIELDS}
+                  onUseSheet={(value) => {
+                    setSheets((current) => ({ ...current, [job.id]: value }));
+                  }}
                   onUseTitle={(read) => {
                     setTitles((current) => ({ ...current, [job.id]: read }));
                   }}

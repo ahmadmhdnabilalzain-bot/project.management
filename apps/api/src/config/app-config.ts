@@ -6,6 +6,11 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import {
+  type ContactSealingConfig,
+  contactSealingEnvShape,
+  toContactSealing,
+} from './mail-config.js';
 import { blankToUndefined } from './env-values.js';
 import {
   certificateCheckEnvShape,
@@ -165,6 +170,7 @@ const baseEnvSchema = z.object({
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
+  ...contactSealingEnvShape,
   ...scannerEnvShape,
   ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
@@ -711,6 +717,8 @@ export interface AppConfig extends InstallationIdentity {
   readonly attachments: AttachmentConfig;
   /** Device attendance ingest (ADR-0010, L-053). */
   readonly attendance: AttendanceConfig;
+  /** Seals the addresses of contacts; `null`: none can be added. */
+  readonly contactSealing: ContactSealingConfig | null;
   /** Which modules this installation has off (L-059, L-060). */
   readonly moduleSwitches: ModuleSwitches;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
@@ -868,6 +876,7 @@ export function toAppConfig(
     auth: toAuth(env),
     attachments: toAttachments(env),
     attendance: toAttendanceConfig(env),
+    contactSealing: toContactSealing(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,
