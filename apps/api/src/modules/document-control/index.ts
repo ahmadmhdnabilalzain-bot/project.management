@@ -5,3 +5,4 @@ export {
   type RecordTypeRegistration,
   seriesOf,
 } from './document-control.numbering.js';
+export { registerWidgets } from './register-widgets.js';

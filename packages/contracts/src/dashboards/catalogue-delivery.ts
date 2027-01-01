@@ -1,5 +1,6 @@
 import { widget } from './catalogue-builder.js';
 import type { WidgetDefinition } from './widget-definition.js';
+import { rfiStatusWidgetSchema, submittalStatusWidgetSchema } from './register-widgets.js';
 import { ballInCourtWidgetSchema, workListWidgetSchema } from './work-widgets.js';
 
 const WORK_LIST = { version: 2, schema: workListWidgetSchema };
@@ -63,6 +64,7 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['rfi:view'] },
     { module: 'document-control', port: 'RfiStats' },
     { en: 'Open RFIs', ar: 'طلبات المعلومات المفتوحة' },
+    { version: 2, schema: rfiStatusWidgetSchema },
   ),
   widget(
     'W06',
@@ -74,6 +76,7 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['submittal:view'] },
     { module: 'document-control', port: 'SubmittalStats' },
     { en: 'Submittals status', ar: 'حالة المستندات المقدمة' },
+    { version: 2, schema: submittalStatusWidgetSchema },
   ),
   widget(
     'W07',

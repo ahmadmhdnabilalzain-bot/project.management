@@ -1,5 +1,7 @@
 import { widget } from './catalogue-builder.js';
+import { drawingStatusWidgetSchema } from './register-widgets.js';
 import type { WidgetDefinition } from './widget-definition.js';
+import { workListWidgetSchema } from './work-widgets.js';
 
 /** W19 to W45 without commercial scope: site, documents, meetings, issues, delays and organisation (WSH and USER). See `catalogue.ts` for the reading rules. */
 export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
@@ -68,6 +70,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['drawing:view'] },
     { module: 'document-control', port: 'DrawingRegisterStats' },
     { en: 'Drawing register status', ar: 'حالة سجل المخططات' },
+    { version: 2, schema: drawingStatusWidgetSchema },
   ),
   widget(
     'W28',
@@ -90,6 +93,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['approval_step:review'] },
     { module: 'platform', port: 'ApprovalQueue' },
     { en: 'Approval queue with SLA clock', ar: 'قائمة الموافقات مع مؤقت الاتفاقية' },
+    { version: 2, schema: workListWidgetSchema },
   ),
   widget(
     'W33',
