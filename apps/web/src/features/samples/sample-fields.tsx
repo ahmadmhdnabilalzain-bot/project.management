@@ -12,7 +12,7 @@ import {
   type SampleValues,
 } from './sample-form';
 
-const REQUIRED: ReadonlySet<string> = new Set(['materialNameEn', 'manufacturer', 'model']);
+const REQUIRED: ReadonlySet<string> = new Set(['manufacturer', 'model']);
 
 export function SampleFields({
   values,
@@ -81,6 +81,7 @@ export function SampleFields({
           value={values[field]}
           error={message(field)}
           required={REQUIRED.has(field)}
+          hint={field === 'materialNameEn' ? t('sample.nameHint') : undefined}
           maxLength={field === 'countryOfOrigin' ? 2 : 200}
           dir={field === 'materialNameAr' ? 'rtl' : 'auto'}
           onChange={(event) => {

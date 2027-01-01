@@ -98,6 +98,7 @@ describe('the sample on a submittal', () => {
     expect(await within(shown).findByText('Gulf Ceramics')).toBeInTheDocument();
     expect(within(shown).getByText('Gulf Build')).toBeInTheDocument();
     expect(within(shown).getByText('Tower A')).toBeInTheDocument();
+    expect(within(shown).getByText('Confirmed free of prices')).toBeInTheDocument();
     expect(within(shown).getByText('Nothing handed in yet.')).toBeInTheDocument();
   });
 
@@ -116,6 +117,8 @@ describe('the sample on a submittal', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add sample details' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add sample details' });
     await within(dialog).findByRole('option', { name: 'Gulf Build' });
+    // Either language names the material, so neither field alone is required.
+    expect(within(dialog).getByRole('textbox', { name: /name in English/ })).not.toBeRequired();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(within(dialog).getAllByText('Enter this.').length).toBeGreaterThan(3);

@@ -84,7 +84,6 @@ function Details({ sample: { sample, names } }: { readonly sample: MaterialSampl
   const { t, i18n } = useTranslation('document-control');
   const name = useLocalName();
   const category = CATEGORY_CODES.find((code) => code === sample.categoryCode);
-  const yesNo = (value: boolean) => t(value ? 'sample.yes' : 'sample.no');
   const isArabic = i18n.resolvedLanguage === 'ar';
   const rows: readonly (readonly [term: string, value: string | null])[] = [
     [
@@ -112,8 +111,15 @@ function Details({ sample: { sample, names } }: { readonly sample: MaterialSampl
         ? t('sample.field.appliesProjectWide')
         : names.usageLocations.map(name).join(t('sample.listSeparator')) || null,
     ],
-    [t('sample.field.testCertificateExpected'), yesNo(sample.testCertificateExpected)],
-    [t('sample.field.photosPriceFreeConfirmed'), yesNo(sample.photosPriceFreeConfirmed)],
+    // Short terms: a long one would squeeze every value in this narrow column.
+    [
+      t('sample.term.certificate'),
+      t(sample.testCertificateExpected ? 'sample.certificate.follows' : 'sample.certificate.none'),
+    ],
+    [
+      t('sample.term.prices'),
+      t(sample.photosPriceFreeConfirmed ? 'sample.prices.confirmed' : 'sample.prices.open'),
+    ],
   ];
   return (
     <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">

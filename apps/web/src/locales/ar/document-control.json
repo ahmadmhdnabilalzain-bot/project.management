@@ -1034,8 +1034,6 @@
     "errorTitle": "تعذر تحميل العينة",
     "choose": "اختر",
     "material": "المادة",
-    "yes": "نعم",
-    "no": "لا",
     "listSeparator": "، ",
     "locationsTruncated": "في المشروع مواقع أكثر من المعروضة هنا.",
     "formError": {
@@ -1097,6 +1095,19 @@
       "description": "ما الذي سلم",
       "location": "مكان وجوده",
       "receivedOn": "التاريخ"
+    },
+    "nameHint": "بالإنجليزية أو بالعربية، ويكفي أحدهما.",
+    "term": {
+      "certificate": "شهادة الفحص",
+      "prices": "الملفات"
+    },
+    "certificate": {
+      "follows": "ستقدم لاحقا",
+      "none": "غير متوقعة"
+    },
+    "prices": {
+      "confirmed": "مؤكد خلوها من الأسعار",
+      "open": "لم يؤكد بعد"
     }
   }
 }

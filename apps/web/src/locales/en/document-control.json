@@ -966,8 +966,6 @@
     "errorTitle": "The sample could not be loaded",
     "choose": "Choose",
     "material": "Material",
-    "yes": "Yes",
-    "no": "No",
     "listSeparator": ", ",
     "locationsTruncated": "The project holds more places than are listed here.",
     "formError": {
@@ -1029,6 +1027,19 @@
       "description": "What was handed in",
       "location": "Where it is",
       "receivedOn": "Date"
+    },
+    "nameHint": "In English or in Arabic. One is enough.",
+    "term": {
+      "certificate": "Test certificate",
+      "prices": "Files"
+    },
+    "certificate": {
+      "follows": "Will follow",
+      "none": "Not expected"
+    },
+    "prices": {
+      "confirmed": "Confirmed free of prices",
+      "open": "Not yet confirmed"
     }
   }
 }
