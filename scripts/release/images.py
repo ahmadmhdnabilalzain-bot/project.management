@@ -12,6 +12,7 @@ import json
 import os
 import shlex
 import subprocess
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,7 +70,12 @@ def build(request: ImagesRequest, publish: Publisher, tool: Tool) -> None:
     publish(f"remove any earlier {record}", lambda: record.unlink(missing_ok=True))
     publish(f"make {out}", lambda: out.mkdir(parents=True, exist_ok=True))
 
-    _run(publish, tool, _bake(checkout, request), {"APP_VERSION": str(version), "APP_COMMIT": commit})
+    # The build reads an export of the commit: a working tree also holds files git ignores.
+    with tempfile.TemporaryDirectory(prefix="pm-images-") as scratch:
+        source = Repository.clone(str(checkout), Path(scratch) / "source", "--no-checkout")
+        source.run("checkout", "--quiet", "--detach", commit)
+        environment = {"APP_VERSION": str(version), "APP_COMMIT": commit}
+        _run(publish, tool, _bake(source.path, request), environment)
     trivy = os.environ.get("TRIVY_BIN", "trivy")
     built = []
     for name in IMAGES:
@@ -92,7 +98,9 @@ def _bake(checkout: Path, request: ImagesRequest) -> list[str]:
         command += ["--file", str(file)]
     command.append("--load")
     # The bake file builds the web app for the demo, which CI starts and scans.
-    settings = [f"*.context={checkout}", "web.args.VITE_DEPLOYMENT_PROFILE=production"]
+    # The Keycloak file ends with a demo stage (realm, sign-in cards): a client gets the one before.
+    settings = [f"*.context={checkout}", "web.args.VITE_DEPLOYMENT_PROFILE=production",
+                "keycloak.target=runtime"]  # fmt: skip
     settings += [f"{name}.tags=pm-{name}:{request.version}" for name in IMAGES]
     for setting in settings:
         command += ["--set", setting]

@@ -25,9 +25,10 @@ on:
 
 permissions: {}
 
-# One release at a time, and none is cancelled half-way.
+# The repository's rule for runs outside pull requests: none cancels or waits for another. Two
+# releases of one version cannot both happen: the second push of a tag is refused.
 concurrency:
-  group: release
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: false
 
 env:

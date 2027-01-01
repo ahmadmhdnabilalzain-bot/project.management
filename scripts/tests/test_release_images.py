@@ -27,10 +27,18 @@ class Tools:
         self.calls: list[list[str]] = []
         self.environments: list[dict[str, str]] = []
         self.sbom = sbom
+        self.context: list[str] = []
+        self.context_commit = ""
 
     def __call__(self, command: list[str], environment: dict[str, str]) -> str:
         self.calls.append(command)
         self.environments.append(environment)
+        if command[:3] == ["docker", "buildx", "bake"]:
+            context = Path(next(w for w in command if w.startswith("*.context=")).split("=", 1)[1])
+            self.context = sorted(p.name for p in context.iterdir() if p.name != ".git")
+            self.context_commit = subprocess.run(
+                ["git", "-C", str(context), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+            ).stdout.strip()
         if "--output" in command:
             Path(command[command.index("--output") + 1]).write_text(json.dumps(self.sbom))
         if command[1:3] == ["image", "inspect"]:
@@ -77,9 +85,23 @@ class ImagesTests(unittest.TestCase):
         self.build(tools, overrides=(Path("/mirror.hcl"),))
         bake = tools.calls[0]
         files = [bake[i + 1] for i, word in enumerate(bake) if word == "--file"]
-        checkout = self.checkout.resolve()
-        self.assertEqual(files, [f"{checkout}/scripts/ci/docker-bake.hcl", "/mirror.hcl"])
-        self.assertIn(f"*.context={checkout}", bake)
+        context = next(word for word in bake if word.startswith("*.context=")).split("=", 1)[1]
+        self.assertEqual(files, [f"{context}/scripts/ci/docker-bake.hcl", "/mirror.hcl"])
+
+    def test_the_images_are_built_from_the_commit_alone(self) -> None:
+        # Ignored files do not make a checkout dirty, and would still travel into an image.
+        (self.checkout / ".git" / "info" / "exclude").write_text("local.log\n")
+        (self.checkout / "local.log").write_text("a note of this machine")
+        tools = Tools()
+        self.build(tools)
+        self.assertEqual(tools.context, ["file"])
+        self.assertEqual(tools.context_commit, self.commit)
+        self.assertNotIn(f"*.context={self.checkout.resolve()}", tools.calls[0])
+
+    def test_the_keycloak_image_is_the_product_s_and_not_the_demo_s(self) -> None:
+        tools = Tools()
+        self.build(tools)
+        self.assertIn("keycloak.target=runtime", tools.calls[0])
 
     def test_each_image_is_recorded_with_its_id_and_its_parts(self) -> None:
         self.build(Tools())
@@ -127,6 +149,21 @@ class ImagesTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
         self.assertIn("docker buildx bake", "\n".join(self.said))
         self.assertEqual(sum("--format cyclonedx" in line for line in self.said), 4)
+
+
+class KeycloakImageTests(unittest.TestCase):
+    """The stage a client gets holds no demo realm, no demo login page and imports nothing."""
+
+    def test_only_the_last_stage_holds_the_demo(self) -> None:
+        path = Path(__file__).resolve().parents[2] / "infra" / "render" / "keycloak" / "Dockerfile"
+        lines = [line for line in path.read_text(encoding="utf-8").split("\n") if not line.startswith("#")]
+        product, demo = "\n".join(lines).split("FROM runtime AS demo\n")
+        self.assertIn("AS runtime", product)
+        self.assertNotRegex(product, r"demo/|--import-realm|data/import")
+        self.assertIn('CMD ["start", "--optimized"]', product)
+        self.assertIn("pm-demo-realm.json", demo)
+        self.assertIn("--import-realm", demo)
+        self.assertNotIn("\nFROM ", demo)
 
 
 class RunToolTests(unittest.TestCase):
