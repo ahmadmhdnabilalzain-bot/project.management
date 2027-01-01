@@ -420,7 +420,7 @@ describe('certificates', () => {
     const foreign = certificate(await attach(contractor, elsewhere.id));
     expect(await code(send(contractor, 'POST', url, foreign))).toEqual([422, 'REFERENCE_INVALID']);
     const infected = certificate(await attach(contractor, row.id, 'infected'));
-    expect(await code(send(contractor, 'POST', url, infected))).toEqual([422, 'REFERENCE_INVALID']);
+    expect(await code(send(contractor, 'POST', url, infected))).toEqual([400, 'VALIDATION_FAILED']);
     const priced = certificate(await attach(contractor, row.id), {
       expiryDate: undefined,
       noExpiryReason: 'The fee of AED 5,000 was paid.',
