@@ -7,8 +7,10 @@ import {
 } from './attendance/index.js';
 import { ATTACHMENT_ROUTES } from './attachments/index.js';
 import { AUTH_ROUTES } from './auth/index.js';
+import { ASSISTANT_ROUTES } from './assistant/index.js';
 import { BLOCKER_ROUTES } from './blockers/index.js';
 import type { RouteContract } from './route-contract.js';
+import { SEARCH_ROUTES } from './search/index.js';
 import {
   disabledModulesRoute,
   healthDetailsRoute,
@@ -32,9 +34,11 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...AUTH_ROUTES,
   ...SIGNATURE_ROUTES,
   ...WORKFLOW_ROUTES,
+  ...ASSISTANT_ROUTES,
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,
   ...ATTENDANCE_DEVICE_ROUTES,
   ...ATTENDANCE_EVENT_ROUTES,
   ...ATTENDANCE_READ_ROUTES,
+  ...SEARCH_ROUTES,
 ];
