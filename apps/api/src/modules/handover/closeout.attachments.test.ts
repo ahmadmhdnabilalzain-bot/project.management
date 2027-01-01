@@ -3,7 +3,7 @@ import * as repository from './closeout-item.repository.js';
 import { closeoutAttachments } from './closeout.attachments.js';
 
 const database = { withScope: <T>(_scope: unknown, work: (tx: never) => T) => work({} as never) };
-const files = closeoutAttachments(database as never);
+const files = closeoutAttachments(database);
 const scope = (partyOrgId: string) => ({ tenantId: 't', projectId: 'p', partyOrgId });
 
 const stored = (status: string) =>

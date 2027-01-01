@@ -297,6 +297,11 @@ describe('the package', () => {
 
     expect(aside).toMatchObject({ status: 'not_applicable', actions: ['restore'] });
     expect(back).toMatchObject({ status: 'draft', notApplicableReason: null });
+    // Only an item that was set aside can be restored.
+    await refused(422, 'CLOSEOUT_ITEM_NOT_EDITABLE', who.director, 'PUT', url, {
+      body: { applies: true },
+      version: back.rowVersion,
+    });
   });
 });
 
@@ -326,6 +331,20 @@ describe('a submission', () => {
     const undeclared = await submit(item.id, { ...declared([own]), priceFreeDeclared: false });
     expect(undeclared.json<{ code: string }>().code).toBe(
       'CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED',
+    );
+  });
+
+  it('never drops a named drawing that cannot be linked', async () => {
+    const item = await itemOf(who.contractor, 'warranty_guarantee');
+    const file = await cleanFile(item.id, who.contractor);
+
+    const response = await submit(item.id, {
+      ...declared([file]),
+      drawingRevisionIds: [randomUUID()],
+    });
+
+    expect(response.json<{ code: string }>().code, response.body).toBe(
+      'CLOSEOUT_AS_BUILT_REQUIRED',
     );
   });
 
@@ -363,6 +382,20 @@ describe('a submission', () => {
         version: sent.rowVersion,
       },
     );
+  });
+
+  it('keeps its provider once it has been submitted', async () => {
+    const item = await itemOf(who.contractor, 'om_manual');
+    // A returned item with one round: the review that returns it comes with the next slice.
+    await run(`update closeout_item set status = 'returned', current_round_no = 1 where id = $1`, [
+      item.id,
+    ]);
+    const { rowVersion } = await read(who.lead, item.id);
+
+    await refused(422, 'CLOSEOUT_ITEM_NOT_EDITABLE', who.lead, 'PATCH', `${ITEMS}/${item.id}`, {
+      body: { providerOrgId: who.rival.organisationId },
+      version: rowVersion,
+    });
   });
 
   it('of as-built drawings needs a published as-built drawing', async () => {
