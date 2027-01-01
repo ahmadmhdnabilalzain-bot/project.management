@@ -376,6 +376,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'ProgrammeImportController.export',
   'ProgrammeImportController.get',
   'ProgrammeImportController.list',
+  'ProgrammeOwnerController.byClient',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

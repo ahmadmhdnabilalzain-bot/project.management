@@ -107,10 +107,41 @@ export const listProgrammeNodesRoute = defineRoute({
   },
 });
 
+const ownerChange = {
+  method: 'post',
+  tags: ['programme'],
+  responses: {
+    200: { description: 'The programme has its new owner.', schema: programmeReceiptSchema },
+    ...writeProblems,
+    409: problem(
+      '`STALE_VERSION`: someone else changed it, or the same `Idempotency-Key` is in progress.',
+    ),
+    428: problem('`If-Match` is missing.'),
+  },
+} as const;
+
+export const changeProgrammeOwnerRoute = defineRoute({
+  ...ownerChange,
+  operationId: 'changeProgrammeOwner',
+  path: '/v1/projects/{projectId}/programme/owner',
+  summary:
+    'The client names another main contractor as owner, once the owner is no longer one (`If-Match`, `Idempotency-Key`)',
+});
+
+export const changeProgrammeOwnerAsHostRoute = defineRoute({
+  ...ownerChange,
+  operationId: 'changeProgrammeOwnerAsHost',
+  path: '/v1/projects/{projectId}/programme/host-owner',
+  summary: 'The same, by an administrator of the host company (`If-Match`, `Idempotency-Key`)',
+});
+
 export const PROGRAMME_ROUTES = [
   listProgrammeNodesRoute,
   exportProgrammeXerRoute,
   exportProgrammeMspRoute,
+
+  changeProgrammeOwnerRoute,
+  changeProgrammeOwnerAsHostRoute,
   getProgrammeRoute,
   createProgrammeRoute,
   changeProgrammeRoute,

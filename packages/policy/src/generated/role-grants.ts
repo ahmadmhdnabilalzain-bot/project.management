@@ -719,6 +719,7 @@ export const ROLE_GRANTS: Grants = {
       'report_profile:view',
       'responsibility:view',
       'rfi:view',
+      'schedule:assign_owner',
       'schedule:view',
       'search:query',
       'signature:create',

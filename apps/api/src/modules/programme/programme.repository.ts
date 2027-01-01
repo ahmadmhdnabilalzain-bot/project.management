@@ -110,6 +110,18 @@ export class ProgrammeRepository {
       .orderBy(asc(wbsNodes.depth), asc(wbsNodes.sortOrder), asc(wbsNodes.code));
   }
 
+  async changeOwner(
+    tx: TenantTransaction,
+    projectId: string,
+    ownerOrgId: string,
+    rowVersion: number,
+  ): Promise<void> {
+    await tx
+      .update(programme)
+      .set({ ownerOrgId, rowVersion, updatedAt: sql`now()` })
+      .where(eq(programme.projectId, projectId));
+  }
+
   async activities(tx: TenantTransaction, projectId: string): Promise<ProgrammeActivity[]> {
     const rows = await tx
       .select()
