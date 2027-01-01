@@ -12,6 +12,7 @@ import {
   outsider,
   people,
   post,
+  read,
   PROJECT,
   run,
   type Signed,
@@ -25,9 +26,6 @@ import { keyPort } from './support/signature-commit.js';
 /** Chat through its routes, as people who really sign in: each party, and those refused. */
 beforeAll(startChatSession);
 afterAll(stopChatSession);
-
-const read = (who: Signed, conversation: string, query = '') =>
-  call(who, 'GET', `/conversations/${conversation}/messages${query}`);
 
 const edit = (who: Signed, message: string, version: number, body: string) =>
   call(who, 'PATCH', `/messages/${message}`, { body }, { 'if-match': `"${version}"` });
@@ -278,7 +276,7 @@ describe('messages', () => {
     const message = idOf(await send());
 
     const kept = await run(
-      `select 1 from idempotency_key k where row_to_json(k)::text like '%4417%'`,
+      `select 1 from idempotency_key k where row_to_json(k)::text like '%pin 4417%'`,
     );
     await remove(consultant, message, 1);
     const replay = await send();

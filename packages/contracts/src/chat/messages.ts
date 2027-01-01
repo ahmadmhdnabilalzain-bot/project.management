@@ -1,22 +1,49 @@
 import { z } from 'zod';
 import {
   CHAT_BODY_MAX,
+  CHAT_CHANNEL_FOUNDERS_MAX,
+  CHAT_CHANNEL_TITLE_MAX,
+  CHAT_MEMBER_ROLES,
   CHAT_FORBIDDEN_CHARACTERS,
   CHAT_KINDS,
   CHAT_PAGE_DEFAULT,
   CHAT_PAGE_MAX,
 } from './constants.js';
 
+/** Characters as a person counts them: code points, not UTF-16 units. */
+const lengthOf = (text: string): number => Array.from(text).length;
+
 /** Plain text, stored in NFC. Length is counted in characters, not in UTF-16 units. */
 export const chatBodySchema = z
   .string()
   .transform((text) => text.normalize('NFC'))
   .refine((text) => text.trim().length > 0, 'A message cannot be empty.')
-  .refine((text) => [...text].length <= CHAT_BODY_MAX, `At most ${CHAT_BODY_MAX} characters.`)
+  .refine((text) => lengthOf(text) <= CHAT_BODY_MAX, `At most ${CHAT_BODY_MAX} characters.`)
   .refine((text) => !CHAT_FORBIDDEN_CHARACTERS.test(text), 'Direction overrides are not allowed.');
 
 export const openDirectMessageRequestSchema = z.strictObject({ targetUserId: z.uuid() });
 export type OpenDirectMessageRequest = z.infer<typeof openDirectMessageRequestSchema>;
+
+export const createChannelRequestSchema = z.strictObject({
+  title: z
+    .string()
+    .transform((text) => text.normalize('NFC').trim())
+    .refine((text) => text.length > 0, 'A channel has a name.')
+    .refine(
+      (text) => lengthOf(text) <= CHAT_CHANNEL_TITLE_MAX,
+      `At most ${CHAT_CHANNEL_TITLE_MAX} characters.`,
+    )
+    .refine(
+      (text) => !CHAT_FORBIDDEN_CHARACTERS.test(text),
+      'Direction overrides are not allowed.',
+    ),
+  /** The people beside the caller, who becomes the channel's administrator. */
+  memberIds: z.array(z.uuid()).max(CHAT_CHANNEL_FOUNDERS_MAX),
+});
+export type CreateChannelRequest = z.input<typeof createChannelRequestSchema>;
+
+export const putChannelMemberRequestSchema = z.strictObject({ role: z.enum(CHAT_MEMBER_ROLES) });
+export type PutChannelMemberRequest = z.infer<typeof putChannelMemberRequestSchema>;
 
 export const postMessageRequestSchema = z.strictObject({
   body: chatBodySchema,
@@ -44,13 +71,23 @@ export type ChatPerson = z.infer<typeof chatPersonSchema>;
 export const chatRecipientsResponseSchema = z.object({ items: z.array(chatPersonSchema) });
 export type ChatRecipientsResponse = z.infer<typeof chatRecipientsResponseSchema>;
 
+export const chatMemberSchema = chatPersonSchema.extend({
+  role: z.enum(CHAT_MEMBER_ROLES),
+  /** False when the person can no longer be written to: their seat or their company ended. */
+  active: z.boolean(),
+});
+export type ChatMember = z.infer<typeof chatMemberSchema>;
+
+export const chatMemberListResponseSchema = z.object({ items: z.array(chatMemberSchema) });
+export type ChatMemberListResponse = z.infer<typeof chatMemberListResponseSchema>;
+
 export const chatConversationSchema = z.object({
   id: z.uuid(),
   kind: z.enum(CHAT_KINDS),
   /** A channel's name; `null` for a direct message, which is named by the other person. */
   title: z.string().nullable(),
   counterpart: chatPersonSchema.nullable(),
-  /** The other person can no longer be written to; the history stays readable. */
+  /** The caller cannot write here any more; the history stays readable. */
   readOnly: z.boolean(),
   lastSeq: z.number().int(),
   lastMessageAt: z.iso.datetime().nullable(),

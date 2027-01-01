@@ -128,6 +128,8 @@ export const PROBLEM_CODES = {
   attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
   /** 403: only a consultant may start a conversation with the client side (L-055 j). */
   chatPartyNotReachable: 'CHAT_PARTY_NOT_REACHABLE',
+  /** 409: a channel keeps an administrator; name another before this one goes. */
+  chatLastAdministrator: 'CHAT_LAST_ADMINISTRATOR',
   /** 422: nothing more can be written here, whatever the cause. */
   conversationReadOnly: 'CONVERSATION_READ_ONLY',
   /** 409: the time in which a message can be changed or removed has passed. */

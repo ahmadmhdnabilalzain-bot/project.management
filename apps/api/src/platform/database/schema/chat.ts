@@ -3,6 +3,7 @@
  * restrictive policy per command that asks the definer functions of the migration whether the
  * caller is a member. Who may be admitted is the trigger `chat_member_reach` (L-055 j).
  */
+import { CHAT_MEMBER_ROLES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -32,7 +33,6 @@ import { users } from './users.js';
 
 export const CHAT_CONVERSATION_KINDS = ['dm', 'channel'] as const;
 export const CHAT_CONVERSATION_STATES = ['open', 'frozen', 'archived'] as const;
-export const CHAT_MEMBER_ROLES = ['member', 'admin'] as const;
 
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 

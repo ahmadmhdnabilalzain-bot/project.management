@@ -1,12 +1,14 @@
 /** Who one can write to, the caller's conversations, and opening a direct message. */
 import { CHAT_UNREAD_CAP, type ChatConversation, type ChatPerson } from '@pm/contracts';
-import { canStartConversation, type ChatParty } from '@pm/policy';
+import { canStartConversation } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { chatNotFound, chatTargetInvalid, partyNotReachable } from './chat.errors.js';
 import { newDirectMessageLimits, takeFromLimits } from './chat.limits.js';
+import { takesMyWriting } from './chat.channel.repository.js';
 import type { ChatViewer } from './chat.model.js';
+import { callerParty, partyOf } from './chat.reach.js';
 import { membersAsPeople, peopleWhoChat, type ProjectPerson } from './chat.people.js';
 import {
   findMine,
@@ -23,18 +25,6 @@ export interface ConversationDeps {
   readonly logger: Pick<PinoLogger, 'warn'>;
   readonly clock: () => Date;
 }
-
-const callerParty = ({ principal }: ChatViewer): ChatParty => ({
-  partyTypeId: principal.partyTypeId ?? '',
-  participantStatus: principal.suspended === true ? 'suspended' : 'active',
-  accessMode: 'user',
-});
-
-const partyOf = (person: ChatPerson): ChatParty => ({
-  partyTypeId: person.partyType,
-  participantStatus: 'active',
-  accessMode: 'user',
-});
 
 const mayWriteTo = (viewer: ChatViewer, person: ChatPerson): boolean =>
   canStartConversation(callerParty(viewer), [partyOf(person)]).allowed;
@@ -139,12 +129,13 @@ export class ChatConversations {
       const other = people.get(others[0]?.userId ?? '');
       const lastSeq = conversation.nextSeq - 1;
       const unread = lastSeq - lastReadSeq;
+      const writable = isDm ? other?.live === true : await takesMyWriting(tx, conversation.id);
       described.push({
         id: conversation.id,
         kind: isDm ? 'dm' : 'channel',
         title: conversation.title,
         counterpart: other === undefined ? null : toCounterpart(other),
-        readOnly: conversation.state !== 'open' || (isDm && other?.live !== true),
+        readOnly: conversation.state !== 'open' || !writable,
         lastSeq,
         lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
         lastReadSeq,

@@ -74,6 +74,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.chatPartyNotReachable]: 'Cannot Start This Conversation',
   [PROBLEM_CODES.conversationReadOnly]: 'Conversation Is Read Only',
+  [PROBLEM_CODES.chatLastAdministrator]: 'Last Administrator',
   [PROBLEM_CODES.chatEditWindowClosed]: 'Too Late To Change',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',

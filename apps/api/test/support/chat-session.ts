@@ -45,6 +45,7 @@ export async function signedIn(
   name: string,
   partyType: string,
   project = PROJECT,
+  role = ROLE_OF[partyType],
 ): Promise<Signed> {
   const person = await people.seat(project);
   await run(`update users set display_name = $2 where id = $1`, [person.userId, name]);
@@ -53,11 +54,11 @@ export async function signedIn(
     partyType,
   ]);
   await run(
-    // A consultant's role is held to disciplines, as on a real project.
+    // A consultant's role is held to disciplines and locations, as on a real project.
     `update project_member_roles set role_key = $2,
-            abac_conditions = '{"disciplines": ["STR"]}'
+            abac_conditions = '{"disciplines": ["STR"], "locations": "all"}'
       where project_member_id in (select id from project_members where user_id = $1)`,
-    [person.userId, ROLE_OF[partyType]],
+    [person.userId, role],
   );
   const browser = new Browser(app);
   await browser.signIn(person.subject);
@@ -120,6 +121,9 @@ export const post = (who: Signed, conversation: string, body: string, key: strin
     { body, clientMsgId: randomUUID() },
     { 'idempotency-key': `"${key}"` },
   );
+
+export const read = (who: Signed, conversation: string, query = '') =>
+  call(who, 'GET', `/conversations/${conversation}/messages${query}`);
 
 export const idOf = (response: { json(): unknown }) => (response.json() as { id: string }).id;
 

@@ -330,6 +330,13 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       'ADR-0005 Amendment 10: the trigger that holds a contractor silent in a channel with the client that every consultant has left.',
   },
   {
+    signature: 'public.chat_channel_takes_writing(uuid)',
+    owner: 'pm_chat',
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 10: tells a member whether the channel still takes their messages, as the trigger decides it. It reads only the scoped project, and answers true to anyone else.',
+  },
+  {
     signature: 'public.chat_channel_close()',
     owner: 'pm_chat',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
