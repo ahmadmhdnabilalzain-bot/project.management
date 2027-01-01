@@ -904,3 +904,9 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### The demo
 
 - What a party must not see is not in a file that its pages load, not only absent from the screen.
+
+## 34. The reference of construction rules (#416, 2027-01-01)
+
+1. **Entries of one emirate.** An entry that holds for one emirate belongs to it, also when it stands in the federal part: FED-FIRE-060 to 069 to Dubai, FED-FIRE-071, 072 and 196 to Abu Dhabi. For a project elsewhere it is shown only as what another emirate says.
+2. **Off until permission is recorded.** The reference is the owner's own research and is public (L-072). That does not settle ADR-0008 H1: the routes stay behind a module switch that is off by default, and an installation switches it on only when the written permission that H1 asks for is recorded.
+3. **A project without an emirate** is searched in the federal rules only, unless the question names an emirate. The answer then says that the emirate of the project is not recorded and that the rules must be confirmed. It never says that a rule belongs to "another emirate" when the emirate of the project is unknown.

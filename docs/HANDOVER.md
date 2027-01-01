@@ -2,7 +2,7 @@
 
 **Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and 36 workers were opened between 15:29 and 15:41, of which 29 started. The demo on Render is deleted (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §34), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
@@ -210,6 +210,10 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 | W35 | `session_01VEtrwkqgSQRJrHpkhpn25K` | 3D viewer (R3) |
 | W36 | `session_01VEtrwnmfPpQSLFQXsvrLmw` | Company accounts (R4) |
 
+**W37, the tester of `main`** (`session_01VEtrwnvmpzwxHcTxhppMC9`, L-107): walks the whole product from an empty database as every party, keeps `docs/testing/proof-of-main.md` and corrects what it finds. It took the place of W29, whose session is archived: the bill of quantities stands on `claude/p5-boq-design` (#521, review says FIX) and `claude/p5-boq-structure`, and goes on when a place is free.
+
+**Found on 1 January:** Web e2e was red on `main` because a browser test typed the date 30 December 2026. Corrected in #520; W37 looks for more dates that expire. GitHub runs only about five of our jobs at once: W27 makes the browser checks run on pull requests that are ready, and splits them.
+
 **After those:** material samples (M16, after M02-6a), M04-8, P-GOV, M23-5a and after, the hints (M20), release 5.
 
 **Decided:** the consultant who reviews a document may also download its CAD file; a client and other contractors may not (#502).
@@ -234,7 +238,7 @@ Read "Handover (closing)" at the top of each. "Draft" names the migration that s
 | 10 | #502 `claude/p4-dxf-upload` | A DXF on a drawing or a submittal | Built, no review | A review, the whole API suite and the browser tests, one DXF through a submittal on a real server with the converter on. Open: may the consultant also get the CAD file? Today no |
 | 11 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
 | 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | Built, no review | Type check and its session test again, the web tests, a review and a security review, draft `P-NOTES` |
-| 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, then its three rulings into RULINGS §33. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
+| 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, its rulings are RULINGS §34. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
 | 14 | #512, #510 Dependabot | New versions of the container images (#512 took the place of #431) | Not looked at | The pins in the compose files, the Helm chart, `render.yaml` and the Dockerfiles must move together (`scripts/check_image_pins.py`) |
 | 15 | #432 Dependabot | NestJS 12.7.1 | Left out | It brings a second copy of `light-my-request`, and the type check fails. Update Fastify in the same step |
 | 16 | #511, #513 Dependabot | Two libraries of the DXF converter | Not looked at | Run the converter tests with the new versions installed; both came right after the last merge |
