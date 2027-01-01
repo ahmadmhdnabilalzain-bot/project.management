@@ -165,6 +165,11 @@ export class SubmissionSubmitService {
       submittedBy: principal.userId,
       orgId: principal.orgId,
       signatureEventId: signature?.id ?? null,
+      ref: before.ref,
+      definitionId: before.definitionId,
+      versionId: before.versionId,
+      locationNodeId: checked.locationNodeId,
+      submissionCreatedAt: before.createdAt,
     });
     await submissions.write(tx, principal, id, {
       status: 'submitted',

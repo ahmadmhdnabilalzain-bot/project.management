@@ -6,6 +6,7 @@ import {
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgTable,
   text,
   timestamp,
@@ -21,6 +22,8 @@ import {
 import { organisations } from '../../../../platform/database/schema/organisations.js';
 import { locationNodes } from '../../../../platform/database/schema/project-structure.js';
 import { projects } from '../../../../platform/database/schema/projects.js';
+import { currentPartyOrgId } from '../../../../platform/database/schema/current-scope.js';
+import { APP_ROLE } from '../../../../platform/grants/grant-roles.js';
 import {
   grtChildPolicies,
   grtCopyReadsOnlyPolicies,
@@ -29,8 +32,9 @@ import {
 import { formVersion } from './form-templates.schema.js';
 
 /**
- * Filled-in forms (design forms-builder §4.2), class GRT: the company that fills one in holds it,
- * and no other company reads it.
+ * Filled-in forms (design forms-builder §4.2), class GRT. The working row, with its draft, is the
+ * filling company's alone by row security. What another company may be given a copy of is the
+ * submitted revisions, which carry all that is needed to list and read them.
  */
 export const FORM_SUBMISSION_RECORD_TYPE = 'form_submission';
 
@@ -113,6 +117,14 @@ export const formSubmissions = pgTable(
         and char_length(${table.correctionReason}) <= ${sql.raw(String(FORM_SUBMISSION_LIMITS.reason))}`,
     ),
     check('form_submissions_values_size', valuesWithinLimit(table.draftValues)),
+    // A grant is not enough for the working row: it holds the draft.
+    pgPolicy('form_submissions_owner_only', {
+      as: 'restrictive',
+      for: 'all',
+      to: APP_ROLE,
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    }),
     ...grtPolicies(table, FORM_SUBMISSION_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(table, { type: FORM_SUBMISSION_RECORD_TYPE, id: table.id }),
   ],
@@ -133,8 +145,16 @@ export const formSubmissionRevisions = pgTable(
     correctionReason: text('correction_reason'),
     submittedAt: at('submitted_at').notNull().defaultNow(),
     submittedBy: uuid('submitted_by').notNull(),
+    /** The filling company: the only one that submits, and a form never changes hands. */
     orgId: uuid('org_id').notNull(),
     signatureEventId: uuid('signature_event_id'),
+    // Copied from the form, where another company cannot read them.
+    ref: text('ref').notNull(),
+    definitionId: uuid('definition_id').notNull(),
+    versionId: uuid('version_id').notNull(),
+    /** The place this revision is about. */
+    locationNodeId: uuid('location_node_id'),
+    submissionCreatedAt: at('submission_created_at').notNull(),
   },
   (table) => [
     unique('form_submission_revisions_no_uq').on(
@@ -152,6 +172,23 @@ export const formSubmissionRevisions = pgTable(
       columns: [table.tenantId, table.orgId],
       foreignColumns: [organisations.tenantId, organisations.id],
     }),
+    foreignKey({
+      name: 'form_submission_revisions_version_fk',
+      columns: [table.tenantId, table.definitionId, table.versionId],
+      foreignColumns: [formVersion.tenantId, formVersion.definitionId, formVersion.id],
+    }),
+    foreignKey({
+      name: 'form_submission_revisions_location_fk',
+      columns: [table.tenantId, table.projectId, table.locationNodeId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }),
+    // The log as another company reads it: newest form first.
+    index('form_submission_revisions_log_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.submissionCreatedAt,
+      table.submissionId,
+    ),
     check('form_submission_revisions_no_positive', sql`${table.revisionNo} >= 1`),
     check(
       'form_submission_revisions_reason',
