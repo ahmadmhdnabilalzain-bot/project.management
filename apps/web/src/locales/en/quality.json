@@ -119,6 +119,14 @@
     "saveAnswersFirst": "Save your checklist answers first.",
     "contractorReason": "Why it does not apply (contractor):",
     "inspectorReason": "Why it does not apply (inspector):",
-    "inspectorComment": "Inspector’s comment:"
+    "inspectorComment": "Inspector’s comment:",
+    "problem": {
+      "CHECKLIST_INCOMPLETE": "Answer every required checklist item and save your answers, then try again.",
+      "SLOT_INVALID": "Choose a time ahead of now, ending after it starts.",
+      "INSPECTION_NOT_BOOKABLE": "The booking has moved on. Read the request again.",
+      "INSPECTION_NOT_EDITABLE": "The request cannot be changed in its present state.",
+      "WIR_ALREADY_DECIDED": "The result is already recorded.",
+      "OPEN_COMMENT_ACTIONS": "Actions of an earlier inspection of this activity and place are still open."
+    }
   }
 }

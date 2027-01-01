@@ -8,6 +8,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../../api/client';
+import { ApiError } from '../../api/errors';
 import { TEST_PROJECT } from '../../test/fake-api';
 import { CHOICES, inspection, SEEN_BY, summary } from '../../test/fake-inspections';
 import { renderApp } from '../../test/render-app';
@@ -129,6 +130,28 @@ describe('one inspection request', () => {
       ifMatch: 4,
       body: { actions: [{ text: 'Seal the joint', dueOn: '2027-02-01', lang: 'en' }] },
     });
+  });
+
+  it('says_why_a_change_was_refused', async () => {
+    const user = userEvent.setup();
+    const { call } = await open(
+      inspection({ status: 'submitted', actions: ['confirm', 'request'] }),
+    );
+    const confirm = await screen.findByRole('button', { name: 'Confirm this time' });
+    call.mockImplementationOnce(() =>
+      Promise.reject(
+        new ApiError({
+          code: 'CHECKLIST_INCOMPLETE',
+          status: 422,
+          operation: 'bookInspectionSlot',
+          message: 'refused',
+        }),
+      ),
+    );
+    await user.click(confirm);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Answer every required checklist item and save your answers, then try again.',
+    );
   });
 
   it('answers_a_proposed_time', async () => {

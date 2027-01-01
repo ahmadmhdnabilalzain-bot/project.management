@@ -119,6 +119,14 @@
     "saveAnswersFirst": "احفظ إجابات قائمة التحقق أولًا.",
     "contractorReason": "سبب عدم الانطباق (المقاول):",
     "inspectorReason": "سبب عدم الانطباق (المفتش):",
-    "inspectorComment": "تعليق المفتش:"
+    "inspectorComment": "تعليق المفتش:",
+    "problem": {
+      "CHECKLIST_INCOMPLETE": "أجيبوا عن كل بند إلزامي في قائمة التحقق واحفظوا الإجابات، ثم حاولوا مرة أخرى.",
+      "SLOT_INVALID": "اختاروا موعدًا لاحقًا للوقت الحالي، ينتهي بعد بدايته.",
+      "INSPECTION_NOT_BOOKABLE": "تغيّر الحجز. اقرؤوا الطلب من جديد.",
+      "INSPECTION_NOT_EDITABLE": "لا يمكن تغيير الطلب في حالته الحالية.",
+      "WIR_ALREADY_DECIDED": "النتيجة مسجلة بالفعل.",
+      "OPEN_COMMENT_ACTIONS": "ما زالت إجراءات فحص سابق لهذا النشاط والمكان مفتوحة."
+    }
   }
 }
