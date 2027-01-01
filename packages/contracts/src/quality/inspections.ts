@@ -143,7 +143,12 @@ export const inspectionChoicesSchema = z.object({
   disciplines: z.array(z.string()),
   /** The caller has no discipline limit, so may raise one that `disciplines` does not name. */
   anyDiscipline: z.boolean(),
-  locations: z.array(inspectionNodeSchema),
+  locations: z.array(
+    inspectionNodeSchema.extend({
+      /** The only codes a request at this place may carry; absent where any may. */
+      only: z.array(z.string()).optional(),
+    }),
+  ),
   workPackages: z.array(inspectionNodeSchema),
 });
 export type InspectionChoices = z.infer<typeof inspectionChoicesSchema>;
