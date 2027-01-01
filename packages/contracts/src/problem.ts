@@ -219,6 +219,8 @@ export const PROBLEM_CODES = {
   aiHintSubjectStateInvalid: 'AI_HINT_SUBJECT_STATE_INVALID',
   aiHintNoFile: 'AI_HINT_NO_FILE',
   aiHintBudgetExhausted: 'AI_HINT_BUDGET_EXHAUSTED',
+  /** 422: the hint was set aside, dealt with or used already. */
+  aiHintNotActionable: 'AI_HINT_NOT_ACTIONABLE',
   /** 422: a step cannot be reassigned, because nobody who holds its role may take it. */
   noEligibleAssignee: 'NO_ELIGIBLE_ASSIGNEE',
   /** 422: a step cannot be reassigned, because its role resolves to the same people. */

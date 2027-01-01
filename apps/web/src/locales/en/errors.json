@@ -145,6 +145,7 @@
     "AI_GUEST_TERMS_MISSING": "Confirm that the companies invited to this project were told their documents may be sent.",
     "AI_HINT_SUBJECT_STATE_INVALID": "Hints cannot be asked for in this state.",
     "AI_HINT_NO_FILE": "There is no scanned PDF to review here.",
+    "AI_HINT_NOT_ACTIONABLE": "This hint was already dealt with.",
     "AI_HINT_BUDGET_EXHAUSTED": "This month’s budget for AI is used up.",
     "CSRF_REJECTED": "The request was blocked for safety. Reload the page and try again.",
     "SESSION_STORE_UNAVAILABLE": "Sign-in is not available right now. Try again shortly.",

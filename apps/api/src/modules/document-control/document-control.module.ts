@@ -117,6 +117,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     SigningModule,
     WorkflowModule,
   ],
+  exports: [MarkupService],
   controllers: [
     CloseoutController,
     DrawingController,

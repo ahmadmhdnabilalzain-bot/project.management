@@ -6,16 +6,24 @@ import { randomUUID } from 'node:crypto';
 import { HINTS_STATEMENT_VERSION } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { HintActionService } from '../../../src/modules/hints/actions/hint-action.service.js';
+import { MarkupRepository } from '../../../src/modules/document-control/markup/markup.repository.js';
+import { MarkupService } from '../../../src/modules/document-control/markup/markup.service.js';
+import { SubmittalReviewRepository } from '../../../src/modules/document-control/submittals/submittal-review.repository.js';
+import type { SubmittalAccess } from '../../../src/modules/document-control/submittals/submittal.model.js';
+import { HintReader } from '../../../src/modules/hints/runs/hint-reading.js';
+import { systemClock } from '../../../src/platform/events/clock.js';
+import { IdempotencyService } from '../../../src/platform/idempotency/index.js';
+import { PostgresIdempotencyStore } from '../../../src/platform/idempotency/idempotency.store.js';
+import { MoneyGuard } from '../../../src/platform/money-guard/index.js';
 import { AiBudgetRepository } from '../../../src/modules/assistant/budget/budget.repository.js';
 import { AiBudgetService } from '../../../src/modules/assistant/budget/budget.service.js';
 import { loadCatalogue } from '../../../src/modules/hints/catalogue/catalogue.js';
 import { inventedCorpus } from '../../../src/modules/hints/corpus/invented-corpus.js';
 import { HINTS } from '../../../src/modules/hints/hints.feature.js';
 import { createFakeReviewAdapter } from '../../../src/modules/hints/review/fake-review.adapter.js';
-import {
-  HintRunService,
-  type HintCaller,
-} from '../../../src/modules/hints/runs/hint-run.service.js';
+import type { HintCaller } from '../../../src/modules/hints/runs/hint-reading.js';
+import { HintRunService } from '../../../src/modules/hints/runs/hint-run.service.js';
 import { TemplateRepository } from '../../../src/modules/platform/workflow/index.js';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../../src/modules/document-control/submittals/domain/review-chain.js';
 import { AuditWriter } from '../../../src/platform/audit/audit-writer.js';
@@ -32,6 +40,7 @@ import { IDS } from '../../grants/grants-fixture.js';
 
 let review: Awaited<ReturnType<typeof startReview>>;
 let hints: HintRunService;
+let actions: HintActionService;
 
 const admin = (text: string, values: unknown[] = []) =>
   fixture.postgres.adminPool.query(text, values);
@@ -72,6 +81,27 @@ beforeAll(async () => {
     grants: new RecordGrantService(audit),
     outbox: new Outbox(),
   });
+  const quiet = { info: () => undefined, warn: () => undefined };
+  const idempotency = new IdempotencyService(database, quiet, new PostgresIdempotencyStore());
+  actions = new HintActionService({
+    reader: new HintReader({
+      database,
+      sector: 'commercial',
+      corpus: inventedCorpus(),
+      model: createFakeReviewAdapter(),
+    }),
+    comments: new MarkupService({
+      database,
+      repository: new MarkupRepository(),
+      reviews: new SubmittalReviewRepository(),
+      idempotency,
+      moneyGuard: new MoneyGuard({ warn: () => undefined }),
+      audit,
+      clock: systemClock,
+    }),
+    idempotency,
+    audit,
+  });
 });
 
 afterAll(async () => {
@@ -84,6 +114,16 @@ const caller = (who: 'resident' | 'engineer'): HintCaller => ({
   orgId: actors[who].organisationId,
   access: () => true,
 });
+
+/** The permissions themselves have their own tests: here only the open step decides. */
+const mayAll: SubmittalAccess = {
+  mayView: () => true,
+  mayCreate: () => true,
+  mayEdit: () => true,
+  maySubmit: () => true,
+  mayClose: () => true,
+  mayDecide: () => true,
+};
 
 describe('the hints of a reviewer', () => {
   it('are asked for and read only while the company has a step open', async () => {
@@ -127,7 +167,43 @@ describe('the hints of a reviewer', () => {
     await expect(read()).resolves.toHaveLength(1);
     await expect(hints.list(caller('engineer'), IDS.projectA1, revisionId)).resolves.toEqual([]);
 
+    const adopt = (version: number, body: string) =>
+      actions.adopt(
+        { ...caller('resident'), submittals: mayAll },
+        IDS.projectA1,
+        hintId,
+        version,
+        `adopt-${randomUUID()}`,
+        { body, lang: 'en' },
+      );
+
+    // An amount is refused as in any typed comment, and the hint stays as it was.
+    await expect(adopt(1, 'Correct it, it adds AED 450.')).rejects.toMatchObject({
+      code: 'MONEY_IN_TEXT',
+    });
+    const [waiting] = await read();
+    expect(waiting).toMatchObject({ status: 'shown', rowVersion: 1 });
+
+    const done = await adopt(1, 'Show the clear width on the plan.');
+    expect(done.response.body).toMatchObject({ hint: { status: 'adopted', rowVersion: 2 } });
+    const { rows } = await admin(
+      `select body, source, ai_hint_ref, owner_org_id from review_comment_drafts`,
+    );
+    expect(rows).toEqual([
+      {
+        body: 'Show the clear width on the plan.',
+        source: 'ai_hint_copied',
+        ai_hint_ref: hintId,
+        owner_org_id: org,
+      },
+    ]);
+    await expect(adopt(2, 'Once more.')).rejects.toMatchObject({
+      code: 'AI_HINT_NOT_ACTIONABLE',
+    });
+
     await review.decide('resident', submittalId, 'revise_and_resubmit', 'Add the test report.');
+    const sealed = await admin(`select source, ai_hint_ref from review_comments`);
+    expect(sealed.rows).toEqual([{ source: 'ai_hint_copied', ai_hint_ref: hintId }]);
     await expect(read()).resolves.toEqual([]);
   });
 });

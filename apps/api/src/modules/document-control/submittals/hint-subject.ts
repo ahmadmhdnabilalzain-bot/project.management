@@ -18,6 +18,8 @@ export interface HintSubjectFile {
 }
 
 export interface HintSubject {
+  readonly submittalId: string;
+  readonly revisionNo: number;
   readonly ownerOrgId: string;
   readonly disciplineCode: string | null;
   readonly locationPath: string | null;
@@ -35,6 +37,8 @@ export async function hintSubject(
 ): Promise<HintSubject | undefined> {
   const [row] = await tx
     .select({
+      submittalId: submittalRevisions.submittalId,
+      revisionNo: submittalRevisions.revisionNo,
       ownerOrgId: submittalRevisions.ownerOrgId,
       state: submittalRevisions.state,
       disciplineCode: submittalRevisions.disciplineCode,

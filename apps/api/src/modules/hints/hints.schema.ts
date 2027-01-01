@@ -8,6 +8,9 @@ import {
   HINT_CONFIDENCES,
   HINT_RUN_MODES,
   HINT_RUN_STATUSES,
+  HINT_REASON_CODES,
+  HINT_STATUSES,
+  HINT_VERDICTS,
   HINT_UNAVAILABLE_REASONS,
 } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
@@ -30,6 +33,8 @@ import { grtChildPolicies, grtPolicies } from '../../platform/grants/index.js';
 
 export const HINT_RUN_RECORD_TYPE = 'ai_hint_run';
 export const HINT_RECORD_TYPE = 'ai_hint';
+/** `dismissed` is written by dismissing a hint; the others are what a person sends. */
+export const HINT_FEEDBACK_VERDICTS = [...HINT_VERDICTS, 'dismissed'] as const;
 
 const scopeColumns = () => ({
   id: uuid('id').primaryKey(),
@@ -92,6 +97,8 @@ export const aiHints = pgTable(
     message: text('message').notNull(),
     sheetRef: text('sheet_ref'),
     confidence: text('confidence', { enum: HINT_CONFIDENCES }).notNull(),
+    status: text('status', { enum: HINT_STATUSES }).notNull().default('shown'),
+    rowVersion: integer('row_version').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   },
@@ -106,6 +113,7 @@ export const aiHints = pgTable(
     check('ai_hints_audience_valid', inList(table.audience, HINT_AUDIENCES)),
     check('ai_hints_category_valid', inList(table.category, HINT_CATEGORIES)),
     check('ai_hints_confidence_valid', inList(table.confidence, HINT_CONFIDENCES)),
+    check('ai_hints_status_valid', inList(table.status, HINT_STATUSES)),
     check('ai_hints_message_length', sql`char_length(${table.message}) between 1 and 280`),
     ...grtPolicies(table, HINT_RECORD_TYPE),
   ],
@@ -130,6 +138,31 @@ export const aiHintClauseRefs = pgTable(
       foreignColumns: [aiHints.tenantId, aiHints.projectId, aiHints.id],
     }),
     unique('ai_hint_clause_refs_once_uq').on(table.tenantId, table.hintId, table.clauseId),
+    ...grtChildPolicies({ ...table, parentId: table.hintId }, HINT_RECORD_TYPE),
+  ],
+).enableRLS();
+
+/** What each person said about a hint. No text of the document or of the hint (ADR-0008 H5). */
+export const aiHintFeedback = pgTable(
+  'ai_hint_feedback',
+  {
+    ...scopeColumns(),
+    hintId: uuid('hint_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    organisationId: uuid('organisation_id').notNull(),
+    verdict: text('verdict', { enum: HINT_FEEDBACK_VERDICTS }).notNull(),
+    reasonCode: text('reason_code', { enum: HINT_REASON_CODES }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'ai_hint_feedback_hint_fk',
+      columns: [table.tenantId, table.projectId, table.hintId],
+      foreignColumns: [aiHints.tenantId, aiHints.projectId, aiHints.id],
+    }),
+    unique('ai_hint_feedback_once_uq').on(table.tenantId, table.hintId, table.userId),
+    check('ai_hint_feedback_verdict_valid', inList(table.verdict, HINT_FEEDBACK_VERDICTS)),
+    check('ai_hint_feedback_reason_valid', inList(table.reasonCode, HINT_REASON_CODES)),
     ...grtChildPolicies({ ...table, parentId: table.hintId }, HINT_RECORD_TYPE),
   ],
 ).enableRLS();

@@ -59,6 +59,7 @@ export interface StoredComment {
   readonly lang: string;
   readonly anchor: CommentAnchor | null;
   readonly requiresAction: boolean | null;
+  readonly aiAssisted: boolean;
   readonly rowVersion: number | null;
   readonly createdAt: Date;
 }
@@ -431,5 +432,6 @@ const commentFields = (row: DraftCommentRow | typeof reviewComments.$inferSelect
   lang: row.lang,
   anchor: anchorOf(row),
   requiresAction: row.requiresAction,
+  aiAssisted: row.source === 'ai_hint_copied',
   createdAt: row.createdAt,
 });

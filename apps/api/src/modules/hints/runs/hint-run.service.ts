@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { aiHintRunRequestedV1, type Hint, type HintRun, type HintRunMode } from '@pm/contracts';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -13,7 +13,6 @@ import type { Outbox } from '../../../platform/events/outbox.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { AssistantBudgetExhaustedError } from '../../assistant/assistant.errors.js';
 import type { AiBudgetService } from '../../assistant/budget/budget.service.js';
-import { hintSubject, type HintSubject } from '../../document-control/submittals/hint-subject.js';
 import { type Catalogue, runnableChecks } from '../catalogue/catalogue.js';
 import {
   HintBudgetExhaustedError,
@@ -21,21 +20,14 @@ import {
   HintNotFoundError,
   HintSubjectStateError,
 } from '../hints.errors.js';
-import type { HintAccess } from '../hints.resources.js';
-import { aiHintClauseRefs, aiHintRuns, aiHints, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
+import { aiHintRuns, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
 import type { HintReviewPort } from '../review/hint-review.port.js';
-import { type HintGateDependencies, hintsAreOn, MAX_HINT_FILE_BYTES } from './hint-gates.js';
+import { type HintGateDependencies, MAX_HINT_FILE_BYTES } from './hint-gates.js';
+import { type HintCaller, HintReader } from './hint-reading.js';
 import { takeRunAllowance } from './hint-rate.js';
 import { QUEUED_RESERVATION_SECONDS } from './hint-reservation.js';
 
 const OUTPUT_TOKENS_ASSUMED = 4_000;
-
-export interface HintCaller {
-  readonly tenantId: string;
-  readonly userId: string;
-  readonly orgId: string;
-  readonly access: HintAccess;
-}
 
 export interface HintRunDependencies extends HintGateDependencies {
   readonly database: Database;
@@ -49,7 +41,6 @@ export interface HintRunDependencies extends HintGateDependencies {
 }
 
 type RunRow = typeof aiHintRuns.$inferSelect;
-type HintRow = typeof aiHints.$inferSelect;
 
 const runView = (row: RunRow): HintRun => ({
   id: row.id,
@@ -73,7 +64,11 @@ const estimateOf = (model: HintReviewPort, sizeBytes: number): number =>
   );
 
 export class HintRunService {
-  constructor(private readonly deps: HintRunDependencies) {}
+  private readonly reader: HintReader;
+
+  constructor(private readonly deps: HintRunDependencies) {
+    this.reader = new HintReader(deps);
+  }
 
   async request(
     caller: HintCaller,
@@ -81,8 +76,14 @@ export class HintRunService {
     revisionId: string,
     mode: HintRunMode,
   ): Promise<HintRun[]> {
-    const plan = await this.scoped(caller, projectId, async (tx) => {
-      const subject = await this.subject(tx, caller, projectId, revisionId, 'ai_hint:request');
+    const plan = await this.reader.scoped(caller, projectId, async (tx) => {
+      const subject = await this.reader.subject(
+        tx,
+        caller,
+        projectId,
+        revisionId,
+        'ai_hint:request',
+      );
       const mayAsk =
         mode === 'pre_submission'
           ? subject.isDraft && subject.ownerOrgId === caller.orgId
@@ -119,7 +120,7 @@ export class HintRunService {
       await this.reserve(turn, estimateOf(this.deps.model, file.sizeBytes));
       try {
         made.push(
-          await this.scoped(caller, projectId, (tx) =>
+          await this.reader.scoped(caller, projectId, (tx) =>
             this.insert(tx, caller, {
               id,
               projectId,
@@ -139,70 +140,25 @@ export class HintRunService {
   }
 
   async run(caller: HintCaller, projectId: string, runId: string): Promise<HintRun> {
-    return this.scoped(caller, projectId, async (tx) => {
+    return this.reader.scoped(caller, projectId, async (tx) => {
       const [row] = await tx.select().from(aiHintRuns).where(eq(aiHintRuns.id, runId));
       if (row === undefined) throw new HintNotFoundError();
-      await this.subject(tx, caller, projectId, row.submittalRevisionId, 'ai_hint:view');
+      await this.reader.subject(tx, caller, projectId, row.submittalRevisionId, 'ai_hint:view');
       return runView(row);
     });
   }
 
   async list(caller: HintCaller, projectId: string, revisionId: string): Promise<Hint[]> {
-    return this.scoped(caller, projectId, async (tx) => {
-      const subject = await this.subject(tx, caller, projectId, revisionId, 'ai_hint:view');
-      const rows = await tx
-        .select()
-        .from(aiHints)
-        .where(and(eq(aiHints.submittalRevisionId, revisionId), gt(aiHints.expiresAt, new Date())))
-        .orderBy(asc(aiHints.createdAt), asc(aiHints.id));
-      return this.views(
-        tx,
-        rows.filter((row) => readable(row, subject)),
-      );
-    });
+    return this.reader.scoped(caller, projectId, (tx) =>
+      this.reader.list(tx, caller, projectId, revisionId),
+    );
   }
 
   async hint(caller: HintCaller, projectId: string, hintId: string): Promise<Hint> {
-    return this.scoped(caller, projectId, async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(aiHints)
-        .where(and(eq(aiHints.id, hintId), gt(aiHints.expiresAt, new Date())));
-      if (row === undefined) throw new HintNotFoundError();
-      const subject = await this.subject(
-        tx,
-        caller,
-        projectId,
-        row.submittalRevisionId,
-        'ai_hint:view',
-      );
-      const [view] = readable(row, subject) ? await this.views(tx, [row]) : [];
-      if (view === undefined) throw new HintNotFoundError();
+    return this.reader.scoped(caller, projectId, async (tx) => {
+      const { view } = await this.reader.open(tx, caller, projectId, hintId, 'ai_hint:view');
       return view;
     });
-  }
-
-  private scoped<T>(
-    caller: HintCaller,
-    projectId: string,
-    work: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> {
-    const scope = { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId };
-    return this.deps.database.withScope(scope, work);
-  }
-
-  /** The switches first, then the revision as this caller may see it. */
-  private async subject(
-    tx: TenantTransaction,
-    caller: HintCaller,
-    projectId: string,
-    revisionId: string,
-    permission: 'ai_hint:view' | 'ai_hint:request',
-  ): Promise<HintSubject> {
-    if (!(await hintsAreOn(tx, this.deps, projectId))) throw new HintNotFoundError();
-    const subject = await hintSubject(tx, revisionId, caller.orgId);
-    if (subject === undefined || !caller.access(permission, subject)) throw new HintNotFoundError();
-    return subject;
   }
 
   private async reserve(
@@ -267,48 +223,4 @@ export class HintRunService {
     if (row === undefined) throw new Error('The run that was just written cannot be read.');
     return row;
   }
-
-  private async views(tx: TenantTransaction, rows: readonly HintRow[]): Promise<Hint[]> {
-    if (rows.length === 0) return [];
-    const refs = await tx
-      .select()
-      .from(aiHintClauseRefs)
-      .where(
-        inArray(
-          aiHintClauseRefs.hintId,
-          rows.map((row) => row.id),
-        ),
-      )
-      .orderBy(asc(aiHintClauseRefs.clauseId));
-    return rows.flatMap((row) => {
-      const clauses = refs
-        .filter((ref) => ref.hintId === row.id)
-        .flatMap((ref) => {
-          const clause = this.deps.corpus.find(ref.clauseId);
-          // Another edition in the corpus now: the words shown would not be the words used.
-          if (clause?.edition !== ref.edition) return [];
-          return [clause];
-        });
-      // A hint whose source can no longer be shown is not shown.
-      if (clauses.length === 0) return [];
-      return [
-        {
-          id: row.id,
-          runId: row.runId,
-          attachmentId: row.attachmentId,
-          audience: row.audience,
-          checkId: row.checkId,
-          category: row.category,
-          message: row.message,
-          sheetRef: row.sheetRef,
-          confidence: row.confidence,
-          clauses,
-        },
-      ];
-    });
-  }
 }
-
-/** An uploader's hints stay while the revision is seen; a reviewer's only while the step is open. */
-const readable = (row: HintRow, subject: HintSubject): boolean =>
-  row.audience === 'uploader' || subject.awaitsCompany;
