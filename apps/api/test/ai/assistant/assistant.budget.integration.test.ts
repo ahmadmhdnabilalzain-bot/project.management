@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AssistantBudgetExhaustedError,
   AssistantNotEnabledError,
+  AssistantRateLimitedError,
 } from '../../../src/modules/assistant/assistant.errors.js';
 import { AiBudgetRepository } from '../../../src/modules/assistant/budget/budget.repository.js';
 import {
@@ -293,5 +294,30 @@ describe('a sweep that is told to stop', () => {
 
     expect(await budget.sweep(TENANT, stopping.signal)).toBe(0);
     expect((await period()).reserved).toBe(PRICE);
+  });
+});
+
+describe('the hourly limit of one person', () => {
+  it('holds when their questions arrive together', async () => {
+    await enable(PRICE * 100);
+    await budget.reserve(turn());
+    await run(
+      `insert into ai_budget_reservations
+         (tenant_id, turn_id, asked_by, period_id, amount_micro_usd, state, reserved_at,
+          expires_at)
+       select tenant_id, gen_random_uuid(), asked_by, period_id, amount_micro_usd, 'released',
+              reserved_at, expires_at
+         from ai_budget_reservations, generate_series(1, $1)`,
+      [ASSISTANT_LIMITS.turnsPerHour - 2],
+    );
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 6 }, () => budget.reserve(turn())),
+    );
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    for (const result of results.filter((one) => one.status === 'rejected')) {
+      expect(result.reason).toBeInstanceOf(AssistantRateLimitedError);
+    }
   });
 });

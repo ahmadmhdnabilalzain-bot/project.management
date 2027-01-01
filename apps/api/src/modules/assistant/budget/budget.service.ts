@@ -2,7 +2,11 @@ import { ASSISTANT_FEATURE, ASSISTANT_LIMITS } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { AssistantBudgetExhaustedError, AssistantNotEnabledError } from '../assistant.errors.js';
+import {
+  AssistantBudgetExhaustedError,
+  AssistantNotEnabledError,
+  AssistantRateLimitedError,
+} from '../assistant.errors.js';
 import { type AiBudgetRepository, periodStartOf } from './budget.repository.js';
 
 /** Whose money and whose turn: `userId` is `null` for the sweeper. */
@@ -22,6 +26,7 @@ export interface BudgetDependencies {
 }
 
 const SWEEP_BATCH = 200;
+const HOUR_MS = 3_600_000;
 
 export class AiBudgetService {
   constructor(private readonly deps: BudgetDependencies) {}
@@ -39,6 +44,12 @@ export class AiBudgetService {
       if (projectId !== undefined && !(await repository.isProjectOpen(tx, tenantId, projectId))) {
         throw new AssistantNotEnabledError();
       }
+      if (turn.userId !== null) {
+        await repository.lockAsker(tx, turn.userId);
+        const since = new Date(this.now().getTime() - HOUR_MS);
+        const asked = await repository.askedSince(tx, turn.userId, since);
+        if (asked >= ASSISTANT_LIMITS.turnsPerHour) throw new AssistantRateLimitedError();
+      }
       const periodStart = periodStartOf(this.now());
       await repository.ensurePeriod(tx, periodStart);
       const periodId = await repository.periodId(tx, periodStart);
@@ -53,6 +64,8 @@ export class AiBudgetService {
         askedBy: turn.userId,
         periodId,
         amountMicroUsd: amount,
+        // The same clock the hourly count reads by.
+        reservedAt: this.now(),
         expiresAt: new Date(this.now().getTime() + ttl),
       });
       await this.record(tx, turn, 'ai.budget.reserved', { amount });
