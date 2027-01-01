@@ -220,6 +220,34 @@ export class PersonDocumentService {
     );
   }
 
+  /** Only a draft is removed: what was submitted is evidence, and stays. */
+  async remove(
+    actor: CompanyActor,
+    personId: string,
+    documentId: string,
+    expected: number,
+  ): Promise<{ documentId: string }> {
+    return answeringRefusals(() =>
+      this.database.withScope(companyScope(actor), async (tx) => {
+        const before = await this.lock(tx, actor, personId, documentId, expected);
+        if (before.state !== 'draft') throw stateInvalid(undefined);
+        await tx
+          .update(personDocuments)
+          .set({
+            deletedAt: new Date(),
+            updatedAt: new Date(),
+            updatedBy: actor.userId,
+            rowVersion: before.rowVersion + 1,
+          })
+          .where(eq(personDocuments.id, documentId));
+        await this.record(tx, actor, 'person_document.removed', documentId, {
+          rowVersion: before.rowVersion + 1,
+        });
+        return { documentId };
+      }),
+    );
+  }
+
   private async lock(
     tx: TenantTransaction,
     actor: CompanyActor,
