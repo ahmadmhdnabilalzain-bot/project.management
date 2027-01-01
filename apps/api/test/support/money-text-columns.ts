@@ -19,6 +19,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'authority_documents.authority_key': {
     notFreeText: 'copied from the requirement, from the rule pack',
   },
+  'authority_documents.correction_reason': {
+    guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
+  },
   'authority_documents.no_expiry_reason': {
     guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
   },
