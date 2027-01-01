@@ -1198,3 +1198,25 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** a list of what is missing is not enough. The handover says in which order it is built: six steps for release 1, with lanes that run side by side, the order inside each lane, and when a step is done. Every pending slice has exactly one place in it. The later releases follow after that.
 - **Enforced in:** `docs/product/pending-builds.md` ("The plan to finish it") and `docs/HANDOVER.md` ("The plan to continue all pending builds").
 - **Status:** active
+
+### L-100 — 2027-01-01 — Check the handover, audit the plan, and open the sub sessions needed to finish
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:20 UTC.
+- **Verbatim:**
+
+  > check the handover of the project properly, audit the plan, open as many sub sessions needed to proceed and fully finish the project perfectly
+
+- **Interpretation:** the pause of L-098 is over. The leader checks the handover and the plan against the code, corrects them, and runs as many workers side by side as the plan allows, within L-029. Deployment to the hosted demo is not part of this ask.
+- **Enforced in:** `docs/product/pending-builds.md` and `docs/AGENT_PLAYBOOK.md` §10.
+- **Status:** active
+
+### L-101 — 2027-01-01 — Remove sub sessions that are done or irrelevant
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:25 UTC.
+- **Verbatim:**
+
+  > there are many sub sessions opened here. whatever is done or irrelavant then remove it
+
+- **Interpretation:** a sub session of this project is archived, not deleted, once its work is on `main` or replaced. The sessions of other projects stay as they are. From now on the leader archives a worker as soon as its lane is finished.
+- **Enforced in:** the leader's loop.
+- **Status:** active

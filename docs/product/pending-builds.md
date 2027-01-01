@@ -12,7 +12,7 @@ Six steps for release 1. Inside a step the lanes run side by side, one worker ea
 
 ### Step 1: Close what is open
 
-Nothing new starts before this is done. One worker for each lane.
+One worker for each lane. The step does not hold up the others (audit of the plan, 1 January 2027): these lanes need nothing from an open pull request and run beside it, as workers are free: platform (P-ENG2, P-NTF3, P-DOC2), dashboards (M09-3a), forms (M18-3a), programme (M04-4a), documents (M02-6a), people (M11-3a), variations (M13-1a), authorities (M12-2a), client decisions (M17-1a), handover (M15-1a), safety (M08-1a), chat (M21-1a) and the base of the assistant (M19-1a).
 
 | Lane | What | Slices, in order |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ L59-RELEASE can start earlier, and has to be done before a client signs.
 
 **Done when:** The exit criteria of phase 6 in `docs/ROADMAP.md`.
 
-**Waits between lanes,** checked against the build plan: the claim screens (L62-PAY-b) need the portals (L61-PORTAL); transmittals (M02-8a), company stamps (M03-5a) and the muster export (M10-3a) need the export (P-DOC2); deliveries (L61-DELIV) need material inspections (M07-3a); the check of installed material (M16-4a) needs deviations (M13-3a); the Monday brief (M17-4a) needs the approvals of the owner (M13-5a); hints (M20-1a) need the base of the assistant (M19-1a). Two slices of step 1 have a tail that waits: the checklist in an inspection for M18-5a, the expiry calendar on the staff pages for M11-5a. In step 3 the deviation part of M23-2a waits for M13-1a.
+**Waits between lanes,** checked against the build plan: the screens of the programme (M04-6b) and the widget of who answers for what (M05-4b) need the dashboards (M09-3a), so the dashboards start first; the claim screens (L62-PAY-b) need the portals (L61-PORTAL); transmittals (M02-8a), company stamps (M03-5a) and the muster export (M10-3a) need the export (P-DOC2); deliveries (L61-DELIV) need material inspections (M07-3a); the check of installed material (M16-4a) needs deviations (M13-3a); the Monday brief (M17-4a) needs the approvals of the owner (M13-5a); hints (M20-1a) need the base of the assistant (M19-1a). Two slices of step 1 have a tail that waits: the checklist in an inspection for M18-5a, the expiry calendar on the staff pages for M11-5a. In step 3 the deviation part of M23-2a waits for M13-1a.
 
 **After release 1:** R2 (planning, money, phone app), R3 (payroll, purchasing, stock, plant, 3D viewer), R4 (company accounts, tax), R5 (the assistant that reads drawings), then integrations. If a buyer asks for one of the parts named in the brochures, that part moves forward; the phone app and payroll are the likely ones.
 

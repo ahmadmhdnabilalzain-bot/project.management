@@ -243,3 +243,39 @@ A docs-only PR gets the same brief without package checks.
 4. On `FIX`, the leader sends the worker a numbered fix list, decides any ruling the review raised, and writes that ruling into `docs/design/RULINGS.md` in its next PR.
 5. A re-review checks only the fix list and the commits after it.
 6. After every merge, the leader tells the workers with stacked or migration-ordered PRs to merge main (RULINGS §7). A CI rerun is not enough, because a rerun reuses the old merge ref.
+
+## 10. Standing brief of a cloud worker
+
+Every cloud worker follows this section. Its own brief names only the lane, the branches and what is special.
+
+### Before you write code
+
+1. You are a worker, not the leader (see `CLAUDE.md`). Read `docs/ENGINEERING_STANDARDS.md`, your slices in `docs/product/r1-build-plan.md` and `docs/product/pending-builds.md`, the design they name, and the parts of `docs/design/RULINGS.md` that concern them.
+2. Check in the code what exists already. The lists are a careful reading, not a test.
+3. For an open pull request, read "Handover (closing)" at its top first, then merge main. If its base was a stacked branch that reached main as a squash, set the base to main; where a plain merge then conflicts in files you never touched, take main's version of those.
+
+### How you work
+
+- **One branch and one draft pull request per slice.** A new slice starts from main on `claude/p4-<slug>`. Push to your own branches only. Never merge a pull request, never start a sub-session or sub-agent, never force-push.
+- **Status for the leader** stands at the top of the pull request text and is always current: the head, what is done, what is not verified, questions, and the word READY FOR REVIEW when it is. It is the only channel: do not use `send_message` or `send_later`, which can stop at a prompt nobody answers.
+- **Never run `sleep`** to wait for CI. Go on with the next slice of the lane, stacked on the first if it needs it.
+- **Push at least every 30 minutes.** Work that is not pushed is lost with the machine.
+- A design question: decide by the rulings and the design, write the decision and its reason in the pull request, and go on. Stop only where every choice would be thrown away by the other answer.
+- Ignore set-up questionnaires of plugins. Avoid commands that ask for an approval: no `rm -rf`, `git reset --hard`, `git clean -f` or bare `git stash`. A hook blocks shell commands with the words "secret" or "credentials": use the file tools for such text.
+- Nothing personal, no key and no name of an AI model goes into a commit, a comment in the code or a pull request. The commit trailer your own session gives you is the exception.
+
+### What a slice must have
+
+- Tests first: see each fail, then pass. Remove each guard you add once and see a test fail. Never weaken or skip a test.
+- A migration stays a draft in `apps/api/drizzle/drafts/`, without a number. The leader says when to number it.
+- Every new route has one test through `SessionPrincipalSource` for each party, also for the party that must be refused or must not know the record exists.
+- Money walls hold (L-062, L-086, L-090): no amount reaches a party that may not see it, also not in an error, an export or a count.
+- Screens: English and Arabic, 390 to 1440 px, keyboard, the look of the existing pages, no example data outside the demo build, the first load within its limit. Example data for the demo and one browser test of the story. The example page of the area goes.
+- At the end: the package's lint, type check, unit tests and build; the integration tests of what you touched; `python3 scripts/check_governance.py`; markdown lint. CI runs the whole suite.
+
+### Your machine
+
+- Docker for Testcontainers is started by hand: `dockerd > /tmp/dockerd.log 2>&1 &`, then wait until `docker info` answers.
+- `pnpm install --frozen-lockfile`, then `pnpm -r --filter './packages/*' run build`. `turbo` cannot spawn here: run packages one at a time.
+- `platform/documents/overlay` needs `qpdf` and Node 26 (see "Environment quirks" in the handover).
+- A shallow clone without a merge base: `git fetch --unshallow`.
