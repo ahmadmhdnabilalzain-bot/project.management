@@ -284,8 +284,7 @@ export class AttachmentService {
     files: AttachmentRecord[],
   ): Promise<AttachmentRecord[]> {
     if (!this.policy.listsReadableOnly(recordType)) return files;
-    const readable = await Promise.all(files.map((file) => this.policy.mayReadFile(caller, file)));
-    return files.filter((_, index) => readable[index]);
+    return this.policy.readableFiles(caller, recordType, files);
   }
 
   /** Metadata for one attachment; hidden and missing attachments are both 404 (D-04). */

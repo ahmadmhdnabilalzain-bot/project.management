@@ -114,6 +114,39 @@ async function setOf(tx: TenantTransaction, projectId: string, attemptId: string
   return row;
 }
 
+/** Of these files, those the bound company may read. A list holds the files of one attempt. */
+async function readableBy(
+  tx: TenantTransaction,
+  projectId: string,
+  orgId: string,
+  fileIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (fileIds.length === 0) return new Set();
+  const files = await tx
+    .select({
+      id: grtAttachments.id,
+      uploadedOrgId: grtAttachments.uploadedOrgId,
+      attemptId: grtAttachments.recordId,
+    })
+    .from(grtAttachments)
+    .where(inArray(grtAttachments.id, [...fileIds]));
+  const sets = new Map<string, Awaited<ReturnType<typeof setOf>>>();
+  const readable = new Set<string>();
+  for (const file of files) {
+    if (file.uploadedOrgId !== orgId) {
+      if (!sets.has(file.attemptId)) {
+        sets.set(file.attemptId, await setOf(tx, projectId, file.attemptId));
+      }
+      const set = sets.get(file.attemptId);
+      if (set === undefined) continue;
+      // A return is not a result: as with the checklist answers, the inspector's stay theirs.
+      if (file.uploadedOrgId !== set.ownerOrgId && set.result === null) continue;
+    }
+    readable.add(file.id);
+  }
+  return readable;
+}
+
 export function inspectionFileRecords(database: Pick<Database, 'withScope'>): AttachableRecordType {
   const scoped = <T>(
     { tenantId, projectId, partyOrgId }: RecordScope,
@@ -122,6 +155,9 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
     partyOrgId === undefined
       ? undefined
       : database.withScope({ tenantId, projectId, partyOrgId }, (tx) => work(tx, partyOrgId));
+  const readable = async (scope: RecordScope, fileIds: readonly string[]) =>
+    (await scoped(scope, (tx, orgId) => readableBy(tx, scope.projectId, orgId, fileIds))) ??
+    new Set<string>();
   return {
     recordType: INSPECTION_FILES_TYPE,
     recordClass: 'GRT',
@@ -147,22 +183,8 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
       }),
     // What the inspector adds is theirs until the result, as the checklist answers are.
     listsReadableOnly: true,
-    mayReadFile: async (scope, fileId) =>
-      (await scoped(scope, async (tx, orgId) => {
-        const [file] = await tx
-          .select({
-            uploadedOrgId: grtAttachments.uploadedOrgId,
-            attemptId: grtAttachments.recordId,
-          })
-          .from(grtAttachments)
-          .where(eq(grtAttachments.id, fileId));
-        if (file === undefined) return false;
-        if (file.uploadedOrgId === orgId) return true;
-        const set = await setOf(tx, scope.projectId, file.attemptId);
-        if (set === undefined) return false;
-        // A return is not a result: as with the checklist answers, the inspector's stay theirs.
-        return file.uploadedOrgId === set.ownerOrgId || set.result !== null;
-      })) ?? false,
+    mayReadFile: async (scope, fileId) => (await readable(scope, [fileId])).has(fileId),
+    readableFiles: readable,
     admitFile: async (tx, { projectId, recordId, partyOrgId }) => {
       const found = await setOf(tx, projectId, recordId);
       if (found === undefined) return undefined;

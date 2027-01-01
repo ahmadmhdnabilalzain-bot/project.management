@@ -44,6 +44,26 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
   }
 
+  async readableFiles<F extends { readonly id: string }>(
+    caller: AttachmentCaller,
+    recordType: string,
+    files: readonly F[],
+  ): Promise<F[]> {
+    const ask = this.registry.get(recordType)?.readableFiles;
+    if (ask === undefined) {
+      const each = await Promise.all(
+        files.map((file) => this.mayReadFile(caller, { id: file.id, recordType })),
+      );
+      return files.filter((_, index) => each[index]);
+    }
+    const { tenantId, projectId, principal } = caller;
+    const ids = await ask(
+      { tenantId, projectId, partyOrgId: principal.orgId },
+      files.map((file) => file.id),
+    );
+    return files.filter((file) => ids.has(file.id));
+  }
+
   async takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
     const ask = this.registry.get(record.recordType)?.takesFiles;
     if (ask === undefined) return true;

@@ -21,6 +21,12 @@ export abstract class AttachmentAccessPolicy {
     caller: AttachmentCaller,
     file: { readonly id: string; readonly recordType: string },
   ): Promise<boolean>;
+  /** Of a list of files of one record type, those `mayReadFile` would allow. */
+  abstract readableFiles<F extends { readonly id: string }>(
+    caller: AttachmentCaller,
+    recordType: string,
+    files: readonly F[],
+  ): Promise<F[]>;
   /** Whether the list of a record of this type leaves out what `mayReadFile` refuses. */
   abstract listsReadableOnly(recordType: string): boolean;
   /**

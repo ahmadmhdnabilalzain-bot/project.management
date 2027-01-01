@@ -297,6 +297,14 @@ export class StubPolicy extends AttachmentAccessPolicy {
     return Promise.resolve(true);
   }
 
+  readableFiles<F extends { readonly id: string }>(
+    _caller: unknown,
+    _recordType: string,
+    files: readonly F[],
+  ): Promise<F[]> {
+    return Promise.resolve([...files]);
+  }
+
   listsReadableOnly(): boolean {
     return false;
   }

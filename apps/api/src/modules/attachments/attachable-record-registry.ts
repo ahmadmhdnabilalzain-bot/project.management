@@ -95,6 +95,14 @@ interface AttachableRecordBase {
    */
   readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
   /**
+   * The same answer as `mayReadFile` for many files at once: the ids the caller may read. A list
+   * asks this where it is set, so that a page of files costs one transaction and not one each.
+   */
+  readonly readableFiles?: (
+    scope: RecordScope,
+    fileIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /**
    * With `mayReadFile`: a file the caller may not read is left out of the record's list too, where
    * its name alone would tell what is withheld.
    */
