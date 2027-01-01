@@ -14,7 +14,7 @@ Write down the time in UTC, who reported it, what was seen, and the installation
 
 ## 3. Find out what happened
 
-1. Logs: search by `correlationId`; every line of one request carries it.
+1. Logs: search by `requestId`; the lines of one request carry the same one.
 2. The audit log, after checking it is whole: [audit-chain-verification.md](audit-chain-verification.md).
 3. Copy logs and the audit report somewhere they cannot be changed before anything is restarted or restored.
 

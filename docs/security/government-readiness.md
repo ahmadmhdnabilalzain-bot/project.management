@@ -33,7 +33,7 @@
 | GOV-20 certifications | None held | none | Outside the code: owner decides budget and date |
 | GOV-21 residency | As GOV-08 | Test, chart rule only: `scripts/tests/check_helm_chart.py` | Backups and a second site in the UAE; restore is not yet drilled |
 | GOV-22 penetration test and audit | None done | none | Outside the code: a test by a third party; an audit procedure |
-| GOV-23 incident reporting | Every request and log line carries a correlation id; sessions can be ended from the identity provider | Test: `apps/api/test/auth-session.backchannel.http.test.ts`. In place: [runbook](../runbooks/security-incident.md), never exercised | Hours to notify, a contact, security alerts |
+| GOV-23 incident reporting | A request has an id that its log lines carry; sessions can be ended from the identity provider | Test: `apps/api/test/auth-session.backchannel.http.test.ts`. In place: [runbook](../runbooks/security-incident.md), never exercised | Hours to notify, a contact, security alerts |
 | GOV-24 personnel | Nothing | none | Outside the code: owner |
 | GOV-25 sign-on, MFA, audit export, exit | Signing asks for a second factor, fresh and from the same session. Keycloak can federate | Test, signing only: `apps/api/src/modules/signatures/domain/commit-checks.test.ts`, `apps/api/test/auth-session.step-up.http.test.ts` | See below |
 
