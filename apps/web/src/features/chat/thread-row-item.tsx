@@ -2,8 +2,16 @@ import type { ChatMessage } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '../../i18n/use-formatters';
 import { MessageItem } from './message-item';
-import { dayName, shortMoment } from './moments';
+import { dayName } from './moments';
 import { mayStillChange, type ThreadRow } from './thread-model';
+
+const WHEN: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+};
 
 /** One row of a thread: a day, what is kept from the reader, where the unread begin, a message. */
 export function ThreadRowItem({
@@ -33,13 +41,15 @@ export function ThreadRowItem({
   }
   if (row.kind === 'hidden') {
     const { from, to } = row.period;
+    // Date and time: a time alone means nothing on another day, and a date alone says too much.
+    const moment = (instant: string) => format.dateParts(new Date(instant), WHEN);
     return (
       <li className="my-2 rounded-control border border-dashed border-divider-strong px-3 py-2 text-center text-sm text-text-muted">
         {from === null
-          ? t('hiddenBefore', { to: shortMoment(format, to) })
+          ? t('hiddenBefore', { to: moment(to) })
           : t('hiddenBetween', {
-              from: shortMoment(format, from),
-              to: shortMoment(format, to),
+              from: moment(from),
+              to: moment(to),
             })}
       </li>
     );

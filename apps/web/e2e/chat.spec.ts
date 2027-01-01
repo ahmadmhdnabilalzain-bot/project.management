@@ -188,7 +188,9 @@ test('reads a conversation in English and in Arabic, at every width', async ({ p
 test('says which messages a company does not see, and who is in the channel', async ({ page }) => {
   await serve(page);
   await page.goto(`${list}/${CHANNEL.id}`);
-  await expect(page.getByText(/Messages before .* are not shown to your company/)).toBeVisible();
+  await expect(
+    page.getByText(/Messages before 21\D+Dec\D+2026.*10:00.*are not shown to your company/),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Members' }).click();
   await expect(page.getByRole('dialog')).toContainText('Yusuf Amin');
   await expect(page.getByRole('button', { name: 'Leave channel' })).toBeVisible();
