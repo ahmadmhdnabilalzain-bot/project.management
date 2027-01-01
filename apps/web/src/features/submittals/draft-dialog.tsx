@@ -12,7 +12,14 @@ import { useSignedInUser } from '../auth/session-context';
 import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
 import { CommandError } from './command-error';
 import { DraftConflict } from './draft-conflict';
-import { draftChanges, fieldsOf, newDraft, valuesOf, type DraftErrors } from './draft-form';
+import {
+  type DraftField,
+  draftChanges,
+  fieldsOf,
+  newDraft,
+  valuesOf,
+  type DraftErrors,
+} from './draft-form';
 import { changesMeanwhile, merged } from './draft-merge';
 import { useCreateSubmittal, useUpdateSubmittal } from './submittal-queries';
 import { WorkPackagePicker } from './work-package-picker';
@@ -56,6 +63,11 @@ export function DraftDialog(props: DraftDialogProps) {
 
 /** Uppercase for a code the contract wants in capitals. */
 const CAPITALS = new Set(['countryOfOrigin']);
+/** Where the contract allows something else than a title's length. */
+const MAX_LENGTHS: Partial<Record<DraftField, number>> = {
+  countryOfOrigin: 2,
+  sampleDescription: 500,
+};
 
 function DraftForm({
   id,
@@ -244,7 +256,7 @@ function DraftForm({
             label={t(`submittals.field.${field}`)}
             value={values[field]}
             error={message(field)}
-            maxLength={field === 'countryOfOrigin' ? 2 : 200}
+            maxLength={MAX_LENGTHS[field] ?? 200}
             {...(field === 'titleAr' ? { dir: 'rtl', lang: 'ar' } : {})}
             {...(field === 'countryOfOrigin' ? { hint: t('submittals.countryHint') } : {})}
             onChange={(event) => {

@@ -10,6 +10,7 @@ export interface SubmittalContent {
   readonly wbsNodeId: string | null;
   readonly specSection: string | null;
   readonly countryOfOrigin: string | null;
+  readonly sampleDescription: string | null;
   readonly drawingRef: string | null;
   readonly activityNodeId: string | null;
   /** The roles of the files that are uploaded and scanned. */
@@ -27,7 +28,13 @@ export const FILE_ROLES_OF_KIND: Readonly<Record<SubmittalKind, readonly Submitt
   material_sample: ['sample_submitted', 'datasheet', 'test_report', 'supporting'],
 };
 
-type TextField = 'wbsNodeId' | 'activityNodeId' | 'specSection' | 'countryOfOrigin' | 'drawingRef';
+type TextField =
+  | 'wbsNodeId'
+  | 'activityNodeId'
+  | 'specSection'
+  | 'countryOfOrigin'
+  | 'drawingRef'
+  | 'sampleDescription';
 
 interface Requirement {
   readonly fields: readonly TextField[];
@@ -47,7 +54,7 @@ const REQUIREMENTS: Readonly<Record<SubmittalKind, Requirement>> = {
   // The register links an approved file to a sheet by its number (design 02 §3.3).
   drawing: { fields: ['drawingRef'], files: ['primary'] },
   specification: { fields: ['specSection'], files: ['primary'] },
-  material_sample: { fields: ['specSection'], files: ['sample_submitted'] },
+  material_sample: { fields: ['specSection', 'sampleDescription'], files: ['sample_submitted'] },
 };
 
 const blank = (value: string | null): boolean => value === null || value.trim() === '';

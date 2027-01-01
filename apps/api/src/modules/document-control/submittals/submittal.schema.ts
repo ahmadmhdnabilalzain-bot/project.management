@@ -143,6 +143,7 @@ export const submittalRevisions = pgTable(
     specSection: text('spec_section'),
     countryOfOrigin: text('country_of_origin'),
     drawingRef: text('drawing_ref'),
+    sampleDescription: text('sample_description'),
     disciplineCode: text('discipline_code'),
     wbsNodeId: uuid('wbs_node_id'),
     /** The activity a method statement or RAMS is for. */

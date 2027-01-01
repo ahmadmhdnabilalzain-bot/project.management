@@ -46,7 +46,7 @@ const KINDS = [
   ['rams', () => ({ activityNodeId: activity }), ['primary', 'hazard_summary']],
   ['drawing', () => ({ drawingRef: 'A-101' }), ['primary']],
   ['specification', () => ({}), ['primary']],
-  ['material_sample', () => ({}), ['sample_submitted']],
+  ['material_sample', () => ({ sampleDescription: 'Honed, warm grey' }), ['sample_submitted']],
 ] as const;
 
 /** Every review open on the consultant's side: one, and for MS and RAMS the HSE review too. */

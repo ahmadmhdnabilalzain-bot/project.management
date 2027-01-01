@@ -32,6 +32,7 @@ ALTER TABLE "submittal_files" DROP CONSTRAINT "submittal_files_role_valid";--> s
 ALTER TABLE "submittals" DROP CONSTRAINT "submittals_kind_valid";--> statement-breakpoint
 ALTER TABLE "submittal_revisions" ADD COLUMN "activity_node_id" uuid;--> statement-breakpoint
 ALTER TABLE "submittal_revisions" ADD COLUMN "spec_section_id" uuid;--> statement-breakpoint
+ALTER TABLE "submittal_revisions" ADD COLUMN "sample_description" text;--> statement-breakpoint
 ALTER TABLE "spec_sections" ADD CONSTRAINT "spec_sections_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "spec_sections" ADD CONSTRAINT "spec_sections_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "spec_sections" ADD CONSTRAINT "spec_sections_owner_org_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -50,7 +51,7 @@ ALTER TABLE "spec_sections" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TRIGGER "spec_sections_bump_row_version" BEFORE UPDATE ON "spec_sections"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "spec_sections" TO "pm_app";--> statement-breakpoint
--- The two new columns are part of what a sent revision may no longer change.
+-- The three new columns are part of what a sent revision may no longer change.
 CREATE OR REPLACE FUNCTION "submittal_revision_is_evidence"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -69,10 +70,11 @@ BEGIN
 	END IF;
 	IF ROW(NEW.title_en, NEW.title_ar, NEW.spec_section, NEW.country_of_origin, NEW.drawing_ref,
 			NEW.discipline_code, NEW.wbs_node_id, NEW.location_node_id, NEW.subcontractor_org_id,
-			NEW.activity_node_id, NEW.spec_section_id)
+			NEW.activity_node_id, NEW.spec_section_id, NEW.sample_description)
 		IS DISTINCT FROM ROW(OLD.title_en, OLD.title_ar, OLD.spec_section, OLD.country_of_origin,
 			OLD.drawing_ref, OLD.discipline_code, OLD.wbs_node_id, OLD.location_node_id,
-			OLD.subcontractor_org_id, OLD.activity_node_id, OLD.spec_section_id) THEN
+			OLD.subcontractor_org_id, OLD.activity_node_id, OLD.spec_section_id,
+			OLD.sample_description) THEN
 		RAISE EXCEPTION 'the content of a submitted revision cannot change' USING ERRCODE = 'check_violation';
 	END IF;
 	IF v_recall THEN

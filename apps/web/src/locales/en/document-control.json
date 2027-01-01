@@ -339,6 +339,7 @@
       "disciplineCode": "Discipline",
       "specSection": "Specification section",
       "countryOfOrigin": "Country of origin",
+      "sampleDescription": "Sample description",
       "drawingRef": "Drawing reference",
       "files": "Files",
       "wbsNodeId": "Work package",

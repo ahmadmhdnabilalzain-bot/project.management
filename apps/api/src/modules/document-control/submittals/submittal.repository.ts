@@ -52,6 +52,7 @@ export interface RevisionFields {
   readonly specSectionId?: string | null;
   readonly activityNodeId?: string | null;
   readonly countryOfOrigin?: string | null;
+  readonly sampleDescription?: string | null;
   readonly drawingRef?: string | null;
   readonly disciplineCode?: string | null;
   readonly wbsNodeId?: string | null;
@@ -327,6 +328,7 @@ export class SubmittalRepository {
           specSection: latest.specSection,
           specSectionId: latest.specSectionId,
           countryOfOrigin: latest.countryOfOrigin,
+          sampleDescription: latest.sampleDescription,
           activityNodeId: latest.activityNodeId,
           drawingRef: latest.drawingRef,
           disciplineCode: latest.disciplineCode,

@@ -20,3 +20,5 @@ export interface MaterialSamples {
 export const noMaterialSamples: MaterialSamples = {
   publishApproved: () => Promise.resolve(),
 };
+
+export const MATERIAL_SAMPLES = Symbol('MATERIAL_SAMPLES');

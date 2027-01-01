@@ -23,6 +23,7 @@ const FIELDS = [
   'wbsNodeId',
   'specSection',
   'countryOfOrigin',
+  'sampleDescription',
   'drawingRef',
 ] as const;
 type Field = (typeof FIELDS)[number];
