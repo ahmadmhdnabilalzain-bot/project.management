@@ -1,5 +1,5 @@
 import type { ConstructionIssue } from '../transmittals/construction-issue.js';
-import { PARTY_TYPE_CLASSES, type ResourceContext } from '@pm/policy';
+import { disciplineKey, PARTY_TYPE_CLASSES, type ResourceContext } from '@pm/policy';
 import { randomUUID } from 'node:crypto';
 import type {
   Drawing,
@@ -143,7 +143,7 @@ export class DrawingService {
         const known = await findLocationPaths(scoped, caller.projectId, [locationNodeId]);
         if (!known.has(locationNodeId)) throw locationUnknown();
       }
-      const disciplineToken = body.disciplineCode.toUpperCase();
+      const disciplineCode = disciplineKey(body.disciplineCode);
       const originatorCode = await this.shortCodes.issue(scoped, {
         projectId: caller.projectId,
         organisationId: caller.orgId,
@@ -154,7 +154,7 @@ export class DrawingService {
         values: {
           originatorCode,
           typeCode: TYPE_CODES[body.drawingType],
-          ...(TOKEN_CODE.test(disciplineToken) ? { disciplineCode: disciplineToken } : {}),
+          ...(TOKEN_CODE.test(disciplineCode) ? { disciplineCode } : {}),
         },
       });
       const id = randomUUID();
@@ -166,7 +166,7 @@ export class DrawingService {
         ref: number.formatted,
         titleEn: body.titleEn ?? null,
         titleAr: body.titleAr ?? null,
-        disciplineCode: body.disciplineCode,
+        disciplineCode,
         drawingType: body.drawingType,
         phase: body.phase ?? null,
         locationNodeId: body.locationNodeId ?? null,
