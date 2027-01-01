@@ -9,8 +9,9 @@ import type { Database } from '../../platform/database/database.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import type { WidgetProvider, WidgetRequest } from '../dashboards/widget-provider.js';
 import type { AlertReadService } from './alerts/alert-read.service.js';
+import { mayViewMilestones } from './alerts/alert-visibility.js';
 import type { MilestoneService } from './milestones/milestone.service.js';
-import { planResourceOf, type PlanPartiesLoader } from './plan.resource.js';
+import type { PlanPartiesLoader } from './plan.resource.js';
 import type { ProgressReadService } from './progress-read.service.js';
 import { anyLeafResource, visibleLeavesOf, type LeavesLoader } from './progress.resource.js';
 
@@ -47,11 +48,7 @@ export function progressWidgets(deps: ProgressWidgetDependencies): readonly Widg
   /** The milestones are the main contractor's records: asked like `GET .../milestones`. */
   const maySeeMilestones = async (principal: Principal, projectId: string): Promise<boolean> => {
     const parties = await deps.parties(principal.tenantId, projectId, principal.orgId);
-    const [first] = parties.mainContractors;
-    if (first === undefined) return false;
-    const owner = parties.mainContractors.includes(principal.orgId) ? principal.orgId : first;
-    const resource = planResourceOf(principal.tenantId, projectId, owner, 'milestone');
-    return decide({ principal, permission: 'milestone:view', resource }).effect === 'allow';
+    return mayViewMilestones(principal, projectId, parties.mainContractors);
   };
 
   const handover: WidgetProvider = {

@@ -50,7 +50,7 @@ export function progressWidgetSources(
       reads,
       alerts: new AlertRepository(),
       milestones,
-      clock,
+      mainContractors: (tx, projectId) => repository.mainContractors(tx, projectId),
     }),
     leaves: progressLeavesLoader(database, repository, reads),
     parties: planPartiesLoader(database, repository),
