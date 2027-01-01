@@ -1,12 +1,14 @@
 import type { ModuleSwitches } from '@pm/contracts';
 import { AuditWriter } from '../../audit/audit-writer.js';
 import { Outbox } from '../../events/outbox.js';
+import type { Turns } from '../../process/turns.js';
 import type { ConsumerDefinition } from '../../events/consumers/define-consumer.js';
 import { DEFAULT_OVERLAY_LIMITS, type OverlayCompositor } from '../overlay/sandbox.js';
 import type { TextReader } from '../text/index.js';
 import { canonicalCopyConsumer } from './canonical-copy.consumer.js';
 import type { DeferredDocumentJobs } from './deferred-document-jobs.js';
 import { dxfConversionConsumer } from './dxf-conversion.consumer.js';
+import { documentOcrConsumer } from './document-ocr.consumer.js';
 import { documentTextConsumer } from './document-text.consumer.js';
 import { documentRenderConsumer } from './document-render.consumer.js';
 import { renderAgainConsumer } from './render-again.js';
@@ -20,6 +22,7 @@ export function documentConsumers(
   jobs: DeferredDocumentJobs,
   compositor: OverlayCompositor,
   reader: TextReader,
+  turns: Turns,
 ): readonly ConsumerDefinition[] {
   if (!switches.isEnabled('document-control')) {
     return [];
@@ -42,6 +45,18 @@ export function documentConsumers(
     }),
     documentTextConsumer({
       reader,
+      storage: jobs.storage,
+      outbox: new Outbox(),
+      get recogniseScans() {
+        return jobs.recognisesScans;
+      },
+      get maxSourceBytes() {
+        return jobs.maxSourceBytes;
+      },
+    }),
+    documentOcrConsumer({
+      recognise: jobs.recognise,
+      turns,
       storage: jobs.storage,
       get maxSourceBytes() {
         return jobs.maxSourceBytes;

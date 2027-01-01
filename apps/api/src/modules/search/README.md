@@ -43,7 +43,8 @@ its separators.
 - The module is switched off, or the person's role cannot open the record: open its page as them.
 - The words are in a field the source does not read: see the module's `*.search.ts`.
 - The words are inside a file: drawings and submittals only, and see
-  `platform/documents/text/README.md` for a file whose text was not read.
+  `platform/documents/text/README.md` for a file whose text was not read, and
+  `platform/documents/ocr/README.md` for a scan.
 - `Search` log lines give the project, kinds, total and duration, never the words.
 
 ## Limits

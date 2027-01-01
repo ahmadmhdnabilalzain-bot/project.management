@@ -7,8 +7,8 @@ beside its own code (`platform/process/confine` and Node's permissions), under t
 `DEFAULT_TEXT_LIMITS` (pages, text of a page and of the whole file, size, time, memory). One reader
 reads one file at a time.
 
-A scan without a text layer gives no pages: reading scans is a later slice. The older binary
-Office formats (`.doc`, `.xls`) are not read.
+A scan without a text layer gives no pages here; its pictures are read afterwards
+(`../ocr/README.md`). The older binary Office formats (`.doc`, `.xls`) are not read.
 
 | Code               | Meaning                                        |
 | ------------------ | ---------------------------------------------- |

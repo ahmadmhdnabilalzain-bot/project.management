@@ -230,6 +230,7 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_document_jobs',
   // The text read from a file, and the job that reads it: matched on the parent record.
   'public.grt_text_jobs',
+  'public.grt_ocr_jobs',
   'public.grt_document_pages',
   'public.grt_conversion_jobs',
   // The jobs that make documents for a record, and the data each is made from.
