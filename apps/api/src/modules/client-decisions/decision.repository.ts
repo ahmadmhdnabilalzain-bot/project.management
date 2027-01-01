@@ -265,4 +265,24 @@ export class DecisionRepository {
       .where(and(eq(wbsNodes.projectId, projectId), eq(wbsNodes.id, id)));
     return row !== undefined;
   }
+
+  /** Every company active on the project, once for each part it holds, by name. */
+  async companies(tx: TenantTransaction, projectId: string) {
+    return tx
+      .select({
+        organisationId: participants.organisationId,
+        name: organisations.legalNameEn,
+        partyType: participants.partyType,
+      })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(organisations.legalNameEn, participants.organisationId);
+  }
 }

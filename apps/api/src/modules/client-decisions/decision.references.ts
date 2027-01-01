@@ -76,7 +76,7 @@ export function linkKindOf(value: string): DecisionLinkKind {
   return value as DecisionLinkKind;
 }
 
-interface CompanyScope {
+export interface CompanyScope {
   readonly caller: DecisionCaller;
   readonly projectId: string;
 }
@@ -95,12 +95,23 @@ export async function assertCompanies(
   if (affected.length === 0) throw badReference('affected company');
   const addressed = await repository.partiesOf(tx, projectId, draft.addressedOrgId);
   if (addressed.length === 0) throw badReference('company asked');
+  const limit = await nameableAsAffected(repository, tx, { caller, projectId });
+  if (limit !== null && !limit.has(draft.affectedOrgId)) throw badReference('affected company');
+}
+
+/**
+ * The companies the caller may name as affected: a contracting company only itself and those it
+ * appointed. `null` when there is no such limit.
+ */
+export async function nameableAsAffected(
+  repository: DecisionRepository,
+  tx: TenantTransaction,
+  { caller, projectId }: CompanyScope,
+): Promise<ReadonlySet<string> | null> {
   const own = await repository.partiesOf(tx, projectId, caller.orgId);
-  if (own.every((party) => CONTRACTING_PARTIES.has(party.partyType))) {
-    if (draft.affectedOrgId === caller.orgId) return;
-    const appointed = await repository.appointedSubcontractors(tx, projectId, caller.orgId);
-    if (!appointed.has(draft.affectedOrgId)) throw badReference('affected company');
-  }
+  if (!own.every((party) => CONTRACTING_PARTIES.has(party.partyType))) return null;
+  const appointed = await repository.appointedSubcontractors(tx, projectId, caller.orgId);
+  return new Set([caller.orgId, ...appointed]);
 }
 
 /** The work package and the place, when named, are the project's. Returns the place's path. */

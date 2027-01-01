@@ -8,6 +8,7 @@ import type {
   DecisionListResponse,
   DecisionUpdateList,
   RfiDetail,
+  DecisionParties,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
@@ -718,5 +719,35 @@ describe('the log', () => {
     expect(rest.json<DecisionListResponse>().data.map((row) => row.id)).toEqual([late.id]);
     const mine = await call('manager', 'GET', `${BASE}?mine=true`);
     expect(mine.json<DecisionListResponse>().data).toEqual([]);
+  });
+});
+
+describe('the companies a decision can name', () => {
+  const ask = (who: Person) => call(who, 'GET', '/client-decision-parties');
+
+  it('asks the owner side only, and lets a contractor name only its own chain', async () => {
+    const response = await ask('manager');
+
+    expect(response.statusCode, response.body).toBe(200);
+    const { addressees, affected } = response.json<DecisionParties>();
+    const ids = (list: DecisionParties['affected']) => list.map((row) => row.organisationId);
+    expect(ids(addressees)).toContain(IDS.client);
+    expect(ids(addressees)).not.toContain(IDS.consultant);
+    expect(ids(affected)).toContain(IDS.contractor);
+    expect(ids(affected)).not.toContain(IDS.client);
+  });
+
+  it('is refused to those who do not raise decisions', async () => {
+    for (const who of ['engineer', 'checker', 'developer'] as const) {
+      expect((await ask(who)).statusCode, who).toBe(403);
+    }
+  });
+
+  it('offers another contractor its own company, not this one’s', async () => {
+    const response = await ask('stranger');
+
+    expect(response.statusCode, response.body).toBe(200);
+    const ids = response.json<DecisionParties>().affected.map((row) => row.organisationId);
+    expect(ids).not.toContain(IDS.contractor);
   });
 });

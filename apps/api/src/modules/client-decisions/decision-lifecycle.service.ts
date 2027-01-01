@@ -63,7 +63,13 @@ export class DecisionLifecycle {
       (await numbering.allocateNumber(tx, { projectId: target.projectId, series: SERIES }))
         .formatted;
     await this.share(tx, target, before);
-    await this.dependencies.steps.write(tx, target, before.id, { status: 'open', ref });
+    await this.dependencies.steps.write(tx, target, before.id, {
+      status: 'open',
+      ref,
+      // Why it came back is answered by sending it again.
+      decisionNote: null,
+      decisionNoteLang: null,
+    });
     const actor = await this.dependencies.steps.actorOf(tx, target);
     const factsPublic = { decisionId: before.id, addressedOrg: before.addressedOrgId };
     let instanceId = before.workflowInstanceId;
@@ -97,7 +103,11 @@ export class DecisionLifecycle {
     const before = await this.dependencies.steps.locked(tx, target, expectedRowVersion);
     if (!target.access.mayWithdraw(before)) throw notAllowed();
     if (!['draft', 'open', 'returned'].includes(before.status)) throw notOpen();
-    await this.dependencies.steps.write(tx, target, before.id, { status: 'withdrawn' });
+    await this.dependencies.steps.write(tx, target, before.id, {
+      status: 'withdrawn',
+      decisionNote: reason,
+      decisionNoteLang: before.lang,
+    });
     if (before.workflowInstanceId !== null) {
       await this.dependencies.engine.systemWithdraw(tx, {
         instanceId: before.workflowInstanceId,

@@ -4,6 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  type DecisionParties,
   type CreateDecisionRequest,
   type ListDecisionsQuery,
   type UpdateDecisionRequest,
@@ -33,8 +34,11 @@ import {
   assertPlaces,
   assertReadable,
   sourceKindOf,
+  nameableAsAffected,
+  type CompanyScope,
 } from './decision.references.js';
 import type { DecisionPosition, DecisionRepository } from './decision.repository.js';
+import { OWNER_SIDE } from './decision.submit-rules.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
 
 /** Rows read per query while a page is filled; above the largest page. */
@@ -170,6 +174,25 @@ export class DecisionService {
     return this.inScope(caller, projectId, async (tx) =>
       this.withParts(tx, await this.visible(tx, projectId, access, id)),
     );
+  }
+
+  /** What the form offers. The same rules as `assertCompanies` and the submit guard. */
+  async parties({ caller, projectId }: CompanyScope): Promise<DecisionParties> {
+    const { repository } = this.dependencies;
+    return this.inScope(caller, projectId, async (tx) => {
+      const companies = await repository.companies(tx, projectId);
+      const limit = await nameableAsAffected(repository, tx, { caller, projectId });
+      const once = (rows: typeof companies) =>
+        [...new Map(rows.map((row) => [row.organisationId, row.name])).entries()].map(
+          ([organisationId, name]) => ({ organisationId, name }),
+        );
+      return {
+        addressees: once(companies.filter((company) => OWNER_SIDE.has(company.partyType))),
+        affected: once(
+          companies.filter((company) => limit === null || limit.has(company.organisationId)),
+        ),
+      };
+    });
   }
 
   async history({ caller, projectId, access, id }: DecisionTarget) {

@@ -48,8 +48,7 @@ export function describeDecisions(
             title: first ?? decision.titleEn ?? decision.titleAr ?? '',
             status: decision.status,
             dueDate: decision.dueOn,
-            // The screen of one decision comes with M17-5b; until then the project opens.
-            deepLink: `/projects/${projectId}`,
+            deepLink: `/projects/${projectId}/client-decisions/${decision.id}`,
           };
           return [decision.id, presentation] as const;
         });
