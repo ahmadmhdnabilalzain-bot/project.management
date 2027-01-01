@@ -135,7 +135,7 @@ describe('the readiness meter', () => {
       const denominator = units.reduce((all, unit) => all * BigInt(unit.total), 1n);
       const numerator = units.reduce(
         (sum, unit, index) =>
-          sum + (BigInt(shares[index]!) * BigInt(unit.met) * denominator) / BigInt(unit.total),
+          sum + (BigInt(shares[index] ?? 0) * BigInt(unit.met) * denominator) / BigInt(unit.total),
         0n,
       );
       expect(BigInt(meter.readinessBp) * denominator).toBeLessThanOrEqual(numerator);
