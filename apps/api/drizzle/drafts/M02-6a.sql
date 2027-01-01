@@ -20,18 +20,21 @@ CREATE TABLE "spec_sections" (
 	"created_by" uuid,
 	"updated_by" uuid,
 	CONSTRAINT "spec_sections_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
-	CONSTRAINT "spec_sections_number_uq" UNIQUE("tenant_id","project_id","section_no"),
 	CONSTRAINT "spec_sections_number_length" CHECK (length("spec_sections"."section_no") between 1 and 32),
+	CONSTRAINT "spec_sections_number_written" CHECK (regexp_replace("spec_sections"."section_no", '[\s\u00a0.]', '', 'g') <> ''),
 	CONSTRAINT "spec_sections_title_present" CHECK (btrim("spec_sections"."title_en") <> ''),
 	CONSTRAINT "spec_sections_status_valid" CHECK ("spec_sections"."status" in ('active', 'retired')),
 	CONSTRAINT "spec_sections_source_valid" CHECK ("spec_sections"."source" in ('imported', 'manual'))
 );
 --> statement-breakpoint
 ALTER TABLE "spec_sections" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+-- One number however it is written: without spaces and dots.
+CREATE UNIQUE INDEX "spec_sections_number_uq" ON "spec_sections" USING btree ("tenant_id","project_id",regexp_replace("section_no", '[\s\u00a0.]', '', 'g'));--> statement-breakpoint
 ALTER TABLE "submittal_files" DROP CONSTRAINT "submittal_files_role_valid";--> statement-breakpoint
 ALTER TABLE "submittals" DROP CONSTRAINT "submittals_kind_valid";--> statement-breakpoint
 ALTER TABLE "submittal_revisions" ADD COLUMN "activity_node_id" uuid;--> statement-breakpoint
 ALTER TABLE "submittal_revisions" ADD COLUMN "spec_section_id" uuid;--> statement-breakpoint
+ALTER TABLE "submittal_revisions" ADD COLUMN "sample_description" text;--> statement-breakpoint
 ALTER TABLE "spec_sections" ADD CONSTRAINT "spec_sections_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "spec_sections" ADD CONSTRAINT "spec_sections_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "spec_sections" ADD CONSTRAINT "spec_sections_owner_org_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -46,11 +49,13 @@ CREATE POLICY "tenant_project_scope" ON "spec_sections" AS PERMISSIVE FOR ALL TO
 CREATE POLICY "grt_writer_insert" ON "spec_sections" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "spec_sections" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "spec_sections" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "index_keeper_insert" ON "spec_sections" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.party_type in ('developer', 'pmc', 'lead_consultant') and p.status <> 'removed' and p.deleted_at is null));--> statement-breakpoint
+CREATE POLICY "index_keeper_update" ON "spec_sections" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK (exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.party_type in ('developer', 'pmc', 'lead_consultant') and p.status <> 'removed' and p.deleted_at is null));--> statement-breakpoint
 ALTER TABLE "spec_sections" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TRIGGER "spec_sections_bump_row_version" BEFORE UPDATE ON "spec_sections"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "spec_sections" TO "pm_app";--> statement-breakpoint
--- The two new columns are part of what a sent revision may no longer change.
+-- The three new columns are part of what a sent revision may no longer change.
 CREATE OR REPLACE FUNCTION "submittal_revision_is_evidence"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -69,10 +74,11 @@ BEGIN
 	END IF;
 	IF ROW(NEW.title_en, NEW.title_ar, NEW.spec_section, NEW.country_of_origin, NEW.drawing_ref,
 			NEW.discipline_code, NEW.wbs_node_id, NEW.location_node_id, NEW.subcontractor_org_id,
-			NEW.activity_node_id, NEW.spec_section_id)
+			NEW.activity_node_id, NEW.spec_section_id, NEW.sample_description)
 		IS DISTINCT FROM ROW(OLD.title_en, OLD.title_ar, OLD.spec_section, OLD.country_of_origin,
 			OLD.drawing_ref, OLD.discipline_code, OLD.wbs_node_id, OLD.location_node_id,
-			OLD.subcontractor_org_id, OLD.activity_node_id, OLD.spec_section_id) THEN
+			OLD.subcontractor_org_id, OLD.activity_node_id, OLD.spec_section_id,
+			OLD.sample_description) THEN
 		RAISE EXCEPTION 'the content of a submitted revision cannot change' USING ERRCODE = 'check_violation';
 	END IF;
 	IF v_recall THEN

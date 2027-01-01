@@ -2,6 +2,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SubmittalKind } from '../submittals/domain/submittal-requirements.js';
+import { sectionKey, sectionKeySql } from './section-key.js';
 import { unknownSection } from './spec-section.errors.js';
 import { specSections } from './spec-section.schema.js';
 
@@ -23,7 +24,7 @@ export async function specSectionIdOf(
     .where(
       and(
         eq(specSections.projectId, projectId),
-        eq(specSections.sectionNo, sectionNo),
+        eq(sectionKeySql(specSections.sectionNo), sectionKey(sectionNo)),
         eq(specSections.status, 'active'),
       ),
     );

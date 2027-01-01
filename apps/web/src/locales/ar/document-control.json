@@ -359,6 +359,7 @@
       "disciplineCode": "التخصص",
       "specSection": "قسم المواصفات",
       "countryOfOrigin": "بلد المنشأ",
+      "sampleDescription": "وصف العيّنة",
       "drawingRef": "مرجع المخطط",
       "files": "الملفات",
       "wbsNodeId": "حزمة العمل",

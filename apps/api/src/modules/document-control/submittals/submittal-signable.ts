@@ -142,6 +142,10 @@ export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort =
       files: attachments,
       outcome,
       commentSha256,
+      // Only where there is one, as below.
+      ...(revision.sampleDescription === null
+        ? {}
+        : { sampleDescription: revision.sampleDescription }),
       // Only where there is one, so that what was signed before dates were kept reads as it did.
       ...(resubmissionDueOn === undefined ? {} : { resubmissionDueOn }),
     };

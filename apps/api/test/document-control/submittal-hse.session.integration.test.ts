@@ -8,16 +8,12 @@ import { reviewSheetV1, reviewStampV1 } from '@pm/doc-templates';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
-import { seedWorkPackage } from '../support/work-package.js';
 import {
-  addFile,
   call,
   command,
   commanded,
-  create,
   DAY_MS,
   decide,
-  decided,
   fixture,
   join,
   type Person,
@@ -27,45 +23,14 @@ import {
   stopStory,
   userOf,
 } from './submittal-story.fixture.js';
-
-let activity: string;
-
-beforeAll(async () => {
-  await startStory();
-  const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
-  activity = await seedWorkPackage(run, owner, { nodeType: 'activity' });
-});
-afterAll(stopStory);
-
-async function draft(): Promise<string> {
-  const id = await create({
-    kind: 'method_statement',
-    activityNodeId: activity,
-    countryOfOrigin: undefined,
-  });
-  await addFile(id, 'primary');
-  await addFile(id, 'hazard_summary');
-  return id;
-}
-
-async function withBoth(): Promise<string> {
-  const id = await draft();
-  await commanded('engineer', id, 'submit');
-  await decided('checker', id, { outcome: 'approved' });
-  return id;
-}
-
-/** The step of this person's own review, which is the one they are offered a choice on. */
-async function ownStep(who: Person, id: string) {
-  const step = (await read(who, id)).reviewSteps.find((each) => each.choices.length > 0);
-  if (step === undefined) throw new Error(`${who} has no step to decide.`);
-  return step;
-}
-
-async function answers(who: Person, id: string, body: object): Promise<void> {
-  const response = await decide(who, id, body, await ownStep(who, id));
-  expect(response.statusCode, response.body).toBe(200);
-}
+import {
+  answers,
+  draft,
+  ownStep,
+  seedActivity,
+  sentBackWith,
+  withBoth,
+} from './submittal-hse.fixture.js';
 
 /** Every document asked for, as `[whose review, what, code it prints, who it still awaits]`. */
 async function papers(id: string) {
@@ -92,7 +57,7 @@ async function papers(id: string) {
           : data.stamp === undefined && data.outcome !== undefined
             ? reviewStampV1
             : reviewSheetV1;
-      template.compose({ data: data as never, theme: { organisation: 'Host' }, locale: 'en' });
+      template.compose({ data, theme: { organisation: 'Host' }, locale: 'en' });
       const printed = review ?? data.stamp ?? data;
       return [
         steps.find((step) => step.stepId === stepId)?.stepKey,
@@ -111,6 +76,12 @@ const APPROVED_WITH_THE_WORSE_CODE = [
   ['hseReview', 'sheet', 'approved_with_comments', null],
 ];
 
+beforeAll(async () => {
+  await startStory();
+  await seedActivity();
+});
+afterAll(stopStory);
+
 const giveRole = (who: Person, role: string) =>
   run(
     `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
@@ -124,12 +95,6 @@ const takeRole = (who: Person, role: string) =>
         and project_member_id in (select id from project_members where user_id = $1)`,
     [userOf(who), role],
   );
-
-const sentBackWith = (comment: string, resubmissionDueOn?: string) => ({
-  outcome: 'revise_and_resubmit',
-  comment,
-  ...(resubmissionDueOn === undefined ? {} : { resubmissionDueOn }),
-});
 
 /** The first Wednesday or later weekday at least this many days on: a working day in the UAE. */
 function workingDayIn(days: number): string {
@@ -233,6 +198,24 @@ describe('the review of a method statement', () => {
     } finally {
       await giveRole('hse', 'consultant_hse_adviser');
       await takeRole('hse', 'resident_engineer');
+    }
+  });
+
+  it('asks for the consultant’s own role again too: the adviser’s role is not enough', async () => {
+    await giveRole('resident', 'consultant_hse_adviser');
+    try {
+      const id = await withBoth();
+      const step = (await read('resident', id)).reviewSteps.find(
+        (each) => each.stepKey === 'consultantReview',
+      );
+      if (step === undefined) throw new Error('The consultant’s review is open.');
+      await takeRole('resident', 'resident_engineer');
+      const refused = await decide('resident', id, { outcome: 'approved' }, step);
+      await giveRole('resident', 'resident_engineer');
+
+      expect(refused.statusCode, refused.body).toBe(403);
+    } finally {
+      await takeRole('resident', 'consultant_hse_adviser');
     }
   });
 

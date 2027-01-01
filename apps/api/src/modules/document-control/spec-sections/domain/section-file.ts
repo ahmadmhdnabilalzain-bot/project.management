@@ -7,6 +7,7 @@ import {
 } from '@pm/contracts';
 import { CsvError, readTable, type CsvRow, type CsvTable } from '../../../../platform/csv/csv.js';
 import { RequestValidationError } from '../../../../platform/errors/request-validation.error.js';
+import { sectionKey } from '../section-key.js';
 
 const COLUMNS = {
   section_no: 'sectionNo',
@@ -64,12 +65,12 @@ export function readSectionFile(csv: string): SectionFile {
           message,
         })),
       );
-    } else if (seen.has(parsed.data.sectionNo)) {
+    } else if (seen.has(sectionKey(parsed.data.sectionNo))) {
       errors.push({ path: path('sectionNo'), message: 'This number is twice in the file.' });
     } else {
       read.push(parsed.data);
     }
-    if (values['sectionNo'] !== undefined) seen.add(values['sectionNo']);
+    if (values['sectionNo'] !== undefined) seen.add(sectionKey(values['sectionNo']));
   }
   if (errors.length > 0) throw new RequestValidationError(errors.slice(0, MAX_ERRORS));
   return { rows: read, ignoredColumns };

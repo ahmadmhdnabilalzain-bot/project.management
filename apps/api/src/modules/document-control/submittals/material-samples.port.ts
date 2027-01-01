@@ -78,3 +78,6 @@ export class MaterialSamplesRegistry implements MaterialSamples {
 
 /** The kind the port speaks for. */
 export const SAMPLE_KIND = 'material_sample' satisfies SubmittalKind;
+
+/** What the decision asks of the samples; a test stands in for it under this name. */
+export const MATERIAL_SAMPLES = Symbol('MATERIAL_SAMPLES');

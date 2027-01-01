@@ -22,6 +22,7 @@ import { readSectionFile } from './domain/section-file.js';
 import { progressOf, sectionCounts, type SectionCounts } from './domain/section-status.js';
 import * as repository from './spec-section.repository.js';
 import type { StoredSection } from './spec-section.repository.js';
+import { sectionKey } from './section-key.js';
 import { duplicateSection, sectionNotFound } from './spec-section.errors.js';
 
 const SECTION_CURSOR: CursorList<{ after: string }> = {
@@ -151,11 +152,11 @@ export class SpecSectionService {
           projectId,
           file.rows.map((row) => row.sectionNo),
         )
-      ).map((row) => [row.sectionNo, row]),
+      ).map((row) => [sectionKey(row.sectionNo), row]),
     );
-    const added = file.rows.filter((row) => !held.has(row.sectionNo));
+    const added = file.rows.filter((row) => !held.has(sectionKey(row.sectionNo)));
     const changed = file.rows.flatMap((row) => {
-      const old = held.get(row.sectionNo);
+      const old = held.get(sectionKey(row.sectionNo));
       // A column the file leaves empty keeps what the index holds.
       const { sectionNo: _, ...fields } = row;
       const differs =
