@@ -20,6 +20,10 @@ export function inspectionServer(
         : { canCreate, disciplines: [], anyDiscipline: false, locations: [], workPackages: [] },
       getInspectionRequest: record,
       listAttachments: { items: files, nextCursor: null },
+      downloadAttachment: {
+        filename: 'clean.jpg',
+        download: { url: 'https://storage.example.test/clean.jpg' },
+      },
       createAttachment: {
         attachment: { id: SLOT },
         upload: { url: 'https://storage.example.test/slot', headers: {} },

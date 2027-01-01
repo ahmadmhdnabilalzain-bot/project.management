@@ -72,6 +72,31 @@ describe('the photos and files of an inspection', () => {
     expect(card.queryByLabelText('Choose a file')).not.toBeInTheDocument();
   });
 
+  it('show each clean photo small, and large when it is opened', async () => {
+    const { card } = await open(SEEN_BY.contractor, [file('clean.jpg', 'clean')]);
+
+    const small = await card.findByRole('img', { name: 'clean.jpg' });
+    expect(small).toHaveAttribute('src', 'https://storage.example.test/clean.jpg');
+    expect(small).toHaveAttribute('loading', 'lazy');
+
+    await userEvent.setup().click(card.getByRole('button', { name: 'Open clean.jpg' }));
+    expect(card.getAllByRole('img', { name: 'clean.jpg' })).toHaveLength(2);
+  });
+
+  it('send the chosen file again with "Try again" after a lost signal', async () => {
+    vi.mocked(sendFile).mockRejectedValueOnce(new Error('lost'));
+    const { call, card } = await open(draft());
+    const user = userEvent.setup();
+    await user.upload(card.getByLabelText('Take a photo'), photo());
+
+    await user.click(await card.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(sent(call, 'completeAttachmentUpload')).toHaveLength(1);
+    });
+    expect(vi.mocked(sendFile)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(sendFile).mock.calls[1]?.[0].body).toHaveProperty('name', 'joint.jpg');
+  });
+
   it('say that an upload failed', async () => {
     vi.mocked(sendFile).mockRejectedValue(new Error('lost'));
     const { card } = await open(draft());

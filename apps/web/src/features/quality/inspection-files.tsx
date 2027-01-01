@@ -1,6 +1,6 @@
 import type { AttachmentResponse, InspectionDetail } from '@pm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { projectQueryKeys } from '../../api/query-keys';
 import {
@@ -13,7 +13,12 @@ import {
   Skeleton,
 } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { useRecordUpload, useRevisionFiles, useWatchChecks } from '../submittals/file-queries';
+import {
+  useFileLink,
+  useRecordUpload,
+  useRevisionFiles,
+  useWatchChecks,
+} from '../submittals/file-queries';
 import { FileView } from '../submittals/file-view';
 import { attemptRef } from './names';
 
@@ -45,6 +50,37 @@ export function InspectionFiles({
         </div>
       ))}
     </Card>
+  );
+}
+
+const isImage = (file: AttachmentResponse) => file.contentType.startsWith('image/');
+
+/** A clean photo, from a signed link. A link that ran out before the image loaded is renewed once. */
+function Photo({
+  projectId,
+  file,
+  className,
+}: {
+  readonly projectId: string;
+  readonly file: AttachmentResponse;
+  readonly className: string;
+}) {
+  const user = useSignedInUser();
+  const link = useFileLink(user, projectId, file.id);
+  const renewed = useRef(false);
+  if (!link.data) return null;
+  return (
+    <img
+      src={link.data.download.url}
+      alt={file.filename}
+      loading="lazy"
+      className={`rounded-control ${className}`}
+      onError={() => {
+        if (renewed.current) return;
+        renewed.current = true;
+        void link.refetch();
+      }}
+    />
   );
 }
 
@@ -81,7 +117,12 @@ function FileList({
       <ul className="flex flex-col divide-y divide-divider">
         {files.data.map((file) => (
           <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <bdi className="min-w-0 text-sm break-all">{file.filename}</bdi>
+            <span className="flex min-w-0 items-center gap-2">
+              {file.status === 'clean' && isImage(file) && (
+                <Photo projectId={projectId} file={file} className="size-14 object-cover" />
+              )}
+              <bdi className="min-w-0 text-sm break-all">{file.filename}</bdi>
+            </span>
             {file.status === 'clean' ? (
               <Button
                 variant="secondary"
@@ -102,7 +143,12 @@ function FileList({
           </li>
         ))}
       </ul>
-      {shown && <FileView projectId={projectId} file={shown} />}
+      {shown &&
+        (isImage(shown) ? (
+          <Photo projectId={projectId} file={shown} className="mt-2 max-h-[70dvh] max-w-full" />
+        ) : (
+          <FileView projectId={projectId} file={shown} />
+        ))}
     </>
   );
 }
@@ -139,7 +185,15 @@ function Add({ projectId, attemptId }: { readonly projectId: string; readonly at
       </div>
       {upload.isPending && <p role="status">{t('files.uploading')}</p>}
       {upload.error && (
-        <ErrorState title={t('files.failed')} error={upload.error} headingLevel={3} />
+        <ErrorState
+          title={t('files.failed')}
+          error={upload.error}
+          // The chosen file is kept, so a lost signal does not mean taking the photo again.
+          onRetry={() => {
+            upload.mutate(upload.variables);
+          }}
+          headingLevel={3}
+        />
       )}
     </div>
   );
