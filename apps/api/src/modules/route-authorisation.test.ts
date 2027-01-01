@@ -127,6 +127,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
 /** Routes whose answer holds a link through which no file leaves, each with why. */
 const LINKS_THAT_HAND_OUT_NOTHING: Readonly<Record<string, string>> = {
   'AttachmentController.create': 'An upload slot: the link only takes a file in.',
+  'CompanyDocumentScanController.create': 'An upload slot: the link only takes a file in.',
+  'PersonDocumentScanController.create': 'An upload slot: the link only takes a file in.',
 };
 
 /** Whether the answer has a `url` field anywhere in it. */

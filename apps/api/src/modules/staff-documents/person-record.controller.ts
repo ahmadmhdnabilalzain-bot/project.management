@@ -15,6 +15,7 @@ import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/i
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { ScanCommands } from './scan-commands.js';
 import { companyActorOf } from './company-actor.js';
 import { runOnce } from './company-command.js';
 import { setNextLink } from './cursor.js';
@@ -46,6 +47,7 @@ export class PersonRecordController {
     @Inject(PersonRecordService) private readonly service: PersonRecordService,
     @Inject(PersonOffboardingService) private readonly offboarding: PersonOffboardingService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(ScanCommands) private readonly scans: ScanCommands,
   ) {}
 
   @Route(routes.list)
@@ -110,7 +112,7 @@ export class PersonRecordController {
   ): Promise<PersonRecordResponse> {
     const actor = companyActorOf(request);
     const expected = parseIfMatch(ifMatch);
-    return runOnce(
+    const offboarded = runOnce(
       this.idempotency,
       actor,
       request,
@@ -119,6 +121,7 @@ export class PersonRecordController {
       (tx) => this.service.find(tx, personId),
       (tx) => this.offboarding.offboardIn(tx, actor, personId, expected, body.endOfServiceAt),
     );
+    return this.scans.thenPurge(actor, offboarded);
   }
 
   @Route(routes.patch)

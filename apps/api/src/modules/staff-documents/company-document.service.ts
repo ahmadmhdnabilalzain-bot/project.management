@@ -220,6 +220,14 @@ export class CompanyDocumentService {
     );
   }
 
+  async recordScanOpened(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    documentId: string,
+  ): Promise<void> {
+    await this.record(tx, actor, 'company_document.scan_opened', documentId, {});
+  }
+
   /** Throws 404 unless the company holds the document. */
   async find(tx: TenantTransaction, documentId: string): Promise<Found> {
     const [found] = await tx
