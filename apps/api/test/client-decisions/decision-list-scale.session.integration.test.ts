@@ -75,6 +75,8 @@ describe('the log of a project with 5,000 decisions', () => {
     } while (cursor !== null);
 
     process.stdout.write(`list of 5,001 decisions, milliseconds per page: ${times.join(', ')}\n`);
+    // Three pages of twenty hold them: the database did the narrowing, not the reader of pages.
+    expect(times).toHaveLength(3);
     expect(titles).toHaveLength(51);
     expect(new Set(titles)).toEqual(new Set(['MEP']));
   });
