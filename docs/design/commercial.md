@@ -87,7 +87,9 @@ never writes.
 - **Bonds and insurance.** A record of facts, kept by the contracting parties: `active`, then
   `released`, `called` or `cancelled`. An extension is a new expiry with its date and reason, kept as
   history. Warnings at 90, 60 and 30 days and daily from 14 days before expiry (R-24), sent once
-  each by an hourly job like the claim reminder, to the parties with the view permission. No bond is
+  each by an hourly job like the claim reminder. A warning shows on the record, to who may open it,
+  and is published as an event with ids only. A notification in the bell waits for a consumer that
+  acts as a party of the contract (ADR-0005 R9): the planner may not read a CON record. No bond is
   returned because of handover, and none is tracked past it (L-049). A policy or bond that ends before
   the contract's current completion date is marked `short` (R-28), computed when read.
 - **Terms.** A closed list of keys in `@pm/contracts`, each marked money or not; the database checks
@@ -122,7 +124,7 @@ Arabic, demo data, a browser test, and one test through a real session for every
 | Order | Slice | Branch | Needs | Done when |
 | --- | --- | --- | --- | --- |
 | C-1 | Risk register | `claude/p5-commercial-risk` | nothing | Each party keeps its risks, shares one, and no other company sees a cost |
-| C-2 | Bonds and insurance | `claude/p5-commercial-bonds` | register | The contractor records a bond and a policy; the consultant sees expiry and no amount; a warning arrives at 30 days |
+| C-2 | Bonds and insurance | `claude/p5-commercial-bonds` | register | The contractor records a bond and a policy; the consultant sees expiry and no amount; a warning shows on the record at 30 days |
 | C-3 | Terms, dates and notices, events | `claude/p5-commercial-terms` | register | A notice period term drives a due date; a consultant reads no money term |
 | C-4 | Mobilisation checklist | `claude/p5-commercial-mobilisation` | C-3 | Site possession and temporary facilities are recorded and late ones show |
 | C-5 | Cost codes and budget | `claude/p5-commercial-budget` | register | Each company keeps its budget and committed cost; the other parties get 404 |
