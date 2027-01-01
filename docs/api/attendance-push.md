@@ -84,7 +84,8 @@ signature  0QwOg_fFizSS5Uk8Z9g55jVQSAWKXtak-hVjtx0BSQ0
 Someone of the device's company sets the column mapping of the device
 (`PUT .../attendance/devices/{deviceId}/column-mapping`) and, where the terminal uses its own person
 ids, the map to workers (`PUT .../worker-map`). The file is CSV (RFC 4180, UTF-8, at most 2 MB and
-5,000 rows) with a header row. Record numbers are the device's sequence: each is taken once. The
+5,000 rows) with a header row. Each record number is taken once for a device, until the file that
+held it is rejected. Record numbers are kept apart from `deviceSeq` of signed batches. The
 time is `YYYY-MM-DD`, `DD/MM/YYYY` or `MM/DD/YYYY` as the mapping says, followed by `HH:mm` or
 `HH:mm:ss`, in UAE time or UTC. The whole file is taken or refused; a refusal names the line. A
 second person approves it, and only then do its rows count.

@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import {
   attendanceColumnMappings,
+  attendanceEvents,
+  attendanceImportRecords,
   attendanceImports,
   attendanceIngest,
 } from '../../platform/database/schema/index.js';
@@ -20,6 +22,19 @@ import { type DeviceMappings } from './device-mappings.js';
 import { IMPORT_ERROR_REASONS, ImportError, refusedAsImportError } from './import.errors.js';
 import type { ImportCaller } from './import.scope.js';
 import type { ImportStatus } from './vocabulary.js';
+
+interface ImportedFile {
+  readonly caller: ImportCaller;
+  readonly projectId: string;
+  readonly deviceId: string;
+  readonly importId: string;
+}
+
+function* chunks<T>(items: readonly T[]): Generator<T[]> {
+  for (let from = 0; from < items.length; from += INSERT_CHUNK) {
+    yield items.slice(from, from + INSERT_CHUNK);
+  }
+}
 
 const RECORD_TYPE = 'attendance_import';
 const INSERT_CHUNK = 500;
@@ -84,7 +99,6 @@ export class AttendanceImportService {
     if (device.status !== 'active') throw new ImportError(IMPORT_ERROR_REASONS.deviceNotActive);
     const rows = await this.readRows(tx, projectId, query, file.text);
     const refs = await this.workerRefs(tx, projectId, query.deviceId, rows);
-    const known = await this.mappings.rosterIds(tx, projectId);
 
     const id = randomUUID();
     await refusedAsImportError(() =>
@@ -97,11 +111,18 @@ export class AttendanceImportService {
         columnMappingId: query.columnMappingId,
         fileHash: file.hash,
         rowCount: rows.length,
-        unknownPeople: refs.filter((ref) => !known.has(ref)).length,
+        // Known only once the events are made, below.
+        unknownPeople: 0,
         uploadedBy: caller.userId,
       }),
     );
-    await this.store(tx, { caller, projectId, deviceId: query.deviceId, importId: id }, rows, refs);
+    const at = { caller, projectId, deviceId: query.deviceId, importId: id };
+    const seqs = await this.claimRecords(tx, at, rows);
+    await this.store(tx, at, rows, refs, seqs);
+    await tx
+      .update(attendanceImports)
+      .set({ unknownPeople: await this.unknownPeople(tx, query.deviceId, refs, seqs) })
+      .where(eq(attendanceImports.id, id));
     await this.audit.record(tx, {
       actorType: 'user',
       actorId: caller.userId,
@@ -197,18 +218,54 @@ export class AttendanceImportService {
   }
 
   /** The rows go through the same inbox and the same function as a device's own events. */
+  /** Takes the file's record numbers, and answers the inbox number of each row, in file order. */
+  private async claimRecords(
+    tx: TenantTransaction,
+    at: ImportedFile,
+    rows: readonly DeviceFileRow[],
+  ): Promise<number[]> {
+    const claimed = new Map<number, number>();
+    for (const chunk of chunks(rows)) {
+      const taken = await tx
+        .insert(attendanceImportRecords)
+        .values(
+          chunk.map((row) => ({
+            tenantId: at.caller.tenantId,
+            projectId: at.projectId,
+            deviceId: at.deviceId,
+            ownerOrgId: at.caller.orgId,
+            importId: at.importId,
+            recordNumber: row.recordNumber,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({
+          recordNumber: attendanceImportRecords.recordNumber,
+          rowNo: attendanceImportRecords.rowNo,
+        });
+      for (const record of taken) claimed.set(record.recordNumber, -record.rowNo);
+    }
+    return rows.map((row) => {
+      const seq = claimed.get(row.recordNumber);
+      if (seq === undefined) throw invalidRow('RECORD_NUMBER_KNOWN', row.line);
+      return seq;
+    });
+  }
+
+  /** The rows go through the same inbox and the same function as a device's own scans. */
   private async store(
     tx: TenantTransaction,
-    at: { caller: ImportCaller; projectId: string; deviceId: string; importId: string },
+    at: ImportedFile,
     rows: readonly DeviceFileRow[],
     refs: readonly string[],
+    seqs: readonly number[],
   ): Promise<void> {
     const receivedAt = this.clock.now();
     const values = rows.map((row, index) => ({
       tenantId: at.caller.tenantId,
       projectId: at.projectId,
       deviceId: at.deviceId,
-      deviceSeq: row.recordNumber,
+      deviceSeq: seqs[index] ?? 0,
       batchId: at.importId,
       importId: at.importId,
       payloadHash: sha256(JSON.stringify([at.importId, row.line])),
@@ -221,23 +278,32 @@ export class AttendanceImportService {
       skewSeconds: Math.round((row.deviceTime.getTime() - receivedAt.getTime()) / 1000),
       skewFlagged: false,
     }));
-    for (let from = 0; from < values.length; from += INSERT_CHUNK) {
-      const chunk = values.slice(from, from + INSERT_CHUNK);
-      const stored = await tx
-        .insert(attendanceIngest)
-        .values(chunk)
-        .onConflictDoNothing()
-        .returning({ deviceSeq: attendanceIngest.deviceSeq });
-      if (stored.length < chunk.length) {
-        const taken = new Set(stored.map((row) => row.deviceSeq));
-        const known = rows.slice(from, from + INSERT_CHUNK).find((r) => !taken.has(r.recordNumber));
-        throw invalidRow('RECORD_NUMBER_KNOWN', known?.line);
-      }
-    }
+    for (const chunk of chunks(values)) await tx.insert(attendanceIngest).values(chunk);
     await tx.execute(
       sql`select pm_grants.record_attendance_event(${at.deviceId}::uuid, n.seq)
-        from unnest(${sql.param(rows.map((row) => row.recordNumber))}::bigint[]) as n(seq)`,
+        from unnest(${sql.param(seqs)}::bigint[]) as n(seq)`,
     );
+  }
+
+  /** The people of the file whom the event function found on no roster of the project. */
+  private async unknownPeople(
+    tx: TenantTransaction,
+    deviceId: string,
+    refs: readonly string[],
+    seqs: readonly number[],
+  ): Promise<number> {
+    const unmapped = await tx
+      .select({ deviceSeq: attendanceEvents.deviceSeq })
+      .from(attendanceEvents)
+      .where(
+        and(
+          eq(attendanceEvents.deviceId, deviceId),
+          inArray(attendanceEvents.deviceSeq, [...seqs]),
+          eq(attendanceEvents.unverifiedReason, 'WORKER_UNMAPPED'),
+        ),
+      );
+    const unknown = new Set(unmapped.map((event) => event.deviceSeq));
+    return new Set(refs.filter((_, index) => unknown.has(seqs[index] ?? 0))).size;
   }
 
   private async require(

@@ -104,6 +104,13 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'UPDATE(cosigned_by)',
     'UPDATE(cosigned_at)',
   ],
+  // For `pm_grants.decide_attendance_import`: a refused file gives its record numbers back.
+  'public.attendance_import_record': [
+    'DELETE',
+    'SELECT(tenant_id)',
+    'SELECT(project_id)',
+    'SELECT(import_id)',
+  ],
   'public.attendance_ingest': [
     'SELECT(import_id)',
     'SELECT(tenant_id)',

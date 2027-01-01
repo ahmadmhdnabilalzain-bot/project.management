@@ -114,6 +114,7 @@ export {
 export {
   attendanceColumnMappings,
   attendanceDeviceWorkerMap,
+  attendanceImportRecords,
   attendanceImports,
 } from '../../../modules/attendance-imports/import.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';

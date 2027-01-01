@@ -387,7 +387,12 @@ export const attendanceIngest = pgTable(
       'attendance_ingest_list_state_valid',
       sql`${table.listState} is null or ${inList(table.listState, LIST_STATES)}`,
     ),
-    check('attendance_ingest_seq_positive', sql`${table.deviceSeq} >= 1`),
+    // The device's own counter is positive; a row of an imported file is negative, so neither can
+    // take the other's place or close its gap.
+    check(
+      'attendance_ingest_seq_positive',
+      sql`case when ${table.importId} is null then ${table.deviceSeq} >= 1 else ${table.deviceSeq} <= -1 end`,
+    ),
     check('attendance_ingest_direction_valid', inList(table.direction, ATTENDANCE_DIRECTIONS)),
     check('attendance_ingest_method_valid', inList(table.verificationMethod, VERIFICATION_METHODS)),
     check(

@@ -1,5 +1,5 @@
 -- M10-4a: a terminal's file is imported by one person and approved by another.
--- Rollback: forward-fix only once events were imported. Before that: drop the three tables and
+-- Rollback: forward-fix only once events were imported. Before that: drop the four tables and
 -- attendance_ingest.import_id, restore record_attendance_event from 0072 and the reason check.
 CREATE TABLE "attendance_column_mapping" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -28,6 +28,18 @@ CREATE TABLE "attendance_device_worker_map" (
 );
 --> statement-breakpoint
 ALTER TABLE "attendance_device_worker_map" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "attendance_import_record" (
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"device_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"import_id" uuid NOT NULL,
+	"record_number" bigint NOT NULL,
+	"row_no" bigint GENERATED ALWAYS AS IDENTITY (sequence name "attendance_import_record_row_no_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	CONSTRAINT "attendance_import_record_pk" PRIMARY KEY("tenant_id","device_id","record_number")
+);
+--> statement-breakpoint
+ALTER TABLE "attendance_import_record" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "attendance_import" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -43,7 +55,6 @@ CREATE TABLE "attendance_import" (
 	"status" text DEFAULT 'pending_cosign' NOT NULL,
 	"cosigned_by" uuid,
 	"cosigned_at" timestamp with time zone,
-	CONSTRAINT "attendance_import_file_uq" UNIQUE("tenant_id","device_id","file_hash"),
 	CONSTRAINT "attendance_import_device_uq" UNIQUE("tenant_id","project_id","device_id","id"),
 	CONSTRAINT "attendance_import_status_valid" CHECK ("attendance_import"."status" in ('pending_cosign', 'approved', 'rejected')),
 	CONSTRAINT "attendance_import_file_hash_valid" CHECK ("attendance_import"."file_hash" ~ '^[0-9a-f]{64}$'),
@@ -54,22 +65,32 @@ CREATE TABLE "attendance_import" (
 --> statement-breakpoint
 ALTER TABLE "attendance_import" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "attendance_event" DROP CONSTRAINT "attendance_event_reason_valid";--> statement-breakpoint
+ALTER TABLE "attendance_ingest" DROP CONSTRAINT "attendance_ingest_seq_positive";--> statement-breakpoint
 ALTER TABLE "attendance_ingest" ADD COLUMN "import_id" uuid;--> statement-breakpoint
 ALTER TABLE "attendance_column_mapping" ADD CONSTRAINT "attendance_column_mapping_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_column_mapping" ADD CONSTRAINT "attendance_column_mapping_device_fk" FOREIGN KEY ("tenant_id","project_id","device_id") REFERENCES "public"."attendance_devices"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_device_worker_map" ADD CONSTRAINT "attendance_device_worker_map_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_device_worker_map" ADD CONSTRAINT "attendance_device_worker_map_device_fk" FOREIGN KEY ("tenant_id","project_id","device_id") REFERENCES "public"."attendance_devices"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "attendance_import_record" ADD CONSTRAINT "attendance_import_record_import_fk" FOREIGN KEY ("tenant_id","project_id","device_id","import_id") REFERENCES "public"."attendance_import"("tenant_id","project_id","device_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_import" ADD CONSTRAINT "attendance_import_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_import" ADD CONSTRAINT "attendance_import_mapping_fk" FOREIGN KEY ("tenant_id","project_id","device_id","column_mapping_id") REFERENCES "public"."attendance_column_mapping"("tenant_id","project_id","device_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_import" ADD CONSTRAINT "attendance_import_uploader_fk" FOREIGN KEY ("tenant_id","uploaded_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "attendance_column_mapping_latest_idx" ON "attendance_column_mapping" USING btree ("tenant_id","device_id","created_at");--> statement-breakpoint
+CREATE INDEX "attendance_import_record_import_idx" ON "attendance_import_record" USING btree ("tenant_id","import_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "attendance_import_file_uq" ON "attendance_import" USING btree ("tenant_id","device_id","file_hash") WHERE "attendance_import"."status" <> 'rejected';--> statement-breakpoint
 CREATE INDEX "attendance_import_queue_idx" ON "attendance_import" USING btree ("tenant_id","project_id","owner_org_id","uploaded_at","id");--> statement-breakpoint
 CREATE INDEX "attendance_ingest_import_idx" ON "attendance_ingest" USING btree ("tenant_id","import_id") WHERE "attendance_ingest"."import_id" is not null;--> statement-breakpoint
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_reason_valid" CHECK ("attendance_event"."unverified_reason" in ('WORKER_UNMAPPED', 'WORKER_NOT_DEPLOYED', 'MANUAL_PENDING_COSIGN', 'IMPORT_PENDING_COSIGN', 'IMPORT_REJECTED', 'LIST_STALE', 'LATE_FROM_REVOKED_DEVICE', 'CLOCK_SKEW', 'TIME_AFTER_SEND', 'SEQ_GAP', 'EMPLOYER_INACTIVE'));--> statement-breakpoint
+ALTER TABLE "attendance_ingest" ADD CONSTRAINT "attendance_ingest_seq_positive" CHECK (case when "attendance_ingest"."import_id" is null then "attendance_ingest"."device_seq" >= 1 else "attendance_ingest"."device_seq" <= -1 end);--> statement-breakpoint
+CREATE POLICY "attendance_definer_decide" ON "attendance_event" AS PERMISSIVE FOR UPDATE TO "pm_grant_definer" USING ("attendance_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("attendance_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "attendance_column_mapping" AS PERMISSIVE FOR ALL TO "pm_app" USING ("attendance_column_mapping"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_column_mapping"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("attendance_column_mapping"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_column_mapping"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "attendance_column_mapping" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("attendance_column_mapping"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("attendance_column_mapping"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "attendance_device_worker_map" AS PERMISSIVE FOR ALL TO "pm_app" USING ("attendance_device_worker_map"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_device_worker_map"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("attendance_device_worker_map"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_device_worker_map"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "attendance_device_worker_map" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("attendance_device_worker_map"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("attendance_device_worker_map"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "attendance_import_record" AS PERMISSIVE FOR ALL TO "pm_app" USING ("attendance_import_record"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_import_record"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("attendance_import_record"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_import_record"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "attendance_import_record" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("attendance_import_record"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("attendance_import_record"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "attendance_definer_read" ON "attendance_import_record" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("attendance_import_record"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_import_record"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "attendance_definer_release" ON "attendance_import_record" AS PERMISSIVE FOR DELETE TO "pm_grant_definer" USING ("attendance_import_record"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_import_record"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "attendance_import" AS PERMISSIVE FOR ALL TO "pm_app" USING ("attendance_import"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_import"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("attendance_import"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_import"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "attendance_import" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("attendance_import"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("attendance_import"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "attendance_definer_read" ON "attendance_import" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("attendance_import"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_import"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
@@ -77,10 +98,14 @@ CREATE POLICY "attendance_definer_decide" ON "attendance_import" AS PERMISSIVE F
 ALTER TABLE "attendance_column_mapping" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "attendance_device_worker_map" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "attendance_import" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE POLICY "attendance_definer_decide" ON "attendance_event" AS PERMISSIVE FOR UPDATE TO "pm_grant_definer" USING ("attendance_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("attendance_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+ALTER TABLE "attendance_import_record" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 GRANT SELECT, INSERT ON "attendance_column_mapping" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "attendance_device_worker_map" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT ON "attendance_import" TO "pm_app";--> statement-breakpoint
+GRANT UPDATE ("unknown_people") ON "attendance_import" TO "pm_app";--> statement-breakpoint
+GRANT SELECT, INSERT ON "attendance_import_record" TO "pm_app";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "import_id") ON "attendance_import_record" TO "pm_grant_definer";--> statement-breakpoint
+GRANT DELETE ON "attendance_import_record" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "id", "device_id", "owner_org_id", "status", "uploaded_by") ON "attendance_import" TO "pm_grant_definer";--> statement-breakpoint
 GRANT UPDATE ("status", "cosigned_by", "cosigned_at") ON "attendance_import" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("import_id") ON "attendance_ingest" TO "pm_grant_definer";--> statement-breakpoint
@@ -302,6 +327,11 @@ BEGIN
 		AND e.tenant_id = g.tenant_id AND e.project_id = g.project_id
 		AND e.device_id = g.device_id AND e.device_seq = g.device_seq
 		AND (p_decision = 'rejected' OR e.unverified_reason = 'IMPORT_PENDING_COSIGN');
+	-- A refused file gives its record numbers back, so that a corrected file can be imported.
+	IF p_decision = 'rejected' THEN
+		DELETE FROM public.attendance_import_record r
+		WHERE r.tenant_id = v_tenant AND r.project_id = v_project AND r.import_id = p_import_id;
+	END IF;
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."decide_attendance_import"(uuid, text, uuid) FROM PUBLIC;--> statement-breakpoint

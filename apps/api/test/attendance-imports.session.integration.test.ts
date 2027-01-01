@@ -139,12 +139,16 @@ const upload = (browser: Browser, mappingId: string, text: string) =>
 const decide = (browser: Browser, id: string, action: 'cosign' | 'reject') =>
   browser.request('POST', `${IMPORTS}/${id}/${action}`, headers());
 
-const eventsOf = async (seqs: number[]) =>
+/** The events of one file, in the order of its rows’ times. */
+const eventsOf = async (importId: string) =>
   (
-    await fixture.adminPool.query<{ verification: string; reason: string | null }>(
-      `select verification, unverified_reason as reason from attendance_event
-        where tenant_id = $1 and device_seq = any($2) order by device_seq`,
-      [TENANT, seqs],
+    await fixture.adminPool.query<{ verification: string; reason: string | null; seq: string }>(
+      `select e.verification, e.unverified_reason as reason
+         from attendance_event e
+         join attendance_ingest g on g.tenant_id = e.tenant_id and g.device_id = e.device_id
+          and g.device_seq = e.device_seq
+        where e.tenant_id = $1 and g.import_id = $2 order by g.device_time`,
+      [TENANT, importId],
     )
   ).rows;
 
@@ -174,14 +178,21 @@ describe('importing a terminal’s file', () => {
       unknownPeople: 1,
       uploadedByCaller: true,
     });
-    expect(await eventsOf([1, 2])).toEqual([
+    const { id } = uploaded.json<{ id: string }>();
+    expect(await eventsOf(id)).toEqual([
       { verification: 'unverified', reason: 'IMPORT_PENDING_COSIGN' },
       { verification: 'unverified', reason: 'WORKER_UNMAPPED' },
     ]);
     // The scanned copy is gone.
     expect((await storage.list({ prefix: 'pending/', limit: 10 })).objects).toEqual([]);
 
-    const { id } = uploaded.json<{ id: string }>();
+    // Numbers of their own: a device's signed counter, which is positive, is untouched.
+    const taken = await fixture.adminPool.query<{ seq: string }>(
+      `select device_seq as seq from attendance_ingest where import_id = $1`,
+      [id],
+    );
+    expect(taken.rows.every((row) => Number(row.seq) < 0)).toBe(true);
+
     const approver = await signedIn(manager);
     const approved = await decide(approver, id, 'cosign');
     const again = await decide(approver, id, 'cosign');
@@ -189,7 +200,7 @@ describe('importing a terminal’s file', () => {
     expect(approved.statusCode, approved.body).toBe(200);
     expect(approved.json()).toMatchObject({ status: 'approved', uploadedByCaller: false });
     expect(again.statusCode, again.body).toBe(409);
-    expect(await eventsOf([1, 2])).toEqual([
+    expect(await eventsOf(id)).toEqual([
       { verification: 'verified', reason: null },
       { verification: 'unverified', reason: 'WORKER_UNMAPPED' },
     ]);
@@ -246,26 +257,30 @@ describe('importing a terminal’s file', () => {
         [id],
       ),
     ).rejects.toMatchObject({ constraint: 'attendance_import_second_person' });
-    expect(await eventsOf([12])).toEqual([
+    expect(await eventsOf(id)).toEqual([
       { verification: 'unverified', reason: 'IMPORT_PENDING_COSIGN' },
     ]);
   });
 
   it('rejects every row of a refused file', async () => {
     const mappingId = await setMapping(await signedIn(security));
-    const uploaded = await upload(
-      await signedIn(typist),
-      mappingId,
-      file('21,B-1,04/03/2026 07:00,IN'),
-    );
+    const browser = await signedIn(typist);
+    const text = file('21,B-1,04/03/2026 07:00,IN');
+    const uploaded = await upload(browser, mappingId, text);
     const { id } = uploaded.json<{ id: string }>();
 
     const rejected = await decide(await signedIn(manager), id, 'reject');
 
     expect(rejected.json()).toMatchObject({ status: 'rejected' });
-    expect(await eventsOf([21])).toEqual([
-      { verification: 'unverified', reason: 'IMPORT_REJECTED' },
-    ]);
+    expect(await eventsOf(id)).toEqual([{ verification: 'unverified', reason: 'IMPORT_REJECTED' }]);
+
+    // A refused file was not imported: it may come again, with its record numbers.
+    const again = await upload(
+      await signedIn(typist),
+      mappingId,
+      file('21,B-1,04/03/2026 07:00,IN'),
+    );
+    expect(again.statusCode, again.body).toBe(201);
   });
 
   it('refuses the same file twice, a known record number and a bad row, storing nothing', async () => {
@@ -340,6 +355,30 @@ describe('importing a terminal’s file', () => {
     expect(infected.json(), infected.body).toMatchObject({ code: 'IMPORT_FILE_REFUSED' });
     expect(json.statusCode, json.body).toBe(415);
     expect((await storage.list({ prefix: 'pending/', limit: 10 })).objects).toEqual([]);
+  });
+
+  it('gives another company no row of the four tables in the database either', async () => {
+    await upload(
+      await signedIn(typist),
+      await setMapping(await signedIn(security)),
+      file('61,B-1,07/03/2026 07:00,IN'),
+    );
+    const database = fixture.createAppDatabase(2);
+    const seenBy = (partyOrgId: string) =>
+      database.withScope({ tenantId: TENANT, projectId: PROJECT, partyOrgId }, async (tx) => {
+        const { rows } = await tx.execute<Record<string, number>>(
+          sql`select (select count(*) from attendance_import)::int as imports,
+                     (select count(*) from attendance_import_record)::int as records,
+                     (select count(*) from attendance_column_mapping)::int as mappings,
+                     (select count(*) from attendance_device_worker_map)::int as people`,
+        );
+        return Object.values(rows[0] ?? {});
+      });
+
+    const own = await seenBy(manager.organisationId);
+
+    expect(own.every((count) => count > 0)).toBe(true);
+    expect(await seenBy(otherContractor.organisationId)).toEqual([0, 0, 0, 0]);
   });
 
   it.each([

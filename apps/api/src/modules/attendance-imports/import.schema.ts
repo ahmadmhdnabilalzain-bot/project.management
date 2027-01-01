@@ -12,6 +12,9 @@ import {
   timestamp,
   unique,
   uuid,
+  uniqueIndex,
+  bigint,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 import { attendanceDevices } from '../../platform/database/schema/attendance-devices.js';
 import { inList, tenantIdColumn } from '../../platform/database/schema/common.js';
@@ -155,7 +158,10 @@ export const attendanceImports = pgTable(
       columns: [table.tenantId, table.uploadedBy],
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('restrict'),
-    unique('attendance_import_file_uq').on(table.tenantId, table.deviceId, table.fileHash),
+    // The same file once for a device. A refused file was not imported: it may come again.
+    uniqueIndex('attendance_import_file_uq')
+      .on(table.tenantId, table.deviceId, table.fileHash)
+      .where(sql`${table.status} <> 'rejected'`),
     unique('attendance_import_device_uq').on(
       table.tenantId,
       table.projectId,
@@ -191,6 +197,52 @@ export const attendanceImports = pgTable(
       to: pmGrantDefiner,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * The record numbers a file has claimed for a device: each is taken once, until the file is
+ * refused. `rowNo` is the platform's own number; the inbox carries it **negated**, so an imported
+ * row never takes, or stands in for, a number of the counter the device itself signs.
+ */
+export const attendanceImportRecords = pgTable(
+  'attendance_import_record',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    deviceId: uuid('device_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    importId: uuid('import_id').notNull(),
+    recordNumber: bigint('record_number', { mode: 'number' }).notNull(),
+    rowNo: bigint('row_no', { mode: 'number' }).notNull().generatedAlwaysAsIdentity(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'attendance_import_record_pk',
+      columns: [table.tenantId, table.deviceId, table.recordNumber],
+    }),
+    foreignKey({
+      name: 'attendance_import_record_import_fk',
+      columns: [table.tenantId, table.projectId, table.deviceId, table.importId],
+      foreignColumns: [
+        attendanceImports.tenantId,
+        attendanceImports.projectId,
+        attendanceImports.deviceId,
+        attendanceImports.id,
+      ],
+    }).onDelete('restrict'),
+    index('attendance_import_record_import_idx').on(table.tenantId, table.importId),
+    ...privateToOwner(table.ownerOrgId, table.tenantId, table.projectId),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    pgPolicy('attendance_definer_release', {
+      for: 'delete',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();
