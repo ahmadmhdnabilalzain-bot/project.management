@@ -106,6 +106,19 @@ describe('one transmittal', () => {
     expect(screen.queryByRole('button', { name: 'Transmittal sheet' })).not.toBeInTheDocument();
   });
 
+  it('offers_no_save_for_a_file_that_is_not_available', async () => {
+    await open(RECORD, {
+      records: [
+        transmittal({
+          items: [{ attachmentId: 'gone', fileName: null, revisionRef: '1', fileSha256: 'a' }],
+        }),
+      ],
+    });
+
+    expect(await screen.findByText('Revision 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Download/ })).not.toBeInTheDocument();
+  });
+
   it('is_acknowledged_by_its_recipient', async () => {
     const { sent } = await open(RECORD, {
       records: [transmittal({ canAcknowledge: true })],
