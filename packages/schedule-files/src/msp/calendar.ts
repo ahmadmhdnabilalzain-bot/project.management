@@ -27,12 +27,22 @@ function periodOf(element: XmlElement | undefined, ref: string, report: Report):
   return [from, to];
 }
 
-/** How many of `count` days may still be written out, taken from the calendar's budget. */
-function spend(budget: { days: number }, count: number): void {
-  // Counted before the days are written out: the same period repeated costs the same again.
-  budget.days -= Math.max(count, 1);
-  if (budget.days < 0) {
-    throw new ScheduleFileError('FILE_TOO_LARGE', 'A calendar has too many exception days.');
+/** What may still be expanded: by one calendar, and by the file as a whole. */
+interface Budget {
+  days: number;
+  readonly file: { days: number };
+}
+
+/**
+ * Charges `count` days or years before they are looked at: the same period repeated costs the
+ * same again, whether or not its days are kept.
+ */
+function spend(budget: Budget, count: number): void {
+  const cost = Math.max(count, 1);
+  budget.days -= cost;
+  budget.file.days -= cost;
+  if (budget.days < 0 || budget.file.days < 0) {
+    throw new ScheduleFileError('FILE_TOO_LARGE', 'The calendars have too many exception days.');
   }
 }
 
@@ -41,10 +51,12 @@ const ONCE = new Set(['', '9']);
 const DAILY = '1';
 const YEARLY_BY_DATE = '2';
 
+const yearOf = (day: IsoDate): number => Number(day.slice(0, 4));
+
 /** The same day of each year of the period; 29 February only where there is one. */
 function yearly(from: IsoDate, to: IsoDate): IsoDate[] {
-  const first = Number(from.slice(0, 4));
-  return Array.from({ length: Number(to.slice(0, 4)) - first + 1 }, (_, i) =>
+  const first = yearOf(from);
+  return Array.from({ length: yearOf(to) - first + 1 }, (_, i) =>
     dayOf(`${first + i}${from.slice(4)}`),
   ).filter((day): day is IsoDate => day !== undefined && day <= to);
 }
@@ -60,12 +72,7 @@ function startsOnItsDay(element: XmlElement, from: IsoDate): boolean {
 }
 
 /** The days of one dated exception. A recurrence that is not understood is a fault. */
-function daysOf(
-  element: XmlElement,
-  ref: string,
-  report: Report,
-  budget: { days: number },
-): IsoDate[] {
+function daysOf(element: XmlElement, ref: string, report: Report, budget: Budget): IsoDate[] {
   const [from, to] = periodOf(child(element, 'TimePeriod'), ref, report);
   if (from === undefined || to === undefined) return [];
   const type = value(element, 'Type');
@@ -80,9 +87,8 @@ function daysOf(
     return Array.from({ length: count }, (_, i) => fromEpochDay(toEpochDay(from) + i * every));
   }
   if (whole && type === YEARLY_BY_DATE && every === 1 && startsOnItsDay(element, from)) {
-    const days = yearly(from, to).slice(0, occurrences);
-    spend(budget, days.length);
-    return days;
+    spend(budget, yearOf(to) - yearOf(from) + 1);
+    return yearly(from, to).slice(0, occurrences);
   }
   report.fault('Calendar', ref, 'Type');
   return [];
@@ -94,9 +100,14 @@ function assertDates(dates: Pattern['dates']): void {
   }
 }
 
-function ownPattern(calendar: XmlElement, ref: string, report: Report): Pattern {
+function ownPattern(
+  calendar: XmlElement,
+  ref: string,
+  report: Report,
+  file: Budget['file'],
+): Pattern {
   const pattern: Pattern = { week: new Map(), dates: new Map() };
-  const budget = { days: FILE_LIMITS.calendarDates as number };
+  const budget: Budget = { days: FILE_LIMITS.calendarDates, file };
   const except = (element: XmlElement, working: boolean): void => {
     for (const day of daysOf(element, ref, report, budget)) {
       pattern.dates.set(day, working);
@@ -134,6 +145,7 @@ export function readCalendars(
   );
   const elements = new Map(listed.map((c) => [value(c, 'UID'), c]));
   const resolved = new Map<string, Pattern>();
+  const file = { days: FILE_LIMITS.calendarDatesInFile as number };
   const resolve = (key: string, seen: ReadonlySet<string>): Pattern => {
     const done = resolved.get(key);
     if (done !== undefined) return done;
@@ -143,7 +155,7 @@ export function readCalendars(
       throw new ScheduleFileError('FILE_MALFORMED', 'Calendars are based on each other.');
     }
     const base = resolve(value(element, 'BaseCalendarUID'), new Set([...seen, key]));
-    const own = ownPattern(element, refOf(key, 0), report);
+    const own = ownPattern(element, refOf(key, 0), report, file);
     const merged = {
       week: new Map([...base.week, ...own.week]),
       dates: new Map([...base.dates, ...own.dates]),

@@ -67,6 +67,28 @@ describe('a recurring exception of a Project calendar', () => {
   });
 });
 
+describe('what expanding the exceptions of a calendar may cost', () => {
+  const tooLarge = (calendars: string): string =>
+    refusal(() => readMspXml(utf8(xml({ calendars })))).code;
+
+  it('is charged for every year looked at, not only for the days kept', () => {
+    const once = exception(
+      `${period('1900-01-01', '2199-12-31')}<Type>2</Type><Occurrences>1</Occurrences>`,
+    ).replace(/<\/?Exceptions>/g, '');
+    const repeats = Math.ceil(FILE_LIMITS.calendarDates / 300) + 1;
+    expect(tooLarge(calendar(`<Exceptions>${once.repeat(repeats)}</Exceptions>`))).toBe(
+      'FILE_TOO_LARGE',
+    );
+  });
+
+  it('has one limit for the whole file too', () => {
+    const full = exception(period('2000-01-01', '2010-01-01'));
+    const count = Math.ceil(FILE_LIMITS.calendarDatesInFile / 3654) + 1;
+    const calendars = Array.from({ length: count }, (_, i) => calendar(full, String(i + 1)));
+    expect(tooLarge(calendars.join(''))).toBe('FILE_TOO_LARGE');
+  });
+});
+
 describe('a Project XML that cannot be read faithfully', () => {
   const link = (type = '1', more = ''): string =>
     `<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>${type}</Type>` +
