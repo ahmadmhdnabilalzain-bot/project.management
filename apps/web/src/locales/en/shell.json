@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "progress": "Progress"
+    "progress": "Progress",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",
