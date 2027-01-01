@@ -86,7 +86,10 @@ const live = (list: IncidentNoticeList) =>
 /** The 48 hour notice of the federal rule. */
 const federalTimed = (list: IncidentNoticeList) => {
   const found = list.items.find(
-    (one) => one.ruleKey === 'authority.clock.fed_work_injury' && one.step === 1,
+    (one) =>
+      one.ruleKey === 'authority.clock.fed_work_injury' &&
+      one.step === 1 &&
+      one.status !== 'superseded',
   );
   if (found === undefined) throw new Error('No federal notice.');
   return found;
@@ -193,6 +196,27 @@ describe('classifying', () => {
     }
     const same = await classify(holder, incident, classification(incident));
     expect(same.statusCode, same.body).toBe(200);
+
+    const moved = classification(incident, 'lost_time', {
+      emirate: 'sharjah',
+      authorityArea: undefined,
+      reason: 'The gate is over the Sharjah border.',
+    });
+    const now = incidentDetailSchema.parse(same.json());
+    expect((await classify(holder, now, moved)).statusCode).toBe(200);
+    const kept = await run(
+      `select reason, site_emirate, site_authority_area from incident_class_history
+        where incident_id = $1 and case_id is null order by at`,
+      [incident.id],
+    );
+    expect(kept.rows).toEqual([
+      { reason: null, site_emirate: 'dubai', site_authority_area: 'dda' },
+      {
+        reason: 'The gate is over the Sharjah border.',
+        site_emirate: 'sharjah',
+        site_authority_area: null,
+      },
+    ]);
   });
 
   it('refuses a version that somebody else moved on', async () => {
@@ -400,8 +424,33 @@ describe('the authority notices', () => {
     const reason = 'No notice is owed.';
 
     await refused(put(manager, url, { reason }, notice.rowVersion), 403);
+    // Nor by taking the class or the place away first.
+    const now = incidentDetailSchema.parse((await get(manager, `/incidents/${mine.id}`)).json());
+    for (const changed of [
+      classification(now, 'first_aid', { reason: 'Only a graze.' }),
+      classification(now, 'fatality', { emirate: 'sharjah', reason: 'Another place.' }),
+    ]) {
+      await refused(classify(manager, now, changed), 403);
+    }
+    const downgraded = await classify(
+      holder,
+      now,
+      classification(now, 'medical_treatment', { reason: 'A second doctor disagrees.' }),
+    );
+    expect(downgraded.statusCode, downgraded.body).toBe(200);
+    const left = federalTimed(await notices(manager, mine.id));
+    await refused(
+      put(
+        manager,
+        `/incidents/${mine.id}/notices/${left.id}/not-required`,
+        { reason },
+        left.rowVersion,
+      ),
+      403,
+    );
     const other = await colleague(holder, 'hse_manager');
-    expect((await put(other, url, { reason }, notice.rowVersion)).statusCode).toBe(200);
+    const theirs = `/incidents/${mine.id}/notices/${left.id}/not-required`;
+    expect((await put(other, theirs, { reason }, left.rowVersion)).statusCode).toBe(200);
   });
 
   it('cannot have its rule rewritten by the application', async () => {

@@ -138,6 +138,9 @@ Each entry has a structured value: `{ recipient, appliesTo: { caseClasses[], eve
 - **The place of the site** (emirate and authority area) is stated at classification, because a project does not yet record it.
 - **Classification is a route**, `PUT .../incidents/{incidentId}/classification` with `If-Match`, used for the first class and for a later one (which needs a reason). The engine steps of section 5.1 come with the investigation.
 - **Notices:** `GET .../notices`, `PUT .../notices/{noticeId}/sent` and `.../not-required`. Method, reference and reason are shown only to the notifiers of the company that handles the incident. Reminders and the close check come with the investigation.
+- **A second classification needs a reason** for a change of class, occurrence, place or lost days. The reason and the facts are kept in `incident_class_history`: the audit log holds no text.
+- **After new facts, a notice judged not required is asked again.** The superseded row keeps its reason.
+- **A death:** whoever reported an incident that was ever classified as a fatality cannot change its class or place, or waive a notice of it.
 - **Who handles an incident:** a holder of the right in the reporting company or in the main contractor.
 
 ## 3. Data model

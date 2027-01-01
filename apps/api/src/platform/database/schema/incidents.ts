@@ -209,6 +209,11 @@ export const incidentClassHistory = pgTable(
     classBefore: text('class_before'),
     classAfter: text('class_after').notNull(),
     reason: text('reason'),
+    /** On the row of the event: the facts it was classified on. Null on the row of a case. */
+    siteEmirate: text('site_emirate'),
+    siteAuthorityArea: text('site_authority_area'),
+    occurrenceType: text('occurrence_type'),
+    lostDaysTotal: integer('lost_days_total'),
     byUserId: uuid('by_user_id').notNull(),
     at: instant('at').notNull(),
   },

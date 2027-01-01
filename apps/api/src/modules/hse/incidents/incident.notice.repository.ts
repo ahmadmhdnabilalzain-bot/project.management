@@ -11,6 +11,33 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 export type NoticeRow = typeof notices.$inferSelect;
 
 export class IncidentNoticeRepository {
+  /**
+   * Holds the incident until the transaction ends, so that a classification and the answer to a
+   * notice never decide on each other's old facts. Call it before reading either.
+   */
+  async lock(tx: TenantTransaction, incidentId: string): Promise<void> {
+    await tx
+      .select({ id: incidents.id })
+      .from(incidents)
+      .where(eq(incidents.id, incidentId))
+      .for('update');
+  }
+
+  /** Whether the event was ever classified as a death, whatever it is classified as now. */
+  async wasFatal(tx: TenantTransaction, incidentId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: incidentClassHistory.id })
+      .from(incidentClassHistory)
+      .where(
+        and(
+          eq(incidentClassHistory.incidentId, incidentId),
+          eq(incidentClassHistory.classAfter, 'fatality'),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async list(tx: TenantTransaction, incidentId: string): Promise<NoticeRow[]> {
     return tx
       .select()

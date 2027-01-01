@@ -78,7 +78,10 @@ export class IncidentNoticeService {
   ): Promise<IncidentNoticeList> {
     const { incident, notice } = await this.pending(tx, command);
     // Nobody alone both reports a death and decides that an authority is not told of it.
-    if (incident.class === 'fatality' && incident.reportedBy === command.caller.principal.userId) {
+    if (
+      incident.reportedBy === command.caller.principal.userId &&
+      (await this.deps.notices.wasFatal(tx, incident.id))
+    ) {
       throw hseForbidden();
     }
     this.guard('reason', input.reason);
@@ -94,6 +97,7 @@ export class IncidentNoticeService {
   }
 
   private async pending(tx: TenantTransaction, command: NoticeCommand) {
+    await this.deps.notices.lock(tx, command.incidentId);
     const incident = await this.deps.reads.visible(tx, command.caller, command.incidentId);
     assertHandles(command.caller.principal, incident, 'incident:notify_authority');
     const notice = (await this.deps.notices.list(tx, incident.id)).find(

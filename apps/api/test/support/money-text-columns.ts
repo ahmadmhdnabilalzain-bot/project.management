@@ -220,6 +220,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'incidents.site_authority_area': { notFreeText: 'A closed list (the service).' },
   'incidents.site_emirate': { notFreeText: 'A closed list (the contract).' },
   'incident_cases.injury_class': { notFreeText: 'A closed list (CHECK constraint).' },
+  'incident_class_history.occurrence_type': { notFreeText: 'A closed list (the contract).' },
+  'incident_class_history.site_authority_area': { notFreeText: 'A closed list (the service).' },
+  'incident_class_history.site_emirate': { notFreeText: 'A closed list (the contract).' },
   'incident_class_history.class_after': { notFreeText: 'A closed list (CHECK constraint).' },
   'incident_class_history.class_before': { notFreeText: 'A closed list (CHECK constraint).' },
   'incident_class_history.reason': {

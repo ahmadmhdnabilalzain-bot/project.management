@@ -13,7 +13,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { Caller } from '../hse.commands.js';
-import { referenceInvalid } from '../hse.errors.js';
+import { hseForbidden, referenceInvalid } from '../hse.errors.js';
 import { classFits } from './domain/classification.js';
 import { plannedNotices, type PlannedNotice } from './domain/notice.js';
 import { assertHandles } from './incident.access.js';
@@ -59,12 +59,21 @@ export class IncidentClassifyService {
     input: ClassifyIncident,
   ): Promise<void> {
     const { principal } = caller;
+    await this.deps.notices.lock(tx, id);
     const incident = await this.deps.reads.visible(tx, caller, id);
     assertHandles(principal, incident, 'incident:investigate');
     if (!CLASSIFIABLE.has(incident.status)) throw notClassifiable('Its stage takes no new class.');
     assertRowVersionMatches(expectedRowVersion, incident.rowVersion);
     const cases = await this.deps.incidents.cases(tx, id);
     const { area, changes } = this.checked(incident, cases, input);
+    // Nobody alone both reports a death and takes its class or its place away.
+    if (
+      changes.picture &&
+      incident.reportedBy === principal.userId &&
+      (await this.deps.notices.wasFatal(tx, id))
+    ) {
+      throw hseForbidden();
+    }
     const now = this.deps.clock.now();
 
     for (const one of input.cases) {
@@ -82,7 +91,10 @@ export class IncidentClassifyService {
     });
     // Lost the race after the check above: the version moved on while this call ran.
     if (!saved) throw new StaleVersionError(expectedRowVersion, expectedRowVersion + 1);
-    await this.deps.notices.history(tx, changedClasses(principal, incident, cases, input, now));
+    await this.deps.notices.history(
+      tx,
+      historyRows(principal, incident, cases, input, { area, changes, now }),
+    );
     await this.replaceNotices(tx, incident, input, { area, changes, now });
     await this.deps.audit.record(tx, {
       actorType: 'user',
@@ -96,8 +108,6 @@ export class IncidentClassifyService {
         authorityArea: incident.siteAuthorityArea,
       },
       after: { class: input.class, emirate: input.emirate, authorityArea: area },
-      // Screened above for money and identity numbers.
-      ...(input.reason === undefined ? {} : { reason: input.reason }),
     });
   }
 
@@ -229,12 +239,16 @@ function changesFacts(
   };
 }
 
-function changedClasses(
+/**
+ * One row for the event with the facts it was classified on and the reason, and one for each case
+ * whose class changed. The audit log keeps no text, so the reason lives here.
+ */
+function historyRows(
   principal: Principal,
   incident: StoredIncident,
   cases: readonly CaseRow[],
   input: ClassifyIncident,
-  now: Date,
+  { area, changes, now }: { area: Area | null; changes: Changes; now: Date },
 ) {
   const base = {
     tenantId: incident.tenantId,
@@ -250,7 +264,16 @@ function changedClasses(
       ? []
       : [{ ...base, caseId: one.caseId, classBefore: before, classAfter: one.injuryClass }];
   });
-  return incident.class === input.class
-    ? ofCases
-    : [{ ...base, caseId: null, classBefore: incident.class, classAfter: input.class }, ...ofCases];
+  if (incident.class !== null && !changes.picture && !changes.days) return ofCases;
+  const event = {
+    ...base,
+    caseId: null,
+    classBefore: incident.class,
+    classAfter: input.class,
+    siteEmirate: input.emirate,
+    siteAuthorityArea: area,
+    occurrenceType: input.occurrenceType ?? null,
+    lostDaysTotal: input.cases.reduce((total, one) => total + one.lostDays, 0),
+  };
+  return [event, ...ofCases];
 }
