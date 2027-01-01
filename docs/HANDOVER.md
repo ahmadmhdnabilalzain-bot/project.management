@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 17:15 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Nothing is merged today and nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 17:15 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Merged today: #520 (corrected tests, CI, documents; no feature). Nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §34), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -178,7 +178,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `6c61d5f8` (#514). Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
+`main` is at `d43ff817` (#520, merged at 17:17 with every check green: the dates that expired, and the queue of the browser checks). Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 
 **W37, the tester of `main`** (`session_01VEtrwnvmpzwxHcTxhppMC9`, L-107): walks the whole product from an empty database as every party, keeps `docs/testing/proof-of-main.md` and corrects what it finds. It took the place of W29, whose session is archived: the bill of quantities stands on `claude/p5-boq-design` (#521, review says FIX) and `claude/p5-boq-structure`, and goes on when a place is free.
 
-**Found on 1 January:** Web e2e was red on `main` because a browser test typed the date 30 December 2026. Two API tests (`blocker-choices`, `blocker-files`) typed the same date. All are corrected in #520; W37 looks for more dates that expire. GitHub runs only about five of our jobs at once: W27 makes the browser checks run on pull requests that are ready, and splits them.
+**Found on 1 January:** Web e2e was red on `main` because a browser test typed the date 30 December 2026. Two API tests (`blocker-choices`, `blocker-files`) typed the same date. All are corrected on `main` since #520; W37 looks for more dates that expire. GitHub runs only about five of our jobs at once: W27 makes the browser checks run on pull requests that are ready, and splits them.
 
 **After those:** material samples (M16, after M02-6a), M04-8, P-GOV, M23-5a and after, the hints (M20), release 5.
 
@@ -230,7 +230,6 @@ The exact points of each FIX were sent to the worker's session. "FIX sent" means
 | #526, then #495 | Spelling of a discipline; inspection screens | **MERGE** (`28f92c5c`, `1f2c1dba`; #495 moved to `e2cc3ae2` for two small corrections that the leader reads). Left: the walk, main, checks (W2) |
 | #533 | Kinds of tender owner | **MERGE** (`0175ea6b`; `690b3334` changes one message). Left: the walk with the roles of #490, main, checks (W21) |
 | #539 | Library updates | **MERGE** (`a0336f33`; `a049e393` adds one check). Proven with old data on the new images. Left: main, checks (W27) |
-| #535 | Browser checks wait until a pull request is ready | Approved by the leader, merged into #520; close it after #520 |
 | #490 | Set-up screens | **MERGE** (`53dea833`), walked in five steps from empty. One more push with small corrections that the leader reads, then main and checks (W1) |
 | #554 | The page with the state of the system refused everybody | Found by W37, review runs |
 | #527, #531 | Dashboards, server; templates | Answered (`970bb5ef`), second look runs. The worst case takes 2 and 4 seconds (W9) |
@@ -280,7 +279,7 @@ The exact points of each FIX were sent to the worker's session. "FIX sent" means
 
 **Points open on #521** (head `964a36af`): only employer and contractor may read a rate (`con_money_side`, and exclude both price permissions for PMC and cost consultant); the finance role of the developer reads prices, not the representative; a subcontract bill gives the client and the consultants no grant, step or notice; the priced source file and its import are private; `currency` moves to the price tables and money is named `*_minor`; the amount and the input columns for each kind, lump sums included; the consultant's reading is checked in BOQ-2. The package on `claude/p5-boq-structure` has four open security points: do not ship it.
 
-**GitHub's machines are the bottleneck.** Until #535 is on `main` the leader cancels queued browser, story and CodeQL runs of drafts, and runs on heads that a review sent back. Before a merge all of them run in full on the head that is merged.
+**GitHub's machines are the bottleneck.** Since #520 drafts skip the browser, story and CodeQL checks, once their branch holds the new `main`. Until then the leader cancels queued browser, story and CodeQL runs of drafts, and runs on heads that a review sent back. Before a merge all of them run in full on the head that is merged.
 
 ### Open pull requests
 
