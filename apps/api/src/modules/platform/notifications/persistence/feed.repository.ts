@@ -5,6 +5,7 @@ import type { TenantTransaction } from '../../../../platform/database/tenant-tra
 import { users } from '../../../../platform/database/schema/users.js';
 import type { NotificationLocale } from '../domain/notification-class.js';
 import type { NotificationViewer } from '../ports.js';
+import { inRunUpTo, standsForItsRun } from './feed-grouping.js';
 import { notifications } from './notification.schema.js';
 
 export type StoredNotification = typeof notifications.$inferSelect;
@@ -59,6 +60,7 @@ export function feedRows(
       .where(
         and(
           visibleTo(reader),
+          standsForItsRun(),
           page.before === undefined ? undefined : lt(notifications.seq, page.before),
           page.unreadOnly ? isNull(notifications.readAt) : undefined,
         ),
@@ -97,7 +99,7 @@ export async function setRead(
       and(
         visibleTo(reader),
         isNull(notifications.readAt),
-        'id' in which ? eq(notifications.id, which.id) : lte(notifications.seq, which.upToSeq),
+        'id' in which ? inRunUpTo(which.id) : lte(notifications.seq, which.upToSeq),
       ),
     );
 }
