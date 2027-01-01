@@ -22,13 +22,25 @@ COMPOSE = """services:
     image: valkey/valkey:9.2.1-alpine
 """
 TEST = "export const POSTGRES_IMAGE = '{image}';\n"
+ADMIN = "FROM postgres:{tag}{digest} AS os-fixes\nFROM os-fixes AS runtime\n"
+DIGEST = "@sha256:" + "a" * 64
+OTHER_DIGEST = "@sha256:" + "b" * 64
 
 
-def build_tree(root: Path, compose_tag="18.7-alpine", digest="", test_image="postgres:18.7-alpine") -> None:
+def build_tree(
+    root: Path, compose_tag="18.7-alpine", digest=DIGEST, test_image="postgres:18.7-alpine",
+    admin_tag=None, admin_digest=None,
+) -> None:
     (root / "infra/docker").mkdir(parents=True)
     (root / "apps/api/test/support").mkdir(parents=True)
     (root / cpp.COMPOSE_FILE).write_text(COMPOSE.format(tag=compose_tag, digest=digest), encoding="utf-8")
     (root / cpp.TEST_FILE).write_text(TEST.format(image=test_image), encoding="utf-8")
+    (root / "infra/render/admin").mkdir(parents=True)
+    admin = ADMIN.format(
+        tag=compose_tag if admin_tag is None else admin_tag,
+        digest=digest if admin_digest is None else admin_digest,
+    )
+    (root / "infra/render/admin/Dockerfile").write_text(admin, encoding="utf-8")
 
 
 def run_main(root: Path) -> tuple[int, str, str]:
@@ -54,6 +66,33 @@ class PostgresPinTests(unittest.TestCase):
     def test_digest_suffix_is_ignored(self):
         root = self.tree(digest="@sha256:" + "a" * 64)
         self.assertEqual(run_main(root)[0], 0)
+
+    def test_a_deployed_image_with_another_digest_fails_and_names_both_files(self):
+        code, _, err = run_main(self.tree(admin_digest=OTHER_DIGEST))
+        self.assertEqual(code, 1)
+        self.assertIn("infra/render/admin/Dockerfile", err)
+        self.assertIn(cpp.COMPOSE_FILE, err)
+
+    def test_a_deployed_image_with_another_tag_fails(self):
+        self.assertEqual(run_main(self.tree(admin_tag="18.6-alpine"))[0], 1)
+
+    def test_a_further_postgres_stage_without_a_digest_is_refused(self):
+        for line in (
+            "FROM postgres:18.7-alpine AS extra",
+            "FROM --platform=linux/amd64 postgres:18.7-alpine",
+            "from docker.io/library/postgres",
+        ):
+            with self.subTest(line):
+                root = self.tree()
+                with (root / cpp.ADMIN_FILE).open("a", encoding="utf-8") as file:
+                    file.write(line + "\n")
+                code, _, err = run_main(root)
+                self.assertEqual(code, 2)
+                self.assertIn("without a digest", err)
+
+    def test_a_deployed_image_without_a_digest_cannot_be_checked(self):
+        self.assertEqual(run_main(self.tree(admin_digest=""))[0], 2)
+        self.assertEqual(run_main(self.tree(digest=""))[0], 2)
 
     def test_different_major_fails_and_names_both_files(self):
         code, _, err = run_main(self.tree(compose_tag="19.0-alpine"))

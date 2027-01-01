@@ -16,6 +16,7 @@ import {
   removeContractPartyRoute,
   updateContractRoute,
   ALL_ROUTES,
+  healthDetailsRoute,
   INSPECTION_ROUTES,
   getSiteSettingsRoute,
   getEditableSiteSettingsRoute,
@@ -231,8 +232,8 @@ import {
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
-import { COMPANY_PEOPLE_ROUTES } from './modules/tenancy/company.contract.js';
-import { PROJECT_SETUP_ROUTES } from './modules/tenancy/project-setup.contract.js';
+import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
+import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
 import {
   getStageRoute,
   markEarlyWorksRoute,
@@ -273,6 +274,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   listRegisterLocationsRoute,
   appointRoleRoute,
   removeRoleRoute,
+  healthDetailsRoute,
 ];
 
 /**

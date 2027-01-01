@@ -17,6 +17,7 @@ describe('tenancy enum lists', () => {
     ['MFA_STATUSES', schema.MFA_STATUSES, contracts.MFA_STATUSES],
     ['LOCALES', schema.LOCALES, contracts.LOCALES],
     ['EMIRATES', schema.EMIRATES, contracts.EMIRATES],
+    ['HOST_PARTY_TYPES', schema.HOST_PARTY_TYPES, contracts.HOST_PARTY_TYPES],
   ])('%s: database CHECK values equal the contract values', (_name, inSchema, inContracts) => {
     expect([...inSchema]).toEqual([...inContracts]);
   });

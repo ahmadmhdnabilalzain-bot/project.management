@@ -1,21 +1,20 @@
 /** Setting a project up (P-INSTALL). Company routes of the host: see `project-setup.resource.ts`. */
+import { z } from 'zod';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
 import {
   abacConditionsSchema,
-  defineRoute,
   inviteParticipantSchema,
   PARTICIPANT_STATUSES,
-  PARTY_TYPES,
-  PROBLEM_CONTENT_TYPE,
-  problemDetailsSchema,
   roleKeySchema,
-} from '@pm/contracts';
-import { z } from 'zod';
-import { HOST_PARTY_TYPES } from '../../platform/database/schema/tenancy-enums.js';
+} from './index.js';
+import { PARTY_TYPES } from './party-catalogue.js';
+import { HOST_PARTY_TYPES } from './register-values.js';
 
 const NAME_MAX_LENGTH = 200;
 const MAX_ROLES_AT_SEATING = 10;
 
-export const projectIdParamSchema = z.uuid();
+export const registerProjectIdSchema = z.uuid();
 export const participantIdParamSchema = z.uuid();
 export const projectMemberIdParamSchema = z.uuid();
 export const roleKeyParamSchema = roleKeySchema;
@@ -74,6 +73,24 @@ export const seatPersonSchema = z.strictObject({
 });
 export type SeatCompany = z.infer<typeof seatPersonSchema>;
 
+export const assignableRolesQuerySchema = z.strictObject({
+  /** The member of the company the role would be for. */
+  userId: z.uuid(),
+});
+export type AssignableRolesQuery = z.infer<typeof assignableRolesQuerySchema>;
+
+export const assignableRolesSchema = z.object({
+  data: z.array(
+    z.object({
+      roleKey: z.string(),
+      /** The role is limited by discipline, or by location: say which, or `all`. */
+      needsDisciplines: z.boolean(),
+      needsLocations: z.boolean(),
+    }),
+  ),
+});
+export type AssignableRoles = z.infer<typeof assignableRolesSchema>;
+
 export const projectSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -86,6 +103,7 @@ export const participationSchema = z.object({
   participantId: z.uuid(),
   organisationId: z.uuid(),
   organisationName: z.string(),
+  organisationNameAr: z.string().nullable(),
   partyType: z.enum(PARTY_TYPES),
   status: z.enum(PARTICIPANT_STATUSES),
   isHost: z.boolean(),
@@ -111,7 +129,14 @@ export const projectListSchema = z.object({ data: z.array(projectSchema), page }
 export type ProjectList = z.infer<typeof projectListSchema>;
 export const participationListSchema = z.object({ data: z.array(participationSchema), page });
 export type ParticipationList = z.infer<typeof participationListSchema>;
-export const seatListSchema = z.object({ data: z.array(seatSchema), page });
+/** A seat as listed, with what the caller may do to it. */
+export const listedSeatSchema = seatSchema.extend({
+  mayGiveRole: z.boolean(),
+  removableRoles: z.array(z.string()),
+  mayUnseat: z.boolean(),
+});
+export type ListedSeat = z.infer<typeof listedSeatSchema>;
+export const seatListSchema = z.object({ data: z.array(listedSeatSchema), page });
 export type SeatList = z.infer<typeof seatListSchema>;
 
 const problem = (description: string) => ({
@@ -199,6 +224,15 @@ export const listSeatsRoute = defineRoute({
   responses: { 200: { description: 'One page.', schema: seatListSchema }, ...common },
 });
 
+export const listAssignableRolesRoute = defineRoute({
+  operationId: 'listAssignableRoles',
+  method: 'get',
+  path: `${PARTICIPANTS}/{participantId}/assignable-roles`,
+  summary: 'The roles the caller may give this member on this appointment.',
+  tags,
+  responses: { 200: { description: 'The roles.', schema: assignableRolesSchema }, ...common },
+});
+
 export const seatPersonRoute = defineRoute({
   operationId: 'seatPerson',
   method: 'post',
@@ -213,7 +247,7 @@ export const seatPersonRoute = defineRoute({
   },
 });
 
-export const assignRoleRoute = defineRoute({
+export const assignProjectRoleRoute = defineRoute({
   operationId: 'assignProjectRole',
   method: 'post',
   path: ROLES,
@@ -240,7 +274,7 @@ export const removeSeatRoute = defineRoute({
   },
 });
 
-export const removeRoleRoute = defineRoute({
+export const removeProjectRoleRoute = defineRoute({
   operationId: 'removeProjectRole',
   method: 'delete',
   path: `${ROLES}/{roleKey}`,
@@ -259,8 +293,9 @@ export const PROJECT_SETUP_ROUTES = [
   appointCompanyRoute,
   activateParticipantRoute,
   listSeatsRoute,
+  listAssignableRolesRoute,
   seatPersonRoute,
-  assignRoleRoute,
-  removeRoleRoute,
+  assignProjectRoleRoute,
+  removeProjectRoleRoute,
   removeSeatRoute,
 ] as const;

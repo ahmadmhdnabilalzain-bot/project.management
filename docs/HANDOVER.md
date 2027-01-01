@@ -1,8 +1,8 @@
 # Handover
 
-**Last updated:** 2027-01-01, 16:20 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Nothing is merged today and nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 18:00 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Merged today: #520 (corrected tests, CI, documents; no feature). A package of nine approved pull requests is on its way in #559. Nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §34), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
@@ -178,7 +178,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `6c61d5f8` (#514). Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
+`main` is at `d43ff817` (#520, merged at 17:16 with every check green: the dates that expired, and the queue of the browser checks). Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -186,7 +186,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W2 | `session_01VEtrwjeaRa6qkKar69Hswv` | One rule for the spelling of a discipline, #495, #501, rest of M07-2a |
 | W3 | `session_01VEtrwjEngZMcZzC47PXbaR` | Meetings #411, #500, #506 |
 | W4 | `session_01VEtrwoSJ6tr7i7XDWYdzKJ` | Daily report #494, its second half, M06-7a |
-| W5 | `session_01VEtrwn3k1EVYueWTebdih4` | #503, M11-3a, M11-5a, M11-8a |
+| W5 | `session_01VEtrwn3k1EVYueWTebdih4` | #503, rest of M11-2a, M11-3a, M11-5a, M11-8a |
 | W6 | `session_01VEtrwnHEMgsFZXFrsx9p9s` | #502, #449, pins on the drawing page |
 | W7 | `session_01VEtrwnhwQnn7KURjHu2VQv` | P-DOC2, M02-8a, M02-13b |
 | W8 | `session_01VEtrwnUdi9HoWLzgPDUcUK` | P-ENG2, P-NTF3 |
@@ -212,7 +212,7 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 
 **W37, the tester of `main`** (`session_01VEtrwnvmpzwxHcTxhppMC9`, L-107): walks the whole product from an empty database as every party, keeps `docs/testing/proof-of-main.md` and corrects what it finds. It took the place of W29, whose session is archived: the bill of quantities stands on `claude/p5-boq-design` (#521, review says FIX) and `claude/p5-boq-structure`, and goes on when a place is free.
 
-**Found on 1 January:** Web e2e was red on `main` because a browser test typed the date 30 December 2026. Two API tests (`blocker-choices`, `blocker-files`) typed the same date. All are corrected in #520; W37 looks for more dates that expire. GitHub runs only about five of our jobs at once: W27 makes the browser checks run on pull requests that are ready, and splits them.
+**Found on 1 January:** Web e2e was red on `main` because a browser test typed the date 30 December 2026. Two API tests (`blocker-choices`, `blocker-files`) typed the same date. All are corrected on `main` since #520; W37 looks for more dates that expire. GitHub runs only about five of our jobs at once: W27 makes the browser checks run on pull requests that are ready, and splits them.
 
 **After those:** material samples (M16, after M02-6a), M04-8, P-GOV, M23-5a and after, the hints (M20), release 5.
 
@@ -220,43 +220,89 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 
 The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of them carry a mark that some local commits were never pushed. The ones looked at belong to slices that are on `main` or in an open pull request; not every branch was compared.
 
-### State of the reviews on 1 January 2027, 16:20 UTC
+### The package on its way: #559
+
+GitHub runs about five of our jobs at once, and a full run has more than twenty. So the leader joined the approved branches into `claude/nifty-galileo-ulmd49` (#559), where the checks run once for all of them. Inside, each reviewed, walked in the running app by its worker, and its last corrections read by the leader:
+
+| PR | What | Head inside |
+| --- | --- | --- |
+| #411 | Minutes of a meeting, server; migration **0102** | `b96fff13` |
+| #539 | Library updates | `b7c2ecb0` |
+| #526, #495 | One spelling of a discipline; screens of inspection requests | `705b380c` |
+| #490 | Set-up screens for companies, projects and roles | `79cd3d98` |
+| #555 | NestJS and Fastify together; takes the place of #432 | `535a37dc` |
+| #533 | Tenders of an owner, server; migration **0103** (`m14_1a_owner`) | `2f8dd7ed` |
+| #554, #558 | The state of the system page opens for the host's administrator; a clear answer on the blocker page (found by W37) | `8025a636`, `5786b490` |
+| – | The demo data is checked in about half the time: the job `governance` was cancelled at its limit of five minutes | leader |
+
+After the merge: close those pull requests with a word that #559 holds them, and #512 and #432 of Dependabot if they bring nothing more. The next free number is then **0104**. W37 walks the package on `main` before anything in it counts as proven.
+
+### State of the reviews on 1 January 2027, 18:00 UTC
+
+The exact points of each FIX were sent to the worker's session. Look at the top of the pull request for the newest head.
 
 | PR | What | Result |
 | --- | --- | --- |
-| #411 | Minutes of a meeting, server | **MERGE** at `c54eb63a`. Holds migration number **0102**. Before the merge: number it, walk it on the running app, whole API suite (W3) |
-| #416 | Reference of construction rules | FIX: a false "another emirate" on every project, and a rule without a test (W19). Rulings: §34 |
-| #449 | Notes on drawings, server | FIX: proof as client and consultant; an old tab can share the wrong layer (W6) |
-| #521 | Design of the bill of quantities | FIX: parties that could read prices; its worker is archived, the points stand below |
-| #522, #525 | Design and calculation of the programme | FIX twice: no point of the first review was closed; the list was sent again; #525 waits for the design (W28) |
-| #526 | Spelling of a discipline | FIX: new records must be written in upper case (W2) |
-| #527 | Dashboards, server | FIX: returned submittals missing, hidden rows empty a card, ball in court per design (W9) |
-| #529 | Progress curves, server | FIX: too slow for 2,000 activities; certified progress counts by the day of the decision (W11) |
-| #503 | Staff document screens | FIX: the papers of a removed company lose its name; no proof with the real sign-in (W5) |
-| #533 | Kinds of tender owner | FIX: two guards without a test. Decided: when the developer has no login, a consultant host may run its tender (W21) |
-| #534 | Checking a signature, server | FIX: a check can name a file that was never signed; login data stays with the signer's company (W26) |
-| #535 | Browser checks wait until a pull request is ready; three parts | Approved by the leader, merged into #520 |
+| #525 | Calculation of the programme | **MERGE** (`e4796657`), after #522 |
+| #348 | Hand-over of the records of a company that leaves | FIX sent: reminders of late claims stop; two texts of the notice (W20). Its two stages: RULINGS §35 |
+| #546 | Close-out package, server | FIX sent: a contractor sets its own due date at creation; a test with a real drawing (W16) |
+| #552 | Search | FIX sent at `89e7a27d`: response time tells about hidden words; one short query reads the project (W24) |
+| #553 | Reading and writing Primavera and MS Project files | FIX sent: recurring holidays, lost edits, duplicates, old Arabic files, bounds. No real file was ever tried (W28) |
+| #522, #550 | Design and routes of the programme | FIX sent: owner of a programme stored, one primary and one secondary constraint, two writers (W28) |
+| #557 | Kinds of submittal and the specification index | FIX sent: wrong stamped paper when the consultant answers before the safety reviewer (W13) |
+| #538, #545 | Variations; who is on site | Second look and first review run |
+| #564, #563, #562, #561, #560, #556, #551, #543, #541, #537, #536, #530, #502, #449, #416 | Ready for a review or a second look | Due, in the order of the lanes: #449, #502, #530; #541, #416; #543; #537; #536 after #529; #561 after #538; #560 after #550 |
+| #534, #524, #529, #531, #527, #503, #532, #544, #547, #548, #549, #540 | Answered or in correction | Second looks due when the top of the pull request says that all points are answered |
+
+**Written, not ready for a review yet:** #494, #500, #501, #505, #506, #523, #528, #542; #521 (no worker).
+
+**Decided by the leader on 1 January, binding for the slices named:**
+
+- Variations: the developer's finance role reads a price, the representative and the consultants do not. After an early warning the client sees its estimate, never the working quotation (M13).
+- Exports: the client's finance may export the claims list, which holds no amount. A suspended company neither asks for an export nor downloads one (P-DOC2).
+- Programme: only the main contractor that owns a programme writes it; other contractors write their own weekly commitments (PG slices).
+- Signatures: other companies check a signature online; the evidence file holds login data and stays with the signer's company (M03-4a).
+- Chat: with the client side in a channel, a contractor's administrator adds and removes only their own people. Without a consultant left, the contractor reads and does not write. The last administrator names another before leaving (M21).
+- Authorities: the host company uploads too; nobody accepts without the right to read (M12-2a).
+- Tender: a consultant host may run the tender of a developer without a login. The party model does not allow such a developer yet: L61-RECORD (W20).
+- Submittals get an optional location, so that a reviewer limited to places can decide (found by W37; W13 builds it).
+- The stage of a project gets a screen; until it is moved a new project takes no submittals (found by W37; W1 builds it).
+- Forms: consultants and the client side read submitted inspection and safety forms, never drafts; other checklists stay with the company (M18-3a).
+- Close-out: a provider asks for a new due date and does not set it; only its own as-built revisions count as its evidence (M15-1a, M15-2a).
+- Non-conformance: with two main contractors, who raises a report against a subcontractor chooses which of them answers. M07-7a is merged together with #549.
+- Authorities: two different people upload and accept, also within one company. Who marks a comment as done never confirms it (M12-2a, M12-3a).
+- Permits to work: a contractor never lifts the stop of a consultant or of the client side. Another contractor reads number, kind, place, time, state and holder only. Inductions are "declared by the holder" until M11-3a (M08-1a).
+- Daily report by location: the discipline limit does not count, the limit by place does (M06-6a).
+- Material inspections are built on #495, without waiting for it (M07-3a).
+- Dashboards: a decision names the person only inside the reader's own company, other companies by name; at most three widgets of one reader are read at once (M09-3a).
+- Releases: the manifest of a client copy holds no contacts; "trimmed" means switched off, no code is taken out; the record of a release stands in its tag (L59-RELEASE).
+- Programme: `programme` names the company that owns it. Another main contractor gets "not found". An activity has at most one primary and one secondary constraint.
+- Search: generated columns take the place of the separate index of ADR-0016; the amendment is written in #552.
+- Submittals: one person never answers both the consultant's and the safety review (M02-6a).
+- Assistant: nothing goes to an outside model before personal data is taken out; it uses the reference of rules within RULINGS §34 (M19-2a, M19-5a).
+
+**What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
 
 **Points open on #521** (head `964a36af`): only employer and contractor may read a rate (`con_money_side`, and exclude both price permissions for PMC and cost consultant); the finance role of the developer reads prices, not the representative; a subcontract bill gives the client and the consultants no grant, step or notice; the priced source file and its import are private; `currency` moves to the price tables and money is named `*_minor`; the amount and the input columns for each kind, lump sums included; the consultant's reading is checked in BOQ-2. The package on `claude/p5-boq-structure` has four open security points: do not ship it.
 
-**GitHub's machines are the bottleneck.** Until #535 is on `main` the leader cancels queued browser, story and CodeQL runs of drafts, and runs on heads that a review sent back. Before a merge all of them run in full on the head that is merged.
+**GitHub's machines are the bottleneck.** Since #520 drafts skip the browser, story and CodeQL checks, once their branch holds the new `main`. Until then the leader cancels queued browser, story and CodeQL runs of drafts, and runs on heads that a review sent back. Before a merge all of them run in full on the head that is merged.
 
 ### Open pull requests
 
-Where the table of reviews above says something newer, it counts. "Built" here means written, not yet built in the sense of L-107. Read "Handover (closing)" at the top of each. "Draft" names the migration that still needs a number.
+Where the table of reviews above says something newer, it counts. None of them is built in the sense of L-107. Read "Handover (closing)" at the top of each. "Draft" names the migration that still needs a number.
 
 | Order | PR | What it is | State | What is left |
 | --- | --- | --- | --- | --- |
 | 1 | #490 `claude/p4-install-screens` | Set-up screens for companies, projects and roles | Server approved, screens FIX | Points 1 to 5 of its screen review, each with a test (all in its handover): the company dialog that stays stuck, "Send again" only for an administrator's invitation, company names in Arabic on project pages, no part offered that the company already holds, a question before typed text is thrown away |
 | 2 | #495 `claude/p4-inspection-screens` | Screens of inspection requests | FIX, one item | In `raisableDisciplines`: a person without a limit is offered every discipline, also when a colleague is limited to one. Then a second look and the merge of main |
-| 3 | #501 `claude/p4-inspection-files` | Photos and files on an inspection request | Built, no review | A review (its four decisions are in its text), the whole API suite, draft `M07-2b`, clean checks |
+| 3 | #501 `claude/p4-inspection-files` | Photos and files on an inspection request | Written, no review | A review (its four decisions are in its text), the whole API suite, draft `M07-2b`, clean checks |
 | 4 | #411 `claude/p4-meeting-minutes` | Minutes: draft, items, issue | **MERGE** | The walk on the running app, the whole API suite, draft `M06-3a` as 0102 |
 | 5 | #500 `claude/p4-meeting-actions` | The life of an action | Approved apart from #411 | After #411: merge main, the whole API suite, draft `M06-4a`. `demo-story` stays red until #411 has its number |
 | 6 | #506 `claude/p4-meeting-minutes-screens` | Screens for minutes and actions | Unfinished, does not type-check | Fill `draft.companies` and `draft.people` in the API, rebuild the contracts, the tests, the walk of the Tuesday example. A company that was not invited has no way to find minutes |
-| 7 | #494 `claude/p4-daily-report` | The daily report | Built in part, no review | Four lint errors in `packages/contracts/src/site/reports.ts` (`message:` to `error:`), the whole API suite, mutation checks, a test through a real session, a security review (new definer function on attendance). Then its second half, amendments first. Draft `M06-6a` |
-| 8 | #503 `claude/p4-staff-document-screens` | Screens of company and staff documents | Built, no review | An independent review of its three new reads (they return names), the whole browser suite, main merged after #423. Scan upload comes later |
-| 9 | #505 `claude/p4-import-screens` | Work packages and locations from a file, on screen | Built, no review | The whole API suite, a security review (new routes, a file parser, two new dependencies), a file saved by real Excel, and the dialog fixes of #490 merged in |
-| 10 | #502 `claude/p4-dxf-upload` | A DXF on a drawing or a submittal | Built, no review | A review, the whole API suite and the browser tests, one DXF through a submittal on a real server with the converter on. Open: may the consultant also get the CAD file? Today no |
+| 7 | #494 `claude/p4-daily-report` | The daily report | Written in part, no review | Four lint errors in `packages/contracts/src/site/reports.ts` (`message:` to `error:`), the whole API suite, mutation checks, a test through a real session, a security review (new definer function on attendance). Then its second half, amendments first. Draft `M06-6a` |
+| 8 | #503 `claude/p4-staff-document-screens` | Screens of company and staff documents | Written, no review | An independent review of its three new reads (they return names), the whole browser suite, main merged after #423. Scan upload comes later |
+| 9 | #505 `claude/p4-import-screens` | Work packages and locations from a file, on screen | Written, no review | The whole API suite, a security review (new routes, a file parser, two new dependencies), a file saved by real Excel, and the dialog fixes of #490 merged in |
+| 10 | #502 `claude/p4-dxf-upload` | A DXF on a drawing or a submittal | Written, no review | A review, the whole API suite and the browser tests, one DXF through a submittal on a real server with the converter on. Open: may the consultant also get the CAD file? Today no |
 | 11 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
 | 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | FIX | The points of the review (see above), a second look, draft `P-NOTES` |
 | 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, its rulings are RULINGS §34. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
@@ -268,7 +314,7 @@ Dependabot opens such pull requests by itself after a merge and may renumber the
 
 ### Order of the migration numbers
 
-Main ends at **0101**; the next free number is 0102. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0101**; 0102 and 0103 are taken by #559, the next free number is 0104. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 

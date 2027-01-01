@@ -52,6 +52,8 @@ export async function startApp(options: {
   auth?: boolean;
   /** Set on every request, as the auth-session module will once a caller has signed in. */
   principal?: Principal;
+  /** The acting company of that principal, as the session source gives it to a company route. */
+  company?: PrincipalRequest['company'];
   /** Extra variables, laid over the base environment. */
   environment?: Readonly<Record<string, string>>;
 }) {
@@ -120,6 +122,7 @@ export async function startApp(options: {
     .addHook('onRequest', (request: PrincipalRequest, _reply, done) => {
       if (options.principal !== undefined) {
         request.principal = options.principal;
+        if (options.company !== undefined) request.company = options.company;
       }
       done();
     });

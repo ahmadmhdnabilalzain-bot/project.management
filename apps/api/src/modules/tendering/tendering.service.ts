@@ -5,12 +5,20 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { TenderAccess } from './tendering.access.js';
 import {
+  employerInvalid,
   parentContractInvalid,
   tenderForbidden,
   tenderNotFound,
   titleRequired,
 } from './tendering.errors.js';
-import type { NewTender, Tender, TenderCaller, TenderChange } from './tendering.model.js';
+import { KIND_RULES } from './tendering.kind-rules.js';
+import type {
+  NewTender,
+  Tender,
+  TenderCaller,
+  TenderChange,
+  TenderKind,
+} from './tendering.model.js';
 import type { TenderPosition, TenderRepository } from './tendering.repository.js';
 
 export interface TenderPage {
@@ -28,8 +36,8 @@ export interface TenderServiceDependencies {
 }
 
 /**
- * The header of a main contractor's own subcontract tender (design `docs/design/tender.md`, slice
- * S-1). Every method runs in the caller's scoped transaction. No event is raised: nothing may
+ * The headers of tenders: a main contractor's subcontract tender and the owner's main-contract and
+ * MEP tenders (design `docs/design/tender.md`, slice T-1). Every method runs in the caller's scoped transaction. No event is raised: nothing may
  * learn of a draft, and `tender.*` events reach tender members only.
  */
 export class TenderService {
@@ -60,31 +68,34 @@ export class TenderService {
   }
 
   /** Also asked before a stored answer is replayed. */
-  async assertMayCreate(tx: TenantTransaction, caller: TenderCaller): Promise<void> {
+  async assertMayCreate(
+    tx: TenantTransaction,
+    caller: TenderCaller,
+    kind: TenderKind,
+  ): Promise<void> {
     this.deps.access.require(caller, 'tender_package:create');
-    const { repository } = this.deps;
-    if (!(await repository.isMainContractor(tx, caller.projectId, caller.participantId))) {
-      throw tenderForbidden();
-    }
+    const runs = await this.deps.repository.isActiveParty(
+      tx,
+      caller.projectId,
+      caller.participantId,
+      KIND_RULES[kind].runner,
+    );
+    if (!runs) throw tenderForbidden();
   }
 
   async create(tx: TenantTransaction, caller: TenderCaller, input: NewTender): Promise<Tender> {
-    await this.assertMayCreate(tx, caller);
-    await this.deps.access.requireStage(tx, caller, 'tender_package:create');
+    await this.assertMayCreate(tx, caller, input.kind);
+    await this.deps.access.requireStage(tx, caller, 'tender_package:create', input.kind);
     this.checkText(input);
     const { repository, clock } = this.deps;
-    const { principal, projectId, participantId } = caller;
-    if (
-      !(await repository.isOwnMainContract(tx, projectId, input.parentContractId, participantId))
-    ) {
-      throw parentContractInvalid();
-    }
+    const { principal, projectId } = caller;
+    const references = await this.references(tx, caller, input);
     const now = clock.now();
     const id = await repository.insert(tx, {
       tenantId: principal.tenantId,
       projectId,
       kind: input.kind,
-      parentContractId: input.parentContractId,
+      ...references,
       titleEn: input.titleEn ?? null,
       titleAr: input.titleAr ?? null,
       scopeLabel: input.scopeLabel ?? null,
@@ -104,7 +115,7 @@ export class TenderService {
   ): Promise<Tender> {
     const before = await this.requireTender(tx, caller, id);
     this.deps.access.require(caller, 'tender_package:edit', id);
-    await this.deps.access.requireStage(tx, caller, 'tender_package:edit');
+    await this.deps.access.requireStage(tx, caller, 'tender_package:edit', before.kind);
     this.checkText(change);
     const merged = { ...before, ...definedOnly(change) };
     if (merged.titleEn === null && merged.titleAr === null) throw titleRequired();
@@ -114,6 +125,24 @@ export class TenderService {
       updatedAt: this.deps.clock.now(),
     });
     return this.record(tx, caller, 'tender.draft_changed', id, Object.keys(definedOnly(change)));
+  }
+
+  /** What the new tender points at, checked: a contract of the caller's, or the developer. */
+  private async references(tx: TenantTransaction, caller: TenderCaller, input: NewTender) {
+    const { repository } = this.deps;
+    const { projectId, participantId } = caller;
+    if (input.kind === 'subcontract') {
+      const { parentContractId } = input;
+      if (!(await repository.isOwnMainContract(tx, projectId, parentContractId, participantId))) {
+        throw parentContractInvalid();
+      }
+      return { parentContractId, employerParticipantId: null };
+    }
+    const { employerParticipantId } = input;
+    if (!(await repository.isActiveParty(tx, projectId, employerParticipantId, 'developer'))) {
+      throw employerInvalid();
+    }
+    return { parentContractId: null, employerParticipantId };
   }
 
   private async requireTender(
