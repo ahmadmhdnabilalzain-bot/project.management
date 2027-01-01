@@ -131,6 +131,8 @@ export function useFill(projectId: string, submission: FormSubmissionDetail) {
     // A version the server moved to while answers here are not saved: the person chooses.
     hasConflict: isNewer && isDirty,
     failure: isStale(failure) ? null : failure,
+    /** Which of the two did not happen: a refused submission may follow a good save. */
+    refused: save.error ? ('notSaved' as const) : ('notSubmitted' as const),
     changedWhileSigning,
     save: run(keep),
     review,

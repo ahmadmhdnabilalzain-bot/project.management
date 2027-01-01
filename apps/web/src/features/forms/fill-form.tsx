@@ -2,8 +2,9 @@ import type { FormSubmissionDetail } from '@pm/contracts';
 import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ErrorState } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
+import { FillFailure } from './fill-failure';
 import { useFormFiles } from './file-queries';
 import { FormSections } from './form-sections';
 import { answerErrors, resolve } from './model';
@@ -19,7 +20,10 @@ function focusFirstFault(within: HTMLElement | null): void {
   const chosen = [...(within?.querySelectorAll<HTMLInputElement>('input:checked') ?? [])].find(
     (input) => input.name === first.name,
   );
-  (chosen ?? first).focus();
+  const target = chosen ?? first;
+  target.focus({ preventScroll: true });
+  // The middle of the screen is clear of the header and of the buttons.
+  target.scrollIntoView?.({ block: 'center' });
 }
 
 /** A draft being filled in: save it half done, or sign and submit it. */
@@ -87,11 +91,9 @@ export function FillForm({
           </div>
         )}
         {failure && (
-          <ErrorState
-            title={t(errors.size > 0 ? 'fill.marked' : 'fill.refused')}
-            description={t('fill.refusedBody')}
+          <FillFailure
+            title={t(`fill.${fill.refused}${errors.size > 0 ? 'Marked' : ''}`)}
             error={failure}
-            headingLevel={2}
           />
         )}
         {fill.changedWhileSigning && <p role="alert">{t('fill.changedWhileSigning')}</p>}

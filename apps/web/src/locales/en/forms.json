@@ -34,16 +34,17 @@
     "signAndSubmit": "Sign and submit",
     "unsaved": "Changes not saved yet",
     "saved": "Draft saved",
-    "refused": "Not saved",
     "actions": "Save and submit",
-    "marked": "Not saved. Fix what is marked.",
-    "refusedBody": "Your answers are still on this screen.",
     "leave": "Your answers are not saved yet. Leave this form?",
     "conflict": "This form was saved somewhere else",
     "conflictBody": "Choose which answers to go on with. Nothing is replaced until you choose.",
     "keepMine": "Keep what is on this screen",
     "takeTheirs": "Use the saved answers",
-    "changedWhileSigning": "The answers changed. Check them and sign again."
+    "changedWhileSigning": "The answers changed. Check them and sign again.",
+    "notSaved": "Not saved",
+    "notSavedMarked": "Not saved. Fix what is marked.",
+    "notSubmitted": "Not submitted",
+    "notSubmittedMarked": "Not submitted. Fix what is marked."
   },
   "check": {
     "yes": "Yes",

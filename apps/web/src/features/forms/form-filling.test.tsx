@@ -297,6 +297,27 @@ describe('a save that is refused', () => {
     expect(chosen).toHaveAccessibleDescription('Write a note.');
   });
 
+  it('says_not_submitted_when_the_draft_was_saved_and_submitting_was_refused', async () => {
+    const user = userEvent.setup();
+    await open({
+      intercept: (route) =>
+        route.operationId === createFormSignatureChallengeRoute.operationId
+          ? Promise.reject(
+              apiError('VALIDATION_FAILED', 422, [
+                { path: 'values.area', message: 'FIELD_REQUIRED' },
+              ]),
+            )
+          : undefined,
+    });
+    await user.click(await screen.findByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('button', { name: 'Sign and submit' }));
+
+    const bar = screen.getByRole('region', { name: 'Save and submit' });
+    expect(await within(bar).findByText('Not submitted. Fix what is marked.')).toBeTruthy();
+    // By the buttons on a phone, so no bigger than what it has to say.
+    expect(within(bar).queryByRole('heading')).toBeNull();
+  });
+
   it('marks_a_required_checklist_item', async () => {
     await open();
     const item = await screen.findByRole('group', { name: /Walkways are clear/ });
