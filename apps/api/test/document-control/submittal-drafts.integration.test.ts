@@ -56,7 +56,7 @@ beforeAll(async () => {
     { submitIn: never, assertMaySubmit: never },
     { assertMay: never, recallIn: never, withdrawIn: never, startRevisionIn: never },
     { askAgain: never },
-    { blocking: never },
+    { forSubmit: never },
   );
 });
 

@@ -31,9 +31,12 @@ import {
   type Sheet,
   titleBlockPresent,
 } from './domain/checks.js';
+import { type CheckedDraft, checkedDraft } from './checked-draft.js';
 import * as repository from './precheck.repository.js';
 import type { NewResult, UploadedFile } from './precheck.repository.js';
 import { MAX_CHECKED_BYTES, sheetsOf } from './sheet-text.js';
+import type { SheetTextReader } from '../../../../platform/documents/overlay/sandbox.js';
+import type { PinoLogger } from 'nestjs-pino';
 
 /** A file over the limit is not read; any other failure of the store is one. */
 function tooLargeIsUnread(error: unknown): null {
@@ -48,6 +51,8 @@ export interface PrecheckDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly submittals: Pick<SubmittalRepository, 'find'>;
   readonly storage: Pick<ObjectStorage, 'readBytes'>;
+  readonly reader: SheetTextReader;
+  readonly logger: Pick<PinoLogger, 'warn'>;
   readonly audit: Pick<AuditWriter, 'record'>;
 }
 
@@ -116,14 +121,22 @@ export class PrecheckService {
   }
 
   /**
-   * The run of a submit: stored, and the findings that stop it. Nothing for a submittal that is no
-   * draft: the submit itself, or the replay of an earlier answer, speaks for it.
+   * The run of a submit: stored, and handed to the submit to hold its locked draft against. A
+   * submittal that is no draft is not checked: the replay of an earlier answer speaks for it.
    */
-  async blocking(target: PrecheckTarget): Promise<readonly PrecheckFinding[]> {
+  async forSubmit(target: PrecheckTarget): Promise<CheckedDraft> {
     const plan = await this.plan(target, (draft) => target.access.maySubmit(draft));
-    if (plan === null) return [];
+    if (plan === null) return checkedDraft(null);
     const findings = await this.store(target, plan, 'submit');
-    return findings.filter((found) => found.result === 'fail' && found.severity === 'block');
+    return checkedDraft({
+      rowVersion: plan.draft.rowVersion,
+      fileIds: plan.draft.files.map((file) => file.attachmentId),
+      // A drawing whose copy was not made yet has not been looked at.
+      unread:
+        needsSheets(plan.settings) &&
+        plan.files.some((file) => file.role === 'primary' && file.copyKey === null),
+      findings,
+    });
   }
 
   async read(target: PrecheckTarget, revisionNo?: number): Promise<PrecheckReport> {
@@ -301,6 +314,14 @@ export class PrecheckService {
     const bytes = await this.deps.storage
       .readBytes(file.copyKey, MAX_CHECKED_BYTES, AbortSignal.timeout(30_000))
       .catch(tooLargeIsUnread);
-    return bytes === null ? [] : sheetsOf(bytes);
+    if (bytes === null) return [];
+    const { sheets, fault } = await sheetsOf(bytes, this.deps.reader);
+    if (fault !== null) {
+      this.deps.logger.warn(
+        { attachmentId: file.id, fault },
+        'A drawing could not be read for its checks',
+      );
+    }
+    return sheets;
   }
 }

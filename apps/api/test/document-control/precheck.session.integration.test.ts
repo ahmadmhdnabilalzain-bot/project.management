@@ -80,7 +80,7 @@ async function ran(who: Person, id: string): Promise<PrecheckReport> {
 }
 const findings = (report: PrecheckReport) =>
   report.data.map(({ checkKey, result, detailCode }) => [checkKey, result, detailCode]);
-const stored = async (id: string) =>
+const stored = async (id: string): Promise<unknown[]> =>
   (
     await run(
       `select r.check_key, r.result, r.run_kind from submittal_precheck_results r
@@ -111,7 +111,9 @@ describe('a drawing whose title block lacks its revision', () => {
 
     expect(refused.statusCode, refused.body).toBe(422);
     expect(refused.json<{ code: string }>().code).toBe('PRE_SUBMISSION_CHECK_FAILED');
-    expect(refused.body).toContain('checks.title_block_present.files.');
+    expect(refused.json<{ errors: unknown }>().errors).toEqual([
+      { path: 'checks.title_block_present.files.0.revision', message: 'TITLE_BLOCK_FIELD_MISSING' },
+    ]);
     expect((await read('engineer', id)).state).toBe('draft');
     expect(await stored(id)).toContainEqual({
       check_key: 'title_block_present',
@@ -202,6 +204,65 @@ describe('a dry run', () => {
   });
 });
 
+describe('what a run leaves alone', () => {
+  it('leaves the bytes of the file as they were', async () => {
+    const bytes = await sheet(NO_REVISION);
+    const id = await draftWith(bytes);
+    const [file] = (await read('engineer', id)).files;
+    const key = await copyKeyOf(file?.attachmentId ?? '');
+
+    await ran('engineer', id);
+    await command('engineer', id, 'submit');
+
+    expect(await storage.readBytes(key, bytes.length)).toEqual(bytes);
+  });
+
+  it('keeps the severity an earlier run was made under', async () => {
+    const id = await draftWith(await sheet(NO_REVISION));
+    await ran('engineer', id);
+    const severities = async (): Promise<unknown[]> =>
+      (
+        await run(
+          `select r.severity from submittal_precheck_results r
+             join submittal_revisions v on v.id = r.submittal_revision_id
+            where v.submittal_id = $1 and r.check_key = 'title_block_present'`,
+          [id],
+        )
+      ).rows as unknown[];
+
+    expect((await save('librarian', titleBlock('warn'))).statusCode).toBe(200);
+
+    expect(await severities()).toEqual([{ severity: 'block' }]);
+    expect((await save('librarian', titleBlock('block'))).statusCode).toBe(200);
+  });
+});
+
+describe('what the page shows', () => {
+  it('is the latest run, also after a submit was refused', async () => {
+    const id = await draftWith(await sheet(NO_REVISION));
+    await command('engineer', id, 'submit');
+    expect((await save('librarian', titleBlock('warn'))).statusCode).toBe(200);
+
+    const report = await ran('engineer', id);
+
+    expect(report.data.find((found) => found.checkKey === 'title_block_present')).toMatchObject({
+      severity: 'warn',
+    });
+    expect((await save('librarian', titleBlock('block'))).statusCode).toBe(200);
+  });
+
+  it('leaves out a check the project does not hold this kind to', async () => {
+    const elsewhere: PrecheckSetting = { ...titleBlock('block'), kinds: ['drawing'] };
+    expect((await save('librarian', elsewhere)).statusCode).toBe(200);
+    const id = await draftWith(await sheet(NO_REVISION));
+
+    const report = await ran('engineer', id);
+
+    expect(report.data.map((found) => found.checkKey)).not.toContain('title_block_present');
+    expect((await save('librarian', titleBlock('block'))).statusCode).toBe(200);
+  });
+});
+
 describe('who the checks answer', () => {
   it('keeps a draft and its findings from every other company', async () => {
     const id = await draftWith(await sheet(NO_REVISION));
@@ -218,6 +279,8 @@ describe('who the checks answer', () => {
 
     expect(answer.statusCode, answer.body).toBe(200);
     expect((await save('engineer', titleBlock('warn'))).statusCode).toBe(403);
+    // Who keeps the register of their own drawings still does not set what they are held to.
+    expect((await save('checker', titleBlock('warn'))).statusCode).toBe(403);
   });
 
   it('keeps what a run found from being changed, even by the owner of the tables', async () => {

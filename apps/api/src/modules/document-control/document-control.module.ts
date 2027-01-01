@@ -84,6 +84,9 @@ import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { PrecheckController } from './submittals/precheck/precheck.controller.js';
 import { PrecheckService } from './submittals/precheck/precheck.service.js';
+import { SHEET_READER } from './submittals/precheck/sheet-text.js';
+import { readingOneAtATime } from '../../platform/documents/overlay/one-at-a-time.js';
+import type { SheetTextReader } from '../../platform/documents/overlay/sandbox.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
@@ -551,14 +554,29 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         ),
     },
     {
+      // Less memory than a background job: this runs beside the API, one file at a time.
+      provide: SHEET_READER,
+      useFactory: () =>
+        readingOneAtATime(
+          createOverlayCompositor({
+            limits: { timeoutMs: 20_000, maxMemoryBytes: 384 * 1024 * 1024 },
+          }),
+        ),
+    },
+    {
       provide: PrecheckService,
-      inject: [Database, ObjectStorage, AuditWriter, SubmittalRepository],
+      inject: [Database, ObjectStorage, AuditWriter, SubmittalRepository, SHEET_READER, PinoLogger],
       useFactory: (
         database: Database,
         storage: ObjectStorage,
         audit: AuditWriter,
         submittals: SubmittalRepository,
-      ) => new PrecheckService({ database, storage, audit, submittals }),
+        reader: SheetTextReader,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext(PrecheckService.name);
+        return new PrecheckService({ database, storage, audit, submittals, reader, logger });
+      },
     },
   ],
 })

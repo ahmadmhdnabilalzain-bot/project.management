@@ -161,14 +161,20 @@ export async function codesOf(
       and(eq(participants.projectId, projectId), eq(participants.organisationId, organisationId)),
     )
     .limit(1);
-  return { project: project?.code ?? null, organisation: party?.code || null };
+  return {
+    project: project?.code ?? null, // The column is empty, not null, for a party without a short code.
+    organisation: party === undefined || party.code === '' ? null : party.code,
+  };
 }
 
 export async function record(tx: TenantTransaction, rows: readonly NewResult[]): Promise<void> {
   if (rows.length > 0) await tx.insert(submittalPrecheckResults).values([...rows]);
 }
 
-/** The rows of the run to show: the last submit run, or else the last run. */
+/**
+ * The rows of the last run. A sent revision takes no further run, so its last is that of its
+ * submit.
+ */
 export async function lastRun(
   tx: TenantTransaction,
   revisionId: string,
@@ -177,10 +183,7 @@ export async function lastRun(
     .select({ runId: submittalPrecheckResults.runId })
     .from(submittalPrecheckResults)
     .where(eq(submittalPrecheckResults.submittalRevisionId, revisionId))
-    .orderBy(
-      sql`${submittalPrecheckResults.runKind} = 'submit' desc`,
-      desc(submittalPrecheckResults.runAt),
-    )
+    .orderBy(desc(submittalPrecheckResults.runAt))
     .limit(1);
   if (last === undefined) return [];
   const rows = await tx

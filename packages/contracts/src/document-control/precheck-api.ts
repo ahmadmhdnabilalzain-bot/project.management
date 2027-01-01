@@ -119,7 +119,7 @@ export const readPrecheckRoute = defineRoute({
   operationId: 'readPrecheck',
   method: 'get',
   path: submittal,
-  summary: 'The findings of a revision: its submit run, or else its latest run.',
+  summary: 'The findings of the latest run over a revision.',
   tags: ['submittals'],
   responses: { 200: { description: 'The findings', schema: precheckReportSchema }, ...notThere },
 });

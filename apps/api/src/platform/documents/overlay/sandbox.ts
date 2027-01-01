@@ -15,6 +15,7 @@ import type { Size } from './placement.js';
 import type { Canonical } from './flatten.js';
 import type { OverlayRequest, OverlayResponse, OverlayValue, OverlayWork } from './protocol.js';
 import { withRewrite } from './qpdf.js';
+import type { RawSheet } from './sheet-words.js';
 import { sweepAbandoned } from './workspace.js';
 
 export interface OverlayLimits {
@@ -43,6 +44,11 @@ export interface PrintCompositor {
   printCopy(job: PrintJob, signal?: AbortSignal): Promise<PrintCopy>;
 }
 
+/** Reads where the text of each sheet stands. */
+export interface SheetTextReader {
+  sheetWords(source: Uint8Array, maxPages: number, signal?: AbortSignal): Promise<RawSheet[]>;
+}
+
 export interface CompositorOptions {
   readonly limits?: OverlayLimits;
   /** The built entry by default. */
@@ -67,7 +73,7 @@ export function createOverlayCompositor({
   limits = DEFAULT_OVERLAY_LIMITS,
   entry = new URL('./compose-child.js', import.meta.url),
   qpdfPath,
-}: CompositorOptions = {}): OverlayCompositor & PrintCompositor {
+}: CompositorOptions = {}): OverlayCompositor & PrintCompositor & SheetTextReader {
   const { maxOutputBytes = 256 * 1024 * 1024 } = limits;
   let swept: Promise<void> | undefined;
 
@@ -163,5 +169,7 @@ export function createOverlayCompositor({
     pageFrames: (source, signal) => run({ kind: 'frames', source }, signal) as Promise<Size[]>,
     compose: (job, signal) => run({ kind: 'compose', job }, signal) as Promise<Uint8Array>,
     printCopy: (job, signal) => run({ kind: 'print', job }, signal) as Promise<PrintCopy>,
+    sheetWords: (source, maxPages, signal) =>
+      run({ kind: 'words', source, maxPages }, signal) as Promise<RawSheet[]>,
   };
 }

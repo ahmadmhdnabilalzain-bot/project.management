@@ -32,7 +32,8 @@ export function nextMarkings(scheme: RevisionScheme, marking: string): readonly 
   if (!SHAPES[scheme].test(now)) return [];
   if (scheme === 'numeric') return [padded(Number(now) + 1, now.length)];
   if (scheme === 'alphabetic') return [afterLetters(now)];
-  const [letter = '', digits = ''] = [now.slice(0, 1), now.slice(1)];
+  const letter = now.slice(0, 1);
+  const digits = now.slice(1);
   const next = `${letter}${padded(Number(digits) + 1, digits.length)}`;
   return letter === 'P' ? [next, `C${padded(1, digits.length)}`] : [next];
 }

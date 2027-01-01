@@ -5,6 +5,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import { PDFDocument } from '@cantoo/pdf-lib';
+import { createOverlayCompositor } from '../../src/platform/documents/overlay/sandbox.js';
+import { SHEET_READER } from '../../src/modules/document-control/submittals/precheck/sheet-text.js';
+import { buildCompositor } from '../support/overlay-build.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
@@ -110,9 +113,6 @@ export async function join(name: Person): Promise<void> {
 
 export async function startStory(): Promise<void> {
   fixture = await startGrantsFixture({ poolMax: 6 });
-  // The fixture's migration generator (drizzle-kit, a development tool the app never loads)
-  // adds an enumerable `Array.prototype.random`, which the PDF reader refuses to run beside.
-  delete (Array.prototype as { random?: unknown }).random;
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
      values ($1, $2, 'Second contractor', '{enabling_contractor}')`,
@@ -147,8 +147,11 @@ export async function startStory(): Promise<void> {
       }),
     );
   }
+  const reader = await buildCompositor('submittal-story');
   app = await startAuthApp({}, undefined, fixture.database, [], (builder) => {
     builder.overrideProvider(ObjectStorage).useValue(storage);
+    // The same process production starts, from a build of its sources.
+    builder.overrideProvider(SHEET_READER).useValue(createOverlayCompositor({ entry: reader }));
   });
   for (const name of CAST) await join(name);
 }

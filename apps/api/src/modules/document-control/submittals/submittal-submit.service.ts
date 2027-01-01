@@ -45,15 +45,14 @@ import {
   assertNamesItsSheets,
   assertPointsAnswered,
 } from './submittal-submit.checks.js';
-import { assertNothingBlocked } from './precheck/precheck.errors.js';
-import type { PrecheckFinding } from '@pm/contracts';
+import type { CheckedDraft } from './precheck/checked-draft.js';
 import { TYPE_CODES } from './domain/type-codes.js';
 
 export interface SubmitTarget {
   readonly id: string;
   readonly expectedRowVersion: number;
-  /** What the checks run just before found set to `block`. */
-  readonly blocked?: readonly PrecheckFinding[];
+  /** What the checks run just before looked at. */
+  readonly checked: CheckedDraft;
 }
 
 export interface SubmitDependencies {
@@ -139,7 +138,7 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
-    assertNothingBlocked(target.blocked);
+    target.checked.assertStands(draft);
     // Resolved again: the index may have gained or retired the section since the draft was saved.
     const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
