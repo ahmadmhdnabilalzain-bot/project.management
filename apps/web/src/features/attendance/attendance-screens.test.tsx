@@ -14,6 +14,7 @@ import { seriousViolations } from '../../test/axe';
 import {
   attendanceHeadcount,
   fakeAttendance,
+  gate,
   type FakeAttendance,
 } from '../../test/fake-attendance';
 import { TEST_PROJECT } from '../../test/fake-api';
@@ -144,6 +145,53 @@ describe('the emergency list', () => {
     const possible = screen.getByRole('list', { name: 'Possibly on site' });
     expect(possible).toHaveTextContent('Card left at the gate');
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('names_each_gate_that_is_silent_and_when_it_was_last_heard', async () => {
+    await open(`${TODAY}/muster`, {
+      muster: {
+        at: '2026-03-02T05:20:00.000Z',
+        accountedFor: [],
+        lowAssurance: [],
+        unconfirmed: [],
+        gates: [
+          gate({ lastReceivedAt: '2026-03-02T04:00:00.000Z', silent: true }),
+          gate({ deviceId: '0190c7a1-0000-7000-8000-00000000d002', name: 'East gate' }),
+          gate({
+            deviceId: '0190c7a1-0000-7000-8000-00000000d003',
+            name: 'North gate',
+            lastReceivedAt: null,
+            silent: true,
+          }),
+        ],
+        complete: false,
+      },
+    });
+
+    const warning = await screen.findByRole('alert');
+    expect(warning).toHaveTextContent('People may be inside and missing from this list');
+    const [main, north, ...rest] = within(warning).getAllByRole('listitem');
+    expect(main).toHaveTextContent(/Main gate.*Last heard 2 Mar(ch)? 2026, 8:00/);
+    expect(north).toHaveTextContent(/North gate.*Never heard from/);
+    expect(rest).toEqual([]);
+    expect(warning).not.toHaveTextContent('East gate');
+    expect(warning).not.toHaveTextContent('more swipes');
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('warns_of_too_many_swipes_when_no_gate_is_silent', async () => {
+    await open(`${TODAY}/muster`, {
+      muster: {
+        at: '2026-03-02T05:20:00.000Z',
+        accountedFor: [],
+        lowAssurance: [],
+        unconfirmed: [],
+        gates: [gate()],
+        complete: false,
+      },
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('more swipes');
   });
 });
 

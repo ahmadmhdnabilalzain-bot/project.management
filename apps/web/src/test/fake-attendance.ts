@@ -65,6 +65,14 @@ export const present = (changes: Partial<Present> = {}): Present => ({
   ...changes,
 });
 
+export const gate = (changes: Partial<Muster['gates'][number]> = {}) => ({
+  deviceId: id('0d001'),
+  name: 'Main gate',
+  lastReceivedAt: '2026-03-02T05:18:00.000Z',
+  silent: false,
+  ...changes,
+});
+
 const stranger = present({
   eventId: id('0e002'),
   person: null,
@@ -100,6 +108,7 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       accountedFor: [present()],
       lowAssurance: [],
       unconfirmed: [{ ...stranger, reason: 'Card left at the gate' }],
+      gates: [gate()],
       complete: true,
     },
     [lateRoute.operationId]: server.late ?? {

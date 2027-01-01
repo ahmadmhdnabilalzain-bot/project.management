@@ -4,6 +4,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { MusterWarning } from './muster-warning';
 import { useNames } from './names';
 import { TODAY_PATH } from './paths';
 import { PersonList } from './person-list';
@@ -45,11 +46,7 @@ export function MusterPage() {
         />
       )}
       {muster.isPending && <Skeleton />}
-      {answer && !answer.complete && (
-        <p role="alert" className="mb-3 font-medium">
-          {t('incompleteList')}
-        </p>
-      )}
+      {answer && !answer.complete && <MusterWarning gates={answer.gates} />}
       {answer &&
         GROUPS.map((group) => (
           <Card
