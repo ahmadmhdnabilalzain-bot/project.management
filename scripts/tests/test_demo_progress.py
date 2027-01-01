@@ -70,6 +70,7 @@ class DemoProgressTest(unittest.TestCase):
             mock.patch.object(progress, "certify", lambda _, event: done.append(f"certify {event['verify']}")),
             mock.patch.object(progress, "raise_blocker", lambda _, row, __: done.append(f"blocker {row['day']}")),
             mock.patch.object(progress, "hold_due_meetings", lambda *_: 0),
+            mock.patch.object(progress, "minute_todays_meeting", lambda *_: done.append("minutes 0") or ""),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(progress.run({}, day), [])
@@ -85,6 +86,8 @@ class DemoProgressTest(unittest.TestCase):
         self.assertEqual(days, sorted(days))
         total = len(progress.claims(ROWS)) + len(progress.blockers())
         total += sum(event["verify"] is not None for event in progress.claims(ROWS))
+        # The minutes of today's meeting come last, and only in a run that enters everything.
+        self.assertEqual(days.pop(), 0)
         self.assertEqual(len(days), total)
 
     def test_a_blocker_that_is_there_is_left_alone_on_a_later_day(self) -> None:
@@ -104,6 +107,39 @@ class DemoProgressTest(unittest.TestCase):
         self.assertEqual(progress.hold_due_meetings({"consultant": chair}, datetime.date(2030, 1, 5)), 0)
 
         chair.get.assert_called_once_with("/meetings?to=2030-01-04&limit=200")
+
+    def test_todays_progress_meeting_is_held_and_its_minutes_issued_once(self) -> None:
+        today = datetime.date(2030, 1, 5)
+        chair, manager = mock.Mock(), mock.Mock()
+        chair.api.side_effect = manager.api.side_effect = lambda path: path
+        meeting = {"id": "m", "ref": "MOM-LH-ADF-PRG-0001", "status": "held"}
+        issued = {"items": [{"action": {"id": str(n)}} for n in range(3)] + [{"action": None}]}
+        answers = {
+            "/meetings?from=2030-01-05&to=2030-01-05&limit=200": {"items": [meeting]},
+            "/meetings/m/minutes": {"draft": None, "issued": issued},
+            "/meeting-actions/0": {"status": "open", "flagged": True, "rowVersion": 2},
+            "/meeting-actions/1": {"status": "reported_done", "flagged": False, "rowVersion": 2},
+        }
+        chair.get.side_effect = manager.get.side_effect = answers.__getitem__
+
+        progress.minute_todays_meeting({"consultant": chair, "manager": manager}, today)
+
+        chair.call.assert_not_called()
+        manager.call.assert_not_called()
+
+    def test_an_action_is_only_asked_of_a_company_with_a_login(self) -> None:
+        asked = {row[3] for row in progress.MINUTE_ITEMS if row[3] is not None}
+        self.assertLessEqual(asked, {"gc-ironbark", "lead-alder-finch"})
+
+    def test_no_progress_meeting_today_writes_nothing(self) -> None:
+        chair = mock.Mock()
+        chair.api.side_effect = lambda path: path
+        chair.get.return_value = {"items": []}
+
+        said = progress.minute_todays_meeting({"consultant": chair}, datetime.date(2030, 1, 5))
+
+        self.assertIn("no progress meeting today", said)
+        chair.call.assert_not_called()
 
     def test_a_claim_that_is_not_the_events_own_is_never_certified(self) -> None:
         consultant = mock.Mock()

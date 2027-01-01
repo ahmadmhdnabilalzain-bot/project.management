@@ -61,8 +61,7 @@ export function DateOutlook({ site }: { readonly site: Site }) {
             owner: nameOf(action.owner),
             due: date(action.dueDay),
           })}{' '}
-          {t('outlook.daysWon')}{' '}
-          <RecordLink to="communication/actions">{t('outlook.open')}</RecordLink>
+          {t('outlook.daysWon')}
         </p>
       )}
       {extended.map((c) => (

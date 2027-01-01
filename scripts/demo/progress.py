@@ -262,33 +262,107 @@ def raise_blocker(people: dict, row: dict, date: datetime.date) -> None:
     })  # fmt: skip
 
 
+def hold(chair, meeting: dict) -> None:
+    """Takes a meeting the chair has not held yet to held: agenda, attendance, closed."""
+    base = chair.api(f"/meetings/{meeting['id']}")
+    detail = chair.get(base)
+
+    def post(step: str, body: object, detail: dict, method: str = "POST") -> dict:
+        return chair.call(method, f"{base}/{step}", body, detail["rowVersion"])
+
+    if detail["status"] == "scheduled":
+        if not detail["agenda"]:
+            detail = post("agenda-items", {"titleEn": AGENDA[0], "titleAr": AGENDA[1]}, detail)
+        detail = post("issue-agenda", {}, detail)
+    if detail["status"] == "agenda_issued":
+        detail = post("open", {}, detail)
+    entries = [{"attendeeId": a["id"], "attendance": "present"} for a in detail["attendees"]]
+    if entries:
+        detail = post("attendance", {"entries": entries}, detail, "PUT")
+    post("close", {}, detail)
+
+
+NOT_HELD = ("scheduled", "agenda_issued", "in_progress")
+
+
 def hold_due_meetings(people: dict, today: datetime.date) -> int:
-    """Every meeting of an earlier day is held: agenda, attendance, closed. Today's may be ahead."""
+    """Every meeting of an earlier day is held. Today's may be ahead."""
     chair = people["consultant"]
     held = 0
     yesterday = today - datetime.timedelta(days=1)
     listed = chair.get(chair.api(f"/meetings?to={yesterday.isoformat()}&limit=200"))["items"]
     for meeting in listed:
-        if meeting["status"] not in ("scheduled", "agenda_issued", "in_progress"):
-            continue
-        base = chair.api(f"/meetings/{meeting['id']}")
-        detail = chair.get(base)
-
-        def post(step: str, body: object, detail: dict, method: str = "POST") -> dict:
-            return chair.call(method, f"{base}/{step}", body, detail["rowVersion"])
-
-        if detail["status"] == "scheduled":
-            if not detail["agenda"]:
-                detail = post("agenda-items", {"titleEn": AGENDA[0], "titleAr": AGENDA[1]}, detail)
-            detail = post("issue-agenda", {}, detail)
-        if detail["status"] == "agenda_issued":
-            detail = post("open", {}, detail)
-        entries = [{"attendeeId": a["id"], "attendance": "present"} for a in detail["attendees"]]
-        if entries:
-            detail = post("attendance", {"entries": entries}, detail, "PUT")
-        post("close", {}, detail)
-        held += 1
+        if meeting["status"] in NOT_HELD:
+            hold(chair, meeting)
+            held += 1
     return held
+
+
+# The minutes of the progress meeting held on the day the demo is loaded: (kind, English, Arabic,
+# company asked, days until it is due). The first action is found not done the same day, the second
+# is reported done and waits for the consultant, the third is still open. Only a company with a login
+# on the project takes an action: a subcontractor has none (L-061).
+MINUTE_ITEMS = (
+    ("note", "Progress was reviewed against the programme.",
+     "تمت مراجعة سير العمل مقارنة بالبرنامج الزمني.", None, None),
+    ("decision", "The facade mock-up is accepted as the site reference.",
+     "تم قبول نموذج الواجهة مرجعًا للموقع.", None, None),
+    ("action", "Report the facade embed survey for L3 to L6",
+     "تقديم مسح مثبتات الواجهة للطوابق من 3 إلى 6", "gc-ironbark", 0),
+    ("action", "Submit the lifting plan for the next facade loads",
+     "تقديم خطة الرفع لأحمال الواجهة القادمة", "gc-ironbark", 3),
+    ("action", "Confirm the delivery date of the chilled water pumps",
+     "تأكيد موعد توريد مضخات المياه المبردة", "gc-ironbark", 7),
+)
+FOUND_NOT_DONE = "The survey of L5 and L6 is still missing."
+REPORTED_DONE = "Sent to the consultant for the check."
+
+
+def minute_item(row: tuple, today: datetime.date) -> dict:
+    kind, text_en, text_ar, company, due = row
+    action = None
+    if company is not None:
+        action = {"organisationId": data.organisation(company), "userId": None,
+                  "dueOn": (today + datetime.timedelta(days=due)).isoformat(),
+                  "checkOrganisationId": None, "checkOn": None}  # fmt: skip
+    return {
+        "itemKey": str(uuid.uuid4()), "kind": kind, "textEn": text_en, "textAr": text_ar,
+        "decidedByPartyClass": "consultant" if kind == "decision" else None,
+        "contractualFlag": False, "visibility": "attendees_and_tagged",
+        "taggedOrganisationIds": [], "hasCost": False, "action": action,
+    }  # fmt: skip
+
+
+def minute_todays_meeting(people: dict, today: datetime.date) -> str:
+    """Holds today's progress meeting, issues its minutes and moves two of the actions.
+    What an earlier run did is left alone."""
+    chair = people["consultant"]
+    day = today.isoformat()
+    listed = chair.get(chair.api(f"/meetings?from={day}&to={day}&limit=200"))["items"]
+    meeting = next((m for m in listed if "-PRG-" in m["ref"]), None)
+    if meeting is None:
+        return "no progress meeting today: no minutes written"
+    if meeting["status"] in NOT_HELD:
+        hold(chair, meeting)
+    base = chair.api(f"/meetings/{meeting['id']}/minutes")
+    minutes = chair.get(base)
+    if minutes["issued"] is None:
+        if minutes["draft"] is None:
+            minutes = chair.call("POST", base, {})
+        items = [minute_item(row, today) for row in MINUTE_ITEMS]
+        minutes = chair.call("PUT", f"{base}/draft", {"items": items}, minutes["draft"]["rowVersion"])
+        minutes = chair.call("POST", f"{base}/issue", {}, minutes["draft"]["rowVersion"])
+
+    actions = [item["action"] for item in minutes["issued"]["items"] if item["action"]]
+    for who, action, step, note in (
+        (chair, actions[0], "flag", FOUND_NOT_DONE),
+        (people["manager"], actions[1], "report-done", REPORTED_DONE),
+    ):
+        path = who.api(f"/meeting-actions/{action['id']}")
+        current = who.get(path)
+        if current["status"] == "open" and not current["flagged"]:
+            who.call("POST", f"{path}/{step}", {"note": note}, current["rowVersion"])
+    return f"minutes of {meeting['ref']} issued"
 
 
 def run(people: dict, day: int | None) -> list[str]:
@@ -331,6 +405,9 @@ def run(people: dict, day: int | None) -> list[str]:
         print(f"        {hold_due_meetings(people, today)} meetings held")
 
     step("meetings", meetings)
+    # A run that moves the clock has its held meetings in the past already.
+    if day is None:
+        step("minutes", lambda: print(f"        {minute_todays_meeting(people, today)}"))
     return failed
 
 

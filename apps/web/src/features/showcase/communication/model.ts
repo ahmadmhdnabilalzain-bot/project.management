@@ -219,37 +219,6 @@ export function allActions(
   ].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
 }
 
-/** The tasks of one person: what they must do, or must check. For the bell and "My work". */
-export function tasksOfPerson(personaId: string, actions: readonly Action[]): readonly Action[] {
-  return actions.filter(
-    (a) =>
-      (a.owner === personaId && a.state !== 'accepted') ||
-      (a.checker === personaId && (a.state === 'done' || a.state === 'check_today')),
-  );
-}
-
-/** Actions of earlier meetings not yet done on the day of `meetingId`, with their age in days. */
-export function carriedOver(
-  actions: readonly Action[],
-  meetings: readonly Meeting[],
-  meetingId: string,
-): readonly { readonly action: Action; readonly age: number }[] {
-  const days = new Map(meetings.map((m) => [m.id, dayOfMeeting(m)]));
-  const day = days.get(meetingId);
-  if (day === undefined) return [];
-  return actions.flatMap((action) => {
-    const born = days.get(action.meeting);
-    if (born === undefined || born >= day) return [];
-    const finished = action.steps.find((s) => s.kind === 'done' || s.kind === 'accepted')?.day;
-    const wasOpen =
-      finished === undefined
-        ? action.state !== 'accepted'
-        : // Finished on or after the day of this meeting: it was still open then.
-          finished >= day;
-    return wasOpen ? [{ action, age: day - born }] : [];
-  });
-}
-
 /* ---------------------------------------------------------------- who sees what */
 
 export interface Watcher {

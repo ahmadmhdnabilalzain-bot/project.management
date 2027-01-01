@@ -598,9 +598,10 @@ def decide(person: Person, submittal: str, outcome: str, comment: str | None, si
 
 
 # (code, type, title, Arabic, days from today of the first one, time, minutes, rule, place,
-# companies invited). The product starts no series in the past.
+# companies invited). The product starts no series in the past. The progress meeting is of today:
+# progress.py holds it and writes its minutes, so that the demo has some.
 MEETINGS = (
-    ("PRG", "weekly_progress", "Weekly progress meeting", "اجتماع سير العمل الأسبوعي", 1,
+    ("PRG", "weekly_progress", "Weekly progress meeting", "اجتماع سير العمل الأسبوعي", 0,
      "10:00", 90, "FREQ=WEEKLY", "Site meeting room 1",
      ("gc-ironbark", "lead-alder-finch", "dev-cedar-plateau", "mep-palmcool")),
     ("TEC", "technical_coordination", "Design and services coordination",

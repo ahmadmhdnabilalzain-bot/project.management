@@ -317,7 +317,6 @@
     "absorbed": "Float takes it up: every activity running late still has at least {{days}} days before it moves the handover.",
     "recovery": "Recovery: {{code}} “{{title}}”, with {{owner}}, due {{due}}.",
     "daysWon": "The days it wins are not stated yet.",
-    "open": "See the actions",
     "extension": "{{company}} asks for {{days}} days with approved variations, not granted. The contract date stays {{date}}.",
     "variations": "See the variations",
     "and": ", "
