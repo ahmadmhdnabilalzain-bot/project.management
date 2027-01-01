@@ -27,6 +27,17 @@ export function CompaniesPage() {
   const companies = useCompanies(useSignedInUser());
   const [isAdding, setAdding] = useState(false);
 
+  const mayAdd = can('organisation:create');
+  const addButton = mayAdd && (
+    <Button
+      onClick={() => {
+        setAdding(true);
+      }}
+    >
+      {t('companies.add')}
+    </Button>
+  );
+
   const columns: readonly DataTableColumn<Company>[] = [
     {
       key: 'name',
@@ -55,21 +66,7 @@ export function CompaniesPage() {
   return (
     <>
       <SetupTabs />
-      <PageHeader
-        title={t('companies.title')}
-        isMain
-        actions={
-          can('organisation:create') && (
-            <Button
-              onClick={() => {
-                setAdding(true);
-              }}
-            >
-              {t('companies.add')}
-            </Button>
-          )
-        }
-      />
+      <PageHeader title={t('companies.title')} isMain actions={addButton} />
       {companies.error && companies.data === undefined ? (
         <ErrorState error={companies.error} onRetry={() => void companies.refetch()} />
       ) : (
@@ -80,7 +77,13 @@ export function CompaniesPage() {
           rows={companies.data ?? []}
           getRowId={(company) => company.id}
           isLoading={companies.isPending}
-          emptyState={<EmptyState title={t('companies.empty')} headingLevel={2} />}
+          emptyState={
+            <EmptyState
+              title={t('companies.empty')}
+              headingLevel={2}
+              {...(mayAdd ? { description: t('companies.emptyNext'), action: addButton } : {})}
+            />
+          }
         />
       )}
       {isAdding && (

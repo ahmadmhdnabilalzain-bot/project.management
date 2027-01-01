@@ -48,7 +48,7 @@ export function ProjectDialog({
       isDismissible={!create.isPending}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={create.isPending}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" form={form} isLoading={create.isPending}>

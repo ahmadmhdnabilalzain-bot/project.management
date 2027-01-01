@@ -133,7 +133,7 @@ export interface FakeSetup {
   readonly companies?: readonly Company[];
   readonly members?: readonly Member[];
   readonly invitations?: readonly OpenInvitation[];
-  /** A change that is never answered. */
+  /** An operation that is never answered. */
   readonly holds?: string;
   /** What a change fails with. */
   readonly refusal?: Error;
@@ -144,6 +144,7 @@ const page = <T>(data: readonly T[]) => ({ data, page: { limit: 100, nextCursor:
 export function fakeSetup(server: FakeSetup = {}) {
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
+    if (route.operationId === server.holds) return new Promise(() => undefined);
     switch (route.operationId) {
       case 'listCompanies':
         return ok(page(server.companies ?? [company(), GUEST]));
@@ -175,7 +176,6 @@ export function fakeSetup(server: FakeSetup = {}) {
       case 'listProjectParticipants':
         return ok(page(server.participations ?? []));
     }
-    if (route.operationId === server.holds) return new Promise(() => undefined);
     if (server.refusal) return Promise.reject(server.refusal);
     switch (route.operationId) {
       case 'createCompany':

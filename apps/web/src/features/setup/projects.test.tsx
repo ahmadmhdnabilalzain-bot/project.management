@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { testUser } from '../../test/fake-api';
@@ -35,6 +35,37 @@ describe('projects', () => {
     expect(server.sent('createProject')).toMatchObject([
       { body: { name: 'Marina', code: 'X1', hostPartyType: 'developer' } },
     ]);
+  });
+
+  it('appoints nobody before it knows which parts are held', async () => {
+    const server = fakeSetup({ holds: 'listProjectParticipants' });
+    await open(projectPage, server);
+    const appoint = await screen.findByRole('button', { name: 'Appoint a company' });
+    // The companies have arrived: only the appointments are still unknown.
+    await waitFor(() => {
+      expect(server.sent('listCompanies')).not.toEqual([]);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(appoint).toBeDisabled();
+  });
+
+  it.each([
+    ['createProject', '/set-up/projects', 'Create a project'],
+    ['appointCompany', projectPage, 'Appoint a company'],
+  ])('keeps Cancel still while %s is on its way', async (holds, path, opener) => {
+    await open(path, fakeSetup({ holds }));
+    await userEvent.click(await screen.findByRole('button', { name: opener }));
+    const dialog = screen.getByRole('dialog');
+    if (holds === 'createProject') {
+      await userEvent.type(within(dialog).getByLabelText(/Project name/), 'Marina');
+      await userEvent.type(within(dialog).getByLabelText(/Project code/), 'X1');
+    } else {
+      await userEvent.selectOptions(within(dialog).getByLabelText(/^Company/), GUEST_ID);
+    }
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 
   it('appoints a company as what it is', async () => {

@@ -86,7 +86,7 @@ export function SeatDialog({
       isDismissible={!change.isPending}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={change.isPending}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" form={form} isLoading={change.isPending}>

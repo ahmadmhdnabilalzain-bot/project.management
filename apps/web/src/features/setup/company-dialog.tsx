@@ -44,7 +44,7 @@ export function CompanyDialog({ onClose }: { readonly onClose: () => void }) {
       isDismissible={!create.isPending}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={create.isPending}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" form={form} isLoading={create.isPending}>
@@ -83,7 +83,7 @@ export function CompanyDialog({ onClose }: { readonly onClose: () => void }) {
               {t('companyForm.typesMissing')}
             </p>
           )}
-          <div className="grid max-h-56 grid-cols-1 gap-x-4 overflow-y-auto sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
             {PARTY_TYPES.map((type) => (
               <label key={type} className="flex min-h-11 items-center gap-2 text-sm">
                 <input

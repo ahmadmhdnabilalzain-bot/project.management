@@ -10,6 +10,7 @@
     "recordOnly": "On record only",
     "host": "Host",
     "empty": "No companies yet",
+    "emptyNext": "Add the consultant, the contractor and the other companies that will work with you.",
     "more": "Show more"
   },
   "company": {

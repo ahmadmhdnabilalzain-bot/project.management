@@ -90,13 +90,16 @@ const PREVIEW = {
   ],
 };
 
-async function open(page: Page) {
+/** As long as a trade licence may write it, with nowhere to break. */
+const LONG_NAME = 'Alphabetacontracting'.repeat(4);
+
+async function open(page: Page, companies: readonly (typeof GUEST)[] = [HOST, GUEST]) {
   await signIn(page, { companyPermissions: PERMISSIONS });
   await page.route(
     (url) => url.pathname.startsWith('/api/v1/companies'),
     async (route) => {
       const path = new URL(route.request().url()).pathname;
-      if (path.endsWith('/companies')) return route.fulfill({ json: page1([HOST, GUEST]) });
+      if (path.endsWith('/companies')) return route.fulfill({ json: page1(companies) });
       if (path.endsWith('/members')) return route.fulfill({ json: page1([]) });
       return route.fulfill({ json: page1([INVITATION]) });
     },
@@ -154,6 +157,83 @@ for (const width of [834, 1440]) {
   }
 }
 
+/** How far an element's content or its own edge runs past the window. */
+const overrun = (element: HTMLElement | SVGElement) => {
+  const box = element.getBoundingClientRect();
+  return Math.max(
+    element.scrollWidth - element.clientWidth,
+    Math.round(box.right - window.innerWidth),
+    Math.round(-box.left),
+    0,
+  );
+};
+
+/** How many lines of text a control takes: its height over one line's. */
+const linesOf = (element: HTMLElement | SVGElement) => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+};
+
+for (const width of [390, 1440]) {
+  for (const language of ['en', 'ar'] as const) {
+    test(`nothing hides or breaks at ${String(width)} in ${language}`, async ({ page }) => {
+      const at = `${String(width)}-${language}`;
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, [HOST, { ...GUEST, legalNameEn: LONG_NAME, legalNameAr: LONG_NAME }]);
+      await page.goto('/set-up/companies');
+      if (language === 'ar') await switchToArabic(page);
+      await expect(page.getByRole('link', { name: LONG_NAME })).toBeVisible();
+      expect(await outsideTheViewport(page)).toEqual([]);
+
+      await page.getByRole('button', { name: /Add a company|إضافة شركة/ }).click();
+      const dialog = page.getByRole('dialog');
+      const kinds = dialog.getByRole('group').locator('div').last();
+      // Every kind of company is in sight: no list that scrolls inside the dialog.
+      expect(await kinds.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
+      expect(await kinds.evaluate((box) => getComputedStyle(box).overflowY)).toBe('visible');
+      await shot(page, `add-company-${at}`);
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('link', { name: LONG_NAME }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(LONG_NAME);
+      expect(await outsideTheViewport(page)).toEqual([]);
+      const crumb = page.getByRole('navigation').locator('[aria-current="page"]').last();
+      expect(await crumb.evaluate(linesOf)).toBe(1);
+      expect(await page.getByRole('heading', { level: 1 }).evaluate(overrun)).toBe(0);
+      // Shortened, not run off the side: the whole name is still on the element.
+      const edge = await crumb.evaluate((element) => element.getBoundingClientRect());
+      expect(edge.left >= 0 && edge.right <= width).toBe(true);
+      await expect(crumb).toHaveAttribute('title', LONG_NAME);
+      await shot(page, `long-name-${at}`);
+
+      await page.goto(
+        `/set-up/projects/${PROJECT_RECORD.id}/companies/${PARTICIPATION.participantId}`,
+      );
+      const takeOff = page.getByRole('button', { name: /Take off the project|إخراج من المشروع/ });
+      await expect(takeOff).toBeVisible();
+      expect(await takeOff.evaluate(linesOf)).toBe(1);
+      // On a phone each person is on lines of their own, as in the other tables.
+      await expect(page.getByRole('table')).toHaveClass(
+        width === 390 ? /stack-rows/ : /^(?!.*stack)/,
+      );
+      expect(await outsideTheViewport(page)).toEqual([]);
+      if (width === 390) {
+        // The roles have their own lines: nothing of them is drawn over the buttons.
+        const roles = await page.getByRole('cell').nth(1).boundingBox();
+        const act = await takeOff.boundingBox();
+        expect(act && roles && act.y >= roles.y + roles.height).toBe(true);
+      }
+      await shot(page, `seats-${at}`);
+
+      await open(page, []);
+      await page.goto('/set-up/companies');
+      await expect(page.getByRole('cell').getByRole('button')).toBeVisible();
+      await shot(page, `no-companies-${at}`);
+    });
+  }
+}
+
 test('a real Escape asks before it throws typed text away', async ({ page }) => {
   await open(page);
   await page.goto('/set-up/companies');
@@ -191,7 +271,7 @@ for (const width of [390, 834, 1440]) {
       await open(page);
       await page.goto(`/set-up/projects/${PROJECT_RECORD.id}/structure`);
       if (language === 'ar') await switchToArabic(page);
-      await page.getByLabel(/File \(CSV|الملف/).setInputFiles({
+      await page.getByLabel(/Choose a CSV|اختاروا ملف/).setInputFiles({
         name: 'tree.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from('code,parent_code,name_en,node_type'),

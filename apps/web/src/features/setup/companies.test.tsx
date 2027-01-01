@@ -31,30 +31,31 @@ describe('the register of companies', () => {
     expect(server.sent('createCompany')[0]?.idempotencyKey).toBeDefined();
   });
 
-  it('is not left stuck when closed while it saves', async () => {
+  it('cannot be closed while it saves, so that a failure is seen', async () => {
     const server = fakeSetup({ holds: 'createCompany' });
     await open('/set-up/companies', server);
-    const add = async () => {
-      await userEvent.click(await screen.findByRole('button', { name: 'Add a company' }));
-      return screen.getByRole('dialog');
-    };
-    const save = async (dialog: HTMLElement) => {
-      await userEvent.type(within(dialog).getByLabelText(/Name in English/), 'New Works');
-      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Main contractor' }));
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    };
-    const first = await add();
-    await save(first);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a company' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Name in English/), 'New Works');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Main contractor' }));
 
-    // Escape does nothing while the request is on its way, and there is no close button.
-    fireEvent(first, new Event('cancel', { cancelable: true }));
-    expect(first).toHaveAttribute('open');
-    expect(within(first).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
-    await userEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
-    const again = await add();
-    expect(within(again).getByRole('button', { name: 'Save' })).toBeEnabled();
-    expect(within(again).getByLabelText(/Name in English/)).toHaveValue('');
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(dialog).toHaveAttribute('open');
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  it('says what to do when there is no company, with the button to do it', async () => {
+    await open('/set-up/companies', fakeSetup({ companies: [] }));
+    await screen.findByRole('heading', { name: 'No companies yet' });
+    const empty = screen.getByRole('cell');
+    expect(empty).toHaveTextContent('Add the consultant, the contractor');
+
+    await userEvent.click(within(empty).getByRole('button', { name: 'Add a company' }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('offers no new company to a person without that permission', async () => {
@@ -105,6 +106,18 @@ describe('one company', () => {
         },
       },
     ]);
+  });
+
+  it('keeps Cancel still while the invitation is made', async () => {
+    await open(guestPage, fakeSetup({ holds: 'inviteCompanyMember' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Invite an administrator' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Name/), 'Omar Said');
+    await userEvent.type(within(dialog).getByLabelText(/Email address/), 'omar@example.test');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Make the link' }));
+
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 
   it('offers no invitation once another company has its own administrator', async () => {
