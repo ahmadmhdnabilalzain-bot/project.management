@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { BlockerDirectory } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import {
   Browser,
   closeAuthApps,
@@ -124,7 +125,7 @@ async function raise(person: Person, at: { locationId?: string }) {
       blockingOrgId: flooring,
       reasonCategory: 'preceding_work',
       titleEn: 'No access',
-      neededBy: '2026-12-30',
+      neededBy: addDays(dubaiDateOf(new Date()), 7),
       impactLevel: 'high',
       source: { kind: 'manual' },
       ...at,
