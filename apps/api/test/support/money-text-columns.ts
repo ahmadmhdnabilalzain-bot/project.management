@@ -16,6 +16,32 @@ export type TextColumnDeclaration =
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
+  'authority_documents.authority_key': {
+    notFreeText: 'copied from the requirement, from the rule pack',
+  },
+  'authority_documents.no_expiry_reason': {
+    guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
+  },
+  'authority_documents.reference_no': {
+    guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
+  },
+  'authority_documents.status': { notFreeText: 'CHECK list' },
+  'authority_project_profiles.attributes': {
+    notFreeText: 'closed names with enum, number or boolean values (projectAttributesSchema)',
+  },
+  'authority_project_profiles.emirate': {
+    notFreeText: 'a closed list (emirateCodeSchema), or empty for federal',
+  },
+  'authority_project_profiles.free_zone': { notFreeText: 'a lower-case slug (jurisdictionSchema)' },
+  'authority_project_profiles.jurisdiction_level': { notFreeText: 'CHECK list' },
+  'authority_requirements.obtained_by_allowed': {
+    notFreeText: 'party types copied from the rule pack',
+  },
+  'authority_requirements.source_title': { notFreeText: 'copied from the rule pack' },
+  'authority_requirements.source_url': { notFreeText: 'copied from the rule pack' },
+  'authority_requirements.waiver_reason': {
+    guardedBy: 'AuthorityWaiverService.request: MoneyGuard.checkAll',
+  },
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
   'blocker_updates.lang': { notFreeText: 'CHECK list' },
   'blocker_updates.note': { guardedBy: 'BlockerLifecycleService.apply: MoneyGuard.checkAll' },
