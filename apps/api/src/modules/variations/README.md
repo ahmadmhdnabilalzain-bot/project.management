@@ -24,7 +24,7 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
 
 | Step (template `05.variation`) | Taken by                                 | Skipped when             |
 | ------------------------------ | ---------------------------------------- | ------------------------ |
-| `consultantAssessment`         | the engineer, else the PMC, of the contract | the contract has neither |
+| `consultantAssessment`         | the engineer or PMC on the contract      | the contract has neither |
 | `ownerApproval`                | the employer on the contract, **signed** | never                    |
 
 - No variation is approved without a signature, and the consultant, who reads no amount (L-086),
