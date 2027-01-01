@@ -191,7 +191,12 @@ export abstract class AttendanceDeviceRepository {
     deviceId: string,
     deviceSeq: number,
   ): Promise<Buffer | null>;
-  abstract setLastSeq(tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void>;
+  /** Notes an accepted batch: when it arrived, and the highest sequence number so far. */
+  abstract noteBatch(
+    tx: TenantTransaction,
+    deviceId: string,
+    batch: { readonly lastSeq: number; readonly receivedAt: Date },
+  ): Promise<void>;
   /** True when the event was stored, false when (device, seq) already existed. */
   abstract insertIngestEvent(tx: TenantTransaction, event: NewIngestEvent): Promise<boolean>;
   /**
@@ -510,8 +515,15 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     return row?.payloadHash ?? null;
   }
 
-  async setLastSeq(tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void> {
-    await tx.update(attendanceDevices).set({ lastSeq }).where(eq(attendanceDevices.id, deviceId));
+  async noteBatch(
+    tx: TenantTransaction,
+    deviceId: string,
+    { lastSeq, receivedAt }: { readonly lastSeq: number; readonly receivedAt: Date },
+  ): Promise<void> {
+    await tx
+      .update(attendanceDevices)
+      .set({ lastSeq, lastReceivedAt: receivedAt })
+      .where(eq(attendanceDevices.id, deviceId));
   }
 
   async insertIngestEvent(tx: TenantTransaction, event: NewIngestEvent): Promise<boolean> {

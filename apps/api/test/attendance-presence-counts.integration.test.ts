@@ -279,6 +279,104 @@ describe('presence counts by company', () => {
     expect(await countsAt(projectId, '2027-01-10T08:00:00+04:00')).toEqual([]);
   });
 
+  const AT = '2027-01-10T08:00:00+04:00';
+  const SEVEN = '2027-01-10T07:00:00+04:00';
+
+  it.each([
+    ['offboarded', "update worker set status = 'offboarded' where id = $1"],
+    ['only planned', "update project_person set status = 'planned' where worker_id = $1"],
+    ['gone', "update project_person set to_date = '2026-01-31' where worker_id = $1"],
+  ])('does not count somebody who is %s', async (_name, change) => {
+    const projectId = await newProject();
+    const orgId = await companyOn(projectId);
+    const ids = await deploy(projectId, orgId, 6);
+    await arrive(projectId, orgId, ids, SEVEN);
+    await admin(change, [ids[0]]);
+
+    expect(line(await countsAt(projectId, AT), orgId)).toEqual({ onSite: 5, today: 5 });
+  });
+
+  /** Writes past the guards of the entry flow: what is under test is the counting. */
+  const asReplica = async (text: string, values: unknown[]) => {
+    const client = await fixture.postgres.adminPool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`set local session_replication_role = replica`);
+      const result = await client.query<{ id: string }>(text, values);
+      await client.query('commit');
+      return result.rows;
+    } finally {
+      client.release();
+    }
+  };
+
+  const confirm = (projectId: string, eventId: string | undefined, at: string) =>
+    asReplica(
+      `insert into attendance_event_decision (id, tenant_id, project_id, event_id, decision,
+         decided_by, decided_at)
+       values (gen_random_uuid(), $1, $2, $3, 'confirmed', gen_random_uuid(), $4)`,
+      [fixture.tenantId, projectId, eventId, at],
+    );
+
+  /** An arrival waiting for a decision, confirmed at `decidedAt`. */
+  const waiting = async (projectId: string, workerId: string, decidedAt: string) => {
+    const rows = await asReplica(
+      `update attendance_event set verification = 'unverified',
+         unverified_reason = 'MANUAL_PENDING_COSIGN'
+       where project_id = $1 and worker_id = $2 returning id`,
+      [projectId, workerId],
+    );
+    await confirm(projectId, rows[0]?.id, decidedAt);
+  };
+
+  it('counts a confirmation from the instant it was given, not before', async () => {
+    const projectId = await newProject();
+    const orgId = await companyOn(projectId);
+    const ids = await deploy(projectId, orgId, 5);
+    await arrive(projectId, orgId, ids, SEVEN);
+    await waiting(projectId, ids[0] ?? '', '2027-01-10T08:10:00+04:00');
+
+    expect(line(await countsAt(projectId, AT), orgId)).toEqual({ onSite: null, today: null });
+    expect(line(await countsAt(projectId, '2027-01-10T08:15:00+04:00'), orgId)).toEqual({
+      onSite: 5,
+      today: 5,
+    });
+  });
+
+  it('stops counting a swipe that a confirmed correction replaced', async () => {
+    const projectId = await newProject();
+    const orgId = await companyOn(projectId);
+    const ids = await deploy(projectId, orgId, 5);
+    await arrive(projectId, orgId, ids, SEVEN);
+    const moved = ids[0] ?? '';
+    // The arrival was really the day before.
+    await swiped(projectId, orgId, moved, 'in', '2027-01-09T07:00:00+04:00', SEVEN);
+    const { rows } = await admin<{ id: string }>(
+      `select id from attendance_event where project_id = $1 and worker_id = $2 order by device_time`,
+      [projectId, moved],
+    );
+    await asReplica(
+      `update attendance_event set corrects_event_id = $1, entry_reason = 'WRONG_RECORD'
+       where id = $2`,
+      [rows[1]?.id, rows[0]?.id],
+    );
+    await confirm(projectId, rows[0]?.id, SEVEN);
+
+    expect(line(await countsAt(projectId, AT), orgId)).toEqual({ onSite: null, today: null });
+  });
+
+  it('has no line for the others where their deployment may not be published', async () => {
+    const projectId = await newProject();
+    const orgId = await companyOn(projectId);
+    await deploy(projectId, orgId, 7);
+    const ids = await deploy(projectId, orgId, 2, await recordOnlyOn(projectId));
+    await arrive(projectId, orgId, ids, SEVEN);
+
+    const rows = await countsAt(projectId, AT);
+
+    expect(rows.map((row) => row.row_kind)).toEqual(['company']);
+  });
+
   it('lets the application read the last quarter hour only, and choose no instant', async () => {
     const projectId = await newProject();
     const { database, tenantId } = fixture;

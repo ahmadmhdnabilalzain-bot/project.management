@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lte, ne, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { projectPeople, trades, workers } from './roster.schema.js';
 
@@ -80,5 +80,5 @@ export async function expectedWorkers(
         eq(workers.status, 'active'),
       ),
     )
-    .orderBy(workers.id, projectPeople.fromDate);
+    .orderBy(workers.id, desc(projectPeople.fromDate));
 }
