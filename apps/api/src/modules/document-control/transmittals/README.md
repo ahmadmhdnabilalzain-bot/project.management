@@ -19,6 +19,17 @@ Nothing is written inside one company, for a reassignment, or for a withdrawal.
 Its items are the files of the revision **as uploaded**. The stamped copies are made after the
 hand-off and are not listed yet.
 
+## Reading and receipts
+
+`GET /transmittals`, `GET /transmittals/{id}`, `POST /transmittals/{id}/acknowledge`
+(`transmittal.service.ts`). Row security shows a company what it sent and what is addressed to it;
+anything else is a `404`. A person's discipline and location limits apply to the submittal revision
+passed on (`transmittal.access.ts`). Whether a role reads the register at all is the permission
+matrix: a site engineer's does not.
+
+The first `GET` of the detail by the company addressed writes `first_viewed_at`; a suspended
+company only reads. An acknowledgement is written once, and audited once.
+
 ## When a hand-off fails
 
 A `500` on a submit or a decision with `WORKFLOW_HOOK_FAILED` and `hook` `onStepOpened`,

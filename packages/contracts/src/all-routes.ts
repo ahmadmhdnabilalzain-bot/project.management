@@ -4,6 +4,7 @@ import { ATTACHMENT_ROUTES } from './attachments/index.js';
 import { AUTH_ROUTES } from './auth/index.js';
 import { BLOCKER_ROUTES } from './blockers/index.js';
 import { EXPORT_ROUTES } from './documents/exports.js';
+import { TRANSMITTAL_ROUTES } from './documents/transmittals.js';
 import type { RouteContract } from './route-contract.js';
 import {
   disabledModulesRoute,
@@ -31,4 +32,5 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,
   ...EXPORT_ROUTES,
+  ...TRANSMITTAL_ROUTES,
 ];

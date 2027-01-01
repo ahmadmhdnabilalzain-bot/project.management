@@ -1,3 +1,4 @@
+import { TRANSMITTAL_ORIGINS, TRANSMITTAL_STATES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -33,9 +34,6 @@ import { HAND_OFF_TRIGGERS, TRANSMITTAL_PURPOSES } from './domain/hand-off.js';
  * is addressed to reads it, and nobody else. No money column, ever.
  */
 export const TRANSMITTAL_RECORD_TYPE = 'transmittal';
-
-export const TRANSMITTAL_ORIGINS = ['automatic', 'from_list', 'manual'] as const;
-export const TRANSMITTAL_STATES = ['draft', 'issued', 'void'] as const;
 
 export const transmittals = pgTable(
   'transmittals',

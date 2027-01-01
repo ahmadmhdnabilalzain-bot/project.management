@@ -1,3 +1,6 @@
+import { TransmittalController } from './transmittals/transmittal.controller.js';
+import { TransmittalRepository } from './transmittals/transmittal.repository.js';
+import { TransmittalService } from './transmittals/transmittal.service.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -110,6 +113,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     WorkflowModule,
   ],
   controllers: [
+    TransmittalController,
     CloseoutController,
     DrawingController,
     LocationController,
@@ -121,6 +125,17 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     WorkPackageController,
   ],
   providers: [
+    {
+      provide: TransmittalService,
+      inject: [Database, AuditWriter, CLOCK],
+      useFactory: (database: Database, audit: AuditWriter, clock: Clock) =>
+        new TransmittalService({
+          database,
+          repository: new TransmittalRepository(),
+          audit,
+          clock,
+        }),
+    },
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     { provide: SHEET_SIZES, useValue: recordedSheets },
     {
