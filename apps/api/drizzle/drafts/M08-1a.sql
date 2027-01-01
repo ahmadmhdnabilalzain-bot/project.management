@@ -210,15 +210,21 @@ ALTER TABLE "ptw_status_history" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "project_hse_limits" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
--- A permit cannot be used after it ended, whoever writes the row: it is not made active past its
--- end, and an expired or closed permit does not change again.
+-- A permit cannot be used after it ended, whoever writes the row. Past its end the only change is
+-- to `expired`, with the window as it was; it is not made active past its end; an expired or closed
+-- permit does not change again. `clock_timestamp`, so a wait on a lock does not carry a change past
+-- the end.
 CREATE FUNCTION "ptw_permit_ends"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
 	IF OLD.status IN ('expired', 'closed') THEN
 		RAISE EXCEPTION 'a permit that ended cannot change' USING ERRCODE = 'check_violation';
 	END IF;
-	IF NEW.status = 'active' AND NEW.valid_to <= now() THEN
+	IF OLD.valid_to <= clock_timestamp()
+		AND (NEW.status <> 'expired' OR NEW.valid_to <> OLD.valid_to) THEN
+		RAISE EXCEPTION 'a permit past its end can only expire' USING ERRCODE = 'check_violation';
+	END IF;
+	IF NEW.status = 'active' AND NEW.valid_to <= clock_timestamp() THEN
 		RAISE EXCEPTION 'a permit past its end cannot be active' USING ERRCODE = 'check_violation';
 	END IF;
 	RETURN NEW;

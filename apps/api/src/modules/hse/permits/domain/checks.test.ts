@@ -12,7 +12,7 @@ const LIMITS = {
   'gas.max_age_minutes': 60,
 } as const;
 const GAS = (['oxygen', 'flammable', 'hydrogen_sulphide', 'carbon_monoxide'] as const).map(
-  (kind) => ({ kind, withinLimit: true, takenAt: NOW }),
+  (kind) => ({ kind, value: kind === 'oxygen' ? 20.9 : 0, withinLimit: true, takenAt: NOW }),
 );
 
 const complete: PermitFacts = {
@@ -34,11 +34,12 @@ const complete: PermitFacts = {
   ]),
   readings: [
     ...GAS,
-    { kind: 'isolation_confirmed', withinLimit: true, takenAt: NOW },
-    { kind: 'hot_work_area_cleared', withinLimit: true, takenAt: NOW },
+    { kind: 'isolation_confirmed', value: null, withinLimit: true, takenAt: NOW },
+    { kind: 'hot_work_area_cleared', value: null, withinLimit: true, takenAt: NOW },
   ],
   limits: LIMITS,
   unacknowledgedConflicts: 0,
+  confirmedSince: null,
 };
 
 const results = (type: PtwTypeKey, facts: Partial<PermitFacts> = {}) =>
@@ -106,8 +107,13 @@ describe('evaluatePermitChecks', () => {
   });
 
   it('judges the latest reading of each gas only', () => {
-    const later = { kind: 'oxygen', withinLimit: false, takenAt: new Date(NOW.getTime() + 1) };
-    expect(failed('confined_space', { readings: [...GAS, later as never] })).toEqual({
+    const later = {
+      kind: 'oxygen',
+      value: 15,
+      withinLimit: false,
+      takenAt: new Date(NOW.getTime() + 1),
+    } as const;
+    expect(failed('confined_space', { readings: [...GAS, later] })).toEqual({
       gas_test_within_limit: 'reading_over_limit',
     });
   });
@@ -136,8 +142,35 @@ describe('evaluatePermitChecks', () => {
     expect(failed('live_electrical', { readings: [] })).toEqual({
       isolation_confirmed: 'reading_missing',
     });
-    const approved = { kind: 'energisation_approved', withinLimit: true, takenAt: NOW } as const;
+    const approved = {
+      kind: 'energisation_approved',
+      value: null,
+      withinLimit: true,
+      takenAt: NOW,
+    } as const;
     expect(failed('live_electrical', { readings: [approved] })).toEqual({});
+  });
+
+  it('judges a gas value against the limit in force now, not only the one when it was taken', () => {
+    const tighter = { ...LIMITS, 'gas.oxygen.min': 21 };
+    expect(failed('confined_space', { limits: tighter })).toEqual({
+      gas_test_within_limit: 'reading_over_limit',
+    });
+    const noValue = GAS.map((reading) => ({ ...reading, value: null }));
+    expect(failed('confined_space', { readings: noValue })).toEqual({
+      gas_test_within_limit: 'reading_over_limit',
+    });
+  });
+
+  it('refuses a confirmation made before the current period or the last suspension', () => {
+    const confirmedSince = new Date(NOW.getTime() + 1);
+    expect(failed('hot_works', { confirmedSince })).toEqual({
+      hot_work_area_cleared: 'reading_stale',
+    });
+    expect(failed('live_electrical', { confirmedSince })).toEqual({
+      isolation_confirmed: 'reading_stale',
+    });
+    expect(failed('hot_works', { confirmedSince: NOW })).toEqual({});
   });
 
   it('fails while an overlap is not accepted', () => {

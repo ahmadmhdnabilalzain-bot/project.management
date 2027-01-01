@@ -15,6 +15,8 @@ import {
 
 export interface ReadingFact {
   readonly kind: PtwReadingKind;
+  readonly value: number | null;
+  /** Judged against the limit in force when it was taken; kept as the record of that moment. */
   readonly withinLimit: boolean;
   readonly takenAt: Date;
 }
@@ -28,6 +30,8 @@ export interface PermitFacts {
   readonly readings: readonly ReadingFact[];
   readonly limits: Readonly<Partial<Record<HseLimitKey, number | undefined>>>;
   readonly unacknowledgedConflicts: number;
+  /** A confirmation made before this instant is of an earlier state of the site. */
+  readonly confirmedSince: Date | null;
 }
 
 export interface CheckResult {
@@ -54,24 +58,59 @@ const latest = (readings: readonly ReadingFact[], kind: PtwReadingKind): Reading
       undefined,
     );
 
+/** Whether a value passes the project's limit for its gas; no value or no limit fails. */
+export function gasWithinLimit(
+  kind: PtwReadingKind,
+  value: number | null,
+  limits: PermitFacts['limits'],
+): boolean {
+  if (value === null) return false;
+  if (kind === 'oxygen') {
+    const min = limits['gas.oxygen.min'];
+    const max = limits['gas.oxygen.max'];
+    return min !== undefined && max !== undefined && value >= min && value <= max;
+  }
+  const max = limits[`gas.${kind}.max` as HseLimitKey];
+  return max !== undefined && value <= max;
+}
+
+const GAS_LIMIT_KEYS = [
+  'gas.oxygen.min',
+  'gas.oxygen.max',
+  'gas.flammable.max',
+  'gas.hydrogen_sulphide.max',
+  'gas.carbon_monoxide.max',
+] as const;
+
 const gasTest: Check = ({ readings, limits }, now) => {
   const maxAge = limits['gas.max_age_minutes'];
-  if (maxAge === undefined) return 'limit_not_configured';
-  const required = [
-    'gas.oxygen.min',
-    'gas.oxygen.max',
-    'gas.flammable.max',
-    'gas.hydrogen_sulphide.max',
-    'gas.carbon_monoxide.max',
-  ] as const;
-  if (required.some((key) => limits[key] === undefined)) return 'limit_not_configured';
-  const taken = PTW_GAS_KINDS.map((kind) => latest(readings, kind));
-  for (const reading of taken) {
+  if (maxAge === undefined || GAS_LIMIT_KEYS.some((key) => limits[key] === undefined)) {
+    return 'limit_not_configured';
+  }
+  for (const kind of PTW_GAS_KINDS) {
+    const reading = latest(readings, kind);
     if (reading === undefined) return 'reading_missing';
-    if (!reading.withinLimit) return 'reading_over_limit';
+    if (!reading.withinLimit || !gasWithinLimit(kind, reading.value, limits)) {
+      return 'reading_over_limit';
+    }
     if (now.getTime() - reading.takenAt.getTime() > maxAge * 60_000) return 'reading_stale';
   }
   return 'ok';
+};
+
+/** One of these confirmations, given and still of the present state of the site. */
+const confirmed = (
+  { readings, confirmedSince }: PermitFacts,
+  ...kinds: PtwReadingKind[]
+): PtwCheckDetail => {
+  const given = kinds
+    .map((kind) => latest(readings, kind))
+    .filter((reading) => reading?.withinLimit === true);
+  if (given.length === 0) return 'reading_missing';
+  const fresh = given.some(
+    (reading) => confirmedSince === null || (reading?.takenAt ?? 0) >= confirmedSince,
+  );
+  return fresh ? 'ok' : 'reading_stale';
 };
 
 const CHECKS: Readonly<Record<PtwCheckKey, Check>> = {
@@ -80,13 +119,13 @@ const CHECKS: Readonly<Record<PtwCheckKey, Check>> = {
     if (team.length === 0) return 'team_empty';
     return inductionAttested ? 'induction_attested' : 'induction_invalid';
   },
-  isolation_confirmed: ({ files, readings }) => {
-    if (!files.has('isolation_certificate')) return 'attachment_missing';
-    const confirmed = ['isolation_confirmed', 'energisation_approved'] as const;
-    return confirmed.some((kind) => latest(readings, kind)) ? 'ok' : 'reading_missing';
-  },
+  isolation_confirmed: (facts) =>
+    facts.files.has('isolation_certificate')
+      ? confirmed(facts, 'isolation_confirmed', 'energisation_approved')
+      : 'attachment_missing',
   hot_work_area_cleared: (facts) => {
-    if (!latest(facts.readings, 'hot_work_area_cleared')) return 'reading_missing';
+    const cleared = confirmed(facts, 'hot_work_area_cleared');
+    if (cleared !== 'ok') return cleared;
     return hasRoles(facts, 'fire_watch') ? 'ok' : 'role_missing';
   },
   gas_test_within_limit: gasTest,
