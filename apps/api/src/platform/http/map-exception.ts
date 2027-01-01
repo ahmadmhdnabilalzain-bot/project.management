@@ -155,6 +155,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.filesUnclassified]: 'Files Not Classified',
   [DOCUMENT_CONTROL_PROBLEM_CODES.classificationLocked]: 'Classification Locked',
   [DOCUMENT_CONTROL_PROBLEM_CODES.reviewStampRequired]: 'Review Stamp Required',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.preSubmissionCheckFailed]: 'Pre-submission Check Failed',
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalFilesNotReady]: 'Submittal Files Not Ready',
   [DOCUMENT_CONTROL_PROBLEM_CODES.revisionInReview]: 'Revision In Review',
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer]: 'No Reviewer Available',

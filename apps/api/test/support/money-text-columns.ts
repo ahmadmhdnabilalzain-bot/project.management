@@ -221,6 +221,19 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'review_comments.body': { guardedBy: 'MarkupService comments: MoneyGuard.checkAll' },
   'review_comments.lang': { notFreeText: 'A closed list the request schema checks.' },
+  'submittal_precheck_results.check_key': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_precheck_results.result': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_precheck_results.severity': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_precheck_results.run_kind': { notFreeText: 'A closed list the server sets.' },
+  'submittal_precheck_results.detail_code': { notFreeText: 'A closed list the server sets.' },
+  'submittal_precheck_results.file_sha256': { notFreeText: 'A hash the server computed.' },
+  'submittal_precheck_results.sheet_ref': { notFreeText: 'A page number the server counts.' },
+  'submittal_precheck_results.found_value': {
+    notFreeText: 'a revision marking or the file name, which createUploadSchema.filename guards',
+  },
+  'submittal_precheck_results.expected_value': {
+    guardedBy: 'fileNameParamsSchema (moneyFreeText), or field names and markings of ours',
+  },
   'submittal_point_answers.body': { guardedBy: 'CloseoutService answers: MoneyGuard.checkAll' },
   'submittal_point_answers.response': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_point_verdicts.note': {

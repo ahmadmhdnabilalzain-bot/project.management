@@ -2,12 +2,13 @@
  * The deterministic checks of a draft's files (design 02 §2.4.7). Pure: they are given the words
  * of a file, its name and the project's settings, and change nothing.
  */
-import type {
-  PrecheckDetailCode,
-  PrecheckResultValue,
-  RevisionScheme,
-  SheetRegion,
-  TitleBlockField,
+import {
+  REVISION_SCHEMES,
+  type PrecheckDetailCode,
+  type PrecheckResultValue,
+  type RevisionScheme,
+  type SheetRegion,
+  type TitleBlockField,
 } from '@pm/contracts';
 import { titleBlockValues, type Word } from '@pm/contracts/title-block';
 import { followsPattern, type NameParts } from './file-name-pattern.js';
@@ -81,7 +82,8 @@ export function titleBlockPresent(
 }
 
 export interface RevisionContext {
-  readonly scheme: RevisionScheme;
+  /** Null until the project states its scheme: any of the three is then accepted. */
+  readonly scheme: RevisionScheme | null;
   /** What the register holds for the drawing named, if it holds it. */
   readonly registered: string | null;
   /** What the sheet of the previous submitted revision said. */
@@ -96,14 +98,19 @@ export function revisionScheme(
 ): Outcome {
   if (!readable(sheets)) return outcome('not_checkable');
   const { scheme, registered, previous } = context;
-  const expected = registered === null ? [] : nextMarkings(scheme, registered);
+  const schemeFor = (marking: string) =>
+    scheme ?? REVISION_SCHEMES.find((each) => inScheme(each, marking));
+  const held = registered === null ? undefined : schemeFor(registered);
+  const expected = held === undefined || registered === null ? [] : nextMarkings(held, registered);
   for (const [index, sheet] of sheets.entries()) {
     const values = titleBlockValues(wordsInRegions(sheet, regions), ['revision']).revision ?? [];
     const [marking, ...others] = [...new Set(values.map((value) => value.toUpperCase()))];
     // None found, or two that disagree: the presence check speaks of the first, nobody of the second.
     if (marking === undefined || others.length > 0) return outcome('not_checkable');
     const where = { sheetRef: String(index + 1), found: marking };
-    if (!inScheme(scheme, marking)) return failed('REVISION_NOT_IN_SCHEME', where);
+    const ofMarking = schemeFor(marking);
+    if (ofMarking === undefined || !inScheme(ofMarking, marking))
+      return failed('REVISION_NOT_IN_SCHEME', where);
     const repeats = expected.length === 0 && marking === previous?.toUpperCase();
     if (repeats || (expected.length > 0 && !expected.includes(marking))) {
       return failed('REVISION_UNEXPECTED', { ...where, expected: expected.join(' or ') || null });

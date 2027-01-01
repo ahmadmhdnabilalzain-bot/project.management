@@ -4,6 +4,8 @@
  * copy job are stand-ins.
  */
 import { randomUUID } from 'node:crypto';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
 import {
@@ -46,6 +48,13 @@ export const COMMENT = 'Add the slip resistance test report and resubmit.';
 export const DAY_MS = 86_400_000;
 
 export let fixture: GrantsFixture;
+/** The file store of the app: a submit reads the sheets of a drawing. */
+export const storage = new InMemoryObjectStorage();
+/** A sheet without text: what the checks cannot read never stops a submit. */
+const BLANK_SHEET = await PDFDocument.create().then((document) => {
+  document.addPage();
+  return document.save();
+});
 let app: StartedAuthApp;
 const users = new Map<Person, string>();
 const browsers = new Map<Person, Browser>();
@@ -101,6 +110,9 @@ export async function join(name: Person): Promise<void> {
 
 export async function startStory(): Promise<void> {
   fixture = await startGrantsFixture({ poolMax: 6 });
+  // The fixture's migration generator (drizzle-kit, a development tool the app never loads)
+  // adds an enumerable `Array.prototype.random`, which the PDF reader refuses to run beside.
+  delete (Array.prototype as { random?: unknown }).random;
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
      values ($1, $2, 'Second contractor', '{enabling_contractor}')`,
@@ -135,7 +147,9 @@ export async function startStory(): Promise<void> {
       }),
     );
   }
-  app = await startAuthApp({}, undefined, fixture.database);
+  app = await startAuthApp({}, undefined, fixture.database, [], (builder) => {
+    builder.overrideProvider(ObjectStorage).useValue(storage);
+  });
   for (const name of CAST) await join(name);
 }
 
@@ -193,6 +207,17 @@ export async function commanded(who: Person, id: string, verb: Command): Promise
   return response.json<SubmittalDetail>();
 }
 
+/** Where the copy of an upload is kept. */
+export async function copyKeyOf(attachmentId: string): Promise<string> {
+  const { rows } = await run(
+    `select a.storage_key from grt_document_jobs j
+       join grt_attachments a on a.id = j.result_attachment_id
+      where j.attachment_id = $1`,
+    [attachmentId],
+  );
+  return (rows[0] as { storage_key: string }).storage_key;
+}
+
 /** An upload and its clean scan; the copy only when `copied`. */
 export async function uploaded(revisionId: string, copied = true): Promise<string> {
   const id = randomUUID();
@@ -218,6 +243,11 @@ export async function uploaded(revisionId: string, copied = true): Promise<strin
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
   if (copied) {
     await makeCopy(fixture, { attachmentId: id, revisionId, userId: userOf('engineer') });
+    await storage.put({
+      key: await copyKeyOf(id),
+      body: BLANK_SHEET,
+      contentType: 'application/pdf',
+    });
   }
   return id;
 }

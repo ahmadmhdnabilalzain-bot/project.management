@@ -646,6 +646,31 @@
       "none": "No activity",
       "current": "The one already chosen",
       "loadFailed": "The activities could not be loaded"
+    },
+    "precheck": {
+      "title": "Checks before sending",
+      "run": "Check files",
+      "none": "No check of this project applies to these files.",
+      "passed": "Every check passed.",
+      "sheet": "sheet {{sheet}}",
+      "found": "found",
+      "expected": "expected",
+      "level": {
+        "stops": "Stops sending",
+        "warns": "Warning",
+        "unread": "Could not be checked"
+      },
+      "check": {
+        "title_block_present": "Title block",
+        "revision_scheme": "Revision marking",
+        "file_name_convention": "File name"
+      },
+      "code": {
+        "TITLE_BLOCK_FIELD_MISSING": "The title block lacks a field",
+        "REVISION_NOT_IN_SCHEME": "The revision is not marked as this project marks revisions",
+        "REVISION_UNEXPECTED": "This is not the revision that comes next",
+        "FILE_NAME_PATTERN_MISMATCH": "The file name does not follow the project pattern"
+      }
     }
   },
   "points": {

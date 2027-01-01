@@ -1,3 +1,4 @@
+import type { PrecheckService } from './precheck/precheck.service.js';
 import {
   createSubmittalRoute,
   type CreateSubmittalRequest,
@@ -59,11 +60,14 @@ export class SubmittalCommands {
       'assertMay' | 'recallIn' | 'withdrawIn' | 'startRevisionIn'
     >,
     private readonly copies: CopyRequests,
+    private readonly checks: Pick<PrecheckService, 'blocking'>,
   ) {}
 
   /** `POST` submit: the number, the chain, the grants and the idempotency key commit together. */
   async submit(request: CommandRequest): Promise<CreatedSubmittal> {
     const { caller, projectId, access, submittalId } = request;
+    // Before the submit's own transaction, so that what is found is kept when it is refused.
+    const blocked = await this.checks.blocking(request);
     try {
       return await this.run(
         request,
@@ -73,6 +77,7 @@ export class SubmittalCommands {
           this.sending.submitIn(tx, caller, actor, projectId, access, {
             id: submittalId,
             expectedRowVersion,
+            blocked,
           }),
         (tx) => this.sending.assertMaySubmit(tx, projectId, access, submittalId),
       );

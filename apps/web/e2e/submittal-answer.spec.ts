@@ -2,7 +2,13 @@ import type { AttachmentResponse, SubmittalDetail } from '@pm/contracts';
 import { expect, test, type Page } from '@playwright/test';
 import { ISSUED, sheetPdf } from './drawing-data';
 import { FILES, submittals } from './submittal-data';
-import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
+import {
+  fakeServer,
+  outsideTheViewport,
+  PROJECT,
+  seriousViolations,
+  servePrecheck,
+} from './support';
 
 // The answer of a submittal: the returned drawing with the consultant's stamp, over a fake API
 // with synthetic records. With SCREENSHOT_DIR set, the same run also writes pictures.
@@ -129,6 +135,7 @@ async function open(page: Page, language: 'en' | 'ar', state: State) {
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/submittals`),
     (route) => route.fulfill({ json: record }),
   );
+  await servePrecheck(page);
   await page.goto(`/projects/${PROJECT.projectId}/document-control/submittals/${record.id}`);
   await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
 }

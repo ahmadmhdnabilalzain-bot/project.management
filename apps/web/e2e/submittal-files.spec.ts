@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { startStorage, type Storage } from './edge-server';
 import { plainSheet } from './sheet-fixtures';
 import { FILES, submittals } from './submittal-data';
-import { fakeServer, PROJECT } from './support';
+import { fakeServer, PROJECT, servePrecheck } from './support';
 
 // Files of a draft, with the bytes crossing origins as they do in an installation: the browser
 // enforces the storage's CORS rule both ways.
@@ -62,6 +62,7 @@ async function serve(page: Page): Promise<string[]> {
       return route.fulfill({ json: { items, nextCursor: null } });
     },
   );
+  await servePrecheck(page);
   await page.goto(`/projects/${PROJECT.projectId}/document-control/submittals/${draft?.id ?? ''}`);
   return asked;
 }

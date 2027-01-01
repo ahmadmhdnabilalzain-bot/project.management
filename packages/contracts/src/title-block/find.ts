@@ -227,3 +227,32 @@ export function paperName(widthMm: number, heightMm: number): string {
   const named = PAPER.find(([, width, height]) => near(long, width) && near(short, height));
   return named?.[0] ?? `${String(Math.round(widthMm))} × ${String(Math.round(heightMm))} mm`;
 }
+
+/** A piece of the text of a PDF page, as the reader of the file gives it. */
+export type TextItem = { readonly str: string; readonly transform: readonly unknown[] } | object;
+
+export interface PageView {
+  readonly height: number;
+  convertToViewportPoint(x: number, y: number): unknown[];
+}
+
+/** The pieces of a page as words, as the page is shown, with y going up from its foot. */
+export function wordsOfItems(items: readonly TextItem[], view: PageView, most: number): Word[] {
+  const words: Word[] = [];
+  for (const item of items) {
+    if (words.length >= most) break;
+    if (!('str' in item) || item.str.trim() === '') continue;
+    const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = item.transform as number[];
+    const [x = 0, y = 0] = view.convertToViewportPoint(e, f) as number[];
+    const [ux = 0, uy = 0] = view.convertToViewportPoint(e + a, f + b) as number[];
+    const degrees = (Math.atan2(y - uy, ux - x) * 180) / Math.PI;
+    words.push({
+      text: item.str,
+      x,
+      y: view.height - y,
+      size: Math.hypot(c, d),
+      turn: (((Math.round(degrees / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3,
+    });
+  }
+  return words;
+}

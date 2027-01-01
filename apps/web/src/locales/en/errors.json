@@ -15,6 +15,7 @@
     "RESPONSIBLE_FIXED": "This work already has recorded progress, so its responsible company cannot change."
   },
   "code": {
+    "PRE_SUBMISSION_CHECK_FAILED": "A file does not pass the checks of this project. See the checks below, correct the file and upload it again.",
     "PIN_ALREADY_PLACED": "This record is already pinned on this drawing.",
     "PIN_NOT_CURRENT_REVISION": "A pin goes on the current published revision of a drawing.",
     "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",

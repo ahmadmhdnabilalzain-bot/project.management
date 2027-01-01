@@ -686,6 +686,31 @@
       "none": "دون نشاط",
       "current": "النشاط المختار سابقًا",
       "loadFailed": "تعذّر تحميل الأنشطة"
+    },
+    "precheck": {
+      "title": "فحوص ما قبل الإرسال",
+      "run": "افحص الملفات",
+      "none": "لا ينطبق أي فحص من فحوص المشروع على هذه الملفات.",
+      "passed": "اجتازت الملفات جميع الفحوص.",
+      "sheet": "الصفحة {{sheet}}",
+      "found": "الموجود",
+      "expected": "المتوقع",
+      "level": {
+        "stops": "يمنع الإرسال",
+        "warns": "تنبيه",
+        "unread": "تعذّر فحصه"
+      },
+      "check": {
+        "title_block_present": "خانة العنوان",
+        "revision_scheme": "رمز المراجعة",
+        "file_name_convention": "اسم الملف"
+      },
+      "code": {
+        "TITLE_BLOCK_FIELD_MISSING": "خانة العنوان ينقصها حقل",
+        "REVISION_NOT_IN_SCHEME": "رمز المراجعة لا يتبع طريقة المشروع",
+        "REVISION_UNEXPECTED": "ليست هذه المراجعة التالية",
+        "FILE_NAME_PATTERN_MISMATCH": "اسم الملف لا يتبع نمط المشروع"
+      }
     }
   },
   "points": {

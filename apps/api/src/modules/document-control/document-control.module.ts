@@ -82,6 +82,8 @@ import { SubcontractorSendController } from './sends/send.controller.js';
 import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
+import { PrecheckController } from './submittals/precheck/precheck.controller.js';
+import { PrecheckService } from './submittals/precheck/precheck.service.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
@@ -116,6 +118,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     PinController,
     RfiController,
     SpecSectionController,
+    PrecheckController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -527,6 +530,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         SubmittalLifecycleService,
         Database,
         Outbox,
+        PrecheckService,
       ],
       useFactory: (
         drafts: SubmittalDraftService,
@@ -535,6 +539,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         lifecycle: SubmittalLifecycleService,
         database: Database,
         outbox: Outbox,
+        checks: PrecheckService,
       ) =>
         new SubmittalCommands(
           drafts,
@@ -542,7 +547,18 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           sending,
           lifecycle,
           copyRequests(database, outbox),
+          checks,
         ),
+    },
+    {
+      provide: PrecheckService,
+      inject: [Database, ObjectStorage, AuditWriter, SubmittalRepository],
+      useFactory: (
+        database: Database,
+        storage: ObjectStorage,
+        audit: AuditWriter,
+        submittals: SubmittalRepository,
+      ) => new PrecheckService({ database, storage, audit, submittals }),
     },
   ],
 })

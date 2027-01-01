@@ -20,6 +20,7 @@ import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
+import { PrecheckCard } from './precheck-card';
 import { ReviewNotes } from './markup/notes';
 import { MarkupProvider } from './markup/provider';
 import { reviewStrip } from './review-steps';
@@ -181,6 +182,11 @@ function Submittal({
             submittal={submittal}
             shownId={chosenId}
             onShow={show}
+          />
+          <PrecheckCard
+            key={`checks-${submittal.revisionId}`}
+            projectId={projectId}
+            submittal={submittal}
           />
           <SentCard projectId={projectId} submittal={submittal} />
           <DatesCard submittal={submittal} />

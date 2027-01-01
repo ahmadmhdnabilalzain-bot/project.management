@@ -34,7 +34,6 @@ import {
 import { ensureReviewChain } from './review-chain.publish.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
-import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -46,21 +45,15 @@ import {
   assertNamesItsSheets,
   assertPointsAnswered,
 } from './submittal-submit.checks.js';
-
-/** The `{TYPE}` of each kind of submittal (design 02 §2.5.1). */
-const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = {
-  mas: 'MAS',
-  shop_drawing: 'SHD',
-  method_statement: 'MS',
-  rams: 'RAMS',
-  drawing: 'DWG',
-  specification: 'SPC',
-  material_sample: 'SMP',
-};
+import { assertNothingBlocked } from './precheck/precheck.errors.js';
+import type { PrecheckFinding } from '@pm/contracts';
+import { TYPE_CODES } from './domain/type-codes.js';
 
 export interface SubmitTarget {
   readonly id: string;
   readonly expectedRowVersion: number;
+  /** What the checks run just before found set to `block`. */
+  readonly blocked?: readonly PrecheckFinding[];
 }
 
 export interface SubmitDependencies {
@@ -146,6 +139,7 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
+    assertNothingBlocked(target.blocked);
     // Resolved again: the index may have gained or retired the section since the draft was saved.
     const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.

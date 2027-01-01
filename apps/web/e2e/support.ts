@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { PrecheckReport } from '@pm/contracts';
 import { expect, type Page, type Route } from '@playwright/test';
 
 /**
@@ -326,4 +327,21 @@ export async function askForStepUp(page: Page): Promise<void> {
 export async function takeOtherCompany(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
   await page.getByRole('button', { name: new RegExp(SECOND_COMPANY.name) }).click();
+}
+
+/**
+ * What the checks before sending answer. Register it after the routes of the submittals, which
+ * would otherwise answer for it.
+ */
+export async function servePrecheck(
+  page: Page,
+  found: PrecheckReport = { ranAt: null, data: [] },
+): Promise<void> {
+  await page.route(
+    (url) => url.pathname.endsWith('/precheck'),
+    (route) =>
+      route.fulfill({
+        json: route.request().method() === 'POST' ? found : { ranAt: null, data: [] },
+      }),
+  );
 }

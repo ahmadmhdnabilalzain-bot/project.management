@@ -1,8 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ISSUED, sheetPdf } from './drawing-data';
-import type { SubmittalDetail } from '@pm/contracts';
+import type { PrecheckReport, SubmittalDetail } from '@pm/contracts';
 import { FILES, submittals } from './submittal-data';
-import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
+import {
+  fakeServer,
+  outsideTheViewport,
+  PROJECT,
+  seriousViolations,
+  servePrecheck,
+} from './support';
 
 // The submittal register and one submittal, over a fake API with synthetic records. With
 // SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
@@ -70,6 +76,7 @@ async function serveSubmittals(page: Page, language: 'en' | 'ar', records = subm
       return route.fulfill({ json: one ?? { data, page: { limit: 50, nextCursor: null } } });
     },
   );
+  await servePrecheck(page);
 }
 
 const register = `/projects/${PROJECT.projectId}/document-control/submittals`;
@@ -346,4 +353,67 @@ for (const language of ['en', 'ar'] as const) {
       }
     });
   });
+}
+
+/** What a run over a draft whose sheet lacks its revision answers. */
+const FOUND: PrecheckReport = {
+  ranAt: '2026-12-23T06:00:00.000Z',
+  data: [
+    {
+      checkKey: 'title_block_present',
+      result: 'fail',
+      severity: 'block',
+      attachmentId: '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+      filename: 'MT-SHD-AR-021 rev B.pdf',
+      sheetRef: '1',
+      detailCode: 'TITLE_BLOCK_FIELD_MISSING',
+      found: null,
+      expected: 'revision',
+    },
+    {
+      checkKey: 'file_name_convention',
+      result: 'fail',
+      severity: 'warn',
+      attachmentId: '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+      filename: 'MT-SHD-AR-021 rev B.pdf',
+      sheetRef: null,
+      detailCode: 'FILE_NAME_PATTERN_MISMATCH',
+      found: 'MT-SHD-AR-021 rev B.pdf',
+      expected: 'MT-ABC-{DISC}-SHD-{SEQ:3}',
+    },
+  ],
+};
+
+const CHECKS = {
+  en: { card: 'Checks before sending', run: 'Check files', stops: /Stops sending/ },
+  ar: { card: 'فحوص ما قبل الإرسال', run: 'افحص الملفات', stops: /يمنع الإرسال/ },
+} as const;
+
+for (const language of ['en', 'ar'] as const) {
+  for (const size of [widths[0], widths[2]]) {
+    test.describe(`${language}, ${size.name}, the checks of a draft`, () => {
+      test.use({
+        viewport: { width: size.width, height: size.height },
+        locale: language,
+        deviceScaleFactor: 2,
+      });
+
+      test('are run from the draft and say what stops it and what only warns', async ({ page }) => {
+        const words = CHECKS[language];
+        const draft = submittals(language)[2];
+        await serveSubmittals(page, language);
+        await servePrecheck(page, FOUND);
+        await page.goto(`${register}/${draft?.id ?? ''}`);
+        const card = page.getByRole('region', { name: words.card });
+
+        await card.getByRole('button', { name: words.run }).click();
+
+        await expect(card.getByRole('listitem')).toHaveCount(2);
+        await expect(card).toContainText(words.stops);
+        await expectSound(page);
+        await card.scrollIntoViewIfNeeded();
+        await picture(page, `submittal-checks-${language}-${size.name}`);
+      });
+    });
+  }
 }
