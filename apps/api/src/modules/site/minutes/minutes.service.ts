@@ -28,7 +28,7 @@ import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import { MinutesIssue } from './minutes.issue.js';
-import { companiesOf } from './domain/standing.js';
+import { companiesOf, mayTakeCopy } from './domain/standing.js';
 import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 import { presentMinutes } from './minutes.view.js';
 
@@ -106,7 +106,7 @@ export class MinutesService {
     return { meeting, series };
   }
 
-  async start(tx: TenantTransaction, target: MinutesTarget): Promise<MeetingMinutesResponse> {
+  async start(tx: TenantTransaction, target: MinutesTarget): Promise<void> {
     const { meeting } = await this.assertMayChange(tx, target);
     if (!isWritableIn(meeting.status)) {
       throw new MeetingStateError(`The meeting is ${meeting.status}.`);
@@ -133,7 +133,6 @@ export class MinutesService {
       recordId: meeting.id,
       after: { draftId: id },
     });
-    return this.read(tx, target);
   }
 
   /** The draft `PUT`: no key, so it opens its own transaction. */
@@ -173,7 +172,7 @@ export class MinutesService {
     tx: TenantTransaction,
     target: MinutesTarget,
     expectedVersion: number,
-  ): Promise<MeetingMinutesResponse> {
+  ): Promise<void> {
     const { principal } = target;
     const { meeting, series } = await this.assertMayChange(tx, target);
     const draft = await this.deps.minutes.draft(tx, meeting.id, { lock: true });
@@ -188,7 +187,6 @@ export class MinutesService {
     }
 
     await this.issuer.publish(tx, principal, meeting, series, draft.items);
-    return this.read(tx, target);
   }
 
   /** Only the company that runs the series, while it may write, on minutes it issued. */
@@ -214,14 +212,14 @@ export class MinutesService {
     projectId: string,
     minutesId: string,
     organisationId: string,
-  ): Promise<IssuedMinutesResponse> {
+  ): Promise<void> {
     const row = await this.assertMayGiveCopy(tx, principal, projectId, minutesId);
     const waiting = (await this.deps.minutes.noCopies(tx, row.id)).find(
       (entry) => entry.organisationId === organisationId,
     );
     if (waiting === undefined) throw new MeetingConflictError('That company waits for no copy.');
     const company = companiesOf(await this.deps.minutes.places(tx, projectId)).get(organisationId);
-    if (company?.standing !== 'active') {
+    if (!company || !mayTakeCopy(company)) {
       throw new MeetingStateError('The company is not active on the project.');
     }
     if (!(await this.deps.minutes.markGiven(tx, waiting.id, principal.userId))) {
@@ -236,7 +234,6 @@ export class MinutesService {
       recordId: row.id,
       after: { organisationId },
     });
-    return this.present(tx, principal, projectId, row);
   }
 
   private async runsSeriesOf(

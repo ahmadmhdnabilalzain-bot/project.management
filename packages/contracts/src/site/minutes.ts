@@ -64,7 +64,8 @@ export const putMinutesDraftRequestSchema = z.strictObject({
     .array(minuteItemInputSchema)
     .max(MAX_MINUTE_ITEMS)
     .refine(
-      (items) => new Set(items.map((item) => item.itemKey)).size === items.length,
+      // The database reads a key without regard to capital letters, so the check does too.
+      (items) => new Set(items.map((item) => item.itemKey.toLowerCase())).size === items.length,
       'must not repeat an item',
     ),
 });

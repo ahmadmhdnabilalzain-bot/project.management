@@ -22,7 +22,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { MeetingCommands } from '../meetings/meeting.commands.js';
 import { principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
-import { MinutesService } from './minutes.service.js';
+import { MinutesService, type MinutesTarget } from './minutes.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -83,6 +83,7 @@ export class MinutesController {
       },
       (tx) => this.minutes.start(tx, target),
       (tx) => this.minutes.assertMayChange(tx, target),
+      this.pageAfter(target),
     );
     void reply.status(response.status).headers(response.headers);
     return response.body;
@@ -114,7 +115,7 @@ export class MinutesController {
     @Body(new ZodValidationPipe(giveMinutesCopyRequestSchema)) body: GiveMinutesCopyRequest,
   ): Promise<IssuedMinutesResponse> {
     const principal = principalOf(request);
-    const response = await this.commands.runOnCopy(
+    const response = await this.commands.runOnMinutes(
       {
         principal,
         projectId,
@@ -127,6 +128,7 @@ export class MinutesController {
       },
       (tx) => this.minutes.giveCopy(tx, principal, projectId, minutesId, body.organisationId),
       (tx) => this.minutes.assertMayGiveCopy(tx, principal, projectId, minutesId),
+      { read: () => this.minutes.byId(principal, projectId, minutesId) },
     );
     void reply.status(response.status).headers(response.headers);
     return response.body;
@@ -156,8 +158,17 @@ export class MinutesController {
       // `If-Match` is read inside, so a repeat gets the stored answer.
       (tx) => this.minutes.issue(tx, target, parseIfMatch(ifMatch)),
       (tx) => this.minutes.assertMayChange(tx, target),
+      this.pageAfter(target),
     );
     void reply.status(response.status).headers(response.headers);
     return response.body;
+  }
+
+  /** The page of the meeting's minutes as the caller sees it once a command has committed. */
+  private pageAfter({ principal, projectId, meetingId }: MinutesTarget) {
+    return {
+      read: () => this.minutes.page(principal, projectId, meetingId),
+      versionOf: (page: MeetingMinutesResponse) => page.draft?.rowVersion,
+    };
   }
 }

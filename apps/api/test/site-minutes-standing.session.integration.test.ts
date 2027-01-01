@@ -170,25 +170,27 @@ describe('a save that waits for an issue', () => {
     const held = await meeting('RACE');
     const page = await drafted(held.id, [note('As issued')]);
     const version = page.draft?.rowVersion ?? 0;
-    const lock = await holding(
+    // Both answers are awaited after the row is let go, so they are handed out in an object.
+    const { running, saving: waiting } = await holding(
       `select 1 from meeting_minute_drafts where meeting_id = $1 for update`,
       [held.id],
+      async (waiters) => {
+        const running = issue(consultant, held.id, version).then((answer) => answer);
+        await waiters(1);
+        const saving = write(
+          consultant,
+          'PUT',
+          `${minutesUrl(held.id)}/draft`,
+          { items: [note('Too late', { itemKey: randomUUID() })] },
+          version,
+        ).then((answer) => answer);
+        await waiters(2);
+        return { running, saving };
+      },
     );
-    const issuing = issue(consultant, held.id, version);
-    const running = issuing.then((answer) => answer);
-    await lock.waiters(1);
-    const saving = write(
-      consultant,
-      'PUT',
-      `${minutesUrl(held.id)}/draft`,
-      { items: [note('Too late', { itemKey: randomUUID() })] },
-      version,
-    ).then((answer) => answer);
-    await lock.waiters(2);
-    await lock.release();
 
     expect((await running).statusCode).toBe(200);
-    const saved = await saving;
+    const saved = await waiting;
     expect(saved.statusCode, saved.body).toBe(409);
     const after = meetingMinutesSchema.parse((await read(consultant, minutesUrl(held.id))).json());
     expect(after.issued?.items.map((item) => item.textEn)).toEqual(['As issued']);
