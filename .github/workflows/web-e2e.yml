@@ -6,6 +6,8 @@ name: Web e2e
 # check yet; the owner adds required checks later.
 on:
   pull_request:
+    # A draft waits: machines are short. Marking it ready starts the run (the job's `if` below).
+    types: [opened, synchronize, reopened, ready_for_review]
     # Docs-only pull requests skip this workflow (CI capacity); a PR that
     # changes any other file still runs it. `push` to main stays
     # unfiltered, so main always gets a full result. Not a required check (the
@@ -30,6 +32,7 @@ concurrency:
 jobs:
   web-e2e:
     name: web-e2e
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
