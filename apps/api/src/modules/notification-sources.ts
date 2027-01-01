@@ -29,6 +29,11 @@ import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
+import { notificationMailConsumer } from './platform/notifications/mail/mail.consumer.js';
+import {
+  type DeferredNotificationMail,
+  deferredNotificationMail,
+} from './platform/notifications/mail/mail-settings.js';
 import { notificationPlanner } from './platform/notifications/planner/notification-planner.js';
 import {
   NOTIFICATION_SOURCES,
@@ -102,12 +107,17 @@ export function notificationConsumers(
   logger: EventLogger,
   switches: ModuleSwitches,
   database: DeferredDatabase,
+  mail: DeferredNotificationMail = deferredNotificationMail(),
 ): readonly ConsumerDefinition[] {
-  const planner = notificationPlanner({
-    ...notificationSources(switches, database, logger),
-    logger,
-  });
-  return [{ ...planner, lateBound: database } as ConsumerDefinition];
+  const sources = notificationSources(switches, database, logger);
+  const planner = notificationPlanner({ ...sources, mail, logger });
+  return [
+    { ...planner, lateBound: database } as ConsumerDefinition,
+    {
+      ...notificationMailConsumer({ mail, describers: sources.describers }),
+      lateBound: database,
+    } as ConsumerDefinition,
+  ];
 }
 
 /** Gives the API's feed the same sources the worker's planner has. */

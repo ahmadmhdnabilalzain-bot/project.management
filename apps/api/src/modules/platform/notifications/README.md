@@ -104,3 +104,27 @@ both, the database returns nothing.
 ```sh
 pnpm --filter @pm/api exec vitest run notification   # the row-security test needs Docker
 ```
+
+## Mail
+
+A notification also goes by mail when its class is mailed by default and its person did not turn it
+off. `mail/` holds all of it.
+
+```text
+planner -> notification + notification_delivery + notification_mail.requested.v1   (one transaction)
+        -> notifications.mail: may they still see it? -> address from the identity provider -> SMTP
+```
+
+- Off unless `NOTIFICATION_MAIL_APP_URL` is set on the worker, with `MAIL_SMTP_HOST`,
+  `NOTIFICATION_MAIL_ISSUER`, `NOTIFICATION_MAIL_DIRECTORY_URL`, `NOTIFICATION_MAIL_CLIENT_ID` and
+  `NOTIFICATION_MAIL_CLIENT_SECRET`. A half-set group is logged as `MAIL_HALF_SET`.
+- The client needs a service account with the realm role to view users, and nothing else.
+- No address is stored. The delivery row holds ids only.
+- The mail names the kind of record, its reference, project, status and due date. Never its title.
+
+| Symptom | Look at |
+| --- | --- |
+| Nothing is sent | `notification_delivery` has no rows: mail is off. Log code `MAIL_HALF_SET`. |
+| `suppress_reason` is set | `not_visible`, `too_old`, `no_address`, `bad_link`: not an error. |
+| `failure_code` is set | `MAIL_*`. A retried one stays `queued` and ends in the dead letters. |
+

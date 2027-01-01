@@ -174,6 +174,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0011 D7 and ADR-0005 Amendment 1: an identity is global (one person, many tenants), so the table has no tenant column. Only the NOLOGIN definer role pm_identity, which owns the function identity_for_subject, is granted any access; pm_app has none.',
   },
+  'public.identity.notification_definer_read': {
+    roles: ['pm_notification_definer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 slice 7: the NOLOGIN owner of notification_mail_subject reads the subject of one user of the transaction tenant, and nothing for a caller with a person bound. It cannot connect. Mutation-tested in notification-mail.integration.test.ts.',
+  },
   'public.identity.identity_create': {
     roles: ['pm_identity'],
     command: 'INSERT',

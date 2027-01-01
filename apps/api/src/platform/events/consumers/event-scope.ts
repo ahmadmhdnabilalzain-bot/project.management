@@ -64,6 +64,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document.render_requested.v1': 'GRT',
   // Private to the company that sends: the job acts as it.
   'document_send.requested.v1': 'PRV',
+  'notification_mail.requested.v1': 'TEN',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
   // Payment claims are reached by record grants. Neither carries an amount.

@@ -42,6 +42,8 @@ import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
 import { ContactAddresses } from '../modules/document-control/sends/contact-address.js';
 import type { DeferredMail } from '../modules/document-control/sends/send.consumer.js';
 import { smtpTransport } from '../platform/email/smtp-transport.js';
+import { keycloakMailDirectory } from '../modules/platform/notifications/mail/keycloak-mail-directory.js';
+import type { DeferredNotificationMail } from '../modules/platform/notifications/mail/mail-settings.js';
 import { GotenbergRenderer } from '../platform/documents/renderer/index.js';
 import { S3ObjectStorage } from '../platform/storage/index.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
@@ -101,6 +103,7 @@ export async function startWorkerProcess(
     database: deferred,
     documents,
     mail,
+    notificationMail,
     confinement,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
@@ -114,6 +117,8 @@ export async function startWorkerProcess(
     readonly documents?: DeferredDocumentJobs;
     /** Receives the mail server and the sealing key, when this process has both. */
     readonly mail?: DeferredMail;
+    /** Bound only when notification mail is switched on. */
+    readonly notificationMail?: DeferredNotificationMail;
     /** Tests only say what this server can confine. */
     readonly confinement?: () => Promise<string | null>;
   } = {},
@@ -152,6 +157,15 @@ export async function startWorkerProcess(
     mail?.bind({
       transport: smtpTransport(config.mail),
       addresses: new ContactAddresses(config.contactSealing),
+    });
+  }
+  if (config.mail !== null && config.notificationMail !== null) {
+    const { appUrl, issuer, directory } = config.notificationMail;
+    notificationMail?.bind({
+      transport: smtpTransport(config.mail),
+      directory: keycloakMailDirectory(directory),
+      appUrl,
+      issuer,
     });
   }
   const { mailProblem } = config;

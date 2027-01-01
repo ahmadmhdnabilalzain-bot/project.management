@@ -52,6 +52,11 @@ import {
   toScanConfig,
 } from './scanner-config.js';
 import {
+  type NotificationMailConfig,
+  notificationMailEnvShape,
+  toNotificationMail,
+} from './notification-mail-config.js';
+import {
   type ContactSealingConfig,
   contactSealingEnvShape,
   type MailServerConfig,
@@ -186,6 +191,7 @@ const workerShape = {
   ...auditEnvShape,
   ...contactSealingEnvShape,
   ...mailServerEnvShape,
+  ...notificationMailEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -354,6 +360,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly mail: MailServerConfig | null;
   /** Half-set mail settings, for the readiness of the worker; `null`: none. */
   readonly mailProblem: MailProblem | null;
+  /** Notifications by mail; `null`: off. */
+  readonly notificationMail: NotificationMailConfig | null;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
   readonly auditDatabaseUrl: string | null;
   /** `null` while no anchor bucket is set. */
@@ -475,7 +483,10 @@ export function loadWorkerConfig(
 ): WorkerConfig {
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
-  const mailProblem = mailServerProblem(env);
+  const serverProblem = mailServerProblem(env);
+  const mailServer = serverProblem === null ? toMailServer(env) : null;
+  const notificationMail = toNotificationMail(env, mailServer !== null);
+  const mailProblem = serverProblem ?? notificationMail.problem;
   const base = toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT);
   return {
     ...base,
@@ -501,8 +512,9 @@ export function loadWorkerConfig(
       env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,
     workflowTimers: toWorkflowTimers(env),
     contactSealing: toContactSealing(env),
-    mail: mailProblem === null ? toMailServer(env) : null,
+    mail: mailServer,
     mailProblem,
+    notificationMail: notificationMail.config,
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
     anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.

@@ -13,6 +13,8 @@ import {
   mutedInApp,
 } from '../persistence/planner.repository.js';
 import type { RecordDescribers } from '../ports.js';
+import { planMail } from '../mail/mail-planning.js';
+import type { DeferredNotificationMail } from '../mail/mail-settings.js';
 import { type Candidate, candidatesOf, mergeByRecipient } from './candidates.js';
 import { EVENT_SCOPE_CLASSES } from '../../../../platform/events/consumers/event-scope.js';
 
@@ -32,6 +34,8 @@ export interface PlannerDependencies {
   readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
   readonly logger: EventLogger;
   readonly metrics?: EventMetrics;
+  /** Left out, or unbound: nothing goes by mail. */
+  readonly mail?: Pick<DeferredNotificationMail, 'current'>;
 }
 
 type Suppression = 'inactive_recipient' | 'muted' | 'module_off' | 'no_describer' | 'authz_denied';
@@ -96,7 +100,7 @@ async function visibleCandidates(
   return visible;
 }
 
-async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): Promise<void> {
+async function plan(deps: PlannerDependencies, { tx, event, emit }: HandlerContext): Promise<void> {
   const { eventId, eventType, tenantId, projectId } = event.envelope;
   const candidates = await candidatesOf(deps.types.forEvent(eventType), tx, event);
   if (candidates.length === 0) {
@@ -139,6 +143,21 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
     });
     if (inserted) {
       deps.metrics?.increment(PLANNER_METRICS.planned, { type: type.typeKey, class: type.class });
+      if (deps.mail?.current()) {
+        await planMail(
+          { tx, emit },
+          {
+            tenantId,
+            projectId,
+            ownerOrgId: recipient.organisationId,
+            recipientUserId: recipient.userId,
+            eventId,
+            class: type.class,
+            recordType: content.record.type,
+            recordId: content.record.id,
+          },
+        );
+      }
     }
   }
 }

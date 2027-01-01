@@ -9,6 +9,10 @@ import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
+import {
+  type DeferredNotificationMail,
+  deferredNotificationMail,
+} from '../../modules/platform/notifications/mail/mail-settings.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
 import { oneAtATime } from '../documents/overlay/one-at-a-time.js';
@@ -28,11 +32,12 @@ export function registeredConsumers(
   database: DeferredDatabase,
   documents: DeferredDocumentJobs,
   mail: DeferredMail = deferredMail(),
+  notificationMail: DeferredNotificationMail = deferredNotificationMail(),
 ): readonly ConsumerDefinition[] {
   // One for every job that opens a file: each run may take 768 MiB, and the worker has room for one.
   const compositor = oneAtATime(createOverlayCompositor());
   return [
-    ...notificationConsumers(logger, switches, database),
+    ...notificationConsumers(logger, switches, database, notificationMail),
     ...documentConsumers(switches, documents, compositor),
     ...sendConsumers(switches, documents, mail, database, logger),
     ...drawingRegisterConsumers(logger, switches, database),
