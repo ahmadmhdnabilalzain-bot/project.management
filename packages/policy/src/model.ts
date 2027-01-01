@@ -111,10 +111,11 @@ export interface ResourceContext {
   readonly locationPath?: string;
   /**
    * `'none'`: set by the resolver of a record type that has no discipline or location by nature.
+   * `'no_discipline'`: the record keeps its location and has no discipline.
    * Honoured only for a `resourceType` on the list `TYPES_WITHOUT_DIMENSIONS`. Never derived from
    * the two being empty.
    */
-  readonly dimensions?: 'none';
+  readonly dimensions?: 'none' | 'no_discipline';
   readonly resourceType?: DimensionlessType;
   readonly createdBy?: string;
   /** Toolbox-talk presenter. Needed by permissions carrying the PRESENTER condition. */

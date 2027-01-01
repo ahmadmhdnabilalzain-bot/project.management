@@ -13,6 +13,7 @@ import { DecisionSigning } from '../../signatures/services/decision-signing.js';
 import { SIGNER_DIRECTORY } from '../../signatures/signature.tokens.js';
 import { FormTemplateRepository } from '../form-template.repository.js';
 import { SubmissionCommands } from './submission.commands.js';
+import { SubmissionCorrections } from './submission.corrections.js';
 import { SubmissionContent } from './submission.content.js';
 import { SubmissionRepository } from './submission.repository.js';
 import { SubmissionService } from './submission.service.js';
@@ -74,6 +75,7 @@ export const submissionProviders: Provider[] = [
       ChallengeService,
       DecisionSigning,
       SIGNER_DIRECTORY,
+      RecordGrantService,
       AuditWriter,
       PinoLogger,
     ],
@@ -84,6 +86,7 @@ export const submissionProviders: Provider[] = [
       challenges: ChallengeService,
       signing: DecisionSigning,
       signers: SignerDirectory,
+      grants: RecordGrantService,
       audit: AuditWriter,
       logger: PinoLogger,
     ) => {
@@ -95,10 +98,24 @@ export const submissionProviders: Provider[] = [
         challenges,
         signing,
         signers,
+        grants,
         audit,
         clock,
         logger,
       });
+    },
+  },
+  {
+    provide: SubmissionCorrections,
+    inject: [SubmissionService, SubmissionRepository, SubmissionContent, PinoLogger],
+    useFactory: (
+      submissions: SubmissionService,
+      repository: SubmissionRepository,
+      content: SubmissionContent,
+      logger: PinoLogger,
+    ) => {
+      logger.setContext(SubmissionCorrections.name);
+      return new SubmissionCorrections({ submissions, repository, content, clock, logger });
     },
   },
   {

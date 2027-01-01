@@ -4,43 +4,39 @@ import type {
   SubmitFormRequest,
 } from '@pm/contracts';
 import type { FormDefinition } from '@pm/forms';
-import type { Permission, Principal } from '@pm/policy';
+import type { Permission } from '@pm/policy';
 import { sha256Hex, canonicalBytes } from '@pm/signature-core';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
 import type { Database } from '../../../platform/database/database.js';
 import { formSubmissionRevisions } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { AcrLevel } from '../../../platform/authz/step-up.js';
 import type { Clock } from '../../../platform/events/clock.js';
+import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { SignerDirectory } from '../../signatures/ports.js';
 import type { ChallengeService } from '../../signatures/services/challenge.service.js';
 import type { CommittedSignature } from '../../signatures/services/commit.service.js';
-import {
-  DEFAULT_SIGNING_ACR,
-  type DecisionSigning,
-} from '../../signatures/services/decision-signing.js';
+import { type DecisionSigning } from '../../signatures/services/decision-signing.js';
 import { CHALLENGES_PER_MINUTE } from '../../signatures/services/step-challenge.commands.js';
 import { recentChallenges } from '../../signatures/signature-challenge.repository.js';
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { may } from './submission.access.js';
-import { signatureFields } from './submission.answers.js';
-import type { SubmissionContent } from './submission.content.js';
-import {
-  badReference,
-  locked,
-  notAllowed,
-  signatureNeeded,
-  versionRetired,
-  versionRevoked,
-} from './submission.errors.js';
+import { mayAt, maySign } from './submission.access.js';
+import { asksForPlace, signatureFields } from './submission.answers.js';
+import type { CheckedContent, SubmissionContent } from './submission.content.js';
+import { badReference, locked, notAllowed, signatureNeeded } from './submission.errors.js';
 import type { SubmissionListRow } from './submission.repository.js';
 import type { SubmissionContext, SubmissionService } from './submission.service.js';
 import { signableSubmission } from './submission.signable.js';
+import { shareSubmitted } from './submission.sharing.js';
+import { assertTakesAnswers } from './submission.version.js';
 
-/** A retired version still takes the drafts started on it for this long (design forms-builder). */
-export const RETIRED_GRACE_DAYS = 30;
-const DAY_MS = 86_400_000;
+/**
+ * A filled-in form is neither money nor a taking-over, so its signature asks for the password again
+ * (design digital-signatures-basic §4.4, RULINGS §32). The identity provider offers no second factor.
+ */
+const FORM_SIGNING_ACR: AcrLevel = 'pm-password';
 
 export interface SubmitDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -49,6 +45,7 @@ export interface SubmitDependencies {
   readonly challenges: Pick<ChallengeService, 'create'>;
   readonly signing: Pick<DecisionSigning, 'prepare' | 'authenticate' | 'commit' | 'recordAudit'>;
   readonly signers: SignerDirectory;
+  readonly grants: Pick<RecordGrantService, 'grant'>;
   readonly audit: Pick<AuditWriter, 'now'>;
   readonly clock: Clock;
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
@@ -75,9 +72,11 @@ export class SubmissionSubmitService {
       const row = await this.submittable(tx, context, id, expectedRowVersion);
       const permission = this.signerPermission(context, row);
       if (permission === null) throw badReference('signature');
+      const answered = row.draftValues ?? {};
+      this.placed(context, row, await content.check(tx, row, answered, 'lock', clock.now()));
       // Everything the submission would be refused for is refused now.
       await signableSubmission(tx, content, row, clock.now());
-      const authentication = await signing.authenticate(request, DEFAULT_SIGNING_ACR);
+      const authentication = await signing.authenticate(request, FORM_SIGNING_ACR);
       const recent = await recentChallenges(tx, principal.userId, () => audit.now());
       if (recent.made >= CHALLENGES_PER_MINUTE) {
         throw new SigningRateLimitedError(recent.oldestLeavesInSeconds);
@@ -149,6 +148,7 @@ export class SubmissionSubmitService {
     const before = await this.submittable(tx, context, id, expectedRowVersion);
     const at = clock.now();
     const checked = await content.check(tx, before, before.draftValues ?? {}, 'lock', at);
+    this.placed(context, before, checked);
     const permission = this.signerPermission(context, before);
     const signature = await this.sign(tx, context, id, permission, input, request);
     const revisionNo = before.revisionNo + 1;
@@ -175,12 +175,23 @@ export class SubmissionSubmitService {
       submittedAt: at,
     });
     const after = await submissions.visible(tx, context, id);
+    await shareSubmitted(tx, this.dependencies.grants, principal, after);
     await submissions.record(tx, principal, 'form_submission.submit', before, after);
     logger.info({ projectId, submissionId: id, revisionNo }, 'Form submitted');
     const detail = await submissions.detail(tx, principal, after);
     // Last, after every other lock of the transaction (RULINGS §25).
     if (signature !== null) await signing.recordAudit(tx, principal.userId, signature);
     return detail;
+  }
+
+  /** A person limited to places submits only a form that names one of theirs. */
+  private placed(
+    { principal, projectId }: SubmissionContext,
+    row: SubmissionListRow,
+    { placePaths }: CheckedContent,
+  ): void {
+    const due = { ...row, placeDue: asksForPlace(row.document as FormDefinition) };
+    if (!mayAt(principal, 'form_submission:submit', projectId, due, placePaths)) throw notAllowed();
   }
 
   private async submittable(
@@ -197,12 +208,7 @@ export class SubmissionSubmitService {
       expectedRowVersion,
     );
     if (row.status !== 'draft') throw locked();
-    if (row.versionStatus === 'revoked') throw versionRevoked();
-    const retiredFor =
-      row.versionRetiredAt === null
-        ? 0
-        : this.dependencies.clock.now().getTime() - row.versionRetiredAt.getTime();
-    if (retiredFor > RETIRED_GRACE_DAYS * DAY_MS) throw versionRetired();
+    assertTakesAnswers(row, this.dependencies.clock.now());
     return row;
   }
 
@@ -232,10 +238,7 @@ export class SubmissionSubmitService {
       return null;
     }
     if (signature === undefined) throw signatureNeeded();
-    const authentication = await this.dependencies.signing.authenticate(
-      request,
-      DEFAULT_SIGNING_ACR,
-    );
+    const authentication = await this.dependencies.signing.authenticate(request, FORM_SIGNING_ACR);
     return this.dependencies.signing.commit(
       tx,
       {
@@ -252,7 +255,7 @@ export class SubmissionSubmitService {
         // A challenge asked for another form is refused before that form is read.
         record: { recordType: FORM_SUBMISSION_RECORD_TYPE, recordId: id },
         permission,
-        minimumAcr: DEFAULT_SIGNING_ACR,
+        minimumAcr: FORM_SIGNING_ACR,
         signature,
         address: request.ip,
         outcome: null,
@@ -262,13 +265,3 @@ export class SubmissionSubmitService {
     );
   }
 }
-
-const maySign = (
-  principal: Principal,
-  permission: Permission,
-  projectId: string,
-  row: SubmissionListRow,
-  party: string | undefined,
-): boolean =>
-  (party === undefined || party === principal.partyType) &&
-  may(principal, permission, projectId, row);

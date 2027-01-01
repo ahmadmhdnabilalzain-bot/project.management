@@ -6,6 +6,7 @@ import {
   createFormSignatureChallengeRoute,
   createFormSubmissionRequestSchema,
   createFormSubmissionRoute,
+  dropFormCorrectionRoute,
   type CreateFormSubmissionRequest,
   type FormChoiceList,
   type FormSignatureChallengeResponse,
@@ -41,6 +42,7 @@ import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
 import { submissionRouteResource } from './submission.access.js';
 import { SubmissionCommands } from './submission.commands.js';
+import { SubmissionCorrections } from './submission.corrections.js';
 import { type SubmissionContext, SubmissionService } from './submission.service.js';
 import { SubmissionSubmitService } from './submission.submit.js';
 
@@ -69,6 +71,7 @@ export class SubmissionController {
   constructor(
     @Inject(SubmissionService) private readonly submissions: SubmissionService,
     @Inject(SubmissionSubmitService) private readonly submitting: SubmissionSubmitService,
+    @Inject(SubmissionCorrections) private readonly corrections: SubmissionCorrections,
     @Inject(SubmissionCommands) private readonly commands: SubmissionCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
@@ -226,7 +229,32 @@ export class SubmissionController {
       pathParams: { projectId, submissionId: id },
       body,
       status: 200,
-      work: (tx) => this.submissions.correctIn(tx, context, id, version, body.reason),
+      work: (tx) => this.corrections.correctIn(tx, context, id, version, body.reason),
+    });
+    void reply.status(answer.status).headers(answer.headers);
+    return answer.body;
+  }
+
+  @Route(dropFormCorrectionRoute)
+  @RequirePermission('form_submission:edit', submissionRouteResource('form_submission:edit'))
+  async dropCorrection(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('submissionId', idPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+  ): Promise<FormSubmissionDetail> {
+    const context = contextOf(request, projectId);
+    const version = parseIfMatch(ifMatch);
+    const answer = await this.commands.once({
+      context,
+      keyHeader,
+      route: dropFormCorrectionRoute.path,
+      pathParams: { projectId, submissionId: id },
+      body: {},
+      status: 200,
+      work: (tx) => this.corrections.dropCorrectionIn(tx, context, id, version),
     });
     void reply.status(answer.status).headers(answer.headers);
     return answer.body;
