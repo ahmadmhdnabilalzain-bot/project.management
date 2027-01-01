@@ -3,13 +3,13 @@
 Short recordings taken as evidence are ordinary attachments, with three extra rules that
 `UploadCompletion` applies before the virus scan.
 
-| Rule | Where |
-| --- | --- |
-| Only MP4, MOV and M4A | `packages/contracts/src/attachments/media.ts` |
-| A video up to 3 minutes and 100 MiB, a voice note up to 10 minutes and 25 MiB | the same file |
-| No place of recording | `iso-media.ts` |
-| A recording sent under another type is refused, by what its first bytes say | `iso-sniff.ts` |
-| One large recording is cleaned at a time in each process | `attachment.service.ts` |
+| Rule                                                                          | Where                                         |
+| ----------------------------------------------------------------------------- | --------------------------------------------- |
+| Only MP4, MOV and M4A                                                         | `packages/contracts/src/attachments/media.ts` |
+| A video up to 3 minutes and 100 MiB, a voice note up to 10 minutes and 25 MiB | the same file                                 |
+| No place of recording                                                         | `iso-media.ts`                                |
+| A recording sent under another type is refused, by what its first bytes say   | `iso-sniff.ts`                                |
+| One large recording is cleaned at a time in each process                      | `attachment.service.ts`                       |
 
 ## Photos
 

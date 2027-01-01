@@ -3,7 +3,7 @@
  * file's stated end.
  */
 import { removeExifPosition } from './exif-gps.js';
-import { holds, MAX_PARTS, need, type Plan } from './plan.js';
+import { holds, MAX_PARTS, need, type Plan, toEmpty } from './plan.js';
 
 export function readWebp(file: Buffer, plan: Plan): void {
   const total = 8 + file.readUInt32LE(4);
@@ -18,10 +18,10 @@ export function readWebp(file: Buffer, plan: Plan): void {
       const skip = holds(file, body, 'Exif\0\0') ? 6 : 0;
       removeExifPosition(file, body + skip, end, plan);
     } else if (holds(file, at, 'XMP ')) {
-      plan.toEmpty.push({ from: body, to: end });
+      toEmpty(plan, body, end);
     }
     // Chunks start on even places.
     at = end + ((end - body) % 2);
   }
-  plan.toEmpty.push({ from: total, to: file.length });
+  toEmpty(plan, total, file.length);
 }

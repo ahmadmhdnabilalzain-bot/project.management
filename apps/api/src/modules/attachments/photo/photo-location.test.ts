@@ -9,6 +9,7 @@ import {
   PIXELS,
   PLACE_TEXT,
   png,
+  pointingOften,
   segment,
   tiff,
   webp,
@@ -62,6 +63,37 @@ describe('removePhotoLocation', () => {
     expect(text(result.bytes)).not.toContain(LATITUDE);
   });
 
+  it('reads a directory once however many entries point at it', async () => {
+    const repeated = await cleaned(jpeg({ exif: pointingOften(500) }));
+
+    expect(text(repeated.bytes)).not.toContain(LATITUDE);
+  });
+
+  it('gives the process back while it walks picture data made of markers', async () => {
+    const input = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      segment(0xda, Buffer.alloc(6)),
+      Buffer.alloc(3 * 1024 * 1024, Buffer.from([0xff, 0x00])),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    let turns = 0;
+    let running = true;
+    const count = () => {
+      turns += 1;
+      if (running) setImmediate(count);
+    };
+    setImmediate(count);
+
+    await cleaned(input);
+    running = false;
+
+    expect(turns).toBeGreaterThanOrEqual(10);
+  });
+
+  it('takes as many extents as the bound allows', async () => {
+    expect((await cleaned(heic({ extraExtents: 2000 }))).changed).toBe(true);
+  });
+
   it('writes the checksums of the png chunks it emptied again', async () => {
     const bytes = Buffer.from((await cleaned(png())).bytes);
 
@@ -101,6 +133,19 @@ describe('removePhotoLocation', () => {
       'a webp that states more than the file',
       Buffer.concat([Buffer.from('RIFF'), Buffer.from([255, 0, 0, 0]), Buffer.from('WEBP')]),
     ],
+    [
+      'more blocks of camera data than any file has',
+      Buffer.concat([
+        start,
+        ...Array<Buffer>(5).fill(segment(0xe1, Buffer.from('Exif\0\0'), tiff())),
+        end,
+      ]),
+    ],
+    [
+      'padding before a marker without end',
+      Buffer.concat([start, Buffer.alloc(2000, 0xff), Buffer.from([0xd9])]),
+    ],
+    ['more extents in all items than any photo has', heic({ extraExtents: 3000 })],
     ['a directory outside the camera data', broken((data) => data.writeUInt32LE(9000, 4))],
     ['a directory of endless entries', broken((data) => data.writeUInt16LE(60000, 8))],
     // The first directory names itself as the next one.

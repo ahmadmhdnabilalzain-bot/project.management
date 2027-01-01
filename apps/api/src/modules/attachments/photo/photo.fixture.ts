@@ -51,6 +51,26 @@ export function tiff(little = true): Buffer {
   ]);
 }
 
+/** Camera data whose first directory points this many times at the one GPS directory. */
+export function pointingOften(times: number): Buffer {
+  const { u16, u32, entry } = numbers(true);
+  const figures = text(LATITUDE);
+  const gps = 8 + 2 + times * 12 + 4;
+  const figuresAt = gps + 2 + 10 * 12 + 4;
+  return Buffer.concat([
+    text('II'),
+    u16(42),
+    u32(8),
+    u16(times),
+    ...Array<Buffer>(times).fill(entry(0x8825, 4, 1, gps)),
+    u32(0),
+    u16(10),
+    ...Array<Buffer>(10).fill(entry(2, 2, figures.length, figuresAt)),
+    u32(0),
+    figures,
+  ]);
+}
+
 export function segment(marker: number, ...parts: readonly Buffer[]): Buffer {
   const body = Buffer.concat(parts);
   const head = Buffer.from([0xff, marker, 0, 0]);
@@ -119,7 +139,9 @@ const u32 = numbers(false).u32;
 const full = (version: number) => Buffer.from([version, 0, 0, 0]);
 
 /** One picture item, one camera data item and one XMP item, all in the media data. */
-export function heic(options: { unlocated?: boolean; inner?: boolean } = {}): Buffer {
+export function heic(
+  options: { unlocated?: boolean; inner?: boolean; extraExtents?: number } = {},
+): Buffer {
   const ftyp = box('ftyp', text('heic'), u32(0));
   const items = [
     { id: 1, type: 'hvc1', data: text(PIXELS) },
@@ -140,7 +162,19 @@ export function heic(options: { unlocated?: boolean; inner?: boolean } = {}): Bu
     at += item.data.length;
     return place;
   });
-  const iloc = box('iloc', full(0), Buffer.from([0x44, 0]), u16(located.length), ...places);
+  // Two further items, each listing this many extents of no length.
+  const extents = options.extraExtents ?? 0;
+  const extra = (extents === 0 ? [] : [8, 9]).map((id) =>
+    Buffer.concat([u16(id), u16(0), u16(extents), Buffer.alloc(extents * 8)]),
+  );
+  const iloc = box(
+    'iloc',
+    full(0),
+    Buffer.from([0x44, 0]),
+    u16(located.length + extra.length),
+    ...places,
+    ...extra,
+  );
   const maker = options.inner === true ? [box('uuid', text(LATITUDE))] : [];
   const meta = box('meta', full(0), iinf, iloc, ...maker);
   return Buffer.concat([ftyp, mdat, meta, box('uuid', text(PLACE_TEXT))]);

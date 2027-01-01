@@ -4,7 +4,7 @@
  */
 import { crc32 } from 'node:zlib';
 import { removeExifPosition } from './exif-gps.js';
-import { MAX_PARTS, need, type Plan } from './plan.js';
+import { MAX_PARTS, need, type Plan, toEmpty } from './plan.js';
 
 const TEXT_CHUNKS: ReadonlySet<string> = new Set(['tEXt', 'zTXt', 'iTXt']);
 export const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex');
@@ -22,13 +22,13 @@ export function readPng(file: Buffer, plan: Plan): void {
     need(end + 4 <= file.length);
     const type = file.toString('latin1', at + 4, body);
     if (type === 'eXIf') removeExifPosition(file, body, end, plan);
-    if (TEXT_CHUNKS.has(type)) plan.toEmpty.push({ from: body, to: end });
+    if (TEXT_CHUNKS.has(type)) toEmpty(plan, body, end);
     if (type === 'eXIf' || TEXT_CHUNKS.has(type)) {
       plan.after.push(rewriteChecksum(file, at + 4, end));
     }
     at = end + 4;
     if (type === 'IEND') {
-      plan.toEmpty.push({ from: at, to: file.length });
+      toEmpty(plan, at, file.length);
       return;
     }
   }

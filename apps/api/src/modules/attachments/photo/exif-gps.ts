@@ -3,7 +3,7 @@
  * to and its values become zero, which reads as a directory with no entry. Orientation, time and
  * camera stay, because the photo is shown and dated by them.
  */
-import { need, type Plan } from './plan.js';
+import { need, type Plan, toEmpty } from './plan.js';
 
 const GPS_POINTER = 0x8825;
 /** Bytes per value of each TIFF type, counted from type 1. */
@@ -11,6 +11,8 @@ const TYPE_BYTES = [1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8] as const;
 /** A camera writes the photo's directory and its thumbnail's. */
 const MAX_DIRECTORIES = 8;
 const MAX_ENTRIES = 512;
+/** A file has one block of camera data, now and then a second for a thumbnail. */
+const MAX_CAMERA_BLOCKS = 4;
 
 interface Tiff {
   readonly bytes: Buffer;
@@ -44,7 +46,7 @@ function entriesOf(tiff: Tiff, directory: number): number[] {
 
 function note(tiff: Tiff, plan: Plan, from: number, length: number): void {
   need(from >= 8 && from + length <= tiff.bytes.length);
-  plan.toEmpty.push({ from: tiff.at + from, to: tiff.at + from + length });
+  toEmpty(plan, tiff.at + from, tiff.at + from + length);
 }
 
 function removeDirectory(tiff: Tiff, plan: Plan, directory: number): void {
@@ -58,13 +60,20 @@ function removeDirectory(tiff: Tiff, plan: Plan, directory: number): void {
 }
 
 export function removeExifPosition(file: Buffer, from: number, to: number, plan: Plan): void {
+  need(plan.cameraBlocks < MAX_CAMERA_BLOCKS);
+  plan.cameraBlocks += 1;
   const tiff = open(file, from, to);
+  // Any number of entries may point at one directory; it is read once.
+  const removed = new Set<number>();
   let directory = tiff.u32(4);
   for (let i = 0; directory !== 0; i += 1) {
     need(i < MAX_DIRECTORIES);
     const entries = entriesOf(tiff, directory);
     for (const entry of entries) {
-      if (tiff.u16(entry) === GPS_POINTER) removeDirectory(tiff, plan, tiff.u32(entry + 8));
+      if (tiff.u16(entry) !== GPS_POINTER) continue;
+      const position = tiff.u32(entry + 8);
+      if (!removed.has(position)) removeDirectory(tiff, plan, position);
+      removed.add(position);
     }
     const next = directory + 2 + entries.length * 12;
     directory = next + 4 <= tiff.bytes.length ? tiff.u32(next) : 0;

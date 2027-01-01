@@ -22,10 +22,6 @@ export type CleaningOutcome =
   | { readonly refused?: undefined; readonly sha256: string }
   | { readonly refused: { readonly reason: string; readonly error: Error } };
 
-/** Whether cleaning reads the whole file, for the limit on how many are read at once. */
-export const readsWholeFile = (contentType: string): boolean =>
-  mediaKindOf(contentType) !== undefined || contentType.startsWith('image/');
-
 const refuse = (reason: string, error: Error): CleaningOutcome => ({ refused: { reason, error } });
 
 type Cleaned =
@@ -63,12 +59,15 @@ async function firstBytes(storage: ObjectStorage, key: string): Promise<Buffer> 
   return Buffer.concat(held).subarray(0, SNIFF_BYTES);
 }
 
+/** Runs the work as one of the few files of this size the process holds at once. */
+export type HoldWhole = <T>(sizeBytes: number, work: () => Promise<T>) => Promise<T>;
+
 /**
  * Cleans the private copy at `storedKey` and stores it again if it changed. A storage failure is
  * thrown; the caller discards the copy then, and after a refusal.
  */
 export async function cleanStoredContent(
-  storage: ObjectStorage,
+  { storage, hold }: { readonly storage: ObjectStorage; readonly hold: HoldWhole },
   attachment: AttachmentRecord,
   { storedKey, sha256 }: { readonly storedKey: string; readonly sha256: string },
 ): Promise<CleaningOutcome> {
@@ -89,10 +88,13 @@ export async function cleanStoredContent(
     if (format === undefined) return { sha256 };
     clean = (bytes) => photo(bytes, format);
   }
-  const cleaned = await clean(await callStorage(() => storage.readBytes(storedKey, sizeBytes)));
-  if (!cleaned.ok) return cleaned.refusal;
-  if (!cleaned.changed) return { sha256 };
-  const body = cleaned.bytes;
-  await callStorage(() => storage.put({ key: storedKey, contentType, body }));
-  return { sha256: createHash('sha256').update(body).digest('hex') };
+  // Taken here, where the content has said the file is read whole, whatever it was called.
+  return hold(sizeBytes, async () => {
+    const cleaned = await clean(await callStorage(() => storage.readBytes(storedKey, sizeBytes)));
+    if (!cleaned.ok) return cleaned.refusal;
+    if (!cleaned.changed) return { sha256 };
+    const body = cleaned.bytes;
+    await callStorage(() => storage.put({ key: storedKey, contentType, body }));
+    return { sha256: createHash('sha256').update(body).digest('hex') };
+  });
 }

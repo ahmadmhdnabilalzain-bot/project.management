@@ -18,7 +18,11 @@ import {
 } from './attachment.errors.js';
 import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
-import { type CleaningOutcome, cleanStoredContent } from './attachment.content-cleaning.js';
+import {
+  type CleaningOutcome,
+  cleanStoredContent,
+  type HoldWhole,
+} from './attachment.content-cleaning.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
 import { type AttachmentLogger, statusChange, storedKeyFor } from './attachment.storage.js';
@@ -38,9 +42,10 @@ const MAX_INSPECTIONS = 3;
 export class UploadCompletion {
   constructor(
     private readonly repository: AttachmentRepository,
-    private readonly storage: ObjectStorage,
+    readonly storage: ObjectStorage,
     private readonly runtime: AttachmentRuntime,
     private readonly logger: AttachmentLogger,
+    readonly hold: HoldWhole,
   ) {}
 
   async confirm(
@@ -145,7 +150,8 @@ export class UploadCompletion {
   ): Promise<string> {
     let outcome: CleaningOutcome;
     try {
-      outcome = await cleanStoredContent(this.storage, attachment, { storedKey, sha256 });
+      const copy = { storedKey, sha256 };
+      outcome = await cleanStoredContent(this, attachment, copy);
     } catch (error) {
       await this.discard(attachment.id, storedKey);
       throw error;

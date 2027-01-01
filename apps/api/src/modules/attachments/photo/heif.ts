@@ -5,7 +5,7 @@
 import { blank, boxesIn, childrenOf, type Box } from '../media/iso-boxes.js';
 import { removeExifPosition } from './exif-gps.js';
 import { describedItems, locatedItems, type Located } from './heif-items.js';
-import { need, type Plan } from './plan.js';
+import { need, type Plan, toEmpty } from './plan.js';
 
 const KEPT: ReadonlySet<string> = new Set(['ftyp', 'meta', 'mdat', 'free', 'skip']);
 
@@ -20,10 +20,10 @@ function readExifItem(file: Buffer, item: Located, plan: Plan): void {
 
 function readMeta(file: Buffer, meta: Box, plan: Plan): void {
   const described = describedItems(file, { ...meta, body: meta.body + 4 });
-  for (const item of locatedItems(file, meta)) {
+  for (const item of locatedItems(file, meta, described)) {
     const kind = described.get(item.id);
     if (kind === 'exif') readExifItem(file, item, plan);
-    if (kind === 'text') for (const range of item.ranges) plan.toEmpty.push(range);
+    if (kind === 'text') for (const range of item.ranges) toEmpty(plan, range.from, range.to);
     described.delete(item.id);
   }
   // Camera data that is described but not located could be anywhere.

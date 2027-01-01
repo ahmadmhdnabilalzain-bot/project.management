@@ -146,6 +146,26 @@ describe('a photo on upload', () => {
     expect(context.memory.keys()).toEqual([]);
   });
 
+  it('that is large waits even when it is declared as another type', async () => {
+    const large = jpeg({ trailer: Buffer.alloc(9 * 1024 * 1024, 1) });
+    const { context, complete } = await sent(large, 'application/pdf');
+    const second = await uploaded(context, {
+      filename: 'second.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: large.length,
+    });
+    context.memory.simulateUpload(second.storageKey, large, 'application/pdf');
+
+    const outcomes = await Promise.allSettled([
+      complete(),
+      context.service.completeUpload(callerA1, second.id, hashOf(large)),
+    ]);
+
+    expect(outcomes.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected']);
+    // The one told to wait keeps its upload and leaves no copy behind.
+    expect(context.memory.keys()).toHaveLength(2);
+  });
+
   it('that is large waits like a large recording', async () => {
     const large = jpeg({ trailer: Buffer.alloc(9 * 1024 * 1024, 1) });
     const { context, complete } = await sent(large, 'image/jpeg');

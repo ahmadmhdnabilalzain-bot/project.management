@@ -54,7 +54,11 @@ export interface Located {
   readonly ranges: readonly Range[];
 }
 
-export function locatedItems(file: Buffer, meta: Box): Located[] {
+export function locatedItems(
+  file: Buffer,
+  meta: Box,
+  wanted: ReadonlyMap<number, unknown>,
+): Located[] {
   const inner = childrenOf(file, { ...meta, body: meta.body + 4 });
   const idat = inner.find((box) => box.type === 'idat');
   const read = cursor(file, childOf(file, { ...meta, body: meta.body + 4 }, 'iloc'));
@@ -71,6 +75,8 @@ export function locatedItems(file: Buffer, meta: Box): Located[] {
   const idSize = version < 2 ? 2 : 4;
   const count = read.take(idSize);
   need(count <= MAX_PARTS);
+  // Counted over all items: each may state thousands of extents of no width at all.
+  let extentsRead = 0;
   return Array.from({ length: count }, () => {
     const id = read.take(idSize);
     const method = version === 0 ? 0 : read.take(2) & 15;
@@ -80,7 +86,8 @@ export function locatedItems(file: Buffer, meta: Box): Located[] {
     read.take(2);
     const base = read.take(baseSize);
     const extents = read.take(2);
-    need(extents <= MAX_PARTS);
+    extentsRead += extents;
+    need(extentsRead <= MAX_PARTS);
     const ranges = Array.from({ length: extents }, () => {
       read.take(indexSize);
       const from = start + base + read.take(offsetSize);
@@ -89,5 +96,5 @@ export function locatedItems(file: Buffer, meta: Box): Located[] {
       return { from, to: from + length };
     });
     return { id, ranges: method === 2 ? [] : ranges };
-  });
+  }).filter((item) => wanted.has(item.id));
 }

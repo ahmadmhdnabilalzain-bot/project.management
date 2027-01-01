@@ -18,6 +18,8 @@ export interface Plan {
   readonly after: (() => void)[];
   /** The reader already changed a byte of its own. */
   changed: boolean;
+  /** Blocks of camera data read so far; see `exif-gps.ts`. */
+  cameraBlocks: number;
 }
 
 /** Far above what a camera writes; keeps a file of tiny parts from filling the memory. */
@@ -25,6 +27,12 @@ export const MAX_PARTS = 4096;
 
 export function need(condition: boolean): asserts condition {
   if (!condition) throw new UnreadablePhotoError();
+}
+
+/** Every range goes through here, so no file can make a reader collect without end. */
+export function toEmpty(plan: Plan, from: number, to: number): void {
+  need(plan.toEmpty.length < MAX_PARTS);
+  plan.toEmpty.push({ from, to });
 }
 
 export const holds = (file: Buffer, at: number, text: string): boolean =>

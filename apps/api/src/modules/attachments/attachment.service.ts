@@ -15,7 +15,6 @@ import {
 } from './attachment-filename.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { HashingSlots, underCompletionLease } from './attachment.completion-admission.js';
-import { readsWholeFile } from './attachment.content-cleaning.js';
 import { readLinkSeconds } from './attachment-link-lifetime.js';
 import { isDownloadable } from './attachment-status.js';
 import {
@@ -235,15 +234,20 @@ export class AttachmentService {
     // The same for a submittal, which holds the answer under its own lock.
     const admit =
       attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
-    const completion = new UploadCompletion(repository, this.storage, runtime, logger);
-    const wholeBytes = readsWholeFile(attachment.declaredContentType) ? attachment.sizeBytes : 0;
-    const confirm = () =>
-      underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-        completion.confirm(leased, sha256, admit),
-      );
+    const completion = new UploadCompletion(
+      repository,
+      this.storage,
+      runtime,
+      logger,
+      (sizeBytes, work) => this.cleanings.use(sizeBytes, work),
+    );
     return accepted(
       await this.hashing.use(attachment.sizeBytes, async () =>
-        this.scans.scan(await this.cleanings.use(wholeBytes, confirm)),
+        this.scans.scan(
+          await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
+            completion.confirm(leased, sha256, admit),
+          ),
+        ),
       ),
     );
   }

@@ -16,7 +16,7 @@ import { readWebp } from './webp.js';
 
 export type PhotoFormat = 'jpeg' | 'png' | 'webp' | 'heif';
 
-const READERS: Readonly<Record<PhotoFormat, (file: Buffer, plan: Plan) => void>> = {
+const READERS: Readonly<Record<PhotoFormat, (file: Buffer, plan: Plan) => void | Promise<void>>> = {
   jpeg: readJpeg,
   png: readPng,
   webp: readWebp,
@@ -43,9 +43,9 @@ export async function removePhotoLocation(
   format: PhotoFormat,
 ): Promise<CleanedPhoto> {
   const file = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
-  const plan: Plan = { toEmpty: [], after: [], changed: false };
+  const plan: Plan = { toEmpty: [], after: [], changed: false, cameraBlocks: 0 };
   try {
-    READERS[format](file, plan);
+    await READERS[format](file, plan);
   } catch (error) {
     // The box readers of HEIF are shared with the recordings and throw their error.
     if (error instanceof UnreadablePhotoError || error instanceof UnreadableMediaError) {
