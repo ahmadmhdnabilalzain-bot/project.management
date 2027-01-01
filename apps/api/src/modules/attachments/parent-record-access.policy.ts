@@ -37,7 +37,7 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     const ask = this.registry.get(file.recordType)?.mayReadFile;
     if (ask === undefined) return true;
     const { tenantId, projectId, principal } = caller;
-    return ask({ tenantId, projectId, partyOrgId: principal.orgId, principal }, file.id);
+    return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
   }
 
   async takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {

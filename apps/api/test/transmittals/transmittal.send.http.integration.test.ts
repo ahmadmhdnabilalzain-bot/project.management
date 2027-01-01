@@ -1,8 +1,13 @@
 import type { TransmittalChoices } from '@pm/contracts';
 /** Transmittals a person sends, by hand and from a list, through real sessions. */
 import type { TransmittalDetail, TransmittalList } from '@pm/contracts';
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  fixture,
+  create,
+  addFile,
   call,
   decided,
   OTHER_CONTRACTOR,
@@ -14,6 +19,7 @@ import {
   userOf,
 } from '../document-control/submittal-story.fixture.js';
 import { IDS } from '../grants/grants-fixture.js';
+import { storeDrawingFile } from '../support/drawing-files.js';
 
 type Who = Parameters<typeof call>[0];
 
@@ -21,6 +27,7 @@ const participants = new Map<string, string>();
 const participant = (organisation: string): string => participants.get(organisation) ?? '';
 let submittal: string;
 let file: string;
+let drawings = 0;
 
 beforeAll(async () => {
   await startStory();
@@ -56,6 +63,57 @@ const sentByHand = async (who: Who): Promise<number> => {
   const response = await call(who, 'GET', '/transmittals?limit=100');
   expect(response.statusCode, response.body).toBe(200);
   return response.json<TransmittalList>().data.filter((row) => row.origin !== 'automatic').length;
+};
+/** A contractor's drawing with a clean file, left in the given container. */
+async function drawingWithRevision(container: 'wip' | 'shared'): Promise<string> {
+  const drawingId = randomUUID();
+  const revisionId = randomUUID();
+  drawings += 1;
+  const ref = `DWG-AAA1-${String(drawings).padStart(4, '0')}`;
+  await run(
+    `insert into record_number_issue
+       (tenant_id, project_id, series, number, sequence_value, scheme_version)
+     values ($1, $2, 'DWG', $3, $4, 0)`,
+    [IDS.tenantA, IDS.projectA1, ref, drawings],
+  );
+  await fixture.asParty(IDS.contractor, async (tx) => {
+    await tx.execute(sql`
+      insert into drawings
+        (id, tenant_id, project_id, owner_org_id, ref, title_en, discipline_code, drawing_type)
+      values (${drawingId}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${ref},
+        'Ground floor', 'ARC', 'shop_drawing')`);
+    await tx.execute(sql`
+      insert into drawing_revisions
+        (id, tenant_id, project_id, drawing_id, owner_org_id, seq, code, reason_for_issue)
+      values (${revisionId}, ${IDS.tenantA}, ${IDS.projectA1}, ${drawingId}, ${IDS.contractor}, 1,
+        'P01', 'First issue')`);
+    await tx.execute(sql`select pm_grants.grant_record_access(
+      'drawing_revision', ${revisionId}::uuid, ${IDS.contractor}::uuid, 'originator')`);
+  });
+  const attachmentId = await storeDrawingFile(fixture.postgres.adminPool, {
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    userId: userOf('engineer'),
+    orgId: IDS.contractor,
+    revisionId,
+  });
+  await run(
+    `update drawing_revisions set attachment_id = $2, file_sha256 =
+       (select sha256 from grt_attachments where id = $2) where id = $1`,
+    [revisionId, attachmentId],
+  );
+  if (container === 'shared') {
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(sql`update drawing_revisions set container = 'shared' where id = ${revisionId}`),
+    );
+  }
+  return attachmentId;
+}
+
+const offered = async (): Promise<string[]> => {
+  const response = await call('manager', 'GET', '/transmittal-choices');
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<TransmittalChoices>().files.map((one) => one.attachmentId);
 };
 const makeList = async (who: Who, to: string): Promise<string> => {
   const response = await call(who, 'POST', '/distribution-lists', {
@@ -159,6 +217,19 @@ describe('a transmittal sent by hand', () => {
     expect(none.json<TransmittalChoices>().files).toEqual([]);
   });
 
+  it('offers no file of a submittal still in draft, nor of a drawing still in work', async () => {
+    const draft = await create({ titleEn: 'Draft lobby stone' });
+    const unsent = await addFile(draft, 'datasheet');
+    const drawing = await drawingWithRevision('wip');
+    const shared = await drawingWithRevision('shared');
+
+    const files = await offered();
+
+    expect(files).not.toContain(unsent);
+    expect(files).not.toContain(drawing);
+    expect(files).toContain(shared);
+  });
+
   it.each(['engineer', 'developer'] as const)(
     'offers nothing to %s, who may not send',
     async (who) => {
@@ -238,6 +309,7 @@ describe('a sender limited to another discipline', () => {
     const response = await send('manager', manual());
 
     expect(response.statusCode, response.body).toBe(422);
+    expect(await offered()).toEqual([]);
   });
 
   it('cannot borrow the wider limits of a role that may only view', async () => {
@@ -253,5 +325,6 @@ describe('a sender limited to another discipline', () => {
     const response = await send('manager', manual());
 
     expect(response.statusCode, response.body).toBe(422);
+    expect(await offered()).toEqual([]);
   });
 });
