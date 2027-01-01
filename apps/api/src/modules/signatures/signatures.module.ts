@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { StepDecisionService } from '../platform/workflow/step-decision.service.js';
@@ -7,16 +9,36 @@ import { WorkflowModule } from '../platform/workflow/workflow.module.js';
 import type { SignerDirectory } from './ports.js';
 import { ChallengeService } from './services/challenge.service.js';
 import { DecisionSigning } from './services/decision-signing.js';
+import { SignableRecords } from './services/signable-records.js';
+import { SignatureChecks } from './services/signature-checks.js';
 import { StepChallengeCommands } from './services/step-challenge.commands.js';
+import { SignatureCheckController } from './signature-check.controller.js';
 import { SignatureChallengeController } from './signature-challenge.controller.js';
 import { SIGNER_DIRECTORY } from './signature.tokens.js';
 import { SigningModule } from './signing.module.js';
 
-/** The routes of signing. A step is signed on the engine's decision route (RULINGS §25). */
+/**
+ * The routes of signing and of checking a signature. A step is signed on the engine's decision
+ * route (RULINGS §25).
+ */
 @Module({
   imports: [SigningModule, WorkflowModule],
-  controllers: [SignatureChallengeController],
+  controllers: [SignatureChallengeController, SignatureCheckController],
   providers: [
+    {
+      provide: SignatureChecks,
+      inject: [Database, SignableRecords, PersonDataKeys, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        records: SignableRecords,
+        personKeys: PersonDataKeys,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext('Signatures');
+        return new SignatureChecks({ database, records, personKeys, audit, logger });
+      },
+    },
     {
       provide: StepChallengeCommands,
       inject: [

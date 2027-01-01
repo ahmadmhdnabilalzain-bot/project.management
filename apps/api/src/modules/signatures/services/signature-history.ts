@@ -1,19 +1,11 @@
 import type { AcrLevel } from '../../../platform/authz/step-up.js';
-import { findAnchor } from '../../../platform/audit/anchor-lookup.js';
-import type { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ParticipationRepository } from '../../auth-session/index.js';
 import type { Verdict } from '@pm/signature-core';
-import { z } from 'zod';
-import { verifyStored } from '../domain/verify-stored.js';
+import { statedStepOf } from '../domain/stated-step.js';
 import { listSignatures } from '../signature-read.repository.js';
-import { columnKeyFrom, loadStoredSignature } from '../signature-verify.repository.js';
-import type { SignableRecords } from './signable-records.js';
-
-/** The two facts of the sealed statement that place a signature in a workflow. */
-const statedContext = z.object({
-  context: z.object({ stepId: z.uuid(), outcome: z.string() }),
-});
+import { loadStoredSignature } from '../signature-verify.repository.js';
+import { type RecordedVerificationDependencies, verifyRecorded } from './verify-recorded.js';
 
 export interface HistoryQuestion {
   readonly recordType: string;
@@ -38,11 +30,8 @@ export interface SignatureInHistory {
   readonly verdict: Verdict;
 }
 
-export interface SignatureHistoryDependencies {
-  readonly records: SignableRecords;
-  readonly personKeys: PersonDataKeys;
+export interface SignatureHistoryDependencies extends RecordedVerificationDependencies {
   readonly people: Pick<ParticipationRepository, 'findProfile'>;
-  readonly logger: { warn(fields: Record<string, unknown>, message: string): void };
 }
 
 /** The signatures of one record, each verified from its stored rows as it is read. */
@@ -66,49 +55,14 @@ export class SignatureHistory {
     const stored = await loadStoredSignature(tx, signatureId);
     if (stored === undefined) throw new Error(`Signature ${signatureId} cannot be read back.`);
     const { event } = stored;
-    const { context } = statedContext.parse(JSON.parse(event.statement.toString('utf8')));
+    const context = statedStepOf(event.statement);
     const minimumAcr = question.steps.get(context.stepId);
     if (minimumAcr === undefined) return undefined;
-    const { records, personKeys, people, logger } = this.dependencies;
-    const files = await records
-      .find(question.recordType)
-      ?.storedFiles?.(tx, { recordId: question.recordId, stepId: context.stepId });
-    const anchor = await findAnchor(tx, {
-      action: 'signature.created',
-      recordType: event.recordType,
-      recordId: event.recordId,
-      after: {
-        signatureId: event.id,
-        evidenceSha256: event.evidenceSha256,
-        challengeId: event.challengeId,
-      },
-    });
-    const result = await verifyStored(stored, {
+    const result = await verifyRecorded(tx, this.dependencies, stored, {
       organisationId: question.organisationId,
-      columnKey: columnKeyFrom(personKeys, tx),
-      requirement: { levelMin: 'basic', acrMin: minimumAcr },
-      attachments:
-        files === undefined
-          ? { status: 'unavailable', reason: 'the signed files cannot be read' }
-          : { status: 'ok', value: files },
-      anchor: { status: 'ok', value: anchor },
-      // No rendition is made from a signature yet.
-      rendition: { status: 'ok', value: null },
-      verifiedAt: new Date().toISOString(),
+      minimumAcr,
     });
-    if (result.verdict !== 'valid') {
-      logger.warn(
-        {
-          signatureId,
-          recordType: event.recordType,
-          recordId: event.recordId,
-          verdict: result.verdict,
-          findings: result.findings.map((finding) => finding.code),
-        },
-        'A stored signature did not verify as valid',
-      );
-    }
-    const profile = await people.findProfile(tx, event.signerUserId);
+    const profile = await this.dependencies.people.findProfile(tx, event.signerUserId);
     return {
       signatureId,
       stepId: context.stepId,

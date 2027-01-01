@@ -1,0 +1,332 @@
+/**
+ * Checking a signature after it was made: verify, find the signatures behind a file, and take the
+ * evidence away (design `digital-signatures-basic.md` 5.4 and 11.1). Every call goes through a real
+ * session, as each company that is on the record or must not know it exists.
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import type {
+  SignatureEvidenceBundle,
+  SignatureFileCheck,
+  SignatureVerification,
+} from '@pm/contracts';
+import { type StoredKey, verifyBundle } from '@pm/signature-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_SUBMITTAL_CHAIN } from '../src/modules/document-control/submittals/domain/review-chain.js';
+import { TemplateRepository } from '../src/modules/platform/workflow/index.js';
+import { IDS } from './grants/grants-fixture.js';
+import {
+  call,
+  COPY_SHA,
+  fixture,
+  openStep,
+  type Person,
+  run,
+  sentToTheCheck,
+  signAndDecide,
+  signedReturn,
+  startSignedReviewWorld,
+  stopSignedReviewWorld,
+  users,
+} from './support/signed-review-world.js';
+
+/** What the upload helper records for every original. */
+const UPLOAD_SHA = 'a'.repeat(64);
+const STAMPED_SHA = 'be'.repeat(32);
+
+let recordId: string;
+let signatureId: string;
+
+const signatureOf = async (record: string): Promise<string> => {
+  const { rows } = await run(
+    `select id from grt_signature_event where record_id = $1 order by signed_at desc limit 1`,
+    [record],
+  );
+  return (rows[0] as { id: string }).id;
+};
+
+beforeAll(async () => {
+  await startSignedReviewWorld();
+  recordId = await signedReturn();
+  signatureId = await signatureOf(recordId);
+  // The hash the worker records once it has drawn the review stamp.
+  await run(`alter table grt_document_render_jobs disable trigger user`, []);
+  await run(
+    `update grt_document_render_jobs set status = 'succeeded', result_sha256 = $1
+      where template = 'review-stamp'`,
+    [STAMPED_SHA],
+  );
+  await run(`alter table grt_document_render_jobs enable trigger user`, []);
+});
+
+afterAll(stopSignedReviewWorld);
+
+const verify = (who: Person, id = signatureId) => call(who, 'POST', `/signatures/${id}/verify`);
+const checkFile = (who: Person, sha256: string) =>
+  call(who, 'POST', '/signatures/verify-file', { body: { sha256 } });
+const evidence = (who: Person, id = signatureId) =>
+  call(who, 'GET', `/signatures/${id}/evidence-bundle`);
+
+const audited = async (action: string, who: Person): Promise<number> => {
+  const { rows } = await run(
+    `select count(*)::int as n from audit_event where action = $1 and actor_id = $2`,
+    [action, users.get(who)],
+  );
+  return (rows[0] as { n: number }).n;
+};
+
+describe('verify one signature', () => {
+  it.each(['checker', 'controller'] as const)(
+    'answers %s with a valid verdict, and records that it was checked',
+    async (who) => {
+      const before = await audited('signature.verification_run', who);
+
+      const response = await verify(who);
+
+      expect(response.statusCode, response.body).toBe(200);
+      const result = response.json<SignatureVerification>();
+      expect(result).toMatchObject({ signatureId, verdict: 'valid' });
+      expect(result.findings.filter((finding) => finding.severity === 'integrity')).toEqual([]);
+      expect(await audited('signature.verification_run', who)).toBe(before + 1);
+    },
+  );
+
+  it.each(['resident', 'engineer'] as const)(
+    'refuses %s, who holds no signature:verify',
+    async (who) => {
+      const response = await verify(who);
+
+      expect(response.statusCode, response.body).toBe(403);
+      expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
+    },
+  );
+
+  it('does not tell a company outside the record that the signature exists', async () => {
+    const theirs = await verify('rival');
+    const unknown = await verify('rival', randomUUID());
+
+    expect(theirs.statusCode, theirs.body).toBe(404);
+    expect(unknown.statusCode, unknown.body).toBe(404);
+    expect(theirs.json<{ code: string }>().code).toBe(unknown.json<{ code: string }>().code);
+  });
+
+  it('reports every failing finding of a record changed behind the application', async () => {
+    const other = await signedReturn();
+    const id = await signatureOf(other);
+    await run(`alter table audit_event disable trigger all`, []);
+    await run(
+      `update audit_event set after_hash = repeat('0', 64)
+        where action = 'signature.created' and record_id = $1`,
+      [other],
+    );
+    await run(`alter table audit_event enable trigger all`, []);
+    const before = await audited('signature.verification_failed', 'checker');
+
+    const result = (await verify('checker', id)).json<SignatureVerification>();
+
+    expect(result.verdict).toBe('invalid');
+    expect(result.findings.map((finding) => finding.code)).toContain('ANCHOR_MISMATCH');
+    expect(await audited('signature.verification_failed', 'checker')).toBe(before + 1);
+  });
+});
+
+describe('find the signatures behind a file', () => {
+  const matches = async (who: Person, sha256: string) => {
+    const response = await checkFile(who, sha256);
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<SignatureFileCheck>().matches;
+  };
+
+  it.each([
+    ['the copy that was signed', COPY_SHA, 'signed'],
+    ['the upload it was made from', UPLOAD_SHA, 'source'],
+    ['the stamped drawing', STAMPED_SHA, 'generated'],
+  ])('finds %s', async (_what, sha256, relation) => {
+    const found = await matches('checker', sha256);
+
+    expect(found).toContainEqual({
+      signatureId,
+      relation,
+      recordType: 'submittal',
+      recordId,
+      ref: expect.any(String) as string,
+      signedAt: expect.any(String) as string,
+    });
+  });
+
+  it('finds nothing for bytes that no signature covers', async () => {
+    const sha256 = createHash('sha256').update('another file').digest('hex');
+
+    expect(await matches('checker', sha256)).toEqual([]);
+  });
+
+  it('finds nothing for a company that cannot read the record', async () => {
+    expect(await matches('rival', COPY_SHA)).toEqual([]);
+    expect(await matches('rival', STAMPED_SHA)).toEqual([]);
+  });
+
+  it('refuses a person who holds no signature:verify', async () => {
+    const response = await checkFile('resident', COPY_SHA);
+
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
+  it('refuses anything that is not a SHA-256', async () => {
+    const response = await checkFile('checker', 'not a hash');
+
+    expect(response.statusCode, response.body).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+});
+
+describe('take the evidence of a signature away', () => {
+  it('gives a bundle that verifies offline against the tenant’s key', async () => {
+    const response = await evidence('checker');
+
+    expect(response.statusCode, response.body).toBe(200);
+    const bundle = response.json<SignatureEvidenceBundle>();
+    const { rows } = await run(`select kid, public_key from signature_key`, []);
+    const keys: StoredKey[] = (rows as { kid: string; public_key: string }[]).map((key) => ({
+      kid: key.kid,
+      publicKey: { kty: 'OKP', crv: 'Ed25519', x: key.public_key },
+      status: 'active',
+      retiredAt: null,
+      compromisedAt: null,
+    }));
+    const result = verifyBundle(
+      bundle,
+      { keys, requirement: { levelMin: 'basic', acrMin: 'pm-password' } },
+      new Date().toISOString(),
+    );
+    // Offline, the live state cannot be read: nothing fails, and nothing is called valid.
+    expect(result.verdict, JSON.stringify(result.findings)).toBe('indeterminate');
+    expect(result.findings.filter((finding) => finding.severity === 'integrity')).toEqual([]);
+    expect(bundle.anchor.verdict).toBe('match');
+    expect(await audited('signature.evidence_exported', 'checker')).toBe(1);
+  });
+
+  it('refuses a person who holds no signature:verify', async () => {
+    const response = await evidence('resident');
+
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
+  it('does not tell a company outside the record that the signature exists', async () => {
+    const response = await evidence('rival');
+
+    expect(response.statusCode, response.body).toBe(404);
+  });
+});
+
+describe('a person who reads the record but may verify only another discipline', () => {
+  // Resident engineer everywhere (reads, verifies nothing), document controller for MEP only.
+  beforeAll(async () => {
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'consultant_document_controller',
+              '{"disciplines": ["MEP"], "locations": "all"}'
+         from project_members where user_id = $1`,
+      [users.get('resident')],
+    );
+  });
+
+  afterAll(async () => {
+    await run(
+      `delete from project_member_roles
+        where role_key = 'consultant_document_controller'
+          and project_member_id = (select id from project_members where user_id = $1)`,
+      [users.get('resident')],
+    );
+  });
+
+  it('is refused on an architectural record, by id and by file', async () => {
+    // A new session is not needed: roles are read on every request.
+    expect((await verify('resident')).statusCode).toBe(403);
+    expect((await evidence('resident')).statusCode).toBe(403);
+    const byFile = await checkFile('resident', COPY_SHA);
+    expect(byFile.statusCode, byFile.body).toBe(200);
+    expect(byFile.json<SignatureFileCheck>().matches).toEqual([]);
+  });
+});
+
+describe('a signature of a step whose result stays with its company', () => {
+  const chain = {
+    ...DEFAULT_SUBMITTAL_CHAIN,
+    stages: DEFAULT_SUBMITTAL_CHAIN.stages.map(({ step }) => ({
+      step: { ...step, signatureRequired: true, signatureMinAcr: 'pm-password' },
+    })),
+  };
+  const publish = (definition: typeof chain | typeof DEFAULT_SUBMITTAL_CHAIN, by: string | null) =>
+    fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey: '02.submittal_review',
+        definition,
+        publishedBy: by,
+      }),
+    );
+
+  let internal: string;
+  let answered: string;
+
+  beforeAll(async () => {
+    await publish(chain, randomUUID());
+    const { id } = await sentToTheCheck();
+    await signAndDecide('checker', id, await openStep('checker', id), 'approve_record', 'approved');
+    internal = await signatureOf(id);
+    await signAndDecide(
+      'resident',
+      id,
+      await openStep('resident', id),
+      'return_record',
+      'revise_and_resubmit',
+    );
+    answered = await signatureOf(id);
+  });
+
+  afterAll(async () => {
+    await publish(DEFAULT_SUBMITTAL_CHAIN, null);
+  });
+
+  it('is not there for another company: not to verify and not as evidence', async () => {
+    expect((await verify('checker', internal)).statusCode).toBe(200);
+    expect((await verify('controller', internal)).statusCode).toBe(404);
+    expect((await evidence('controller', internal)).statusCode).toBe(404);
+  });
+
+  it('is not listed to another company that asks about the same file', async () => {
+    const ids = async (who: Person) =>
+      (await checkFile(who, COPY_SHA)).json<SignatureFileCheck>().matches.map((m) => m.signatureId);
+
+    expect(await ids('checker')).toContain(internal);
+    expect(await ids('controller')).toContain(answered);
+    expect(await ids('controller')).not.toContain(internal);
+  });
+
+  it('is not given away inside the evidence of a later signature', async () => {
+    const mine = await evidence('checker', answered);
+    const theirs = await evidence('controller', answered);
+
+    expect(mine.statusCode, mine.body).toBe(200);
+    expect(mine.json<SignatureEvidenceBundle>().chain).toHaveLength(1);
+    expect(theirs.statusCode, theirs.body).toBe(422);
+    expect(theirs.json()).toMatchObject({ code: 'SIGNATURE_SUBJECT_NOT_VISIBLE' });
+    // Verification needs no envelope to leave the server, so it still answers.
+    expect((await verify('controller', answered)).statusCode).toBe(200);
+  });
+});
+
+describe('the limit on checks', () => {
+  it('stops a person after thirty checks in a minute, and says how long to wait', async () => {
+    const made = await audited('signature.verification_run', 'controller');
+    for (let n = made; n < 30; n += 1) {
+      expect((await checkFile('controller', COPY_SHA)).statusCode).toBe(200);
+    }
+
+    const response = await checkFile('controller', COPY_SHA);
+
+    expect(response.statusCode, response.body).toBe(429);
+    expect(response.json()).toMatchObject({ code: 'RATE_LIMITED' });
+    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await checkFile('checker', COPY_SHA)).statusCode).toBe(200);
+  });
+});

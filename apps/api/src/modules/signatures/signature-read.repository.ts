@@ -1,6 +1,10 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { grtSignatureEvent, grtSignatureSupersession } from './signature-evidence.schema.js';
+import {
+  grtSignatureEvent,
+  grtSignatureSupersession,
+  grtSignedSubject,
+} from './signature-evidence.schema.js';
 
 /**
  * What a reader of a signature gets: who signed, for which company, when and what. The device,
@@ -64,4 +68,49 @@ export async function findDecisionSignature(tx: TenantTransaction, signatureId: 
     .from(grtSignatureEvent)
     .where(and(eq(grtSignatureEvent.id, signatureId), eq(grtSignatureEvent.kind, 'signature')));
   return found;
+}
+
+/** A signature as it is found from a file: where it belongs and the step it was made on. */
+const foundColumns = {
+  signatureId: grtSignatureEvent.id,
+  recordType: grtSignatureEvent.recordType,
+  recordId: grtSignatureEvent.recordId,
+  statement: grtSignatureEvent.statement,
+  signedAt: grtSignatureEvent.signedAt,
+};
+
+/** The signatures of this project that cover a file of these bytes, newest first. */
+export async function signaturesCovering(
+  tx: TenantTransaction,
+  { projectId, sha256 }: { readonly projectId: string; readonly sha256: string },
+) {
+  return tx
+    .select(foundColumns)
+    .from(grtSignatureEvent)
+    .innerJoin(grtSignedSubject, eq(grtSignedSubject.id, grtSignatureEvent.subjectId))
+    .where(
+      and(
+        eq(grtSignatureEvent.projectId, projectId),
+        sql`${grtSignedSubject.attachmentManifest} @> ${JSON.stringify([{ sha256 }])}::jsonb`,
+      ),
+    )
+    .orderBy(desc(grtSignatureEvent.signedAt), desc(grtSignatureEvent.id));
+}
+
+/** The signatures of one record, as `signaturesCovering` gives them. */
+export async function signaturesOnRecord(
+  tx: TenantTransaction,
+  record: { readonly projectId: string; readonly recordType: string; readonly recordId: string },
+) {
+  return tx
+    .select(foundColumns)
+    .from(grtSignatureEvent)
+    .where(
+      and(
+        eq(grtSignatureEvent.projectId, record.projectId),
+        eq(grtSignatureEvent.recordType, record.recordType),
+        eq(grtSignatureEvent.recordId, record.recordId),
+      ),
+    )
+    .orderBy(desc(grtSignatureEvent.signedAt), desc(grtSignatureEvent.id));
 }

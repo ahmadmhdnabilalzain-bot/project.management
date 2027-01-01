@@ -54,6 +54,9 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/blockers/{blockerId}/reopen',
       '/v1/projects/{projectId}/blockers/{blockerId}/resolve',
       '/v1/projects/{projectId}/signatures/challenges',
+      '/v1/projects/{projectId}/signatures/verify-file',
+      '/v1/projects/{projectId}/signatures/{signatureId}/evidence-bundle',
+      '/v1/projects/{projectId}/signatures/{signatureId}/verify',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/reassign',
     ]);

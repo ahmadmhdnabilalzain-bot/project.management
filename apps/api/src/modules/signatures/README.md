@@ -1,7 +1,7 @@
 # Signatures
 
 Design: `docs/design/digital-signatures-basic.md`. This folder holds the seal keys (slice S2) and
-the signing of a step decision (M03-4a).
+the signing of a step decision and the checking of signatures (M03-4a).
 
 ## Seal keys
 
@@ -44,10 +44,10 @@ for, a signature (not an acknowledgement or a stamp) for that step, cycle and ou
 that fits the outcome, at most five minutes old (else `REFERENCE_INVALID`). A person signs a step
 once in a cycle.
 
-| Module             | Holds                                                                  |
-| ------------------ | ---------------------------------------------------------------------- |
-| `SigningModule`    | Services without routes. The workflow module imports it                |
-| `SignaturesModule` | The challenge route. It imports the workflow module, hence two modules |
+| Module             | Holds                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `SigningModule`    | Services without routes. The workflow module imports it                            |
+| `SignaturesModule` | The signing and checking routes. It imports the workflow module, hence two modules |
 
 A record module injects `SignableRecords` and registers its `SignableRecordPort`. The port puts the
 `outcome` and `commentSha256` it is given into the snapshot and the outcome into `context.outcome`.
@@ -65,11 +65,31 @@ is read: seal, chain, columns, the signed files (`SignableRecordPort.storedFiles
 see and serves the route (submittals: `GET .../submittals/{submittalId}/signatures`). A verdict
 other than `valid` is logged with its finding codes.
 
+## Checking a signature
+
+Each route needs `signature:verify` on the record. What the caller reads of the record, and which of
+its steps, is answered by the record type's `SignatureReadingPort` (submittals:
+`submittal-signature.reading.ts`). A record type without one answers 404.
+
+| Route (under `/v1/projects/{projectId}/signatures`) | Answers                                                                                  |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `POST .../{signatureId}/verify`                     | The verdict and every finding                                                            |
+| `POST .../verify-file` `{ sha256 }`                 | The signatures that cover those bytes: signed, the upload behind them, or made from them |
+| `GET .../{signatureId}/evidence-bundle`             | The bundle `@pm/signature-core` verifies offline                                         |
+
+The browser hashes the file, so the file is never uploaded. The bundle is refused (422
+`SIGNATURE_SUBJECT_NOT_VISIBLE`) when an earlier signature of the record is of a step the caller does
+not read, because its envelope would say that the step was signed, and when.
+
+Every check is one `signature.verification_run` audit event, and thirty a minute is the limit for one
+person. An `invalid` verdict adds `signature.verification_failed`, and a bundle
+`signature.evidence_exported`.
+
 | Refusal                       | Cause                                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------- |
 | `NOT_FOUND`                   | No such challenge for this person, company, session and project, or the record is gone |
 | `STALE_VERSION` (409)         | The record changed since the challenge, or somebody else signed it at the same time    |
-| `RATE_LIMITED` (429)          | More than ten challenges by one person in a minute                                     |
+| `RATE_LIMITED` (429)          | More than ten challenges, or thirty checks, by one person in a minute                  |
 | `STEP_UP_REQUIRED`            | The sign-in is older than five minutes, too weak, or not in the tenant's audit chain   |
 | `SIGNATURE_CHALLENGE_USED`    | The challenge made a signature already                                                 |
 | `SIGNATURE_CHALLENGE_EXPIRED` | The challenge is older than five minutes                                               |

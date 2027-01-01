@@ -9,7 +9,6 @@ import type {
   MarkupLayersResponse,
   ReviewCommentsResponse,
   SignatureChallengeResponse,
-  SubmittalDetail,
   SubmittalSignatureList,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,293 +21,36 @@ import {
   loadStoredSignature,
 } from '../src/modules/signatures/signature-verify.repository.js';
 import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
-import { IDS, startGrantsFixture, type GrantsFixture } from './grants/grants-fixture.js';
+import { IDS } from './grants/grants-fixture.js';
+import { Browser, ORIGIN, startAuthApp } from './support/auth-session-harness.js';
 import {
-  Browser,
-  closeAuthApps,
-  ISSUER,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { makeCopy } from './support/made-copies.js';
+  app,
+  BASE,
+  call,
+  CLOUD,
+  COMMENT,
+  COPY_SHA,
+  count,
+  DUE,
+  fixture,
+  LATER,
+  openStep,
+  type Person,
+  read,
+  run,
+  sentToTheCheck,
+  signAndDecide,
+  signatureBody,
+  signedReturn,
+  startSignedReviewWorld,
+  stepUp,
+  stopSignedReviewWorld,
+  users,
+  waitingForConsultant,
+} from './support/signed-review-world.js';
 
-/** A second contractor on the project, with no part in the first one's records. */
-const RIVAL = randomUUID();
-const PEOPLE = {
-  engineer: { org: IDS.contractor, role: 'site_engineer' },
-  checker: { org: IDS.contractor, role: 'contractor_document_controller' },
-  resident: { org: IDS.consultant, role: 'resident_engineer' },
-  rival: { org: RIVAL, role: 'contractor_document_controller' },
-} as const;
-type Person = keyof typeof PEOPLE;
-
-const BASE = `/api/v1/projects/${IDS.projectA1}`;
-const COMMENT = 'Add the slip resistance test report and resubmit.';
-/** A date this many days on, moved past a weekend. */
-const daysOn = (days: number): string => {
-  const at = new Date(Date.now() + days * 86_400_000);
-  return [0, 6].includes(at.getUTCDay()) ? daysOn(days + 1) : at.toISOString().slice(0, 10);
-};
-// Never the date the platform would propose (seven days on, past a weekend): one the person named.
-const DUE = daysOn(12);
-const LATER = daysOn(20);
-
-let fixture: GrantsFixture;
-let app: StartedAuthApp;
-const users = new Map<Person, string>();
-const browsers = new Map<Person, Browser>();
-
-const run = (text: string, values: unknown[]) => fixture.postgres.adminPool.query(text, values);
-
-async function seat(name: Person): Promise<void> {
-  const { org, role } = PEOPLE[name];
-  const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
-  users.set(name, userId);
-  await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
-    identity,
-    ISSUER,
-    name,
-  ]);
-  await run(
-    `insert into users (id, tenant_id, identity_id, display_name) values ($1, $2, $3, $4)`,
-    [userId, IDS.tenantA, identity, name],
-  );
-  await run(`insert into identity_tenant (identity_id, tenant_id) values ($1, $2)`, [
-    identity,
-    IDS.tenantA,
-  ]);
-  await run(
-    `insert into memberships (tenant_id, user_id, organisation_id, status)
-     values ($1, $2, $3, 'active')`,
-    [IDS.tenantA, userId, org],
-  );
-  await run(
-    `insert into project_members (id, tenant_id, project_id, user_id, participant_id)
-     select $1, tenant_id, project_id, $2, id from participants
-      where project_id = $3 and organisation_id = $4`,
-    [memberId, userId, IDS.projectA1, org],
-  );
-  await run(
-    `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
-     values ($1, $2, $3, '{"disciplines": "all", "locations": "all"}')`,
-    [IDS.tenantA, memberId, role],
-  );
-}
-
-beforeAll(async () => {
-  fixture = await startGrantsFixture({ poolMax: 6 });
-  await run(
-    `insert into project_stage_transitions
-       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
-        evidence_id)
-     values ($1, $2, 'appointment', 'construction', 'opening', 'On site', 'contract',
-       gen_random_uuid())`,
-    [IDS.tenantA, IDS.projectA1],
-  );
-  await run(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types)
-     values ($1, $2, 'Rival Contracting', '{enabling_contractor}')`,
-    [RIVAL, IDS.tenantA],
-  );
-  await run(
-    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
-       access_mode)
-     values ($1, $2, $3, 'enabling_contractor', 'active', 'user')`,
-    [IDS.tenantA, IDS.projectA1, RIVAL],
-  );
-  await fixture.asParty(IDS.contractor, (tx) =>
-    new TemplateRepository().publish(tx, {
-      tenantId: IDS.tenantA,
-      templateKey: '02.submittal_review',
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
-    }),
-  );
-  app = await startAuthApp(
-    {
-      CRYPTO_KEY_PROVIDER: 'development',
-      CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
-    },
-    undefined,
-    fixture.database,
-  );
-  for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    // Signed in an hour ago: the signer must sign in again.
-    await browser.signIn(name, '/', Math.floor(Date.now() / 1000) - 3_600);
-    browsers.set(name, browser);
-  }
-});
-
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
-
-const browserOf = (who: Person): Browser => {
-  const browser = browsers.get(who);
-  if (browser === undefined) throw new Error(`${who} is not signed in`);
-  return browser;
-};
-
-function call(
-  who: Person,
-  method: 'GET' | 'POST' | 'PUT',
-  path: string,
-  options: { body?: object; version?: number; key?: string } = {},
-) {
-  const headers = {
-    'x-pm-csrf': '1',
-    origin: ORIGIN,
-    ...(method === 'POST' ? { 'idempotency-key': `"${options.key ?? randomUUID()}"` } : {}),
-    ...(options.version === undefined ? {} : { 'if-match': `"${String(options.version)}"` }),
-  };
-  return browserOf(who).request(
-    method,
-    `${BASE}${path}`,
-    method === 'GET' ? {} : headers,
-    undefined,
-    options.body,
-  );
-}
-
-async function read(who: Person, id: string): Promise<SubmittalDetail> {
-  const response = await call(who, 'GET', `/submittals/${id}`);
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<SubmittalDetail>();
-}
-
-async function uploaded(revisionId: string): Promise<string> {
-  const id = randomUUID();
-  await run(
-    `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
-       uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
-       storage_key)
-     values ($1, $2, $3, 'submittal_revision', $4, $5, $6, 'a.pdf', 'application/pdf', 2048, $7)`,
-    [
-      id,
-      IDS.tenantA,
-      IDS.projectA1,
-      revisionId,
-      IDS.contractor,
-      users.get('engineer'),
-      `test/protected-${id}`,
-    ],
-  );
-  await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
-    id,
-    'a'.repeat(64),
-  ]);
-  await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
-  return id;
-}
-
-const openStep = async (who: Person, id: string) => {
-  const open = (await read(who, id)).reviewSteps.find((step) => step.status === 'open');
-  if (open === undefined) throw new Error('No open step.');
-  return open;
-};
-
-/** A submittal as sent, waiting for the contractor's own check. */
-async function sentToTheCheck(): Promise<{ id: string; revisionId: string }> {
-  const created = await call('engineer', 'POST', '/submittals', {
-    body: {
-      kind: 'mas',
-      titleEn: 'Lobby floor stone',
-      disciplineCode: 'ARC',
-      specSection: '09 30 00',
-      countryOfOrigin: 'AE',
-    },
-  });
-  expect(created.statusCode, created.body).toBe(201);
-  const { id, revisionId } = created.json<SubmittalDetail>();
-  for (const role of ['datasheet', 'compliance_statement']) {
-    const { rowVersion } = await read('engineer', id);
-    const named = await call(
-      'engineer',
-      'PUT',
-      `/submittals/${id}/files/${await uploaded(revisionId)}`,
-      { body: { role }, version: rowVersion },
-    );
-    expect(named.statusCode, named.body).toBe(200);
-  }
-  await makeCopies(revisionId);
-  const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
-    version: (await read('engineer', id)).rowVersion,
-  });
-  expect(sent.statusCode, sent.body).toBe(200);
-  return { id, revisionId };
-}
-
-/** A submittal that passed the contractor's check and waits for the consultant. */
-async function waitingForConsultant(): Promise<{ id: string; revisionId: string }> {
-  const { id, revisionId } = await sentToTheCheck();
-  const open = await openStep('checker', id);
-  const checked = await call('checker', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
-    body: { outcome: 'approved' },
-    version: open.rowVersion,
-  });
-  expect(checked.statusCode, checked.body).toBe(200);
-  return { id, revisionId };
-}
-
-/** Follows the step-up redirect through the fake provider, as the browser would. */
-async function stepUp(who: Person) {
-  const browser = browserOf(who);
-  const start = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/sign');
-  expect(start.statusCode, start.body).toBe(302);
-  const target = new URL(String(start.headers.location));
-  const code = app.idp.issueCode({
-    sub: who,
-    nonce: target.searchParams.get('nonce') ?? '',
-    challenge: target.searchParams.get('code_challenge') ?? '',
-    acr: 'pm-mfa',
-  });
-  const back = await browser.request(
-    'GET',
-    `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,
-  );
-  expect(back.statusCode, back.body).toBe(302);
-}
-
-const signatureBody = (challengeId: string) => ({
-  challengeId,
-  localeShown: 'en',
-  mark: { kind: 'none', sha256: null },
-  client: {
-    appVersion: '1.0.0',
-    platformClass: 'desktop',
-    browserFamily: 'chromium',
-    osFamily: 'linux',
-    installId: 'install-1',
-    deviceTime: new Date().toISOString(),
-  },
-});
-
-const CLOUD = {
-  schema: 1,
-  annotations: [{ page: 1, kind: 'cloud', geometry: { rect: [1000, 2000, 5000, 4000] } }],
-};
-
-const COPY_SHA = 'cd'.repeat(32);
-
-/** What the worker leaves behind once it has made the canonical copy of each uploaded PDF. */
-async function makeCopies(revisionId: string): Promise<void> {
-  const { rows } = await run(
-    `select id from grt_attachments where record_id = $1 and origin = 'uploaded'`,
-    [revisionId],
-  );
-  for (const { id: attachmentId } of rows as { id: string }[]) {
-    await makeCopy(fixture, { revisionId, attachmentId, userId: users.get('engineer') ?? '' });
-  }
-}
-
-const count = async (sql: string, values: unknown[]): Promise<number> => {
-  const { rows } = await run(sql, values);
-  return (rows[0] as { n: number }).n;
-};
+beforeAll(startSignedReviewWorld);
+afterAll(stopSignedReviewWorld);
 
 describe('a consultant signs a review through the real session', () => {
   it('asks for a fresh sign-in, then signs and decides, and the signature verifies', async () => {
@@ -614,48 +356,6 @@ describe('a consultant signs a review through the real session', () => {
     expect(history.json<SubmittalSignatureList>().data[0]?.verdict).toBe('invalid');
   });
 });
-
-/** The consultant signs code C on a submittal that waits for them. */
-async function signedReturn(): Promise<string> {
-  const { id } = await waitingForConsultant();
-  const open = await openStep('resident', id);
-  await signAndDecide('resident', id, open, 'return_record', 'revise_and_resubmit');
-  return id;
-}
-
-async function signAndDecide(
-  who: Person,
-  id: string,
-  open: { stepId: string; rowVersion: number },
-  intentCode: string,
-  outcome: string,
-): Promise<void> {
-  await stepUp(who);
-  const issued = await call(who, 'POST', '/signatures/challenges', {
-    body: {
-      recordType: 'submittal',
-      recordId: id,
-      stepId: open.stepId,
-      intentCode,
-      outcome,
-      comment: COMMENT,
-      ...(who === 'resident' ? { resubmissionDueOn: DUE } : {}),
-    },
-    version: (await read(who, id)).rowVersion,
-  });
-  expect(issued.statusCode, issued.body).toBe(201);
-  const { challengeId } = issued.json<SignatureChallengeResponse>();
-  const decided = await call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
-    body: {
-      outcome,
-      comment: COMMENT,
-      signature: signatureBody(challengeId),
-      ...(who === 'resident' ? { resubmissionDueOn: DUE } : {}),
-    },
-    version: open.rowVersion,
-  });
-  expect(decided.statusCode, decided.body).toBe(200);
-}
 
 const history = async (who: Person, id: string) => {
   const response = await call(who, 'GET', `/submittals/${id}/signatures`);
