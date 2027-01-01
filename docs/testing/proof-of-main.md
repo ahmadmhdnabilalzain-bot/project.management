@@ -103,26 +103,28 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 text, and no screen threw a script error. A screen reached by address without the right to it says
 "not found" or "could not be loaded". This proves no slice by itself.
 
-## Set-up steps the runbooks get wrong
+## Set-up steps the runbooks got wrong
 
-| Number | Found | Where |
+All corrected in `docs/runbooks/first-administrator.md` on this branch.
+
+| Number | Found | Correction |
 | --- | --- | --- |
-| R-1 | No step plants the key canary; the first-administrator command then warns "No key canary is planted". | `docs/runbooks/first-administrator.md` |
-| R-2 | The work packages and locations are listed after seating, but a role limited by location (resident engineer, site engineer) cannot be given before they exist. | `docs/runbooks/first-administrator.md` |
-| R-3 | The host's administrator is said to seat and give roles to another company's administrator, but is refused for a role that opens money (project manager). A second administrator of that company has to give it. The runbook does not say so. | `docs/runbooks/first-administrator.md` |
-| R-4 | "In the product" has no screens on `main`: projects, companies, invitations and seats exist as routes only (screens: #490, open). | `docs/runbooks/first-administrator.md` |
-| R-5 | A new project is at stage design, where submittals and requests for information are refused. No runbook says how to move it and there is no screen. The tenant administrator may not: the client's representative needs the role `tender_employer_representative` (or, on a project without a developer side, the lead consultant's design manager), then `POST .../stage/open`. | none |
+| R-1 | No step planted the key canary. | A step for it. A test holds the runbook to every command the proof runner sends. |
+| R-2 | Locations came after seating, but a role limited by location needs them first. | Said, with the order. |
+| R-3 | The host is refused a role that opens money for another company's person. | Said, with who gives it. |
+| R-4 | "In the product" read as screens; there are none for these steps. | Said. The screens are in #490. |
+| R-5 | No step moved a new project to its stage. | The request, as it works today. Sent from the runbook's own text at 1 January 2027, about 18:30 UTC, on a build of this branch: the representative 200, the contractor 403, the tenant administrator 404. A screen is with the worker of the set-up screens. |
 
 ## Faults
 
 | Number | Seen | State |
 | --- | --- | --- |
-| F-1 | At stage design the contractor is offered "New submittal"; the dialog says the work packages could not be shown and to contact support, and Save is refused. | recorded |
-| F-2 | A reviewer limited to a location can decide no submittal: the form has no location field, so the record has none, and the sender is told nobody can review it. | question for the leader |
-| F-3 | A company member who may not raise a blocker opens the page and is told it "needs a signal once to get ready", as if offline; the server had answered not found. | recorded |
-| F-4 | A drawing whose file the virus check refuses stays in the register, numbered and with no file, for every party. | recorded |
-| F-5 | No screen gives a company role (HR officer, timekeeper); a project seat with the same role name does not open the staff records. Routes only. | recorded |
-| F-6 | `GET /api/health/details` refuses every real sign-in, the host administrator included: the route has no project and is not declared a company route. Its test passes with an injected principal. | corrected in #554, waiting for review |
+| F-1 | At stage design the contractor is offered "New submittal", and Save is refused. | Corrected in #564, waiting for review. Seen working in the running app. |
+| F-2 | A reviewer limited to a location can decide no submittal: the form has no location field. | Decided: a submittal gets an optional location. Open until it is seen working. |
+| F-3 | A person who may not raise a blocker is told the page needs a signal. | Corrected in #558, waiting for review. |
+| F-4 | A drawing whose file the virus check refused stayed numbered, with no file and no reason. | Corrected in #572, waiting for review. Seen working in the running app. |
+| F-5 | No screen gives a company role (HR officer, timekeeper). | With the worker of the set-up screens. |
+| F-6 | `GET /api/health/details` refused every real sign-in. | Corrected in #554, waiting for review. |
 
 ## Seen once, not reproduced
 
