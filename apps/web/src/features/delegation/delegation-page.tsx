@@ -45,7 +45,8 @@ function Delegations() {
         title={t('title')}
         description={t('description')}
         actions={
-          data && (
+          data &&
+          data.colleagues.length > 0 && (
             <Button
               onClick={() => {
                 setHandingOver(true);
@@ -66,6 +67,7 @@ function Delegations() {
       {!data && !delegations.error && <Skeleton />}
       {data && (
         <div className="flex flex-col gap-6">
+          {data.colleagues.length === 0 && <p className="text-text-muted">{t('noColleague')}</p>}
           {data.given.length === 0 ? (
             <EmptyState headingLevel={2} title={t('none')} />
           ) : (

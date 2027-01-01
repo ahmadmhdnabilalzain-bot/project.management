@@ -13,6 +13,7 @@
   "toNeeded": "Give the last day.",
   "send": "Hand over",
   "cancel": "Cancel",
+  "noColleague": "No colleague of your company is on this project, so there is nobody to hand over to.",
   "none": "You have handed your steps to nobody",
   "given": "Handed to colleagues",
   "received": "Handed to you",

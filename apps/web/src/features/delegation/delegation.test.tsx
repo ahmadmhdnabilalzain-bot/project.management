@@ -62,6 +62,13 @@ describe('the delegation page', () => {
     expect(screen.queryByRole('heading', { name: 'Handed to you' })).toBeNull();
   });
 
+  it('offers no hand-over when no colleague is on the project', async () => {
+    await open({ ...NONE, colleagues: [] });
+
+    expect(await screen.findByText(/nobody to hand over to/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Hand over my steps' })).toBeNull();
+  });
+
   it('hands ones steps to a colleague, and asks for what is missing', async () => {
     const { sent } = await open();
 
