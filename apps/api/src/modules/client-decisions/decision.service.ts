@@ -19,7 +19,14 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import type { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { invalidField, notAllowed, notFound, notOpen } from './decision.errors.js';
-import { assertDraft, columnsOf, type Draft, keptOr, snapshot } from './decision.rules.js';
+import {
+  assertDraft,
+  assertSameCompanies,
+  columnsOf,
+  type Draft,
+  keptOr,
+  snapshot,
+} from './decision.rules.js';
 import type { Decision, DecisionAccess, DecisionCaller } from './decision.model.js';
 import {
   assertCompanies,
@@ -229,6 +236,7 @@ export class DecisionService {
         dueReasonCode: keptOr(input.dueReasonCode, before.dueReasonCode),
       };
       assertDraft(draft);
+      assertSameCompanies(before, draft);
       if (input.sourceKind !== undefined || input.sourceRefId !== undefined) {
         if (draft.sourceRefId !== null) {
           await assertReadable(tx, principal, projectId, draft.sourceKind, draft.sourceRefId);

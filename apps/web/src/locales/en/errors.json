@@ -83,7 +83,7 @@
     "DECISION_INCOMPLETE": "Fill in the title, the description, what happens if it is late, and at least one effect before sending.",
     "DECISION_ADDRESSEE_NOT_OWNER_SIDE": "A decision is asked only of the developer or the project manager of the owner.",
     "DECISION_OPTIONS_REQUIRED": "A choice needs two to ten options, each with a name. A question has none.",
-    "DECISION_FILE_NOT_READY": "A file is not ready yet. Wait for its check to finish, or remove it.",
+    "DECISION_FILE_NOT_READY": "A file is not ready yet. Give each file a role and wait for its check, or remove it.",
     "DECISION_NO_ANSWERER": "Nobody at that company can answer. Ask its administrator to give someone the role.",
     "DECISION_ANSWER_REQUIRED": "Choose an option, or write the answer.",
     "DECISION_ALREADY_SUPERSEDED": "A newer decision already replaces this one.",

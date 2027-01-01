@@ -48,7 +48,10 @@ export const optionsRequired = rule(
   CODES.decisionOptionsRequired,
   'A choice has two to ten named options, and a question none.',
 );
-export const fileNotReady = rule(CODES.decisionFileNotReady, 'A file is not ready to be shared.');
+export const fileNotReady = rule(
+  CODES.decisionFileNotReady,
+  'Every file needs a passed check and a role before it is shared.',
+);
 export const noAnswerer = rule(CODES.decisionNoAnswerer, 'Nobody at that company can answer.');
 export const answerRequired = rule(
   CODES.decisionAnswerRequired,

@@ -215,6 +215,44 @@ describe('what goes out with a decision', () => {
     expect(codeOf(response)).toBe('DECISION_FILE_NOT_READY');
   });
 
+  it('holds back a clean file that was never given a role, until it has one', async () => {
+    const { id } = await ready();
+    const upload = await call('manager', 'POST', '/attachments', {
+      body: {
+        recordType: 'client_decision',
+        recordId: id,
+        filename: 'prices.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 12,
+      },
+    });
+    const { attachment } = upload.json<{ attachment: { id: string } }>();
+    // The scan is not part of this story: the file is as a passed check leaves it.
+    await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
+      attachment.id,
+      'a'.repeat(64),
+    ]);
+    await run(`update grt_attachments set status = 'clean' where id = $1`, [attachment.id]);
+    expect(codeOf(await step('manager', id, 'submit'))).toBe('DECISION_FILE_NOT_READY');
+    const placed = await call('manager', 'POST', `${BASE}/${id}/files`, {
+      body: { attachmentId: attachment.id, role: 'decision_support', containsPrices: false },
+    });
+    expect(placed.statusCode, placed.body).toBe(201);
+    await stepped('manager', id, 'submit');
+  });
+
+  it('does not change the company asked once it has been sent', async () => {
+    const { id } = await sent();
+    await stepped('developer', id, 'return', { comment: 'Show a darker stone.' });
+    const { rowVersion } = await read('manager', id);
+    const response = await call('manager', 'PATCH', `${BASE}/${id}`, {
+      body: { addressedOrganisationId: IDS.consultant },
+      version: rowVersion,
+    });
+    expect(response.statusCode, response.body).toBe(422);
+    expect((await read('manager', id)).addressedOrganisationId).toBe(IDS.client);
+  });
+
   it('is read, and only read, by the company it affects', async () => {
     const { id } = await created({ affectedOrganisationId: IDS.contractor }, 'resident');
     for (const labelEn of ['Marble', 'Granite']) {

@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { SupersedeDecisionRequest } from '@pm/contracts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import {
   clientDecisionOptions,
   clientDecisions,
@@ -174,19 +174,30 @@ export class DecisionLifecycle {
       options: await repository.options(tx, decision.id),
       addresseeParts: await repository.partiesOf(tx, projectId, decision.addressedOrgId),
     });
+    await this.assertFilesReady(tx, decision.id);
+    if (decision.sourceRefId !== null) {
+      await assertReadable(tx, principal, projectId, decision.sourceKind, decision.sourceRefId);
+    }
+  }
+
+  /**
+   * Every file on the decision goes out with it: each passed its check, and was given its role,
+   * which is where the uploader declares that it holds no price.
+   */
+  private async assertFilesReady(tx: TenantTransaction, decisionId: string): Promise<void> {
     const files = await tx
-      .select({ status: grtAttachments.status })
+      .select({ id: grtAttachments.id, status: grtAttachments.status })
       .from(grtAttachments)
       .where(
         and(
           eq(grtAttachments.recordType, DECISION_RECORD_TYPE),
-          eq(grtAttachments.recordId, decision.id),
+          eq(grtAttachments.recordId, decisionId),
+          ne(grtAttachments.status, 'deleted'),
         ),
       );
-    if (files.some((file) => file.status !== 'clean')) throw fileNotReady();
-    if (decision.sourceRefId !== null) {
-      await assertReadable(tx, principal, projectId, decision.sourceKind, decision.sourceRefId);
-    }
+    const placed = await this.dependencies.repository.files(tx, decisionId);
+    const roled = new Set(placed.map((file) => file.attachmentId));
+    if (files.some((file) => file.status !== 'clean' || !roled.has(file.id))) throw fileNotReady();
   }
 
   /** The company asked reads it, and so does the company it affects. */
