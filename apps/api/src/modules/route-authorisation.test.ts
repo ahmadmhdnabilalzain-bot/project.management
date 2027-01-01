@@ -152,9 +152,9 @@ const BIDDER_ROUTES: Readonly<Record<string, string>> = {
   'BiddingController.tender':
     'withBidderScope: the transaction runs as pm_bidder, whose grants and policies are the check.',
   'BiddingController.acknowledge':
-    'answer_bidder_invitation(): only the open invitation of the session’s company can be answered.',
+    'answer_bidder_invitation() picks the session company’s open invitation; InvitationAnswerService asks for its administrator.',
   'BiddingController.decline':
-    'answer_bidder_invitation(): only the open invitation of the session’s company can be answered.',
+    'answer_bidder_invitation() picks the session company’s open invitation; InvitationAnswerService asks for its administrator.',
 };
 
 /** Routes whose answer holds a link through which no file leaves, each with why. */

@@ -1,5 +1,7 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import {
+  memberships,
+  organisationMemberRoles,
   tenderInvitations,
   tenderIssues,
   tenders,
@@ -43,6 +45,27 @@ export class BiddingRepository {
       select invitation_id as "id", answer as "status", answered_at as "respondedAt", outcome
         from answer_bidder_invitation(${answer})`);
     return rows[0];
+  }
+
+  /** As the application, not as `pm_bidder`, which reads no membership. */
+  async isCompanyAdministrator(
+    tx: TenantTransaction,
+    userId: string,
+    organisationId: string,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .innerJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.userId, userId),
+          eq(memberships.organisationId, organisationId),
+          eq(organisationMemberRoles.roleKey, 'organisation_admin'),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async invitations(tx: TenantTransaction): Promise<readonly MyInvitation[]> {

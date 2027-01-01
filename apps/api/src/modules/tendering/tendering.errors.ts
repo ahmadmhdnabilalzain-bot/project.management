@@ -41,6 +41,14 @@ export const invitationAlreadyAnswered = (): DomainError =>
     'The invitation has already been answered.',
   );
 
+/** Every member of an invited company reads the tender; only its administrator acts for it. */
+export const onlyCompanyAdministrator = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.forbidden,
+    403,
+    'Only your company’s administrator can answer the invitation.',
+  );
+
 export const bidDeadlinePassed = (): DomainError =>
   new DomainError(PROBLEM_CODES.bidDeadlinePassed, 422, 'The bid deadline has passed.');
 

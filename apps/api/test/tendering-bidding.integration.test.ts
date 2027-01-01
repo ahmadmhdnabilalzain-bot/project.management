@@ -22,6 +22,7 @@ let gulf: string;
 let desert: string;
 let gulfUser: Browser;
 let desertUser: Browser;
+let gulfColleague: Browser;
 let uninvitedUser: Browser;
 let tenderId: string;
 let draftId: string;
@@ -30,15 +31,22 @@ let issuing: ReturnType<typeof issuedTender>;
 beforeAll(async () => {
   world = await provisionTenderWorld('design');
   const people = seatsOn((text, values) => world.run(text, values), TENANT);
-  const signedIn = async (organisationId: string) => {
+  const signedIn = async (organisationId: string, role = 'organisation_admin') => {
+    const person = await people.guest(organisationId);
+    await world.run(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       select tenant_id, id, $2 from memberships where user_id = $1`,
+      [person.userId, role],
+    );
     const browser = new Browser(world.app);
-    await browser.signIn((await people.guest(organisationId)).subject);
+    await browser.signIn(person.subject);
     return browser;
   };
   gulf = await people.organisation('Gulf Builders');
   desert = await people.organisation('Desert Contracting');
   gulfUser = await signedIn(gulf);
   desertUser = await signedIn(desert);
+  gulfColleague = await signedIn(gulf, 'hr_officer');
   uninvitedUser = await signedIn(await people.organisation('Coast Works'));
   issuing = issuedTender(world);
   tenderId = await issuing.issued([gulf, desert]);
@@ -213,6 +221,22 @@ describe('an invited company answers its invitation', () => {
     expect(read.json()).toMatchObject({ invitation: { status: 'acknowledged' } });
     const other = await desertUser.request('GET', bidding(open));
     expect(other.json()).toMatchObject({ invitation: { status: 'invited' } });
+  });
+
+  it('leaves the answer to the company’s administrator; a colleague still reads', async () => {
+    const asked = await issuing.issued([gulf]);
+
+    for (const word of ['acknowledge', 'decline'] as const) {
+      expect(refused(await answer(gulfColleague, asked, word))).toEqual([403, 'FORBIDDEN']);
+    }
+
+    const read = await gulfColleague.request('GET', bidding(asked));
+    expect(read.json()).toMatchObject({ invitation: { status: 'invited' } });
+    const { id } = read.json<{ invitation: { id: string } }>().invitation;
+    expect(await audited(id)).toEqual([]);
+    answered(await answer(gulfUser, asked, 'acknowledge'));
+    // Nor is the answer on record repeated to somebody who could not have given it.
+    expect(refused(await answer(gulfColleague, asked, 'acknowledge'))).toEqual([403, 'FORBIDDEN']);
   });
 
   it('does not take the other answer afterwards', async () => {

@@ -4,13 +4,16 @@ import { type BidderScope, leaveBidderRole } from '../../../platform/database/sc
 import {
   bidDeadlinePassed,
   invitationAlreadyAnswered,
+  onlyCompanyAdministrator,
   tenderNotFound,
 } from '../tendering.errors.js';
 import type { BiddingRepository, InvitationAnswer } from './bidding.repository.js';
 
 /**
- * A company's acknowledgement or refusal. The database decides whose invitation it is and whether
- * it is still open to an answer; this records the answer in the audit chain, in one transaction.
+ * A company's acknowledgement or refusal, given by its administrator: it binds the company, and a
+ * refusal is final. The database decides whose invitation it is and whether it is still open to an
+ * answer; this checks who is answering and records it in the audit chain. One transaction, so a
+ * refusal here leaves the invitation as it was.
  */
 export class InvitationAnswerService {
   constructor(
@@ -27,10 +30,14 @@ export class InvitationAnswerService {
     return this.database.withBidderScope(scope, async (tx) => {
       const answer = await this.repository.answer(tx, word);
       if (answer === undefined) throw tenderNotFound();
+      // `pm_bidder` reads no membership and writes no audit event.
+      await leaveBidderRole(tx);
+      if (!(await this.repository.isCompanyAdministrator(tx, userId, scope.partyOrgId))) {
+        throw onlyCompanyAdministrator();
+      }
       if (answer.outcome === 'already') throw invitationAlreadyAnswered();
       if (answer.outcome === 'late') throw bidDeadlinePassed();
       if (answer.outcome === 'answered') {
-        await leaveBidderRole(tx);
         await this.audit.record(tx, {
           actorType: 'user',
           actorId: userId,
