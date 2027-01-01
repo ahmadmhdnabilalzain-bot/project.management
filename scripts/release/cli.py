@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from release import client, cut, github, upgrade
+from release import client, cut, github, images, upgrade
 from release.drift import base_release, require_no_drift
 from release.errors import ReleaseError
 from release.git import Repository
@@ -56,6 +56,13 @@ def _parser() -> argparse.ArgumentParser:
     which.add_argument("--copy", help="address of one copy")
     which.add_argument("--clients", type=Path, help="clients.yaml of the operations repository")
 
+    build = command("images", "build the images of this commit and list their parts", writes=False)
+    build.add_argument("--version", required=True, type=Version.parse, help="vX.Y.Z")
+    build.add_argument("--repo", type=Path, default=TOOLS)
+    build.add_argument("--out", required=True, type=Path, help="a directory outside the checkout")
+    build.add_argument("--bake-file", action="append", default=[], type=Path, help="an override")
+    build.add_argument("--dry-run", action="store_true", help="show the commands, run nothing")
+
     drift = command("drift", "check that a copy changed only client/", writes=False)
     drift.add_argument("--repo", type=Path, default=TOOLS)
     drift.add_argument("--ref", default="HEAD")
@@ -90,6 +97,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _run(args: argparse.Namespace) -> int:
     if args.command == "drift":
         return _drift(args)
+    if args.command == "images":
+        overrides = tuple(path.resolve() for path in args.bake_file)
+        request = images.ImagesRequest(args.repo, args.version, args.out, overrides)
+        images.build(request, Publisher(args.dry_run), images.run_tool)
+        return 0
     master = args.master or Repository(TOOLS).run("remote", "get-url", "origin")
     publish = Publisher(args.dry_run)
     with tempfile.TemporaryDirectory(prefix="pm-release-") as scratch:
