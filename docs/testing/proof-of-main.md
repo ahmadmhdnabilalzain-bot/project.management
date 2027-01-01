@@ -169,4 +169,3 @@ Walked on 1 January 2027 between 20:05 and 20:40 UTC. Nothing serious was found.
 | Assistant switch | Off by default. Only the host administrator reads it; another company's administrator is refused the change. On this installation (a government client) it cannot be switched on, and data of class S3 is refused. | Passed for off; switching on not proven |
 | A submittal at a stage that takes none (#564) | Refused by the server; the page says why, English 1440 and Arabic 390. | Passed |
 | Handover items, chat tables | Not walked. | Not proven |
-
