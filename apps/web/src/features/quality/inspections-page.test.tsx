@@ -270,8 +270,8 @@ describe('a person the server refuses', () => {
   it.each([
     ['the register', 404, LIST],
     ['the register', 403, LIST],
-    ['a record', 404, `${LIST}/019b0000-0000-7000-8000-000000000001`],
-    ['a record', 403, `${LIST}/019b0000-0000-7000-8000-000000000001`],
+    ['a record', 404, `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+    ['a record', 403, `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
   ])('is_told_%s_is_not_found_on_%d', async (_page, status, path) => {
     await renderApp({ path, apiClient: refused(status) });
 
