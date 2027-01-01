@@ -702,6 +702,7 @@ half an hour after the first.
 - Owner, about 15:41: check the workers every 10 minutes instead of 5 (L-106). Done.
 - Owner, about 15:45: something is built only when it is tested, proven and merged green on main; nothing is assumed, so that no pile of faults appears at the end (L-107). Leader: written down as the rule for every slice, and one worker gets no other task than to walk `main` as each party. The 52 pieces counted as finished are proven again.
 - Leader to the owner, 15:45 to 16:15: the honest count is 0 proven pieces; the tester of `main` runs and has set up the product from an empty database; a browser test on `main` failed because of an expired date and is corrected; GitHub runs too few checks at once, which is being changed; reviews: one approved, the others sent back.
+- Leader to the owner, 16:25 to 16:50 (the owner wrote nothing new): still 0 proven and nothing merged; #520 goes through its checks first, because it corrects the expired dates and the queue for everybody. Thirteen pull requests were reviewed and sent back with exact lists. Faults told in plain words: a submitted variation could be reopened in the database, an upgrade of a client's copy could lose a fix, a suspended company could still write in a chat, login details stood in the signature evidence. Each is corrected before its merge. The decisions taken stand in `docs/HANDOVER.md`. The seven last workers still find no place on the platform.
 
 ## Arabic wording that needs a native reader
 

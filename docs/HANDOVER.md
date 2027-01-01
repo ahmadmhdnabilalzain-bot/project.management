@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 16:20 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Nothing is merged today and nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 16:50 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Nothing is merged today and nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §34), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -220,22 +220,50 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 
 The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of them carry a mark that some local commits were never pushed. The ones looked at belong to slices that are on `main` or in an open pull request; not every branch was compared.
 
-### State of the reviews on 1 January 2027, 16:20 UTC
+### State of the reviews on 1 January 2027, 16:50 UTC
+
+The exact points of each FIX were sent to the worker's session. "FIX sent" means the worker is on them; look at the top of the pull request for the newest head.
 
 | PR | What | Result |
 | --- | --- | --- |
-| #411 | Minutes of a meeting, server | **MERGE** at `c54eb63a`. Holds migration number **0102**. Before the merge: number it, walk it on the running app, whole API suite (W3) |
-| #416 | Reference of construction rules | FIX: a false "another emirate" on every project, and a rule without a test (W19). Rulings: §34 |
-| #449 | Notes on drawings, server | FIX: proof as client and consultant; an old tab can share the wrong layer (W6) |
+| #411 | Minutes of a meeting, server | **MERGE** (`c54eb63a`, later only two test dates). Holds migration number **0102**. Before the merge: number it, walk it, whole API suite (W3) |
+| #416 | Reference of construction rules | FIX sent: a false "another emirate" on every project, and a rule without a test (W19). Rulings: §34 |
+| #449 | Notes on drawings, server | FIX sent: proof as client and consultant; an old tab can share the wrong layer (W6) |
+| #495, #526 | Inspection screens; spelling of a discipline | Answered (`1f2c1dba`, `28f92c5c`), second look runs. #526 first (W2) |
+| #503 | Staff document screens | FIX sent: names of a removed company, proof with the real sign-in; answered in part at `94ea5bf7` (W5) |
 | #521 | Design of the bill of quantities | FIX: parties that could read prices; its worker is archived, the points stand below |
-| #522, #525 | Design and calculation of the programme | FIX twice: no point of the first review was closed; the list was sent again; #525 waits for the design (W28) |
-| #526 | Spelling of a discipline | FIX: new records must be written in upper case (W2) |
-| #527 | Dashboards, server | FIX: returned submittals missing, hidden rows empty a card, ball in court per design (W9) |
-| #529 | Progress curves, server | FIX: too slow for 2,000 activities; certified progress counts by the day of the decision (W11) |
-| #503 | Staff document screens | FIX: the papers of a removed company lose its name; no proof with the real sign-in (W5) |
-| #533 | Kinds of tender owner | FIX: two guards without a test. Decided: when the developer has no login, a consultant host may run its tender (W21) |
-| #534 | Checking a signature, server | FIX: a check can name a file that was never signed; login data stays with the signer's company (W26) |
+| #522, #525 | Design and calculation of the programme | FIX sent, third look: the import file is private to its company; two constraints at most on an activity; eight rules of the calculation without a test (W28) |
+| #524 | Export to PDF and XLSX, server | FIX sent: links live 60 seconds, limits on requests, a download ends when rights became narrower (W7) |
+| #527 | Dashboards, server | FIX sent: returned submittals missing, hidden rows empty a card, ball in court per design (W9) |
+| #529 | Progress curves, server | FIX sent: too slow for 2,000 activities; certified progress counts by the day of the decision (W11) |
+| #532, #544 | Forms, server and screens | First review runs (W10) |
+| #533 | Kinds of tender owner | Answered (`0175ea6b`), second look runs (W21) |
+| #534 | Checking a signature, server | FIX sent, second look: the evidence bundle only for the signer's company; a damaged record answers "invalid" (W26) |
 | #535 | Browser checks wait until a pull request is ready; three parts | Approved by the leader, merged into #520 |
+| #538 | Variations, server | FIX sent: the database let a submitted variation go back to draft (W12) |
+| #539 | Library updates | Answered (`a0336f33`), second look runs. The stack was proven with old data on the new images (W27) |
+| #540 | Releases and client copies | FIX sent: five faults, among them a fix lost in an upgrade and files of one client in another copy (W27) |
+| #541 | Base of the assistant | FIX sent: two guards without a test; no leak (W19) |
+| #543 | Chat, who may reach whom | FIX sent: a suspended company still writes; an outsider learns who is in a direct message (W18) |
+| #546 | Close-out package, server | First review runs (W16) |
+| #547 | Checklists of inspections from form templates | First review runs (W10), after #532 |
+
+**Written, not ready for a review yet:** #490, #494, #500, #501, #502, #505, #506, #523 (delegation), #528 (proof of `main`), #530 (pins on screen), #531 (dashboard templates), #536 (programme alerts), #537 (expiry dates), #542 (transmittals), #545 (who is on site), #548 (authority documents).
+
+**Decided by the leader on 1 January, binding for the slices named:**
+
+- Variations: the developer's finance role reads a price, the representative and the consultants do not. After an early warning the client sees its estimate, never the working quotation (M13).
+- Exports: the client's finance may export the claims list, which holds no amount. A suspended company neither asks for an export nor downloads one (P-DOC2).
+- Programme: only the main contractor that owns a programme writes it; other contractors write their own weekly commitments (PG slices).
+- Signatures: other companies check a signature online; the evidence file holds login data and stays with the signer's company (M03-4a).
+- Chat: with the client side in a channel, a contractor's administrator adds and removes only their own people. Without a consultant left, the contractor reads and does not write. The last administrator names another before leaving (M21).
+- Authorities: the host company uploads too; nobody accepts without the right to read (M12-2a).
+- Tender: a consultant host may run the tender of a developer without a login. The party model does not allow such a developer yet: L61-RECORD (W20).
+- Submittals get an optional location, so that a reviewer limited to places can decide (found by W37; W13 builds it).
+- The stage of a project gets a screen; until it is moved a new project takes no submittals (found by W37; W1 builds it).
+- Assistant: nothing goes to an outside model before personal data is taken out; it uses the reference of rules within RULINGS §34 (M19-2a, M19-5a).
+
+**What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
 
 **Points open on #521** (head `964a36af`): only employer and contractor may read a rate (`con_money_side`, and exclude both price permissions for PMC and cost consultant); the finance role of the developer reads prices, not the representative; a subcontract bill gives the client and the consultants no grant, step or notice; the priced source file and its import are private; `currency` moves to the price tables and money is named `*_minor`; the amount and the input columns for each kind, lump sums included; the consultant's reading is checked in BOQ-2. The package on `claude/p5-boq-structure` has four open security points: do not ship it.
 
