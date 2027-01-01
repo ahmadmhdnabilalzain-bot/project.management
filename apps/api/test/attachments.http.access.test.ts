@@ -49,7 +49,7 @@ describe('attachments HTTP API: who may attach and see', () => {
         method: 'POST',
         url: base(),
         headers: engineer,
-        payload: { ...BODY, recordType: 'snag' },
+        payload: { ...BODY, recordType: 'unregistered_type' },
       }),
       running.app.inject({
         method: 'POST',
