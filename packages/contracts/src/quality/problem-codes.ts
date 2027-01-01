@@ -34,6 +34,7 @@ export const QUALITY_PROBLEM_CODES = {
   snagNotEditable: 'SNAG_NOT_EDITABLE',
   /** Assigning or waiving a snag that is not `Open`. */
   snagNotOpen: 'SNAG_NOT_OPEN',
+  snagNoChecker: 'SNAG_NO_CHECKER',
   /** Rectifying a snag that is not `Assigned`. */
   snagNotAssigned: 'SNAG_NOT_ASSIGNED',
   /** Verifying a snag that is not `Rectified`. */

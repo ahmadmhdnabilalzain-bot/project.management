@@ -26,6 +26,7 @@ import { returnedSubmittals } from './document-control/submittals/returned-work.
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
+import { describeSnags } from './quality/snags/snag.registration.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
@@ -91,6 +92,7 @@ export function notificationSources(
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],
+        ['snag', describeSnags(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],

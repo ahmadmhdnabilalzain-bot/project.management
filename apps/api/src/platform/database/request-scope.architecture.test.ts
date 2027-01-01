@@ -155,6 +155,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/quality/ncr/ncr.describe.ts',
   // Non-conformance reports: the scope of the request, as the guard built it from the seat.
   'modules/quality/ncr/ncr.controller.ts',
+  // Snags: the scope of the request; a file of a snag is read in the scope of the upload route,
+  // and a notification reader's snags in the scope built for that reader.
+  'modules/quality/snags/snag.controller.ts',
+  'modules/quality/snags/snag.registration.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
   'modules/signatures/services/step-challenge.commands.ts',
@@ -227,6 +231,8 @@ const WITH_SCOPE_CALLERS = [
 ];
 
 const PARTY_BINDING_FILES = [
+  // Who may add a photo to a snag: the company of the request's own scope.
+  'modules/quality/snags/snag.registration.ts',
   // The provisioning of the hosted demo, as above.
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory

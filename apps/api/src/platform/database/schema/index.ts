@@ -196,6 +196,7 @@ export {
   wirCommentActions,
 } from './inspections.js';
 export { ncrResponses, ncrs } from './ncrs.js';
+export { snagLists, snags, snagStatusHistory } from './snags.js';
 export {
   paymentClaim,
   paymentClaimAmount,

@@ -13,5 +13,8 @@ export const tableClasses: AreaTableClasses = {
   inspection_slots: 'WSH',
   ncr_responses: 'WSH',
   ncrs: 'WSH',
+  snag_lists: 'WSH',
+  snag_status_history: 'WSH',
+  snags: 'WSH',
   wir_comment_actions: 'WSH',
 };

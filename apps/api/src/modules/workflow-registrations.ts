@@ -17,6 +17,7 @@ import {
   inspectionRegistration,
 } from './quality/inspections/inspection.registration.js';
 import { buildNcrWorkflow, ncrRegistration } from './quality/ncr/ncr.registration.js';
+import { buildSnagWorkflow, snagRegistration } from './quality/snags/snag.registration.js';
 import {
   type WorkflowRegistration,
   WorkflowRegistry,
@@ -36,6 +37,7 @@ const registrations = (
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
   ncrRegistration(buildNcrWorkflow()),
+  snagRegistration(buildSnagWorkflow()),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {
