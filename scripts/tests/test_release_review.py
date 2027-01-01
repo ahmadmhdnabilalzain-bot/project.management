@@ -256,6 +256,46 @@ class MissingPullRequestTests(Lines):
         self.assertEqual(len(self.open), 1)
 
 
+class WaitingBranchTests(Lines):
+    """An upgrade branch anyone with push access may have made or changed is never vouched for."""
+
+    def pushed(self) -> str:
+        copy = self.new_client("v1.0.0")
+        self.fix_on("release/1.0")
+        self.release("v1.0.1")
+        self.upgrade("v1.0.1", copy)
+        return copy
+
+    def assert_refused(self, copy: str) -> None:
+        outcome, detail = self.outcome(copy, "v1.0.1")
+        self.assertEqual(outcome, Outcome.FAILED, detail)
+        self.assertIn("is not the upgrade", detail)
+
+    def test_a_branch_with_a_further_change_is_refused(self) -> None:
+        for slug_file in ("app/shared.txt", "client/settings.json"):
+            with self.subTest(slug_file):
+                self.setUp()
+                copy = self.pushed()
+                clone = self.clone(copy)
+                clone.run("checkout", "--quiet", "-B", "upgrade/v1.0.1", "origin/upgrade/v1.0.1")
+                self.commit("edit", {slug_file: "slipped in\n"}, repository=clone, branch="upgrade/v1.0.1")
+                self.assert_refused(copy)
+
+    def test_a_branch_of_the_same_name_made_by_hand_is_refused(self) -> None:
+        copy = self.new_client("v1.0.0")
+        self.fix_on("release/1.0")
+        self.release("v1.0.1")
+        clone = self.clone(copy)
+        self.commit("edit", {"app/shared.txt": "ours\n"}, repository=clone, branch="upgrade/v1.0.1")
+        self.assert_refused(copy)
+
+    def test_a_branch_still_waits_after_main_has_moved(self) -> None:
+        copy = self.pushed()
+        self.commit("chore: a label", {"client/labels.json": "{}\n"}, repository=self.clone(copy))
+        outcome, detail = self.outcome(copy, "v1.0.1")
+        self.assertEqual(outcome, Outcome.WAITING, detail)
+
+
 class CiTests(unittest.TestCase):
     def test_a_patch_branch_gets_the_required_checks(self) -> None:
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")

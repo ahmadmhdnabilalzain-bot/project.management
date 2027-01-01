@@ -95,6 +95,7 @@ def upgrade(
     branch = f"upgrade/{version}"
     title = f"chore: upgrade to {version}"
     if copy.has(f"refs/remotes/origin/{branch}"):
+        _require_our_branch(copy, f"refs/remotes/origin/{branch}", head, target, title)
         body = _pull_request_body(record, base)
         return _waiting(client, branch, title, body, publish, gh)
 
@@ -111,6 +112,24 @@ def upgrade(
     if publish.dry_run:
         return Result(client.name, Outcome.WOULD_OPEN, f"{base} -> {version}")
     return Result(client.name, Outcome.OPENED, f"{base} -> {version}: {url}")
+
+
+def _require_our_branch(copy: Repository, branch: str, head: str, target: str, title: str) -> None:
+    """The branch is exactly the merge this tool makes: it is about to be put up for merging."""
+    parents = copy.run("log", "-1", "--format=%P", branch).split()
+    release = copy.run("rev-parse", target)
+    if (
+        len(parents) == 2
+        and parents[1] == release
+        and copy.is_ancestor(parents[0], head)
+        and copy.run("rev-parse", f"{branch}^{{tree}}")
+        == copy.run("rev-parse", f"{_merge(copy, parents[0], target, title)}^{{tree}}")
+    ):
+        return
+    raise ReleaseError(
+        f"{branch.removeprefix('refs/remotes/origin/')} of the copy is not the upgrade this tool makes. "
+        "Look at who changed it, delete it, and run this again."
+    )
 
 
 def _waiting(
