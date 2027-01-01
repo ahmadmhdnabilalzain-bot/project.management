@@ -5,8 +5,8 @@ Status: proposed design. The tools for a release, a client copy, an upgrade and 
 ## 1. Releases of the master
 
 - **Version.** `vMAJOR.MINOR.PATCH`. MAJOR needs a manual step, MINOR adds features or migrations, PATCH is a fix. One regular release a month; fixes any time.
-- **Cut.** One manual workflow on a green commit builds the four images, then creates the tag and release notes. MAJOR and MINOR come from `main` and open `release/X.Y`. A PATCH is cut from that branch, so it ships no unreleased feature, and the fix is then carried to `main`.
-- **Manifest** (`release.json`): version, commit, first and last migration, `minUpgradeFrom`, `codeRollbackSafe`, new settings. It lists no image digests and no SBOM: each copy builds its own images, and records their digests and SBOM when it deploys them (not built). **The release record is therefore not complete:** the SBOM, the image builds and a `deploy` command follow in their own slice.
+- **Cut.** One manual workflow (`release.yml`) on a green commit builds the four images and lists the parts of each, then, only when asked, creates the tag with its record. MAJOR and MINOR come from `main` and open `release/X.Y`. A PATCH is cut from that branch, so it ships no unreleased feature, and the fix is then carried to `main`.
+- **Manifest** (`release.json`): version, commit, first and last migration, `minUpgradeFrom`, `codeRollbackSafe`, new settings. It lists no image digests and no SBOM: each copy builds its own images, and records their digests and SBOM when it deploys them (not built). The workflow keeps the parts lists it made for 90 days, as evidence that the release builds; the `images` command makes a copy's own. A `deploy` command follows in its own slice.
 - **Notes** list changes, migrations, settings and hand steps. Tags never move.
 - **Security fixes** are described neutrally in the public master. Details are published only after every copy is patched.
 
@@ -115,4 +115,4 @@ A step of its own, after the build, with a checklist:
 | Plan for the owner's account | GitHub Pro. No Code Security; keep the free scanners we have (Trivy, gitleaks) |
 | Dependabot PRs in copies | Accept them for now; measure on the first copy |
 
-Next slices, before the first copy: settings read from `client/`; job switches by repository variable; `release` workflow; `new-client`, `upgrade`, `deploy` and `fleet status`; drift check; client migration lane; restore test script.
+Next slices, before the first copy: settings read from `client/`; job switches by repository variable; `new-client`, `upgrade`, `deploy` and `fleet status`; drift check; client migration lane; restore test script. Before the first installation: a product realm for a client's Keycloak (its image imports none).
