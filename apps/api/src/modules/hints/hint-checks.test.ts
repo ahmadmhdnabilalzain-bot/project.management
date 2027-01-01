@@ -106,6 +106,12 @@ describe('what a hint may say about a code', () => {
       'Fire rating missing.',
       ['fx-fire-2018-4.2'],
     ],
+    [
+      'one supplied clause beside one that was not',
+      'code_requirement',
+      'Fire rating missing.',
+      ['fx-fire-2021-4.2', 'made-up'],
+    ],
     ['a code claim with no clause', 'code_requirement', 'Fire rating missing.', []],
     ['a practice hint that cites', 'practice', 'Fire rating missing.', ['fx-fire-2021-4.2']],
     ['a practice hint naming a clause', 'practice', 'Clause 9.9 asks for a rating.', []],

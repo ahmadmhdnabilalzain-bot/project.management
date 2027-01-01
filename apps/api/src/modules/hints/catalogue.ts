@@ -44,7 +44,7 @@ const checkSchema = z
 const catalogueSchema = z
   .strictObject({ schema: z.literal(1), checks: z.array(checkSchema).min(1) })
   .refine(({ checks }) => new Set(checks.map((check) => check.checkId)).size === checks.length, {
-    message: 'A check id is used twice.',
+    error: 'A check id is used twice.',
     path: ['checks'],
   });
 
