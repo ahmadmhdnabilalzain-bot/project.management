@@ -38,3 +38,22 @@ export function mayAnswerFor(
 ): boolean {
   return responsible.organisationId === senderOrgId || responsible.recordOnly;
 }
+
+/** What two samples must share for the newer one to take the older one's place. */
+export interface SampleLine {
+  readonly submittedByOrgId: string;
+  readonly disciplineCode: string | null;
+  readonly categoryCode: string;
+}
+
+/**
+ * The approver of the replacement holds authority over its discipline, not over every other, and a
+ * company replaces only what it sent itself.
+ */
+export function mayTakeThePlaceOf(replaced: SampleLine, replacement: SampleLine): boolean {
+  return (
+    replaced.submittedByOrgId === replacement.submittedByOrgId &&
+    replaced.disciplineCode === replacement.disciplineCode &&
+    replaced.categoryCode === replacement.categoryCode
+  );
+}

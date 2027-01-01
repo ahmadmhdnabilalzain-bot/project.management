@@ -1031,6 +1031,7 @@
     },
     "nameHint": "In English or in Arabic. One is enough.",
     "term": {
+      "replaces": "Replaces approval",
       "certificate": "Test certificate",
       "prices": "Files"
     },

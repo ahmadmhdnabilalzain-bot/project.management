@@ -95,12 +95,18 @@ export class RegisterService {
     target: Target,
     areas: ApprovedSampleAreasRequest,
   ): Promise<ApprovedSampleDetail> {
-    return this.change(request, target, 'approved_sample:edit', async (tx, entry, at) => {
+    const permission = 'approved_sample:edit';
+    return this.change(request, target, permission, async (tx, entry, at, attributes) => {
       const { register, submittals } = this.dependencies;
+      const locationPaths: string[] = [];
       for (const nodeId of areas.locationNodeIds) {
-        if ((await submittals.locationPath(tx, request.projectId, nodeId)) === null) {
-          throw badSampleReference('locationNodeIds', 'location');
-        }
+        const path = await submittals.locationPath(tx, request.projectId, nodeId);
+        if (path === null) throw badSampleReference('locationNodeIds', 'location');
+        locationPaths.push(path);
+      }
+      // Where it will apply must be within reach too, not only where it applies now.
+      if (!request.access.may(permission, { ...attributes, locationPaths })) {
+        throw approvedSampleNotAllowed();
       }
       await register.replaceAreas(tx, entry, areas.locationNodeIds);
       await register.change(tx, entry.id, { appliesProjectWide: areas.appliesProjectWide }, at);
@@ -117,6 +123,7 @@ export class RegisterService {
       tx: TenantTransaction,
       entry: EntryRow,
       at: Date,
+      attributes: EntryAttributes,
     ) => Promise<{ readonly action: string; readonly after: unknown }>,
   ): Promise<ApprovedSampleDetail> {
     return this.inScope(request, async (tx) => {
@@ -131,7 +138,7 @@ export class RegisterService {
         throw new StaleVersionError(target.version, entry.rowVersion);
       }
       if (entry.status !== 'current') throw approvedSampleNotCurrent();
-      const { action, after } = await write(tx, entry, clock.now());
+      const { action, after } = await write(tx, entry, clock.now(), loaded.attributes);
       await audit.record(tx, {
         actorType: 'user',
         actorId: request.caller.userId,

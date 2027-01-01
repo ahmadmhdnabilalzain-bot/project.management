@@ -24,8 +24,8 @@ export interface RegisterAccess {
 
 /**
  * A company is assigned to an entry when it sent the sample, answers for the material or approved
- * it; a person's disciplines and places narrow that, and one place of the entry within reach is
- * enough.
+ * it. A person's disciplines and places narrow that: every place the entry applies to must be
+ * within reach, and an entry for the whole project is for those without a place limit.
  */
 export function registerAccess(principal: Principal, projectId: string): RegisterAccess {
   return {
@@ -33,7 +33,7 @@ export function registerAccess(principal: Principal, projectId: string): Registe
       const parties = [entry.submittedByOrgId, entry.responsibleOrgId, entry.approvedByOrgId];
       if (!parties.includes(principal.orgId)) return false;
       const paths = entry.locationPaths.length > 0 ? entry.locationPaths : [null];
-      return paths.some((locationPath) => {
+      return paths.every((locationPath) => {
         const resource: ResourceContext = {
           tenantId: principal.tenantId,
           projectId,

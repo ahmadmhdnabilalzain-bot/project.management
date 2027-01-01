@@ -167,7 +167,7 @@ export class SampleRepository {
   async names(
     tx: TenantTransaction,
     sample: MaterialSample['sample'],
-  ): Promise<MaterialSample['names']> {
+  ): Promise<Omit<MaterialSample['names'], 'replaces'>> {
     const [company] = await tx
       .select(companyColumns)
       .from(organisations)

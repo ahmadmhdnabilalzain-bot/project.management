@@ -2,86 +2,25 @@
  * The register of approved samples (M16-2a) over the real application and real sessions: a sample
  * enters it when the consultant approves, the whole project reads it, the parties to it change it.
  */
-import type { ApprovedSample, ApprovedSampleDetail, ApprovedSamplePage } from '@pm/contracts';
+import type { ApprovedSample, ApprovedSampleDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  call,
-  commanded,
-  COMMENT,
-  decided,
-  run,
-  startStory,
-  stopStory,
-  userOf,
-  type Person,
-} from '../document-control/submittal-story.fixture.js';
+import { run, userOf, stopStory } from '../document-control/submittal-story.fixture.js';
 import { IDS } from '../grants/grants-fixture.js';
-import { codeOf, complete, fields, location, save, started } from './material-samples.fixture.js';
+import { codeOf, location, started } from './material-samples.fixture.js';
+import {
+  answered,
+  areas,
+  entry,
+  entryOf,
+  page,
+  read,
+  REASON,
+  withdraw,
+  startRegisterStory,
+} from './approved-sample-register.fixture.js';
 
-beforeAll(async () => {
-  await startStory();
-  await run(
-    `insert into location_nodes
-       (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
-     values ($1, $2, $3, 'plot', 'TA', 'Tower A', '/TA', 0, $4, $4)`,
-    [location, IDS.tenantA, IDS.projectA1, userOf('engineer')],
-  );
-});
+beforeAll(startRegisterStory);
 afterAll(stopStory);
-
-const REASON = 'The maker no longer produces this range.';
-
-/** A sample sent by the contractor and answered by the consultant. */
-async function answered(
-  outcome: 'approved' | 'approved_with_comments' | 'revise_and_resubmit' = 'approved',
-  changed: Parameters<typeof started>[0] = {},
-): Promise<string> {
-  const { submittalId } = await started(changed);
-  await complete(submittalId);
-  await commanded('engineer', submittalId, 'submit');
-  await decided('checker', submittalId, { outcome: 'approved' });
-  await decided('resident', submittalId, {
-    outcome,
-    ...(outcome === 'approved' ? {} : { comment: COMMENT }),
-  });
-  return submittalId;
-}
-
-async function page(who: Person, query = ''): Promise<ApprovedSamplePage> {
-  const response = await call(who, 'GET', `/approved-samples${query}`);
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<ApprovedSamplePage>();
-}
-
-const entryOf = async (submittalId: string): Promise<ApprovedSample | undefined> =>
-  (await page('engineer')).data.find((entry) => entry.submittalId === submittalId);
-
-async function entry(submittalId: string): Promise<ApprovedSample> {
-  const found = await entryOf(submittalId);
-  if (!found) throw new Error(`No register entry for ${submittalId}`);
-  return found;
-}
-
-const read = async (who: Person, id: string): Promise<ApprovedSampleDetail> => {
-  const response = await call(who, 'GET', `/approved-samples/${id}`);
-  expect(response.statusCode, response.body).toBe(200);
-  expect(response.headers.etag).toBe(
-    `"${String(response.json<ApprovedSampleDetail>().rowVersion)}"`,
-  );
-  return response.json<ApprovedSampleDetail>();
-};
-
-const withdraw = (who: Person, id: string, version?: number, reason = REASON) =>
-  call(who, 'POST', `/approved-samples/${id}/withdrawal`, {
-    body: { reason },
-    ...(version === undefined ? {} : { version }),
-  });
-
-const areas = (who: Person, id: string, version: number, locationNodeIds: string[]) =>
-  call(who, 'PUT', `/approved-samples/${id}/areas`, {
-    body: { appliesProjectWide: locationNodeIds.length === 0, locationNodeIds },
-    version,
-  });
 
 describe('an approval enters the register', () => {
   it('with the facts of the sample, who approved it and the letter', async () => {
@@ -140,6 +79,24 @@ describe('an approval enters the register', () => {
         [IDS.tenantA, IDS.projectA1, submittalId, IDS.contractor],
       ),
     ).rejects.toThrow('a register entry needs an approved sample');
+  });
+});
+
+describe('a version of the register', () => {
+  it('is refused by the database without the approved revision it speaks of', async () => {
+    const { id } = await entry(await answered());
+    const draft = await started();
+
+    await expect(
+      run(
+        `insert into approved_sample_versions (tenant_id, project_id, approved_sample_id,
+           version_no, source_revision_id, source_revision_no, outcome, outcome_letter,
+           approved_at, approved_on, approved_by_org_id, approved_by, manufacturer, model_ref)
+         select $1, $2, $3, 2, r.id, 2, 'approved', 'A', now(), current_date, $4, $5, 'm', 'm'
+           from submittal_revisions r where r.submittal_id = $6`,
+        [IDS.tenantA, IDS.projectA1, id, IDS.consultant, userOf('resident'), draft.submittalId],
+      ),
+    ).rejects.toThrow('a register version needs its approved revision');
   });
 });
 
@@ -222,41 +179,5 @@ describe('the places an approval applies to', () => {
       appliesProjectWide: false,
       locations: [{ id: location }],
     });
-  });
-});
-
-describe('a sample that takes the place of another', () => {
-  it('supersedes it when it is approved, not before', async () => {
-    const oldId = await answered();
-    const old = await entry(oldId);
-    const { submittalId } = await started({ replacesSubmittalId: oldId });
-    await complete(submittalId);
-    await commanded('engineer', submittalId, 'submit');
-    await decided('checker', submittalId, { outcome: 'approved' });
-    expect((await entry(oldId)).status).toBe('current');
-
-    await decided('resident', submittalId, { outcome: 'approved' });
-
-    const replacement = await entry(submittalId);
-    expect(replacement.replaces).toEqual({ id: old.id, ref: old.ref });
-    expect(await entry(oldId)).toMatchObject({
-      status: 'superseded',
-      supersededBy: { id: replacement.id, ref: replacement.ref },
-    });
-  });
-
-  it('names only an entry that is current', async () => {
-    const withdrawnId = await answered();
-    const withdrawn = await entry(withdrawnId);
-    await withdraw('resident', withdrawn.id, withdrawn.rowVersion);
-    const { submittalId } = await started();
-    const never = await started();
-
-    const gone = await save('engineer', submittalId, fields({ replacesSubmittalId: withdrawnId }));
-    expect(codeOf(gone), gone.body).toBe('APPROVED_SAMPLE_NOT_CURRENT');
-    for (const replacesSubmittalId of [never.submittalId, crypto.randomUUID()]) {
-      const refused = await save('engineer', submittalId, fields({ replacesSubmittalId }));
-      expect(codeOf(refused), refused.body).toBe('REFERENCE_INVALID');
-    }
   });
 });

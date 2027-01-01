@@ -7,6 +7,7 @@ export interface SampleUnderSubmit {
   readonly submittalId: string;
   readonly revisionId: string;
   readonly ownerOrgId: string;
+  readonly disciplineCode: string | null;
   /** The roles of the uploaded, named files of the revision. */
   readonly fileRoles: readonly string[];
 }

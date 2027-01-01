@@ -133,6 +133,8 @@ export const materialSampleSchema = z.object({
   names: z.object({
     responsibleOrganisation: nameSchema,
     usageLocations: z.array(placeSchema),
+    /** The reference of the approved sample this one is to replace. */
+    replaces: z.string().nullable(),
   }),
   actions: z.array(z.enum(SAMPLE_ACTIONS)),
   /** Oldest first. */

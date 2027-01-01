@@ -10,6 +10,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { SubmittalReviewRepository } from '../../document-control/index.js';
+import { mayTakeThePlaceOf } from '../domain/sample-rules.js';
 import type { SampleRepository } from '../sample.repository.js';
 import type { ApprovedRevision, EntryRow, RegisterRepository } from './register.repository.js';
 
@@ -163,10 +164,16 @@ export class SamplePublication {
   ): Promise<void> {
     const { register, audit, clock, logger } = this.dependencies;
     const old = await register.lockBySubmittal(tx, replacedSubmittalId);
-    if (old?.status !== 'current' || old.id === entryId) {
+    const replacement = await register.find(tx, entryId);
+    if (
+      old?.status !== 'current' ||
+      old.id === entryId ||
+      replacement === null ||
+      !mayTakeThePlaceOf(old, replacement)
+    ) {
       logger.warn(
         { approvedSampleId: entryId, replacedSubmittalId },
-        'The sample to be replaced is not current; nothing is superseded',
+        'The sample to be replaced no longer stands or differs; nothing is superseded',
       );
       return;
     }

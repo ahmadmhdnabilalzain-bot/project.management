@@ -112,6 +112,8 @@ function Details({ sample: { sample, names } }: { readonly sample: MaterialSampl
         : names.usageLocations.map(name).join(t('sample.listSeparator')) || null,
     ],
     // Short terms: a long one would squeeze every value in this narrow column.
+    // The reviewer's answer takes the named approval out of use, so it is said on the card.
+    [t('sample.term.replaces'), names.replaces],
     [
       t('sample.term.certificate'),
       t(sample.testCertificateExpected ? 'sample.certificate.follows' : 'sample.certificate.none'),

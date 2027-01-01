@@ -107,10 +107,11 @@ export class SamplesModule implements OnModuleInit {
     @Inject(MaterialSamplesRegistry) private readonly registry: MaterialSamplesRegistry,
     @Inject(SampleRepository) private readonly samples: SampleRepository,
     @Inject(SamplePublication) private readonly publication: SamplePublication,
+    @Inject(RegisterRepository) private readonly register: RegisterRepository,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   onModuleInit(): void {
-    this.registry.register(sampleHooks(this.samples, this.publication, this.clock));
+    this.registry.register(sampleHooks(this.samples, this.publication, this.register, this.clock));
   }
 }
