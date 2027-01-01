@@ -14,7 +14,7 @@ import {
 import { createDrawingRoute, createRevisionRoute, drawingsKey } from './add-queries';
 import { titleField } from './drawing-files';
 
-const REVISION_RECORD_TYPE = 'drawing_revision';
+export const REVISION_RECORD_TYPE = 'drawing_revision';
 
 /** What the drawings of one batch have in common. */
 export interface NewDrawingFields {

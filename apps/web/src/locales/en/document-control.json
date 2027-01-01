@@ -910,6 +910,10 @@
     "sheetNumber": "Number on the sheet",
     "sheetRevision": "Revision on the sheet"
   },
+  "refused": {
+    "body": "The virus check refused “{{name}}”. The file was not kept.",
+    "upload": "Upload another file"
+  },
   "revise": {
     "next": "New revision",
     "files": "Add or replace the file",

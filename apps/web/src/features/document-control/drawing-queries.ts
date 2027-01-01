@@ -1,6 +1,7 @@
 import {
   getDrawingRevisionFileRoute,
   getDrawingRoute,
+  listAttachmentsRoute,
   listDrawingsRoute,
   type DrawingDetail,
   type DrawingFile,
@@ -22,6 +23,7 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { DISCIPLINE_CODES, disciplineOf } from './disciplines';
 import { MIN_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
+import { REVISION_RECORD_TYPE } from './use-upload-drawings';
 
 /**
  * How the server is to hand over a revision's file. `inline` needs `drawing:view`, so whoever may
@@ -164,4 +166,31 @@ export function useSheetLink(
     },
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/**
+ * The name of a revision's newest upload, when the virus check refused it. Asked only for the
+ * company that uploads the revision's files: nobody else is shown another company's upload.
+ */
+export function useRefusedFile(
+  scope: ProjectScope,
+  projectId: string,
+  revisionId: string | undefined,
+): string | undefined {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...drawingsKey(scope, projectId), 'files', revisionId],
+    enabled: revisionId !== undefined,
+    queryFn: async ({ signal }) => {
+      const { data, status } = await client.call(listAttachmentsRoute, {
+        signal,
+        params: { projectId },
+        query: { recordType: REVISION_RECORD_TYPE, recordId: revisionId ?? '', limit: '1' },
+      });
+      if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
+      const [newest] = data.items;
+      return newest?.status === 'infected' ? newest.filename : null;
+    },
+  });
+  return query.data ?? undefined;
 }

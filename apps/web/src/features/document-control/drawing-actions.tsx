@@ -5,6 +5,7 @@ import { Button, Dialog, ErrorState } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingOptions, useMoveRevision } from './add-queries';
+import { useRefusedFile } from './drawing-queries';
 import { RevisionUpload } from './revision-upload';
 import { ShareDialog } from './share-dialog';
 
@@ -31,6 +32,11 @@ export function DrawingActions({
   const options = useDrawingOptions(user, projectId, mayAdd);
   const move = useMoveRevision(user, projectId, drawing.id);
   const [open, setOpen] = useState<Open>();
+  const refused = useRefusedFile(
+    user,
+    projectId,
+    isOwn && revision?.container === 'wip' ? revision.id : undefined,
+  );
 
   const inProgress = drawing.revisions.some(
     (entry) => entry.container === 'wip' || entry.container === 'shared',
@@ -40,7 +46,9 @@ export function DrawingActions({
   const mayShare = isOwn && can('drawing:submit') && revision?.actions.includes('share');
   const publishable =
     isOwn && can('drawing:publish') && revision?.actions.includes('publish') ? revision : undefined;
-  if (!mayRevise && !mayFile && !mayShare && !publishable) return null;
+  if (!mayRevise && !mayFile && !mayShare && !publishable && refused === undefined) {
+    return null;
+  }
   const close = () => {
     setOpen(undefined);
     move.reset();
@@ -48,6 +56,24 @@ export function DrawingActions({
 
   return (
     <div className="mb-4 flex flex-col gap-3">
+      {refused !== undefined && (
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-3 rounded-card border border-critical-line bg-critical-tint p-4"
+        >
+          <p>{t('refused.body', { name: refused })}</p>
+          {mayFile && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOpen('files');
+              }}
+            >
+              {t('refused.upload')}
+            </Button>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {mayShare && (
           <Button

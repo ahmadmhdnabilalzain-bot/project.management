@@ -2,6 +2,7 @@ import {
   createRevisionRoute,
   getDrawingOptionsRoute,
   getDrawingRoute,
+  listAttachmentsRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
   publishRevisionRoute,
@@ -38,7 +39,25 @@ const wip = revision({ container: 'wip', actions: ['share'], publishedAt: null, 
 const own = (changes: Parameters<typeof detail>[0] = {}) =>
   detail({ originatorOrgId: TEST_ORGANISATION_ID, ...changes });
 
-function fakeServer(shown: ReturnType<typeof detail>, shareFailure?: string) {
+/** A file of the revision as the attachment list gives it. */
+const upload = (filename: string, status: 'clean' | 'infected') => ({
+  id: crypto.randomUUID(),
+  projectId: TEST_PROJECT.projectId,
+  recordType: 'drawing_revision',
+  recordId: wip.id,
+  filename,
+  contentType: 'application/pdf',
+  sizeBytes: 10,
+  status,
+  refusalReason: null,
+  createdAt: '2026-12-22T08:00:00.000Z',
+});
+
+function fakeServer(
+  shown: ReturnType<typeof detail>,
+  shareFailure?: string,
+  files: readonly ReturnType<typeof upload>[] = [],
+) {
   const calls: [string, CallOptions][] = [];
   const call = vi.fn((route: RouteContract, options: CallOptions = {}) => {
     calls.push([route.operationId, options]);
@@ -46,6 +65,8 @@ function fakeServer(shown: ReturnType<typeof detail>, shareFailure?: string) {
     switch (route.operationId) {
       case getDrawingRoute.operationId:
         return ok(shown);
+      case listAttachmentsRoute.operationId:
+        return ok({ items: files, nextCursor: null });
       case getDrawingConversionRoute.operationId:
         return ok({ conversion: null });
       case getDrawingRevisionFileRoute.operationId:
@@ -143,5 +164,53 @@ describe('what the originator does with a drawing', () => {
 
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /review|revision|Publish/ })).toBeNull();
+  });
+});
+
+describe('a file the virus check refused', () => {
+  const shown = own({ revisions: [wip], currentRevision: null });
+
+  it('is said to be refused to its own company, with the way to add another', async () => {
+    const server = fakeServer(shown, undefined, [upload('plan-l3.pdf', 'infected')]);
+    await open(server);
+
+    const refused = await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(refused).toHaveTextContent('The virus check refused “plan-l3.pdf”');
+    await userEvent.click(within(refused).getByRole('button', { name: 'Upload another file' }));
+
+    expect(await button('Upload')).toBeInTheDocument();
+    expect(server.of(listAttachmentsRoute)[0]?.query).toMatchObject({
+      recordType: 'drawing_revision',
+      recordId: wip.id,
+    });
+  });
+
+  it('is said to a reader of the own company, without an offer to upload', async () => {
+    const server = fakeServer(shown, undefined, [upload('plan-l3.pdf', 'infected')]);
+    await open(server, ['drawing:view']);
+
+    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('refused');
+    expect(screen.queryByRole('button', { name: 'Upload another file' })).toBeNull();
+  });
+
+  it('is not said once a later file took its place', async () => {
+    const files = [upload('plan-l3-v2.pdf', 'clean'), upload('plan-l3.pdf', 'infected')];
+    const server = fakeServer(shown, undefined, files);
+    await open(server);
+
+    await waitFor(() => {
+      expect(server.of(listAttachmentsRoute)).not.toHaveLength(0);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is asked about by no other company', async () => {
+    const theirs = detail({ originatorOrgId: OTHER_ORGANISATION_ID, revisions: [wip] });
+    const server = fakeServer(theirs, undefined, [upload('plan-l3.pdf', 'infected')]);
+    await open(server);
+
+    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
+    expect(server.of(listAttachmentsRoute)).toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
