@@ -138,6 +138,12 @@ describe('a transmittal sent by hand', () => {
     expect((await send('manager', body)).statusCode).toBe(422);
   });
 
+  it('refuses an answer wanted by a day that has passed', async () => {
+    const response = await send('manager', { ...manual(), responseRequiredBy: '2020-01-01' });
+
+    expect(response.statusCode, response.body).toBe(422);
+  });
+
   it.each(['engineer', 'developer'] as const)(
     'is closed to the %s, who may not send',
     async (who) => {

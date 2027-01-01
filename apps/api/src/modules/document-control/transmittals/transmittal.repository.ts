@@ -1,9 +1,11 @@
+import { TRANSMITTAL_RECORD_TYPE } from './transmittal.schema.js';
 /** Reads of transmittals and the two receipts a recipient writes. Row security decides the rows. */
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import {
   drawingRevisions,
   drawings,
   grtAttachments,
+  grtDocumentRenderJobs,
   locationNodes,
   organisations,
   submittalRevisions,
@@ -119,6 +121,29 @@ export class TransmittalRepository {
           coalesce(${submittalRevisions.locationNodeId}, ${drawings.locationNodeId})`,
       )
       .where(inArray(transmittalItems.transmittalId, [...ids]));
+  }
+
+  /** The transmittal a sheet was made for. */
+  async recordOfSheet(tx: TenantTransaction, fileId: string): Promise<string | undefined> {
+    const [job] = await tx
+      .select({ recordId: grtDocumentRenderJobs.recordId })
+      .from(grtDocumentRenderJobs)
+      .where(eq(grtDocumentRenderJobs.resultAttachmentId, fileId));
+    return job?.recordId;
+  }
+
+  /** The made sheet of a transmittal, null until the worker has made it. */
+  async sheetOf(tx: TenantTransaction, id: string): Promise<string | null> {
+    const [job] = await tx
+      .select({ fileId: grtDocumentRenderJobs.resultAttachmentId })
+      .from(grtDocumentRenderJobs)
+      .where(
+        and(
+          eq(grtDocumentRenderJobs.recordType, TRANSMITTAL_RECORD_TYPE),
+          eq(grtDocumentRenderJobs.recordId, id),
+        ),
+      );
+    return job?.fileId ?? null;
   }
 
   items(tx: TenantTransaction, id: string) {

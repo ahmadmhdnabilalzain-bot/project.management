@@ -1,3 +1,5 @@
+import { TransmittalSheets } from './transmittals/transmittal-sheet.js';
+import { transmittalSheetFiles } from './transmittals/transmittal.attachments.js';
 import { ConstructionIssue } from './transmittals/construction-issue.js';
 import { TransmittalIssuer } from './transmittals/transmittal.issuer.js';
 import { TransmittalSendController } from './transmittals/transmittal-send.controller.js';
@@ -135,22 +137,27 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   providers: [
     {
       provide: TransmittalIssuer,
-      inject: [NumberingService, RecordGrantService, AuditWriter, CLOCK],
+      inject: [NumberingService, RecordGrantService, AuditWriter, CLOCK, Outbox],
       useFactory: (
         numbering: NumberingService,
         grants: RecordGrantService,
         audit: AuditWriter,
         clock: Clock,
-      ) => new TransmittalIssuer({ numbering, grants, audit, clock }),
+        outbox: Outbox,
+      ) => {
+        const sheets = new TransmittalSheets(outbox);
+        return new TransmittalIssuer({ numbering, grants, audit, clock, sheets });
+      },
     },
     {
       provide: TransmittalSender,
-      inject: [IdempotencyService, TransmittalIssuer, TransmittalService],
+      inject: [IdempotencyService, TransmittalIssuer, TransmittalService, CLOCK],
       useFactory: (
         idempotency: IdempotencyService,
         issuer: TransmittalIssuer,
         transmittals: TransmittalService,
-      ) => new TransmittalSender({ idempotency, issuer, transmittals }),
+        clock: Clock,
+      ) => new TransmittalSender({ idempotency, issuer, transmittals, clock }),
     },
     {
       provide: DistributionListService,
@@ -396,7 +403,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           reviewers,
           reviews,
           new SubmittalReviewSheets(outbox, reviews),
-          buildSubmittalTransmittals(numbering, audit, clock),
+          buildSubmittalTransmittals(numbering, audit, clock, outbox),
           undefined,
           submittalDays(clock),
         );
@@ -613,6 +620,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));
     this.attachable.register(rfiAnswerFiles(this.database));
+    this.attachable.register(transmittalSheetFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
   }

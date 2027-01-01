@@ -15,9 +15,11 @@ import {
   recordPartyGrant,
   transmittals,
 } from '../../../platform/database/schema/index.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import type { Clock } from '../../../platform/events/clock.js';
 import {
   fingerprintRequest,
   type IdempotencyResult,
@@ -43,6 +45,7 @@ export interface TransmittalSenderDependencies {
   readonly idempotency: Pick<IdempotencyService, 'execute'>;
   readonly issuer: Pick<TransmittalIssuer, 'issueByHand'>;
   readonly transmittals: Pick<TransmittalService, 'detail'>;
+  readonly clock: Pick<Clock, 'now'>;
 }
 
 type Send = Omit<SendByHand, 'tenantId' | 'projectId' | 'fromOrgId' | 'items' | 'recipients'> & {
@@ -113,6 +116,14 @@ export class TransmittalSender {
 
   private async write(tx: TenantTransaction, seat: TransmittalSeat, send: Send): Promise<string> {
     const { attachmentIds, addressees, ...rest } = send;
+    const today = dubaiDateOf(this.deps.clock.now());
+    if (rest.responseRequiredBy !== undefined && rest.responseRequiredBy < today) {
+      throw new DomainError(
+        PROBLEM_CODES.validationFailed,
+        422,
+        'An answer cannot be wanted before today.',
+      );
+    }
     const recipients = await assertAddressable(tx, seat, addressees);
     const files = await sendableFiles(tx, attachmentIds);
     const scopes = files.map((file) => file.scope);

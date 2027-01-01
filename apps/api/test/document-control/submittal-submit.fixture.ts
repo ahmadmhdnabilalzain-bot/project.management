@@ -177,6 +177,7 @@ async function start(publishChain: boolean): Promise<void> {
       new NumberingService({ debug: () => undefined }),
       new AuditWriter(),
       systemClock,
+      new Outbox(),
     ),
   );
   const registry = new WorkflowRegistry(['submittal'], () => true);

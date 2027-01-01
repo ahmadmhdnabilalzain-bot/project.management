@@ -107,6 +107,7 @@ export class TransmittalService {
     return {
       ...toTransmittal(row, recipients),
       items: await repository.items(tx, id),
+      sheetAttachmentId: await repository.sheetOf(tx, id),
       canAcknowledge:
         own?.acknowledgedAt === null &&
         reader.access.mayAcknowledge((await scopesOf(tx, this.deps.repository, [row]))(id)),

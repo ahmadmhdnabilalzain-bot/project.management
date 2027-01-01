@@ -36,6 +36,8 @@ const ALLOWED = new Set([
   // These copy the stored values out to the register and never write one.
   'transmittals/transmittal.mapper.ts',
   'transmittals/transmittal.repository.ts',
+  // Copies the numbers of the listed records onto the sheet, and writes none.
+  'transmittals/transmittal-sheet.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {

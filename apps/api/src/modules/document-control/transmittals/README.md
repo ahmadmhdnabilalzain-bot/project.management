@@ -61,6 +61,13 @@ list, which does not exist yet; freezing a baseline set, its other trigger, is n
 Export dataset `transmittals` (`transmittal.export.ts`): the screen's right, filters and reading
 (`transmittal.list.ts`).
 
+## The sheet
+
+Each transmittal a person issues asks, in its own transaction, for a PDF of itself
+(`transmittal-sheet.ts`, template `transmittal` v2); the worker makes it and files it on the
+transmittal (`transmittal.attachments.ts` says who reads it). A transmittal the system issues alone
+has no sheet. A job that failed says why in `grt_document_render_jobs.failure_code`.
+
 ## When a hand-off fails
 
 A `500` on a submit or a decision with `WORKFLOW_HOOK_FAILED` and `hook` `onStepOpened`,

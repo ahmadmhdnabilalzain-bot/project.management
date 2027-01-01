@@ -1,3 +1,5 @@
+import { TransmittalSheets } from '../../src/modules/document-control/transmittals/transmittal-sheet.js';
+import { Outbox } from '../../src/platform/events/outbox.js';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -20,6 +22,7 @@ beforeAll(async () => {
     grants: fixture.grants,
     audit: new AuditWriter(),
     clock: { now: () => new Date('2027-01-02T08:00:00Z') },
+    sheets: new TransmittalSheets(new Outbox()),
   });
 });
 

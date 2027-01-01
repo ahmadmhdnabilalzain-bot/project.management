@@ -10,6 +10,7 @@ import { SubmittalReviewSheets } from './submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SubmittalTransmittals } from './submittal-transmittals.js';
 import { TransmittalIssuer } from '../transmittals/transmittal.issuer.js';
+import { TransmittalSheets } from '../transmittals/transmittal-sheet.js';
 import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
 import { SubmittalWorkflow } from './submittal.workflow.js';
 
@@ -22,9 +23,12 @@ export function buildSubmittalTransmittals(
   numbering: NumberingService,
   audit: AuditWriter,
   clock: Clock,
+  outbox: Outbox,
 ): SubmittalTransmittals {
+  const grants = new RecordGrantService(audit);
+  const sheets = new TransmittalSheets(outbox);
   return new SubmittalTransmittals(
-    new TransmittalIssuer({ numbering, grants: new RecordGrantService(audit), audit, clock }),
+    new TransmittalIssuer({ numbering, grants, audit, clock, sheets }),
   );
 }
 
@@ -40,6 +44,7 @@ export function buildSubmittalWorkflow(audit: AuditWriter): SubmittalWorkflow {
       new NumberingService({ debug: () => undefined }),
       audit,
       systemClock,
+      new Outbox(),
     ),
   );
 }

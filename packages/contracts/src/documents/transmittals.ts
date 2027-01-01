@@ -68,6 +68,8 @@ export const transmittalDetailSchema = transmittalSchema.extend({
   items: z.array(transmittalItemSchema),
   /** Whether the caller may acknowledge it now. */
   canAcknowledge: z.boolean(),
+  /** The PDF of the transmittal; null until it is made, and for one the system issued alone. */
+  sheetAttachmentId: z.uuid().nullable(),
 });
 export type TransmittalDetail = z.infer<typeof transmittalDetailSchema>;
 

@@ -1,3 +1,4 @@
+import type { TransmittalSheetRequests } from './transmittal-sheet.js';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Clock } from '../../../platform/events/clock.js';
@@ -86,6 +87,7 @@ export interface TransmittalIssuerDependencies {
   readonly grants: Pick<RecordGrantService, 'grant'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Pick<Clock, 'now'>;
+  readonly sheets: TransmittalSheetRequests;
 }
 
 /**
@@ -156,7 +158,7 @@ export class TransmittalIssuer {
     actor: GrantActor | 'system',
     written: Written,
   ): Promise<string> {
-    const { numbering, grants, audit, clock } = this.deps;
+    const { numbering, grants, audit, clock, sheets } = this.deps;
     const { tenantId, projectId, fromOrgId, columns, items, recipients } = written;
     const now = clock.now();
     const userId = actor === 'system' ? null : actor.userId;
@@ -200,6 +202,22 @@ export class TransmittalIssuer {
         deliveredAt: now,
       })),
     );
+    // A sheet names who issued it: one the system issues alone has none.
+    if (actor !== 'system') {
+      await sheets.request(tx, {
+        transmittalId: id,
+        ref,
+        tenantId,
+        projectId,
+        fromOrgId,
+        userId: actor.userId,
+        purpose: written.purpose,
+        issuedAt: now,
+        responseRequiredBy: written.responseRequiredBy,
+        items,
+        recipients,
+      });
+    }
     await audit.record(tx, {
       ...(actor === 'system'
         ? { actorType: 'system' as const }
