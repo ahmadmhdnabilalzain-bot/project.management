@@ -1,7 +1,8 @@
 import {
+  type AttachmentListResponse,
+  type AttachmentResponse,
   downloadAttachmentRoute,
   listAttachmentsRoute,
-  type AttachmentResponse,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
@@ -20,14 +21,29 @@ export function useFormFiles(scope: ProjectScope, projectId: string, submissionI
   const client = useApiClient();
   const query = useQuery({
     queryKey: [...formsKey(scope, projectId), 'files', submissionId],
+    // Every page: a form holds more files than one page does.
     queryFn: async ({ signal }): Promise<readonly AttachmentResponse[]> => {
-      const { data, status } = await client.call(listAttachmentsRoute, {
-        signal,
-        params: { projectId },
-        query: { recordType: RECORD_TYPE, recordId: submissionId, limit: '100' },
-      });
-      if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
-      return data.items;
+      const pageAt = async (cursor: string | null): Promise<AttachmentListResponse> => {
+        const { data, status } = await client.call(listAttachmentsRoute, {
+          signal,
+          params: { projectId },
+          query: {
+            recordType: RECORD_TYPE,
+            recordId: submissionId,
+            limit: '100',
+            ...(cursor === null ? {} : { cursor }),
+          },
+        });
+        if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
+        return data;
+      };
+      let page = await pageAt(null);
+      const files = [...page.items];
+      while (page.nextCursor !== null) {
+        page = await pageAt(page.nextCursor);
+        files.push(...page.items);
+      }
+      return files;
     },
     // A file is usable once it has been checked: ask again while one is still being checked.
     refetchInterval: ({ state }) =>
@@ -43,6 +59,8 @@ export function useUpload(scope: ProjectScope, projectId: string, submissionId: 
   const attempt = useRef<UploadAttempt>(undefined);
   return useMutation({
     mutationKey: uploadKey(submissionId),
+    // Without a connection it fails at once; a paused upload would hold the buttons for good.
+    networkMode: 'always',
     mutationFn: async (file: File): Promise<string> => {
       attempt.current = attemptFor(attempt.current, submissionId, file);
       const record = { projectId, recordType: RECORD_TYPE, recordId: submissionId };
@@ -79,15 +97,21 @@ export function useDownload(projectId: string) {
 }
 
 /**
- * A photo as a `data:` address: the page's content policy draws no picture straight from the
- * storage address, and it allows reading from it.
+ * The bytes of a photo, read once it is wanted: the page's content policy draws no picture straight
+ * from the storage address, and it allows reading from it.
  */
-export function usePicture(scope: ProjectScope, projectId: string, file: AttachmentResponse) {
+export function usePicture(
+  scope: ProjectScope,
+  projectId: string,
+  file: AttachmentResponse,
+  isWanted: boolean,
+) {
   const linkOf = useLinkOf(projectId);
   return useQuery({
     queryKey: [...projectQueryKeys.detail(scope, projectId), 'picture', file.id],
+    enabled: isWanted,
     staleTime: Infinity,
-    queryFn: async ({ signal }): Promise<string> => {
+    queryFn: async ({ signal }): Promise<Blob> => {
       const { download } = await linkOf(file.id);
       const answer = await fetch(download.url, {
         signal,
@@ -95,12 +119,7 @@ export function usePicture(scope: ProjectScope, projectId: string, file: Attachm
         credentials: 'omit',
       });
       if (!answer.ok) throw new Error(`The picture could not be read: ${String(answer.status)}.`);
-      const bytes = new Uint8Array(await answer.arrayBuffer());
-      let binary = '';
-      for (let at = 0; at < bytes.length; at += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-      }
-      return `data:${file.contentType};base64,${btoa(binary)}`;
+      return new Blob([await answer.arrayBuffer()], { type: file.contentType });
     },
   });
 }

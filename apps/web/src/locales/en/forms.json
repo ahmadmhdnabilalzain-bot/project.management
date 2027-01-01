@@ -44,7 +44,8 @@
     "notSaved": "Not saved",
     "notSavedMarked": "Not saved. Fix what is marked.",
     "notSubmitted": "Not submitted",
-    "notSubmittedMarked": "Not submitted. Fix what is marked."
+    "notSubmittedMarked": "Not submitted. Fix what is marked.",
+    "offline": "No connection. Your answers are kept on this device."
   },
   "check": {
     "yes": "Yes",
@@ -64,7 +65,8 @@
     "download": "Download",
     "downloadName": "Download {{name}}",
     "downloadFailed": "The file was not downloaded",
-    "noPicture": "The picture could not be shown"
+    "noPicture": "The picture could not be shown",
+    "removed": "A removed file"
   },
   "sign": {
     "title": "Sign and submit",

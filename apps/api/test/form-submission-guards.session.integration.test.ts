@@ -15,6 +15,7 @@ import {
   startFormWorld,
   stopFormWorld,
 } from './support/form-filling-world.js';
+import { atOnce } from './support/form-sharing-world.js';
 
 beforeAll(startFormWorld);
 afterAll(stopFormWorld);
@@ -62,9 +63,11 @@ describe('filling in a form is refused', () => {
 
   it('for_the_second_of_two_saves_of_the_same_version_made_at_once', async () => {
     const made = await draft(answers());
-    const both = await Promise.all(
-      ['first', 'second'].map((note) =>
-        save(made.id, answers({ walkways_clear: { value: 'no', note } }), made.rowVersion),
+    const both = await atOnce(
+      made.id,
+      ['first', 'second'].map(
+        (note) => () =>
+          save(made.id, answers({ walkways_clear: { value: 'no', note } }), made.rowVersion),
       ),
     );
     expect(both.map((one) => one.statusCode).sort()).toEqual([200, 409]);
