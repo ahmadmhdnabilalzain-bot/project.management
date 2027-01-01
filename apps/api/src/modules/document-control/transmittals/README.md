@@ -25,7 +25,9 @@ hand-off and are not listed yet.
 (`transmittal.service.ts`). Row security shows a company what it sent and what is addressed to it;
 anything else is a `404`. A person's discipline and location limits apply to the submittal revision
 passed on (`transmittal.access.ts`). Whether a role reads the register at all is the permission
-matrix: a site engineer's does not.
+matrix: a site engineer reads it, and neither sends nor acknowledges. The database refuses an
+acknowledgement in any name but that of the person the request acts for
+(`transmittal_acknowledged_by_another`).
 
 The first `GET` of the detail by the company addressed writes `first_viewed_at`; a suspended
 company only reads. An acknowledgement is written once, and audited once.

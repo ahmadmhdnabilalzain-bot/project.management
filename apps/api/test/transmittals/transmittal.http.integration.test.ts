@@ -3,11 +3,13 @@
  * addressed, and the two parties that hold nothing of it.
  */
 import type { TransmittalDetail, TransmittalList } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import {
   call,
   decided,
+  fixture,
   run,
   sentForReview,
   startStory,
@@ -49,24 +51,42 @@ const receipts = async () =>
   ).rows[0] as { viewed: Date | null; acknowledged: Date | null; by: string | null };
 
 describe('the register', () => {
-  it.each(['checker', 'manager', 'resident'] as const)('shows it to the %s', async (who) => {
-    const { data } = await list(who);
+  it.each(['engineer', 'checker', 'manager', 'resident'] as const)(
+    'shows it to the %s',
+    async (who) => {
+      const { data } = await list(who);
 
-    expect(data).toMatchObject([
-      {
-        id: forward,
-        purpose: 'for_approval',
-        trigger: 'forward',
-        from: { organisationId: IDS.contractor },
-        submittal: { id: submittalId, revisionNo: 1 },
-        recipients: [{ organisationId: IDS.consultant, kind: 'to' }],
-      },
-    ]);
+      expect(data).toMatchObject([
+        {
+          id: forward,
+          purpose: 'for_approval',
+          trigger: 'forward',
+          from: { organisationId: IDS.contractor },
+          submittal: { id: submittalId, revisionNo: 1 },
+          recipients: [{ organisationId: IDS.consultant, kind: 'to' }],
+        },
+      ]);
+    },
+  );
+
+  it('is read only by who submits, not acknowledged', async () => {
+    expect((await acknowledge('engineer')).statusCode).toBeGreaterThanOrEqual(403);
+    expect((await receipts()).acknowledged).toBeNull();
   });
 
   it('is closed to a role without the permission, also one of the sending company', async () => {
-    expect((await call('engineer', 'GET', '/transmittals')).statusCode).toBe(404);
-    expect((await get('engineer')).statusCode).toBe(404);
+    const role = (key: string) =>
+      run(`update project_member_roles set role_key = $1 where role_key = $2`, [
+        key,
+        key === 'foreman' ? 'site_engineer' : 'foreman',
+      ]);
+    await role('foreman');
+    try {
+      expect((await call('engineer', 'GET', '/transmittals')).statusCode).toBe(404);
+      expect((await get('engineer')).statusCode).toBe(404);
+    } finally {
+      await role('site_engineer');
+    }
   });
 
   it.each(['developer', 'stranger'] as const)('shows the %s nothing of it', async (who) => {
@@ -122,6 +142,30 @@ describe('the receipts', () => {
     } finally {
       await status('active');
     }
+  });
+
+  it('cannot be signed in the name of another person, whatever writes it', async () => {
+    const sign = (acting: Who | undefined, named: Who) =>
+      fixture.database.withScope(
+        {
+          tenantId: IDS.tenantA,
+          projectId: IDS.projectA1,
+          partyOrgId: IDS.consultant,
+          ...(acting === undefined ? {} : { principalKeys: [`user:${userOf(acting)}`] }),
+        },
+        (tx) =>
+          tx.execute(
+            sql`update transmittal_recipients set acknowledged_at = now(),
+              acknowledged_by = ${userOf(named)} where transmittal_id = ${forward}`,
+          ),
+      );
+
+    for (const attempt of [sign('resident', 'manager'), sign(undefined, 'resident')]) {
+      await expect(attempt).rejects.toMatchObject({
+        cause: { message: 'transmittal_acknowledged_by_another' },
+      });
+    }
+    expect((await receipts()).acknowledged).toBeNull();
   });
 
   it('keep the recipient’s first look, and one acknowledgement', async () => {

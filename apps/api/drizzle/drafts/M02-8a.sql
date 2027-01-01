@@ -368,6 +368,12 @@ BEGIN
 				IS DISTINCT FROM (OLD.acknowledged_at, OLD.acknowledged_by)) THEN
 		RAISE EXCEPTION 'transmittal_receipt_is_written_once';
 	END IF;
+	-- Only the person the request acts for can be recorded as having acknowledged.
+	IF NEW.acknowledged_by IS DISTINCT FROM OLD.acknowledged_by AND NOT coalesce(
+		'user:' || NEW.acknowledged_by::text
+			= ANY (string_to_array(current_setting('app.principal_keys', true), ',')), false) THEN
+		RAISE EXCEPTION 'transmittal_acknowledged_by_another';
+	END IF;
 	RETURN NEW;
 END
 $$;

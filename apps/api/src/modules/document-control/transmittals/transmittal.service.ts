@@ -118,8 +118,13 @@ export class TransmittalService {
   }
 
   private inScope<T>(reader: TransmittalReader, work: (tx: TenantTransaction) => Promise<T>) {
-    const { tenantId, projectId, orgId } = reader;
-    return this.deps.database.withScope({ tenantId, projectId, partyOrgId: orgId }, work);
+    const { tenantId, projectId, orgId, userId } = reader;
+    // The database refuses an acknowledgement in any other person's name.
+    const principalKeys = [`user:${userId}`];
+    return this.deps.database.withScope(
+      { tenantId, projectId, partyOrgId: orgId, principalKeys },
+      work,
+    );
   }
 
   /** One the reader's company does not hold, or outside their limits, does not exist for them. */
