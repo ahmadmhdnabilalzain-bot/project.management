@@ -25,7 +25,9 @@ const request = {
 describe('the request that checks a defect again', () => {
   it('is a sent work inspection of the answering company, newer and at or inside the place', () => {
     expect(checksAgain(report, request)).toBe(true);
-    expect(checksAgain({ ...report, wbsNodeId: null }, { ...request, wbsNodeId: 'any' })).toBe(true);
+    expect(checksAgain({ ...report, wbsNodeId: null }, { ...request, wbsNodeId: 'any' })).toBe(
+      true,
+    );
   });
 
   it.each([

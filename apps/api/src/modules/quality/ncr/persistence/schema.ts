@@ -44,6 +44,8 @@ export const ncrCosts = pgTable(
     noChargeBasis: text('no_charge_basis'),
     /** May name a price, so it lives on this row only. */
     reason: text('reason').notNull(),
+    /** Salts the audit hash of the decision (AC-NC-10). Written once, never in the audit log. */
+    traceSalt: text('trace_salt').notNull(),
     estimatedCostMinor: bigint('estimated_cost_minor', { mode: 'bigint' }),
     currency: text('currency'),
     decidedBy: uuid('decided_by').notNull(),
@@ -56,6 +58,7 @@ export const ncrCosts = pgTable(
       check('ncr_costs_decision_valid', inList(table.decision, NCR_BACKCHARGE_DECISIONS)),
       check('ncr_costs_basis_valid', inList(table.noChargeBasis, NCR_NO_CONTRACT_BASES)),
       check('ncr_costs_reason_present', sql`length(btrim(${table.reason})) > 0`),
+      check('ncr_costs_salt_complete', sql`length(${table.traceSalt}) = 64`),
       check('ncr_costs_amount_not_negative', sql`${table.estimatedCostMinor} >= 0`),
       check('ncr_costs_currency_valid', sql`${table.currency} ~ '^[A-Z]{3}$'`),
       check(
