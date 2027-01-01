@@ -1,6 +1,6 @@
 /**
- * Who may move the date of a review, and what is kept when it moves (design §3.2): the lead of the
- * consultant's company whose step is open. The engine moves the step; this keeps the history.
+ * Who may move the date of a review, and what is kept when it moves (design §3.2): the design lead or the
+ * supervising engineer of the consultant's company whose step is open. The engine moves the step; this keeps the history.
  */
 import { submittalDateChangedV1 } from '@pm/contracts';
 import { dubaiDateOf } from '../../../../platform/calendar/civil-date.js';
@@ -14,7 +14,11 @@ import { assertDayAllowed } from './date-rules.js';
 import type { SubmittalDateRepository } from './date.repository.js';
 import { REVIEWER_STEP_KEY } from './reviewer-company.js';
 
-const LEAD_ROLE = 'lead_consultant_design_manager';
+/** The consultant's design lead, and the engineer who supervises: each for their own company's step. */
+const REDATING_ROLES: ReadonlySet<string> = new Set([
+  'lead_consultant_design_manager',
+  'resident_engineer',
+]);
 
 export function submittalRedating(dependencies: {
   readonly submittals: Pick<SubmittalRepository, 'find'>;
@@ -30,9 +34,9 @@ export function submittalRedating(dependencies: {
       }
       const found = await submittals.find(tx, step.projectId, record.id);
       if (found === null) throw notFound();
-      // Their reach as lead alone: another seat of theirs lends the lead nothing.
-      const lead = principal.assignments.filter((seat) => seat.roleId === LEAD_ROLE);
-      const access = submittalAccess({ ...principal, assignments: lead }, step.projectId);
+      // The reach of those roles alone: another seat of theirs lends them nothing.
+      const seats = principal.assignments.filter((seat) => REDATING_ROLES.has(seat.roleId));
+      const access = submittalAccess({ ...principal, assignments: seats }, step.projectId);
       if (!access.mayDecide(found, 'submittal:review')) throw notAllowed();
       return 'submittal:review';
     },

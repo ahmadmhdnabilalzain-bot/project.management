@@ -42,6 +42,7 @@ let timerPool: pg.Pool;
 beforeAll(async () => {
   await startWorld();
   await join('lead');
+  await join('controller');
   const url = new URL(fixture.postgres.adminPool.options.connectionString ?? '');
   timerPool = new pg.Pool({
     host: url.hostname,
@@ -335,29 +336,36 @@ describe('the date of a review', () => {
     return { id, first };
   };
 
-  it('is moved later by the consultant lead, and both sides see the first and the new', async () => {
-    const { id, first } = await inReview();
-    const later = daysAfter(first, 7);
+  it.each([
+    ['the consultant’s design lead', 'lead'],
+    ['the consultant’s supervising engineer', 'resident'],
+  ] as const)(
+    'is moved later by %s, and both sides see the first and the new',
+    async (_who, who_) => {
+      const { id, first } = await inReview();
+      const later = daysAfter(first, 7);
 
-    const response = await redate('lead', id, later);
+      const response = await redate(who_, id, later);
 
-    expect(response.statusCode, response.body).toBe(200);
-    for (const who of ['engineer', 'resident'] as const) {
-      expect((await dates(who, id)).review).toEqual({ first, current: later });
-      expect((await read(who, id)).reviewDueOn).toBe(later);
-    }
-    expect((await dates('engineer', id)).changes).toMatchObject([
-      { kind: 'review_due_set', dateBefore: first, dateAfter: later, reason },
-    ]);
-    const work = await call('resident', 'GET', '/api/v1/me/work-items?limit=100');
-    expect(work.body).toContain(`${later}T19:59:59`);
-  });
+      expect(response.statusCode, response.body).toBe(200);
+      for (const who of ['engineer', 'resident'] as const) {
+        expect((await dates(who, id)).review).toEqual({ first, current: later });
+        expect((await read(who, id)).reviewDueOn).toBe(later);
+      }
+      expect((await dates('engineer', id)).changes).toMatchObject([
+        { kind: 'review_due_set', dateBefore: first, dateAfter: later, reason },
+      ]);
+      const work = await call('resident', 'GET', '/api/v1/me/work-items?limit=100');
+      expect(work.body).toContain(`${later}T19:59:59`);
+    },
+  );
 
   it('is nobody else’s to move, and moves only to a later working day', async () => {
     const { id, first } = await inReview();
     const later = daysAfter(first, 7);
 
-    for (const who of ['resident', 'engineer', 'developer'] as const) {
+    // `mechanical` supervises another discipline: the role alone moves nothing.
+    for (const who of ['controller', 'mechanical', 'engineer', 'developer'] as const) {
       const response = await redate(who, id, later);
       expect(response.statusCode, `${who} ${response.body}`).toBe(403);
     }
