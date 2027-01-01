@@ -139,7 +139,6 @@ export const PROGRAMME_ROUTES = [
   listProgrammeNodesRoute,
   exportProgrammeXerRoute,
   exportProgrammeMspRoute,
-
   changeProgrammeOwnerRoute,
   changeProgrammeOwnerAsHostRoute,
   getProgrammeRoute,
