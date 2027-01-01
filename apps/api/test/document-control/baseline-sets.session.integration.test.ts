@@ -50,6 +50,14 @@ async function revision(shared = true, disciplineCode = 'ARC'): Promise<string> 
   return id;
 }
 
+async function takeBack(id: string): Promise<void> {
+  const { rows } = await run(`select drawing_id from drawing_revisions where id = $1`, [id]);
+  const drawingId = (rows[0] as { drawing_id: string }).drawing_id;
+  const path = `/drawings/${drawingId}/revisions/${id}/withdraw-to-wip`;
+  const back = await call('librarian', 'POST', path, { body: {}, version: 2 });
+  expect(back.statusCode, back.body).toBe(200);
+}
+
 let names = 0;
 async function draft(body: object = {}, who: Person = 'librarian') {
   names += 1;
@@ -71,7 +79,7 @@ async function frozen(disciplineCode = 'ARC', body: object = {}): Promise<Baseli
   const set = await started({ disciplineCode, ...body });
   const added = await add(set.id, await revision(true, disciplineCode));
   expect(added.statusCode, added.body).toBe(200);
-  const answer = await freeze(set);
+  const answer = await freeze(added.json<BaselineSetDetail>());
   expect(answer.statusCode, answer.body).toBe(200);
   return answer.json<BaselineSetDetail>();
 }
@@ -117,15 +125,7 @@ describe('what goes into a set', () => {
   it('does not take a revision that was sent out and then taken back', async () => {
     const set = await started();
     const id = await revision();
-    const { rows } = await run(`select drawing_id from drawing_revisions where id = $1`, [id]);
-    const drawingId = (rows[0] as { drawing_id: string }).drawing_id;
-    const back = await call(
-      'librarian',
-      'POST',
-      `/drawings/${drawingId}/revisions/${id}/withdraw-to-wip`,
-      { body: {}, version: 2 },
-    );
-    expect(back.statusCode, back.body).toBe(200);
+    await takeBack(id);
 
     expect(code(await add(set.id, id))).toBe('REFERENCE_INVALID');
   });
@@ -175,13 +175,26 @@ describe('a frozen set', () => {
 
     const set = await started();
     await add(set.id, await revision());
-    expect((await freeze({ id: set.id, rowVersion: set.rowVersion + 5 })).statusCode).toBe(409);
+    // Read before the drawing went in: not what would be frozen.
+    expect((await freeze(set)).statusCode).toBe(409);
+  });
+
+  it('is not frozen with a revision that has been taken back since it was added', async () => {
+    // A discipline of its own: nothing else may be the reason for the refusal.
+    const set = await started({ disciplineCode: 'CIV' });
+    const id = await revision(true, 'CIV');
+    const added = (await add(set.id, id)).json<BaselineSetDetail>();
+    await takeBack(id);
+
+    const answer = await freeze(added);
+
+    expect(answer.statusCode, answer.body).toBe(422);
   });
 
   it('is replaced only by a set that says it replaces it', async () => {
     const first = await frozen('ELE');
-    const rival = await started({ disciplineCode: 'ELE' });
-    await add(rival.id, await revision(true, 'ELE'));
+    const empty_ = await started({ disciplineCode: 'ELE' });
+    const rival = (await add(empty_.id, await revision(true, 'ELE'))).json<BaselineSetDetail>();
 
     expect((await freeze(rival)).statusCode).toBe(422);
     const next = await frozen('ELE', { supersedesSetId: first.id });

@@ -61,7 +61,10 @@ export class BaselineService {
       const set = await this.draft(tx, projectId, setId);
       const revision = await repository.sentRevision(tx, set, drawingRevisionId);
       if (revision === null) throw notSentOut();
-      await repository.insertItem(tx, scopeOf(target), setId, drawingRevisionId, revision);
+      const scope = scopeOf(target);
+      if (await repository.insertItem(tx, scope, setId, drawingRevisionId, revision)) {
+        await repository.touchSet(tx, scope, setId);
+      }
       await this.record(tx, target, 'baseline_set.item_added', setId, { drawingRevisionId });
       return this.detail(tx, projectId, setId);
     });
@@ -72,6 +75,7 @@ export class BaselineService {
     return this.scoped(target, async (tx) => {
       await this.draft(tx, projectId, setId);
       if (!(await repository.deleteItem(tx, setId, itemId))) throw setNotFound();
+      await repository.touchSet(tx, scopeOf(target), setId);
       await this.record(tx, target, 'baseline_set.item_removed', setId, { itemId });
       return this.detail(tx, projectId, setId);
     });
@@ -85,6 +89,9 @@ export class BaselineService {
       if (set.rowVersion !== readAt) throw setChanged();
       const held = await repository.itemsOf(tx, setId);
       if (held.length === 0) throw setRefused('An empty set is not frozen.');
+      if (await repository.holdsWithdrawn(tx, setId)) {
+        throw setRefused('A drawing revision in this set is no longer sent out. Remove it first.');
+      }
       const { supersedesSetId } = set;
       if (
         supersedesSetId !== null &&

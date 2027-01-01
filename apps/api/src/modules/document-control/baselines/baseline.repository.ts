@@ -130,8 +130,8 @@ export async function insertItem(
   setId: string,
   drawingRevisionId: string,
   revision: NonNullable<Awaited<ReturnType<typeof sentRevision>>>,
-): Promise<void> {
-  await tx
+): Promise<boolean> {
+  const added = await tx
     .insert(items)
     .values({
       ...revision,
@@ -143,7 +143,39 @@ export async function insertItem(
       updatedBy: scope.userId,
     })
     // Added twice is added once.
-    .onConflictDoNothing({ target: [items.tenantId, items.setId, items.drawingRevisionId] });
+    .onConflictDoNothing({ target: [items.tenantId, items.setId, items.drawingRevisionId] })
+    .returning({ id: items.id });
+  return added.length > 0;
+}
+
+/** A change of the items is a change of the set: a freeze must have read it. */
+export async function touchSet(tx: TenantTransaction, scope: Scope, setId: string): Promise<void> {
+  await tx
+    .update(sets)
+    .set({ rowVersion: sql`${sets.rowVersion} + 1`, updatedBy: scope.userId })
+    .where(eq(sets.id, setId));
+}
+
+/**
+ * Whether some revision in the set is no longer sent out with the file it was added with, or is
+ * one the caller cannot read. Without a lock: a revision taken back just after the freeze is no
+ * different from one taken back a day later.
+ */
+export async function holdsWithdrawn(tx: TenantTransaction, setId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: items.id })
+    .from(items)
+    .leftJoin(
+      drawingRevisions,
+      and(
+        eq(drawingRevisions.id, items.drawingRevisionId),
+        eq(drawingRevisions.fileSha256, items.fileSha256),
+        inArray(drawingRevisions.container, ['shared', 'published']),
+      ),
+    )
+    .where(and(eq(items.setId, setId), isNull(drawingRevisions.id)))
+    .limit(1);
+  return row !== undefined;
 }
 
 export async function deleteItem(
