@@ -122,12 +122,42 @@ describe('the actions on the card', () => {
     ['contractor', () => contractor],
     ['client', () => client],
     ['outsider', () => outsider],
-  ])('never shows the %s more than row security gives its company', async (_label, who) => {
-    const rows = await asCompany(who(), `select ref from meeting_actions order by ref`);
+  ])('shows the %s the actions of the meetings its company can read', async (_label, who) => {
+    const rows = await asCompany(
+      who(),
+      `select a.ref from meeting_actions a join meetings m on m.id = a.meeting_id order by a.ref`,
+    );
 
     const shown = (await card(who())).actions.map((action) => action.reference);
 
     expect(shown.toSorted()).toEqual(rows.map((row) => row['ref']));
+  });
+
+  it.each([
+    ['consultant', () => consultant],
+    ['contractor', () => contractor],
+  ])('opens for the %s every record a link on the card names', async (_label, who) => {
+    const widget = await card(who());
+    const links = [...widget.meetings, ...widget.actions].map((one) => one.link);
+
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of new Set(links)) {
+      const meetingUrl = `/api/v1${link}`;
+      expect((await read(who(), meetingUrl)).statusCode, meetingUrl).toBe(200);
+      if (widget.actions.some((action) => action.link === link)) {
+        const minutes = await read(who(), `${meetingUrl}/minutes`);
+        expect(minutes.statusCode, `${meetingUrl}/minutes`).toBe(200);
+        expect(minutes.body).toContain('Close the shaft');
+      }
+    }
+  });
+
+  it('lists nothing for a client granted the action and not its meeting', async () => {
+    const granted = await asCompany(client, `select ref from meeting_actions`);
+    expect(granted.length).toBeGreaterThan(0);
+    expect((await read(client, `${BASE}/meetings/${heldId}`)).statusCode).toBe(404);
+
+    expect((await card(client)).actions).toEqual([]);
   });
 
   it('calls an action late only while it waits for the company that acts', async () => {

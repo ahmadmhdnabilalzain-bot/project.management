@@ -1,6 +1,7 @@
 /**
  * W22, meetings and actions: the meetings that name the reader, and the actions their company was
- * given that are not yet accepted. Row security decides which actions exist for the company.
+ * given that are not yet accepted. Row security decides which actions exist for the company, and an
+ * action is listed only where the reader can also read its meeting: the card links there.
  */
 import { type MeetingsWidget, OVERSIGHT_WIDGET_ROWS } from '@pm/contracts';
 import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm';
@@ -71,6 +72,8 @@ const unfinished = (tx: TenantTransaction, { projectId }: Reader) =>
     })
     .from(meetingActions)
     .innerJoin(organisations, eq(organisations.id, meetingActions.assigneeOrgId))
+    // A company may be granted an action and not its meeting: the client, who was not invited.
+    .innerJoin(meetings, eq(meetings.id, meetingActions.meetingId))
     .where(and(eq(meetingActions.projectId, projectId), ne(meetingActions.status, 'accepted')))
     .orderBy(asc(meetingActions.dueOn), asc(meetingActions.ref))
     .limit(ONE_MORE);
