@@ -73,6 +73,7 @@ interface Server {
 }
 
 function fakeClaims({ claim = detail(), amountMinor }: Server) {
+  let hasSaved = false;
   return vi.fn((route: RouteContract, _options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown, status = 200) => Promise.resolve({ status, data });
     const no = (status: number, code: string) =>
@@ -90,9 +91,17 @@ function fakeClaims({ claim = detail(), amountMinor }: Server) {
         return ok({ items: [{ id: CONTRACT_ID, reference: 'CTR-001' }], nextCursor: null });
       case getPaymentClaimAmountRoute.operationId:
         if (amountMinor === undefined) return no(403, 'FORBIDDEN');
-        if (amountMinor === 'not-entered') return no(404, 'NOT_FOUND');
+        if (amountMinor === 'not-entered') {
+          // A real server takes a moment: the card must stand while it is asked again.
+          return new Promise((resolve) => setTimeout(resolve, 20)).then(() =>
+            hasSaved
+              ? ok({ currency: 'AED', amountMinor: 12050, rowVersion: 1 })
+              : no(404, 'NOT_FOUND'),
+          );
+        }
         return ok({ currency: 'AED', amountMinor, rowVersion: 2 });
       case putPaymentClaimAmountRoute.operationId:
+        hasSaved = true;
         return ok(undefined, 204);
       default:
         return no(404, 'NOT_FOUND');
@@ -296,6 +305,17 @@ describe('one payment claim', () => {
         body: { currency: 'AED', amountMinor: 1000 },
       });
     });
+  });
+
+  it('closes_the_dialog_once_a_first_amount_is_saved', async () => {
+    await open(`${REGISTER}/${CLAIM_ID}`, 'contractor', { amountMinor: 'not-entered' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Record the amount' }));
+    const form = within(await screen.findByRole('dialog', { name: 'Record the amount' }));
+    await userEvent.type(form.getByRole('textbox'), '120.50');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    // Only once the saved amount shows: the dialog must not come back with it.
+    expect(await screen.findByRole('button', { name: 'Change the amount' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('leaves_no_trace_of_an_amount_the_server_refuses', async () => {

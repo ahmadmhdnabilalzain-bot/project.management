@@ -31,7 +31,9 @@ export function AmountCard({
   const [isEditing, setEditing] = useState(false);
   const status = error instanceof ApiError ? error.status : undefined;
   // Until the server has answered, nothing says that there is anything to show.
-  if (!isAsked || status === 403 || isPending) return null;
+  // An open dialog holds the card: asking again after a save makes the query pending, and hiding
+  // the card then would unmount the dialog before it hears that it may close.
+  if (!isAsked || status === 403 || (isPending && !isEditing)) return null;
   const isNotEntered = status === 404;
 
   return (
