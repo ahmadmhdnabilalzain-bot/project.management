@@ -6,7 +6,7 @@
 -- No route created a member before this migration, so there is nothing to fill.
 -- Rollback: restore chat_channel_writing_guard() of M21-2a; drop the two chat_history policies,
 -- the triggers chat_member_window and chat_seat_window, chat_window_keep, chat_window_seat,
--- chat_window_reconcile, chat_seq_shown, chat_chain_shown, chat_channel_takes_writing,
+-- chat_window_reconcile, chat_seat_lock, chat_seq_shown, chat_chain_shown, chat_channel_takes_writing,
 -- then the table chat_company_window.
 CREATE TABLE "chat_company_window" (
 	"tenant_id" uuid NOT NULL,
@@ -126,12 +126,24 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+-- A seat ending and its holder being admitted wait for each other, so that neither reads the
+-- other half done. Taken before anything is read: what follows then sees what was committed.
+CREATE FUNCTION "chat_seat_lock"(p_tenant uuid, p_project uuid, p_user uuid) RETURNS void
+  LANGUAGE sql SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(concat_ws(':', 'chat_seat', p_tenant, p_project, p_user), 0))
+$$;
+--> statement-breakpoint
 -- A member comes, leaves or comes back.
 CREATE FUNCTION "chat_window_keep"() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
   IF TG_OP = 'INSERT' OR (OLD.left_at IS NULL) <> (NEW.left_at IS NULL) THEN
+    IF NEW.left_at IS NULL THEN
+      PERFORM public.chat_seat_lock(NEW.tenant_id, NEW.project_id, NEW.user_id);
+    END IF;
     PERFORM public.chat_window_reconcile(
       NEW.tenant_id, NEW.project_id, NEW.conversation_id, NEW.participant_id);
   END IF;
@@ -151,6 +163,7 @@ DECLARE
 BEGIN
   PERFORM set_config('app.tenant_id', NEW.tenant_id::text, true);
   PERFORM set_config('app.project_id', NEW.project_id::text, true);
+  PERFORM public.chat_seat_lock(NEW.tenant_id, NEW.project_id, NEW.user_id);
   -- In one order, so that two seats ending together do not wait on each other.
   FOR v_conversation IN
     SELECT m.conversation_id FROM public.chat_member m
@@ -182,6 +195,10 @@ REVOKE ALL ON FUNCTION "chat_seq_shown"(uuid, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION "chat_window_keep"() FROM PUBLIC;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "chat_window_seat"() FROM PUBLIC;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "chat_seat_lock"(uuid, uuid, uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "chat_seat_lock"(uuid, uuid, uuid) TO "pm_chat";
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "chat_window_reconcile"(uuid, uuid, uuid, uuid) FROM PUBLIC;
 --> statement-breakpoint

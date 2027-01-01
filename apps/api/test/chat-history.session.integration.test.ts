@@ -30,6 +30,7 @@ let resident: Signed;
 
 /** The number of the third message: where a company that joined after two begins. */
 const THIRD = 3;
+const HOLD_MS = 500;
 
 beforeAll(async () => {
   await startChatSession();
@@ -210,6 +211,37 @@ describe('a company whose only person in the channel lost their seat', () => {
 
     expect(await bodies(successor, id)).toEqual(['while seated', 'after']);
     expect((await conversation(successor, id)).hidden).toHaveLength(1);
+  });
+});
+
+describe('a person added while their seat is being ended', () => {
+  it('does not leave their company counted as there', async () => {
+    const firm = await signedIn('Leaving', 'supervision_consultant');
+    const id = await channelOf(contractor);
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    const { promise: written, resolve: wrote } = Promise.withResolvers<undefined>();
+    const ending = database.withTenant(TENANT, async (tx) => {
+      await tx.execute(sql`update project_members set deleted_at = now()
+        where user_id = ${firm.person.userId} and project_id = ${PROJECT}`);
+      wrote(undefined);
+      await held;
+    });
+    await written;
+    const admitting = call(resident, 'PUT', `/channels/${id}/members/${firm.person.userId}`, {
+      role: 'member',
+    });
+    // Long enough for the admission to reach the seat it has to wait for.
+    await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
+    release(undefined);
+    await ending;
+    await admitting;
+
+    const { rows } = await run(
+      `select 1 from chat_company_window w join project_members s on s.participant_id = w.participant_id
+        where w.conversation_id = $1 and s.user_id = $2 and w.to_seq is null`,
+      [id, firm.person.userId],
+    );
+    expect(rows).toEqual([]);
   });
 });
 
