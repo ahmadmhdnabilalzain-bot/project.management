@@ -10,6 +10,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import {
   flattenSteps,
   stepOutcomePermissions,
+  StepStandIns,
   TemplateRepository,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
@@ -43,7 +44,7 @@ interface RoundRow extends Record<string, unknown> {
   readonly due_at: string | null;
   readonly decided_at: string | null;
   readonly row_version: string;
-  readonly candidates: readonly { readonly userId: string }[];
+  readonly candidates: readonly { readonly userId: string; readonly organisationId: string }[];
   readonly submitter_ids: readonly string[];
   readonly submitter_id: string;
   readonly template_key: string;
@@ -69,6 +70,7 @@ export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: st
 export class SubmittalReviewRepository {
   constructor(
     private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
+    private readonly standIns: Pick<StepStandIns, 'of'> = new StepStandIns(),
   ) {}
 
   async stepOpened(tx: TenantTransaction, step: OpenedReviewStep): Promise<void> {
@@ -216,7 +218,7 @@ export class SubmittalReviewRepository {
         dueAt: dateOf(row.due_at),
         decidedAt: dateOf(row.decided_at),
         rowVersion: Number(row.row_version),
-        candidateUserIds: row.candidates.map((candidate) => candidate.userId),
+        candidateUserIds: await this.peopleOf(tx, row),
         submitterIds: row.submitter_ids,
         submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
@@ -226,6 +228,18 @@ export class SubmittalReviewRepository {
       });
     }
     return rounds;
+  }
+
+  /** The step's people, and for an open step whoever stands in for one of them today. */
+  private async peopleOf(tx: TenantTransaction, row: RoundRow): Promise<readonly string[]> {
+    const named = row.candidates.map((candidate) => candidate.userId);
+    if (row.status !== 'open') return named;
+    const standIns = await this.standIns.of(tx, {
+      templateKey: row.template_key,
+      candidates: row.candidates,
+      submitterIds: row.submitter_ids,
+    });
+    return [...new Set([...named, ...standIns])];
   }
 
   /** The step as the template version the instance is pinned to defines it; each version read once. */

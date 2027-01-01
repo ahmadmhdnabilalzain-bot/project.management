@@ -1,0 +1,42 @@
+import { dubaiDateOf } from '../../../../platform/calendar/index.js';
+import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
+import { type Clock, systemClock } from '../../../../platform/events/clock.js';
+import { delegatesOf } from '../domain/delegation.js';
+import type { Candidate } from '../domain/state.js';
+import { DelegationRepository } from './delegation-repository.js';
+
+/**
+ * Who stands in today for a step's people, for a module that shows what a person may do from the
+ * candidates it read itself. The engine still judges every act; a sender never passes a step on.
+ */
+export class StepStandIns {
+  constructor(
+    private readonly delegations: Pick<
+      DelegationRepository,
+      'inForce'
+    > = new DelegationRepository(),
+    private readonly clock: Clock = systemClock,
+  ) {}
+
+  async of(
+    tx: TenantTransaction,
+    step: {
+      readonly templateKey: string;
+      readonly candidates: readonly Candidate[];
+      readonly submitterIds: readonly string[];
+    },
+  ): Promise<readonly string[]> {
+    const isBarred = (userId: string): boolean => step.submitterIds.includes(userId);
+    const today = dubaiDateOf(this.clock.now());
+    const found: string[] = [];
+    for (const organisationId of new Set(step.candidates.map((c) => c.organisationId))) {
+      const links = await this.delegations.inForce(tx, organisationId, today, step.templateKey);
+      for (const candidate of step.candidates) {
+        if (candidate.organisationId === organisationId) {
+          found.push(...delegatesOf(links, candidate.userId, isBarred));
+        }
+      }
+    }
+    return found;
+  }
+}

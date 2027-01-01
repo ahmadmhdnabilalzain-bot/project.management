@@ -43,6 +43,10 @@ const itemsOf = async (userId: string): Promise<number> =>
 const audited = async (action: string): Promise<number> =>
   (await run(`select 1 from audit_event where action = $1`, [action])).rows.length;
 
+/** What the record offers this person to decide, which is what the screen shows. */
+const offered = async (who: 'deputy' | 'resident'): Promise<number> =>
+  (await read(who, submittal)).reviewSteps.flatMap((step) => step.choices).length;
+
 describe('handing your review to a colleague', () => {
   it('is refused for a person of another company, for yourself and for an unknown person', async () => {
     for (const who of ['engineer', 'resident'] as const) {
@@ -92,6 +96,7 @@ describe('handing your review to a colleague', () => {
     expect(granted.statusCode, granted.body).toBe(201);
     expect(await itemsOf(userOf('deputy'))).toBe(1);
     expect(await audited('workflow.delegated')).toBeGreaterThan(0);
+    expect(await offered('deputy')).toBeGreaterThan(0);
     const { id } = granted.json<{ id: string }>();
 
     const notTheirs = await call('manager', 'DELETE', `/workflow/delegations/${id}`);
@@ -104,6 +109,7 @@ describe('handing your review to a colleague', () => {
     const ended = await call('resident', 'DELETE', `/workflow/delegations/${id}`);
     expect(ended.statusCode, ended.body).toBe(204);
     expect(await itemsOf(userOf('deputy'))).toBe(0);
+    expect(await offered('deputy')).toBe(0);
     expect(await audited('workflow.delegation_revoked')).toBe(1);
     expect(
       (await decide('deputy', submittal, APPROVE, await openStep('resident', submittal)))
