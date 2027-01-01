@@ -34,7 +34,8 @@ import {
   isReviewStepKey,
   REVIEW_STEPS,
 } from './domain/review-chain.js';
-import { sendsBack } from './domain/resubmission-due.js';
+import { hasHseReview } from './domain/review-chain.js';
+import { type Paper, papersOf } from './domain/review-papers.js';
 import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
@@ -54,16 +55,17 @@ export interface ReviewSheetRequests {
   request(tx: TenantTransaction, context: StepHookContext, resubmitBy?: string): Promise<void>;
 }
 
-/** The decision a sheet reports: a person's, on a step whose result leaves their company. */
-function reportedDecision(context: StepHookContext) {
-  const { step, cause } = context;
-  if (cause.kind !== 'person' || INTERNAL_STEP_KEYS.has(step.key)) return undefined;
-  const decision = context.decisions.find((candidate) => candidate.stepId === step.id);
-  if (decision === undefined || !isSubmittalOutcome(decision.outcome)) return undefined;
-  const { actorId, actorOrganisationId, outcome } = decision;
-  if (actorId === null || actorOrganisationId === null) return undefined;
-  return { ...decision, outcome, actorId, actorOrganisationId };
+/** The decisions a sheet can report: a person's, on a step whose result leaves their company. */
+function reportable(decisions: StepHookContext['decisions']) {
+  return decisions.flatMap((decision) => {
+    const { actorId, actorOrganisationId, outcome, stepKey } = decision;
+    if (INTERNAL_STEP_KEYS.has(stepKey) || !isSubmittalOutcome(outcome)) return [];
+    if (actorId === null || actorOrganisationId === null) return [];
+    return [{ ...decision, outcome, actorId, actorOrganisationId }];
+  });
 }
+
+type Reported = ReturnType<typeof reportable>[number];
 
 async function revisionUnderReview(tx: TenantTransaction, context: StepHookContext) {
   const [found] = await tx
@@ -117,17 +119,6 @@ async function personName(tx: TenantTransaction, userId: string) {
   return sheetLine(row?.name, 120);
 }
 
-function approvesAfterReturn(
-  stepId: string,
-  outcome: SubmittalOutcome,
-  decisions: StepHookContext['decisions'],
-): boolean {
-  return (
-    !sendsBack(outcome) &&
-    decisions.some((other) => other.stepId !== stepId && sendsBack(other.outcome))
-  );
-}
-
 /** What a document may say about the signature of a decision: only what its stored row holds. */
 async function signatureOf(tx: TenantTransaction, signatureEventId: string | null) {
   if (signatureEventId === null) return undefined;
@@ -146,8 +137,9 @@ async function signatureOf(tx: TenantTransaction, signatureEventId: string | nul
 }
 
 /** When the turn of this step began and was due. The consultant's date is the one the record keeps. */
-function datesOfTurn({ step }: StepHookContext, reviewDueOn: string | null) {
-  const due = step.key === 'consultantReview' ? reviewDueOn : step.dueAt && dubaiDate(step.dueAt);
+function datesOfTurn({ step }: StepHookContext, stepKey: string, reviewDueOn: string | null) {
+  // Reviews side by side open together and share their term, so the open step's times serve both.
+  const due = stepKey === 'consultantReview' ? reviewDueOn : step.dueAt && dubaiDate(step.dueAt);
   return {
     ...(step.openedAt === null ? {} : { receivedOn: dubaiDate(step.openedAt) }),
     ...(due === null ? {} : { dueOn: due }),
@@ -201,11 +193,24 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     context: StepHookContext,
     resubmitBy?: string,
   ): Promise<void> {
-    const decision = reportedDecision(context);
-    if (decision === undefined) return;
-    // No paper says "approved" once the review beside this one has sent the submittal back.
-    if (approvesAfterReturn(context.step.id, decision.outcome, context.decisions)) return;
+    if (context.cause.kind !== 'person') return;
+    const decided = reportable(context.decisions);
+    const current = decided.find((each) => each.stepId === context.step.id);
+    if (current === undefined) return;
     const found = await revisionUnderReview(tx, context);
+    const sideBySide = hasHseReview(found.kind as SubmittalKind);
+    for (const paper of papersOf(sideBySide, current, decided)) {
+      await this.print(tx, context, found, paper, resubmitBy);
+    }
+  }
+
+  private async print(
+    tx: TenantTransaction,
+    context: StepHookContext,
+    found: Awaited<ReturnType<typeof revisionUnderReview>>,
+    { decision, prints, stamped }: Paper<Reported>,
+    resubmitBy: string | undefined,
+  ): Promise<void> {
     const { revision } = found;
     const host = await hostName(tx);
     const deciding = await organisationName(tx, decision.actorOrganisationId);
@@ -218,7 +223,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       throw new Error(`A company of revision ${revision.id} has no name.`);
     }
     const revisionLabel = String(revision.revisionNo);
-    const chain = await this.chainAfter(tx, context, decision.outcome);
+    const chain = await this.chainAfter(tx, context, prints);
     const comment = sheetParagraph(decision.comment, 4000);
     const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
     const specSection = sheetLine(revision.specSection, 80);
@@ -253,11 +258,11 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       ...(subcontractor === undefined ? {} : { subcontractor }),
       documents: documentsOf(await reviewedFiles(tx, revision.id), ref, revisionLabel),
       review: {
-        outcome: decision.outcome,
+        outcome: prints,
         organisation: deciding,
         ...who,
         reviewedOn: dubaiDate(decision.decidedAt),
-        ...datesOfTurn(context, revision.reviewDueOn),
+        ...datesOfTurn(context, decision.stepKey, revision.reviewDueOn),
         ...again,
         chain,
       },
@@ -274,22 +279,21 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       recordType: SUBMITTAL_REVISION_RECORD_TYPE,
       recordId: revision.id,
       causeId: decision.id,
-      causeStepId: context.step.id,
+      causeStepId: decision.stepId,
       orgId: decision.actorOrganisationId,
       userId: decision.actorId,
       locale: LOCALE,
       theme: { organisation: host ?? deciding },
     } as const;
     await requestDocumentRender(tx, this.outbox, { ...act, template: reviewSheetV1, data });
-    // The HSE review stamps nothing: the consultant's stamp is the one on the file (design 02 §2.4.4a).
-    if (context.step.key === 'hseReview') return;
+    if (!stamped) return;
     await requestStampedFiles(
       tx,
       { outbox: this.outbox, stamps: this.stamps },
       {
         ...act,
         stamp: {
-          outcome: decision.outcome,
+          outcome: prints,
           organisation: deciding,
           ...who,
           reviewedOn: dubaiDate(decision.decidedAt),

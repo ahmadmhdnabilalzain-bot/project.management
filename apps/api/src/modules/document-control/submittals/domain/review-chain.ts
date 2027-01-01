@@ -52,7 +52,7 @@ export const isReviewStepKey = (key: string): key is ReviewStepKey =>
 export const isConsultantStep = (key: string): boolean =>
   key === 'consultantReview' || key === 'hseReview';
 
-const hasHseReview = (kind: SubmittalKind): boolean =>
+export const hasHseReview = (kind: SubmittalKind): boolean =>
   kind === 'method_statement' || kind === 'rams';
 
 /**

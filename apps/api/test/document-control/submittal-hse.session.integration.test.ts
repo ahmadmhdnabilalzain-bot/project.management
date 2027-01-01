@@ -66,6 +66,42 @@ async function answers(who: Person, id: string, body: object): Promise<void> {
   expect(response.statusCode, response.body).toBe(200);
 }
 
+/** Every document asked for, as `[whose review, what, code it prints, who it still awaits]`. */
+async function papers(id: string) {
+  const steps = (await read('resident', id)).reviewSteps;
+  const { rows } = await run(
+    `select j.cause_step_id, s.content -> 'data' as data from grt_document_render_jobs j
+       join grt_document_render_snapshots s on s.job_id = j.id
+       join submittal_revisions r on r.id = j.record_id where r.submittal_id = $1`,
+    [id],
+  );
+  interface Data {
+    readonly review?: { outcome: string; chain: { complete: boolean; awaiting?: string } };
+    readonly stamp?: { outcome: string; chain: { complete: boolean; awaiting?: string } };
+    readonly outcome?: string;
+    readonly chain?: { complete: boolean; awaiting?: string };
+  }
+  return (rows as { cause_step_id: string; data: Data }[])
+    .map(({ cause_step_id: stepId, data }) => {
+      const review = data.review;
+      const printed = review ?? data.stamp ?? data;
+      return [
+        steps.find((step) => step.stepId === stepId)?.stepKey,
+        review === undefined ? 'stamp' : 'sheet',
+        printed.outcome,
+        printed.chain?.complete === true ? null : (printed.chain?.awaiting ?? '?'),
+      ];
+    })
+    .sort((a, b) => String(a).localeCompare(String(b)));
+}
+
+/** What the pair leaves on paper when both approve and one has a comment. */
+const APPROVED_WITH_THE_WORSE_CODE = [
+  ['consultantReview', 'sheet', 'approved_with_comments', null],
+  ['consultantReview', 'stamp', 'approved_with_comments', null],
+  ['hseReview', 'sheet', 'approved_with_comments', null],
+];
+
 const sentBackWith = (comment: string, resubmissionDueOn?: string) => ({
   outcome: 'revise_and_resubmit',
   comment,
@@ -171,6 +207,33 @@ describe('the review of a method statement', () => {
     ]);
     await answers('resident', id, sentBackWith('The sequence is wrong.'));
     expect((await read('engineer', id)).resubmissionDueOn).toBe(first);
+  });
+});
+
+describe('what is printed of two reviews that both approve', () => {
+  const withComments = { outcome: 'approved_with_comments', comment: 'Add the rescue plan.' };
+
+  it.each([
+    ['resident', 'hse'],
+    ['hse', 'resident'],
+  ] as const)('waits for both, %s first, and prints the worse code', async (first, second) => {
+    const id = await withBoth();
+    const body = (who: Person) => (who === 'hse' ? withComments : { outcome: 'approved' });
+
+    await answers(first, id, body(first));
+    expect(await papers(id)).toEqual([]);
+    await answers(second, id, body(second));
+
+    expect(await papers(id)).toEqual(APPROVED_WITH_THE_WORSE_CODE);
+  });
+
+  it('prints nothing of the consultant’s approval when the HSE adviser then sends it back', async () => {
+    const id = await withBoth();
+
+    await answers('resident', id, { outcome: 'approved' });
+    await answers('hse', id, sentBackWith('No fall protection.'));
+
+    expect(await papers(id)).toEqual([['hseReview', 'sheet', 'revise_and_resubmit', null]]);
   });
 });
 
