@@ -1,6 +1,12 @@
-import { SUBMITTAL_KINDS, type SubmittalDetail, type SubmittalKind } from '@pm/contracts';
+import {
+  PROBLEM_CODES,
+  SUBMITTAL_KINDS,
+  type SubmittalDetail,
+  type SubmittalKind,
+} from '@pm/contracts';
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
 import { Button, Dialog, Select, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
@@ -10,6 +16,7 @@ import { draftChanges, fieldsOf, newDraft, valuesOf, type DraftErrors } from './
 import { changesMeanwhile, merged } from './draft-merge';
 import { useCreateSubmittal, useUpdateSubmittal } from './submittal-queries';
 import { WorkPackagePicker } from './work-package-picker';
+import { useReloadWorkPackages } from './work-packages';
 
 interface DraftDialogProps {
   readonly projectId: string;
@@ -75,6 +82,7 @@ function DraftForm({
   // Starting again from the newer version remounts the work package lists.
   const [round, setRound] = useState(0);
   const failure = create.error ?? update.error;
+  const reloadPackages = useReloadWorkPackages(user, projectId);
 
   const isStale =
     base !== undefined &&
@@ -131,8 +139,21 @@ function DraftForm({
     }
     setErrors({});
     onSaving(true);
-    if (base) update.mutate({ submittal: base, body: checked.body }, saved);
-    else create.mutate(checked.body as Parameters<typeof create.mutate>[0], saved);
+    // The form sends one reference, the work package. Refused, it was archived meanwhile.
+    const sentPackage = Boolean((checked.body as { wbsNodeId?: string | null }).wbsNodeId);
+    const answered = {
+      ...saved,
+      onError: (error: Error) => {
+        const isRefusedReference =
+          error instanceof ApiError && error.code === PROBLEM_CODES.referenceInvalid;
+        if (!sentPackage || !isRefusedReference) return;
+        setValues((typed) => ({ ...typed, wbsNodeId: valuesOf(base).wbsNodeId }));
+        setErrors({ wbsNodeId: 'packageGone' });
+        reloadPackages();
+      },
+    };
+    if (base) update.mutate({ submittal: base, body: checked.body }, answered);
+    else create.mutate(checked.body as Parameters<typeof create.mutate>[0], answered);
   };
 
   const message = (field: keyof DraftErrors) => {
@@ -190,6 +211,7 @@ function DraftForm({
               key={`${field}-${String(round)}`}
               projectId={projectId}
               value={values.wbsNodeId}
+              current={submittal?.workPackage ?? null}
               error={message(field)}
               onChange={set}
             />

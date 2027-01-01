@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -97,8 +97,10 @@ beforeAll(async () => {
     new TemplateRepository().publish(tx, {
       tenantId: IDS.tenantA,
       templateKey: '02.submittal_review',
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
+      // The tenant's own chain without a signature: signing has its own story
+      // (`signature-decision-session`).
+      definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+      publishedBy: randomUUID(),
     }),
   );
   await run(
@@ -213,7 +215,8 @@ const hosts = async (organisationId: string) => {
 const makeAdmin = (name: string) =>
   run(
     `insert into organisation_member_roles (tenant_id, membership_id, role_key)
-     select tenant_id, id, 'tenant_admin' from memberships where user_id = $1`,
+     select tenant_id, id, 'tenant_admin' from memberships where user_id = $1
+     on conflict do nothing`,
     [users.get(name)],
   );
 
@@ -226,7 +229,9 @@ const shows = (organisationId: string, submittalId: string) =>
        from record_party_grant
       where grant_role = 'originator'
         and record_id in (select $2::uuid union
-                          select id from submittal_revisions where submittal_id = $2)`,
+                          select id from submittal_revisions where submittal_id = $2)
+     on conflict (tenant_id, project_id, record_type, record_id, org_id)
+       do update set grant_role = 'reviewer'`,
     [organisationId, submittalId],
   );
 
@@ -406,6 +411,25 @@ describe('who may reassign a step', () => {
 });
 
 describe("the host's administrator", () => {
+  it('is refused, and changes nothing, where its company only reads the record', async () => {
+    await makeAdmin('admin');
+    const step = await atTheConsultant();
+    await join('later', { org: IDS.consultant, role: 'resident_engineer' });
+    // The developer is given every submittal that reaches the consultant, to read.
+    const held = await fixture.postgres.adminPool.query<{ grant_role: string }>(
+      `select g.grant_role from record_party_grant g
+         join grt_workflow_step s on s.record_id = g.record_id
+        where s.id = $1 and g.org_id = $2`,
+      [step.stepId, IDS.client],
+    );
+    expect(held.rows).toEqual([{ grant_role: 'copy' }]);
+
+    const response = await reassign('admin', step);
+
+    expect(response.statusCode, response.body).toBe(403);
+    expect((await toldAnew(step.stepId)).flat()).not.toContain(users.get('later'));
+  });
+
   it('restarts a step of another company and hears the same whatever happened', async () => {
     await makeAdmin('admin');
     const step = await atTheConsultant();

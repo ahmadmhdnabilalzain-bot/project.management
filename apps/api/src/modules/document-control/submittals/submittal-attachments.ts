@@ -4,10 +4,14 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import type { Database } from '../../../platform/database/database.js';
-import { locationNodes } from '../../../platform/database/schema/index.js';
+import { grtDocumentRenderJobs, locationNodes } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { hasEnded, mayReadResult } from './domain/review-view.js';
+import type { SubmittalState } from './domain/submittal-state.js';
+import { SubmittalReviewRepository } from './submittal-review.repository.js';
 import {
   SUBMITTAL_REVISION_RECORD_TYPE,
+  submittalReviewSteps,
   submittalRevisions,
   submittals,
 } from './submittal.schema.js';
@@ -91,6 +95,35 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
           ...(row.disciplineCode === null ? {} : { discipline: row.disciplineCode }),
           ...(locationPath === null ? {} : { locationPath }),
         };
+      });
+    },
+    // A review sheet says what its step's result says, so it is read by who is told the result.
+    mayReadFile: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileId) => {
+      if (partyOrgId === undefined) return false;
+      return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
+        const [sheet] = await tx
+          .select({
+            stepKey: submittalReviewSteps.stepKey,
+            organisationId: submittalReviewSteps.organisationId,
+            stageIndex: submittalReviewSteps.stageIndex,
+            revisionId: submittalRevisions.id,
+            state: submittalRevisions.state,
+          })
+          .from(grtDocumentRenderJobs)
+          .leftJoin(
+            submittalReviewSteps,
+            eq(submittalReviewSteps.workflowStepId, grtDocumentRenderJobs.causeStepId),
+          )
+          .leftJoin(submittalRevisions, eq(submittalRevisions.id, grtDocumentRenderJobs.recordId))
+          .where(eq(grtDocumentRenderJobs.resultAttachmentId, fileId));
+        if (sheet === undefined) return true;
+        const { stepKey, organisationId, stageIndex, revisionId, state } = sheet;
+        if (stepKey === null || organisationId === null || stageIndex === null) return false;
+        if (revisionId === null || state === null) return false;
+        const rounds = await new SubmittalReviewRepository().roundsOf(tx, [revisionId]);
+        const round = rounds.get(revisionId) ?? [];
+        const ended = hasEnded(state as SubmittalState, round);
+        return mayReadResult({ stepKey, organisationId, stageIndex }, partyOrgId, ended, round);
       });
     },
     admitFile: async (tx, { projectId, recordId }) => {

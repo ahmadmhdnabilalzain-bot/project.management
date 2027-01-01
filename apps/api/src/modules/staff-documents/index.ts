@@ -6,5 +6,7 @@ export {
   type SeedRequirement,
   type SeedStaffRole,
 } from './catalogue.js';
+export { DEMO_COMPANY_DOCUMENTS } from './demo-company-documents.js';
+export { type DemoCompanyDocumentsContext, seedDemoCompanyDocuments } from './demo-seed.js';
 export { seedStaffDocumentCatalogue, type SeedReport } from './seed-catalogue.js';
 export { StaffDocumentsModule } from './staff-documents.module.js';

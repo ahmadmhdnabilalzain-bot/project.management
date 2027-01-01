@@ -13,9 +13,16 @@ import {
   timestamp,
   unique,
   uuid,
+  pgPolicy,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantPolicy } from './common.js';
-import { BP_FULL, PPM_FULL, projectScopePolicy } from './progress-scope.js';
+import {
+  BP_FULL,
+  PPM_FULL,
+  inScope,
+  projectScopePolicy,
+  provisioningDefiner,
+} from './progress-scope.js';
 import { wbsNodes } from './project-structure.js';
 
 /**
@@ -86,6 +93,13 @@ export const progressEntry = pgTable(
     ),
     check('progress_entry_reason_length', sql`char_length(${table.correctionReason}) <= 500`),
     projectScopePolicy(table),
+    // Read by the work-package function of the installation commands (RULINGS §3).
+    pgPolicy('installation_definer_read', {
+      as: 'permissive',
+      for: 'select',
+      to: provisioningDefiner,
+      using: inScope(table),
+    }),
   ],
 ).enableRLS();
 

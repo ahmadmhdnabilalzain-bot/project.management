@@ -15,6 +15,18 @@ export const MEETING_STATUSES = [
   'cancelled',
 ] as const;
 export type MeetingStatus = (typeof MEETING_STATUSES)[number];
+/** What a screen may offer on one meeting. The server says which; the command still checks. */
+export const MEETING_ACTIONS = [
+  'addAgendaItem',
+  'issueAgenda',
+  'open',
+  'recordAttendance',
+  'close',
+  'reschedule',
+  'cancel',
+  'endSeries',
+] as const;
+export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 export const ATTENDANCE_VALUES = [
   'present',
   'absent_apologies',

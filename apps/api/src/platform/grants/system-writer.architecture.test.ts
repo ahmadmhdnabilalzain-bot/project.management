@@ -9,6 +9,8 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url));
 const ALLOWED = [
   'modules/platform/workflow/timer-sweeper.ts',
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  'platform/documents/jobs/document-render.consumer.ts',
+  'platform/documents/jobs/dxf-conversion.consumer.ts',
   // The one exception to "never a request handler": the removal of a company, which closes what a
   // suspended company left in its internal check. The database honours its name for that only.
   'platform/grants/departure-take-back.ts',

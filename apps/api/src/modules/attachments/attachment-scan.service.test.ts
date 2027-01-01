@@ -43,7 +43,7 @@ describe('scanning a confirmed upload', () => {
     expect(result.status).toBe('infected');
     expect(context.logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ attachmentId: result.id }) as unknown,
-      'Could not remove an infected object; an orphan sweep removes it once deletion is on',
+      'Could not remove a refused object; the rescan tries again',
     );
   });
 

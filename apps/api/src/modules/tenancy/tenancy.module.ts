@@ -2,6 +2,16 @@ import { Module } from '@nestjs/common';
 import { Outbox } from '../../platform/events/outbox.js';
 import { DepartureTakeBacksModule } from '../../platform/grants/departure-take-back.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
+import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
+import { CompanyController } from './company.controller.js';
+import { ProjectSetupController } from './project-setup.controller.js';
+import { ProjectSetupRepository } from './repositories/project-setup.repository.js';
+import { ProjectSetupService } from './services/project-setup.service.js';
+import { CompanyPeopleRepository } from './repositories/company-people.repository.js';
+import { CompanyInvitationService } from './services/company-invitation.service.js';
+import { OpenReviewSteps } from './services/open-review-steps.js';
+import { CompanyMemberService } from './services/company-member.service.js';
+import { CompanyRegisterService } from './services/company-register.service.js';
 import { CompanyRoleController } from './company-role.controller.js';
 import { ParticipantRemovalController } from './participant-removal.controller.js';
 import { CompanyRoleRepository } from './repositories/company-role.repository.js';
@@ -22,15 +32,27 @@ import { UserService } from './services/user.service.js';
 
 /**
  * Tenancy core: organisations, users, memberships, project participants and
- * members. Its two controllers give a company's staff roles (RULINGS 29) and remove a company from a
- * project; for the
- * rest, other modules call the exported services with an explicit
- * `ActorContext`. `Database` comes from the global `DatabaseModule`.
+ * members. The controllers set up an installation: the register of companies with who
+ * may sign in for each, a company's staff roles (RULINGS 29), and the projects with their
+ * companies and seats, and remove a company from one; for the rest, other modules call the exported services with an
+ * explicit `ActorContext`. `Database` comes from the global `DatabaseModule`.
  */
 @Module({
-  imports: [DepartureTakeBacksModule, IdempotencyModule],
-  controllers: [CompanyRoleController, ParticipantRemovalController],
+  imports: [DepartureTakeBacksModule, IdempotencyModule, ProjectStructureModule],
+  controllers: [
+    CompanyController,
+    CompanyRoleController,
+    ParticipantRemovalController,
+    ProjectSetupController,
+  ],
   providers: [
+    CompanyPeopleRepository,
+    ProjectSetupRepository,
+    ProjectSetupService,
+    CompanyRegisterService,
+    CompanyInvitationService,
+    CompanyMemberService,
+    OpenReviewSteps,
     CompanyRoleRepository,
     CompanyRoleService,
     StaffRoleRemoval,

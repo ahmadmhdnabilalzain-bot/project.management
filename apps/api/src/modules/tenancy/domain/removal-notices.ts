@@ -25,6 +25,18 @@ const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[
     message:
       'The receiving company can read these submittals but cannot change, send or resubmit them.',
   },
+  {
+    code: 'RFIS_READ_ONLY',
+    types: ['rfi', 'rfi_answer'],
+    message:
+      'The receiving company can read these requests for information and their answers but cannot change, answer or close them.',
+  },
+  {
+    code: 'CLAIMS_WITHOUT_AMOUNT',
+    types: ['payment_claim'],
+    message:
+      'The receiving company can read these payment claims but cannot act on them, and is not shown their amounts.',
+  },
 ];
 
 /** Work that still points at the company after it has left. */

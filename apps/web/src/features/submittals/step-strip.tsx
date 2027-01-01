@@ -21,7 +21,7 @@ export interface ReviewStep {
 /** A rail above each step: filled as far as the review has come. The words say the same. */
 const TONE: Record<StepState, string> = {
   done: 'border-accent',
-  current: 'border-accent bg-accent-soft font-medium',
+  current: 'border-now bg-now-soft font-medium text-ink',
   waiting: 'border-divider-strong text-text-muted',
 };
 
@@ -30,24 +30,27 @@ function Step({ step }: { readonly step: ReviewStep }) {
   return (
     <li
       aria-current={step.state === 'current' ? 'step' : undefined}
-      className={`min-w-36 flex-1 px-3 py-2 text-sm max-sm:border-s-4 sm:border-t-4 ${TONE[step.state]}`}
+      className={`flex flex-auto flex-wrap items-baseline gap-x-2 px-3 py-1.5 text-sm max-sm:border-s-4 sm:border-t-4 sm:flex-nowrap sm:whitespace-nowrap ${TONE[step.state]}`}
     >
-      <p>{step.name}</p>
+      {/* One line a step, so that the drawing starts high. */}
+      <p className="font-medium">{step.name}</p>
       {step.organisation && <p>{step.organisation}</p>}
-      {/* The state is said in words: colour alone does not tell it. */}
-      <p>{t(`steps.${step.state}`)}</p>
-      {step.code && (
-        <p>
-          {t('steps.code')} <bdi>{step.code}</bdi>
-        </p>
-      )}
-      {step.date && <p>{step.date}</p>}
-      {step.due && (
-        <p className={step.isOverdue ? 'text-critical' : undefined}>
-          {t('steps.due', { date: step.due })}
-          {step.isOverdue && ` · ${t('steps.overdue')}`}
-        </p>
-      )}
+      <p className="flex gap-x-2 text-text-muted">
+        {/* The state is said in words: colour alone does not tell it. */}
+        <span>{t(`steps.${step.state}`)}</span>
+        {step.code && (
+          <span>
+            {t('steps.code')} <bdi>{step.code}</bdi>
+          </span>
+        )}
+        {step.date && <span>{step.date}</span>}
+        {step.due && (
+          <span className={step.isOverdue ? 'text-critical' : undefined}>
+            {t('steps.due', { date: step.due })}
+            {step.isOverdue && ` · ${t('steps.overdue')}`}
+          </span>
+        )}
+      </p>
     </li>
   );
 }

@@ -77,7 +77,7 @@ export function announceNarrowedSiblings(run: Run, stageIndex: number, actorId: 
       entryFor(run, step.key).step.distinctActors &&
       step.candidates.some((candidate) => candidate.userId === actorId);
     if (narrowed) {
-      run.effects.push({ type: 'assignees_changed', stepId: step.id });
+      run.effects.push({ type: 'assignees_changed', stepId: step.id, userId: actorId });
     }
   }
 }

@@ -60,6 +60,8 @@ export interface DecideCommand {
   readonly expectedStepRowVersion?: number | undefined;
   /** Why. Required by some outcomes; checked by the engine, also for a module's own call. */
   readonly comment?: string | undefined;
+  /** Told to the module's hooks, which print it; `recordTerms` checks and stores it. */
+  readonly resubmissionDueOn?: string | undefined;
 }
 
 export interface ReassignCommand {
@@ -84,6 +86,11 @@ export interface SystemWithdrawCommand {
   readonly instanceId: string;
   /** One of `WORKFLOW_SYSTEM_WITHDRAW_REASONS`; anything else is `REFERENCE_INVALID`. */
   readonly reasonCode: string;
+  /**
+   * The chain ends but the record goes back to its author, as after a recall: for a review that
+   * no other company was given and whose own company can no longer decide it.
+   */
+  readonly returnsToAuthor?: true;
 }
 
 export interface WorkflowSnapshot {

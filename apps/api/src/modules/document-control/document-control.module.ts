@@ -1,8 +1,17 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { CalendarService, DrizzleCalendarSettings } from '../../platform/calendar/index.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
+import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
+import { CloseoutController } from './closeout/closeout.controller.js';
+import { CloseoutRepository } from './closeout/closeout.repository.js';
+import { CloseoutService } from './closeout/closeout.service.js';
+import { MarkupController } from './markup/markup.controller.js';
+import { MarkupRepository } from './markup/markup.repository.js';
+import { MarkupService } from './markup/markup.service.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import {
   DepartureTakeBacks,
@@ -24,7 +33,29 @@ import {
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
+import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
+import { RfiCommands } from './rfis/rfi.commands.js';
+import { RfiRepository } from './rfis/rfi.repository.js';
+import { RfiService } from './rfis/rfi.service.js';
+import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
+import { pinHooks } from './pins/pin-hooks.js';
+import { PinController } from './pins/pins.controller.js';
+import { PinService } from './pins/pins.service.js';
+import { SHEET_SIZES, type SheetSizes, recordedSheets } from './pins/sheet-sizes.js';
+import { APP_CONFIG, type AppConfig } from '../../config/index.js';
+import {
+  createOverlayCompositor,
+  type PrintCompositor,
+} from '../../platform/documents/overlay/sandbox.js';
+import { ObjectStorage } from '../../platform/storage/index.js';
+import { DrawingPrintService } from './register/drawing-print.service.js';
+import { PRINT_COMPOSITOR } from './register/print-compositor.js';
+import { printFonts } from './register/print-fonts.js';
+import { printSlots } from './register/print-slots.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -34,7 +65,8 @@ import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
-import { signableSubmittal } from './submittals/submittal-signable.js';
+import { submittalDays } from './submittals/submittal-days.js';
+import { signableSubmittalWith } from './submittals/submittal-signable.js';
 import { submittalDeparture } from './submittals/submittal-departure.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
@@ -42,17 +74,27 @@ import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { copyRequests } from './submittals/submittal-copy-requests.js';
 import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.service.js';
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
+import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
+import { SubmittalSignatureService } from './submittals/submittal-signature.service.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
+import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
+import { ContactAddresses } from './sends/contact-address.js';
+import { SubcontractorSendController } from './sends/send.controller.js';
+import { SendRepository } from './sends/send.repository.js';
+import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
+import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
+import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { WorkPackageController } from './submittals/work-package.controller.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
+const calendars = new CalendarService(new DrizzleCalendarSettings());
 
 /**
  * Document control (spec 02, design `docs/design/02-document-control.md`). Each slice adds its
@@ -64,21 +106,56 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     AttachmentsModule,
     DepartureTakeBacksModule,
     IdempotencyModule,
+    MoneyGuardModule,
+    ProjectStructureModule,
+    PinSourcesModule,
     SigningModule,
     WorkflowModule,
   ],
-  controllers: [DrawingController, SubmittalController, WorkPackageController],
+  controllers: [
+    CloseoutController,
+    DrawingController,
+    LocationController,
+    MarkupController,
+    PinController,
+    RfiController,
+    SubcontractorSendController,
+    SubmittalController,
+    WorkPackageController,
+  ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
+    { provide: SHEET_SIZES, useValue: recordedSheets },
+    {
+      provide: PinService,
+      inject: [PinSources, MODULE_SWITCHES, SHEET_SIZES, AuditWriter, CursorSigner],
+      useFactory: (
+        sources: PinSources,
+        switches: ModuleSwitches,
+        sizes: SheetSizes,
+        audit: AuditWriter,
+        cursors: CursorSigner,
+      ) => new PinService({ sources, switches, sizes, audit, cursors }),
+    },
     {
       provide: DrawingService,
-      inject: [Database, NumberingService, AuditWriter, RecordFileLinks, DRAWING_APPROVAL],
+      inject: [
+        Database,
+        NumberingService,
+        AuditWriter,
+        RecordFileLinks,
+        DRAWING_APPROVAL,
+        SHEET_SIZES,
+        Outbox,
+      ],
       useFactory: (
         database: Database,
         numbering: NumberingService,
         audit: AuditWriter,
         links: RecordFileLinks,
         approval: DrawingApproval,
+        sizes: SheetSizes,
+        outbox: Outbox,
       ) =>
         new DrawingService(
           database,
@@ -87,9 +164,83 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           audit,
           links,
           approval,
+          pinHooks(sizes, outbox),
         ),
     },
     { provide: CLOCK, useValue: systemClock },
+    { provide: RFI_CLOCK, useExisting: CLOCK },
+    {
+      provide: RfiService,
+      inject: [
+        Database,
+        RecordGrantService,
+        NumberingService,
+        AuditWriter,
+        Outbox,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        database: Database,
+        grants: RecordGrantService,
+        numbering: NumberingService,
+        audit: AuditWriter,
+        outbox: Outbox,
+        clock: Clock,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext(RfiService.name);
+        return new RfiService({
+          database,
+          repository: new RfiRepository(),
+          grants,
+          numbering,
+          audit,
+          outbox,
+          calendar: (tx) => calendars.forTenant(tx),
+          clock,
+          logger,
+        });
+      },
+    },
+    {
+      provide: RfiCommands,
+      inject: [RfiService, IdempotencyService, CLOCK],
+      useFactory: (rfis: RfiService, idempotency: IdempotencyService, clock: Clock) =>
+        new RfiCommands(rfis, idempotency, clock),
+    },
+    {
+      // Less memory than a background job: this runs beside the API.
+      provide: PRINT_COMPOSITOR,
+      useFactory: () =>
+        createOverlayCompositor({
+          limits: { timeoutMs: 30_000, maxMemoryBytes: 384 * 1024 * 1024 },
+        }),
+    },
+    {
+      provide: DrawingPrintService,
+      inject: [Database, ObjectStorage, PRINT_COMPOSITOR, AuditWriter, Outbox, CLOCK, APP_CONFIG],
+      useFactory: (
+        database: Database,
+        storage: ObjectStorage,
+        compositor: PrintCompositor,
+        audit: AuditWriter,
+        outbox: Outbox,
+        clock: Clock,
+        config: AppConfig,
+      ) =>
+        new DrawingPrintService({
+          database,
+          storage,
+          compositor,
+          fonts: printFonts(),
+          audit,
+          outbox,
+          slots: printSlots(3),
+          clock,
+          webOrigin: config.auth?.publicOrigin,
+        }),
+    },
     {
       provide: WorkPackageChoices,
       inject: [Database, CursorSigner],
@@ -97,6 +248,39 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         new WorkPackageChoices(database, cursors),
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: CloseoutService,
+      inject: [Database, MoneyGuard, AuditWriter],
+      useFactory: (database: Database, moneyGuard: MoneyGuard, audit: AuditWriter) =>
+        new CloseoutService({
+          database,
+          repository: new CloseoutRepository(),
+          revisions: new MarkupRepository(),
+          reviews: new SubmittalReviewRepository(),
+          moneyGuard,
+          audit,
+        }),
+    },
+    {
+      provide: MarkupService,
+      inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
+      useFactory: (
+        database: Database,
+        idempotency: IdempotencyService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new MarkupService({
+          database,
+          repository: new MarkupRepository(),
+          reviews: new SubmittalReviewRepository(),
+          idempotency,
+          moneyGuard,
+          audit,
+          clock,
+        }),
+    },
     {
       provide: SubmittalDraftService,
       inject: [
@@ -141,9 +325,23 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository],
-      useFactory: (grants: RecordGrantService, reviewers: SubmittalReviewersRepository) =>
-        new SubmittalWorkflow(grants, reviewers, new SubmittalReviewRepository()),
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
+      useFactory: (
+        grants: RecordGrantService,
+        reviewers: SubmittalReviewersRepository,
+        outbox: Outbox,
+        clock: Clock,
+      ) => {
+        const reviews = new SubmittalReviewRepository();
+        return new SubmittalWorkflow(
+          grants,
+          reviewers,
+          reviews,
+          new SubmittalReviewSheets(outbox, reviews),
+          undefined,
+          submittalDays(clock),
+        );
+      },
     },
     {
       provide: SubmittalSubmitService,
@@ -217,6 +415,21 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           logger,
         }),
     },
+    {
+      provide: SubmittalSignatureService,
+      inject: [Database, SubmittalRepository, SignatureHistory],
+      useFactory: (
+        database: Database,
+        repository: SubmittalRepository,
+        history: SignatureHistory,
+      ) =>
+        new SubmittalSignatureService(
+          database,
+          repository,
+          new SubmittalReviewRepository(),
+          history,
+        ),
+    },
     { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
     Outbox,
     {
@@ -250,6 +463,51 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           audit,
           clock,
           logger,
+        }),
+    },
+    {
+      provide: SubmittalDocumentRequests,
+      inject: [SubmittalRepository, IdempotencyService, Outbox, AuditWriter],
+      useFactory: (
+        repository: SubmittalRepository,
+        idempotency: IdempotencyService,
+        outbox: Outbox,
+        audit: AuditWriter,
+      ) => new SubmittalDocumentRequests({ repository, idempotency, outbox, audit }),
+    },
+    {
+      provide: SubcontractorSends,
+      inject: [
+        Database,
+        SubmittalRepository,
+        IdempotencyService,
+        AuditWriter,
+        Outbox,
+        MoneyGuard,
+        APP_CONFIG,
+        CLOCK,
+      ],
+      useFactory: (
+        database: Database,
+        submittals: SubmittalRepository,
+        idempotency: IdempotencyService,
+        audit: AuditWriter,
+        outbox: Outbox,
+        moneyGuard: MoneyGuard,
+        config: AppConfig,
+        clock: Clock,
+      ) =>
+        new SubcontractorSends({
+          database,
+          repository: new SendRepository(),
+          submittals,
+          idempotency,
+          audit,
+          outbox,
+          moneyGuard,
+          addresses:
+            config.contactSealing === null ? null : new ContactAddresses(config.contactSealing),
+          now: () => clock.now(),
         }),
     },
     {
@@ -292,14 +550,17 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(WorkflowEngineService) private readonly engine: WorkflowEngineService,
     @Inject(InstanceRepository) private readonly instances: InstanceRepository,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   onModuleInit(): void {
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
+    this.attachable.register(rfiFiles(this.database));
+    this.attachable.register(rfiAnswerFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
-    this.signable.register(signableSubmittal);
+    this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
     this.takeBacks.register(
       submittalDeparture({
         repository: this.submittalRepository,

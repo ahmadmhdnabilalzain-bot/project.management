@@ -6,6 +6,7 @@ import {
   submittalRevisions,
   submittals,
 } from '../../../platform/database/schema/index.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
@@ -39,7 +40,11 @@ import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submitt
 import type { SubmittalWorkflow } from './submittal.workflow.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
-import { assertCopiesMade, assertNamesItsSheets } from './submittal-submit.checks.js';
+import {
+  assertCopiesMade,
+  assertNamesItsSheets,
+  assertPointsAnswered,
+} from './submittal-submit.checks.js';
 
 /** The `{TYPE}` of each kind of submittal (design 02 §2.5.1). */
 const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = { mas: 'MAS', shop_drawing: 'SHD' };
@@ -61,6 +66,11 @@ export interface SubmitDependencies {
   readonly clock: Clock;
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
 }
+
+const reviewDueOf = ({ state }: WorkflowSnapshot): string | null => {
+  const due = state.steps.find((step) => step.key === 'consultantReview')?.dueAt;
+  return due ? dubaiDateOf(due) : null;
+};
 
 /** Sends a complete draft for review: number, chain, state and grants in one transaction. */
 export class SubmittalSubmitService {
@@ -133,13 +143,15 @@ export class SubmittalSubmitService {
     await ensureReviewChain(tx, caller.tenantId);
     const facts = await this.chooseReviewers(tx, caller.tenantId, draft, makers);
     await this.number(tx, projectId, draft);
-    const snapshot = await this.startRound(tx, actor, draft, facts);
     const at = clock.now();
+    const snapshot = await this.startRound(tx, actor, draft, facts);
     const updated = await tx
       .update(submittalRevisions)
       .set({
         state: stateAfterEngine(snapshot.state),
         submittedAt: at,
+        // Set only when the chain starts with the consultant; otherwise the date waits for them.
+        reviewDueOn: reviewDueOf(snapshot),
         workflowInstanceId: snapshot.state.id,
         workflowCycle: snapshot.state.cycle,
         updatedBy: caller.userId,
@@ -250,6 +262,7 @@ export class SubmittalSubmitService {
     if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
     await assertNamesItsSheets(tx, draft);
     await assertCopiesMade(tx, [...ready]);
+    await assertPointsAnswered(tx, draft);
   }
 
   /** The company of each step, kept with the instance. No step is ever left without a person. */

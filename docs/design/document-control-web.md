@@ -48,6 +48,8 @@ One page per submittal with a **step strip** on top (Draft, Contractor check, Co
 | Returned (C) or rejected (D) | The comments and actions | **Start revision n+1** |
 | Approved (A, B) | Stamped file first, original one click away; actions to acknowledge and close for B | Acknowledge, Close action |
 
+**Once there is an answer** the page starts with it: the code in the project's letter and its words, the company, the date, the comment, and the stamped file and review sheet to open or save. The document follows, with the stamped file first and *As sent* and *Review sheet* one click away, and the step strip moves below them, so that on a laptop the returned sheet is on the first screen. A document still being prepared is read again by itself for about ten minutes and is called late after five. A company that is not told of a document sees nothing of it.
+
 Submit is one dialog: files and their scan state, the company stamp to be applied, and the re-authentication the signature rules require (fresh within 5 minutes).
 
 ### 2.4 Reviewer's screen

@@ -2,9 +2,6 @@ import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/con
 import { COMPANY_ROLE_IDS, COMPANY_STAFF_ROLE_IDS } from '@pm/policy';
 import { z } from 'zod';
 
-export const MAX_MEMBER_LIST_LIMIT = 100;
-export const DEFAULT_MEMBER_LIST_LIMIT = 50;
-
 export const organisationIdParamSchema = z.uuid();
 export const membershipIdParamSchema = z.uuid();
 /** Only the staff roles: an administrator or an auditor is never appointed or removed here. */
@@ -13,17 +10,6 @@ export type StaffRole = z.infer<typeof staffRoleSchema>;
 
 export const appointCompanyRoleSchema = z.strictObject({ roleKey: staffRoleSchema });
 export type AppointCompanyRole = z.infer<typeof appointCompanyRoleSchema>;
-
-export const listMembersQuerySchema = z.strictObject({
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(MAX_MEMBER_LIST_LIMIT)
-    .default(DEFAULT_MEMBER_LIST_LIMIT),
-  cursor: z.string().min(1).max(2048).optional(),
-});
-export type ListMembersQuery = z.infer<typeof listMembersQuerySchema>;
 
 export const companyMemberSchema = z.object({
   membershipId: z.uuid(),
@@ -36,12 +22,6 @@ export const companyMemberSchema = z.object({
   rowVersion: z.number().int(),
 });
 export type CompanyMember = z.infer<typeof companyMemberSchema>;
-
-export const companyMemberListSchema = z.object({
-  data: z.array(companyMemberSchema),
-  page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
-});
-export type CompanyMemberList = z.infer<typeof companyMemberListSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -62,19 +42,6 @@ const change = {
   428: problem('If-Match is missing.'),
   ...common,
 };
-
-export const listMembersRoute = defineRoute({
-  operationId: 'listCompanyMembers',
-  method: 'get',
-  path: '/v1/organisations/{organisationId}/members',
-  summary: 'The members of your own company and their company roles.',
-  tags,
-  responses: {
-    200: { description: 'One page.', schema: companyMemberListSchema },
-    400: problem('Invalid query or cursor.'),
-    ...common,
-  },
-});
 
 export const appointRoleRoute = defineRoute({
   operationId: 'appointCompanyRole',

@@ -106,6 +106,7 @@ describe('whether the copies of some uploads are there', () => {
           sha256: COPY_SHA,
           hiddenLayers: 2,
           omittedMarks: 1,
+          pageCount: null,
         },
       ],
     });

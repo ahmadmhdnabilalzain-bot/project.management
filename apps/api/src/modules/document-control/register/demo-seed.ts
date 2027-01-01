@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { type DemoSheet, demoDrawingSheet } from '../demo-sheets.js';
 import { DEMO_DRAWINGS, type DemoDrawing } from './demo-drawings.js';
 import type { DrawingCaller, DrawingService } from './drawing.service.js';
 import { drawings } from './drawings.schema.js';
@@ -19,11 +20,15 @@ export interface DemoDrawingsContext {
   readonly leadConsultantOrgId: string;
   /** Demo company reference to organisation id. */
   readonly organisationIds: ReadonlyMap<string, string>;
-  /** Puts a scanned sheet on the revision, inside the transaction that creates it. */
+  /**
+   * Puts the revision's example sheet on it, scanned, inside the transaction that creates it.
+   * The runner reads it with `readDemoSheet` and uploads it as a user would.
+   */
   readonly attachSheet: (
     tx: TenantTransaction,
     caller: DrawingCaller,
     revisionId: string,
+    sheet: DemoSheet,
   ) => Promise<void>;
 }
 
@@ -86,7 +91,7 @@ async function seedDrawing(
       { reasonForIssue: index === 0 ? 'First issue' : 'Revised for coordination' },
       tx,
     );
-    await context.attachSheet(tx, caller, revision.id);
+    await context.attachSheet(tx, caller, revision.id, demoDrawingSheet(demo.number, index));
     const shared = await service.move(
       caller,
       drawing.id,

@@ -8,18 +8,21 @@ import packageJson from '../../package.json';
  * the licence text travels with them. Vite copies `public/licences` into the build unchanged.
  */
 const WEB_ROOT = resolve(import.meta.dirname, '..', '..');
-const SCOPE = '@fontsource/';
-const fonts = Object.keys(packageJson.dependencies)
-  .filter((name) => name.startsWith(SCOPE))
-  .map((name) => name.slice(SCOPE.length));
+const SCOPES = ['@fontsource/', '@fontsource-variable/'];
+const packages = Object.keys(packageJson.dependencies).filter((name) =>
+  SCOPES.some((scope) => name.startsWith(scope)),
+);
+const fontOf = (name: string) => name.slice(name.indexOf('/') + 1);
+const fonts = packages.map(fontOf);
 
 describe('font licences', () => {
   it('finds the bundled fonts', () => {
-    expect(fonts).toContain('alexandria');
+    expect(fonts).toEqual(expect.arrayContaining(['alexandria', 'inter']));
   });
 
-  it.each(fonts)('%s is under the SIL Open Font License and ships its text', (font) => {
-    const source = readFileSync(resolve(WEB_ROOT, 'node_modules', SCOPE, font, 'LICENSE'), 'utf8');
+  it.each(packages)('%s is under the SIL Open Font License and ships its text', (name) => {
+    const font = fontOf(name);
+    const source = readFileSync(resolve(WEB_ROOT, 'node_modules', name, 'LICENSE'), 'utf8');
     const shipped = resolve(WEB_ROOT, 'public', 'licences', `${font}.txt`);
 
     expect(source).toContain('SIL Open Font License, Version 1.1');

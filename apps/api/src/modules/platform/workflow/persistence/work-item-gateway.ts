@@ -62,15 +62,16 @@ export class WorkItemGateway {
     );
   }
 
-  /** Closes every open item of a step; returns how many changed. */
+  /** Closes every open item of a step, or one person's; returns how many changed. */
   async close(
     tx: TenantTransaction,
     stepId: string,
     status: 'closed' | 'cancelled',
+    ownerUserId: string | null = null,
   ): Promise<number> {
     const result = await namingNoAccess(stepId, () =>
       tx.execute<{ closed: number }>(
-        sql`select workflow_work_item_close(${stepId}::uuid, ${status}) as closed`,
+        sql`select workflow_work_item_close(${stepId}::uuid, ${status}, ${ownerUserId}::uuid) as closed`,
       ),
     );
     return result.rows[0]?.closed ?? 0;
@@ -87,6 +88,21 @@ export class WorkItemGateway {
     const result = await tx.execute<{ userId: string; organisationId: string }>(
       sql`select user_id as "userId", organisation_id as "organisationId"
             from workflow_step_assignees(${stepId}::uuid)`,
+    );
+    return result.rows;
+  }
+
+  /**
+   * Who held a step that a withdrawal closed and has been given nothing newer on the record, by
+   * the transaction's tenant and project only. For the notification planner.
+   */
+  async withdrawnAssignees(
+    tx: TenantTransaction,
+    stepId: string,
+  ): Promise<readonly { userId: string; organisationId: string }[]> {
+    const result = await tx.execute<{ userId: string; organisationId: string }>(
+      sql`select user_id as "userId", organisation_id as "organisationId"
+            from workflow_withdrawn_step_assignees(${stepId}::uuid)`,
     );
     return result.rows;
   }

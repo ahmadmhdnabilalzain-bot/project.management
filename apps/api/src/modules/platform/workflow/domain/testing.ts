@@ -14,6 +14,7 @@ const DAY_MS = 24 * HOUR_MS;
 export const by = (userId: string, organisationId = 'org-a') => ({ userId, organisationId });
 
 export const everyDayCalendar: BusinessCalendar = {
+  endOfWorkingDayFrom: (moment) => moment,
   addBusinessTime(start: Date, duration: Duration): Date {
     const unit = duration.unit === 'hours' ? HOUR_MS : DAY_MS;
     return new Date(start.getTime() + duration.amount * unit);
@@ -29,6 +30,7 @@ export interface TestDepsOptions {
   readonly now?: Date;
   /** Candidates per step key. A step not listed gets `reviewer`. */
   readonly candidates?: Readonly<Record<string, readonly string[]>>;
+  readonly calendar?: BusinessCalendar;
 }
 
 export const T0 = new Date('2026-12-07T08:00:00.000Z');
@@ -37,7 +39,7 @@ export function makeDeps(options: TestDepsOptions = {}): EngineDeps {
   const table = options.candidates ?? {};
   return {
     now: options.now ?? T0,
-    calendar: everyDayCalendar,
+    calendar: options.calendar ?? everyDayCalendar,
     newId: () => randomUUID(),
     // Signature proof is the verifier port's job (service tests); the core's rules are tested with it passing.
     verifySignature: () => Promise.resolve(),

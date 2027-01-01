@@ -76,3 +76,7 @@ blob-report/
 
 # Local git worktrees used by in-process agent workers (full checkouts, never committed)
 .claude/worktrees/
+
+# The story stack keeps its generated values and logs here (scripts/story/run.py).
+.story/
+*.tsbuildinfo

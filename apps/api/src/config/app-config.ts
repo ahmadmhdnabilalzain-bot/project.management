@@ -6,6 +6,11 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import {
+  type ContactSealingConfig,
+  contactSealingEnvShape,
+  toContactSealing,
+} from './mail-config.js';
 import { blankToUndefined } from './env-values.js';
 import {
   certificateCheckEnvShape,
@@ -33,6 +38,14 @@ import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.
 import { checkKeyStoreEnv, keyStoreEnvShape, toKeyStoreConfig } from './key-store-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
+import {
+  CLAMAV_MAX_SCAN_BYTES,
+  checkScannerEnv,
+  effectiveScanner,
+  type ScanConfig,
+  scannerEnvShape,
+  toScanConfig,
+} from './scanner-config.js';
 import {
   checkUploadIdentity,
   checkUploadProvider,
@@ -69,6 +82,9 @@ const commaSeparatedList = z
       .filter((entry) => entry !== ''),
   )
   .pipe(z.array(z.string()).min(1));
+
+/** A DXF drawing, accepted only where the installation converts drawings. */
+const DXF_MEDIA_TYPE = 'image/vnd.dxf';
 
 /** Content types accepted for attachments unless `ATTACHMENT_ALLOWED_CONTENT_TYPES` overrides them. */
 const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
@@ -140,7 +156,9 @@ const baseEnvSchema = z.object({
   S3_UPLOAD_SECRET_ACCESS_KEY: optionalText,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
   S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: z.enum(['true', 'false']).default('false'),
-  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
+  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
+  /** A DXF drawing may be uploaded and is converted to PDF. Needs the converter in the worker. */
+  DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
@@ -152,15 +170,8 @@ const baseEnvSchema = z.object({
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
-  /** Scan runs per attachment before it stays `scan_failed` for a person to look at. */
-  ATTACHMENT_SCAN_MAX_ATTEMPTS: integerVariable(1, 10).default(3),
-  /**
-   * Which malware scanner the API binds. `local-signature` recognises only the EICAR test string and
-   * calls everything else clean: it is not an antivirus, so it is never the default outside the
-   * `local` profile and production refuses it. `none` binds a scanner that fails every scan, so no
-   * upload is ever served. Unset means `local-signature` in the `local` profile, `none` elsewhere.
-   */
-  ATTACHMENT_SCANNER: z.enum(['local-signature', 'none']).optional(),
+  ...contactSealingEnvShape,
+  ...scannerEnvShape,
   ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
@@ -244,10 +255,11 @@ const LOCAL_SCANNER_MAX_BYTES = 104_857_600;
 /** One upload limit: a file the API accepts is a file the bound scanner can judge. */
 function checkScannerCeiling(
   env: Parameters<typeof effectiveScanner>[0] & { readonly ATTACHMENT_MAX_SIZE_BYTES: number },
+  profile: string,
   context: z.core.$RefinementCtx,
 ): void {
   if (
-    effectiveScanner(env) === 'local-signature' &&
+    effectiveScanner(env, profile) === 'local-signature' &&
     env.ATTACHMENT_MAX_SIZE_BYTES > LOCAL_SCANNER_MAX_BYTES
   ) {
     context.addIssue({
@@ -290,7 +302,8 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   checkKeyStoreEnv(env, effectiveProfile(env), context);
   checkRelayLease(env, context);
   checkInstallationEnv(env, effectiveProfile(env), context);
-  checkScannerCeiling(env, context);
+  checkScannerEnv(env, effectiveProfile(env), context);
+  checkScannerCeiling(env, effectiveProfile(env), context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
@@ -303,15 +316,6 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       code: 'custom',
       path: ['S3_SECRET_ACCESS_KEY'],
       message: 'must not use a local-development default secret outside the local profile',
-    });
-  }
-  // By profile, not NODE_ENV: the demo runs a production build and may opt in (synthetic data).
-  if (effectiveProfile(env) === 'production' && env.ATTACHMENT_SCANNER === 'local-signature') {
-    context.addIssue({
-      code: 'custom',
-      path: ['ATTACHMENT_SCANNER'],
-      message:
-        'must not be "local-signature" in production: it only recognises a test string and is not an antivirus',
     });
   }
   if (env.DATABASE_MIGRATION_URL !== undefined) {
@@ -659,24 +663,16 @@ export function effectiveProfile(
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 
-/** The scanner in force: explicit, else the signature scanner for `local` only. Fail closed elsewhere. */
-function effectiveScanner(
-  env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE' | 'ATTACHMENT_SCANNER'>,
-): 'local-signature' | 'none' {
-  return env.ATTACHMENT_SCANNER ?? (effectiveProfile(env) === 'local' ? 'local-signature' : 'none');
-}
-
 export interface AttachmentConfig {
   readonly maxSizeBytes: number;
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
+  /** `DRAWING_CONVERSION_ENABLED`: DXF uploads are accepted and converted. */
+  readonly drawingConversion: boolean;
   /** Upload links. Read links are capped at 60 seconds: see `attachment-link-lifetime.ts`. */
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
-  readonly scan: {
-    readonly engine: 'local-signature' | 'none';
-    readonly maxAttempts: number;
-  };
+  readonly scan: ScanConfig;
 }
 
 /** Typed, immutable configuration handed to the rest of the application. */
@@ -721,6 +717,8 @@ export interface AppConfig extends InstallationIdentity {
   readonly attachments: AttachmentConfig;
   /** Device attendance ingest (ADR-0010, L-053). */
   readonly attendance: AttendanceConfig;
+  /** Seals the addresses of contacts; `null`: none can be added. */
+  readonly contactSealing: ContactSealingConfig | null;
   /** Which modules this installation has off (L-059, L-060). */
   readonly moduleSwitches: ModuleSwitches;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
@@ -799,13 +797,14 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
 function toAttachments(env: Env): AttachmentConfig {
   return {
     maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
-    allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    allowedContentTypes:
+      env.DRAWING_CONVERSION_ENABLED === 'true'
+        ? [...env.ATTACHMENT_ALLOWED_CONTENT_TYPES, DXF_MEDIA_TYPE]
+        : env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    drawingConversion: env.DRAWING_CONVERSION_ENABLED === 'true',
     urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
-    scan: {
-      engine: effectiveScanner(env),
-      maxAttempts: env.ATTACHMENT_SCAN_MAX_ATTEMPTS,
-    },
+    scan: toScanConfig(env, effectiveProfile(env)),
   };
 }
 
@@ -877,6 +876,7 @@ export function toAppConfig(
     auth: toAuth(env),
     attachments: toAttachments(env),
     attendance: toAttendanceConfig(env),
+    contactSealing: toContactSealing(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

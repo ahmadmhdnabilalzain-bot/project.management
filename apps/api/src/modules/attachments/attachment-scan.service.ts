@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { CanonicalCopyOnClean } from './attachment.canonical-copy.js';
 import { underCompletionLease } from './attachment.completion-admission.js';
@@ -19,7 +19,7 @@ type ScanLogger = Pick<PinoLogger, 'info' | 'warn'>;
  * Runs the malware scan of a confirmed upload and records the verdict (ADR-0007, T-19).
  *
  * Nothing but `clean` is ever served. An `infected` file is marked, then deleted from storage; if
- * the delete fails, the orphan sweep removes it. A scan the engine cannot decide leaves the file
+ * the delete fails, the rescan tries again. A scan the engine cannot decide leaves the file
  * `scan_failed` (unserved); it may be scanned again, up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`, after
  * which it stays failed for a person to look at. An outage of the scanner or the storage costs no
  * attempt: the file waits as `quarantined`.
@@ -31,11 +31,14 @@ type ScanLogger = Pick<PinoLogger, 'info' | 'warn'>;
 @Injectable()
 export class AttachmentScanService {
   constructor(
-    @Inject(ObjectStorage) private readonly storage: ObjectStorage,
+    @Inject(ObjectStorage) private readonly storage: Pick<ObjectStorage, 'delete'>,
     @Inject(VirusScanner) private readonly scanner: VirusScanner,
     @Inject(AttachmentTransitions) private readonly transitions: AttachmentTransitions,
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG)
+    private readonly config: {
+      readonly attachments: { readonly scan: { readonly maxAttempts: number } };
+    },
     @Inject(AttachmentRepository) private readonly repository: AttachmentRepository,
     @Inject(CanonicalCopyOnClean) private readonly copies: CanonicalCopyOnClean,
     @InjectPinoLogger(AttachmentScanService.name) private readonly logger: ScanLogger,
@@ -43,7 +46,7 @@ export class AttachmentScanService {
 
   /** Returns the attachment after the verdict. A file that needs no scan comes back unchanged. */
   async scan(attachment: AttachmentRecord): Promise<AttachmentRecord> {
-    if (!needsScan(attachment.status)) {
+    if (!needsScan(attachment.status) || (attachment.refusalReason ?? null) !== null) {
       return attachment;
     }
     let current = attachment;
@@ -96,25 +99,48 @@ export class AttachmentScanService {
       );
       return clean;
     }
+    if (verdict.outcome === 'encrypted') {
+      const refused = await this.transitions.moveTo(current, 'scan_failed', {
+        scannedAt: this.runtime.now(),
+        refusalReason: 'encrypted',
+      });
+      await this.removeRefusedObject(refused);
+      return refused;
+    }
     // Record first: a delete that succeeds before a failed mark would lose the verdict.
     const infected = await this.transitions.moveTo(current, 'infected', {
       scannedAt: this.runtime.now(),
     });
-    await this.removeInfected(infected, verdict.signature);
+    await this.removeRefusedObject(infected, verdict.signature);
     return infected;
   }
 
-  private async removeInfected(infected: AttachmentRecord, signature: string): Promise<void> {
-    const fields = { attachmentId: infected.id, engine: this.scanner.engine, signature };
+  /**
+   * Removes the object of an infected or password-protected file and records that it is gone.
+   * When either step fails the row keeps no such record, and the rescan calls this again.
+   */
+  async removeRefusedObject(file: AttachmentRecord, signature?: string): Promise<boolean> {
+    const fields = {
+      attachmentId: file.id,
+      engine: this.scanner.engine,
+      ...(signature === undefined ? {} : { signature }),
+    };
     try {
-      await callStorage(() => this.storage.delete(infected.storageKey));
+      await callStorage(() => this.storage.delete(file.storageKey));
+      await this.repository.markObjectRemoved(file, this.runtime.now());
     } catch (error) {
       this.logger.warn(
         { ...fields, ...failureFields(error) },
-        'Could not remove an infected object; an orphan sweep removes it once deletion is on',
+        'Could not remove a refused object; the rescan tries again',
       );
-      return;
+      return false;
     }
-    this.logger.warn(fields, 'Attachment is infected and was removed');
+    this.logger.warn(
+      fields,
+      file.status === 'infected'
+        ? 'Attachment is infected and was removed'
+        : 'Attachment is password-protected and was refused',
+    );
+    return true;
   }
 }

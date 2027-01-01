@@ -225,6 +225,29 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
+  async *readStream(key: string, signal?: AbortSignal): AsyncIterable<Uint8Array> {
+    try {
+      const output = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+        stopOn(signal),
+      );
+      if (!(output.Body instanceof Readable)) {
+        throw new Error('The provider returned no readable body.');
+      }
+      let sizeBytes = 0;
+      // Leaving the loop early destroys the stream, which releases the connection.
+      for await (const chunk of output.Body as AsyncIterable<Buffer>) {
+        sizeBytes += chunk.length;
+        yield chunk;
+      }
+      if (sizeBytes !== output.ContentLength) {
+        throw new Error('The object body ended before its declared length.');
+      }
+    } catch (error) {
+      throw new ObjectStorageError('readStream', { cause: error });
+    }
+  }
+
   async list(input: ListInput): Promise<ObjectListing> {
     try {
       const output = await this.client.send(

@@ -90,9 +90,9 @@ describe('the queue of due timers', () => {
             ? ', contract_id'
             : '';
       await postgres.adminPool.query(
-        `insert into ${table} (tenant_id, project_id, instance_id, step_id, kind, fire_at, status, party_org_id, participant_id${columns})
-         select tenant_id, project_id, instance_id, gen_random_uuid(), 'reminder', now() - interval '1 day', 'cancelled', party_org_id, participant_id${columns}
-           from ${table}, generate_series(1, 3000)`,
+        `insert into ${table} (tenant_id, project_id, instance_id, step_id, kind, level, fire_at, status, party_org_id, participant_id${columns})
+         select tenant_id, project_id, instance_id, step_id, 'reminder', history.n, now() - interval '1 day', 'cancelled', party_org_id, participant_id${columns}
+           from ${table}, generate_series(1, 3000) as history(n)`,
       );
     }
     await postgres.adminPool.query('analyze');

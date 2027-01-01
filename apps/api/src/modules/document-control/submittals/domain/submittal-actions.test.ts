@@ -17,6 +17,8 @@ const at = (
   previousRevision: 'none',
   hasDecision: false,
   submitterId: null,
+  sharedOutside: false,
+  wasSent: true,
   ...over,
 });
 const inReview = at('in_review', { submitterId: AUTHOR });
@@ -28,15 +30,20 @@ describe('the commands a caller is offered', () => {
     ['rejected', ['withdraw', 'startRevision']],
     ['approved', []],
     ['approved_with_comments', []],
-    ['withdrawn', []],
+    ['withdrawn', ['startRevision']],
   ] as const)('on a %s submittal: %j', (state, offered) => {
     expect(actionsFor(at(state), all)).toEqual(offered);
   });
 
   it('offers a recall to whoever sent it, until a step has a decision', () => {
-    expect(actionsFor(inReview, all)).toEqual(['recall']);
-    expect(actionsFor(inReview, { ...all, userId: 'a colleague' })).toEqual([]);
-    expect(actionsFor({ ...inReview, hasDecision: true }, all)).toEqual([]);
+    expect(actionsFor(inReview, all)).toEqual(['recall', 'withdraw']);
+    expect(actionsFor(inReview, { ...all, userId: 'a colleague' })).toEqual(['withdraw']);
+    expect(actionsFor({ ...inReview, hasDecision: true }, all)).toEqual(['withdraw']);
+    expect(actionsFor({ ...inReview, sharedOutside: true }, all)).toEqual(['withdraw']);
+  });
+
+  it('offers no new revision of a draft that was withdrawn before it was ever sent', () => {
+    expect(actionsFor(at('withdrawn', { wasSent: false }), all)).toEqual([]);
   });
 
   it('offers no withdrawal of a draft that follows an approval', () => {

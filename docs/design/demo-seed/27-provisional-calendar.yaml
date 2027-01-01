@@ -10,6 +10,7 @@ provisional_calendar:
     - id: 'mtg-016'
       number: 'MOM-LH-COR-001'
       title: 'CCTV coordination with the ceilings subcontractor'
+      title_ar: 'تنسيق كاميرات المراقبة مع مقاول الأسقف'
       status: 'scheduled'
       held_day: null
       scheduled_day: 3

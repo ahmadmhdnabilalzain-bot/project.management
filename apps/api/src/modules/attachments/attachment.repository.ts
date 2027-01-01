@@ -16,14 +16,25 @@ import {
 } from 'drizzle-orm';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { Database } from '../../platform/database/database.js';
-import { attachments, grtAttachments, tenants } from '../../platform/database/schema/index.js';
+import {
+  type AttachmentRefusalReason,
+  attachments,
+  grtAttachments,
+  tenants,
+} from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
 import { addedByPeople } from './record-files.js';
 
 export type NewAttachment = Omit<
   AttachmentRecord,
-  'updatedAt' | 'rowVersion' | 'scanAttempts' | 'scannedAt' | 'completionLeaseUntil'
+  | 'updatedAt'
+  | 'rowVersion'
+  | 'scanAttempts'
+  | 'scannedAt'
+  | 'completionLeaseUntil'
+  | 'refusalReason'
+  | 'objectRemovedAt'
 >;
 
 /** The tenant and project a query runs under: both bound in the transaction for row-level security. */
@@ -72,6 +83,8 @@ export interface AttachmentTransition extends RowAddress {
   readonly countScanAttempt?: boolean;
   /** Sets `scanned_at`: a scan that reached a verdict. */
   readonly scannedAt?: Date;
+  /** Refuses the file for good, with the reason its uploader is told. */
+  readonly refusalReason?: AttachmentRefusalReason;
 }
 
 /** Takes the completion lease of a pending row, if nobody holds it. */
@@ -123,6 +136,8 @@ export abstract class AttachmentRepository {
   /** `undefined` when the row changed, left `pending_upload`, or its lease is held. */
   abstract claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined>;
   abstract releaseCompletion(release: CompletionRelease): Promise<void>;
+  /** Records that the object of an infected or refused file is gone. */
+  abstract markObjectRemoved(file: RowAddress & { readonly id: string }, now: Date): Promise<void>;
   /** `undefined` when the row changed since it was read. */
   abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
 }
@@ -287,6 +302,16 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     return withAddress(row, claim);
   }
 
+  async markObjectRemoved(file: RowAddress & { readonly id: string }, now: Date): Promise<void> {
+    const files = tableOf(file);
+    await this.database.withScope(scopeOfRow(file), (tx) =>
+      tx
+        .update(files)
+        .set({ objectRemovedAt: now, updatedAt: now, rowVersion: sql`${files.rowVersion} + 1` })
+        .where(and(eq(files.id, file.id), isNull(files.objectRemovedAt))),
+    );
+  }
+
   async releaseCompletion(release: CompletionRelease): Promise<void> {
     const attachments = tableOf(release);
     await this.database.withScope(scopeOfRow(release), (tx) =>
@@ -315,6 +340,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
           completionLeaseUntil: null,
           ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
           ...(change.scannedAt === undefined ? {} : { scannedAt: change.scannedAt }),
+          ...(change.refusalReason === undefined ? {} : { refusalReason: change.refusalReason }),
           ...(change.countScanAttempt === true
             ? { scanAttempts: sql`${attachments.scanAttempts} + 1` }
             : {}),

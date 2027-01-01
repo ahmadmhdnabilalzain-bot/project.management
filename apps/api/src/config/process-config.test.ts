@@ -11,12 +11,14 @@ import {
   loadWorkerConfig,
 } from './process-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm?sslmode=verify-full';
 const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full';
 const BASE = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
 };
@@ -40,6 +42,9 @@ const WORKER_ENV = {
   S3_SECRET_ACCESS_KEY: 'sweeper-secret',
   S3_DOCUMENT_ACCESS_KEY_ID: 'documents',
   S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret',
+  RENDERER_URL: 'http://renderer:3000',
+  RENDERER_USERNAME: 'worker',
+  RENDERER_PASSWORD: 'renderer-password',
 };
 
 const problems = (load: () => unknown): string[] => {
@@ -220,6 +225,31 @@ describe('worker configuration', () => {
   });
 });
 
+describe('the renderer of the document jobs in production', () => {
+  const without = {
+    ...WORKER_ENV,
+    RENDERER_URL: undefined,
+    RENDERER_USERNAME: undefined,
+    RENDERER_PASSWORD: undefined,
+  };
+
+  it('is required while document control is on', () => {
+    expect(() => loadWorkerConfig(without, { withRelay: false })).toThrow(/RENDERER_URL/);
+  });
+
+  it('is not required outside the production profile', () => {
+    const demo = { ...without, DEPLOYMENT_PROFILE: 'demo' };
+
+    expect(loadWorkerConfig(demo, { withRelay: false }).renderer).toBeNull();
+  });
+
+  it('is not required when document control is off', () => {
+    const off = { ...without, MODULES_DISABLED: 'quality,document-control' };
+
+    expect(loadWorkerConfig(off, { withRelay: false }).renderer).toBeNull();
+  });
+});
+
 describe('the deployment profile in a production build', () => {
   const loaders = [
     ['relay', (env: Record<string, string>) => loadRelayConfig({ ...RELAY_ENV, ...env })],
@@ -378,5 +408,15 @@ describe('the abandoned-upload sweeper', () => {
     expect(
       problems(() => loadSweeperConfig({ ...env, ATTACHMENT_SWEEPER_DATABASE_URL: url })),
     ).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
+  });
+});
+
+describe('the drawing converter of the worker', () => {
+  const python = (env: Record<string, string>) =>
+    loadWorkerConfig({ ...WORKER_ENV, ...env }, { withRelay: false }).drawingConverterPython;
+
+  it('is used only where drawings are converted', () => {
+    expect(python({})).toBeNull();
+    expect(python({ DRAWING_CONVERSION_ENABLED: 'true' })).toBe('/opt/pm-cad/bin/python');
   });
 });

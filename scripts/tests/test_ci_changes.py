@@ -116,6 +116,7 @@ class ClassifyTests(unittest.TestCase):
     def test_helm_flag_for_chart_makefile_checks_and_workflows(self):
         for path in (
             "infra/helm/pm-platform/values.yaml",
+            "infra/clamav/clamd.conf",
             "infra/helm/pm-platform/templates/web-deployment.yaml",
             "Makefile",
             "scripts/tests/check_helm_chart.py",

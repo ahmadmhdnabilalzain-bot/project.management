@@ -1,5 +1,7 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import {
@@ -14,9 +16,15 @@ import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ResponsibilityModule } from '../platform/responsibility/responsibility.module.js';
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
+import { blockerAttachments } from './blocker.attachments.js';
+import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { BlockerAccess } from './blocker.access.js';
 import { BlockerCommands } from './blocker.commands.js';
+import { blockerPinSource } from './blocker.pins.js';
 import { BlockerController } from './blocker.controller.js';
+import { BlockerEditing } from './blocker.editing.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
+import { BlockerReading } from './blocker.reading.js';
 import { BlockerRepository } from './blocker.repository.js';
 import { setLocationLoader } from './blocker.resource.js';
 import { BlockerService } from './blocker.service.js';
@@ -28,11 +36,22 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [DepartureTakeBacksModule, IdempotencyModule, ResponsibilityModule],
+  imports: [
+    AttachmentsModule,
+    DepartureTakeBacksModule,
+    IdempotencyModule,
+    PinSourcesModule,
+    ResponsibilityModule,
+  ],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
     { provide: BlockerSources, useFactory: () => new BlockerSources() },
+    {
+      provide: BlockerReading,
+      inject: [BlockerRepository],
+      useFactory: (repository: BlockerRepository): BlockerReading => new BlockerReading(repository),
+    },
     {
       provide: BlockerService,
       inject: [
@@ -88,6 +107,19 @@ import { Blockers, BlockerSources } from './blockers.port.js';
       },
     },
     {
+      provide: BlockerEditing,
+      inject: [BlockerRepository, MoneyGuard, AuditWriter, PinoLogger],
+      useFactory: (
+        repository: BlockerRepository,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): BlockerEditing => {
+        logger.setContext(BlockerEditing.name);
+        return new BlockerEditing({ repository, moneyGuard, audit, clock: systemClock, logger });
+      },
+    },
+    {
       provide: BlockerCommands,
       inject: [BlockerService, BlockerLifecycleService, IdempotencyService],
       useFactory: (
@@ -105,9 +137,13 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
     @Inject(DepartureTakeBacks) private readonly departures: DepartureTakeBacks,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(PinSources) private readonly pins: PinSources,
   ) {}
 
   onModuleInit(): void {
+    this.attachable.register(blockerAttachments(this.database, this.repository));
+    this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.departures.countAs('openBlockers', (tx, projectId, orgId) =>
       this.repository.countOpenOf(tx, projectId, orgId),
     );

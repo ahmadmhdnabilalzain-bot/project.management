@@ -23,6 +23,10 @@ export interface Formatters {
   number(value: number, options?: Intl.NumberFormatOptions): string;
   date(value: Date | number): string;
   dateTime(value: Date | number): string;
+  /** Hours and minutes. */
+  time(value: Date | number): string;
+  /** Chosen parts of a date, such as the weekday or the month and year. */
+  dateParts(value: Date | number, parts: Intl.DateTimeFormatOptions): string;
 }
 
 export interface FormatterOptions {
@@ -30,6 +34,9 @@ export interface FormatterOptions {
   readonly digits?: DigitSystem;
   readonly timeZone?: string;
 }
+
+/** A date never breaks inside a sentence; a date and its time may part at the comma. */
+const whole = (text: string) => text.replace(/(?<![,،])[ \u202f]/g, '\u00a0');
 
 /** Locale-aware formatting. All formatting goes through here, never `toLocaleString` ad hoc. */
 export function createFormatters({
@@ -43,15 +50,21 @@ export function createFormatters({
     language === 'ar'
       ? { day: 'numeric', month: 'long', year: 'numeric' }
       : { dateStyle: 'medium' };
+  // A date style cannot be mixed with single time fields, so Arabic names each of them.
+  const dateTimeStyle: Intl.DateTimeFormatOptions =
+    language === 'ar'
+      ? { ...dateStyle, hour: 'numeric', minute: '2-digit', second: '2-digit' }
+      : { dateStyle: 'medium', timeStyle: 'medium' };
   return {
     locale,
     number: (value, options) => new Intl.NumberFormat(locale, options).format(value),
-    date: (value) => new Intl.DateTimeFormat(locale, { ...dateStyle, timeZone }).format(value),
+    date: (value) =>
+      whole(new Intl.DateTimeFormat(locale, { ...dateStyle, timeZone }).format(value)),
     dateTime: (value) =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'medium',
-        timeZone,
-      }).format(value),
+      whole(new Intl.DateTimeFormat(locale, { ...dateTimeStyle, timeZone }).format(value)),
+    time: (value) =>
+      whole(new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone }).format(value)),
+    dateParts: (value, parts) =>
+      whole(new Intl.DateTimeFormat(locale, { ...parts, timeZone }).format(value)),
   };
 }

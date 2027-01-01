@@ -1,10 +1,14 @@
-import type { SubmittalDetail, SubmittalFileRole } from '@pm/contracts';
+import { PROBLEM_CODES, type SubmittalDetail, type SubmittalFileRole } from '@pm/contracts';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
 import { Button, buttonStyles, ErrorState, Select } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { FILE_ROLES_OF_KIND } from './file-roles';
 import { useUploadFile } from './file-queries';
+
+const isLocked = (error: Error): boolean =>
+  error instanceof ApiError && error.code === PROBLEM_CODES.attachmentEncrypted;
 
 /** Chooses what a file is, then the file. A failed upload keeps both, to be sent again. */
 export function UploadForm({
@@ -110,7 +114,10 @@ export function UploadForm({
       {upload.error && (
         <ErrorState
           title={t('submittals.files.failed')}
-          description={t('submittals.files.failedBody')}
+          // The same locked file would be refused again, and the refused one holds up the submit.
+          description={t(
+            isLocked(upload.error) ? 'submittals.files.refusedBody' : 'submittals.files.failedBody',
+          )}
           error={upload.error}
           headingLevel={3}
         />

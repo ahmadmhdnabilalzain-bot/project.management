@@ -68,7 +68,11 @@ export function submittalDeparture(dependencies: DepartureDependencies): Departu
       if (before === null || instance === null) {
         throw new Error(`Submittal ${recordId} is under review and cannot be read.`);
       }
-      await engine.systemWithdraw(tx, { instanceId: instance.id, reasonCode: 'cancelled' });
+      await engine.systemWithdraw(tx, {
+        instanceId: instance.id,
+        reasonCode: 'cancelled',
+        returnsToAuthor: true,
+      });
       const after = await repository.find(tx, projectId, recordId);
       if (after === null) throw new Error(`Submittal ${recordId} cannot be read back.`);
       await audit.record(tx, {

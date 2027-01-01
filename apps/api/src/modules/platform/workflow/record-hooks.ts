@@ -27,6 +27,7 @@ export interface RecordHooksInput {
   readonly transition: Transition;
   readonly cause: HookCause;
   readonly logger: HookLogger;
+  readonly returnsToAuthor?: true;
 }
 
 export interface HookLogger {
@@ -169,6 +170,7 @@ async function runClosed(
       decisiveOutcome: state.decisiveOutcome,
       cycle: state.cycle,
       closedBy: state.closedBy ?? 'user',
+      ...(input.returnsToAuthor ? { returnsToAuthor: input.returnsToAuthor } : {}),
     });
     followOn = result?.followOn;
   });

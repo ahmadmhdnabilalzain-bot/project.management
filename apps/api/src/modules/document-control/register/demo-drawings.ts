@@ -70,4 +70,12 @@ export const DEMO_DRAWINGS: readonly DemoDrawing[] = [
     drawingType: 'shop_drawing',
     revisions: ['shared'],
   },
+  {
+    number: 'ARC-SD-501',
+    ownerCompany: 'gc-ironbark',
+    titleEn: 'Level 5 toilet core, shop drawing',
+    disciplineCode: 'ARC',
+    drawingType: 'shop_drawing',
+    revisions: ['shared'],
+  },
 ];

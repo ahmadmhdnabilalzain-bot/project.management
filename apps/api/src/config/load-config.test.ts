@@ -2,9 +2,11 @@ import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 /** Object storage is mandatory in production (attachments); dummy values, never real credentials. */
 const storageEnvironment = {
+  ...TEST_SCANNER,
   S3_REGION: 'auto',
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
@@ -60,6 +62,7 @@ describe('loadConfig', () => {
       ...authTestEnvironment,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      ...TEST_SCANNER,
       ...TEST_INSTALLATION,
       TELEMETRY_MODE: 'off',
     });
@@ -137,6 +140,7 @@ describe('production configuration guard', () => {
   const production = {
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
+    ...TEST_SCANNER,
     ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
@@ -358,5 +362,17 @@ describe('object storage (generic S3) configuration', () => {
     });
 
     expect(error.issues.map((issue) => issue.variable)).toEqual(['S3_FORCE_PATH_STYLE']);
+  });
+});
+
+describe('drawing conversion', () => {
+  it('accepts no DXF upload until it is switched on', () => {
+    const off = loadConfig(validEnvironment).attachments;
+    const on = loadConfig({ ...validEnvironment, DRAWING_CONVERSION_ENABLED: 'true' }).attachments;
+
+    expect(off.allowedContentTypes).not.toContain('image/vnd.dxf');
+    expect(off.drawingConversion).toBe(false);
+    expect(on.allowedContentTypes).toContain('image/vnd.dxf');
+    expect(on.drawingConversion).toBe(true);
   });
 });

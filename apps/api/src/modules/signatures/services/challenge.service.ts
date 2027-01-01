@@ -35,6 +35,7 @@ export interface IssuedChallenge {
   readonly subjectSha256: string;
   readonly intent: IntentText;
   readonly attachments: SignableRecord['attachments'];
+  readonly shown: SignableRecord['shown'];
   readonly expiresAt: Date;
 }
 
@@ -91,8 +92,8 @@ export class ChallengeService {
       { challengeId, recordType: record.recordType, recordId: record.recordId },
       'Signature challenge created',
     );
-    const { ref, attachments } = record;
-    return { challengeId, ref, subjectSha256, intent, attachments, expiresAt };
+    const { ref, attachments, shown } = record;
+    return { challengeId, ref, subjectSha256, intent, attachments, shown, expiresAt };
   }
 
   private async signable(
@@ -106,6 +107,7 @@ export class ChallengeService {
       stepId: request.stepId,
       outcome: request.outcome,
       commentSha256: request.commentSha256,
+      resubmissionDueOn: request.resubmissionDueOn,
       forUpdate: false,
     });
     // One answer for a record that does not exist and one the caller may not see.
@@ -121,6 +123,7 @@ export class ChallengeService {
     if (record.rowVersion !== request.expectedVersion) {
       throw new SignatureRefusedError('staleVersion', 'The record changed since you opened it.');
     }
+    if (record.unready !== undefined) throw record.unready;
     if (!record.intents.includes(request.intentCode)) {
       throw new SignatureRefusedError(
         'referenceInvalid',

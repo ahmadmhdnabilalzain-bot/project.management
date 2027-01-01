@@ -80,11 +80,13 @@ describe('blocker routes', () => {
     // Exactly these: no clientId, author or other internal column leaves the server.
     expect(Object.keys(one.json<object>()).sort()).toEqual([
       'acknowledgedAt',
+      'actions',
       'blockedOrgId',
       'blockingOrgId',
       'causeAuthorityKind',
       'causeClass',
       'closedAt',
+      'companies',
       'createdAt',
       'crewIdleCount',
       'description',
@@ -92,7 +94,9 @@ describe('blocker routes', () => {
       'escalationLevel',
       'estimatedDelayDays',
       'expectedClearDate',
+      'files',
       'hasCost',
+      'history',
       'id',
       'impactLevel',
       'lang',

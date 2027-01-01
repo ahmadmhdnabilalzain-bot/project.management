@@ -19,8 +19,10 @@ import { readLinkSeconds } from './attachment-link-lifetime.js';
 import { isDownloadable } from './attachment-status.js';
 import {
   AttachmentContentTypeNotAllowedError,
+  AttachmentEncryptedError,
   AttachmentFilenameInvalidError,
   AttachmentNotFoundError,
+  AttachmentRecordClosedError,
   AttachmentRecordInvalidError,
   AttachmentTooLargeError,
 } from './attachment.errors.js';
@@ -79,6 +81,14 @@ interface Decision {
  * one, and has the scanner reach a verdict. Only `clean` files are ever served, and only through a
  * parent record the caller may read.
  */
+/** What a confirmation answers: a file refused by its scan is an error with its own message. */
+function accepted(scanned: AttachmentRecord): AttachmentRecord {
+  if (scanned.refusalReason === 'encrypted') {
+    throw new AttachmentEncryptedError();
+  }
+  return scanned;
+}
+
 @Injectable()
 export class AttachmentService {
   constructor(
@@ -129,6 +139,7 @@ export class AttachmentService {
     }
     const record = { recordType: request.recordType, recordId: request.recordId };
     await this.requireAttachable(caller, record, new AttachmentRecordInvalidError());
+    await this.requireOpenRecord(caller, record);
     const file = { record, filename, contentType, sizeBytes: request.sizeBytes };
     return (tx) => this.issueSlot(caller, file, tx);
   }
@@ -203,17 +214,23 @@ export class AttachmentService {
     }
     // Hashing and scanning both read the whole file, so both run inside the slot.
     if (attachment.status !== 'pending_upload') {
-      return this.hashing.use(attachment.sizeBytes, () => this.scans.scan(attachment));
+      return accepted(
+        await this.hashing.use(attachment.sizeBytes, () => this.scans.scan(attachment)),
+      );
     }
     const { repository, runtime, logger } = this;
-    // Asked again where the file joins the record: it may have been submitted since the slot.
+    // Asked again where the file joins the record: it may have been closed since the slot.
+    await this.requireOpenRecord(caller, attachment);
+    // The same for a submittal, which holds the answer under its own lock.
     const admit =
       attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
-    return this.hashing.use(attachment.sizeBytes, async () =>
-      this.scans.scan(
-        await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-          completion.confirm(leased, sha256, admit),
+    return accepted(
+      await this.hashing.use(attachment.sizeBytes, async () =>
+        this.scans.scan(
+          await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
+            completion.confirm(leased, sha256, admit),
+          ),
         ),
       ),
     );
@@ -333,6 +350,13 @@ export class AttachmentService {
     );
   }
 
+  private async requireOpenRecord(
+    caller: AttachmentCaller,
+    record: RecordReference,
+  ): Promise<void> {
+    if (!(await this.policy.takesFiles(caller, record))) throw new AttachmentRecordClosedError();
+  }
+
   /** A caller who may not know of the record learns nothing about its module either. */
   private async requireView(decision: Decision): Promise<void> {
     if (!(await this.policy.canView(decision.caller, decision.record))) {
@@ -394,7 +418,9 @@ export class AttachmentService {
       record: attachment,
       resourceId: id,
     });
-    if (this.isKeptFrom(caller, attachment)) {
+    const kept =
+      this.isKeptFrom(caller, attachment) || !(await this.policy.mayReadFile(caller, attachment));
+    if (kept) {
       this.logHidden(caller, id);
       throw new AttachmentNotFoundError();
     }

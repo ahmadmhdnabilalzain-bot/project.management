@@ -17,6 +17,9 @@ Not built:
 - Drawings and submittals: the receiver reads them, but what their modules reserve for the company
   that made them (a new revision, publish, issue, change, send) moves to nobody, and companies that
   join later are not given its published drawings.
+- Requests for information, their answers and payment claims move too. The receiver reads them and
+  cannot act on them. A claim's amount does not move: only the company that wrote it reads it
+  (L-062), and the preview says so.
 - A route to suspend a company at once, and asking for the password again before a removal.
 - A list of what was handed over: the audit log keeps hashes, not the records.
 

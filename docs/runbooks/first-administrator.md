@@ -23,18 +23,36 @@ values as the API's; with another root key the API cannot read what the command 
 
 ## Run
 
-In the API image:
+Run it **by hand in a terminal**, never as a job whose output is collected: the link is printed once
+on standard output, and whoever reads it can become the administrator until it is used. Open a shell
+in a running API container. On a cluster, for example:
 
 ```sh
-DATABASE_MIGRATION_URL=<owner connection> node dist/modules/tenancy/cli/install-first-admin.js \
+kubectl exec -it deploy/<api deployment> -- bash
+```
+
+Use `bash`: the image's `sh` cannot read without echo.
+
+Type the owner's connection string so that it stays out of the shell history and the process list:
+
+```sh
+read -rs -p 'Owner connection string: ' DATABASE_MIGRATION_URL && export DATABASE_MIGRATION_URL
+```
+
+Then, in the same shell:
+
+```sh
+node dist/modules/tenancy/cli/install-first-admin.js \
   --company "<host company>" --party-type developer \
   --display-name "<name>" --email <address>
 ```
 
 In a checkout: `pnpm --filter @pm/api install:first-admin -- <the same flags>`.
 
+When the work is done, run `unset DATABASE_MIGRATION_URL` and leave the shell.
+
 `--party-type` is the host's kind: `developer`, `pmc`, `lead_consultant` or `mep_consultant`. A
-company of that exact name that already exists becomes the host.
+company of that exact name that already exists becomes the host, if it is recorded as that kind.
 
 The last line of the output is the link. Send it to the person by a private channel. It is shown
 once and works once, for **72 hours**. Do not paste it into a ticket or a log.
@@ -42,6 +60,85 @@ once and works once, for **72 hours**. Do not paste it into a ticket or a log.
 After accepting, the person holds `tenant_admin` and `organisation_admin`, and sees no project data
 until they are seated on a project. The audit chain records the invitation and the acceptance,
 without the name or the address.
+
+## Fill the lists
+
+An installation also needs its site trades, its staff-document catalogue and its site checklists.
+Without them, for example, nobody can be added to a site roster. In the same shell, first see what
+the command would add, then add it:
+
+```sh
+node dist/installation-setup/cli/install-lists.js
+node dist/installation-setup/cli/install-lists.js --execute
+```
+
+In a checkout: `pnpm --filter @pm/api install:lists -- --execute`.
+
+It needs no link to be accepted first. Run it again after an upgrade: it adds what the new release
+ships. It leaves the rows the company has changed, with one exception: a staff-document requirement
+that states a law is taken over, and a document type the company had switched off is switched on
+again where a law needs it. A run that changes something is in the audit chain as
+`installation.lists_filled`. A warning that names codes means the company already uses them for rows
+of its own, or for a trade under other names, so the shipped rows were left out.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | done, or the dry run is reported |
+| 1 | refused, nothing changed: `NO_INSTALLATION`, `NO_HOST_COMPANY` or `MANY_TENANTS` |
+| 2 | bad flags, bad configuration, or a failure: fix what the log names, and run again |
+
+## A project, its companies and their people
+
+The host's administrator does this in the product, in this order:
+
+1. **Project.** Create it. The host company takes part in it from the start.
+2. **Company.** Put each other company on record. A company that is on record only (a
+   subcontractor) has no login and no seats.
+3. **Appointment.** Appoint the company to the project.
+4. **Invitation.** Invite the company's administrator, and pass on the link.
+5. **Activation.** Activate the appointment once the administrator has signed in. A company whose
+   administrator had already signed in is active at once.
+
+The list of a project's companies shows what each `invited` appointment waits for: `acceptance`
+(the administrator has not signed in) or `activation` (step 5 is due).
+
+A guest company's roles count only while it is appointed to a project. An administrator who signs in
+before that is told "Your company is not appointed to a project", and nothing of the company opens
+until the appointment is made.
+
+### Who seats whom
+
+| Person | Invited by | Seated and given roles by |
+| --- | --- | --- |
+| Of the host company | the host's administrator | the host's administrator |
+| Administrator of another company | the host's administrator | the host's administrator |
+| Anybody else of another company | that company's administrator | that company's administrator |
+
+Nobody gives or takes their own role. The one exception: while the host has only one administrator
+who has signed in, that person may seat themselves, and end that seat. The audit entry says so.
+
+The host's administrator may take anybody off a project; that company's administrators are told.
+A company's own administrator takes its people off too, but not while a person is the only one who
+can act on an open review step: have the step reassigned first. Removing a member from a company
+ends their seats and staff roles there, with the same rule.
+
+Then add the project's work packages and locations:
+[structure import](project-structure-import.md).
+
+## A mistyped company or person name
+
+Before anybody has signed in, run the first command again with the right names and
+`--correct-names`:
+
+```sh
+node dist/modules/tenancy/cli/install-first-admin.js --correct-names \
+  --company "<right company name>" --party-type developer \
+  --display-name "<right name>" --email <address>
+```
+
+It renames the company and the person, issues a new link and ends the earlier one. The correction is
+in the audit chain as `installation.names_corrected`. The company kind is not corrected this way.
+Once anybody has signed in, the command changes no name.
 
 ## The link expired, or the address was wrong
 
@@ -59,7 +156,9 @@ the earlier one. The address may differ.
 | Reason | What it means |
 | --- | --- |
 | `ADMIN_EXISTS` | an administrator already has a login: invite further people from the product |
-| `REQUEST_DIFFERS` | an earlier run used another company or person name: use those |
+| `REQUEST_DIFFERS` | an earlier run used another company or person name: use those, or `--correct-names` |
+| `COMPANY_TYPE_DIFFERS` | the company of that name is recorded as another kind: use its `--party-type` |
+| `ADMIN_REMOVED` | the only administrator was removed, and the command cannot bring one back |
 | `MANY_TENANTS` | the database is not a one-client installation |
 
 A failure after the records are made (the key store is sealed, say) leaves a person without a link.
@@ -67,4 +166,5 @@ That is safe: nobody can sign in as them. Fix the cause and run the command agai
 
 ## A lost administrator
 
-Not built yet. The command refuses as soon as an administrator has a login.
+Not built yet. The command refuses as soon as an administrator has a login, or when the only
+administrator was removed.

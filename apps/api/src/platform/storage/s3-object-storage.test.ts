@@ -137,6 +137,32 @@ describe('S3ObjectStorage digest against a misbehaving provider', () => {
 
     expect(performance.now() - started).toBeLessThan(5_000);
   });
+
+  const read = async (storage: S3ObjectStorage, signal?: AbortSignal): Promise<number> => {
+    let bytes = 0;
+    for await (const chunk of storage.readStream('k', signal)) bytes += chunk.length;
+    return bytes;
+  };
+
+  it('passes a whole body on, piece by piece', async () => {
+    const storage = await provider((response) => response.end('x'.repeat(100)));
+
+    await expect(read(storage)).resolves.toBe(100);
+  });
+
+  it('never ends a stream quietly when the connection is cut', async () => {
+    const storage = await provider((response) => response.write('x', () => response.destroy()));
+
+    await expect(read(storage)).rejects.toBeInstanceOf(ObjectStorageError);
+  });
+
+  it('stops reading a stalled body when the caller gives up', async () => {
+    const storage = await provider((response) => response.write('x'.repeat(10)));
+
+    await expect(read(storage, AbortSignal.timeout(500))).rejects.toBeInstanceOf(
+      ObjectStorageError,
+    );
+  });
 });
 
 describe('S3ObjectStorage against a provider that accepts and never answers', () => {

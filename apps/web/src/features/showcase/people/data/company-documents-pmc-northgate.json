@@ -1,0 +1,22 @@
+[
+  {
+    "id": "cd-003",
+    "companyId": "pmc-northgate",
+    "type": "O-TRADE",
+    "number": "999-TRADE-003",
+    "day": 127
+  },
+  {
+    "id": "cd-004",
+    "companyId": "pmc-northgate",
+    "type": "O-VAT",
+    "number": "999-VAT-004"
+  },
+  {
+    "id": "cd-005",
+    "companyId": "pmc-northgate",
+    "type": "O-INS-PI",
+    "number": "999-INS-PI-005",
+    "day": 209
+  }
+]

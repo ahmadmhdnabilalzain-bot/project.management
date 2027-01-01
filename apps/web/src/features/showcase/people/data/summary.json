@@ -1,0 +1,631 @@
+{
+  "groups": [
+    {
+      "companyId": "gc-ironbark",
+      "fourWeeksAgo": 58,
+      "deployed": 62,
+      "trades": [
+        {
+          "trade": "General labourer",
+          "total": 14
+        },
+        {
+          "trade": "Steel fixer",
+          "total": 11
+        },
+        {
+          "trade": "Mason",
+          "total": 11
+        },
+        {
+          "trade": "Carpenter",
+          "total": 11
+        },
+        {
+          "trade": "Scaffolder",
+          "total": 6
+        },
+        {
+          "trade": null,
+          "total": 9
+        }
+      ],
+      "today": {
+        "present": 56,
+        "late": 3,
+        "absent": 6,
+        "blocked": 0
+      },
+      "blockedAtGate": 0,
+      "categories": {
+        "rightToWork": {
+          "valid": 60,
+          "expiring": 2,
+          "expired": 0
+        },
+        "insurance": {
+          "valid": 61,
+          "expiring": 1,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 62,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 46,
+          "expiring": 2,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "mep-palmcool",
+      "fourWeeksAgo": 26,
+      "deployed": 30,
+      "trades": [
+        {
+          "trade": "Electrician",
+          "total": 10
+        },
+        {
+          "trade": "HVAC technician",
+          "total": 6
+        },
+        {
+          "trade": null,
+          "total": 14
+        }
+      ],
+      "today": {
+        "present": 28,
+        "late": 1,
+        "absent": 0,
+        "blocked": 2
+      },
+      "blockedAtGate": 2,
+      "categories": {
+        "rightToWork": {
+          "valid": 25,
+          "expiring": 3,
+          "expired": 2
+        },
+        "insurance": {
+          "valid": 30,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 30,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 12,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "dom-quillon-hvac",
+      "fourWeeksAgo": 14,
+      "deployed": 14,
+      "trades": [
+        {
+          "trade": "HVAC technician",
+          "total": 9
+        },
+        {
+          "trade": null,
+          "total": 5
+        }
+      ],
+      "today": {
+        "present": 13,
+        "late": 1,
+        "absent": 0,
+        "blocked": 1
+      },
+      "blockedAtGate": 1,
+      "categories": {
+        "rightToWork": {
+          "valid": 11,
+          "expiring": 2,
+          "expired": 1
+        },
+        "insurance": {
+          "valid": 14,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 14,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 0,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "dom-bluewren-plumbing",
+      "fourWeeksAgo": 12,
+      "deployed": 13,
+      "trades": [
+        {
+          "trade": null,
+          "total": 13
+        }
+      ],
+      "today": {
+        "present": 12,
+        "late": 0,
+        "absent": 0,
+        "blocked": 1
+      },
+      "blockedAtGate": 1,
+      "categories": {
+        "rightToWork": {
+          "valid": 8,
+          "expiring": 4,
+          "expired": 1
+        },
+        "insurance": {
+          "valid": 13,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 13,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 0,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "dom-glasswing-facade",
+      "fourWeeksAgo": 12,
+      "deployed": 13,
+      "trades": [
+        {
+          "trade": "Glazing installer",
+          "total": 8
+        },
+        {
+          "trade": null,
+          "total": 5
+        }
+      ],
+      "today": {
+        "present": 11,
+        "late": 0,
+        "absent": 0,
+        "blocked": 2
+      },
+      "blockedAtGate": 2,
+      "categories": {
+        "rightToWork": {
+          "valid": 10,
+          "expiring": 1,
+          "expired": 2
+        },
+        "insurance": {
+          "valid": 13,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 13,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 12,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "dom-emberline-fire",
+      "fourWeeksAgo": 12,
+      "deployed": 12,
+      "trades": [
+        {
+          "trade": null,
+          "total": 12
+        }
+      ],
+      "today": {
+        "present": 11,
+        "late": 0,
+        "absent": 1,
+        "blocked": 0
+      },
+      "blockedAtGate": 0,
+      "categories": {
+        "rightToWork": {
+          "valid": 12,
+          "expiring": 0,
+          "expired": 0
+        },
+        "insurance": {
+          "valid": 12,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 12,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 10,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "dom-amberfield-boards",
+      "fourWeeksAgo": 10,
+      "deployed": 11,
+      "trades": [
+        {
+          "trade": null,
+          "total": 11
+        }
+      ],
+      "today": {
+        "present": 11,
+        "late": 0,
+        "absent": 0,
+        "blocked": 0
+      },
+      "blockedAtGate": 0,
+      "categories": {
+        "rightToWork": {
+          "valid": 10,
+          "expiring": 1,
+          "expired": 0
+        },
+        "insurance": {
+          "valid": 11,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 11,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 9,
+          "expiring": 1,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "dom-tidemark-wp",
+      "fourWeeksAgo": 9,
+      "deployed": 10,
+      "trades": [
+        {
+          "trade": null,
+          "total": 10
+        }
+      ],
+      "today": {
+        "present": 10,
+        "late": 1,
+        "absent": 0,
+        "blocked": 0
+      },
+      "blockedAtGate": 0,
+      "categories": {
+        "rightToWork": {
+          "valid": 8,
+          "expiring": 2,
+          "expired": 0
+        },
+        "insurance": {
+          "valid": 10,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 10,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 9,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "dom-meadowlark-ceilings",
+      "fourWeeksAgo": 7,
+      "deployed": 8,
+      "trades": [
+        {
+          "trade": null,
+          "total": 8
+        }
+      ],
+      "today": {
+        "present": 7,
+        "late": 0,
+        "absent": 1,
+        "blocked": 0
+      },
+      "blockedAtGate": 0,
+      "categories": {
+        "rightToWork": {
+          "valid": 7,
+          "expiring": 1,
+          "expired": 0
+        },
+        "insurance": {
+          "valid": 8,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 8,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 7,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    },
+    {
+      "companyId": "nsc-skyhollow-lifts",
+      "fourWeeksAgo": 7,
+      "deployed": 7,
+      "trades": [
+        {
+          "trade": null,
+          "total": 7
+        }
+      ],
+      "today": {
+        "present": 7,
+        "late": 0,
+        "absent": 0,
+        "blocked": 0
+      },
+      "blockedAtGate": 0,
+      "categories": {
+        "rightToWork": {
+          "valid": 7,
+          "expiring": 0,
+          "expired": 0
+        },
+        "insurance": {
+          "valid": 7,
+          "expiring": 0,
+          "expired": 0
+        },
+        "induction": {
+          "valid": 7,
+          "expiring": 0,
+          "expired": 0
+        },
+        "competency": {
+          "valid": 7,
+          "expiring": 0,
+          "expired": 0
+        }
+      }
+    }
+  ],
+  "incomplete": false,
+  "deployed": 180,
+  "days": [
+    {
+      "present": 161,
+      "late": 9,
+      "absent": 6,
+      "blocked": 0
+    },
+    {
+      "present": 161,
+      "late": 11,
+      "absent": 6,
+      "blocked": 0
+    },
+    {
+      "present": 156,
+      "late": 7,
+      "absent": 11,
+      "blocked": 0
+    },
+    {
+      "present": 164,
+      "late": 11,
+      "absent": 3,
+      "blocked": 0
+    },
+    {
+      "present": 159,
+      "late": 13,
+      "absent": 8,
+      "blocked": 0
+    },
+    {
+      "present": 160,
+      "late": 11,
+      "absent": 7,
+      "blocked": 0
+    },
+    {
+      "present": 154,
+      "late": 10,
+      "absent": 13,
+      "blocked": 0
+    },
+    {
+      "present": 159,
+      "late": 6,
+      "absent": 8,
+      "blocked": 0
+    },
+    {
+      "present": 158,
+      "late": 5,
+      "absent": 9,
+      "blocked": 0
+    },
+    {
+      "present": 159,
+      "late": 7,
+      "absent": 8,
+      "blocked": 0
+    },
+    {
+      "present": 163,
+      "late": 9,
+      "absent": 4,
+      "blocked": 0
+    },
+    {
+      "present": 161,
+      "late": 10,
+      "absent": 6,
+      "blocked": 0
+    },
+    {
+      "present": 161,
+      "late": 12,
+      "absent": 6,
+      "blocked": 1
+    },
+    {
+      "present": 161,
+      "late": 6,
+      "absent": 6,
+      "blocked": 2
+    },
+    {
+      "present": 157,
+      "late": 6,
+      "absent": 11,
+      "blocked": 2
+    },
+    {
+      "present": 156,
+      "late": 12,
+      "absent": 12,
+      "blocked": 2
+    },
+    {
+      "present": 161,
+      "late": 7,
+      "absent": 7,
+      "blocked": 3
+    },
+    {
+      "present": 164,
+      "late": 5,
+      "absent": 5,
+      "blocked": 3
+    },
+    {
+      "present": 161,
+      "late": 9,
+      "absent": 9,
+      "blocked": 3
+    },
+    {
+      "present": 166,
+      "late": 5,
+      "absent": 4,
+      "blocked": 3
+    },
+    {
+      "present": 162,
+      "late": 8,
+      "absent": 10,
+      "blocked": 3
+    },
+    {
+      "present": 164,
+      "late": 6,
+      "absent": 8,
+      "blocked": 3
+    },
+    {
+      "present": 164,
+      "late": 10,
+      "absent": 8,
+      "blocked": 3
+    },
+    {
+      "present": 163,
+      "late": 13,
+      "absent": 10,
+      "blocked": 4
+    },
+    {
+      "present": 162,
+      "late": 12,
+      "absent": 11,
+      "blocked": 5
+    },
+    {
+      "present": 166,
+      "late": 11,
+      "absent": 7,
+      "blocked": 5
+    },
+    {
+      "present": 164,
+      "late": 5,
+      "absent": 9,
+      "blocked": 5
+    },
+    {
+      "present": 164,
+      "late": 10,
+      "absent": 10,
+      "blocked": 6
+    },
+    {
+      "present": 168,
+      "late": 6,
+      "absent": 6,
+      "blocked": 6
+    },
+    {
+      "present": 166,
+      "late": 6,
+      "absent": 8,
+      "blocked": 6
+    }
+  ],
+  "deployedByWeek": [
+    167,
+    167,
+    172,
+    177,
+    180
+  ]
+}

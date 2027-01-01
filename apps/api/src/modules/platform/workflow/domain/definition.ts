@@ -43,6 +43,8 @@ export const assigneeRuleSchema = z.discriminatedUnion('kind', [
 
 const slaSchema = z.strictObject({
   due: durationSchema,
+  /** The due moment is the end of its day in the UAE, moved on past weekends and holidays. */
+  dueOnWorkingDay: z.boolean().optional(),
   /** Each reminder fires when this share of the time to the due moment has passed. */
   reminders: z
     .array(z.strictObject({ fraction: z.number().gt(0).lt(1) }))
@@ -97,6 +99,8 @@ export const stageSchema = z.union([
 export type StageDefinition = z.infer<typeof stageSchema>;
 
 export const definitionSchema = z.strictObject({
+  /** For a chain the product publishes: it replaces a published one only with a higher number. */
+  revision: z.int().positive().optional(),
   calendarRef: z.string().max(64).optional(),
   /** Where deemed acceptance comes from: the template itself, or the contract (the module then passes a clause reference). */
   deemedBasis: z.enum(['template', 'contract']).optional(),

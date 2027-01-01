@@ -8,6 +8,7 @@ import { PRODUCT_MODULES } from '@pm/contracts';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clientFolder, DEFAULT_CLIENT_DIR, masterBranding } from '../vite-plugins/client-folder';
+import { showcase } from '../vite-plugins/showcase';
 
 const WEB = resolve(import.meta.dirname, '..');
 const REPOSITORY = resolve(WEB, '..', '..');
@@ -62,6 +63,7 @@ async function buildWith(dir: string): Promise<{ text: string; files: string[] }
     logLevel: 'silent',
     plugins: [
       clientFolder(dir),
+      showcase(false),
       (await import('@vitejs/plugin-react')).default(),
       (await import('@tailwindcss/vite')).default(),
     ],
@@ -97,7 +99,7 @@ describe('the web build', () => {
   });
 
   it('is the product when the folder is empty', () => {
-    expect(plain.text).toContain('<title>MubinFlow - Project Management</title>');
+    expect(plain.text).toContain('<title>MubinFlow - Projects</title>');
     expect(plain.text).toContain('/brand/mubinflow-wordmark-ink.svg');
     expect(plain.files.filter((file) => file.startsWith('brand/client/'))).toEqual([]);
     expect(plain.text).not.toContain('Example Sites');

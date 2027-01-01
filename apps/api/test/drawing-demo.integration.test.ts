@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { sql } from 'drizzle-orm';
+import type { DemoSheet } from '../src/modules/document-control/demo-sheets.js';
 import { RecordFileLinks } from '../src/modules/attachments/record-file-links.js';
 import {
   DEMO_DRAWINGS,
@@ -20,6 +21,7 @@ import { IDS, startGrantsFixture, type GrantsFixture } from './grants/grants-fix
 import { createCapturingLogger } from './support/capturing-logger.js';
 
 interface YamlDocument {
+  register_only?: boolean;
   kind: string;
   number: string;
   title: string;
@@ -34,7 +36,10 @@ const yaml = parse(
     'utf8',
   ),
 ) as { documents: YamlDocument[] };
-const sheets = yaml.documents.filter((document) => document.kind === 'drawing');
+// `register_only` records are loaded through the API for the showcase, not by this seed.
+const sheets = yaml.documents.filter(
+  (document) => document.kind === 'drawing' && document.register_only !== true,
+);
 const DISCIPLINES: Record<string, string> = {
   architecture: 'ARC',
   structure: 'STR',
@@ -66,12 +71,17 @@ afterAll(async () => {
   await fixture.stop();
 });
 
+/** The files the seed asked to put on revisions, in the order it asked. */
+const attached: string[] = [];
+
 /** Stands in for the upload and the scan, in the transaction that creates the revision. */
 async function attachSheet(
   tx: TenantTransaction,
   caller: { tenantId: string; projectId: string; userId: string; orgId: string },
   revisionId: string,
+  sheet: DemoSheet,
 ): Promise<void> {
+  attached.push(sheet.file);
   const id = crypto.randomUUID();
   const owner = {
     tenantId: caller.tenantId,
@@ -86,7 +96,7 @@ async function attachSheet(
     recordId: revisionId,
     uploadedBy: caller.userId,
     uploadedOrgId: caller.orgId,
-    originalFilename: 'sheet.pdf',
+    originalFilename: sheet.file,
     declaredContentType: 'application/pdf',
     sizeBytes: 2048,
     storageKey: pendingKeyFor(owner, id),
@@ -107,6 +117,7 @@ const seed = () =>
     leadConsultantOrgId: IDS.consultant,
     organisationIds: new Map([
       ['lead-alder-finch', IDS.consultant],
+      ['gc-ironbark', IDS.contractor],
       ['struct-ridgeline', IDS.consultant],
       ['mep-palmcool', IDS.subcontractor],
       ['nsc-sentinel-vision', IDS.subcontractor],
@@ -115,7 +126,7 @@ const seed = () =>
   });
 
 describe('the demo drawings', () => {
-  it('are the eight sheets of the seed file', () => {
+  it('are the nine sheets of the seed file', () => {
     const fromCode = DEMO_DRAWINGS.flatMap((drawing) =>
       drawing.revisions.map((status, index) => ({
         number: drawing.number,
@@ -140,12 +151,25 @@ describe('the demo drawings', () => {
     expect(
       fromCode.sort((a, b) => a.number.localeCompare(b.number) || a.status.localeCompare(b.status)),
     ).toEqual(fromYaml);
-    expect(fromCode).toHaveLength(8);
+    expect(fromCode).toHaveLength(9);
   });
 
   it('are registered once, each revision in its state, by a company with a login', async () => {
     await seed();
     await seed();
+
+    // Each revision got its own sheet, and the second run attached nothing.
+    expect(attached).toEqual([
+      'ARC-GA-101-C.pdf',
+      'ARC-RCP-210-C.pdf',
+      'ARC-RCP-210-D.pdf',
+      'STR-SL-301-B.pdf',
+      'STR-RF-501-A.pdf',
+      'ARC-LH-401-B.pdf',
+      'MEP-HV-220-A.pdf',
+      'ELV-CC-301-B.pdf',
+      'ARC-SD-501-A.pdf',
+    ]);
 
     const { rows } = await fixture.postgres.adminPool.query<{
       owner_org_id: string;
@@ -157,7 +181,7 @@ describe('the demo drawings', () => {
     );
     expect(rows).toEqual([
       // A subcontractor on record has no login: the main contractor holds its sheets.
-      { owner_org_id: IDS.contractor, container: 'shared', revisions: 2 },
+      { owner_org_id: IDS.contractor, container: 'shared', revisions: 3 },
       { owner_org_id: IDS.consultant, container: 'archived', revisions: 1 },
       { owner_org_id: IDS.consultant, container: 'published', revisions: 5 },
     ]);
@@ -177,7 +201,12 @@ describe('the demo drawings', () => {
       return page.data.map((drawing) => drawing.disciplineCode);
     };
 
-    expect(await found(['architecture', 'ar', 'arc', 'arch'])).toEqual(['ARC', 'ARC', 'ARC']);
+    expect(await found(['architecture', 'ar', 'arc', 'arch'])).toEqual([
+      'ARC',
+      'ARC',
+      'ARC',
+      'ARC',
+    ]);
     expect(await found(['Mep'])).not.toEqual([]);
     expect(await found(['ar'])).toEqual([]);
   });
@@ -191,6 +220,7 @@ describe('the demo drawings', () => {
     expect(page.data.map((drawing) => drawing.titleEn).sort()).toEqual([
       'CCTV layout, L7 to L9 (shop drawing)',
       'HVAC ceiling void coordination, L7',
+      'Level 5 toilet core, shop drawing',
     ]);
   });
 });

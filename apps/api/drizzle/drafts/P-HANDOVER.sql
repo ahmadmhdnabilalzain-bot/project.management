@@ -78,11 +78,13 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;--> statement-breakpoint
 -- The record types a hand-over may move. Every type that uses grants is classified here or in
 -- test/grants/hand-over-types.integration.test.ts, which fails on a new one. A type the client side
--- or a consultant must not see (payment claims, subcontractor money) gets a guard of its own on
--- record_party_grant, as attendance has (0063), before it is listed.
+-- or a consultant must not see (subcontractor money) gets a guard of its own on record_party_grant,
+-- as attendance has (0063), before it is listed. A payment claim is listed because every party of
+-- its contract reads it already, and its amount is in a table of its own that only the company that
+-- wrote it reads (prv_owner_org on payment_claim_amount): no grant reaches it.
 CREATE FUNCTION "pm_grants"."hand_over_types"() RETURNS text[]
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-	SELECT ARRAY['attendance_event', 'drawing_revision', 'meeting', 'meeting_series', 'submittal', 'submittal_revision']::text[]
+	SELECT ARRAY['attendance_event', 'drawing_revision', 'meeting', 'meeting_series', 'payment_claim', 'rfi', 'rfi_answer', 'submittal', 'submittal_revision']::text[]
 $$;--> statement-breakpoint
 CREATE FUNCTION "pm_grants"."records_held_alone"(p_org_id uuid)
 RETURNS TABLE(record_type text, records bigint)

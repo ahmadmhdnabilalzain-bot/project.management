@@ -1,0 +1,2405 @@
+# PROVISIONAL: the daily site report and the plant register have no API yet (design 05 and M06), so field names may change.
+# Today's daily report and the thirty before it, and the equipment on site with its inspection certificates. In a report,
+# `day` counts the site's working days back from today (-1 is the last working day before it): no report falls on a Sunday.
+# Manpower follows the people area of the showcase (`on_site` below): a report never shows more people of a company than are
+# deployed, and today's shows those present. Winter: no midday break, one day of strong wind, one of rain. Nothing names a worker.
+# Certificate numbers are invented (999-) and no inspection body is real.
+provisional_daily_reports:
+  site_hours: {start: '06:30', end: '17:00'}
+  on_site:
+    - {company: 'dom-amberfield-boards', deployed: 11, present: 10}
+    - {company: 'dom-bluewren-plumbing', deployed: 13, present: 12}
+    - {company: 'dom-emberline-fire', deployed: 12, present: 12}
+    - {company: 'dom-glasswing-facade', deployed: 13, present: 10}
+    - {company: 'dom-meadowlark-ceilings', deployed: 8, present: 7}
+    - {company: 'dom-quillon-hvac', deployed: 14, present: 12}
+    - {company: 'dom-tidemark-wp', deployed: 10, present: 10}
+    - {company: 'gc-ironbark', deployed: 62, present: 59}
+    - {company: 'mep-palmcool', deployed: 30, present: 26}
+    - {company: 'nsc-skyhollow-lifts', deployed: 7, present: 7}
+  equipment:
+    - id: 'eqp-001'
+      kind: 'tower_crane'
+      name: 'Tower crane, 8 t'
+      name_ar: 'رافعة برجية 8 أطنان'
+      tag: 'TC-01'
+      owner_company: 'gc-ironbark'
+      certificate_number: '999-EQC-0101'
+      inspected_day: -150
+      certificate_expiry_day: 32
+      state: 'in_service'
+    - id: 'eqp-002'
+      kind: 'passenger_hoist'
+      name: 'Passenger and material hoist, mast A'
+      name_ar: 'مصعد موقع للأفراد والمواد، الصاري أ'
+      tag: 'PH-01'
+      owner_company: 'gc-ironbark'
+      certificate_number: '999-EQC-0102'
+      inspected_day: -80
+      certificate_expiry_day: 101
+      state: 'in_service'
+    - id: 'eqp-003'
+      kind: 'passenger_hoist'
+      name: 'Material hoist, mast B'
+      name_ar: 'مصعد مواد، الصاري ب'
+      tag: 'MH-02'
+      owner_company: 'gc-ironbark'
+      certificate_number: '999-EQC-0103'
+      inspected_day: -172
+      certificate_expiry_day: 9
+      state: 'in_service'
+    - id: 'eqp-004'
+      kind: 'mobile_crane'
+      name: 'Mobile crane, 50 t'
+      name_ar: 'رافعة متنقلة 50 طناً'
+      tag: 'MC-01'
+      owner_company: 'dom-glasswing-facade'
+      certificate_number: '999-EQC-0104'
+      inspected_day: -40
+      certificate_expiry_day: 142
+      state: 'in_service'
+    - id: 'eqp-005'
+      kind: 'concrete_pump'
+      name: 'Concrete line pump'
+      name_ar: 'مضخة خرسانة خطية'
+      tag: 'CP-01'
+      owner_company: 'gc-ironbark'
+      certificate_number: '999-EQC-0105'
+      inspected_day: -198
+      certificate_expiry_day: -12
+      state: 'stood_down'
+    - id: 'eqp-006'
+      kind: 'generator'
+      name: 'Temporary power generator, 250 kVA'
+      name_ar: 'مولد كهرباء مؤقت 250 ك.ف.أ'
+      tag: 'GN-01'
+      owner_company: 'gc-ironbark'
+      certificate_number: '999-EQC-0106'
+      inspected_day: -95
+      certificate_expiry_day: 87
+      state: 'in_service'
+    - id: 'eqp-007'
+      kind: 'generator'
+      name: 'Site generator, 100 kVA'
+      name_ar: 'مولد موقع 100 ك.ف.أ'
+      tag: 'GN-02'
+      owner_company: 'mep-palmcool'
+      certificate_number: '999-EQC-0107'
+      inspected_day: -60
+      certificate_expiry_day: 122
+      state: 'in_service'
+    - id: 'eqp-008'
+      kind: 'mewp'
+      name: 'Boom lift, 20 m'
+      name_ar: 'رافعة أشخاص بذراع 20 م'
+      tag: 'BL-01'
+      owner_company: 'dom-glasswing-facade'
+      certificate_number: '999-EQC-0108'
+      inspected_day: -30
+      certificate_expiry_day: 152
+      state: 'in_service'
+    - id: 'eqp-009'
+      kind: 'forklift'
+      name: 'Telehandler, 4 t'
+      name_ar: 'رافعة شوكية تلسكوبية 4 أطنان'
+      tag: 'TH-01'
+      owner_company: 'gc-ironbark'
+      certificate_number: '999-EQC-0109'
+      inspected_day: -110
+      certificate_expiry_day: 72
+      state: 'in_service'
+    - id: 'eqp-010'
+      kind: 'dewatering_pump'
+      name: 'Sump pump set, basement'
+      name_ar: 'مجموعة مضخات التجميع في السرداب'
+      tag: 'DP-01'
+      owner_company: 'gc-ironbark'
+      certificate_number: '999-EQC-0110'
+      inspected_day: -45
+      certificate_expiry_day: 137
+      state: 'in_service'
+  reports:
+    - id: 'dsr-001'
+      number: 'DSR-LH-0350'
+      day: -30
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: working at height at the facade edge.'
+      safety_note_ar: 'حديث السلامة: العمل على الارتفاع عند حافة الواجهة.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 0}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6}
+        - {equipment: 'eqp-003', state: 'worked', hours: 9}
+        - {equipment: 'eqp-004', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 3}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+      deliveries:
+        - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'lab-terra-check', role: 'Materials testing technician', role_ar: 'فني اختبار المواد', purpose: 'Concrete cube collection', purpose_ar: 'استلام مكعبات الخرسانة'}
+      delays: []
+    - id: 'dsr-002'
+      number: 'DSR-LH-0351'
+      day: -29
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: housekeeping and clear escape routes.'
+      safety_note_ar: 'حديث السلامة: النظافة وإبقاء مسارات الإخلاء خالية.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 0}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 7}
+        - {equipment: 'eqp-002', state: 'worked', hours: 7}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 9}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries: []
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'auth-civil-defence', role: 'Inspecting officer', role_ar: 'ضابط التفتيش', purpose: 'Visit to check the fire access route', purpose_ar: 'زيارة لمعاينة مسار وصول الإطفاء'}
+      delays: []
+    - id: 'dsr-003'
+      number: 'DSR-LH-0352'
+      day: -28
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: hot work permits and fire watch.'
+      safety_note_ar: 'حديث السلامة: تصاريح الأعمال الساخنة ومراقبة الحريق.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 0}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 0}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 6}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 9}
+        - {equipment: 'eqp-008', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Plaster mortar, one silo load', note_ar: 'مونة لياسة، حمولة صومعة واحدة'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+      delays: []
+    - id: 'dsr-004'
+      number: 'DSR-LH-0353'
+      day: -27
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'ceiling'
+      safety_note: 'Toolbox talk: lifting operations and exclusion zones.'
+      safety_note_ar: 'حديث السلامة: عمليات الرفع ومناطق الحظر.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 6}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 6}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 2}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 2}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 2}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 8}
+        - {equipment: 'eqp-004', state: 'worked', hours: 5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 3}
+        - {equipment: 'eqp-007', state: 'worked', hours: 10}
+        - {equipment: 'eqp-008', state: 'worked', hours: 9}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries: []
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'auth-civil-defence', role: 'Inspecting officer', role_ar: 'ضابط التفتيش', purpose: 'Visit to check the fire access route', purpose_ar: 'زيارة لمعاينة مسار وصول الإطفاء'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+      delays: []
+    - id: 'dsr-005'
+      number: 'DSR-LH-0354'
+      day: -26
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: temporary electrical supplies and leads.'
+      safety_note_ar: 'حديث السلامة: الإمدادات الكهربائية المؤقتة والأسلاك.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 4}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 1}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 9}
+        - {equipment: 'eqp-003', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 9}
+        - {equipment: 'eqp-007', state: 'worked', hours: 9}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 9}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
+        - {delivery: null, note: 'Sprinkler pipe lengths and fittings', note_ar: 'مواسير رشاشات ووصلاتها'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+      delays: []
+    - id: 'dsr-006'
+      number: 'DSR-LH-0355'
+      day: -25
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: working at height at the facade edge.'
+      safety_note_ar: 'حديث السلامة: العمل على الارتفاع عند حافة الواجهة.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 1}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 9}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8}
+      work:
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+        - {company: 'lead-alder-finch', role: 'Design manager', role_ar: 'مدير التصميم', purpose: 'Facade setting-out review', purpose_ar: 'مراجعة ضبط الواجهة'}
+      delays: []
+    - id: 'dsr-007'
+      number: 'DSR-LH-0356'
+      day: -24
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: housekeeping and clear escape routes.'
+      safety_note_ar: 'حديث السلامة: النظافة وإبقاء مسارات الإخلاء خالية.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 3}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 9}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 9}
+        - {equipment: 'eqp-008', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 4.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Sprinkler pipe lengths and fittings', note_ar: 'مواسير رشاشات ووصلاتها'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'qs-brasswell', role: 'Quantity surveyor', role_ar: 'مساح الكميات', purpose: 'Measurement for the monthly valuation', purpose_ar: 'قياس الكميات للتقييم الشهري'}
+      delays: []
+    - id: 'dsr-008'
+      number: 'DSR-LH-0357'
+      day: -23
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'ceiling'
+      safety_note: 'Toolbox talk: hot work permits and fire watch.'
+      safety_note_ar: 'حديث السلامة: تصاريح الأعمال الساخنة ومراقبة الحريق.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 4}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 2}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 7}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6}
+        - {equipment: 'eqp-003', state: 'worked', hours: 6}
+        - {equipment: 'eqp-004', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 4.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+      delays: []
+    - id: 'dsr-009'
+      number: 'DSR-LH-0358'
+      day: -22
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: lifting operations and exclusion zones.'
+      safety_note_ar: 'حديث السلامة: عمليات الرفع ومناطق الحظر.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 0}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 0}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 0}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6}
+        - {equipment: 'eqp-002', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 9}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 2}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8}
+        - {equipment: 'eqp-009', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+      delays: []
+    - id: 'dsr-010'
+      number: 'DSR-LH-0359'
+      day: -21
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: temporary electrical supplies and leads.'
+      safety_note_ar: 'حديث السلامة: الإمدادات الكهربائية المؤقتة والأسلاك.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 2}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 5}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 3}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'worked', hours: 7}
+        - {equipment: 'eqp-009', state: 'worked', hours: 4}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+      deliveries:
+        - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'qs-brasswell', role: 'Quantity surveyor', role_ar: 'مساح الكميات', purpose: 'Measurement for the monthly valuation', purpose_ar: 'قياس الكميات للتقييم الشهري'}
+      delays:
+        - {cause: 'material', hours: 3, blocker: null, note: 'Bracket batch short: window fixing on L6 could not start.', note_ar: 'نقص دفعة الكتائف: تعذر بدء تثبيت النوافذ في الدور 6.'}
+    - id: 'dsr-011'
+      number: 'DSR-LH-0360'
+      day: -20
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: working at height at the facade edge.'
+      safety_note_ar: 'حديث السلامة: العمل على الارتفاع عند حافة الواجهة.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 6}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 2}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6}
+        - {equipment: 'eqp-002', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 6}
+        - {equipment: 'eqp-004', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 2}
+        - {equipment: 'eqp-007', state: 'worked', hours: 9}
+        - {equipment: 'eqp-008', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 6}
+        - {equipment: 'eqp-010', state: 'worked', hours: 7.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+      deliveries:
+        - {delivery: null, note: 'Plaster mortar, one silo load', note_ar: 'مونة لياسة، حمولة صومعة واحدة'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+      delays:
+        - {cause: 'material', hours: 3, blocker: null, note: 'Bracket batch short: window fixing on L6 could not start.', note_ar: 'نقص دفعة الكتائف: تعذر بدء تثبيت النوافذ في الدور 6.'}
+    - id: 'dsr-012'
+      number: 'DSR-LH-0361'
+      day: -19
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'ceiling'
+      safety_note: 'Toolbox talk: housekeeping and clear escape routes.'
+      safety_note_ar: 'حديث السلامة: النظافة وإبقاء مسارات الإخلاء خالية.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 2}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 2}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4}
+        - {equipment: 'eqp-004', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8}
+        - {equipment: 'eqp-009', state: 'worked', hours: 7}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
+        - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+      delays: []
+    - id: 'dsr-013'
+      number: 'DSR-LH-0362'
+      day: -18
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: hot work permits and fire watch.'
+      safety_note_ar: 'حديث السلامة: تصاريح الأعمال الساخنة ومراقبة الحريق.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 3}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6}
+      work:
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries:
+        - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'auth-civil-defence', role: 'Inspecting officer', role_ar: 'ضابط التفتيش', purpose: 'Visit to check the fire access route', purpose_ar: 'زيارة لمعاينة مسار وصول الإطفاء'}
+      delays: []
+    - id: 'dsr-014'
+      number: 'DSR-LH-0363'
+      day: -17
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: lifting operations and exclusion zones.'
+      safety_note_ar: 'حديث السلامة: عمليات الرفع ومناطق الحظر.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 7}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 8}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 3}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 8}
+        - {equipment: 'eqp-003', state: 'worked', hours: 5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 8}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 9}
+        - {equipment: 'eqp-007', state: 'worked', hours: 10}
+        - {equipment: 'eqp-008', state: 'worked', hours: 6}
+        - {equipment: 'eqp-009', state: 'worked', hours: 7}
+        - {equipment: 'eqp-010', state: 'worked', hours: 7}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+      deliveries:
+        - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+      delays: []
+    - id: 'dsr-015'
+      number: 'DSR-LH-0364'
+      day: -16
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: temporary electrical supplies and leads.'
+      safety_note_ar: 'حديث السلامة: الإمدادات الكهربائية المؤقتة والأسلاك.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 3}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6}
+        - {equipment: 'eqp-003', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 9}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 2}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 7}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+      deliveries: []
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'lead-alder-finch', role: 'Design manager', role_ar: 'مدير التصميم', purpose: 'Facade setting-out review', purpose_ar: 'مراجعة ضبط الواجهة'}
+      delays: []
+    - id: 'dsr-016'
+      number: 'DSR-LH-0365'
+      day: -15
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'ceiling'
+      safety_note: 'Toolbox talk: working at height at the facade edge.'
+      safety_note_ar: 'حديث السلامة: العمل على الارتفاع عند حافة الواجهة.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 4}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 4}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 7}
+        - {equipment: 'eqp-002', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 7}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 2}
+        - {equipment: 'eqp-007', state: 'worked', hours: 10}
+        - {equipment: 'eqp-008', state: 'worked', hours: 5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 7}
+      work:
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+        - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+      deliveries: []
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+      delays: []
+    - id: 'dsr-017'
+      number: 'DSR-LH-0366'
+      day: -14
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: housekeeping and clear escape routes.'
+      safety_note_ar: 'حديث السلامة: النظافة وإبقاء مسارات الإخلاء خالية.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 2}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 5}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 2}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4}
+        - {equipment: 'eqp-004', state: 'worked', hours: 4}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 4}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+      deliveries:
+        - {delivery: null, note: 'Electrical conduit and cable drums', note_ar: 'مواسير كهربائية وبكرات كابلات'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'auth-civil-defence', role: 'Inspecting officer', role_ar: 'ضابط التفتيش', purpose: 'Visit to check the fire access route', purpose_ar: 'زيارة لمعاينة مسار وصول الإطفاء'}
+      delays: []
+    - id: 'dsr-018'
+      number: 'DSR-LH-0367'
+      day: -13
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: hot work permits and fire watch.'
+      safety_note_ar: 'حديث السلامة: تصاريح الأعمال الساخنة ومراقبة الحريق.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 4}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 9}
+        - {equipment: 'eqp-007', state: 'worked', hours: 10}
+        - {equipment: 'eqp-008', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 4}
+        - {equipment: 'eqp-010', state: 'worked', hours: 4}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+        - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+      deliveries:
+        - {delivery: null, note: 'Electrical conduit and cable drums', note_ar: 'مواسير كهربائية وبكرات كابلات'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+      delays: []
+    - id: 'dsr-019'
+      number: 'DSR-LH-0368'
+      day: -12
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: lifting operations and exclusion zones.'
+      safety_note_ar: 'حديث السلامة: عمليات الرفع ومناطق الحظر.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 4}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 0}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 1}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 8}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 9}
+        - {equipment: 'eqp-008', state: 'worked', hours: 6}
+        - {equipment: 'eqp-009', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8}
+      work:
+        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+        - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+      deliveries:
+        - {delivery: null, note: 'Sprinkler pipe lengths and fittings', note_ar: 'مواسير رشاشات ووصلاتها'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+      delays: []
+    - id: 'dsr-020'
+      number: 'DSR-LH-0369'
+      day: -11
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'ceiling'
+      safety_note: 'Toolbox talk: temporary electrical supplies and leads.'
+      safety_note_ar: 'حديث السلامة: الإمدادات الكهربائية المؤقتة والأسلاك.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 6}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 2}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 2}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6}
+        - {equipment: 'eqp-002', state: 'worked', hours: 7}
+        - {equipment: 'eqp-003', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8}
+        - {equipment: 'eqp-009', state: 'worked', hours: 6}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6.5}
+      work:
+        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+      deliveries:
+        - {delivery: null, note: 'Electrical conduit and cable drums', note_ar: 'مواسير كهربائية وبكرات كابلات'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'lab-terra-check', role: 'Materials testing technician', role_ar: 'فني اختبار المواد', purpose: 'Concrete cube collection', purpose_ar: 'استلام مكعبات الخرسانة'}
+        - {company: 'auth-civil-defence', role: 'Inspecting officer', role_ar: 'ضابط التفتيش', purpose: 'Visit to check the fire access route', purpose_ar: 'زيارة لمعاينة مسار وصول الإطفاء'}
+      delays: []
+    - id: 'dsr-021'
+      number: 'DSR-LH-0370'
+      day: -10
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: working at height at the facade edge.'
+      safety_note_ar: 'حديث السلامة: العمل على الارتفاع عند حافة الواجهة.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 4}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6}
+        - {equipment: 'eqp-002', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 6}
+        - {equipment: 'eqp-004', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 9}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'worked', hours: 6}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+      deliveries:
+        - {delivery: 'dl-004', note: 'Chilled water pipe DN100 received and stored on L1', note_ar: 'استلام مواسير المياه المبردة DN100 وتخزينها في الدور 1'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'qs-brasswell', role: 'Quantity surveyor', role_ar: 'مساح الكميات', purpose: 'Measurement for the monthly valuation', purpose_ar: 'قياس الكميات للتقييم الشهري'}
+      delays: []
+    - id: 'dsr-022'
+      number: 'DSR-LH-0371'
+      day: -9
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: housekeeping and clear escape routes.'
+      safety_note_ar: 'حديث السلامة: النظافة وإبقاء مسارات الإخلاء خالية.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 2}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 5}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 2}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6}
+        - {equipment: 'eqp-003', state: 'worked', hours: 9}
+        - {equipment: 'eqp-004', state: 'worked', hours: 7}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 2}
+        - {equipment: 'eqp-007', state: 'worked', hours: 9}
+        - {equipment: 'eqp-008', state: 'worked', hours: 5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+      deliveries:
+        - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'dev-cedar-plateau', role: 'Client representative', role_ar: 'ممثل المالك', purpose: 'Site visit', purpose_ar: 'زيارة الموقع'}
+      delays: []
+    - id: 'dsr-023'
+      number: 'DSR-LH-0372'
+      day: -8
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: wet surfaces and slips after rain.'
+      safety_note_ar: 'حديث السلامة: الأسطح المبتلة والانزلاق بعد المطر.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 1}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 0}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 2}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 0}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 4}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 6}
+        - {equipment: 'eqp-002', state: 'worked', hours: 4}
+        - {equipment: 'eqp-003', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-004', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 2}
+        - {equipment: 'eqp-007', state: 'worked', hours: 3}
+        - {equipment: 'eqp-008', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 5.5}
+      work:
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+      deliveries:
+        - {delivery: 'dl-006', note: 'Reinforcement steel B500B received at the laydown area', note_ar: 'استلام حديد التسليح B500B في ساحة التشوين'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'dev-cedar-plateau', role: 'Client representative', role_ar: 'ممثل المالك', purpose: 'Site visit', purpose_ar: 'زيارة الموقع'}
+      delays:
+        - {cause: 'weather', hours: 4, blocker: null, note: 'Rain: external sealing and waterproofing stopped, internal work continued.', note_ar: 'أمطار: توقفت أعمال العزل الخارجي، واستمرت الأعمال الداخلية.'}
+    - id: 'dsr-024'
+      number: 'DSR-LH-0373'
+      day: -7
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'ceiling'
+      safety_note: 'Toolbox talk: wet surfaces and slips after rain.'
+      safety_note_ar: 'حديث السلامة: الأسطح المبتلة والانزلاق بعد المطر.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 6}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 3}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 4}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 9}
+        - {equipment: 'eqp-007', state: 'worked', hours: 10}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 7.5}
+      work:
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+      deliveries:
+        - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'dev-cedar-plateau', role: 'Client representative', role_ar: 'ممثل المالك', purpose: 'Site visit', purpose_ar: 'زيارة الموقع'}
+        - {company: 'lead-alder-finch', role: 'Design manager', role_ar: 'مدير التصميم', purpose: 'Facade setting-out review', purpose_ar: 'مراجعة ضبط الواجهة'}
+      delays:
+        - {cause: 'design', hours: null, blocker: 'blk-001', note: 'Ceiling height on L7 to L9 not ready: camera second fix cannot start.', note_ar: 'سقف الأدوار 7 إلى 9 غير جاهز: لا يمكن بدء تركيب الكاميرات.'}
+    - id: 'dsr-025'
+      number: 'DSR-LH-0374'
+      day: -6
+      status: 'returned'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: 'Add the hoist stoppage time and the floor it affected.'
+      return_note_ar: 'أضف مدة توقف المصعد والدور المتأثر.'
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: temporary electrical supplies and leads.'
+      safety_note_ar: 'حديث السلامة: الإمدادات الكهربائية المؤقتة والأسلاك.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 4}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 7}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 5}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 7}
+        - {equipment: 'eqp-003', state: 'worked', hours: 6}
+        - {equipment: 'eqp-004', state: 'worked', hours: 7}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 2}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8}
+        - {equipment: 'eqp-010', state: 'worked', hours: 8.5}
+      work:
+        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+        - {activity: 'bla-095', floor: 'L7', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+      deliveries:
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'qs-brasswell', role: 'Quantity surveyor', role_ar: 'مساح الكميات', purpose: 'Measurement for the monthly valuation', purpose_ar: 'قياس الكميات للتقييم الشهري'}
+      delays:
+        - {cause: 'access', hours: 1.5, blocker: null, note: 'Hoist B out for a rope adjustment; blocks carried late to L8.', note_ar: 'توقف المصعد ب لضبط الحبال؛ تأخر نقل الطابوق إلى الدور 8.'}
+        - {cause: 'design', hours: null, blocker: 'blk-001', note: 'Ceiling height on L7 to L9 not ready: camera second fix cannot start.', note_ar: 'سقف الأدوار 7 إلى 9 غير جاهز: لا يمكن بدء تركيب الكاميرات.'}
+    - id: 'dsr-026'
+      number: 'DSR-LH-0375'
+      day: -5
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: working at height at the facade edge.'
+      safety_note_ar: 'حديث السلامة: العمل على الارتفاع عند حافة الواجهة.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 4}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 2}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 0}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 5}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 8}
+        - {equipment: 'eqp-002', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 8}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 4.5}
+      work:
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-097', floor: 'ALL', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+      deliveries:
+        - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'lead-alder-finch', role: 'Design manager', role_ar: 'مدير التصميم', purpose: 'Facade setting-out review', purpose_ar: 'مراجعة ضبط الواجهة'}
+      delays:
+        - {cause: 'material', hours: null, blocker: 'blk-004', note: 'ELV conduit still not delivered; containment work resequenced.', note_ar: 'مواسير الأنظمة منخفضة التيار لم تصل بعد؛ أُعيد ترتيب أعمال الحوامل.'}
+        - {cause: 'inspection', hours: null, blocker: 'blk-002', note: 'Ceiling void inspection not yet passed on L7 to L9.', note_ar: 'لم يُجتز بعد فحص فراغ السقف في الأدوار 7 إلى 9.'}
+    - id: 'dsr-027'
+      number: 'DSR-LH-0376'
+      day: -4
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: housekeeping and clear escape routes.'
+      safety_note_ar: 'حديث السلامة: النظافة وإبقاء مسارات الإخلاء خالية.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 7}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 7}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 4}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 2}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 6}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 6}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4}
+        - {equipment: 'eqp-004', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 3}
+        - {equipment: 'eqp-007', state: 'worked', hours: 10}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6.5}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
+        - {activity: 'bla-097', floor: 'ALL', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+      deliveries: []
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'qs-brasswell', role: 'Quantity surveyor', role_ar: 'مساح الكميات', purpose: 'Measurement for the monthly valuation', purpose_ar: 'قياس الكميات للتقييم الشهري'}
+      delays:
+        - {cause: 'material', hours: null, blocker: 'blk-004', note: 'ELV conduit still not delivered; containment work resequenced.', note_ar: 'مواسير الأنظمة منخفضة التيار لم تصل بعد؛ أُعيد ترتيب أعمال الحوامل.'}
+        - {cause: 'design', hours: null, blocker: 'blk-001', note: 'Ceiling height on L7 to L9 not ready: camera second fix cannot start.', note_ar: 'سقف الأدوار 7 إلى 9 غير جاهز: لا يمكن بدء تركيب الكاميرات.'}
+        - {cause: 'inspection', hours: null, blocker: 'blk-002', note: 'Ceiling void inspection not yet passed on L7 to L9.', note_ar: 'لم يُجتز بعد فحص فراغ السقف في الأدوار 7 إلى 9.'}
+    - id: 'dsr-028'
+      number: 'DSR-LH-0377'
+      day: -3
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'wind'
+      safety_note: 'Toolbox talk: hot work permits and fire watch.'
+      safety_note_ar: 'حديث السلامة: تصاريح الأعمال الساخنة ومراقبة الحريق.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 9}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 0}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 5}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 7}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 2}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 6}
+      equipment:
+        - {equipment: 'eqp-001', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-002', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 9}
+        - {equipment: 'eqp-004', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 3}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6.5}
+      work:
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-097', floor: 'ALL', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+      deliveries:
+        - {delivery: 'dl-005', note: 'L8 apartment door frames delivered and rejected at inspection', note_ar: 'وصول إطارات أبواب شقق الدور 8 ورفضها عند الفحص'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+      delays:
+        - {cause: 'weather', hours: 6, blocker: null, note: 'Strong wind, gusts up to 55 km/h: tower crane and facade lifting stopped.', note_ar: 'رياح قوية بهبات تصل إلى 55 كم/س: توقفت الرافعة البرجية ورفع الواجهة.'}
+        - {cause: 'inspection', hours: null, blocker: 'blk-002', note: 'Ceiling void inspection not yet passed on L7 to L9.', note_ar: 'لم يُجتز بعد فحص فراغ السقف في الأدوار 7 إلى 9.'}
+    - id: 'dsr-029'
+      number: 'DSR-LH-0378'
+      day: -2
+      status: 'approved'
+      prepared_by: 'u-omar'
+      decided_by: 'u-faris'
+      return_note: null
+      return_note_ar: null
+      sketch: 'facade'
+      safety_note: 'Toolbox talk: lifting operations and exclusion zones.'
+      safety_note_ar: 'حديث السلامة: عمليات الرفع ومناطق الحظر.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 5}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 7}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 9}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 5}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 7}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 2}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 2}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 6}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 4}
+        - {equipment: 'eqp-002', state: 'worked', hours: 9}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4}
+        - {equipment: 'eqp-004', state: 'worked', hours: 9}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 9}
+        - {equipment: 'eqp-008', state: 'worked', hours: 5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 7.5}
+      work:
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-095', floor: 'L7', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-096', floor: 'L10', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+      deliveries:
+        - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
+        - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+        - {company: 'lab-terra-check', role: 'Materials testing technician', role_ar: 'فني اختبار المواد', purpose: 'Concrete cube collection', purpose_ar: 'استلام مكعبات الخرسانة'}
+      delays:
+        - {cause: 'material', hours: null, blocker: 'blk-004', note: 'ELV conduit still not delivered; containment work resequenced.', note_ar: 'مواسير الأنظمة منخفضة التيار لم تصل بعد؛ أُعيد ترتيب أعمال الحوامل.'}
+        - {cause: 'design', hours: null, blocker: 'blk-001', note: 'Ceiling height on L7 to L9 not ready: camera second fix cannot start.', note_ar: 'سقف الأدوار 7 إلى 9 غير جاهز: لا يمكن بدء تركيب الكاميرات.'}
+        - {cause: 'inspection', hours: null, blocker: 'blk-002', note: 'Ceiling void inspection not yet passed on L7 to L9.', note_ar: 'لم يُجتز بعد فحص فراغ السقف في الأدوار 7 إلى 9.'}
+    - id: 'dsr-030'
+      number: 'DSR-LH-0379'
+      day: -1
+      status: 'submitted'
+      prepared_by: 'u-omar'
+      decided_by: null
+      return_note: null
+      return_note_ar: null
+      sketch: 'masonry'
+      safety_note: 'Toolbox talk: temporary electrical supplies and leads.'
+      safety_note_ar: 'حديث السلامة: الإمدادات الكهربائية المؤقتة والأسلاك.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 3}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 1}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 9}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 0}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 5}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 7}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 2}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 2}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 6}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-002', state: 'worked', hours: 4.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-004', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 10}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 8}
+        - {equipment: 'eqp-009', state: 'worked', hours: 8.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-057', floor: 'L8', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
+        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
+        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+        - {activity: 'bla-095', floor: 'L7', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+      deliveries:
+        - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'auth-civil-defence', role: 'Inspecting officer', role_ar: 'ضابط التفتيش', purpose: 'Visit to check the fire access route', purpose_ar: 'زيارة لمعاينة مسار وصول الإطفاء'}
+      delays:
+        - {cause: 'material', hours: null, blocker: 'blk-004', note: 'ELV conduit still not delivered; containment work resequenced.', note_ar: 'مواسير الأنظمة منخفضة التيار لم تصل بعد؛ أُعيد ترتيب أعمال الحوامل.'}
+        - {cause: 'design', hours: null, blocker: 'blk-001', note: 'Ceiling height on L7 to L9 not ready: camera second fix cannot start.', note_ar: 'سقف الأدوار 7 إلى 9 غير جاهز: لا يمكن بدء تركيب الكاميرات.'}
+    - id: 'dsr-031'
+      number: 'DSR-LH-0380'
+      day: 0
+      status: 'submitted'
+      prepared_by: 'u-omar'
+      decided_by: null
+      return_note: null
+      return_note_ar: null
+      sketch: 'services'
+      safety_note: 'Toolbox talk: working at height at the facade edge.'
+      safety_note_ar: 'حديث السلامة: العمل على الارتفاع عند حافة الواجهة.'
+      manpower:
+        - {company: 'dom-amberfield-boards', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-amberfield-boards', trade: 'Electrician', count: 2}
+        - {company: 'dom-amberfield-boards', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'General labourer', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-bluewren-plumbing', trade: 'Plumber', count: 8}
+        - {company: 'dom-emberline-fire', trade: 'Fire systems technician', count: 9}
+        - {company: 'dom-emberline-fire', trade: 'Pipefitter', count: 2}
+        - {company: 'dom-emberline-fire', trade: 'Welder', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'General labourer', count: 1}
+        - {company: 'dom-glasswing-facade', trade: 'Glazing installer', count: 5}
+        - {company: 'dom-glasswing-facade', trade: 'MEWP operator', count: 3}
+        - {company: 'dom-glasswing-facade', trade: 'Scaffolder', count: 1}
+        - {company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', count: 6}
+        - {company: 'dom-meadowlark-ceilings', trade: 'General labourer', count: 1}
+        - {company: 'dom-quillon-hvac', trade: 'Duct fabricator', count: 3}
+        - {company: 'dom-quillon-hvac', trade: 'General labourer', count: 2}
+        - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
+        - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
+        - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
+        - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
+        - {company: 'gc-ironbark', trade: 'Welder', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
+        - {company: 'mep-palmcool', trade: 'Plumber', count: 2}
+        - {company: 'mep-palmcool', trade: 'Welder', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 1}
+        - {company: 'nsc-skyhollow-lifts', trade: 'Lift installer', count: 6}
+      equipment:
+        - {equipment: 'eqp-001', state: 'worked', hours: 7}
+        - {equipment: 'eqp-002', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-003', state: 'worked', hours: 4}
+        - {equipment: 'eqp-004', state: 'worked', hours: 7.5}
+        - {equipment: 'eqp-005', state: 'stood_down', hours: 0}
+        - {equipment: 'eqp-006', state: 'worked', hours: 3}
+        - {equipment: 'eqp-007', state: 'worked', hours: 2}
+        - {equipment: 'eqp-008', state: 'worked', hours: 6.5}
+        - {equipment: 'eqp-009', state: 'worked', hours: 5.5}
+        - {equipment: 'eqp-010', state: 'worked', hours: 6}
+      work:
+        - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
+        - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
+        - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
+        - {activity: 'bla-097', floor: 'ALL', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
+        - {activity: 'bla-096', floor: 'L10', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
+      deliveries:
+        - {delivery: null, note: 'Electrical conduit and cable drums', note_ar: 'مواسير كهربائية وبكرات كابلات'}
+        - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
+      visitors:
+        - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
+        - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
+      delays: []

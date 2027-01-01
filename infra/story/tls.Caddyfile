@@ -1,0 +1,28 @@
+# The story stack's TLS front, with a certificate authority made for each run. Outside the `local`
+# profile the product insists on https, so it is given https: in front of the web edge, the
+# identity provider and the object store. Each keeps the Host it was asked for.
+
+{
+	admin off
+	auto_https off
+}
+
+(story) {
+	bind 127.0.0.1
+	tls /tls/server.pem /tls/server-key.pem
+}
+
+https://127.0.0.1:10443 {
+	import story
+	reverse_proxy 127.0.0.1:10000
+}
+
+https://127.0.0.1:8443 {
+	import story
+	reverse_proxy 127.0.0.1:8080
+}
+
+https://127.0.0.1:9443 {
+	import story
+	reverse_proxy 127.0.0.1:9000
+}

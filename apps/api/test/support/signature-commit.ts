@@ -170,6 +170,8 @@ export async function commit(
     projectId?: string;
     minimumAcr?: AcrLevel;
     channel?: 'web_bff' | 'mobile_bearer';
+    /** The step the request decides, which the challenge must be for. */
+    stepId?: string;
     /** Seconds the transaction is already open when the commit starts. */
     openFor?: number;
   } = {},
@@ -189,7 +191,7 @@ export async function commit(
         localeShown: 'en',
         mark: { kind: 'none', sha256: null },
         minimumAcr: options.minimumAcr ?? 'pm-password',
-        stepId: null,
+        stepId: options.stepId ?? null,
         outcome: null,
         commentSha256: null,
         permission: 'submittal:approve',

@@ -71,6 +71,17 @@ export class AttachmentUploadContentMismatchError extends DomainError {
   }
 }
 
+/** The file is locked with a password, so no scan can say what it holds. It is refused. */
+export class AttachmentEncryptedError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.attachmentEncrypted,
+      422,
+      'The file is protected with a password, so it cannot be checked and was refused. Remove the password and upload it again.',
+    );
+  }
+}
+
 /** Storage failed or timed out. The cause (provider error) is logged, never returned. */
 export class AttachmentStorageUnavailableError extends DomainError {
   constructor(options?: { readonly cause?: unknown }) {

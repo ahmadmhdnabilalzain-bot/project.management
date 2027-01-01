@@ -290,3 +290,54 @@ describe('a hand-over and a grant at the same time', () => {
     await expect(late).rejects.toMatchObject(sqlState('GR014'));
   });
 });
+
+describe('a payment claim that is handed over', () => {
+  it('reaches the receiver without its amount', async () => {
+    await fresh();
+    const claim = newId();
+    const client = await fixture.postgres.adminPool.connect();
+    try {
+      // Rows as the tracker leaves them, without the contract they belong to: the triggers that
+      // would ask for it are off on this connection only.
+      await client.query(`set session_replication_role = replica`);
+      await client.query(
+        `insert into payment_claim (id, tenant_id, project_id, contract_id, owner_org_id, claim_no,
+           period_from, period_to, created_by)
+         values ($1, $2, $3, $4, $5, 1, '2026-11-01', '2026-11-30', $6)`,
+        [claim, IDS.tenantA, IDS.projectA1, newId(), IDS.consultant, IDS.user],
+      );
+      await client.query(
+        `insert into payment_claim_amount (claim_id, tenant_id, project_id, owner_org_id, currency,
+           amount_minor, updated_by)
+         values ($1, $2, $3, $4, 'AED', 765432100, $5)`,
+        [claim, IDS.tenantA, IDS.projectA1, IDS.consultant, IDS.user],
+      );
+      await client.query(
+        `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+           grant_role, granted_by_org_id)
+         values ($1, $2, 'payment_claim', $3, $4, 'originator', $4)`,
+        [IDS.tenantA, IDS.projectA1, claim, IDS.consultant],
+      );
+    } finally {
+      await client.query(`set session_replication_role = default`);
+      client.release();
+    }
+    await admin(`create or replace function pm_grants.hand_over_types() returns text[]
+      language sql immutable set search_path = pg_catalog, pg_temp
+      as $$ select array['payment_claim']::text[] $$`);
+    await setStatus(IDS.consultant, 'suspended');
+
+    await handOver(IDS.client, IDS.consultant, IDS.contractor);
+
+    const seenBy = (org: string) =>
+      fixture.asParty(org, async (tx) => ({
+        claims: (await tx.execute(sql`select id from payment_claim where id = ${claim}`)).rows
+          .length,
+        amounts: (
+          await tx.execute(sql`select 1 from payment_claim_amount where claim_id = ${claim}`)
+        ).rows.length,
+      }));
+    await expect(seenBy(IDS.contractor)).resolves.toEqual({ claims: 1, amounts: 0 });
+    await allowSample(true);
+  });
+});

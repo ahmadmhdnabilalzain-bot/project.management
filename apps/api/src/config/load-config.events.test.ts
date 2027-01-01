@@ -2,6 +2,7 @@ import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
@@ -108,6 +109,7 @@ describe('event transport configuration (ADR-0013)', () => {
       ...base,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      ...TEST_SCANNER,
       ...TEST_INSTALLATION,
       ...authTestEnvironment,
       TELEMETRY_MODE: 'off',
@@ -137,6 +139,7 @@ describe('event transport configuration (ADR-0013)', () => {
       ...base,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      ...TEST_SCANNER,
       ...TEST_INSTALLATION,
       ...authTestEnvironment,
       TELEMETRY_MODE: 'off',

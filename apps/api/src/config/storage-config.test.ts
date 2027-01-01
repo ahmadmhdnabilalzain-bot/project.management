@@ -2,12 +2,14 @@ import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './index.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
   NODE_ENV: 'test',
 } as const;
 const storage = {
+  ...TEST_SCANNER,
   S3_REGION: 'auto',
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
@@ -167,18 +169,20 @@ describe('storage and attachment configuration', () => {
       expect(scannerOf({})).toBe('local-signature'); // NODE_ENV=test is the local profile
     });
 
-    it.each(['demo', 'production'])(
-      'defaults to no scanner (every upload stays unserved) in the %s profile',
-      (profile) => {
-        const environment = {
-          ...storage,
-          ...TEST_INSTALLATION,
-          DEPLOYMENT_PROFILE: profile,
-          TELEMETRY_MODE: 'off',
-        };
-        expect(scannerOf(environment)).toBe('none');
-      },
-    );
+    const unset = () => {
+      const { ATTACHMENT_SCANNER: _scanner, ...rest } = storage;
+      return { ...rest, ...TEST_INSTALLATION, TELEMETRY_MODE: 'off' };
+    };
+
+    it('defaults to no scanner (every upload stays unserved) in the demo profile', () => {
+      expect(scannerOf({ ...unset(), DEPLOYMENT_PROFILE: 'demo' })).toBe('none');
+    });
+
+    it('does not start in production without a scanner being named', () => {
+      expect(() => scannerOf({ ...unset(), DEPLOYMENT_PROFILE: 'production' })).toThrow(
+        /ATTACHMENT_SCANNER: must be "clamav"/,
+      );
+    });
 
     it('lets the demo profile opt in to the signature scanner explicitly', () => {
       expect(
@@ -197,6 +201,7 @@ describe('storage and attachment configuration', () => {
           ...storage,
           NODE_ENV: 'production',
           DEPLOYMENT_PROFILE: 'production',
+          ...TEST_SCANNER,
           ATTACHMENT_SCANNER: 'local-signature',
         });
 
@@ -226,9 +231,25 @@ describe('storage and attachment configuration', () => {
     });
 
     it('rejects an unknown scanner name', () => {
-      expect(() => loadConfig({ ...base, ATTACHMENT_SCANNER: 'clamav' })).toThrow(
+      expect(() => loadConfig({ ...base, ATTACHMENT_SCANNER: 'sophos' })).toThrow(
         /ATTACHMENT_SCANNER/,
       );
+    });
+
+    it('needs the address of the scanner with clamav', () => {
+      expect(() => loadConfig({ ...base, ATTACHMENT_SCANNER: 'clamav' })).toThrow(/CLAMAV_HOST/);
+    });
+
+    it('refuses an upload limit above what the scanner takes', () => {
+      const environment = { ...base, ...storage, ATTACHMENT_MAX_SIZE_BYTES: '2000000000' };
+
+      expect(loadConfig(environment).attachments.scan.clamav?.maxScanBytes).toBe(2_097_152_000);
+      expect(() => loadConfig({ ...environment, CLAMAV_MAX_SCAN_BYTES: '1000000000' })).toThrow(
+        /ATTACHMENT_MAX_SIZE_BYTES: .*virus scanner/,
+      );
+      expect(() =>
+        loadConfig({ ...base, ...storage, ATTACHMENT_MAX_SIZE_BYTES: '5368709120' }),
+      ).toThrow(/ATTACHMENT_MAX_SIZE_BYTES/);
     });
   });
 

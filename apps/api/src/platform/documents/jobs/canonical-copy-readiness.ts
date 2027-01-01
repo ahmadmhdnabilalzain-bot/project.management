@@ -14,6 +14,8 @@ export interface MadeCopy {
   readonly sha256: string;
   readonly hiddenLayers: number;
   readonly omittedMarks: number;
+  /** Null when the copy was made before pages were counted. */
+  readonly pageCount: number | null;
 }
 
 export interface RefusedCopy {
@@ -91,8 +93,22 @@ function outcomeOf({ attachmentId, origin, contentType, status, job }: FileAndJo
       sha256: job.resultSha256,
       hiddenLayers: job.hiddenLayers ?? 0,
       omittedMarks: job.omittedMarks ?? 0,
+      pageCount: job.pageCount,
     },
   };
+}
+
+/** How far the copy of one upload is, from the upload's row and its job. */
+export function copyStateOf(file: FileAndJob): {
+  readonly state: 'not_needed' | 'pending' | 'ready' | 'refused';
+  readonly failureCode: CanonicalCopyFailureCode | null;
+} {
+  const outcome = outcomeOf(file);
+  if (outcome.kind === 'refused') {
+    return { state: 'refused', failureCode: outcome.refusal.failureCode };
+  }
+  const state = ({ none: 'not_needed', working: 'pending', made: 'ready' } as const)[outcome.kind];
+  return { state, failureCode: null };
 }
 
 /**

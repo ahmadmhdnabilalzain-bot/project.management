@@ -7,22 +7,26 @@ import {
   WORKFLOW_RULES,
   WorkflowRuleError,
 } from '../../platform/workflow/index.js';
-import { DEFAULT_SUBMITTAL_CHAIN, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
+import {
+  DEFAULT_SUBMITTAL_CHAIN,
+  SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+  SUBMITTAL_TEMPLATE_KEY,
+} from './domain/review-chain.js';
 
 const templates = new TemplateRepository();
 
 /**
- * The version of the product default this tenant has to publish: the first one, or a newer one when
- * the latest version the product published is no longer what the code says. A chain the tenant
- * published itself has its publisher's id, and is left alone.
+ * Whether this tenant has to be given the product default: it has no chain, or the latest one the
+ * product published has a lower revision than the code's. Never a higher or an equal one, so that a
+ * release that is rolled back cannot put an older chain back. A chain the tenant published itself
+ * has its publisher's id, and is left alone.
  */
 async function isDue(tx: TenantTransaction): Promise<boolean> {
   try {
     const latest = await templates.load(tx, SUBMITTAL_TEMPLATE_KEY);
     return (
       latest.publishedBy === null &&
-      definitionHash(latest.definition) !==
-        definitionHash(validateDefinition(DEFAULT_SUBMITTAL_CHAIN, {}))
+      (latest.definition.revision ?? 0) < DEFAULT_SUBMITTAL_CHAIN.revision
     );
   } catch (error) {
     if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) return true;
@@ -43,6 +47,59 @@ export async function ensureReviewChain(tx: TenantTransaction, tenantId: string)
     sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${SUBMITTAL_TEMPLATE_KEY}`}, 0))`,
   );
   if (!(await isDue(tx))) return;
+  await templates.publish(tx, {
+    tenantId,
+    templateKey: SUBMITTAL_TEMPLATE_KEY,
+    definition: DEFAULT_SUBMITTAL_CHAIN,
+    publishedBy: null,
+  });
+}
+
+const hashOf = (definition: unknown): string => definitionHash(validateDefinition(definition, {}));
+
+/** The latest published version, or undefined for a tenant that has none yet. */
+async function latestVersion(tx: TenantTransaction) {
+  try {
+    return await templates.load(tx, SUBMITTAL_TEMPLATE_KEY);
+  } catch (error) {
+    if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * For the demo seed alone: publishes the chain without a signature in the name of the person
+ * seeding, which makes it a chain the product leaves alone until `endReviewHistory`. A chain
+ * somebody else published stays.
+ */
+export async function beginReviewHistory(
+  tx: TenantTransaction,
+  tenantId: string,
+  publishedBy: string,
+): Promise<void> {
+  const latest = await latestVersion(tx);
+  if (latest !== undefined && latest.publishedBy !== null) return;
+  await templates.publish(tx, {
+    tenantId,
+    templateKey: SUBMITTAL_TEMPLATE_KEY,
+    definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+    publishedBy,
+  });
+}
+
+/** Puts the product's chain back after `beginReviewHistory`; nothing to do otherwise. */
+export async function endReviewHistory(
+  tx: TenantTransaction,
+  tenantId: string,
+  publishedBy: string,
+): Promise<void> {
+  const latest = await latestVersion(tx);
+  const isHistory =
+    latest?.publishedBy === publishedBy &&
+    definitionHash(latest.definition) === hashOf(SUBMITTAL_CHAIN_WITHOUT_SIGNATURE);
+  if (latest !== undefined && !isHistory) return;
   await templates.publish(tx, {
     tenantId,
     templateKey: SUBMITTAL_TEMPLATE_KEY,

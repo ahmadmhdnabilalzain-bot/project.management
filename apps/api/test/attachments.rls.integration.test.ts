@@ -75,7 +75,7 @@ describe('attachments: project scope (class WSH)', () => {
       tx.insert(attachments).values({
         tenantId: TENANT_A,
         projectId: PROJECT_2,
-        recordType: 'rfi',
+        recordType: 'site_query',
         recordId: PROJECT_1,
         uploadedBy: USER_1,
         originalFilename: 'x.pdf',

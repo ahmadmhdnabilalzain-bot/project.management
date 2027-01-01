@@ -29,3 +29,4 @@ export {
   MAX_WORKING_DAY_OFFSET,
   WorkingCalendar,
 } from './working-calendar.js';
+export { workingDayFrom } from './working-calendar.js';

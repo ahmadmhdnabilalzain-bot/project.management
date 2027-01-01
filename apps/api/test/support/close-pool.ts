@@ -19,7 +19,8 @@ export function closablePool(pool: pg.Pool): () => Promise<void> {
     );
   });
   return async () => {
-    await pool.end();
+    // A test may have ended the pool already; its sockets still have to close.
+    if (!pool.ending) await pool.end();
     await Promise.all(ended);
   };
 }

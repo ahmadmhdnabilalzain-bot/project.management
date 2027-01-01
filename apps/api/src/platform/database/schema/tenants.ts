@@ -8,6 +8,9 @@ const installationDefiner = pgRole('pm_installation_definer').existing();
 /** Owns the operator's first-administrator function. NOLOGIN. */
 const provisioningDefiner = pgRole('pm_provisioning_definer').existing();
 
+/** The schema owner, when an operator's command runs as it. */
+const operator = pgRole('pm_migrator').existing();
+
 /**
  * A tenant is a subscribing company account (ADR-0005). Row-level security
  * lets the application role see only its own tenant row; tenants are created
@@ -34,6 +37,13 @@ export const tenants = pgTable(
     pgPolicy('provisioning_create', {
       for: 'insert',
       to: provisioningDefiner,
+      withCheck: sql`id = ${currentTenantId}`,
+    }),
+    // The operator corrects a mistyped company name before anybody has signed in (runbook).
+    pgPolicy('operator_rename', {
+      for: 'update',
+      to: operator,
+      using: sql`id = ${currentTenantId}`,
       withCheck: sql`id = ${currentTenantId}`,
     }),
   ],

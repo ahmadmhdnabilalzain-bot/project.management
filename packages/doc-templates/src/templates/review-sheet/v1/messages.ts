@@ -22,6 +22,11 @@ export interface ReviewSheetMessages {
   readonly result: string;
   readonly reviewedBy: string;
   readonly reviewedOn: string;
+  readonly receivedOn: string;
+  readonly dueOn: string;
+  /** In the place of `reviewedOn` where the day of receipt is printed above it. */
+  readonly answeredOn: string;
+  readonly sendAgainBy: string;
   /** The one word on the drawn stamp. */
   readonly reviewed: string;
   /** Printed in the result frame whatever the code. */
@@ -36,6 +41,9 @@ export interface ReviewSheetMessages {
   readonly totalComments: string;
   readonly totalActions: string;
   readonly signatureSlot: string;
+  /** The signed statement, around the signer's name, the date and the time. */
+  readonly signed: { readonly by: string; readonly kept: string; readonly code: string };
+  readonly timeZone: string;
   readonly legend: string;
   readonly page: string;
   readonly pageOf: string;
@@ -66,6 +74,10 @@ const en: ReviewSheetMessages = {
   result: 'Review result',
   reviewedBy: 'Reviewed by',
   reviewedOn: 'Date of review',
+  receivedOn: 'Received for review',
+  dueOn: 'Review due',
+  answeredOn: 'Answered',
+  sendAgainBy: 'Send again by',
   reviewed: 'Reviewed',
   disclaimer:
     'This review does not relieve the contractor of its responsibilities under the contract, and does not accept any deviation that was not declared.',
@@ -79,6 +91,12 @@ const en: ReviewSheetMessages = {
   totalComments: 'Comments',
   totalActions: 'Requiring action',
   signatureSlot: 'Reserved for the electronic signature record',
+  signed: {
+    by: 'Signed electronically by',
+    kept: 'The signature is kept with the record.',
+    code: 'Signature ref.',
+  },
+  timeZone: 'GST',
   legend: 'Review codes',
   page: 'Page',
   pageOf: 'of',
@@ -133,6 +151,10 @@ const ar: ReviewSheetMessages = {
   result: 'نتيجة المراجعة',
   reviewedBy: 'المراجع',
   reviewedOn: 'تاريخ المراجعة',
+  receivedOn: 'تاريخ الاستلام للمراجعة',
+  dueOn: 'موعد المراجعة',
+  answeredOn: 'تاريخ الرد',
+  sendAgainBy: 'يُعاد تقديمه في موعد أقصاه',
   reviewed: 'تمت المراجعة',
   disclaimer:
     'لا تعفي هذه المراجعة المقاول من مسؤولياته بموجب العقد، ولا تعد قبولاً لأي انحراف لم يصرح عنه.',
@@ -146,6 +168,12 @@ const ar: ReviewSheetMessages = {
   totalComments: 'عدد الملاحظات',
   totalActions: 'تتطلب إجراء',
   signatureSlot: 'مخصص لسجل التوقيع الإلكتروني',
+  signed: {
+    by: 'وُقّع إلكترونياً من',
+    kept: 'يُحفظ التوقيع مع السجل.',
+    code: 'مرجع التوقيع',
+  },
+  timeZone: 'بتوقيت الإمارات',
   legend: 'رموز المراجعة',
   page: 'صفحة',
   pageOf: 'من',

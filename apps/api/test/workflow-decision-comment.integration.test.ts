@@ -194,7 +194,8 @@ describe('the comment of a decision', () => {
 
   it('is kept out of the logs, events and audit rows', async () => {
     const open = await openStep();
-    const comment = `canary-${randomUUID()}`;
+    // No digits: a random id can hold `aed1…`, which the money guard rightly reads as an amount.
+    const comment = `canary-${randomUUID().replaceAll(/\d/g, (digit) => 'ghijklmnop'.charAt(Number(digit)))}`;
     harness.logged.length = 0;
 
     await decide(open, 'rejected', comment);

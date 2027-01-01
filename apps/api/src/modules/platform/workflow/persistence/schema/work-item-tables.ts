@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { conWorkflowStep } from './instance-tables.js';
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
 import { currentTenantId } from '../../../../../platform/database/schema/current-tenant.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
@@ -98,6 +99,16 @@ export const conWorkItem = pgTable(
   { ...workItemColumns(), contractId: uuid('contract_id').notNull() },
   (table) => [
     ...workItemChecks('con_work_item', table),
+    foreignKey({
+      name: 'con_work_item_step_fk',
+      columns: [table.tenantId, table.stepId, table.instanceId, table.contractId],
+      foreignColumns: [
+        conWorkflowStep.tenantId,
+        conWorkflowStep.id,
+        conWorkflowStep.instanceId,
+        conWorkflowStep.contractId,
+      ],
+    }).onDelete('restrict'),
     tenantProjectScope(table),
     // CON: the caller must be on the contract and the item must be its own.
     pgPolicy('con_contract_party', {

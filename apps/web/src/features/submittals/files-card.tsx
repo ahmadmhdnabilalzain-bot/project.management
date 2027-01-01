@@ -1,16 +1,20 @@
 import type { AttachmentResponse, SubmittalDetail, SubmittalFileRole } from '@pm/contracts';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
   Card,
+  CheckIcon,
   ErrorState,
   Heading,
   Select,
   Skeleton,
   type BadgeTone,
 } from '../../components/ui';
+import { copyFailureTextKey } from '../../api/copy-failure-text';
 import { useSignedInUser } from '../auth/session-context';
+import { generatedIds } from './answer';
 import { CommandError } from './command-error';
 import { isRefusal } from '../document-control/file-access';
 import { useFileRole, useRevisionFiles } from './file-queries';
@@ -26,6 +30,33 @@ const STATUS_TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
   rejected: 'danger',
   deleted: 'neutral',
 };
+
+type NamedFile = SubmittalDetail['files'][number];
+interface Copy {
+  readonly state: NamedFile['copyState'];
+  readonly failureCode: string | null;
+}
+
+const COPY_TONE = { pending: 'info', ready: 'success', refused: 'danger' } as const;
+
+const settledAs = ({ copyState }: NamedFile) => (copyState === 'refused' ? 'refused' : 'ready');
+
+/** The files whose copy was being made when last seen, and no longer is. */
+function useSettledCopies(files: readonly NamedFile[]): readonly NamedFile[] {
+  const [seen, setSeen] = useState(files);
+  const [settled, setSettled] = useState<readonly NamedFile[]>([]);
+  if (seen !== files) {
+    setSeen(files);
+    const waiting = new Set(
+      seen.filter((file) => file.copyState === 'pending').map((file) => file.attachmentId),
+    );
+    const done = files.filter(
+      (file) => waiting.has(file.attachmentId) && file.copyState !== 'pending',
+    );
+    if (done.length > 0) setSettled(done);
+  }
+  return settled;
+}
 
 /**
  * The files of the revision shown: those in the submittal, each with what it is, and any uploaded
@@ -47,13 +78,16 @@ export function FilesCard({
   const user = useSignedInUser();
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const change = useFileRole(user, projectId, submittal);
+  const settled = useSettledCopies(submittal.files);
   // The server lists `edit` only for a draft of the caller's own company.
   const canChange = submittal.actions.includes('edit');
   const byId = new Map((files.data ?? []).map((file) => [file.id, file]));
   const named = new Set(submittal.files.map((entry) => entry.attachmentId));
-  // An upload that never finished and was never named is nothing to show.
+  const made = generatedIds(submittal);
+  // An upload that never finished holds up the submit, so whoever may change the draft sees it.
   const others = (files.data ?? []).filter(
-    (file) => !named.has(file.id) && file.status !== 'pending_upload',
+    (file) =>
+      !named.has(file.id) && !made.has(file.id) && (canChange || file.status !== 'pending_upload'),
   );
 
   return (
@@ -80,12 +114,14 @@ export function FilesCard({
             <p className="text-text-muted">{t('submittals.files.none')}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-divider">
-              {submittal.files.map(({ attachmentId, role }) => (
+              {submittal.files.map(({ attachmentId, role, copyState, copyFailureCode }) => (
                 <FileRow
                   key={attachmentId}
                   role={role}
+                  copy={{ state: copyState, failureCode: copyFailureCode }}
                   file={byId.get(attachmentId)}
                   isShown={shownId === attachmentId}
+                  canChange={canChange}
                   onShow={() => {
                     onShow(attachmentId);
                   }}
@@ -118,6 +154,7 @@ export function FilesCard({
                     key={file.id}
                     file={file}
                     isShown={shownId === file.id}
+                    canChange={canChange}
                     onShow={() => {
                       onShow(file.id);
                     }}
@@ -131,6 +168,19 @@ export function FilesCard({
                         }}
                       />
                     )}
+                    {/* Every upload of the revision counts at submit: each has its way out. */}
+                    {canChange && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={change.isPending}
+                        onClick={() => {
+                          change.mutate({ attachmentId: file.id });
+                        }}
+                      >
+                        {t('submittals.files.remove')}
+                      </Button>
+                    )}
                   </FileRow>
                 ))}
               </ul>
@@ -138,6 +188,15 @@ export function FilesCard({
           )}
         </>
       )}
+      {/* Says politely that a copy is made or refused; it is there before there is news. */}
+      <p role="status" className="sr-only">
+        {settled
+          .map(
+            (file) =>
+              `${t(`submittals.files.roles.${file.role}`)}: ${t(`submittals.files.copy.${settledAs(file)}`)}`,
+          )
+          .join('. ')}
+      </p>
       {change.error && <CommandError error={change.error} />}
       {canChange && <UploadForm projectId={projectId} submittal={submittal} />}
     </Card>
@@ -146,15 +205,21 @@ export function FilesCard({
 
 function FileRow({
   role,
+  copy,
   file,
   isShown,
+  canChange,
   onShow,
   children,
 }: {
   readonly role?: SubmittalFileRole;
+  /** Only for a file of the submittal. */
+  readonly copy?: Copy;
   /** Absent when the file the submittal names is no longer listed. */
   readonly file: AttachmentResponse | undefined;
   readonly isShown: boolean;
+  /** Whether the person may take files off, and so is told what to do about one that is stuck. */
+  readonly canChange: boolean;
   readonly onShow: () => void;
   readonly children?: React.ReactNode;
 }) {
@@ -166,11 +231,7 @@ function FileRow({
         <span className="text-sm break-all">
           {file ? <bdi>{file.filename}</bdi> : t('submittals.files.unavailable')}
         </span>
-        {file && (
-          <Badge tone={STATUS_TONE[file.status]}>
-            {t(`submittals.files.status.${file.status}`)}
-          </Badge>
-        )}
+        {file && <FileState file={file} copy={copy} canChange={canChange} />}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {file?.status === 'clean' && (
@@ -181,6 +242,56 @@ function FileRow({
         {children}
       </div>
     </li>
+  );
+}
+
+/**
+ * Where a file stands, in words also when it cannot go on by itself: with the safety check until it
+ * has passed, then, for a file of the submittal, with the copy its reviewer reads.
+ */
+function FileState({
+  file,
+  copy,
+  canChange,
+}: {
+  readonly file: AttachmentResponse;
+  readonly copy: Copy | undefined;
+  readonly canChange: boolean;
+}) {
+  const { t } = useTranslation(['document-control', 'errors']);
+  if (file.status === 'clean' && copy !== undefined) {
+    const state = copy.state === 'not_needed' ? 'ready' : copy.state;
+    return (
+      <>
+        <Badge tone={COPY_TONE[state]}>{t(`submittals.files.copy.${state}`)}</Badge>
+        {copy.failureCode !== null && (
+          <span className="text-sm text-critical">
+            {t(copyFailureTextKey(copy.failureCode), { ns: 'errors' })}
+          </span>
+        )}
+      </>
+    );
+  }
+  const reason = file.refusalReason;
+  // A file that passed is the ordinary case and says so quietly; the rest stand out.
+  if (!reason && file.status === 'clean') {
+    return (
+      <span className="flex items-center gap-1 text-xs text-text-muted">
+        <CheckIcon className="size-3.5 shrink-0" />
+        {t('submittals.files.status.clean')}
+      </span>
+    );
+  }
+  return (
+    <>
+      <Badge tone={reason ? 'danger' : STATUS_TONE[file.status]}>
+        {t(`submittals.files.status.${reason ? 'rejected' : file.status}`)}
+      </Badge>
+      {reason && <span className="text-sm">{t(`submittals.files.refusal.${reason}`)}</span>}
+      {!reason && file.status === 'scan_failed' && canChange && (
+        <span className="text-sm text-text-muted">{t('submittals.files.scanFailedHint')}</span>
+      )}
+    </>
   );
 }
 

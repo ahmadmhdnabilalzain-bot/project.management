@@ -57,7 +57,7 @@ provisional_document_exchange:
       outcome_letter: 'B'
   transmittals:
     - id: 'tmt-001'
-      ref: 'TMT-LH-0001'
+      ref: 'TMT-LH-0012'
       origin: 'automatic'
       trigger: 'issue_for_construction'
       from_company: 'lead-alder-finch'
@@ -69,8 +69,12 @@ provisional_document_exchange:
           revision: 'D'
       issued_day: -21
       issued_by: null
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -21
     - id: 'tmt-002'
-      ref: 'TMT-LH-0002'
+      ref: 'TMT-LH-0014'
       origin: 'automatic'
       trigger: 'forward'
       from_company: 'mep-palmcool'
@@ -82,8 +86,12 @@ provisional_document_exchange:
           revision: '1'
       issued_day: -13
       issued_by: null
+      receipts:
+        - company: 'lead-alder-finch'
+          received_by: 'u-yusuf'
+          received_day: -12
     - id: 'tmt-003'
-      ref: 'TMT-LH-0003'
+      ref: 'TMT-LH-0016'
       origin: 'automatic'
       trigger: 'return'
       from_company: 'lead-alder-finch'
@@ -95,8 +103,12 @@ provisional_document_exchange:
           revision: '1'
       issued_day: -12
       issued_by: null
+      receipts:
+        - company: 'mep-palmcool'
+          received_by: 'u-priya'
+          received_day: -10
     - id: 'tmt-004'
-      ref: 'TMT-LH-0004'
+      ref: 'TMT-LH-0020'
       origin: 'from_list'
       trigger: null
       from_company: 'lead-alder-finch'
@@ -109,3 +121,423 @@ provisional_document_exchange:
           revision: '1'
       issued_day: -5
       issued_by: 'u-yusuf'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -5
+        - company: 'mep-palmcool'
+          received_by: 'u-priya'
+          received_day: -4
+    - id: 'tmt-005'
+      ref: 'TMT-LH-0001'
+      origin: 'manual'
+      trigger: null
+      from_company: 'gc-ironbark'
+      to_companies:
+        - 'lead-alder-finch'
+        - 'sup-keystone'
+      purpose: 'for_approval'
+      items:
+        - record: 'documents:doc-prog-baseline'
+          revision: '0'
+      issued_day: -364
+      issued_by: 'u-faris'
+      receipts:
+        - company: 'lead-alder-finch'
+          received_by: 'u-yusuf'
+          received_day: -364
+        - company: 'sup-keystone'
+          received_by: 'u-ibrahim'
+          received_day: -363
+    - id: 'tmt-006'
+      ref: 'TMT-LH-0002'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'gc-ironbark'
+      purpose: 'for_construction'
+      items:
+        - record: 'documents:doc-spec-095100'
+          revision: '2'
+        - record: 'documents:doc-spec-084400'
+          revision: '1'
+      issued_day: -299
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -298
+    - id: 'tmt-007'
+      ref: 'TMT-LH-0003'
+      origin: 'manual'
+      trigger: null
+      from_company: 'struct-ridgeline'
+      to_companies:
+        - 'gc-ironbark'
+        - 'lead-alder-finch'
+      purpose: 'for_construction'
+      items:
+        - record: 'documents:doc-str-301'
+          revision: 'B'
+      issued_day: -297
+      issued_by: 'u-brahim'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -295
+        - company: 'lead-alder-finch'
+          received_by: 'u-yusuf'
+          received_day: -297
+    - id: 'tmt-008'
+      ref: 'TMT-LH-0004'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'gc-ironbark'
+        - 'mep-palmcool'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-spec-282300'
+          revision: '1'
+      issued_day: -288
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -288
+        - company: 'mep-palmcool'
+          received_by: 'u-priya'
+          received_day: -287
+    - id: 'tmt-009'
+      ref: 'TMT-LH-0005'
+      origin: 'manual'
+      trigger: null
+      from_company: 'struct-ridgeline'
+      to_companies:
+        - 'gc-ironbark'
+      purpose: 'for_construction'
+      items:
+        - record: 'documents:doc-str-501'
+          revision: 'A'
+      issued_day: -198
+      issued_by: 'u-brahim'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -197
+    - id: 'tmt-010'
+      ref: 'TMT-LH-0006'
+      origin: 'manual'
+      trigger: null
+      from_company: 'struct-ridgeline'
+      to_companies:
+        - 'lead-alder-finch'
+        - 'sup-keystone'
+      purpose: 'for_record'
+      items:
+        - record: 'documents:doc-str-501'
+          revision: 'A'
+      issued_day: -196
+      issued_by: 'u-brahim'
+      receipts:
+        - company: 'lead-alder-finch'
+          received_by: 'u-yusuf'
+          received_day: -194
+        - company: 'sup-keystone'
+          received_by: 'u-ibrahim'
+          received_day: -196
+    - id: 'tmt-011'
+      ref: 'TMT-LH-0007'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'gc-ironbark'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-arc-rcp-210-c'
+          revision: 'C'
+      issued_day: -74
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -74
+    - id: 'tmt-012'
+      ref: 'TMT-LH-0008'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'gc-ironbark'
+        - 'mep-palmcool'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-arc-ga-101'
+          revision: 'C'
+      issued_day: -59
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -58
+        - company: 'mep-palmcool'
+          received_by: 'u-priya'
+          received_day: -57
+    - id: 'tmt-013'
+      ref: 'TMT-LH-0009'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'gc-ironbark'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-fac-401'
+          revision: 'B'
+      issued_day: -49
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -47
+    - id: 'tmt-014'
+      ref: 'TMT-LH-0010'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'sup-keystone'
+      purpose: 'for_record'
+      items:
+        - record: 'documents:doc-fac-401'
+          revision: 'B'
+        - record: 'documents:doc-arc-ga-101'
+          revision: 'C'
+      issued_day: -44
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'sup-keystone'
+          received_by: 'u-ibrahim'
+          received_day: -44
+    - id: 'tmt-015'
+      ref: 'TMT-LH-0011'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'dev-cedar-plateau'
+        - 'pmc-northgate'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-arc-ga-101'
+          revision: 'C'
+        - record: 'documents:doc-spec-084400'
+          revision: '1'
+      issued_day: -28
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'dev-cedar-plateau'
+          received_by: 'u-nadia'
+          received_day: -27
+        - company: 'pmc-northgate'
+          received_by: 'u-tariq'
+          received_day: -26
+    - id: 'tmt-016'
+      ref: 'TMT-LH-0013'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'mep-palmcool'
+        - 'mepc-cobalt-grove'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-arc-rcp-210'
+          revision: 'D'
+      issued_day: -20
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'mep-palmcool'
+          received_by: 'u-priya'
+          received_day: -18
+        - company: 'mepc-cobalt-grove'
+          received_by: 'u-leyla'
+          received_day: -20
+    - id: 'tmt-017'
+      ref: 'TMT-LH-0015'
+      origin: 'manual'
+      trigger: null
+      from_company: 'mep-palmcool'
+      to_companies:
+        - 'mepc-cobalt-grove'
+        - 'gc-ironbark'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-mep-hvac-220'
+          revision: 'A'
+      issued_day: -13
+      issued_by: 'u-priya'
+      receipts:
+        - company: 'mepc-cobalt-grove'
+          received_by: 'u-leyla'
+          received_day: -13
+        - company: 'gc-ironbark'
+          received_by: 'u-faris'
+          received_day: -12
+    - id: 'tmt-018'
+      ref: 'TMT-LH-0017'
+      origin: 'manual'
+      trigger: null
+      from_company: 'mep-palmcool'
+      to_companies:
+        - 'lead-alder-finch'
+        - 'gc-ironbark'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-ms-cctv'
+          revision: 'A'
+      issued_day: -11
+      issued_by: 'u-priya'
+      receipts:
+        - company: 'lead-alder-finch'
+          received_by: 'u-yusuf'
+          received_day: -10
+        - company: 'gc-ironbark'
+          received_by: null
+          received_day: null
+    - id: 'tmt-019'
+      ref: 'TMT-LH-0018'
+      origin: 'manual'
+      trigger: null
+      from_company: 'mep-palmcool'
+      to_companies:
+        - 'lead-alder-finch'
+      purpose: 'for_approval'
+      items:
+        - record: 'documents:doc-elv-cctv-301'
+          revision: 'B'
+      issued_day: -8
+      issued_by: 'u-priya'
+      receipts:
+        - company: 'lead-alder-finch'
+          received_by: 'u-yusuf'
+          received_day: -6
+    - id: 'tmt-020'
+      ref: 'TMT-LH-0019'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'sup-keystone'
+      purpose: 'for_record'
+      items:
+        - record: 'documents:doc-arc-rcp-210'
+          revision: 'D'
+      issued_day: -7
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'sup-keystone'
+          received_by: 'u-ibrahim'
+          received_day: -7
+    - id: 'tmt-021'
+      ref: 'TMT-LH-0021'
+      origin: 'manual'
+      trigger: null
+      from_company: 'mepc-cobalt-grove'
+      to_companies:
+        - 'mep-palmcool'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-mep-hvac-220'
+          revision: 'A'
+      issued_day: -4
+      issued_by: 'u-leyla'
+      receipts:
+        - company: 'mep-palmcool'
+          received_by: 'u-priya'
+          received_day: -3
+    - id: 'tmt-022'
+      ref: 'TMT-LH-0022'
+      origin: 'manual'
+      trigger: null
+      from_company: 'gc-ironbark'
+      to_companies:
+        - 'lead-alder-finch'
+      purpose: 'for_approval'
+      items:
+        - record: 'documents:doc-arc-sd-501'
+          revision: 'A'
+        - record: 'submittals:sub-016'
+          revision: '0'
+      issued_day: -3
+      issued_by: 'u-faris'
+      receipts:
+        - company: 'lead-alder-finch'
+          received_by: 'u-yusuf'
+          received_day: -1
+    - id: 'tmt-023'
+      ref: 'TMT-LH-0023'
+      origin: 'manual'
+      trigger: null
+      from_company: 'gc-ironbark'
+      to_companies:
+        - 'lead-alder-finch'
+        - 'sup-keystone'
+        - 'dev-cedar-plateau'
+        - 'pmc-northgate'
+      purpose: 'for_record'
+      items:
+        - record: 'documents:doc-mom-014'
+          revision: '1'
+      issued_day: -2
+      issued_by: 'u-faris'
+      receipts:
+        - company: 'lead-alder-finch'
+          received_by: null
+          received_day: null
+        - company: 'sup-keystone'
+          received_by: 'u-ibrahim'
+          received_day: -1
+        - company: 'dev-cedar-plateau'
+          received_by: null
+          received_day: null
+        - company: 'pmc-northgate'
+          received_by: 'u-tariq'
+          received_day: -2
+    - id: 'tmt-024'
+      ref: 'TMT-LH-0024'
+      origin: 'manual'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'dev-cedar-plateau'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-arc-sd-501'
+          revision: 'A'
+      issued_day: -1
+      issued_by: 'u-yusuf'
+      receipts:
+        - company: 'dev-cedar-plateau'
+          received_by: 'u-nadia'
+          received_day: 0
+    - id: 'tmt-025'
+      ref: 'TMT-LH-0025'
+      origin: 'manual'
+      trigger: null
+      from_company: 'mep-palmcool'
+      to_companies:
+        - 'mepc-cobalt-grove'
+      purpose: 'for_approval'
+      items:
+        - record: 'submittals:sub-002'
+          revision: '0'
+      issued_day: -1
+      issued_by: 'u-priya'
+      receipts:
+        - company: 'mepc-cobalt-grove'
+          received_by: null
+          received_day: null

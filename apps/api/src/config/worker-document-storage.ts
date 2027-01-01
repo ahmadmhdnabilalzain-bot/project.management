@@ -80,7 +80,10 @@ export function toDocumentStorage(
   };
   const problems: Problem[] = Object.entries(required)
     .filter(([, value]) => value === undefined)
-    .map(([variable]) => ({ variable, problem: 'is required by the document jobs' }));
+    .map(([variable]) => ({
+      variable,
+      problem: 'is required by the document jobs and the virus scan',
+    }));
   if (strict) {
     problems.push(...secretProblems(env, production));
   }

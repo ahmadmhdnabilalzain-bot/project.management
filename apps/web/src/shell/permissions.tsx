@@ -11,14 +11,27 @@ const denyAll: CanPermission = () => false;
 
 const PermissionsContext = createContext<CanPermission>(denyAll);
 
+/** The project the server has confirmed for this address, which the permissions belong to. */
+const ConfirmedProjectContext = createContext<string | undefined>(undefined);
+
 export function PermissionsProvider({
   can,
+  projectId,
   children,
 }: {
   readonly can: CanPermission;
+  readonly projectId?: string | undefined;
   readonly children: ReactNode;
 }) {
-  return <PermissionsContext.Provider value={can}>{children}</PermissionsContext.Provider>;
+  return (
+    <ConfirmedProjectContext.Provider value={projectId}>
+      <PermissionsContext.Provider value={can}>{children}</PermissionsContext.Provider>
+    </ConfirmedProjectContext.Provider>
+  );
+}
+
+export function useConfirmedProjectId(): string | undefined {
+  return useContext(ConfirmedProjectContext);
 }
 
 export function useCan(): CanPermission {

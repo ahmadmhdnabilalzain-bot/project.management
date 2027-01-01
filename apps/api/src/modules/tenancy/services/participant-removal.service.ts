@@ -125,7 +125,7 @@ export class ParticipantRemovalService {
     }
     const context = { tenantId: principal.tenantId, actorUserId: principal.userId };
     const move = (action: 'suspend' | 'remove') =>
-      this.participants.transitionWithin(tx, context, { projectId, id: participantId, action });
+      this.participants.transitionIn(tx, context, participantId, action);
     // The contract lock before the grant lock of the hand-over: the order of every removal.
     await assertAppointmentCanEnd(tx, {
       projectId,

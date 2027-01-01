@@ -15,6 +15,7 @@ import {
   verdictOf,
 } from './support/signature-commit.js';
 import { IDS } from './support/workflow-harness.js';
+import type { SignableRecord } from '../src/modules/signatures/ports.js';
 
 /** Committing a signature: one transaction that writes evidence which then verifies on its own. */
 useCommitDatabase();
@@ -142,5 +143,43 @@ describe('committing a signature', () => {
     });
     expect(await eventsOf(record.recordId)).toBe(0);
     expect(await consumed(challengeId)).toBe(0);
+  });
+});
+
+describe('one signature of a person on a step in a cycle (RULINGS section 25)', () => {
+  const stepId = randomUUID();
+  const onStep = async (cycle: number, of?: SignableRecord) => {
+    const record = of ?? (await newRecord());
+    const signable: SignableRecord = {
+      ...record,
+      context: { workflowInstanceId: randomUUID(), stepId, cycle, outcome: 'approved' },
+    };
+    stored.set(record.recordId, signable);
+    return signable;
+  };
+
+  it('refuses a second commit, though its challenge was made before the first', async () => {
+    const record = await onStep(1);
+    // Both challenges exist before anything is signed, so only the commit can refuse the second.
+    const first = await challengeFor(record);
+    const second = await challengeFor(record);
+    await commit(first.challengeId, { stepId });
+
+    await expect(commit(second.challengeId, { stepId })).rejects.toMatchObject({
+      code: 'REFERENCE_INVALID',
+    });
+
+    expect(await eventsOf(record.recordId)).toBe(1);
+    expect(await consumed(second.challengeId)).toBe(0);
+  });
+
+  it('signs the same step again in the next cycle', async () => {
+    const record = await onStep(1);
+    await commit((await challengeFor(record)).challengeId, { stepId });
+    const again = await onStep(2, record);
+
+    await commit((await challengeFor(again)).challengeId, { stepId });
+
+    expect(await eventsOf(record.recordId)).toBe(2);
   });
 });

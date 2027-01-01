@@ -1,4 +1,9 @@
-import { ATTACHMENT_STATUSES, type AttachmentStatus } from '@pm/contracts';
+import {
+  ATTACHMENT_REFUSAL_REASONS,
+  ATTACHMENT_STATUSES,
+  type AttachmentRefusalReason,
+  type AttachmentStatus,
+} from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -24,7 +29,14 @@ import { users } from './users.js';
  * Lifecycle of an attachment (ADR-0007). The allowed transitions live in
  * `modules/attachments/attachment-status.ts`; the CHECK below only guards the value set.
  */
-export { ATTACHMENT_STATUSES, type AttachmentStatus };
+export {
+  ATTACHMENT_REFUSAL_REASONS,
+  ATTACHMENT_STATUSES,
+  type AttachmentRefusalReason,
+  type AttachmentStatus,
+};
+
+const refusalList = sql.raw(ATTACHMENT_REFUSAL_REASONS.map((reason) => `'${reason}'`).join(', '));
 
 const statusList = sql.raw(ATTACHMENT_STATUSES.map((status) => `'${status}'`).join(', '));
 
@@ -70,6 +82,9 @@ export const attachments = pgTable(
     scanAttempts: integer('scan_attempts').notNull().default(0),
     /** When the last scan finished with a verdict (clean or infected). */
     scannedAt: timestamp('scanned_at', { withTimezone: true }),
+    refusalReason: text('refusal_reason').$type<AttachmentRefusalReason>(),
+    /** When the object of an infected or refused file was removed from storage. */
+    objectRemovedAt: timestamp('object_removed_at', { withTimezone: true }),
   },
   (table) => [
     foreignKey({
@@ -98,6 +113,10 @@ export const attachments = pgTable(
     check('attachments_size_positive', sql`${table.sizeBytes} > 0`),
     check('attachments_row_version_positive', sql`${table.rowVersion} >= 1`),
     check('attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),
+    check(
+      'attachments_refusal_valid',
+      sql`${table.refusalReason} is null or (${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted'))`,
+    ),
     // Class WSH: tenant and project from the transaction, one permissive policy, no OR.
     pgPolicy('tenant_project_scope', {
       as: 'permissive',
@@ -162,6 +181,9 @@ export const grtAttachments = pgTable(
     rowVersion: integer('row_version').notNull().default(1),
     scanAttempts: integer('scan_attempts').notNull().default(0),
     scannedAt: timestamp('scanned_at', { withTimezone: true }),
+    refusalReason: text('refusal_reason').$type<AttachmentRefusalReason>(),
+    /** When the object of an infected or refused file was removed from storage. */
+    objectRemovedAt: timestamp('object_removed_at', { withTimezone: true }),
   },
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
@@ -211,6 +233,10 @@ export const grtAttachments = pgTable(
       check('grt_attachments_size_positive', sql`${table.sizeBytes} > 0`),
       check('grt_attachments_row_version_positive', sql`${table.rowVersion} >= 1`),
       check('grt_attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),
+      check(
+        'grt_attachments_refusal_valid',
+        sql`${table.refusalReason} is null or (${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted'))`,
+      ),
       pgPolicy('tenant_project_scope', {
         as: 'permissive',
         for: 'all',

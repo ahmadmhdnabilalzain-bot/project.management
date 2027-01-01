@@ -72,40 +72,51 @@ export class ParticipantService {
    * organisation declares.
    */
   async invite(context: ActorContext, input: unknown): Promise<Participant> {
+    const created = await this.database.withTenant(context.tenantId, (tx) =>
+      this.inviteIn(tx, context, input),
+    );
+    this.logger.info(
+      {
+        tenantId: context.tenantId,
+        participantId: created.id,
+        projectId: created.projectId,
+        partyType: created.partyType,
+        partyClass: created.partyClass,
+        accessMode: created.accessMode,
+        actorUserId: context.actorUserId,
+      },
+      'Participant invited',
+    );
+    return created;
+  }
+
+  /** The same inside the caller's transaction; `isHost` marks the company the project is hosted by. */
+  async inviteIn(
+    tx: TenantTransaction,
+    context: ActorContext,
+    input: unknown,
+    { isHost = false }: { readonly isHost?: boolean } = {},
+  ): Promise<Participant> {
     const fields = parseInput(inviteParticipantSchema, input);
     try {
-      const created = await this.database.withTenant(context.tenantId, async (tx) => {
-        if (!(await this.participants.projectExists(tx, fields.projectId))) {
-          throw referenceInvalid('project');
-        }
-        const organisation = await this.organisations.findById(tx, fields.organisationId);
-        if (organisation === undefined) {
-          throw referenceInvalid('organisation');
-        }
-        if (!organisation.partyTypes.includes(fields.partyType)) {
-          throw new TenancyRuleError(
-            TENANCY_RULES.partyTypeNotAllowed,
-            'The organisation does not act as this party type.',
-          );
-        }
-        return this.participants.insert(tx, context.tenantId, context.actorUserId, {
-          ...fields,
-          accessMode: fields.accessMode ?? PARTY_TYPE_CATALOGUE[fields.partyType].defaultAccessMode,
-        });
+      if (!(await this.participants.projectExists(tx, fields.projectId))) {
+        throw referenceInvalid('project');
+      }
+      const organisation = await this.organisations.findById(tx, fields.organisationId);
+      if (organisation === undefined) {
+        throw referenceInvalid('organisation');
+      }
+      if (!organisation.partyTypes.includes(fields.partyType)) {
+        throw new TenancyRuleError(
+          TENANCY_RULES.partyTypeNotAllowed,
+          'The organisation does not act as this party type.',
+        );
+      }
+      return await this.participants.insert(tx, context.tenantId, context.actorUserId, {
+        ...fields,
+        accessMode: fields.accessMode ?? PARTY_TYPE_CATALOGUE[fields.partyType].defaultAccessMode,
+        ...(isHost ? { isHost } : {}),
       });
-      this.logger.info(
-        {
-          tenantId: context.tenantId,
-          participantId: created.id,
-          projectId: created.projectId,
-          partyType: created.partyType,
-          partyClass: created.partyClass,
-          accessMode: created.accessMode,
-          actorUserId: context.actorUserId,
-        },
-        'Participant invited',
-      );
-      return created;
     } catch (error) {
       if (isForeignKeyViolation(error, REFERENCE_FKS)) {
         throw referenceInvalid('project or organisation', { cause: error });
@@ -163,9 +174,7 @@ export class ParticipantService {
   ): Promise<Participant> {
     const { projectId } = await this.get(context, id);
     const scope = { tenantId: context.tenantId, projectId };
-    const work = this.database.withScope(scope, (tx) =>
-      this.transitionWithin(tx, context, { projectId, id, action }),
-    );
+    const work = this.database.withScope(scope, (tx) => this.transitionIn(tx, context, id, action));
     const updated = await work.catch(translateRemovalError);
     this.logger.info(
       { tenantId: context.tenantId, participantId: id, action, status: updated.status },
@@ -175,15 +184,15 @@ export class ParticipantService {
   }
 
   /**
-   * One status move inside the caller's transaction, which is scoped to `projectId`. The database
-   * may refuse a removal when the row is written: pass the error to `translateRemovalError`.
+   * The same inside the caller's transaction, which is scoped to the participant's project. The
+   * database may refuse a removal when the row is written: pass the error to `translateRemovalError`.
    */
-  async transitionWithin(
+  async transitionIn(
     tx: TenantTransaction,
     context: ActorContext,
-    move: { projectId: string; id: string; action: ParticipantTransition },
+    id: string,
+    action: ParticipantTransition,
   ): Promise<Participant> {
-    const { projectId, id, action } = move;
     const { from, to } = PARTICIPANT_TRANSITIONS[action];
     const current = await this.participants.findById(tx, id);
     if (current === undefined) {
@@ -200,7 +209,7 @@ export class ParticipantService {
     }
     if (to === 'removed') {
       await assertAppointmentCanEnd(tx, {
-        projectId,
+        projectId: current.projectId,
         participantId: id,
         actorUserId: context.actorUserId,
       });

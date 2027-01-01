@@ -3,8 +3,12 @@ import { canonicalBytes, type IntentCode } from '@pm/signature-core';
 import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
+import { resubmissionDue } from './domain/resubmission-due.js';
+import { type SubmittalDays, submittalDays } from './submittal-days.js';
+import { copiesRefusal } from './submittal-submit.checks.js';
 import {
   SUBMITTAL_RECORD_TYPE,
   submittalFiles,
@@ -13,10 +17,14 @@ import {
   submittals,
 } from './submittal.schema.js';
 
-const INTENTS: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
+/**
+ * The act a signer confirms with each outcome. A submittal review offers the four codes of
+ * `SUBMITTAL_OUTCOMES` and never `for_information` (design `digital-signatures-basic.md` 4.3).
+ */
+export const SUBMITTAL_INTENTS: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
   approved: ['approve_record'],
   approved_with_comments: ['approve_record'],
-  revise_and_resubmit: ['reject_record'],
+  revise_and_resubmit: ['return_record'],
   rejected: ['reject_record'],
   for_information: [],
 };
@@ -37,7 +45,7 @@ async function refOf(tx: TenantTransaction, submittalId: string, forUpdate: bool
 /** The revision this step reviews; none for a step of another submittal. */
 async function revisionOfStep(tx: TenantTransaction, submittalId: string, stepId: string) {
   const [row] = await tx
-    .select({ revision: submittalRevisions })
+    .select({ revision: submittalRevisions, stepKey: submittalReviewSteps.stepKey })
     .from(submittalReviewSteps)
     .innerJoin(
       submittalRevisions,
@@ -50,7 +58,7 @@ async function revisionOfStep(tx: TenantTransaction, submittalId: string, stepId
         ne(submittalRevisions.state, 'discarded'),
       ),
     );
-  return row?.revision;
+  return row && { ...row.revision, stepKey: row.stepKey };
 }
 
 /**
@@ -65,6 +73,7 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
       sha256: grtAttachments.sha256,
       contentType: grtAttachments.declaredContentType,
       role: submittalFiles.role,
+      fileName: grtAttachments.originalFilename,
     })
     .from(submittalFiles)
     .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
@@ -85,18 +94,40 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
     const signed = contentType === 'application/pdf' ? copies.get(attachmentId) : sha256;
     return signed ? [{ documentVersionId: attachmentId, sha256: signed, role }] : [];
   });
-  return { attachments, ready: attachments.length === rows.length };
+  const fileNames = new Map(rows.map((row) => [row.attachmentId, row.fileName]));
+  return {
+    attachments,
+    fileNames,
+    ready: attachments.length === rows.length,
+    unready: copiesRefusal(readiness),
+  };
+}
+
+async function assertDateSigned(
+  tx: TenantTransaction,
+  days: SubmittalDays,
+  step: { readonly stepKey: string; readonly outcome: string },
+  given: string | undefined,
+): Promise<void> {
+  const counted = { calendar: await days.calendar(tx), now: days.now() };
+  if (resubmissionDue(step, given, counted) !== null && given === undefined) {
+    throw new RequestValidationError([{ path: 'resubmissionDueOn', message: 'REQUIRED_TO_SIGN' }]);
+  }
 }
 
 /** A submittal as a reviewer signs it: the revision under review, its files and what is decided. */
-export const signableSubmittal: SignableRecordPort = {
+export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort => ({
   recordType: SUBMITTAL_RECORD_TYPE,
-  async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256 }) {
+  async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256, resubmissionDueOn }) {
     if (stepId === null) return undefined;
     const ref = await refOf(tx, recordId, forUpdate);
     const revision = await revisionOfStep(tx, recordId, stepId);
     if (ref === undefined || revision === undefined) return undefined;
-    const { attachments, ready } = await filesOf(tx, revision.id);
+    // What is signed names the date it fixes; a signature never covers a date filled in later.
+    if (outcome !== null) {
+      await assertDateSigned(tx, days, { stepKey: revision.stepKey, outcome }, resubmissionDueOn);
+    }
+    const { attachments, fileNames, ready, unready } = await filesOf(tx, revision.id);
     const signed = {
       revisionNo: revision.revisionNo,
       titleEn: revision.titleEn,
@@ -111,6 +142,8 @@ export const signableSubmittal: SignableRecordPort = {
       files: attachments,
       outcome,
       commentSha256,
+      // Only where there is one, so that what was signed before dates were kept reads as it did.
+      ...(resubmissionDueOn === undefined ? {} : { resubmissionDueOn }),
     };
     return {
       recordType: SUBMITTAL_RECORD_TYPE,
@@ -121,6 +154,12 @@ export const signableSubmittal: SignableRecordPort = {
       snapshot: canonicalBytes(signed),
       snapshotSchemaVersion: 1,
       attachments,
+      shown: {
+        revisionNo: revision.revisionNo,
+        title: { en: revision.titleEn, ar: revision.titleAr },
+        fileNames,
+      },
+      ...(unready === undefined ? {} : { unready }),
       fullyVisible: true,
       context: {
         workflowInstanceId: revision.workflowInstanceId,
@@ -129,7 +168,21 @@ export const signableSubmittal: SignableRecordPort = {
         outcome,
       },
       // While a copy is missing the submittal accepts no signature at all.
-      intents: ready && outcome !== null ? INTENTS[outcome] : [],
+      intents: ready && outcome !== null ? SUBMITTAL_INTENTS[outcome] : [],
     } satisfies SignableRecord;
   },
-};
+  async storedFiles(tx, { recordId, stepId }) {
+    const revision = await revisionOfStep(tx, recordId, stepId);
+    if (revision === undefined) return undefined;
+    const { attachments } = await filesOf(tx, revision.id);
+    return {
+      blobSha256: Object.fromEntries(
+        attachments.map((file) => [file.documentVersionId, file.sha256]),
+      ),
+      currentDocumentVersionIds: attachments.map((file) => file.documentVersionId),
+    };
+  },
+});
+
+/** With the system's clock. */
+export const signableSubmittal: SignableRecordPort = signableSubmittalWith(submittalDays());

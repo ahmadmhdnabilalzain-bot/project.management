@@ -102,7 +102,7 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0014 D7: opens a work item for another organisation, within the transaction's tenant and project only.",
   },
   {
-    signature: 'public.workflow_work_item_close(uuid, text)',
+    signature: 'public.workflow_work_item_close(uuid, text, uuid)',
     owner: 'pm_workflow_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
     callers: ['pm_app', 'pm_migrator'],
@@ -131,6 +131,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     callers: ['pm_migrator'],
     reason:
       'docs/runbooks/first-administrator.md: makes the one tenant of the installation, its host company and first administrator, without a login. Takes no tenant; refuses once an administrator has one.',
+  },
+  {
+    signature: 'public.installation_set_work_package_company(uuid, uuid, uuid)',
+    owner: 'pm_provisioning_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-INSTALL structure import: names the contractor that answers for a work package of the transaction's project, or drops the measurement of one that was split. The table takes no direct write from the runtime role.",
   },
   {
     signature: 'public.installation_tenant_state()',
@@ -200,6 +208,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     callers: ['pm_app', 'pm_migrator'],
     reason:
       "ADR-0015 D5: the notification planner reads who holds an open step, within the transaction's tenant and project; ids only.",
+  },
+  {
+    signature: 'public.workflow_withdrawn_step_assignees(uuid)',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0015 D5: the notification planner reads who held a step that a withdrawal closed, within the transaction's tenant and project; ids only.",
   },
   {
     signature: 'public.workflow_instance_submitters(uuid)',

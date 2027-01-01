@@ -74,13 +74,14 @@ describe('a signature on a step decision', () => {
     ['no outcome', { outcome: null }],
     ['an acknowledgement', { kind: 'acknowledgement', intent: 'acknowledge_receipt' }],
     ['the intent to reject, on an approval', { intent: 'reject_record' }],
+    ['the intent to return, on a rejection', { outcome: 'rejected', intent: 'return_record' }],
   ])('is refused when it was signed with %s', async (_name, signed) => {
     await expect(verify(await signedStep(signed))).rejects.toMatchObject(refused);
   });
 
   it.each([
     ['rejected', 'reject_record'],
-    ['revise_and_resubmit', 'reject_record'],
+    ['revise_and_resubmit', 'return_record'],
     ['approved_with_comments', 'certify'],
     ['for_information', 'countersign'],
   ] as const)('accepts the outcome %s signed as %s', async (outcome, intent) => {

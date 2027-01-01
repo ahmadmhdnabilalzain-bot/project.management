@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronIcon } from './icons';
+import { PageTitle } from './page-title';
 
 export interface BreadcrumbItem {
   readonly label: string;
@@ -12,9 +13,13 @@ export interface BreadcrumbItem {
 export interface PageHeaderProps {
   /** The page's single `<h1>`. */
   readonly title: string;
+  /** An area's main page has the large title; registers, forms and records do not. */
+  readonly isMain?: boolean;
   readonly description?: string;
   /** Identifies the record the title names, such as its number and state: it stays with the title. */
   readonly subtitle?: ReactNode;
+  /** A small mark beside the title, such as "Preview". It is not part of the heading. */
+  readonly mark?: ReactNode;
   readonly breadcrumbs?: readonly BreadcrumbItem[];
   /** Page-level actions, such as a primary Button. They wrap below the title on narrow screens. */
   readonly actions?: ReactNode;
@@ -22,14 +27,23 @@ export interface PageHeaderProps {
 
 export function PageHeader({
   title,
+  isMain = false,
   description,
   subtitle,
+  mark,
   breadcrumbs,
   actions,
 }: PageHeaderProps) {
   const { t } = useTranslation('ui');
+  const heading = isMain ? (
+    <PageTitle>{title}</PageTitle>
+  ) : (
+    <h1 className="text-2xl">
+      <bdi>{title}</bdi>
+    </h1>
+  );
   return (
-    <header className="mb-6 flex flex-col gap-2">
+    <header className="mb-4 flex flex-col gap-2">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label={t('breadcrumb')}>
           <ol className="flex flex-wrap items-center gap-1 text-sm text-text-muted">
@@ -41,7 +55,9 @@ export function PageHeader({
                     {item.label}
                   </Link>
                 ) : (
-                  <span aria-current="page">{item.label}</span>
+                  <span aria-current="page" dir="auto">
+                    {item.label}
+                  </span>
                 )}
               </li>
             ))}
@@ -50,7 +66,14 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl">{title}</h1>
+          {mark ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {heading}
+              {mark}
+            </div>
+          ) : (
+            heading
+          )}
           {subtitle}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

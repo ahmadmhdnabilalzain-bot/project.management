@@ -297,6 +297,12 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `CONTRACT_COLUMN_IMMUTABLE` | 422 | The identity, kind or creator of a contract cannot change | Contract register (P-CON-1) |
 | `CONTRACT_AED_AMOUNT_MISMATCH` | 422 | An AED contract has two different amounts | Contract register (P-CON-1) |
 | `CONTRACT_REFERENCE_TAKEN` | 422 | The reference is already used on this project | Contract register (P-CON-2) |
+| `DOCUMENT_STATE_INVALID` | 422 | The state of a staff or company document does not allow this | Staff documents (M11-2a) |
+| `DOCUMENT_ALREADY_SUPERSEDED` | 422 | The document is not the current one, or its renewal is already open | Staff documents (M11-2a) |
+| `DOCUMENT_ALREADY_CURRENT` | 422 | The person has a current document of this type, and only one is normal | Staff documents (M11-2a) |
+| `DOCUMENT_DATES_INVALID` | 422 | Expiry before issue, or no expiry where the type has one | Staff documents (M11-2a) |
+| `DOCUMENT_NUMBER_REQUIRED` | 422 | The type of document needs its number before it is submitted | Staff documents (M11-2a) |
+| `PERSON_OFFBOARDED` | 422 | Nothing is added or changed for an offboarded person | Staff documents (M11-2a) |
 | `CONTRACT_PARTY_TAKEN` | 422 | The participant already holds this role on the contract | Contract register (P-CON-2) |
 | `CONTRACT_VALUE_NOT_SHOWN` | 403 | The caller sees the contract header and not its money; says nothing about whether a value exists | Contract register (P-CON-2) |
 | `APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES` | 422 | An appointment whose holder has a role on another employer's contract cannot be ended | Contract register (P-CON-2) |
@@ -319,6 +325,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `CLIENT_ID_REUSED` | 422 | A `clientId` was repeated with a different body (section 4.5) | Proposed |
 | `JOB_ALREADY_FINISHED` | 422 | Cancel was requested for a job in a terminal state | Proposed |
 | `UPLOAD_CONTENT_MISMATCH` | 422 | Stored object size, hash or sniffed type differs from what was declared | Proposed (ADR-0007 module) |
+| `ATTACHMENT_ENCRYPTED` | 422 | The uploaded file is protected with a password, so it cannot be scanned and was refused (RULINGS §15) | Proposed (attachments module) |
 | `PRECONDITION_REQUIRED` | 428 | `If-Match` missing on a versioned write | Proposed |
 | `RATE_LIMITED` | 429 | Too many requests. `Retry-After` is set | ADR-0011 |
 | `INTERNAL_ERROR` | 500 | Unexpected failure. Generic detail, quote `requestId` | Main |

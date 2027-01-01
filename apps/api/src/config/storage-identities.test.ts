@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 import { authTestEnvironment } from './auth-test-environment.js';
 import { loadConfig } from './index.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
@@ -114,6 +115,7 @@ describe('a provider that cannot restrict the upload identity', () => {
     ...api,
     ...upload,
     DEPLOYMENT_PROFILE: 'production',
+    ...TEST_SCANNER,
     TELEMETRY_MODE: 'off',
     S3_ENDPOINT: 'https://account.eu.r2.cloudflarestorage.com',
   };

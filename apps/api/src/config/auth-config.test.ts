@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 import { ConfigValidationError, loadConfig } from './index.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
@@ -173,6 +174,7 @@ describe('browser session configuration (ADR-0011)', () => {
         loadConfig({
           ...demo,
           DEPLOYMENT_PROFILE: 'production',
+          ...TEST_SCANNER,
           ...TEST_INSTALLATION,
           // Production has no default for telemetry (ADR-0018).
           TELEMETRY_MODE: 'off',
@@ -199,6 +201,7 @@ describe('browser session configuration (ADR-0011)', () => {
         loadConfig({
           ...demo,
           DEPLOYMENT_PROFILE: 'production',
+          ...TEST_SCANNER,
           OIDC_CLIENT_SECRET: 'pm-web-dev-client-secret',
         }),
       ).toThrow(/OIDC_CLIENT_SECRET.*local-development default/);

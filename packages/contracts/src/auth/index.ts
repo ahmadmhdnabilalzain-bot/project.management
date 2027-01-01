@@ -259,6 +259,36 @@ export const getProjectRoute = route({
   },
 });
 
+/**
+ * A request written by one person and sent later names them, as `userId:organisationId`. Under the
+ * session of anybody else it is refused (`409 ACTING_AS_CHANGED`) and nothing is done. It only
+ * ever narrows: a request without it is judged as before.
+ */
+export const ACTING_AS_HEADER = 'X-PM-Acting-As';
+
+export const draftKeyResponseSchema = z.object({
+  /** Whose key it is: the person and the company. Kept beside a draft, never with the key. */
+  owner: z.string(),
+  /** 32 bytes, base64. Held in the page's memory only (docs/design/offline-drafts.md). */
+  key: z.string(),
+});
+export type DraftKeyResponse = z.infer<typeof draftKeyResponseSchema>;
+
+export const draftKeyRoute = route({
+  operationId: 'getDraftKey',
+  method: 'get',
+  path: '/auth/draft-key',
+  summary: 'The key that seals the drafts this person keeps on a device',
+  tags: ['auth'],
+  responses: {
+    200: { description: 'The key.', schema: draftKeyResponseSchema },
+    401: problem('Not signed in.'),
+    404: problem('No company is chosen.'),
+    429: problem('Too many requests.'),
+    503: problem('The service is unavailable.'),
+  },
+});
+
 export const chooseOrganisationRoute = route({
   operationId: 'chooseSessionOrganisation',
   method: 'post',
@@ -298,6 +328,7 @@ export const AUTH_ROUTES: readonly RouteContract[] = [
   listProjectsRoute,
   getProjectRoute,
   chooseOrganisationRoute,
+  draftKeyRoute,
   loginRoute,
   stepUpRoute,
   callbackRoute,

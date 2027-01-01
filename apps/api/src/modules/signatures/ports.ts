@@ -6,6 +6,7 @@ import {
   type StepUpCheck,
   StepUpRequiredError,
 } from '../../platform/authz/step-up.js';
+import type { DomainError } from '../../platform/errors/domain-error.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 /** What the signatures module asks of other modules (design section 3). It writes none of theirs. */
@@ -34,6 +35,26 @@ export interface SignableRecord {
   };
   /** The acts this record accepts a signature for, now. */
   readonly intents: readonly IntentCode[];
+  /**
+   * Why the record cannot be signed yet, when it is a matter of its files. Thrown to the signer as
+   * it is, so that they learn what to wait for or put right.
+   */
+  readonly unready?: DomainError;
+  /** What the signer is shown besides the hashes. Not part of what is signed. */
+  readonly shown?: {
+    readonly revisionNo: number | null;
+    /** The record's title, as it is in what is signed. */
+    readonly title: { readonly en: string | null; readonly ar: string | null } | null;
+    /** By `documentVersionId`: the name each file was uploaded under. */
+    readonly fileNames: ReadonlyMap<string, string>;
+  };
+}
+
+/** The files a signed step reviewed, as the record holds them today. */
+export interface StoredFiles {
+  /** By `documentVersionId`: the hash of what a signature of it covers. */
+  readonly blobSha256: Readonly<Record<string, string>>;
+  readonly currentDocumentVersionIds: readonly string[];
 }
 
 /** What the signer is about to decide on a step, which is part of what they sign. */
@@ -42,6 +63,8 @@ export interface DecisionToSign {
   readonly outcome: WorkflowDecisionOutcome | null;
   /** SHA-256 of the comment in the one form that is stored (`decisionComment`), or null. */
   readonly commentSha256: string | null;
+  /** A UAE date the decision fixes for sending the record again, where the record keeps one. */
+  readonly resubmissionDueOn?: string | undefined;
 }
 
 /**
@@ -69,6 +92,14 @@ export interface SignableRecordPort {
       readonly forUpdate: boolean;
     },
   ): Promise<SignableRecord | undefined>;
+  /**
+   * The files behind an earlier signature of a step, for checking it. Undefined when the caller's
+   * company cannot see them. A record without this has its attachment check reported as not run.
+   */
+  storedFiles?(
+    tx: TenantTransaction,
+    request: { readonly recordId: string; readonly stepId: string },
+  ): Promise<StoredFiles | undefined>;
 }
 
 /** The sign-in behind a signature, as `StepUpCheck` gives it. Its `eventId` is the evidence. */

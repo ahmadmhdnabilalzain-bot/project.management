@@ -22,6 +22,8 @@ import type { ClassKey } from './persistence/tables.js';
 export interface EffectContext {
   readonly key: ClassKey;
   readonly after: WorkflowState;
+  /** Null at a submission. */
+  readonly before: WorkflowState | null;
   /** The template version the transition ran on: it says whom a maker-checker rule bars. */
   readonly definition: WorkflowDefinition;
   readonly effects: readonly WorkflowEffect[];
@@ -77,8 +79,8 @@ export class EffectApplier {
         return;
       }
       case 'assignees_changed':
-        await this.workItems.close(tx, effect.stepId, 'cancelled');
-        await this.handOut(tx, context, effect.stepId);
+        // Only this person's item: the others keep theirs, whatever became of them since.
+        await this.workItems.close(tx, effect.stepId, 'cancelled', effect.userId);
         return;
       case 'step_decided': {
         const step = stepOf(after, effect.stepId);
@@ -118,6 +120,7 @@ export class EffectApplier {
           decisive_outcome: after.decisiveOutcome,
           closed_by: after.closedBy ?? 'user',
           ...(after.closeReasonCode === null ? {} : { reason_code: after.closeReasonCode }),
+          ...(after.closeOutcome === 'withdrawn' ? withdrawnSteps(context) : {}),
         });
         return;
       case 'deemed_withheld':
@@ -220,4 +223,15 @@ function stepOf(state: WorkflowState, stepId: string): WorkflowState['steps'][nu
     throw new Error(`Effect names step ${stepId}, which is not in the instance's current cycle.`);
   }
   return step;
+}
+
+/** The steps this withdrawal closed while they were open, for those who held them. */
+function withdrawnSteps({ before, effects }: EffectContext) {
+  const ids = effects.flatMap((effect) =>
+    effect.type === 'step_cancelled' &&
+    before?.steps.some((step) => step.id === effect.stepId && step.status === 'open')
+      ? [effect.stepId]
+      : [],
+  );
+  return ids.length === 0 ? {} : { withdrawn_step_ids: ids };
 }

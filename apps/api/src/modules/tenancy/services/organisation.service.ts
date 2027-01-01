@@ -35,18 +35,31 @@ export class OrganisationService {
   ) {}
 
   async create(context: ActorContext, input: unknown): Promise<Organisation> {
+    // Refused before a connection is taken.
     const fields = parseInput(createOrganisationSchema, input);
-    const created = await this.database
-      .withTenant(context.tenantId, async (tx) => {
-        await this.requireParentExists(tx, fields.parentOrgId);
-        return this.organisations.insert(tx, context.tenantId, context.actorUserId, fields);
-      })
-      .catch(translateOrganisationError);
+    const created = await this.database.withTenant(context.tenantId, (tx) =>
+      this.createIn(tx, context, fields),
+    );
     this.logger.info(
       { tenantId: context.tenantId, organisationId: created.id, actorUserId: context.actorUserId },
       'Organisation created',
     );
     return created;
+  }
+
+  /** The same inside the caller's transaction. */
+  async createIn(
+    tx: TenantTransaction,
+    context: ActorContext,
+    input: unknown,
+  ): Promise<Organisation> {
+    const fields = parseInput(createOrganisationSchema, input);
+    try {
+      await this.requireParentExists(tx, fields.parentOrgId);
+      return await this.organisations.insert(tx, context.tenantId, context.actorUserId, fields);
+    } catch (error) {
+      return translateOrganisationError(error);
+    }
   }
 
   async get(context: ActorContext, id: string): Promise<Organisation> {

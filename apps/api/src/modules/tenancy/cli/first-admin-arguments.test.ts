@@ -24,10 +24,15 @@ describe('the arguments of the first-administrator command', () => {
       partyType: 'developer',
       displayName: 'First Admin',
       address: 'first.admin@example.test',
+      correctNames: false,
     };
 
     expect(firstAdminArguments(GIVEN)).toEqual(expected);
     expect(firstAdminArguments(['--', ...GIVEN])).toEqual(expected);
+  });
+
+  it('ask for mistyped names to be corrected only when told to', () => {
+    expect(firstAdminArguments([...GIVEN, '--correct-names']).correctNames).toBe(true);
   });
 
   it.each([

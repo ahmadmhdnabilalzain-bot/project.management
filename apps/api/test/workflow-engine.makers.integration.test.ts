@@ -40,6 +40,12 @@ beforeAll(async () => {
   await publishTemplate(harness, TEMPLATE, full);
   await publishTemplate(harness, OTHER, full);
   await publishTemplate(harness, DROPPED, full);
+  // The colleague works for the author's company here. A person holds one seat on a project, and a
+  // work item is opened only for a seated person.
+  await postgres.adminPool.query(
+    `update project_members set participant_id = $1 where project_id = $2 and user_id = $3`,
+    [colleague.participantId, IDS.projectA1, colleague.userId],
+  );
 });
 
 afterAll(async () => {

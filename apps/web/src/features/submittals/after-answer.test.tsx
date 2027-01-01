@@ -7,6 +7,7 @@ import { TEST_PROJECT } from '../../test/fake-api';
 import {
   attachment,
   fakeSubmittals,
+  namedFile,
   submittal,
   type FakeSubmittals,
 } from '../../test/fake-submittals';
@@ -21,7 +22,7 @@ const DRAFT = submittal({
   ref: null,
   reviewSteps: [],
   actions: ['edit', 'submit'],
-  files: [{ attachmentId: SHEET.id, role: 'datasheet' }],
+  files: [namedFile(SHEET.id, 'datasheet')],
 });
 
 async function open(server: FakeSubmittals) {

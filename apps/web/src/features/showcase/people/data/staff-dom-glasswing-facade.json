@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-glasswing-facade-pm",
+    "nationality": "IN",
+    "startDay": -216,
+    "inductionDay": -216,
+    "attendance": "LPPPLPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0298",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0299",
+        "day": 186
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0300",
+        "day": 223
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0301",
+        "day": 260
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0302",
+        "day": 297
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0303",
+        "day": -10
+      }
+    ]
+  },
+  {
+    "id": "pos-glasswing-facade-foreman",
+    "nationality": "IN",
+    "startDay": -314,
+    "inductionDay": -314,
+    "attendance": "PPLPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0304",
+        "day": 371
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0305",
+        "day": 408
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0306",
+        "day": 445
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0307",
+        "day": 4
+      }
+    ]
+  }
+]

@@ -4,9 +4,10 @@ import {
   type SubmittalDetail,
   type SubmittalOutcome,
   type SubmittalResponse,
+  type SubmittalRevisionDetail,
   type SubmittalState,
 } from '@pm/contracts';
-import { reviewStepsFor } from './domain/review-view.js';
+import { reviewSheetsFor, reviewStepsFor, stampedFilesFor } from './domain/review-view.js';
 import { actionsFor } from './domain/submittal-actions.js';
 import { workMayProceed } from './domain/submittal-state.js';
 import { positionOf } from './submittal-position.js';
@@ -79,6 +80,8 @@ export function toSubmittalResponse(
     ownerOrganisationId: submittal.ownerOrgId,
     ownerOrganisationName: submittal.ownerOrgName,
     handlerUserId: submittal.ownerOrgId === viewer.caller.orgId ? submittal.handlerUserId : null,
+    reviewDueOn: submittal.reviewDueOn,
+    resubmissionDueOn: submittal.resubmissionDueOn,
     reviewSteps: reviewOf(submittal, viewer).map(({ comment: _detailOnly, ...step }) => step),
     actions: actionsOf(submittal, viewer),
     rowVersion: submittal.rowVersion,
@@ -87,18 +90,66 @@ export function toSubmittalResponse(
   };
 }
 
+/**
+ * The files as one company reads them, by the record and by one of its revisions: who uploaded a
+ * file never leaves, and why its copy was refused goes only to the company that did.
+ */
+function filesFor(submittal: Submittal, { caller }: SubmittalViewer) {
+  return submittal.files.map(({ uploadedOrgId, copyFailureCode, ...file }) => ({
+    ...file,
+    copyFailureCode: uploadedOrgId === caller.orgId ? copyFailureCode : null,
+  }));
+}
+
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {
   return {
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
-    files: [...submittal.files],
+    workPackage: submittal.workPackage,
+    proposedResubmissionOn: submittal.proposedResubmissionOn ?? null,
+    files: filesFor(submittal, viewer),
+    reviewSheets: reviewSheetsFor(submittal.reviewSheets, viewer.caller.orgId),
+    stampedFiles: stampedFilesFor(submittal.reviewSheets, viewer.caller.orgId),
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
       revisionNo: revision.revisionNo,
       state: revision.state,
       ...outcomeOf(revision.state),
       submittedAt: revision.submittedAt?.toISOString() ?? null,
+      reviewDueOn: revision.reviewDueOn,
+      resubmissionDueOn: revision.resubmissionDueOn,
     })),
+  };
+}
+
+/** One revision as it was sent and answered. `submittal` is the record as of that revision. */
+export function toRevisionDetail(
+  submittal: Submittal,
+  viewer: SubmittalViewer,
+): SubmittalRevisionDetail {
+  return {
+    id: submittal.revisionId,
+    submittalId: submittal.id,
+    revisionNo: submittal.revisionNo,
+    state: submittal.state,
+    ...outcomeOf(submittal.state),
+    submittedAt:
+      submittal.revisions
+        .find((revision) => revision.id === submittal.revisionId)
+        ?.submittedAt?.toISOString() ?? null,
+    reviewDueOn: submittal.reviewDueOn,
+    resubmissionDueOn: submittal.resubmissionDueOn,
+    titleEn: submittal.titleEn,
+    titleAr: submittal.titleAr,
+    specSection: submittal.specSection,
+    countryOfOrigin: submittal.countryOfOrigin,
+    drawingRef: submittal.drawingRef,
+    disciplineCode: submittal.disciplineCode,
+    wbsNodeId: submittal.wbsNodeId,
+    locationNodeId: submittal.locationNodeId,
+    subcontractorOrganisationId: submittal.subcontractorOrgId,
+    files: filesFor(submittal, viewer),
+    reviewSteps: reviewOf(submittal, viewer),
   };
 }
 
@@ -110,9 +161,21 @@ export function toAuditSnapshot(submittal: Submittal) {
     revisions: _revisions,
     ownerOrgName: _name,
     locationPath: _path,
+    workPackage: _package,
+    files,
+    // Derived from the grants, which have their own entries.
+    sharedOutside: _shared,
     // Read from the engine, which keeps its own trail; a comment is free text and stays there.
     reviewSteps: _review,
+    // Made later, by the worker, with an audit entry of its own.
+    reviewSheets: _sheets,
     ...stored
   } = submittal;
-  return { ...stored, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() };
+  return {
+    ...stored,
+    // What each file is, not how far its copy has come.
+    files: files.map(({ attachmentId, role }) => ({ attachmentId, role })),
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+  };
 }

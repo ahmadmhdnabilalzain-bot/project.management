@@ -5,6 +5,7 @@ import { defineRoute } from '../routes.js';
 import {
   ATTENDANCE_VALUES,
   MAX_MEETING_TEXT_LENGTH,
+  MEETING_ACTIONS,
   MAX_MEETING_TITLE_LENGTH,
   MEETING_SERIES_STATUSES,
   MEETING_SERIES_TYPES,
@@ -177,11 +178,42 @@ export const listMeetingsQuerySchema = z.strictObject({
   ...paging,
 });
 export type ListMeetingsQuery = z.infer<typeof listMeetingsQuerySchema>;
+/** A company as a screen names it: the Arabic name where it is on record. */
+const companyName = { nameEn: z.string(), nameAr: z.string().nullable() };
+export const meetingCompanyNameSchema = z.object(companyName);
+export type MeetingCompanyName = z.infer<typeof meetingCompanyNameSchema>;
+
+export const meetingListItemSchema = meetingSchema.extend({
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  chairName: meetingCompanyNameSchema,
+  /** The date is a weekend or holiday, whether or not the chair has accepted it. */
+  nonWorkingDay: z.boolean(),
+});
+export type MeetingListItem = z.infer<typeof meetingListItemSchema>;
 export const meetingListSchema = z.object({
-  items: z.array(meetingSchema),
+  items: z.array(meetingListItemSchema),
   nextCursor: z.string().nullable(),
+  /** The caller may start a series on this project. */
+  canCreate: z.boolean(),
 });
 export type MeetingListResponse = z.infer<typeof meetingListSchema>;
+
+/** One meeting as its page shows it: the record, its names and what the caller may do now. */
+export const meetingPageSchema = meetingDetailSchema.extend({
+  chairName: meetingCompanyNameSchema,
+  nonWorkingDay: z.boolean(),
+  actions: z.array(z.enum(MEETING_ACTIONS)),
+  attendees: z.array(
+    meetingDetailSchema.shape.attendees.element.extend({
+      organisationName: meetingCompanyNameSchema,
+      /** Only for a person of the caller's own company (RULINGS section 14). */
+      personName: z.string().nullable(),
+      isCaller: z.boolean(),
+    }),
+  ),
+});
+export type MeetingPageResponse = z.infer<typeof meetingPageSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -231,9 +263,12 @@ export const getMeetingRoute = defineRoute({
   operationId: 'getMeeting',
   method: 'get',
   path: `${BASE}/meetings/{meetingId}`,
-  summary: 'One meeting with its agenda and attendees',
+  summary: 'One meeting with its agenda, attendees and the actions open to the caller',
   tags: ['site'],
-  responses: { ...meetingResult, 404: NOT_FOUND },
+  responses: {
+    200: { description: 'The meeting.', schema: meetingPageSchema },
+    404: NOT_FOUND,
+  },
 });
 export const meetingInvitationRoute = defineRoute({
   operationId: 'getMeetingInvitation',
@@ -299,3 +334,24 @@ export const recordAttendanceRoute = command(
   '/attendance',
   'Record who came',
 );
+
+export const meetingChoicesSchema = z.object({
+  /** Today on site, the earliest first date of a series. */
+  today: z.iso.date(),
+  companies: z.array(z.object({ organisationId: z.uuid(), ...companyName, isOwn: z.boolean() })),
+  /** People of the caller's own company only (RULINGS section 14). */
+  people: z.array(z.object({ userId: z.uuid(), name: z.string() })),
+});
+export type MeetingChoicesResponse = z.infer<typeof meetingChoicesSchema>;
+export const meetingChoicesRoute = defineRoute({
+  operationId: 'getMeetingChoices',
+  method: 'get',
+  path: `${BASE}/meeting-choices`,
+  summary: "Who the caller's company may invite to a new meeting series",
+  tags: ['site'],
+  responses: {
+    200: { description: 'Companies on the project and own people.', schema: meetingChoicesSchema },
+    403: problem('Your organisation may only read this project.'),
+    404: NOT_FOUND,
+  },
+});

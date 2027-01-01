@@ -11,7 +11,7 @@ const cases = [
     switchProject: 'Switch project',
     toggle: 'Collapsible navigation',
     nav: 'Main navigation',
-    inbox: 'Nothing needs your action',
+    inbox: 'No updates yet',
     noProjects: 'No projects yet',
     home: 'Home',
     menu: 'Menu',
@@ -23,7 +23,7 @@ const cases = [
     switchProject: 'تبديل المشروع',
     toggle: 'قائمة التنقل القابلة للطي',
     nav: 'التنقل الرئيسي',
-    inbox: 'لا شيء يتطلب إجراءً منك',
+    inbox: 'لا توجد مستجدات بعد',
     noProjects: 'لا توجد مشاريع بعد',
     home: 'الرئيسية',
     menu: 'القائمة',
@@ -43,7 +43,7 @@ async function openFrame(
 
 for (const c of cases) {
   test.describe(`app frame (${c.language}, ${c.direction})`, () => {
-    test('shows the top bar, navigation and the empty My work inbox', async ({ page }) => {
+    test('shows the top bar, navigation and My work with no updates yet', async ({ page }) => {
       await openFrame(page, c.language, c.direction);
 
       await expect(page.getByRole('banner')).toBeVisible();
@@ -114,6 +114,37 @@ for (const c of cases) {
       ).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
     });
+
+    for (const width of [768, 834, 1024]) {
+      test(`the product name and a long project name do not touch at ${String(width)}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 1100 });
+        const name = 'Lagoon Heights, residential tower with podium and two basements';
+        await signIn(page, { signedIn: true, projects: [{ ...PROJECT, name }] });
+        if (c.language === 'ar') await switchToArabic(page);
+        await page.goto(`/projects/${PROJECT.projectId}`);
+
+        const bar = page.getByRole('banner');
+        const product = bar.getByRole('link', { name: 'MubinFlow' });
+        const switcher = page.getByRole('button', { name: c.switchProject });
+        await expect(switcher).toContainText('Lagoon Heights');
+        // What is drawn counts, not the box of the link: a name can run out of its box.
+        const drawn = await product.evaluate((link) => {
+          const range = document.createRange();
+          range.selectNodeContents(link);
+          const { left, right } = range.getBoundingClientRect();
+          return { left, right };
+        });
+        const box = await switcher.boundingBox();
+        if (!box) throw new Error('The switcher is not drawn.');
+        expect(drawn.right <= box.x || drawn.left >= box.x + box.width).toBe(true);
+        // Enough of the name to know the project by.
+        expect(box.width).toBeGreaterThan(150);
+        const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+        expect(scrollWidth).toBe(clientWidth);
+      });
+    }
 
     for (const width of [390, 1280]) {
       test(`the open project switcher stays inside the viewport at ${String(width)}px`, async ({
