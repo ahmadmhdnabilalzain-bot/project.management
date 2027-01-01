@@ -1,3 +1,4 @@
+import { DrawingNotesService } from '../../src/modules/document-control/notes/drawing-notes.service.js';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
@@ -596,6 +597,34 @@ describe('what a person may do at this moment', () => {
     expect(old.statusCode, old.body).toBe(409);
     expect(unconditional.statusCode, unconditional.body).toBe(428);
     expect((await read(author, notes)).myDraftLayerId).toBe(layerId);
+  });
+
+  // The permission guard and row security refuse such a company first. This holds the service to
+  // refusing by itself: its repository here finds the revision for anyone.
+  it('gives nothing to a company that takes no part, whatever the repository finds', async () => {
+    const author = await documentController();
+    const found = { revision: { container: 'published', attachmentId: null, fileSha256: null } };
+    const service = new DrawingNotesService({
+      database,
+      repository: {
+        revision: () => Promise.resolve(found),
+        notes: () => Promise.resolve([]),
+      },
+    } as unknown as ConstructorParameters<typeof DrawingNotesService>[0]);
+    const askAs = (orgId: string) =>
+      service.list(
+        {
+          caller: { tenantId: TENANT, userId: author.person.userId, orgId },
+          scope: { tenantId: TENANT, projectId: PROJECT, partyOrgId: orgId },
+          projectId: PROJECT,
+          drawingId: randomUUID(),
+          revisionId: randomUUID(),
+        },
+        () => Promise.resolve(true),
+      );
+
+    await expect(askAs(author.person.organisationId)).resolves.toMatchObject({ data: [] });
+    await expect(askAs(randomUUID())).rejects.toMatchObject({ status: 404 });
   });
 
   it('takes no notes on a revision whose file is not a PDF', async () => {
