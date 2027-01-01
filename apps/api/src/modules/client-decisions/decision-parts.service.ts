@@ -16,6 +16,7 @@ import {
   clientDecisionOptions,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../platform/events/clock.js';
 import { badReference, invalidField, notFound, pricedFileRefused } from './decision.errors.js';
 import type { Decision } from './decision.model.js';
 import { assertReadable, linkKindOf } from './decision.references.js';
@@ -38,6 +39,8 @@ export class DecisionPartsService {
   constructor(
     private readonly decisions: DecisionService,
     private readonly repository: DecisionRepository,
+    /** A file's role and the sends are compared by time, so both carry this clock. */
+    private readonly clock: Clock,
   ) {}
 
   async addOptionIn(
@@ -157,6 +160,7 @@ export class DecisionPartsService {
       attachmentId: body.attachmentId,
       role: body.role,
       optionId: body.optionId ?? null,
+      createdAt: this.clock.now(),
     });
     return this.decisions.touched(tx, target, 'client_decision.file_added', before);
   }

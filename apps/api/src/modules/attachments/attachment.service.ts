@@ -264,13 +264,29 @@ export class AttachmentService {
       record,
       ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
     );
-    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
-    const last = rows[items.length - 1];
+    const shown = rows.slice(0, page.limit);
+    const last = shown.at(-1);
     return {
-      items,
+      items: await this.readableOf(
+        caller,
+        shown.map(({ cursorAt: _, ...file }) => file),
+      ),
       next:
         rows.length > page.limit && last !== undefined ? { at: last.cursorAt, id: last.id } : null,
     };
+  }
+
+  /** A file narrower than its record is not listed to a caller who may not read it by its id. */
+  private async readableOf(
+    caller: AttachmentCaller,
+    files: AttachmentRecord[],
+  ): Promise<AttachmentRecord[]> {
+    const readable: AttachmentRecord[] = [];
+    // One after the other: each question takes a connection of the pool.
+    for (const file of files) {
+      if (await this.policy.mayReadFile(caller, file)) readable.push(file);
+    }
+    return readable;
   }
 
   /** Metadata for one attachment; hidden and missing attachments are both 404 (D-04). */

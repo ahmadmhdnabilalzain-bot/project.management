@@ -72,9 +72,9 @@ import { DecisionService } from './decision.service.js';
     },
     {
       provide: DecisionPartsService,
-      inject: [DecisionService, DecisionRepository],
-      useFactory: (decisions: DecisionService, repository: DecisionRepository) =>
-        new DecisionPartsService(decisions, repository),
+      inject: [DecisionService, DecisionRepository, DECISION_CLOCK],
+      useFactory: (decisions: DecisionService, repository: DecisionRepository, clock: Clock) =>
+        new DecisionPartsService(decisions, repository, clock),
     },
     {
       provide: DecisionSteps,

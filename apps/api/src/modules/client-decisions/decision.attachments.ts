@@ -1,6 +1,12 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, exists, gte, inArray, or } from 'drizzle-orm';
 import type { Database } from '../../platform/database/database.js';
-import { clientDecisions, locationNodes } from '../../platform/database/schema/index.js';
+import {
+  clientDecisionFiles,
+  clientDecisions,
+  clientDecisionUpdates,
+  grtAttachments,
+  locationNodes,
+} from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type {
   AttachableRecordType,
@@ -31,6 +37,35 @@ async function fileParent(
 }
 
 /**
+ * The company that asks reads every file of its decision. Another company reads the ones that went
+ * out with it: given a role, which declares that they hold no price, before the last send.
+ */
+async function hasGoneTo(tx: TenantTransaction, orgId: string, fileId: string) {
+  const sentSince = tx
+    .select({ at: clientDecisionUpdates.at })
+    .from(clientDecisionUpdates)
+    .where(
+      and(
+        eq(clientDecisionUpdates.decisionId, clientDecisions.id),
+        inArray(clientDecisionUpdates.kind, ['submitted', 'resubmitted']),
+        gte(clientDecisionUpdates.at, clientDecisionFiles.createdAt),
+      ),
+    );
+  const placed = tx
+    .select({ id: clientDecisionFiles.id })
+    .from(clientDecisionFiles)
+    .where(and(eq(clientDecisionFiles.attachmentId, grtAttachments.id), exists(sentSince)));
+  const [row] = await tx
+    .select({ id: grtAttachments.id })
+    .from(grtAttachments)
+    .innerJoin(clientDecisions, eq(clientDecisions.id, grtAttachments.recordId))
+    .where(
+      and(eq(grtAttachments.id, fileId), or(eq(clientDecisions.ownerOrgId, orgId), exists(placed))),
+    );
+  return row !== undefined;
+}
+
+/**
  * Files on a decision: pictures, data sheets and what supports the question. The company that asks
  * adds them while the decision is a draft or returned to it; what each one is, is said afterwards.
  */
@@ -58,6 +93,12 @@ export function decisionFiles(database: Database): AttachableRecordType {
           ...(row.locationPath === null ? {} : { locationPath: row.locationPath }),
         };
       });
+    },
+    mayReadFile: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileId) => {
+      if (partyOrgId === undefined) return false;
+      return database.withScope({ tenantId, projectId, partyOrgId }, (tx) =>
+        hasGoneTo(tx, partyOrgId, fileId),
+      );
     },
     admitFile: async (tx, { projectId, recordId }) => {
       const row = await fileParent(tx, projectId, recordId, { lock: true });

@@ -241,6 +241,50 @@ describe('what goes out with a decision', () => {
     await stepped('manager', id, 'submit');
   });
 
+  it('shows another company a file only once it has gone out with the decision', async () => {
+    const { id } = await sent();
+    await stepped('developer', id, 'return', { comment: 'Show a darker stone.' });
+    const upload = await call('manager', 'POST', '/attachments', {
+      body: {
+        recordType: 'client_decision',
+        recordId: id,
+        filename: 'darker.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 12,
+      },
+    });
+    const fileId = upload.json<{ attachment: { id: string } }>().attachment.id;
+    await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
+      fileId,
+      'b'.repeat(64),
+    ]);
+    await run(`update grt_attachments set status = 'clean' where id = $1`, [fileId]);
+    const seen = async (who: Person) => {
+      const listed = await call(
+        who,
+        'GET',
+        `/attachments?recordType=client_decision&recordId=${id}`,
+      );
+      expect(listed.statusCode, listed.body).toBe(200);
+      const inList = listed
+        .json<{ items: { id: string }[] }>()
+        .items.some((item) => item.id === fileId);
+      return [(await call(who, 'GET', `/attachments/${fileId}`)).statusCode, inList];
+    };
+
+    expect(await seen('manager')).toEqual([200, true]);
+    expect(await seen('developer'), 'no role yet').toEqual([404, false]);
+    const placed = await call('manager', 'POST', `${BASE}/${id}/files`, {
+      body: { attachmentId: fileId, role: 'decision_support', containsPrices: false },
+    });
+    expect(placed.statusCode, placed.body).toBe(201);
+    expect(await seen('developer'), 'not sent yet').toEqual([404, false]);
+
+    await stepped('manager', id, 'submit');
+
+    expect(await seen('developer')).toEqual([200, true]);
+  });
+
   it('does not change the company asked once it has been sent', async () => {
     const { id } = await sent();
     await stepped('developer', id, 'return', { comment: 'Show a darker stone.' });
