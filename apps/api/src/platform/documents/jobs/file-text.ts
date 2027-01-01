@@ -7,7 +7,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
-import { childWords, SEARCH_LIMITS, type SearchMatch, storedWords } from '../../search/index.js';
+import { childWords, SEARCH_LIMITS, type SearchMatch } from '../../search/index.js';
 import { grtDocumentJobs } from './document-job.schema.js';
 import { grtDocumentPages } from './text-job.schema.js';
 
@@ -31,8 +31,10 @@ export const fileTextWords = (recordType: string, recordIds: SQL) =>
   );
 
 /**
- * The parts that hold a word of the query, by search record. Every record gets its first part
- * before any gets a second, and one search reads a bounded number of them.
+ * The parts that hold a word of the query, by search record. Of one record, parts that hold
+ * different words of the query come first, so that many pages with one word never crowd out the
+ * page with another. Every record gets its first part before any gets a second, and one search
+ * reads a bounded number of them.
  */
 export async function fileText(
   tx: TenantTransaction,
@@ -43,15 +45,12 @@ export async function fileText(
   const text = new Map<string, string[]>();
   if (readable.length === 0) return text;
   const pages = grtDocumentPages;
-  // No reference to match: parts are found by their words alone.
-  const holdsAWord = match(sql`''`, storedWords(pages));
+  const held = match.wordsHeld(sql`${pages}.search_words`);
   const result = await tx.execute(sql`
-    select "parentId", body from (
+    with found as (
       select readable."parentId", ${pages.body} as body,
-        row_number() over (
-          partition by readable."parentId"
-          order by ${pages.attachmentId}, ${pages.pageNo}, ${pages.partNo}
-        ) as n
+        ${pages.attachmentId} as file, ${pages.pageNo} as page, ${pages.partNo} as part,
+        ${held} as held
       from ${pages}
       join jsonb_to_recordset(${JSON.stringify(readable)}::jsonb)
         as readable("recordId" uuid, "parentId" uuid, "fileId" uuid)
@@ -63,8 +62,20 @@ export async function fileText(
             select ${grtDocumentJobs.resultAttachmentId} from ${grtDocumentJobs}
             where ${grtDocumentJobs.attachmentId} = readable."fileId")
         )
-      where ${pages.recordType} = ${recordType} and ${holdsAWord}
-    ) numbered
+      where ${pages.recordType} = ${recordType}
+    ), turns as (
+      select *, row_number() over (
+          partition by "parentId", held order by file, page, part
+        ) as turn
+      from found
+      where cardinality(held) > 0
+    ), numbered as (
+      select "parentId", body, row_number() over (
+          partition by "parentId" order by turn, file, page, part
+        ) as n
+      from turns
+    )
+    select "parentId", body from numbered
     where n <= ${PARTS_PER_RECORD}
     order by n, "parentId"
     limit ${SEARCH_LIMITS.candidatesPerKind}`);

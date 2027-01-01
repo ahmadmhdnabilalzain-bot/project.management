@@ -1,12 +1,7 @@
 import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
-import {
-  childWords,
-  SEARCH_LIMITS,
-  type SearchMatch,
-  storedWords,
-} from '../../platform/search/index.js';
+import { childWords, type SearchMatch, storedWords } from '../../platform/search/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
@@ -267,8 +262,7 @@ export class BlockerRepository extends BlockerProjectReads {
       .select({ id: blockers.id })
       .from(blockers)
       .where(and(visible(projectId, visibility), words))
-      .orderBy(desc(blockers.updatedAt))
-      .limit(SEARCH_LIMITS.candidatesPerKind);
+      .orderBy(desc(blockers.updatedAt));
     return rows.map((row) => row.id);
   }
 

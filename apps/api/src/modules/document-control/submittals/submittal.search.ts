@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { newestSeen, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { fileText, fileTextWords } from '../../../platform/documents/jobs/file-text.js';
 import { locationNodes } from '../../../platform/database/schema/index.js';
 import { submittalAccess } from './submittal.access.js';
@@ -40,50 +40,54 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
           ),
         )
         .orderBy(desc(submittals.updatedAt));
-      if (candidates.length === 0) return [];
       const access = submittalAccess(principal, projectId);
-      const seen = await newestSeen(
-        candidates.map((row) => row.id),
-        async (ids) => {
+      return {
+        ids: candidates.map((row) => row.id),
+        read: async (ids) => {
           const { items } = await repository.page(tx, projectId, {
             ids: [...ids],
             limit: ids.length,
           });
-          return items.filter((row) => access.mayView(row));
+          const seen = items.filter((row) => access.mayView(row));
+          if (seen.length === 0) return [];
+          const revisions = await tx
+            .select({
+              recordId: submittalRevisions.id,
+              parentId: submittalRevisions.submittalId,
+              state: submittalRevisions.state,
+              ownerOrgId: submittalRevisions.ownerOrgId,
+              disciplineCode: submittalRevisions.disciplineCode,
+              locationPath: locationNodes.path,
+              createdBy: submittalRevisions.createdBy,
+            })
+            .from(submittalRevisions)
+            .leftJoin(locationNodes, eq(locationNodes.id, submittalRevisions.locationNodeId))
+            .where(
+              inArray(
+                submittalRevisions.submittalId,
+                seen.map((row) => row.id),
+              ),
+            );
+          const readable = viewableRevisions(revisions, access).map(({ recordId, parentId }) => ({
+            recordId,
+            parentId,
+          }));
+          const pages = await fileText(tx, SUBMITTAL_REVISION_RECORD_TYPE, readable, match);
+          return seen.map((row) => ({
+            id: row.id,
+            reference: row.ref,
+            titleEn: row.titleEn,
+            titleAr: row.titleAr,
+            body: [
+              row.specSection,
+              row.drawingRef,
+              row.countryOfOrigin,
+              ...(pages.get(row.id) ?? []),
+            ],
+            updatedAt: row.updatedAt,
+          }));
         },
-      );
-      if (seen.length === 0) return [];
-      const revisions = await tx
-        .select({
-          recordId: submittalRevisions.id,
-          parentId: submittalRevisions.submittalId,
-          state: submittalRevisions.state,
-          ownerOrgId: submittalRevisions.ownerOrgId,
-          disciplineCode: submittalRevisions.disciplineCode,
-          locationPath: locationNodes.path,
-          createdBy: submittalRevisions.createdBy,
-        })
-        .from(submittalRevisions)
-        .leftJoin(locationNodes, eq(locationNodes.id, submittalRevisions.locationNodeId))
-        .where(
-          inArray(
-            submittalRevisions.submittalId,
-            seen.map((row) => row.id),
-          ),
-        );
-      const readable = viewableRevisions(revisions, access).map(({ recordId, parentId }) => ({
-        recordId,
-        parentId,
-      }));
-      const pages = await fileText(tx, SUBMITTAL_REVISION_RECORD_TYPE, readable, match);
-      return seen.map((row) => ({
-        id: row.id,
-        reference: row.ref,
-        titleEn: row.titleEn,
-        titleAr: row.titleAr,
-        body: [row.specSection, row.drawingRef, row.countryOfOrigin, ...(pages.get(row.id) ?? [])],
-        updatedAt: row.updatedAt,
-      }));
+      };
     },
   };
 }

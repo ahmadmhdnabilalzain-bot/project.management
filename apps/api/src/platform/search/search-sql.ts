@@ -1,6 +1,7 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { SEARCH_LIMITS } from './limits.js';
+import { parseQueryTree, type QueryTree } from './query-tree.js';
 import { searchableText } from './searchable-text.js';
 import type { SearchMatch, SearchPart, SearchRecord } from './search-source.js';
 
@@ -13,14 +14,14 @@ const vectorOf = (text: SQL): SQL =>
 /** The words the database keeps of a row of `table` (its generated `search_words` column). */
 export const storedWords =
   (table: SQLWrapper): SearchPart =>
-  (anyWord) =>
-    sql`${table}.search_words @@ ${anyWord}`;
+  (word) =>
+    sql`${table}.search_words @@ ${word}`;
 
 /** The words of the reference alone, for a record of which the caller reads nothing else. */
 export const referenceWords =
   (reference: SQLWrapper): SearchPart =>
-  (anyWord) =>
-    sql`to_tsvector('public.pm_search', public.search_text_v1(${reference})) @@ ${anyWord}`;
+  (word) =>
+    sql`to_tsvector('public.pm_search', public.search_text_v1(${reference})) @@ ${word}`;
 
 /**
  * The same for the rows of `table` that belong to a record. Row by row, never joined into one:
@@ -28,29 +29,49 @@ export const referenceWords =
  */
 export const childWords =
   (table: SQLWrapper, belongs: SQL): SearchPart =>
-  (anyWord) =>
-    sql`exists (select 1 from ${table} where ${belongs} and ${table}.search_words @@ ${anyWord})`;
+  (word) =>
+    sql`exists (select 1 from ${table} where ${belongs} and ${table}.search_words @@ ${word})`;
 
 /**
- * The prefilter sees text the caller may not read, so it must only ever narrow by what more text
- * cannot turn false: it keeps a record that holds any one word the query asks for. A `-word` is
- * never applied here, because a hidden word would then drop a record and so be told to the caller;
- * `querytree` leaves the negations out, and answers `T` when nothing is left to narrow by: such a
- * query (`-word`, also `word or -other`) finds nothing by words, so that it cannot be used to load
- * a whole project. The whole query is applied later, to the readable text alone.
+ * A reference matches only a query that holds a digit (`search_code_match_v1`). Asked here, the
+ * function is not called for every row of a search that it could never answer.
  */
-export function searchMatch(q: string): SearchMatch {
-  const tree = sql`(select querytree(${queryOf(q)}))`;
-  const anyWord = sql`(select coalesce(string_agg(word[1], ' | '), '')::tsquery
-    from regexp_matches(${tree}, '(''(?:[^'']|'''')*'')', 'g') as word)`;
-  return (reference, ...parts) => {
-    const held = sql.join(
-      parts.map((part) => part(anyWord)),
+const codeMatch = (reference: SQLWrapper, q: string): SQL =>
+  /\p{Nd}/u.test(q) ? sql`public.search_code_match_v1(${reference}, ${q})` : sql`false`;
+
+/** Every word the tree requires is held by some row or part of the record. */
+function holds(tree: QueryTree, parts: readonly SearchPart[]): SQL {
+  if ('word' in tree) {
+    const word = sql`${tree.word}::tsquery`;
+    return sql`(${sql.join(
+      parts.map((part) => part(word)),
       sql` or `,
-    );
-    return sql`(case ${tree} when 'T' then false when '' then false else ${held} end
-      or public.search_code_match_v1(${reference}, ${q}))`;
-  };
+    )})`;
+  }
+  const [each, joiner] = 'all' in tree ? [tree.all, sql` and `] : [tree.any, sql` or `];
+  return sql`(${sql.join(
+    each.map((one) => holds(one, parts)),
+    joiner,
+  )})`;
+}
+
+/**
+ * The prefilter of one search. It sees text the caller may not read, so it must only ever narrow by
+ * what more text cannot turn false: it keeps a record that holds, somewhere, every word the query
+ * requires. A `-word` is never applied here, because a hidden word would then drop a record and so
+ * be told to the caller; `querytree` leaves the negations out, and a query that leaves nothing to
+ * narrow by (`-word`, also `word or -other`) finds nothing by words, so that it cannot be used to
+ * load a whole project. The whole query is applied later, to the readable text alone.
+ */
+export async function searchMatch(tx: TenantTransaction, q: string): Promise<SearchMatch> {
+  const asked = await tx.execute(sql`select querytree(${queryOf(q)}) as tree`);
+  const tree = parseQueryTree((asked.rows as { tree: string }[])[0]?.tree ?? '');
+  const match = (reference: SQLWrapper, ...parts: SearchPart[]): SQL =>
+    sql`(${tree ? holds(tree, parts) : sql`false`} or ${codeMatch(reference, q)})`;
+  const wordsHeld = (column: SQLWrapper): SQL =>
+    sql`array(select unnest(tsvector_to_array(${column}))
+      intersect select unnest(tsvector_to_array(${vectorOf(sql`${q}::text`)})))`;
+  return Object.assign(match, { wordsHeld });
 }
 
 export interface RankedRecord {
@@ -83,13 +104,15 @@ export async function rankRecords(
     with input as (
       select * from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
         as t(i int, ref text, head text, body text, at timestamptz)
-    ), document as (
+    ), document as materialized (
       select i, ref, at,
-        setweight(${vectorOf(sql`head`)}, 'A') || setweight(${vectorOf(sql`body`)}, 'C') as words
+        setweight(${vectorOf(sql`head`)}, 'A')
+          || case when body = '' then ''::tsvector else setweight(${vectorOf(sql`body`)}, 'C') end
+          as words
       from input
     ), scored as (
       select i, at, words @@ ${queryOf(q)} as by_words,
-        public.search_code_match_v1(ref, ${q}) as by_code,
+        ${codeMatch(sql`ref`, q)} as by_code,
         ts_rank_cd(words, ${queryOf(q)}, 1) as score
       from document
     )

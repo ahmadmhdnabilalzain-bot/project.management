@@ -516,6 +516,21 @@ describe('the words of a file', () => {
     expect(await holders('reflected bulkhead', 'drawing')).toEqual(['engineer']);
   });
 
+  it('find words on pages far apart, however many pages hold only one of them', async () => {
+    const onSubmittal = `submittal_revisions r on r.submittal_id = '${submittal}' and r.id`;
+    await run(
+      `insert into grt_document_pages (tenant_id, project_id, record_type, record_id,
+         attachment_id, requested_org_id, page_no, part_no, body)
+       select tenant_id, project_id, record_type, record_id, attachment_id, requested_org_id, n, 1,
+         case when n < 9 then 'Gypsum board.' else 'Mineral wool.' end
+       from grt_text_jobs cross join generate_series(2, 9) n
+       where attachment_id = (select j.attachment_id from grt_text_jobs j join ${onSubmittal} =
+         j.record_id limit 1)`,
+    );
+
+    expect(await holders('gypsum wool', 'submittal')).toEqual(await holders('lobby', 'submittal'));
+  });
+
   // The register shows the newest file of a revision in progress; search says no more than that.
   it('is not of a file that a newer one replaced', async () => {
     await fileOfDrawing();
@@ -571,4 +586,32 @@ describe('a right that is lost', () => {
       }
     },
   );
+});
+
+// Last in the file: it adds a request that the tests above do not expect.
+describe('which requests the cap keeps', () => {
+  it('are the last changed, not the last created', async () => {
+    const { rows } = await run<{ wbsNodeId: string; locationNodeId: string }>(
+      `select wbs_node_id as "wbsNodeId", location_node_id as "locationNodeId"
+       from inspection_requests where id = $1`,
+      [inspection],
+    );
+    const later = await created('engineer', '/inspection-requests', {
+      disciplineCode: 'ARC',
+      ...rows[0],
+      noItpReason: 'No plan point covers this pour.',
+      notes: 'Bituminous coating on the second wall.',
+      lang: 'en',
+    });
+    await run('update inspection_requests set updated_at = now() where id = $1', [inspection]);
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = 1;
+    try {
+      const found = await search('engineer', 'bituminous', '&kind=inspection');
+      expect(idsOf(found, 'inspection')).toEqual([inspection]);
+      expect(later.id).not.toBe(inspection);
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  });
 });
