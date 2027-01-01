@@ -1,4 +1,5 @@
 /** What a caller is shown of a request (design 04 §2.2): everything, the status only, or nothing. */
+import type { OpenStepOf } from '../../platform/workflow/index.js';
 import type { InspectionDetail, InspectionList, InspectionSummary } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -11,14 +12,6 @@ export interface Caller {
   readonly principal: Principal;
   readonly projectId: string;
 }
-
-/** The open step of a workflow instance, for whoever may decide it. */
-export type OpenStepOf = (
-  tx: TenantTransaction,
-  instanceId: string,
-  organisationId: string,
-  userId: string,
-) => Promise<{ readonly stepId: string; readonly rowVersion: number } | null>;
 
 export const summaryOf = (
   request: StoredRequest,

@@ -40,6 +40,7 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
     lockDueAt: iso(report.lockDueAt),
     lockedAt: iso(report.lockedAt),
     lockedHash: report.lockedHash,
+    openStep: null,
     weather:
       weather === null
         ? null

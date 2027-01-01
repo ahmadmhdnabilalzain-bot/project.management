@@ -110,7 +110,8 @@ export class ReportController {
     @Param('reportId', id) reportId: string,
   ): Promise<Dsr> {
     const target = { principal: principalOf(request), projectId, reportId };
-    return answer(request, reply, await this.reports.get(target));
+    const { family, openStep } = await this.reports.get(target);
+    return { ...answer(request, reply, family), openStep };
   }
 
   @Route(ensureDsrRoute)

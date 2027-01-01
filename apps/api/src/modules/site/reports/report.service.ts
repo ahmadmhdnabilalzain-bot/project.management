@@ -1,3 +1,4 @@
+import type { OpenStep, OpenStepOf } from '../../platform/workflow/index.js';
 import type {
   EnsureDsrRequest,
   ListDsrQuery,
@@ -40,6 +41,7 @@ export interface ReportServiceDependencies {
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly calendar: Pick<CalendarService, 'forTenant'>;
   readonly shortCodes: Pick<PartyShortCodes, 'issue'>;
+  readonly openStepOf: OpenStepOf;
   readonly now?: () => Date;
 }
 
@@ -70,10 +72,20 @@ export class ReportService extends ReportCommandBase {
     });
   }
 
-  get(target: ReportTarget): Promise<ReportFamily> {
-    return this.inScope(target.principal, target.projectId, async (tx) =>
-      this.reports.family(tx, await this.readable(tx, target)),
-    );
+  /** The report, and the step of it that waits for the caller. */
+  get(target: ReportTarget): Promise<{ family: ReportFamily; openStep: OpenStep | null }> {
+    const { principal, projectId } = target;
+    return this.inScope(principal, projectId, async (tx) => {
+      const found = await this.readable(tx, target);
+      const instanceId = found.report.workflowInstanceId;
+      return {
+        family: await this.reports.family(tx, found),
+        openStep:
+          instanceId === null
+            ? null
+            : await this.deps.openStepOf(tx, instanceId, principal.orgId, principal.userId),
+      };
+    });
   }
 
   /** The caller's company's report of a day and place, made on the first call. */

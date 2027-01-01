@@ -104,6 +104,11 @@ export const dsrSchema = dsrSummarySchema.extend({
   lockDueAt: stamp.nullable(),
   lockedAt: stamp.nullable(),
   lockedHash: z.string().nullable(),
+  /**
+   * The step that waits for the caller, decided by `POST workflow/steps/{stepId}/decisions` with its
+   * row version. Set by the read of one report; `null` in the answer to a change.
+   */
+  openStep: z.object({ stepId: z.uuid(), rowVersion: z.number().int() }).nullable(),
   weather: dsrWeatherSchema.nullable(),
   sections: z.array(dsrSectionSchema),
   /**

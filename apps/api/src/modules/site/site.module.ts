@@ -6,6 +6,7 @@ import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js
 import { ParticipationRepository } from '../auth-session/index.js';
 import {
   InstanceRepository,
+  openStepOf,
   WorkflowEngineService,
   WorkflowModule,
   WorkflowRegistry,
@@ -73,6 +74,7 @@ import { WeatherService } from './weather/weather.service.js';
         AuditWriter,
         CalendarService,
         PartyShortCodes,
+        WorkflowEngineService,
       ],
       useFactory: (
         database: Database,
@@ -82,6 +84,7 @@ import { WeatherService } from './weather/weather.service.js';
         audit: AuditWriter,
         calendar: CalendarService,
         shortCodes: PartyShortCodes,
+        engine: WorkflowEngineService,
       ): ReportService =>
         new ReportService({
           database,
@@ -91,6 +94,7 @@ import { WeatherService } from './weather/weather.service.js';
           audit,
           calendar,
           shortCodes,
+          openStepOf: openStepOf(engine),
         }),
     },
     { provide: InstanceRepository, useFactory: () => new InstanceRepository() },

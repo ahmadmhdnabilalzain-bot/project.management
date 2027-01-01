@@ -7,6 +7,7 @@ import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.j
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ParticipationRepository } from '../auth-session/index.js';
 import {
+  openStepOf,
   WorkflowEngineService,
   WorkflowModule,
   WorkflowRegistry,
@@ -42,18 +43,7 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
       provide: InspectionReads,
       inject: [InspectionRepository, WorkflowEngineService],
       useFactory: (repository: InspectionRepository, engine: WorkflowEngineService) =>
-        new InspectionReads(repository, async (tx, instanceId, organisationId, userId) => {
-          const { state } = await engine.get(tx, instanceId);
-          const step = state.steps.find(
-            (one) =>
-              one.status === 'open' &&
-              one.candidates.some(
-                (candidate) =>
-                  candidate.userId === userId && candidate.organisationId === organisationId,
-              ),
-          );
-          return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
-        }),
+        new InspectionReads(repository, openStepOf(engine)),
     },
     {
       provide: InspectionService,
