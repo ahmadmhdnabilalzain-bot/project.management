@@ -22,6 +22,34 @@ ROWS = progress.activities()
 PACKAGES = progress.read("01-project.yaml")["work_packages"]
 
 
+PUBLISHED = [
+    {"id": "structural", "ref": "A-1", "disciplineCode": "STR", "currentRevision": {"id": "r1"}},
+    {"id": "unpublished", "ref": "A-2", "disciplineCode": "ARC", "currentRevision": None},
+    {"id": "architectural", "ref": "A-3", "disciplineCode": "ARC", "currentRevision": {"id": "r2"}},
+]
+
+
+class PinningManager:
+    """Answers what pin_blockers asks, and keeps what it sends."""
+
+    def __init__(self, pinned: set[str], drawings: list[dict] = PUBLISHED) -> None:
+        self.pinned, self.drawings, self.sent = pinned, drawings, []
+
+    def pages(self, path: str) -> list[dict]:
+        if path == "/drawings":
+            return self.drawings
+        return [{"id": f"b-{row['id']}", "titleEn": row["title"]} for row in progress.blockers()]
+
+    def api(self, path: str) -> str:
+        return path
+
+    def get(self, path: str) -> dict:
+        return {"data": [{}] if path.rsplit("=", 1)[1] in self.pinned else []}
+
+    def call(self, _method: str, path: str, body: dict) -> None:
+        self.sent.append((path, body))
+
+
 class DemoProgressTest(unittest.TestCase):
     def test_seed_sql_holds_the_planned_progress_as_the_program_writes_it(self) -> None:
         held = SEED.split("-- progress: begin", 1)[1].split("\n", 1)[1].split("-- progress: end")[0]
@@ -70,10 +98,31 @@ class DemoProgressTest(unittest.TestCase):
             mock.patch.object(progress, "certify", lambda _, event: done.append(f"certify {event['verify']}")),
             mock.patch.object(progress, "raise_blocker", lambda _, row, __: done.append(f"blocker {row['day']}")),
             mock.patch.object(progress, "hold_due_meetings", lambda *_: 0),
+            mock.patch.object(progress, "pin_blockers", lambda _: 0),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(progress.run({}, day), [])
         return done
+
+    def test_each_blocker_has_a_place_of_its_own_on_the_sheet(self) -> None:
+        places = [progress.PIN_PLACES[row["id"]] for row in progress.blockers()]
+        self.assertEqual(len(set(places)), len(places))
+        self.assertTrue(all(0 <= part <= 1 for place in places for part in place))
+
+    def test_blockers_are_pinned_once_on_one_published_drawing(self) -> None:
+        manager = PinningManager(pinned={"b-blk-002"})
+
+        added = progress.pin_blockers({"manager": manager})
+
+        self.assertEqual(added, 3)
+        self.assertEqual({path for path, _ in manager.sent}, {"/drawings/architectural/pins"})
+        self.assertNotIn("b-blk-002", [body["recordId"] for _, body in manager.sent])
+
+    def test_pinning_says_when_no_drawing_is_published(self) -> None:
+        manager = PinningManager(pinned=set(), drawings=[{"id": "x", "ref": "A", "disciplineCode": "ARC"}])
+
+        with self.assertRaisesRegex(progress.data.DataError, "No published drawing"):
+            progress.pin_blockers({"manager": manager})
 
     def test_a_day_of_the_moved_clock_enters_only_its_own(self) -> None:
         self.assertEqual({line.split()[0] for line in self.entered(-43)}, {"claim"})
