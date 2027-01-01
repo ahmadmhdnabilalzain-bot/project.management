@@ -1,7 +1,7 @@
 /** The release of reservations that dead turns left, as a recurring job (RULINGS §15). */
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { defineJob } from '../../../platform/jobs/define-job.js';
-import { installationTenant } from '../../../platform/installation/installation-tenant.js';
+import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import { AiBudgetRepository } from './budget.repository.js';
 import { AiBudgetService } from './budget.service.js';
 
@@ -18,8 +18,8 @@ export const aiBudgetSweepJob = defineJob({
     });
     return {
       run: async ({ signal }) => {
-        const tenantId = await installationTenant(database);
-        return { released: tenantId === null ? 0 : await budget.sweep(tenantId, signal) };
+        const tenantId = await tenantOfInstallation(database);
+        return { released: tenantId === undefined ? 0 : await budget.sweep(tenantId, signal) };
       },
     };
   },
