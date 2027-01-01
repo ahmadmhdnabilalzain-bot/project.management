@@ -44,7 +44,7 @@ export interface Swipes {
 /**
  * The swipes the organisation is granted in a span of device time, newest first. It starts from the
  * organisation's own grants, whose ids sort by device time, so its cost does not depend on what
- * others hold. A refused swipe is left out, and so is one whose correction was confirmed.
+ * others hold. A refused swipe is left out, and one whose correction was confirmed gives way to it.
  */
 export async function readEffectiveSwipes(
   tx: TenantTransaction,
@@ -113,27 +113,64 @@ export async function readEffectiveSwipes(
         eq(attendanceEvents.projectId, projectId),
         // One array parameter: the planner cannot start from the events, and any number of ids fits.
         sql`${attendanceEvents.id} = any(${sql.param(ids)}::uuid[])`,
-        sql`not exists (
-          select 1 from attendance_event c
-          join attendance_event_decision d on d.tenant_id = c.tenant_id and d.event_id = c.id
-          where c.tenant_id = ${attendanceEvents.tenantId}
-            and c.corrects_event_id = ${attendanceEvents.id} and d.decision = 'confirmed')`,
       ),
     )
     .orderBy(desc(attendanceEvents.id));
-  const swipes = rows.flatMap<EffectiveSwipe>(({ verification, decision, ...row }) =>
-    decision === 'rejected'
+  const superseded = await readSuperseded(tx, ids);
+  const swipes = rows.flatMap<EffectiveSwipe>(({ verification, decision, ...row }) => {
+    if (decision === 'rejected') return [];
+    const swipe: EffectiveSwipe = {
+      ...row,
+      direction: row.direction as EffectiveSwipe['direction'],
+      assurance: row.assurance as Assurance | null,
+      personKey: row.workerId ?? `${row.deviceId ?? ''}:${row.workerReference}`,
+      state: decision === 'confirmed' || verification === 'verified' ? 'verified' : 'unverified',
+    };
+    const correction = superseded.get(row.eventId);
+    if (correction === undefined) return [swipe];
+    // The correction is among the caller's own rows. Another company's gate is not granted it, so
+    // there the swipe stays, with what the holder put right.
+    return correction.held
       ? []
       : [
           {
-            ...row,
-            direction: row.direction as EffectiveSwipe['direction'],
-            assurance: row.assurance as Assurance | null,
-            personKey: row.workerId ?? `${row.deviceId ?? ''}:${row.workerReference}`,
-            state:
-              decision === 'confirmed' || verification === 'verified' ? 'verified' : 'unverified',
+            ...swipe,
+            direction: correction.direction,
+            time: correction.time,
+            assurance: null,
+            unverifiedReason: null,
+            state: 'verified' as const,
           },
-        ],
-  );
+        ];
+  });
   return { swipes, complete };
+}
+
+interface Correction {
+  readonly direction: EffectiveSwipe['direction'];
+  readonly time: Date;
+  /** The caller is granted the correction itself. */
+  readonly held: boolean;
+}
+
+/**
+ * Which of these events a confirmed correction replaced. Asked of a definer function, because row
+ * security hides a correction from every company but the holder (`attendance_superseded`).
+ */
+async function readSuperseded(
+  tx: TenantTransaction,
+  ids: readonly string[],
+): Promise<Map<string, Correction>> {
+  const { rows } = await tx.execute<{
+    event_id: string;
+    direction: EffectiveSwipe['direction'];
+    device_time: Date | string;
+    held: boolean;
+  }>(sql`select * from attendance_superseded(${sql.param(ids)}::uuid[])`);
+  return new Map(
+    rows.map((row) => [
+      row.event_id,
+      { direction: row.direction, time: new Date(row.device_time), held: row.held },
+    ]),
+  );
 }

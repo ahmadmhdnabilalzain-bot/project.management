@@ -109,6 +109,13 @@ export const recordPartyGrant = pgTable(
         to: APP_ROLE,
         using: sql`case when ${table.recordType} = 'attendance_event' then ${table.orgId} = ${currentPartyOrgId} else true end`,
       }),
+      // The attendance functions ask whether the calling company is granted an event and its
+      // correction (M10-3a). Read only, through column grants of ids.
+      pgPolicy('roster_definer_read', {
+        for: 'select',
+        to: pgRole('pm_roster_definer').existing(),
+        using: scope,
+      }),
       // The work-item functions ask whether the calling company reads a step (workflow integrity).
       pgPolicy('workflow_definer_select', {
         for: 'select',

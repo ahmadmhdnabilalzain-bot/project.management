@@ -56,6 +56,15 @@ describe('who is on site', () => {
     });
   });
 
+  it('keeps a waiting arrival whatever departure a wrong clock reports after it', () => {
+    const swipes = [
+      swipe('a', 'in', at('07', '07:00'), { state: 'unverified' }),
+      swipe('a', 'out', at('09', '07:00'), { state: 'unverified' }),
+    ];
+
+    expect(muster(swipes, at('07', '08:00'))).toMatchObject({ unconfirmed: ['a'] });
+  });
+
   it('drops an arrival older than the longest shift', () => {
     const swipes = [swipe('a', 'in', at('06', '22:00'))];
 

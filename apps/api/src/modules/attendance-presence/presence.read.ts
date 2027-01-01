@@ -15,6 +15,7 @@ import {
   dayWindow,
   type DayWindow,
   lateArrivals,
+  DAY_RULES,
   LOOKBACK_MILLISECONDS,
   musterOf,
 } from './day-rules.js';
@@ -31,6 +32,8 @@ import type {
 
 /** More swipes than one company makes in a shift and a day; beyond it an answer says so. */
 export const SWIPE_LIMIT = 50_000;
+/** How many swipes dated ahead of the server are looked at for a waiting arrival. */
+const AHEAD_LIMIT = 500;
 
 export interface PresenceReader {
   readonly tenantId: string;
@@ -232,6 +235,11 @@ export class PresenceReads {
     });
   }
 
+  /**
+   * The swipes of a span. What is dated ahead of the server is read on its own, under its own
+   * limit, and only its waiting arrivals are kept: a device with a wrong clock must not use up the
+   * limit and push real swipes out of the answer.
+   */
   private async swipes(
     tx: TenantTransaction,
     { tenantId, orgId }: PresenceReader,
@@ -239,16 +247,32 @@ export class PresenceReads {
     from: Date,
     to?: Date,
   ): Promise<Swipes> {
-    const read = await readEffectiveSwipes(tx, {
-      tenantId,
-      projectId,
-      orgId,
+    const query = { tenantId, projectId, orgId };
+    // One millisecond on, because the end of a span is exclusive.
+    const ahead = new Date(
+      this.deps.clock.now().getTime() + DAY_RULES.clockAheadMinutes * 60_000 + 1,
+    );
+    const past = await readEffectiveSwipes(tx, {
+      ...query,
       from,
-      ...(to === undefined ? {} : { to }),
+      to: to !== undefined && to < ahead ? to : ahead,
       limit: this.deps.swipeLimit ?? SWIPE_LIMIT,
     });
-    if (!read.complete) this.deps.onTruncated(projectId, orgId);
-    return read;
+    const future =
+      to !== undefined && to <= ahead
+        ? { swipes: [], complete: true }
+        : await readEffectiveSwipes(tx, {
+            ...query,
+            from: ahead,
+            ...(to === undefined ? {} : { to }),
+            limit: AHEAD_LIMIT,
+          });
+    const waiting = future.swipes.filter(
+      (swipe) => swipe.state === 'unverified' && swipe.direction === 'in',
+    );
+    const complete = past.complete && future.complete;
+    if (!complete) this.deps.onTruncated(projectId, orgId);
+    return { swipes: [...waiting, ...past.swipes], complete };
   }
 
   private inScope<T>(

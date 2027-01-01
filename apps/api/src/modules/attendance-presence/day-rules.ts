@@ -101,8 +101,9 @@ export function musterOf<Swipe extends SwipeFact>(
   const recent = swipes.filter(
     (swipe) =>
       swipe.time.getTime() >= earliest &&
-      // A waiting arrival stays whatever its time says.
-      (swipe.state === 'unverified' || swipe.time.getTime() <= latest),
+      // A waiting arrival stays whatever its time says. Nothing else dated ahead is believed.
+      ((swipe.state === 'unverified' && swipe.direction === 'in') ||
+        swipe.time.getTime() <= latest),
   );
   const muster: Muster<Swipe> = { accountedFor: [], lowAssurance: [], unconfirmed: [] };
   for (const own of byPerson(recent).values()) {
@@ -111,8 +112,11 @@ export function musterOf<Swipe extends SwipeFact>(
       (KNOWS_WHO.has(last.assurance) ? muster.accountedFor : muster.lowAssurance).push(last);
       continue;
     }
-    const waiting = own.findLast((swipe) => swipe.state === 'unverified');
-    if (waiting?.direction === 'in' && (last === undefined || inOrder(last, waiting) < 0)) {
+    // A waiting departure never takes anyone off an evacuation list, so only arrivals are looked at.
+    const waiting = own.findLast(
+      (swipe) => swipe.state === 'unverified' && swipe.direction === 'in',
+    );
+    if (waiting !== undefined && (last === undefined || inOrder(last, waiting) < 0)) {
       muster.unconfirmed.push(waiting);
     }
   }
