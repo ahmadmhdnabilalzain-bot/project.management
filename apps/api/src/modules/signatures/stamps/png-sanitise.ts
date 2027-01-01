@@ -1,4 +1,5 @@
-import { inflateSync } from 'node:zlib';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { MAX_STAMP_IMAGE_BYTES } from '@pm/contracts';
 import { stampImageInvalid } from './stamp.errors.js';
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -8,14 +9,12 @@ const MAX_SIDE_PIXELS = 2000;
 const SAMPLES: Readonly<Record<number, number>> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 const DEPTHS: ReadonlySet<number> = new Set([1, 2, 4, 8, 16]);
 /** What is needed to draw the image. Every other chunk that may be skipped is dropped. */
-const KEPT: ReadonlySet<string> = new Set(['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND']);
+const KNOWN: ReadonlySet<string> = new Set(['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND']);
 const ANIMATION: ReadonlySet<string> = new Set(['acTL', 'fcTL', 'fdAT']);
 
 interface Chunk {
   readonly type: string;
   readonly data: Buffer;
-  /** Length, type, data and checksum, as in the file. */
-  readonly whole: Buffer;
 }
 
 /** The chunks up to and including `IEND`; anything after it is not read. */
@@ -26,16 +25,23 @@ function chunksOf(bytes: Buffer): Chunk[] {
     const length = bytes.readUInt32BE(at);
     const next = at + 12 + length;
     if (next > bytes.length) break;
-    const type = bytes.toString('ascii', at + 4, at + 8);
-    chunks.push({
-      type,
-      data: bytes.subarray(at + 8, at + 8 + length),
-      whole: bytes.subarray(at, next),
-    });
+    // Byte for byte: `ascii` would drop the high bit and take a look-alike for a real name.
+    const type = bytes.toString('latin1', at + 4, at + 8);
+    if (!/^[A-Za-z]{4}$/.test(type)) throw stampImageInvalid('it has a damaged chunk');
+    chunks.push({ type, data: bytes.subarray(at + 8, at + 8 + length) });
     if (type === 'IEND') return chunks;
     at = next;
   }
   throw stampImageInvalid('it is cut short');
+}
+
+function framed({ type, data }: Chunk): Buffer {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const chunk = Buffer.alloc(body.length + 8);
+  chunk.writeUInt32BE(data.length, 0);
+  body.copy(chunk, 4);
+  chunk.writeUInt32BE(crc32(body), body.length + 4);
+  return chunk;
 }
 
 /** A chunk whose name starts with a capital may not be skipped by a reader. */
@@ -58,21 +64,24 @@ function pixelBytes(header: Buffer): number {
   return height * (1 + Math.ceil((width * samples * depth) / 8));
 }
 
-function assertPixels(data: Buffer, expected: number): void {
-  let length: number;
+/** The pixel data inflated, refused unless it is exactly as long as the header means. */
+function inflatePixels(data: Buffer, expected: number): Buffer {
+  let pixels: Buffer;
   try {
     // One byte over is enough to know the file lies; the limit stops a decompression bomb.
-    length = inflateSync(data, { maxOutputLength: expected + 1 }).length;
+    pixels = inflateSync(data, { maxOutputLength: expected + 1 });
   } catch {
     throw stampImageInvalid('its pixels cannot be read or are more than its size says');
   }
-  if (length !== expected) throw stampImageInvalid('its pixels do not match its size');
+  if (pixels.length !== expected) throw stampImageInvalid('its pixels do not match its size');
+  return pixels;
 }
 
 /**
- * The image with only what is drawn, after every part a decoder would open has been bounded: one
- * header, within the limits, and pixel data of exactly the length that header means. A decoder that
- * read a second header or a compressed side chunk would otherwise not be held by those limits.
+ * The image written again from what is drawn, after every part a decoder would open has been
+ * bounded: one header, within the limits, and one pixel chunk made here from data of exactly the
+ * length that header means. The decoder never reads the sender's chunks, so it cannot read them
+ * differently from this check.
  */
 export function sanitisePng(bytes: Buffer): Buffer {
   if (!bytes.subarray(0, SIGNATURE.length).equals(SIGNATURE)) {
@@ -85,14 +94,19 @@ export function sanitisePng(bytes: Buffer): Buffer {
   }
   if (rest.some((chunk) => chunk.type === 'IHDR')) throw stampImageInvalid('it has two headers');
   if (rest.some((chunk) => ANIMATION.has(chunk.type))) throw stampImageInvalid('it is animated');
-  if (rest.some((chunk) => isCritical(chunk.type) && !KEPT.has(chunk.type))) {
+  if (rest.some((chunk) => isCritical(chunk.type) && !KNOWN.has(chunk.type))) {
     throw stampImageInvalid('it needs something unknown to be drawn');
   }
-  const pixels = chunks.filter((chunk) => chunk.type === 'IDAT').map((chunk) => chunk.data);
-  if (pixels.length === 0) throw stampImageInvalid('it has no pixels');
-  assertPixels(Buffer.concat(pixels), pixelBytes(header.data));
-  return Buffer.concat([
-    SIGNATURE,
-    ...chunks.filter((chunk) => KEPT.has(chunk.type)).map((chunk) => chunk.whole),
-  ]);
+  const data = chunks.filter((chunk) => chunk.type === 'IDAT').map((chunk) => chunk.data);
+  if (data.length === 0) throw stampImageInvalid('it has no pixels');
+  const pixels = inflatePixels(Buffer.concat(data), pixelBytes(header.data));
+  const drawn: Chunk[] = [
+    header,
+    ...rest.filter((chunk) => chunk.type === 'PLTE' || chunk.type === 'tRNS'),
+    { type: 'IDAT', data: deflateSync(pixels, { level: 9 }) },
+    { type: 'IEND', data: Buffer.alloc(0) },
+  ];
+  const clean = Buffer.concat([SIGNATURE, ...drawn.map(framed)]);
+  if (clean.length > MAX_STAMP_IMAGE_BYTES) throw stampImageInvalid('it is too large');
+  return clean;
 }

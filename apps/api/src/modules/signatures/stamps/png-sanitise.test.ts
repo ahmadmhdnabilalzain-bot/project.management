@@ -23,7 +23,7 @@ function header(width = 4, height = 4, depth = 8, colour = 0, interlace = 0): Bu
 
 /** Rows of `bytesPerRow` zero bytes, each after its filter byte. */
 const pixels = (bytesPerRow = 4, rows = 4): Buffer =>
-  chunk('IDAT', deflateSync(Buffer.alloc((bytesPerRow + 1) * rows)));
+  chunk('IDAT', deflateSync(Buffer.alloc((bytesPerRow + 1) * rows), { level: 9 }));
 
 const file = (...chunks: Buffer[]): Buffer => Buffer.concat([SIGNATURE, ...chunks]);
 const end = chunk('IEND');
@@ -42,6 +42,26 @@ describe('sanitisePng', () => {
     ['a palette', file(header(4, 4, 8, 3), chunk('PLTE', Buffer.alloc(3)), pixels(), end)],
   ])('takes an image with %s', (_what, image) => {
     expect(sanitisePng(image)).toEqual(image);
+  });
+
+  it('reads chunk names exactly, so a look-alike is not taken for the pixels', () => {
+    const decoy = chunk('IDAT', deflateSync(Buffer.alloc(20)));
+    decoy.writeUInt8(0xc9, 4); // "I" with the high bit set
+    const bomb = file(header(), decoy, pixels(4000, 4000), end);
+
+    expect(() => sanitisePng(bomb)).toThrow(/stamp image is refused/);
+  });
+
+  it('writes the pixels again as one chunk, with nothing that followed the data', () => {
+    const data = deflateSync(Buffer.alloc(20), { level: 1 });
+    const split = file(
+      header(),
+      chunk('IDAT', data.subarray(0, 5)),
+      chunk('IDAT', Buffer.concat([data.subarray(5), Buffer.from('tail')])),
+      end,
+    );
+
+    expect(sanitisePng(split)).toEqual(file(header(), pixels(), end));
   });
 
   it('drops what is not drawn: text, profiles and bytes after the end', () => {
