@@ -211,5 +211,6 @@
   "attest": "State it",
   "revoke": "Withdraw statement",
   "draftCertificate": "Draft a certificate",
-  "generate": "Build the checklist"
+  "generate": "Build the checklist",
+  "seeWhatBlocks": "See what blocks the handover"
 }

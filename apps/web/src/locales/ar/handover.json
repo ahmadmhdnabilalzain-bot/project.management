@@ -215,5 +215,6 @@
   "attest": "إقرار",
   "revoke": "سحب الإقرار",
   "draftCertificate": "إعداد شهادة",
-  "generate": "إنشاء قائمة البنود"
+  "generate": "إنشاء قائمة البنود",
+  "seeWhatBlocks": "اعرض ما يعيق التسليم"
 }

@@ -276,6 +276,25 @@ describe('signing a step of a certificate', () => {
   });
 });
 
+describe('a refused request for the certificate', () => {
+  it('says what stands in the way and links to the list of it', async () => {
+    const one = certificate({ actions: ['request'] });
+    const { user } = await act(`${ROOT}/certificates/${one.id}`, {
+      certificate: one,
+      command: refusal(422, 'CLOSEOUT_ITEMS_OPEN', 'requestToc'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Request the certificate' }));
+    const dialog = screen.getByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Request the certificate' }));
+
+    expect(await within(dialog).findByRole('alert')).toBeDefined();
+    expect(dialog.textContent).toContain('Required items of the close-out package are still open.');
+    const link = within(dialog).getByRole('link', { name: 'See what blocks the handover' });
+    expect(link.getAttribute('href')).toBe(ROOT);
+  });
+});
+
 describe('the statements of the employer', () => {
   it('are offered only to who may state them', async () => {
     await act(ROOT, { mayAttest: true });

@@ -5,12 +5,14 @@ import {
   type TocAction,
   type TocDetail,
 } from '@pm/contracts';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
 import { SignedDecision } from './certificate-signing';
 import { useCommand, type Send } from './commands';
 import { Decision } from './decision';
+import { HANDOVER_PATH } from './paths';
 import { ReasonDialog, type Asked } from './reason-dialog';
 
 const send = (action: TocAction, projectId: string, toc: TocDetail, { text, day }: Asked): Send => {
@@ -85,6 +87,15 @@ export function CertificateActions({
           isSending={command.isPending}
           error={command.error}
           onClose={close}
+          {...(open === 'request' && command.error !== null
+            ? {
+                help: (
+                  <Link to={HANDOVER_PATH} params={{ projectId }} className="underline">
+                    {t('seeWhatBlocks')}
+                  </Link>
+                ),
+              }
+            : {})}
           onSend={(asked) => {
             command.mutate(send(open, projectId, toc, asked), { onSuccess: close });
           }}

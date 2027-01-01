@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextArea, TextField } from '../../components/ui';
 import { FormDialog } from './form-dialog';
@@ -22,6 +22,7 @@ export function ReasonDialog({
   error,
   onClose,
   onSend,
+  help,
 }: {
   readonly title: string;
   readonly description?: string;
@@ -36,6 +37,8 @@ export function ReasonDialog({
   readonly error: unknown;
   readonly onClose: () => void;
   readonly onSend: (asked: Asked) => void;
+  /** What the person can do about a refusal. */
+  readonly help?: ReactNode;
 }) {
   const { t } = useTranslation('handover');
   const [text, setText] = useState(initial?.text ?? '');
@@ -79,6 +82,7 @@ export function ReasonDialog({
           }}
         />
       )}
+      {help}
     </FormDialog>
   );
 }
