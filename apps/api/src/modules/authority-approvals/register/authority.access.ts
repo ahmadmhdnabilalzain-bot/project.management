@@ -12,8 +12,8 @@ export interface Caller {
 }
 
 /**
- * A requirement concerns the whole project and names no trade and no place (RULINGS §15, the list
- * in `@pm/policy`), so a seat limited to one still reads the register and its gates. The caller's
+ * A requirement, a visit and a penalty concern the whole project and name no trade and no place
+ * (RULINGS §15, the list in `@pm/policy`), so a seat limited to one reaches them all. The caller's
  * own company stands as its owner.
  */
 export function registerResource(principal: Principal, projectId: string): ResourceContext {

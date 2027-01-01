@@ -536,3 +536,39 @@ describe('where a penalty stands', () => {
     ]);
   });
 });
+
+describe('a seat limited to one trade and one place', () => {
+  /** A colleague of `company` whose seat names a trade: a visit names none (RULINGS §15). */
+  async function limited(company: Person, role: string): Promise<Person> {
+    const person = await seatsOn(run, TENANT).colleague(PROJECT, company, role);
+    await seatAs(person, role);
+    await run(
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [person.userId, JSON.stringify({ disciplines: ['MEP'], locations: 'all' })],
+    );
+    return person;
+  }
+
+  it('reads the visits and their penalties', async () => {
+    const visitId = await decidedVisit();
+    await penaltyOf(create(liaison, visitId, input(await noticeFor(visitId))));
+    const reader = await limited(consultant, 'resident_engineer');
+    for (const url of [
+      '/authority-inspections',
+      `/authority-inspections/${visitId}`,
+      `/authority-inspections/${visitId}/penalties`,
+    ]) {
+      const got = await send(reader, 'GET', url);
+      expect(got.statusCode, `${url} ${got.body}`).toBe(200);
+    }
+  });
+
+  it('works for the host as the unlimited seat does', async () => {
+    const visitId = await decidedVisit();
+    const penalty = await penaltyOf(create(liaison, visitId, input(await noticeFor(visitId))));
+    const typist = await limited(liaison, 'permits_liaison');
+    expect(await status(record(typist, penalty.id))).toBe(200);
+    expect(await status(amountOf(typist, penalty.id))).toBe(200);
+  });
+});
