@@ -25,6 +25,8 @@ export interface ReviewerSearch {
   readonly permissions: readonly Permission[];
   /** What is to be decided on: the role's discipline and location have to reach it. */
   readonly record: SubmittalAttributes;
+  /** Which of the company's people the step is offered to, by their roles on the project. */
+  readonly takes: (roles: readonly string[]) => boolean;
 }
 
 /** Who on the project can take a review step. */
@@ -93,6 +95,7 @@ export class SubmittalReviewersRepository {
         principal &&
         principal.suspended !== true &&
         principal.orgId === organisationId &&
+        search.takes(seat?.roles.map((role) => role.roleKey) ?? []) &&
         mayDecide(principal)
       ) {
         eligible.push(userId);

@@ -30,7 +30,7 @@ import {
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import type { ReviewSheetRecord } from './domain/review-view.js';
-import { proposedResubmission } from './domain/resubmission-due.js';
+import { dateStillAhead, proposedResubmission } from './domain/resubmission-due.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
@@ -229,9 +229,11 @@ export class SubmittalRepository {
     if (submittal === undefined) return null;
     if (submittal.state !== 'in_review') return submittal;
     const calendar = await this.days.calendar(tx);
+    const kept = dateStillAhead(submittal.resubmissionDueOn, this.days.now());
     return {
       ...submittal,
       proposedResubmissionOn: proposedResubmission(calendar, this.days.now()),
+      ...(kept === undefined ? {} : { keptResubmissionOn: kept }),
     };
   }
 

@@ -180,7 +180,7 @@ export interface WorkflowModulePort {
    */
   proposeResubmissionDate?(
     tx: TenantTransaction,
-    decision: { readonly stepKey: string; readonly outcome: string },
+    decision: { readonly instanceId: string; readonly stepKey: string; readonly outcome: string },
   ): Promise<string | undefined>;
   /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the

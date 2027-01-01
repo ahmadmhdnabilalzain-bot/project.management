@@ -6,7 +6,10 @@
 import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
-import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import {
+  SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+  SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE,
+} from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -33,6 +36,7 @@ const PEOPLE = {
   librarian: { org: IDS.consultant, role: 'consultant_document_controller' },
   structural: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['STR'] },
   outsider: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
+  hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
 } as const;
 const CAST = ['engineer', 'checker', 'manager', 'resident', 'developer', 'stranger'] as const;
 export type Person = keyof typeof PEOPLE;
@@ -116,16 +120,21 @@ export async function startStory(): Promise<void> {
        gen_random_uuid())`,
     [IDS.tenantA, IDS.projectA1],
   );
-  await fixture.asParty(IDS.contractor, (tx) =>
-    new TemplateRepository().publish(tx, {
-      tenantId: IDS.tenantA,
-      templateKey: '02.submittal_review',
-      // The tenant's own chain without a signature: these sessions are about the record's life,
-      // and signing has its own story (`signature-decision-session`).
-      definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
-      publishedBy: randomUUID(),
-    }),
-  );
+  // The tenant's own chains without a signature: these sessions are about the record's life,
+  // and signing has its own story (`signature-decision-session`).
+  for (const [templateKey, definition] of [
+    ['02.submittal_review', SUBMITTAL_CHAIN_WITHOUT_SIGNATURE],
+    ['02.submittal_review_hse', SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE],
+  ] as const) {
+    await fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey,
+        definition,
+        publishedBy: randomUUID(),
+      }),
+    );
+  }
   app = await startAuthApp({}, undefined, fixture.database);
   for (const name of CAST) await join(name);
 }

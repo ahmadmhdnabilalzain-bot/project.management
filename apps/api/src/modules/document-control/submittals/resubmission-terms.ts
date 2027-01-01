@@ -1,9 +1,16 @@
 /** The date a sent-back submittal has to come again: proposed before a decision, kept after it. */
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { submittalRevisions } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { DecisionTerms } from '../../platform/workflow/ports.js';
-import { proposedResubmission, resubmissionDue, sendsBack } from './domain/resubmission-due.js';
+import {
+  assertSameDate,
+  dateStillAhead,
+  proposedResubmission,
+  resubmissionDue,
+  sendsBack,
+} from './domain/resubmission-due.js';
+import { isConsultantStep } from './domain/review-chain.js';
 import type { SubmittalDays } from './submittal-days.js';
 
 /**
@@ -13,9 +20,21 @@ import type { SubmittalDays } from './submittal-days.js';
 export async function proposedTerms(
   tx: TenantTransaction,
   days: SubmittalDays,
-  { stepKey, outcome }: { readonly stepKey: string; readonly outcome: string },
+  {
+    instanceId,
+    stepKey,
+    outcome,
+  }: { readonly instanceId: string; readonly stepKey: string; readonly outcome: string },
 ): Promise<string | undefined> {
-  if (stepKey !== 'consultantReview' || !sendsBack(outcome)) return undefined;
+  if (!isConsultantStep(stepKey) || !sendsBack(outcome)) return undefined;
+  const [latest] = await tx
+    .select({ kept: submittalRevisions.resubmissionDueOn })
+    .from(submittalRevisions)
+    .where(eq(submittalRevisions.workflowInstanceId, instanceId))
+    .orderBy(desc(submittalRevisions.revisionNo))
+    .limit(1);
+  const kept = dateStillAhead(latest?.kept ?? null, days.now());
+  if (kept !== undefined) return kept;
   return proposedResubmission(await days.calendar(tx), days.now());
 }
 
@@ -25,6 +44,19 @@ export async function keepTerms(
   days: SubmittalDays,
   terms: DecisionTerms,
 ): Promise<void> {
+  const onThisRound = and(
+    eq(submittalRevisions.workflowInstanceId, terms.instanceId),
+    eq(submittalRevisions.workflowCycle, terms.cycle),
+  );
+  const [revision] = await tx
+    .select({ kept: submittalRevisions.resubmissionDueOn })
+    .from(submittalRevisions)
+    .where(onThisRound);
+  const kept = dateStillAhead(revision?.kept ?? null, days.now());
+  if (kept !== undefined && isConsultantStep(terms.stepKey) && sendsBack(terms.outcome)) {
+    assertSameDate(kept, terms.resubmissionDueOn);
+    return;
+  }
   const due = resubmissionDue(terms, terms.resubmissionDueOn, {
     calendar: await days.calendar(tx),
     now: days.now(),
@@ -33,12 +65,7 @@ export async function keepTerms(
   const updated = await tx
     .update(submittalRevisions)
     .set({ resubmissionDueOn: due })
-    .where(
-      and(
-        eq(submittalRevisions.workflowInstanceId, terms.instanceId),
-        eq(submittalRevisions.workflowCycle, terms.cycle),
-      ),
-    )
+    .where(onThisRound)
     .returning({ id: submittalRevisions.id });
   if (updated.length !== 1) throw new Error(`No revision runs on instance ${terms.instanceId}.`);
 }

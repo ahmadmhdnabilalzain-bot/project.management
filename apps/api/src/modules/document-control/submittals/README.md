@@ -113,6 +113,18 @@ overdue. Nothing is decided by a date.
   call it once that exists. The consultant's step asks for a signature; the contractor's check does
   not. A tenant's own published chain is left as it is.
 
+## Method statements and RAMS: two reviews side by side
+
+They run on `02.submittal_review_hse` (`reviewChainOf`): after the contractor's check the consultant
+and its HSE adviser each answer, and the record takes the worse code.
+
+- The HSE step is offered only to a `consultant_hse_adviser`; without one, submit answers
+  `SUBMITTAL_NO_REVIEWER`. Somebody who is only that is not offered the consultant's step.
+- The date to send a returned submittal again is fixed by whoever sends it back first. The other
+  reviewer is offered it and may not sign a different one (`ALREADY_SET:<date>`). Nobody else is
+  told it until the round ends.
+- The HSE step has a review sheet and stamps nothing.
+
 ## Ports (each with a fake, so M02-2a and M02-3a can run beside this slice)
 
 | Port                                             | Real owner                 | In this slice              |

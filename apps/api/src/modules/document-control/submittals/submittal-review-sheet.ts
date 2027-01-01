@@ -267,6 +267,8 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       theme: { organisation: host ?? deciding },
     } as const;
     await requestDocumentRender(tx, this.outbox, { ...act, template: reviewSheetV1, data });
+    // The HSE review stamps nothing: the consultant's stamp is the one on the file (design 02 §2.4.4a).
+    if (context.step.key === 'hseReview') return;
     await requestStampedFiles(
       tx,
       { outbox: this.outbox, stamps: this.stamps },

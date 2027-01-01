@@ -80,6 +80,8 @@ const WITH_SCOPE_CALLERS = [
   // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
+  // The specification index: party scope from the caller; who may write is `maintainers.ts`.
+  'modules/document-control/spec-sections/spec-section.controller.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
@@ -252,6 +254,7 @@ const PARTY_BINDING_FILES = [
   'modules/blockers/blocker.attachments.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
+  'modules/document-control/spec-sections/spec-section.controller.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',

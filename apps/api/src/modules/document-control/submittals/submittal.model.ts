@@ -33,6 +33,8 @@ export interface Submittal {
   readonly kind: SubmittalKind;
   /** The date offered today for sending it again; only on a single record under review. */
   readonly proposedResubmissionOn?: string | null;
+  /** The date one of the reviews of this round has already fixed, while it can still be met. */
+  readonly keptResubmissionOn?: string;
   readonly reviewDueOn: string | null;
   readonly resubmissionDueOn: string | null;
   readonly state: SubmittalState;

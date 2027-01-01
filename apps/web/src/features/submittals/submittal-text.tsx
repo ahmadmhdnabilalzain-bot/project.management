@@ -56,6 +56,6 @@ export function useHolder() {
   return (submittal: SubmittalResponse): string => {
     const open = submittal.reviewSteps.filter((step) => step.status === 'open');
     const names = open.flatMap((step) => step.organisationName ?? []);
-    return names.length > 0 ? list(names) : submittal.ownerOrganisationName;
+    return names.length > 0 ? list([...new Set(names)]) : submittal.ownerOrganisationName;
   };
 }

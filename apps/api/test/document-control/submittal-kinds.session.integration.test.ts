@@ -13,6 +13,7 @@ import {
   command,
   commanded,
   create,
+  decide,
   decided,
   join,
   read,
@@ -28,6 +29,7 @@ let trade: string;
 beforeAll(async () => {
   await startStory();
   await join('librarian');
+  await join('hse');
   const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
   activity = await seedWorkPackage(run, owner, { nodeType: 'activity' });
   trade = await seedWorkPackage(run, owner);
@@ -46,6 +48,14 @@ const KINDS = [
   ['specification', () => ({}), ['primary']],
   ['material_sample', () => ({}), ['sample_submitted']],
 ] as const;
+
+/** Every review open on the consultant's side: one, and for MS and RAMS the HSE review too. */
+async function answeredByConsultant(id: string, body: object): Promise<void> {
+  for (const who of ['resident', 'hse'] as const) {
+    const step = (await read(who, id)).reviewSteps.find((each) => each.choices.length > 0);
+    if (step !== undefined) expect((await decide(who, id, body, step)).statusCode, who).toBe(200);
+  }
+}
 
 describe.each(KINDS)('a %s submittal', (kind, fields, roles) => {
   it('is sent when complete, reviewed, and read by the other side only after it is sent', async () => {
@@ -66,7 +76,7 @@ describe.each(KINDS)('a %s submittal', (kind, fields, roles) => {
     expect(sent.ref).not.toBeNull();
 
     await decided('checker', id, { outcome: 'approved' });
-    await decided('resident', id, { outcome: 'approved' });
+    await answeredByConsultant(id, { outcome: 'approved' });
     expect((await read('engineer', id)).state).toBe('approved');
     expect((await read('developer', id)).state).toBe('approved');
     expect((await call('stranger', 'GET', `/submittals/${id}`)).statusCode).toBe(404);
@@ -103,7 +113,7 @@ describe('the activity a method statement is written for', () => {
     await addFile(id, 'hazard_summary');
     await commanded('engineer', id, 'submit');
     await decided('checker', id, { outcome: 'approved' });
-    await decided('resident', id, { outcome: 'revise_and_resubmit', comment: 'Add the shoring.' });
+    await answeredByConsultant(id, { outcome: 'revise_and_resubmit', comment: 'Add the shoring.' });
     const draft: SubmittalDetail = await commanded('engineer', id, 'revisions');
     expect(draft).toMatchObject({ revisionNo: 2, activityNodeId: activity });
     const kept = await run(

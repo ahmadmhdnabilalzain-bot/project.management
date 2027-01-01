@@ -163,9 +163,7 @@ export class SubmittalDraftService {
       states: query['filter[state]'],
       disciplineCodes: query['filter[disciplineCode]'],
       specSectionIds:
-        query['filter[specSectionId]'] === undefined
-          ? undefined
-          : [query['filter[specSectionId]']],
+        query['filter[specSectionId]'] === undefined ? undefined : [query['filter[specSectionId]']],
       search: query.q,
       waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
       reviewLateOn: query['filter[review]'] === 'late' ? dubaiDateOf(this.clock.now()) : undefined,

@@ -128,6 +128,7 @@ export class StepDecisionService {
     const resubmissionDueOn =
       request.resubmissionDueOn ??
       (await module.proposeResubmissionDate?.(tx, {
+        instanceId,
         stepKey: decidable.step.key,
         outcome: request.outcome,
       }));

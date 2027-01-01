@@ -66,6 +66,10 @@ function useNamed(
       if (next !== undefined) {
         return t('submittals.decision.sendAgainDayOff', { date: format.date(new Date(next)) });
       }
+      const fixed = /^ALREADY_SET:(\d{4}-\d{2}-\d{2})$/.exec(message)?.[1];
+      if (fixed !== undefined) {
+        return t('submittals.decision.sendAgainFixed', { date: format.date(new Date(fixed)) });
+      }
       if (message === 'TOO_FAR_AHEAD') return t('submittals.decision.sendAgainTooFar');
       if (message === 'MUST_BE_AFTER_TODAY') return t('submittals.decision.sendAgainTooSoon');
       return undefined;

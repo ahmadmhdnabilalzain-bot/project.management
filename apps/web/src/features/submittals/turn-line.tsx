@@ -32,11 +32,14 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
   if (!waiting) return null;
   const left = reviewDaysLeft(submittal, now);
   const date = (iso: string) => format.date(new Date(iso));
-  const name = list(
-    submittal.reviewSteps
-      .filter((step) => step.status === 'open')
-      .flatMap((step) => step.organisationName ?? []),
-  );
+  // Two reviews of one company name it once.
+  const name = list([
+    ...new Set(
+      submittal.reviewSteps
+        .filter((step) => step.status === 'open')
+        .flatMap((step) => step.organisationName ?? []),
+    ),
+  ]);
 
   return (
     <div

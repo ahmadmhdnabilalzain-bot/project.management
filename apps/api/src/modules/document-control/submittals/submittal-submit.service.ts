@@ -19,7 +19,7 @@ import type {
 } from '../../platform/workflow/index.js';
 import { specSectionIdOf } from '../spec-sections/spec-section.reference.js';
 import { seriesOf } from '../document-control.numbering.js';
-import { REVIEW_CONSTRAINTS, REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
+import { REVIEW_STEPS, type ReviewChain, reviewChainOf, takesStep } from './domain/review-chain.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
@@ -151,7 +151,7 @@ export class SubmittalSubmitService {
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
     const preparer = revision.preparedBy ?? actor.userId;
     const makers = [actor.userId, preparer, ...revision.contributorIds];
-    await ensureReviewChain(tx, caller.tenantId);
+    await ensureReviewChain(tx, caller.tenantId, reviewChainOf(draft.kind));
     const facts = await this.chooseReviewers(tx, caller.tenantId, draft, makers);
     await this.number(tx, projectId, draft);
     const at = clock.now();
@@ -211,14 +211,15 @@ export class SubmittalSubmitService {
   ): Promise<WorkflowSnapshot> {
     const { engine, instances } = this.dependencies;
     const previous = await latestInstance(tx, instances, draft.id);
-    const round = { actor, factsPublic, extraConstraints: REVIEW_CONSTRAINTS };
+    const chain: ReviewChain = reviewChainOf(draft.kind);
+    const round = { actor, factsPublic, extraConstraints: chain.constraints };
     if (previous?.status === 'awaiting_resubmission') {
       return engine.resubmit(tx, { ...round, instanceId: previous.id });
     }
     return engine.submit(tx, {
       ...round,
       record: { type: SUBMITTAL_RECORD_TYPE, id: draft.id },
-      templateKey: SUBMITTAL_TEMPLATE_KEY,
+      templateKey: chain.templateKey,
       // Who sends it may recall it. The preparer and editors are barred as makers on their own.
       submitter: { userId: actor.userId, organisationId: draft.ownerOrgId },
       ...(previous === null ? {} : { previousInstanceId: previous.id }),
@@ -287,7 +288,8 @@ export class SubmittalSubmitService {
     const { reviewers } = this.dependencies;
     const { projectId } = draft;
     const facts: Record<string, string> = { submittalId: draft.id };
-    for (const step of Object.values(REVIEW_STEPS)) {
+    for (const stepKey of reviewChainOf(draft.kind).stepKeys) {
+      const step = REVIEW_STEPS[stepKey];
       const party =
         step.party === 'submitter'
           ? { organisationId: draft.ownerOrgId, name: draft.ownerOrgName }
@@ -301,6 +303,7 @@ export class SubmittalSubmitService {
               organisationId: party.organisationId,
               permissions: step.decidedWith,
               record: draft,
+              takes: (roles) => takesStep(draft.kind, stepKey, roles),
             });
       if (party === null || holders.every((userId) => makers.includes(userId))) {
         const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;

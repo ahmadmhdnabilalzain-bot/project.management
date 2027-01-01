@@ -10,6 +10,7 @@ import {
 import { reviewSheetsFor, reviewStepsFor, stampedFilesFor } from './domain/review-view.js';
 import { actionsFor } from './domain/submittal-actions.js';
 import { workMayProceed } from './domain/submittal-state.js';
+import { isConsultantStep } from './domain/review-chain.js';
 import { positionOf } from './submittal-position.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
@@ -82,7 +83,7 @@ export function toSubmittalResponse(
     ownerOrganisationName: submittal.ownerOrgName,
     handlerUserId: submittal.ownerOrgId === viewer.caller.orgId ? submittal.handlerUserId : null,
     reviewDueOn: submittal.reviewDueOn,
-    resubmissionDueOn: submittal.resubmissionDueOn,
+    resubmissionDueOn: toldDate(submittal.state, submittal.resubmissionDueOn),
     reviewSteps: reviewOf(submittal, viewer).map(({ comment: _detailOnly, ...step }) => step),
     actions: actionsOf(submittal, viewer),
     rowVersion: submittal.rowVersion,
@@ -102,12 +103,31 @@ function filesFor(submittal: Submittal, { caller }: SubmittalViewer) {
   }));
 }
 
+/**
+ * While one of two parallel reviews is still open, a date the other has fixed says what it answered,
+ * so nobody is told it before the round ends (RULINGS §26).
+ */
+const toldDate = (state: Submittal['state'], date: string | null): string | null =>
+  state === 'in_review' ? null : date;
+
+/** The reviewer still to answer is offered the date already fixed, which is theirs to keep to. */
+function proposedDateFor(submittal: Submittal, { caller }: SubmittalViewer): string | null {
+  const reviews = submittal.reviewSteps.some(
+    (step) =>
+      step.status === 'open' &&
+      step.organisationId === caller.orgId &&
+      isConsultantStep(step.stepKey),
+  );
+  const kept = reviews ? submittal.keptResubmissionOn : undefined;
+  return kept ?? submittal.proposedResubmissionOn ?? null;
+}
+
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {
   return {
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
     workPackage: submittal.workPackage,
-    proposedResubmissionOn: submittal.proposedResubmissionOn ?? null,
+    proposedResubmissionOn: proposedDateFor(submittal, viewer),
     files: filesFor(submittal, viewer),
     reviewSheets: reviewSheetsFor(submittal.reviewSheets, viewer.caller.orgId),
     stampedFiles: stampedFilesFor(submittal.reviewSheets, viewer.caller.orgId),
@@ -118,7 +138,7 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
       ...outcomeOf(revision.state),
       submittedAt: revision.submittedAt?.toISOString() ?? null,
       reviewDueOn: revision.reviewDueOn,
-      resubmissionDueOn: revision.resubmissionDueOn,
+      resubmissionDueOn: toldDate(revision.state, revision.resubmissionDueOn),
     })),
   };
 }
@@ -139,7 +159,7 @@ export function toRevisionDetail(
         .find((revision) => revision.id === submittal.revisionId)
         ?.submittedAt?.toISOString() ?? null,
     reviewDueOn: submittal.reviewDueOn,
-    resubmissionDueOn: submittal.resubmissionDueOn,
+    resubmissionDueOn: toldDate(submittal.state, submittal.resubmissionDueOn),
     titleEn: submittal.titleEn,
     titleAr: submittal.titleAr,
     specSection: submittal.specSection,
