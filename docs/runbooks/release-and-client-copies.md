@@ -159,6 +159,13 @@ was entered after the backup is lost.
    ([background processes](background-processes.md)). Without this, a job that was waiting at the
    backup (a stamped file, an email) is never done.
 
+### Releases that can only be rolled back by a restore
+
+Cut such a release with `--code-rollback-safe no`, and say why in its notes.
+
+- **Migration `0103_m14_1a_owner` (owner's tenders).** Once an owner's tender exists, code from
+  before it cannot list the tenders: it requires a parent contract, which these rows do not have.
+
 ## Check a copy for drift
 
 A copy's required `governance` job runs this on every pull request:
