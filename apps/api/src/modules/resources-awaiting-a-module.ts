@@ -113,7 +113,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   revenue
   review_action
   rfq
-  risk
   rulepack
   search
   shipment

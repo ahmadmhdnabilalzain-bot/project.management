@@ -105,6 +105,8 @@ describe('route entries', () => {
       'quality',
       'rfi',
       'rfis',
+      'risk',
+      'risks',
       'site-settings',
       'site-weather',
       'status',

@@ -92,6 +92,15 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
   'PaymentClaimController.setAmount':
     'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
+  'RiskController.list': 'RiskService.list: risk:view; row security gives own and shared risks.',
+  'RiskController.create': 'RiskService.create: risk:create; the risk is the caller’s company’s.',
+  'RiskController.get': 'RiskService.get: risk:view; 404 unless the company holds or is shown it.',
+  'RiskController.update': 'RiskService.update: risk:edit, and the owning company.',
+  'RiskController.close': 'RiskService.close: risk:close, and the owning company.',
+  'RiskController.reopen': 'RiskService.reopen: risk:close, and the owning company.',
+  'RiskController.share': 'RiskService.share: risk:edit, and the owning company.',
+  'RiskController.cost': 'RiskCostService.read: risk:view, and the owning company.',
+  'RiskController.setCost': 'RiskCostService.write: risk:edit, and the owning company.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':
