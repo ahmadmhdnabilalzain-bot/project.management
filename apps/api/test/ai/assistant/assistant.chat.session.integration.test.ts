@@ -251,6 +251,38 @@ describe('asking with a session', () => {
     expect(refused.statusCode).toBe(422);
   });
 
+  const leaveRunning = (turnId: string, minutesAgo: number) =>
+    run(
+      `update assistant_turns
+          set status = 'running', answer = null, created_at = now() - make_interval(mins => $2)
+        where id = $1`,
+      [turnId, minutesAgo],
+    );
+
+  it('takes one question at a time', async () => {
+    const first = await ask(asker, 'Blockers?');
+    await leaveRunning(first.turnId, 0);
+
+    const refused = await askRaw(await signedIn(asker), { question: 'Requests?' });
+
+    expect(refused.json()).toMatchObject({ code: 'ASSISTANT_TURN_IN_PROGRESS' });
+    expect(await count('assistant_conversations')).toBe(1);
+  });
+
+  it('gives up a turn that a crash left running', async () => {
+    const first = await ask(asker, 'Blockers?');
+    await leaveRunning(first.turnId, 10);
+
+    const next = await ask(asker, 'Requests?');
+
+    expect(next.status).toBe('done');
+    const { rows } = await fixture.adminPool.query<{ status: string }>(
+      `select status from assistant_turns where id = $1`,
+      [first.turnId],
+    );
+    expect(rows[0]?.status).toBe('unavailable');
+  });
+
   it('keeps nothing when the retention is zero', async () => {
     await run(`update ai_feature_settings set retention_days = 0`);
 
