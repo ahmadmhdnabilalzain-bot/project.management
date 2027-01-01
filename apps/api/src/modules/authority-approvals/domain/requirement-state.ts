@@ -3,6 +3,7 @@
  * register, the gates and the screens all read this answer and never recompute it. Pure: the day to
  * judge by is passed in.
  */
+import type { ChainOutcome } from './inspection.js';
 
 export const REQUIREMENT_STATES = [
   'withdrawn',
@@ -36,20 +37,21 @@ export interface RequirementFacts {
   /** A change invalidated an approval that was obtained (AA-3, no writer yet). */
   readonly reapprovalOpen: boolean;
   readonly document: DocumentFacts | null;
+  /** What the visits filed against the item prove; `null` or absent when there are none. */
+  readonly inspection?: ChainOutcome | null;
 }
 
-/**
- * `failed` and `open_actions` belong to evidence that later slices add (inspection results): until
- * then a requirement that waits for an inspection is `missing`.
- */
+/** An authority's judgement of a visit outranks any file filed against the same item. */
 export function computeState(facts: RequirementFacts, asOf: string): RequirementState {
   if (facts.decision === 'withdrawn') return 'withdrawn';
   if (facts.applicability === 'not_applicable') return 'not_applicable';
   if (facts.applicability === 'unanswered') return 'unanswered';
   if (facts.decision === 'waived') return 'waived';
   if (facts.reapprovalOpen) return 'reapproval_needed';
-  const { document } = facts;
-  if (document === null) return 'missing';
+  const { document, inspection = null } = facts;
+  if (inspection === 'failed' || inspection === 'open_actions') return inspection;
+  if (inspection === 'passed') return 'met';
+  if (document === null) return inspection === 'pending' ? 'in_progress' : 'missing';
   // ISO days compare as text. The expiry day itself is still valid.
   if (document.expiresOn !== null && document.expiresOn < asOf) return 'expired';
   if (!document.ready) return 'in_progress';

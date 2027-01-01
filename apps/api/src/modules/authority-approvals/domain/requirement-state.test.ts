@@ -76,3 +76,28 @@ describe('countsAsMet', () => {
     expect(countsAsMet(state)).toBe(expected);
   });
 });
+
+describe('a requirement judged by visits', () => {
+  const facts = {
+    decision: 'open',
+    applicability: 'applies',
+    needsAcceptance: false,
+    reapprovalOpen: false,
+    document: null,
+  } as const;
+
+  it.each([
+    [null, 'missing'],
+    ['pending', 'in_progress'],
+    ['passed', 'met'],
+    ['open_actions', 'open_actions'],
+    ['failed', 'failed'],
+  ] as const)('%s gives %s', (inspection, state) => {
+    expect(computeState({ ...facts, inspection }, '2027-01-01')).toBe(state);
+  });
+
+  it('stays waived whatever the visit said', () => {
+    const waived = { ...facts, decision: 'waived', inspection: 'failed' } as const;
+    expect(computeState(waived, '2027-01-01')).toBe('waived');
+  });
+});
