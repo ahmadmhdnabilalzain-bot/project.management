@@ -13,11 +13,17 @@ import type {
   StepHookContext,
   WorkflowModulePort,
 } from '../../platform/workflow/ports.js';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import * as repository from '../closeout-item.repository.js';
 import { handoverForbidden, handoverNotFound, noReviewer } from '../handover.errors.js';
 import { ProjectCompanies } from '../handover.parties.js';
-import { closeoutItem, closeoutItemRound } from '../persistence/schema.js';
-import type { CloseoutReviewers } from './closeout-reviewers.js';
+import {
+  CLOSEOUT_ITEM_RECORD_TYPE,
+  closeoutItem,
+  closeoutItemRound,
+} from '../persistence/schema.js';
+import { noteDecision } from './closeout-decision.audit.js';
+import type { CloseoutDeciders } from './closeout-deciders.js';
 
 const RESULT_OF: Partial<Record<WorkflowDecisionOutcome, 'accepted' | 'returned'>> = {
   approved: 'accepted',
@@ -26,7 +32,8 @@ const RESULT_OF: Partial<Record<WorkflowDecisionOutcome, 'accepted' | 'returned'
 
 export class CloseoutReviewWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
-    private readonly reviewers: CloseoutReviewers,
+    private readonly deciders: CloseoutDeciders,
+    private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly clock: Clock,
   ) {}
 
@@ -70,10 +77,14 @@ export class CloseoutReviewWorkflow implements WorkflowModulePort, AssigneeResol
     const organisationId = context.factsPublic['reviewerOrg'];
     if (typeof id !== 'string' || typeof organisationId !== 'string') return [];
     const item = await this.current(tx, id);
-    const users = await this.reviewers.of(tx, {
+    const companies = await ProjectCompanies.of(tx, context.projectId);
+    // Nobody of the contractor's side reviews, whatever role they hold.
+    if (!companies.mayReview(organisationId)) return [];
+    const users = await this.deciders.of(tx, {
       tenantId: item.tenantId,
       projectId: context.projectId,
       organisationId,
+      permission: 'closeout:review',
       record: item,
     });
     return users.map((userId) => ({ userId, organisationId }));
@@ -113,6 +124,11 @@ export class CloseoutReviewWorkflow implements WorkflowModulePort, AssigneeResol
         updatedAt: at,
       })
       .where(eq(closeoutItem.id, item.id));
+    await noteDecision(this.audit, tx, context.cause, {
+      action: `closeout_item.${result}`,
+      record: { type: CLOSEOUT_ITEM_RECORD_TYPE, id: item.id },
+      detail: { projectId: item.projectId, roundNo: item.currentRoundNo },
+    });
   }
 
   /** Everything a close means was written with the decision. */

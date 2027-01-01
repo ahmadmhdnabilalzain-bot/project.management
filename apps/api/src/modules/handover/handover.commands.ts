@@ -1,8 +1,11 @@
 /** The routes done at most once per key (conventions section 4), each in one transaction. */
 import {
   type CloseoutItemDetail,
+  type CloseoutReason,
   type CreateCloseoutItem,
   createCloseoutItemRoute,
+  reopenCloseoutItemRoute,
+  requestCloseoutWaiverRoute,
   type SubmitCloseoutItem,
   submitCloseoutItemRoute,
 } from '@pm/contracts';
@@ -18,6 +21,7 @@ import {
   parseIdempotencyKey,
   type StoredResponse,
 } from '../../platform/idempotency/index.js';
+import type { CloseoutExceptionService } from './closeout-exception.service.js';
 import type { CloseoutItemService } from './closeout-item.service.js';
 import type { CloseoutSubmissionService } from './closeout-submission.service.js';
 import type { HandoverAccess, HandoverCaller, HandoverRecord } from './handover.access.js';
@@ -38,6 +42,7 @@ export class HandoverCommands {
   constructor(
     private readonly items: Pick<CloseoutItemService, 'create'>,
     private readonly submissions: Pick<CloseoutSubmissionService, 'submit'>,
+    private readonly exceptions: Pick<CloseoutExceptionService, 'requestWaiver' | 'reopen'>,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
     private readonly access: Pick<HandoverAccess, 'may'>,
   ) {}
@@ -57,6 +62,30 @@ export class HandoverCommands {
     const route = { template: submitCloseoutItemRoute.path, params: { itemId }, body };
     return this.run(command, route, (tx) =>
       this.submissions.submit(tx, command.caller, itemId, body),
+    );
+  }
+
+  requestWaiver(
+    command: HandoverCommand,
+    itemId: string,
+    body: CloseoutReason,
+  ): Promise<HandoverCommandResult> {
+    this.assertStill(command, 'closeout:create');
+    const route = { template: requestCloseoutWaiverRoute.path, params: { itemId }, body };
+    return this.run(command, route, (tx) =>
+      this.exceptions.requestWaiver(tx, command.caller, itemId, body),
+    );
+  }
+
+  reopen(
+    command: HandoverCommand,
+    itemId: string,
+    body: CloseoutReason,
+  ): Promise<HandoverCommandResult> {
+    this.assertStill(command, 'closeout:reopen');
+    const route = { template: reopenCloseoutItemRoute.path, params: { itemId }, body };
+    return this.run(command, route, (tx) =>
+      this.exceptions.reopen(tx, command.caller, itemId, body),
     );
   }
 

@@ -168,3 +168,21 @@ export const revokeHandoverAttestationRoute = defineRoute({
     ...writeProblems,
   },
 });
+
+export const requestCloseoutWaiverRoute = defineRoute({
+  operationId: 'requestCloseoutWaiver',
+  method: 'post',
+  path: `${ITEM}/waiver-requests`,
+  summary: 'Ask the employer to waive an item, with a reason',
+  tags,
+  responses: { 201: item, ...writeProblems },
+});
+
+export const reopenCloseoutItemRoute = defineRoute({
+  operationId: 'reopenCloseoutItem',
+  method: 'post',
+  path: `${ITEM}/reopenings`,
+  summary: 'Reopen an accepted item, with a reason',
+  tags,
+  responses: { 201: item, ...writeProblems },
+});

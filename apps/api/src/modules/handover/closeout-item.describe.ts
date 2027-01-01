@@ -6,6 +6,7 @@ import { actionsFor, type ItemViewer } from './domain/item-rules.js';
 import type { ProjectCompanies } from './handover.parties.js';
 import type { ReviewEngine } from './review/closeout-review.js';
 import { readReview } from './review/closeout-review.reader.js';
+import { waiversOf } from './review/closeout-waiver.repository.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 
@@ -50,7 +51,8 @@ export async function describeDetail(
   engine: Pick<ReviewEngine, 'get'>,
 ): Promise<CloseoutItemDetail> {
   const rounds = await repository.roundsOf(tx, item.id);
-  const review = await readReview(tx, engine, rounds, context.viewer);
+  const waivers = await waiversOf(tx, item.id);
+  const review = await readReview(tx, engine, { rounds, waivers }, context.viewer);
   const files = await repository.filesOfRounds(
     tx,
     rounds.map((round) => round.id),
@@ -79,5 +81,26 @@ export async function describeDetail(
     changedBy: context.companies.named(move.changedOrgId),
     changedAt: move.changedAt.toISOString(),
   }));
-  return { ...describeItem(item, context), rounds: told, dueChanges, review: review.step };
+  const reopenings = await repository.reopeningsOf(tx, item.id);
+  return {
+    ...describeItem(item, context),
+    rounds: told,
+    dueChanges,
+    review: review.review,
+    waiverDecision: review.waiver,
+    waivers: waivers.map((waiver) => ({
+      reason: waiver.reason,
+      requestedBy: context.companies.named(waiver.requestedOrgId),
+      requestedAt: waiver.requestedAt.toISOString(),
+      outcome: waiver.outcome,
+      decidedAt: waiver.decidedAt?.toISOString() ?? null,
+      comment: review.waiverCommentOf(waiver),
+    })),
+    reopenings: reopenings.map((one) => ({
+      roundNo: one.roundNo,
+      reason: one.reason,
+      reopenedBy: context.companies.named(one.reopenedOrgId),
+      reopenedAt: one.reopenedAt.toISOString(),
+    })),
+  };
 }

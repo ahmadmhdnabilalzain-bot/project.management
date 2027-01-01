@@ -91,6 +91,10 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'CloseoutItemService.setApplicability: closeout:approve.',
   'CloseoutItemController.submit':
     'CloseoutSubmissionService.submit: closeout:submit, and only the providing company.',
+  'CloseoutItemController.requestWaiver':
+    'CloseoutExceptionService.requestWaiver: closeout:create; a contractor only for its own item.',
+  'CloseoutItemController.reopen':
+    'CloseoutExceptionService.reopen: closeout:reopen, and nobody of the contractor side.',
   'HandoverController.meter': 'HandoverMeterService.read: toc:view.',
   'HandoverController.getSettings': 'HandoverSettingsService.get: closeout:view.',
   'HandoverController.updateSettings': 'HandoverSettingsService.update: closeout:admin.',

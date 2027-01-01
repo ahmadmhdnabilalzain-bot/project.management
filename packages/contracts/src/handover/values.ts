@@ -33,8 +33,13 @@ export const CLOSEOUT_ACTIONS = [
   'submit',
   'set_not_applicable',
   'restore',
+  'request_waiver',
+  'reopen',
 ] as const;
 export type CloseoutAction = (typeof CLOSEOUT_ACTIONS)[number];
+
+export const CLOSEOUT_WAIVER_OUTCOMES = ['pending', 'approved', 'rejected', 'withdrawn'] as const;
+export type CloseoutWaiverOutcome = (typeof CLOSEOUT_WAIVER_OUTCOMES)[number];
 
 /**
  * What the platform cannot decide and the employer takes on itself, with a reason. `quality_records`

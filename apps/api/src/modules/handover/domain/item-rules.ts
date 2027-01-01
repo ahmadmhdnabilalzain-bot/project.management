@@ -22,7 +22,11 @@ export interface ItemViewer {
 
 export interface ItemStanding extends ItemRecord {
   readonly status: CloseoutStatus;
+  readonly required: boolean;
 }
+
+export const isWaivable = (item: Pick<ItemStanding, 'status' | 'required'>): boolean =>
+  item.required && isEditable(item.status);
 
 export const mayWriteItem = (viewer: ItemViewer, ownerOrgId: string): boolean =>
   !viewer.contractorSide || viewer.orgId === ownerOrgId;
@@ -38,6 +42,12 @@ export function actionsFor(viewer: ItemViewer, item: ItemStanding): CloseoutActi
     ['submit', editable && own && may('closeout:submit')],
     ['set_not_applicable', editable && may('closeout:approve')],
     ['restore', status === 'not_applicable' && may('closeout:approve')],
+    [
+      'request_waiver',
+      isWaivable(item) && mayWriteItem(viewer, ownerOrgId) && may('closeout:create'),
+    ],
+    // Nobody of the contractor's side takes an acceptance back, as nobody of it gives one.
+    ['reopen', status === 'accepted' && !viewer.contractorSide && may('closeout:reopen')],
   ];
   return offered.filter(([, allowed]) => allowed).map(([action]) => action);
 }

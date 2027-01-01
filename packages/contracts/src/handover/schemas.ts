@@ -8,6 +8,7 @@ import {
   HANDOVER_METER_STATES,
   HANDOVER_METER_WARNINGS,
   CLOSEOUT_ROUND_OUTCOMES,
+  CLOSEOUT_WAIVER_OUTCOMES,
   CLOSEOUT_STATUSES,
   HANDOVER_ATTESTATION_KINDS,
 } from './values.js';
@@ -107,11 +108,40 @@ export const closeoutDueChangeSchema = z.strictObject({
   changedAt: z.iso.datetime(),
 });
 
+const decisionStep = z.strictObject({ stepId: z.uuid(), rowVersion: z.int().min(1) });
+
+export const closeoutWaiverSchema = z.strictObject({
+  reason: z.string(),
+  requestedBy: company,
+  requestedAt: z.iso.datetime(),
+  outcome: z.enum(CLOSEOUT_WAIVER_OUTCOMES),
+  decidedAt: z.iso.datetime().nullable(),
+  comment: z.string().nullable(),
+});
+export type CloseoutWaiver = z.infer<typeof closeoutWaiverSchema>;
+
+export const closeoutReopeningSchema = z.strictObject({
+  /** The accepted round that was reopened; it stays as it was. */
+  roundNo: z.int().min(1),
+  reason: z.string(),
+  reopenedBy: company,
+  reopenedAt: z.iso.datetime(),
+});
+export type CloseoutReopening = z.infer<typeof closeoutReopeningSchema>;
+
+/** Why a waiver is asked for, or an accepted item is reopened. */
+export const closeoutReasonSchema = z.strictObject({ reason: note });
+export type CloseoutReason = z.infer<typeof closeoutReasonSchema>;
+
 export const closeoutItemDetailSchema = closeoutItemSchema.extend({
   rounds: z.array(closeoutRoundSchema),
   dueChanges: z.array(closeoutDueChangeSchema),
   /** The review step the caller may decide now (`recordWorkflowDecision`); null for others. */
-  review: z.strictObject({ stepId: z.uuid(), rowVersion: z.int().min(1) }).nullable(),
+  review: decisionStep.nullable(),
+  waivers: z.array(closeoutWaiverSchema),
+  /** The waiver step the caller may decide now; null for others. */
+  waiverDecision: decisionStep.nullable(),
+  reopenings: z.array(closeoutReopeningSchema),
 });
 export type CloseoutItemDetail = z.infer<typeof closeoutItemDetailSchema>;
 

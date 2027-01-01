@@ -4,8 +4,10 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   closeout_item: 'WSH',
   closeout_item_due_change: 'WSH',
+  closeout_item_reopening: 'WSH',
   closeout_item_round: 'WSH',
   closeout_item_round_file: 'WSH',
+  closeout_waiver: 'WSH',
   handover_attestation: 'WSH',
   handover_settings: 'WSH',
 };

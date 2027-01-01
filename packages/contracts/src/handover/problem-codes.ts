@@ -12,6 +12,14 @@ export const HANDOVER_PROBLEM_CODES = {
   closeoutNoContractor: 'CLOSEOUT_NO_CONTRACTOR',
   /** The project has no consultant to review the item. */
   closeoutNoReviewer: 'CLOSEOUT_NO_REVIEWER',
+  /** A waiver of an item that is accepted, waived, in review, optional or not applicable. */
+  closeoutItemNotWaivable: 'CLOSEOUT_ITEM_NOT_WAIVABLE',
+  /** A waiver of this item already waits for the employer. */
+  closeoutWaiverPending: 'CLOSEOUT_WAIVER_PENDING',
+  /** A reopening of an item that is not accepted. */
+  closeoutItemNotReopenable: 'CLOSEOUT_ITEM_NOT_REOPENABLE',
+  /** Nobody on the project can approve a waiver. */
+  closeoutNoApprover: 'CLOSEOUT_NO_APPROVER',
   /** An attestation of this kind already stands. */
   handoverAttestationExists: 'HANDOVER_ATTESTATION_EXISTS',
 } as const;

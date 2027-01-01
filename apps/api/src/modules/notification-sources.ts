@@ -91,6 +91,7 @@ export function notificationSources(
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['closeout_item', describeCloseoutItems(database, logger)],
+        ['closeout_waiver', describeCloseoutItems(database, logger, 'waiver')],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],

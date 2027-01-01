@@ -1,33 +1,29 @@
-import { decide, type Principal } from '@pm/policy';
+import { decide, type Permission, type Principal } from '@pm/policy';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { participants, projectMembers, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
-import { ProjectCompanies } from '../handover.parties.js';
 
-/** Who of the reviewing company could decide an item, by the session's own rule (RULINGS §26). */
-export class CloseoutReviewers {
+export interface DeciderSearch {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly organisationId: string;
+  readonly permission: Permission;
+  readonly record: { readonly ownerOrgId: string; readonly disciplineCode: string | null };
+}
+
+/** Who of a company could take a step, by the session's own rule (RULINGS §26). */
+export class CloseoutDeciders {
   constructor(
     private readonly participations: Pick<ParticipationRepository, 'loadParticipation'>,
   ) {}
 
-  async of(
-    tx: TenantTransaction,
-    search: {
-      readonly tenantId: string;
-      readonly projectId: string;
-      readonly organisationId: string;
-      readonly record: { readonly ownerOrgId: string; readonly disciplineCode: string | null };
-    },
-  ): Promise<string[]> {
-    const { tenantId, projectId, organisationId, record } = search;
-    const companies = await ProjectCompanies.of(tx, projectId);
-    // Nobody of the contractor's side reviews, whatever role they hold.
-    if (!companies.mayReview(organisationId)) return [];
-    const mayReview = (principal: Principal) =>
+  async of(tx: TenantTransaction, search: DeciderSearch): Promise<string[]> {
+    const { tenantId, projectId, organisationId, permission, record } = search;
+    const allowed = (principal: Principal) =>
       decide({
         principal,
-        permission: 'closeout:review',
+        permission,
         resource: {
           tenantId,
           projectId,
@@ -54,7 +50,7 @@ export class CloseoutReviewers {
     for (const { userId } of seated) {
       const seat = await this.participations.loadParticipation(tx, tenantId, userId, projectId);
       const principal = seat === null ? null : principalFor(seat)?.principal;
-      if (principal && principal.suspended !== true && mayReview(principal)) found.push(userId);
+      if (principal && principal.suspended !== true && allowed(principal)) found.push(userId);
     }
     return found;
   }

@@ -12,10 +12,7 @@ import {
   buildSubmittalWorkflow,
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
-import {
-  buildCloseoutReviewWorkflow,
-  closeoutReviewRegistration,
-} from './handover/review/closeout-review.registration.js';
+import { handoverRegistrations } from './handover/review/closeout-review.registration.js';
 import {
   buildInspectionWorkflow,
   inspectionRegistration,
@@ -38,7 +35,7 @@ const registrations = (
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
-  closeoutReviewRegistration(buildCloseoutReviewWorkflow()),
+  ...handoverRegistrations(),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

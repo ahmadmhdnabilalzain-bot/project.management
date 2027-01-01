@@ -91,7 +91,18 @@ describe('the readiness meter', () => {
       { body: { applies: false, reason: 'Nothing to train on' }, version: training.rowVersion },
     );
     await run(`update closeout_item set status = 'accepted' where category = 'keys'`);
-    await run(`update closeout_item set status = 'waived' where category = 'spare_parts'`);
+    // A waived item names its waiver (the approval itself is the review test's).
+    await run(
+      `with waiver as (
+         insert into closeout_waiver (id, tenant_id, project_id, item_id, reason, requested_by,
+           requested_org_id, requested_at, outcome, review_instance_id)
+         select gen_random_uuid(), tenant_id, project_id, id, 'None supplied', created_by,
+           owner_org_id, now(), 'approved', gen_random_uuid()
+           from closeout_item where category = 'spare_parts'
+         returning id, item_id)
+       update closeout_item set status = 'waived', waiver_id = waiver.id
+         from waiver where closeout_item.id = waiver.item_id`,
+    );
 
     const read = await meter();
 
@@ -103,7 +114,7 @@ describe('the readiness meter', () => {
 
   it('reads 100% only when nothing blocks', async () => {
     await run(
-      `update closeout_item set status = 'accepted' where status not in ('not_applicable', 'accepted')`,
+      `update closeout_item set status = 'accepted' where status not in ('not_applicable', 'accepted', 'waived')`,
     );
     await attest('authority_outputs');
     expect(await meter()).toMatchObject({ blockingCount: 1, state: 'in_progress' });

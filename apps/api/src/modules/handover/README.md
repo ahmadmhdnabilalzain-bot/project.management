@@ -13,7 +13,8 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 | Adding, changing, setting aside              | `closeout-item.service.ts`                                        |
 | A submission and its evidence                | `closeout-submission.service.ts`                                  |
 | The employer's attestations and the settings | `handover-attestation.service.ts`, `handover-settings.service.ts` |
-| Review: template, reviewers, decision        | `review/`                                                         |
+| Waiving and reopening                        | `closeout-exception.service.ts`                                   |
+| Review and waiver: templates, deciders       | `review/`                                                         |
 | Tables, checks and row security              | `persistence/schema.ts`                                           |
 
 ## Rules that hold
@@ -33,7 +34,14 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 - A review is a step of the approval engine (`04.closeout_review`), decided on
   `recordWorkflowDecision` with the step the item's detail names for the caller. A returned item
   goes round again on the same instance, and each round keeps its cycle.
-- An accepted item only becomes `reopened`, and a decided round never changes: database triggers.
+- An accepted item only becomes `reopened`, a waived item never changes, and a decided round or
+  waiver is history: database triggers.
+- A waiver is asked for on a required item that is still to be provided, and the employer approves
+  it (`04.closeout_waiver`), never the person who asked. It is a record of its own
+  (`closeout_waiver`), because the engine keeps one chain of one template per record. A submission
+  or setting the item aside withdraws a waiver that still waits.
+- Reopening is for an accepted item, by a consultant, with a reason. The next review starts with
+  the next submission, on an instance that follows the accepted one.
 - A contractor does not choose who reviews its evidence, nor move its own due date. Every move of a
   due date is kept on the item (`closeout_item_due_change`), because the audit log keeps digests.
 - The as-built drawings that count are the provider's own, which the reviewer holds a grant on.

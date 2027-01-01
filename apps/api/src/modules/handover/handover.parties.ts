@@ -91,6 +91,19 @@ export class ProjectCompanies {
     );
   }
 
+  /** A company that signs in and is not of the contractor's side: the only kind that waives. */
+  mayApproveWaivers(organisationId: string): boolean {
+    return (
+      !this.isContractorSide(organisationId) &&
+      this.any(organisationId, (a) => a.active && a.signsIn)
+    );
+  }
+
+  waiverApprovers(): string[] {
+    const ids = new Set(this.appointments.map((a) => a.organisationId));
+    return [...ids].filter((id) => this.mayApproveWaivers(id));
+  }
+
   /** The longest appointed lead consultant that signs in, else supervision consultant. */
   defaultReviewer(): string | null {
     for (const partyType of REVIEWER_ORDER) {

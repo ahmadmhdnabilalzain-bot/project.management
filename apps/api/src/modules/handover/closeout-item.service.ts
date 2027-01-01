@@ -25,6 +25,7 @@ import { itemContext } from './closeout-item.context.js';
 import { assertCompanies, assertNotItsOwnJudge, isRepair } from './closeout-item.guards.js';
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
 import type { ReviewEngine } from './review/closeout-review.js';
+import { withdrawPendingWaiver } from './review/closeout-waiver.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 import { STANDARD_ITEMS } from './domain/checklist.js';
@@ -46,7 +47,7 @@ export interface CloseoutItemDependencies {
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
-  readonly engine: Pick<ReviewEngine, 'get'>;
+  readonly engine: ReviewEngine;
   readonly clock: Clock;
 }
 
@@ -215,7 +216,10 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:approve', item);
     const allowed = input.applies ? item.status === 'not_applicable' : isEditable(item.status);
     if (!allowed) throw itemNotEditable();
-    if (!input.applies) this.deps.moneyGuard.checkAll({ reason: input.reason });
+    if (!input.applies) {
+      this.deps.moneyGuard.checkAll({ reason: input.reason });
+      await withdrawPendingWaiver(tx, this.deps.engine, item.id, this.deps.clock.now());
+    }
     await this.write(
       tx,
       caller,

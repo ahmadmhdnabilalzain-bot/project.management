@@ -13,6 +13,10 @@ import {
   listCloseoutItemsRoute,
   setCloseoutApplicabilityRoute,
   submitCloseoutItemRoute,
+  type CloseoutReason,
+  closeoutReasonSchema,
+  reopenCloseoutItemRoute,
+  requestCloseoutWaiverRoute,
   submitCloseoutItemSchema,
   type SubmitCloseoutItem,
   updateCloseoutItemRoute,
@@ -134,5 +138,31 @@ export class CloseoutItemController {
   ): Promise<unknown> {
     const command = { ...handoverRequest(request, projectId), headers: request.headers };
     return send(reply, await this.commands.submit(command, itemId, body));
+  }
+
+  @Route(requestCloseoutWaiverRoute)
+  @AuthorisedInService()
+  async requestWaiver(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('itemId', idPipe) itemId: string,
+    @Body(new ZodValidationPipe(closeoutReasonSchema)) body: CloseoutReason,
+  ): Promise<unknown> {
+    const command = { ...handoverRequest(request, projectId), headers: request.headers };
+    return send(reply, await this.commands.requestWaiver(command, itemId, body));
+  }
+
+  @Route(reopenCloseoutItemRoute)
+  @AuthorisedInService()
+  async reopen(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('itemId', idPipe) itemId: string,
+    @Body(new ZodValidationPipe(closeoutReasonSchema)) body: CloseoutReason,
+  ): Promise<unknown> {
+    const command = { ...handoverRequest(request, projectId), headers: request.headers };
+    return send(reply, await this.commands.reopen(command, itemId, body));
   }
 }

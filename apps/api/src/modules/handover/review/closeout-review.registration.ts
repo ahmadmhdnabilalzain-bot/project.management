@@ -1,15 +1,22 @@
+import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { type Clock, systemClock } from '../../../platform/events/clock.js';
 import { ParticipationRepository } from '../../auth-session/index.js';
 import type { WorkflowRegistration } from '../../platform/workflow/workflow-registry.js';
-import { CLOSEOUT_ITEM_RECORD_TYPE } from '../persistence/schema.js';
-import { CloseoutReviewers } from './closeout-reviewers.js';
+import { CLOSEOUT_ITEM_RECORD_TYPE, CLOSEOUT_WAIVER_RECORD_TYPE } from '../persistence/schema.js';
+import { CloseoutDeciders } from './closeout-deciders.js';
 import { CloseoutReviewWorkflow } from './closeout-review.workflow.js';
+import { CloseoutWaiverWorkflow } from './closeout-waiver.workflow.js';
 
-/** What the engine needs to run a close-out review. The API and the worker both use it. */
-export function closeoutReviewRegistration(workflow: CloseoutReviewWorkflow): WorkflowRegistration {
-  return { recordType: CLOSEOUT_ITEM_RECORD_TYPE, module: workflow, resolver: workflow };
-}
-
-export function buildCloseoutReviewWorkflow(clock: Clock = systemClock): CloseoutReviewWorkflow {
-  return new CloseoutReviewWorkflow(new CloseoutReviewers(new ParticipationRepository()), clock);
+/** What the engine needs to run handover's two approvals. The API and the worker both use it. */
+export function handoverRegistrations(
+  audit: Pick<AuditWriter, 'record'> = new AuditWriter(),
+  clock: Clock = systemClock,
+): readonly WorkflowRegistration[] {
+  const deciders = new CloseoutDeciders(new ParticipationRepository());
+  const review = new CloseoutReviewWorkflow(deciders, audit, clock);
+  const waiver = new CloseoutWaiverWorkflow(deciders, audit, clock);
+  return [
+    { recordType: CLOSEOUT_ITEM_RECORD_TYPE, module: review, resolver: review },
+    { recordType: CLOSEOUT_WAIVER_RECORD_TYPE, module: waiver, resolver: waiver },
+  ];
 }

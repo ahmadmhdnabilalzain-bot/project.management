@@ -24,6 +24,7 @@ import {
 } from '../platform/workflow/index.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { CloseoutExceptionService } from './closeout-exception.service.js';
 import { CloseoutItemController } from './closeout-item.controller.js';
 import { CloseoutItemService } from './closeout-item.service.js';
 import { CloseoutSubmissionService } from './closeout-submission.service.js';
@@ -34,10 +35,7 @@ import { HandoverSettingsService } from './handover-settings.service.js';
 import { HandoverAccess } from './handover.access.js';
 import { HandoverCommands } from './handover.commands.js';
 import { HandoverController } from './handover.controller.js';
-import {
-  buildCloseoutReviewWorkflow,
-  closeoutReviewRegistration,
-} from './review/closeout-review.registration.js';
+import { handoverRegistrations } from './review/closeout-review.registration.js';
 
 /** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a and M15-2a). */
 @Module({
@@ -99,6 +97,16 @@ import {
         }),
     },
     {
+      provide: CloseoutExceptionService,
+      inject: [HandoverAccess, AuditWriter, MoneyGuard, WorkflowEngineService],
+      useFactory: (
+        access: HandoverAccess,
+        audit: AuditWriter,
+        moneyGuard: MoneyGuard,
+        engine: WorkflowEngineService,
+      ) => new CloseoutExceptionService({ access, audit, moneyGuard, engine, clock: systemClock }),
+    },
+    {
       provide: HandoverSettingsService,
       inject: [HandoverAccess, AuditWriter],
       useFactory: (access: HandoverAccess, audit: AuditWriter) =>
@@ -121,13 +129,20 @@ import {
     },
     {
       provide: HandoverCommands,
-      inject: [CloseoutItemService, CloseoutSubmissionService, IdempotencyService, HandoverAccess],
+      inject: [
+        CloseoutItemService,
+        CloseoutSubmissionService,
+        CloseoutExceptionService,
+        IdempotencyService,
+        HandoverAccess,
+      ],
       useFactory: (
         items: CloseoutItemService,
         submissions: CloseoutSubmissionService,
+        exceptions: CloseoutExceptionService,
         idempotency: IdempotencyService,
         access: HandoverAccess,
-      ) => new HandoverCommands(items, submissions, idempotency, access),
+      ) => new HandoverCommands(items, submissions, exceptions, idempotency, access),
     },
   ],
 })
@@ -140,6 +155,6 @@ export class HandoverModule implements OnModuleInit {
 
   onModuleInit(): void {
     this.attachable.register(closeoutAttachments(this.database));
-    this.workflows.register(closeoutReviewRegistration(buildCloseoutReviewWorkflow()));
+    for (const registration of handoverRegistrations()) this.workflows.register(registration);
   }
 }

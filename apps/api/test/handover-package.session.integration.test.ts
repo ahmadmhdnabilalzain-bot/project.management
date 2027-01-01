@@ -57,10 +57,10 @@ describe('the package', () => {
     const director = await itemOf(who.director, 'om_manual');
     const lead = await itemOf(who.lead, 'om_manual');
 
-    expect(contractor.actions).toEqual(['edit', 'attach', 'submit']);
+    expect(contractor.actions).toEqual(['edit', 'attach', 'submit', 'request_waiver']);
     expect(rival.actions).toEqual([]);
     expect(director.actions).toEqual(['set_not_applicable']);
-    expect(lead.actions).toEqual(['edit']);
+    expect(lead.actions).toEqual(['edit', 'request_waiver']);
   });
 
   it('is hidden from a role without it and from another project', async () => {

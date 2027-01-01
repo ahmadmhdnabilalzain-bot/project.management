@@ -5,6 +5,7 @@ import type { HandoverCaller } from './handover.access.js';
 import {
   closeoutItem,
   closeoutItemDueChange,
+  closeoutItemReopening,
   closeoutItemRound,
   closeoutItemRoundFile,
 } from './persistence/schema.js';
@@ -113,4 +114,12 @@ export async function lastReviewInstance(
     .orderBy(desc(closeoutItemRound.roundNo))
     .limit(1);
   return row?.instanceId ?? null;
+}
+
+export function reopeningsOf(tx: TenantTransaction, itemId: string) {
+  return tx
+    .select()
+    .from(closeoutItemReopening)
+    .where(eq(closeoutItemReopening.itemId, itemId))
+    .orderBy(asc(closeoutItemReopening.reopenedAt), asc(closeoutItemReopening.id));
 }

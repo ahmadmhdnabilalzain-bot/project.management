@@ -3,10 +3,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { ActorContext, WorkflowEngineService } from '../../platform/workflow/index.js';
 import type { StoredItem } from '../closeout-item.repository.js';
 import { CLOSEOUT_ITEM_RECORD_TYPE } from '../persistence/schema.js';
-import {
-  CLOSEOUT_REVIEW_TEMPLATE_KEY,
-  ensureCloseoutReviewChain,
-} from './closeout-review.chain.js';
+import { CLOSEOUT_REVIEW_TEMPLATE_KEY, ensureCloseoutChain } from './closeout-chains.js';
 
 export interface ReviewRound {
   readonly instanceId: string;
@@ -44,7 +41,7 @@ export async function startReview(
       await engine.systemWithdraw(tx, { instanceId: state.id, reasonCode: 'cancelled' });
     }
   }
-  await ensureCloseoutReviewChain(tx, item.tenantId);
+  await ensureCloseoutChain(tx, item.tenantId, CLOSEOUT_REVIEW_TEMPLATE_KEY);
   const { state } = await engine.submit(tx, {
     ...round,
     record: { type: CLOSEOUT_ITEM_RECORD_TYPE, id: item.id },

@@ -14,6 +14,7 @@ import { findSharedRecordFiles } from '../attachments/record-files.js';
 import { itemContext } from './closeout-item.context.js';
 import { describeDetail } from './closeout-item.describe.js';
 import { type ReviewEngine, startReview } from './review/closeout-review.js';
+import { withdrawPendingWaiver } from './review/closeout-waiver.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 import { isEditable } from './domain/item-rules.js';
@@ -82,6 +83,8 @@ export class CloseoutSubmissionService {
     const reviewer = context.companies.reviewerFor(item.reviewerOrgId);
     if (reviewer === null) throw noReviewer();
     const files = await this.evidence(tx, caller, item, reviewer, input);
+
+    await withdrawPendingWaiver(tx, this.deps.engine, itemId, context.now);
 
     const roundNo = item.currentRoundNo + 1;
     const roundId = randomUUID();

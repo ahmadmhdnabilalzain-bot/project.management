@@ -121,7 +121,7 @@ describe('a person limited to a discipline or a place', () => {
     const theirs = await add(who.lead, { disciplineCode: 'ARC' });
     const unmarked = await add(who.lead, {});
 
-    expect(ours.actions).toEqual(['edit']);
+    expect(ours.actions).toEqual(['edit', 'request_waiver']);
     expect((await read(people.mepLead, theirs.id)).actions).toEqual([]);
     expect((await change(people.mepLead, ours, { titleEn: 'Pumps' })).statusCode).toBe(200);
     for (const item of [theirs, unmarked]) {

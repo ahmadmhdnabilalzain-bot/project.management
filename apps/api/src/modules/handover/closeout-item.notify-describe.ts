@@ -6,7 +6,7 @@ import type { EventLogger } from '../../platform/events/observability/ports.js';
 import type { SeatPrincipal } from '../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../platform/notifications/ports.js';
 import { seatReader } from '../platform/notifications/seat-reader.js';
-import { closeoutItem } from './persistence/schema.js';
+import { closeoutItem, closeoutWaiver } from './persistence/schema.js';
 
 const TYPE_LABELS = { en: 'Handover item', ar: 'بند تسليم' } as const;
 
@@ -14,17 +14,23 @@ const TYPE_LABELS = { en: 'Handover item', ar: 'بند تسليم' } as const;
 export function describeCloseoutItems(
   database: ScopedDatabase,
   logger: Pick<EventLogger, 'warn'>,
+  /** `waiver` when the record ids are waivers: each is told as its item. */
+  idsOf: 'item' | 'waiver' = 'item',
 ): DescribeRecords {
   const seatOf = seatReader(logger);
 
   const within = (seat: SeatPrincipal, ids: readonly string[], locale: 'en' | 'ar') =>
     database.withScope(seat.scope, async (tx) => {
       const projectId = seat.scope.projectId ?? '';
-      const rows = await tx
-        .select({ item: closeoutItem, projectName: projects.name })
+      const key = idsOf === 'item' ? closeoutItem.id : closeoutWaiver.id;
+      const selected = tx
+        .selectDistinct({ id: key, item: closeoutItem, projectName: projects.name })
         .from(closeoutItem)
         .innerJoin(projects, eq(projects.id, closeoutItem.projectId))
-        .where(and(eq(closeoutItem.projectId, projectId), inArray(closeoutItem.id, [...ids])));
+        .leftJoin(closeoutWaiver, eq(closeoutWaiver.itemId, closeoutItem.id));
+      const rows = await selected.where(
+        and(eq(closeoutItem.projectId, projectId), inArray(key, [...ids])),
+      );
       const mayRead = (ownerOrgId: string) =>
         decide({
           principal: seat.principal,
@@ -39,7 +45,7 @@ export function describeCloseoutItems(
         }).effect === 'allow';
       return rows
         .filter(({ item }) => mayRead(item.ownerOrgId))
-        .map(({ item, projectName }) => {
+        .map(({ id, item, projectName }) => {
           const title = locale === 'ar' ? (item.titleAr ?? item.titleEn) : item.titleEn;
           const presentation: RecordPresentation = {
             typeLabel: TYPE_LABELS[locale],
@@ -50,7 +56,7 @@ export function describeCloseoutItems(
             dueDate: item.dueOn,
             deepLink: `/projects/${projectId}/handover`,
           };
-          return [item.id, presentation] as const;
+          return [id ?? item.id, presentation] as const;
         });
     });
 
