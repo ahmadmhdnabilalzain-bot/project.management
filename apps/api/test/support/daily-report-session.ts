@@ -26,6 +26,14 @@ const CAST = {
 export type Party = keyof typeof CAST | 'engineer' | 'manager' | 'stranger';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+/** A request of one signed-in person under `/api/v1/projects/{PROJECT}/`. */
+export type Caller = (
+  method: Method,
+  path: string,
+  body?: object,
+  version?: number,
+) => ReturnType<Browser['request']>;
+
 export interface SessionWorld {
   readonly fixture: MigratedPostgres;
   readonly members: Readonly<Record<Party, Person>>;
@@ -37,6 +45,11 @@ export interface SessionWorld {
     body?: object,
     version?: number,
   ): ReturnType<Browser['request']>;
+  /**
+   * Seats one more person in the company of `of`, limited to the location paths given, and signs
+   * them in.
+   */
+  join(of: Party, roleKey: string, locations?: readonly string[]): Promise<Caller>;
   stop(): Promise<void>;
 }
 
@@ -125,20 +138,11 @@ export async function startSessionWorld({
      values ($1, $2, $3)`,
     [TENANT, PROJECT, [manager.organisationId, cast.sectionWriter.organisationId]],
   );
-  const browsers = new Map<Party, Browser>();
-  for (const [key, person] of Object.entries(cast)) {
+  const signedIn = async (person: Person): Promise<Caller> => {
     const browser = new Browser(app);
     await browser.signIn(person.subject);
-    browsers.set(key as Party, browser);
-  }
-
-  return {
-    fixture,
-    members: cast,
-    call: (who, method, path, body, version) => {
-      const browser = browsers.get(who);
-      if (browser === undefined) throw new Error(`Nobody signed in as ${who}.`);
-      return browser.request(
+    return (method, path, body, version) =>
+      browser.request(
         method,
         `/api/v1/projects/${PROJECT}/${path}`,
         {
@@ -150,6 +154,28 @@ export async function startSessionWorld({
         undefined,
         body,
       );
+  };
+  const callers = new Map<Party, Caller>();
+  for (const [key, person] of Object.entries(cast)) {
+    callers.set(key as Party, await signedIn(person));
+  }
+
+  return {
+    fixture,
+    members: cast,
+    call: (who, ...request) => {
+      const caller = callers.get(who);
+      if (caller === undefined) throw new Error(`Nobody signed in as ${who}.`);
+      return caller(...request);
+    },
+    join: async (of, roleKey, locations) => {
+      const person = await people.colleague(PROJECT, cast[of], roleKey);
+      await run(
+        `update project_member_roles set abac_conditions = $2
+          where project_member_id in (select id from project_members where user_id = $1)`,
+        [person.userId, JSON.stringify({ disciplines: 'all', locations: locations ?? 'all' })],
+      );
+      return signedIn(person);
     },
     stop: async () => {
       await app.app.close();

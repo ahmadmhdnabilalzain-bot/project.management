@@ -88,6 +88,22 @@ describe('a file of a daily report', () => {
     expect(await lists(own)).toEqual([200, 200, 404, 404]);
   });
 
+  it('is named as evidence only for a line of its own section', async () => {
+    const body = { recordType: 'dsr_section', recordId: own, ...PHOTO };
+    const slot = await w.call('engineer', 'POST', 'attachments', body);
+    const attachmentId = slot.json<{ attachment: { id: string } }>().attachment.id;
+    const other = (await read()).sections.find((section) => section.id === theirs)?.workLines[0];
+    const named = await w.call('engineer', 'POST', `dsr-sections/${own}/evidence`, {
+      attachmentId,
+      workLineId: other?.id,
+    });
+
+    expect([
+      named.statusCode,
+      named.json<{ errors: { path: string }[] }>().errors[0]?.path,
+    ]).toEqual([400, 'body.workLineId']);
+  });
+
   it('is refused once the section is sent, to its own company too', async () => {
     const before = (await read()).sections.find((section) => section.id === theirs);
     const path = `dsr-sections/${theirs}/submit`;

@@ -23,6 +23,12 @@ import type { ReportFamily, ReportRepository, SectionRow } from './report.reposi
 
 export const DSR_SECTION_RECORD_TYPE = 'dsr_section';
 
+/**
+ * Whose people do the work and may write a report. A section of any other company could never be
+ * handed over, so the report could never be sent, and its draft would be shown to them.
+ */
+const SECTION_CLASSES = ['contractor', 'subcontractor'];
+
 export interface SectionTarget {
   readonly principal: Principal;
   readonly projectId: string;
@@ -60,7 +66,12 @@ export class ReportSectionService extends ReportCommandBase {
       const found = await this.writable(tx, target, 'dsr:create', {
         compilerOnly: organisationId !== principal.orgId,
       });
-      const [eligible] = await this.settings.eligibleReporters(tx, projectId, [organisationId]);
+      const [eligible] = await this.settings.eligibleReporters(
+        tx,
+        projectId,
+        [organisationId],
+        SECTION_CLASSES,
+      );
       if (eligible === undefined) {
         throw new RequestValidationError([
           { path: 'body.organisationId', message: 'not a company that reports on this project' },

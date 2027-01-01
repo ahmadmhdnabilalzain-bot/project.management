@@ -174,6 +174,7 @@ export class SiteSettingsRepository {
     tx: TenantTransaction,
     projectId: string,
     organisationIds: readonly string[],
+    classes?: readonly string[],
   ): Promise<readonly string[]> {
     if (organisationIds.length === 0) return [];
     const rows = await tx
@@ -186,6 +187,7 @@ export class SiteSettingsRepository {
           eq(participants.status, 'active'),
           eq(participants.accessMode, 'user'),
           isNull(participants.deletedAt),
+          classes === undefined ? undefined : inArray(participants.partyClass, [...classes]),
         ),
       );
     return rows.map((row) => row.organisationId);
