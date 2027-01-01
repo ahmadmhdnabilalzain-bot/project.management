@@ -7,7 +7,7 @@
 export const SNIFF_BYTES = 12;
 
 /** The same container holds still pictures; these formats are not recordings. */
-const PICTURE_BRANDS: ReadonlySet<string> = new Set(
+export const PICTURE_BRANDS: ReadonlySet<string> = new Set(
   'heic heix heim heis hevc hevx mif1 msf1 avif avis'.split(' '),
 );
 

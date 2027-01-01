@@ -91,6 +91,16 @@ export class AttachmentMediaUnreadableError extends DomainError {
   }
 }
 
+export class AttachmentPhotoUnreadableError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.attachmentPhotoUnreadable,
+      422,
+      'The photo cannot be checked and was refused. Send the file as the phone saved it.',
+    );
+  }
+}
+
 /** The file is locked with a password, so no scan can say what it holds. It is refused. */
 export class AttachmentEncryptedError extends DomainError {
   constructor() {

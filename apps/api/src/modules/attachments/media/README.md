@@ -11,7 +11,16 @@ Short recordings taken as evidence are ordinary attachments, with three extra ru
 | A recording sent under another type is refused, by what its first bytes say | `iso-sniff.ts` |
 | One large recording is cleaned at a time in each process | `attachment.service.ts` |
 
-## How the place is removed
+## Photos
+
+A JPEG, PNG, WebP, HEIC or AVIF file loses the position at the same point (`../photo`), whatever
+type its sender declared, without moving a byte. The GPS directory of the camera data becomes
+empty; XMP, IPTC, comment and text parts are emptied; so is anything appended after the picture.
+Orientation, time and camera stay. A photo that cannot be read is refused (`photo_unreadable`,
+`ATTACHMENT_PHOTO_UNREADABLE`). Not covered: a position in a maker's private notes inside the
+camera data. Files uploaded before this change keep what they have.
+
+## How the place of a recording is removed
 
 The file is not encoded again and no byte moves: it is cleaned in the memory it was read into, and
 zeroed in slices (`iso-empty.ts`) so that other requests are answered meanwhile. Every box that playback does not need becomes

@@ -125,6 +125,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.attachmentEncrypted]: 'Password-protected file',
   [PROBLEM_CODES.attachmentMediaTooLong]: 'Recording too long',
   [PROBLEM_CODES.attachmentMediaUnreadable]: 'Recording cannot be checked',
+  [PROBLEM_CODES.attachmentPhotoUnreadable]: 'Photo cannot be checked',
   [PROBLEM_CODES.attachmentTypeNotAccepted]: 'File type not accepted',
   [PROBLEM_CODES.assistantNotEnabled]: 'Assistant not switched on',
   [PROBLEM_CODES.assistantBudgetExhausted]: 'Assistant budget used up',

@@ -1,0 +1,129 @@
+import { crc32 } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import {
+  CAMERA,
+  chunk,
+  heic,
+  jpeg,
+  LATITUDE,
+  PIXELS,
+  PLACE_TEXT,
+  png,
+  segment,
+  tiff,
+  webp,
+} from './photo.fixture.js';
+import { photoFormatOf, removePhotoLocation } from './photo-location.js';
+
+const text = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
+
+async function cleaned(input: Buffer) {
+  const format = photoFormatOf(input);
+  if (format === undefined) throw new Error('not seen as a photo');
+  const result = await removePhotoLocation(Buffer.from(input), format);
+  if (!result.ok) throw new Error('refused');
+  return { ...result, format };
+}
+
+describe('removePhotoLocation', () => {
+  it.each([
+    ['jpeg', jpeg()],
+    ['jpeg', jpeg({ exif: tiff(false) })],
+    ['png', png()],
+    ['webp', webp()],
+    ['heif', heic()],
+  ] as const)('takes the position out of a %s and moves no byte', async (format, input) => {
+    expect(text(input)).toContain(LATITUDE);
+    expect(text(input)).toContain(PLACE_TEXT);
+
+    const result = await cleaned(input);
+
+    expect(result.format).toBe(format);
+    expect(result.changed).toBe(true);
+    expect(result.bytes).toHaveLength(input.length);
+    expect(text(result.bytes)).not.toContain(LATITUDE);
+    expect(text(result.bytes)).not.toContain(PLACE_TEXT);
+    // What the photo is shown and dated by stays.
+    expect(text(result.bytes)).toContain(CAMERA);
+    expect(text(result.bytes)).toContain(PIXELS);
+  });
+
+  it.each([
+    ['jpeg', jpeg({ trailer: Buffer.from(`ftypmp42 ${LATITUDE}`) })],
+    ['png', png(Buffer.from(LATITUDE))],
+    ['webp', webp(Buffer.from(LATITUDE))],
+  ])('empties what a phone appends after a %s', async (_format, input) => {
+    expect(text((await cleaned(input)).bytes)).not.toContain(LATITUDE);
+  });
+
+  it('empties a maker box beside the items of a heic', async () => {
+    const result = await cleaned(heic({ inner: true }));
+
+    expect(text(result.bytes)).not.toContain(LATITUDE);
+  });
+
+  it('writes the checksums of the png chunks it emptied again', async () => {
+    const bytes = Buffer.from((await cleaned(png())).bytes);
+
+    for (let at = 8; at < bytes.length; at += 12 + bytes.readUInt32BE(at)) {
+      const end = at + 8 + bytes.readUInt32BE(at);
+      expect(bytes.readUInt32BE(end)).toBe(crc32(bytes.subarray(at + 4, end)));
+    }
+  });
+
+  it('leaves a photo without a position unchanged', async () => {
+    const plain = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+    expect((await cleaned(plain)).changed).toBe(false);
+  });
+
+  const start = Buffer.from([0xff, 0xd8]);
+  const end = Buffer.from([0xff, 0xd9]);
+  const exif = (data: Buffer) =>
+    Buffer.concat([start, segment(0xe1, Buffer.from('Exif\0\0'), data), end]);
+  const broken = (change: (data: Buffer) => void, padding = 0) => {
+    const data = Buffer.concat([tiff(), Buffer.alloc(padding)]);
+    change(data);
+    return exif(data);
+  };
+
+  it.each([
+    ['a jpeg that never ends', jpeg().subarray(0, -2)],
+    ['a jpeg segment longer than the file', Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff])],
+    ['camera data with no byte order', broken((data) => data.write('XX', 0))],
+    ['camera data that is not TIFF', broken((data) => data.writeUInt16LE(43, 2))],
+    [
+      'more entries than any camera writes',
+      // 600 entries of zeros fit the segment, so only the bound refuses them.
+      broken((data) => data.writeUInt16LE(600, 8), 8000),
+    ],
+    [
+      'a webp that states more than the file',
+      Buffer.concat([Buffer.from('RIFF'), Buffer.from([255, 0, 0, 0]), Buffer.from('WEBP')]),
+    ],
+    ['a directory outside the camera data', broken((data) => data.writeUInt32LE(9000, 4))],
+    ['a directory of endless entries', broken((data) => data.writeUInt16LE(60000, 8))],
+    // The first directory names itself as the next one.
+    ['directories in a circle', broken((data) => data.writeUInt32LE(8, 8 + 2 + 24))],
+    // The second GPS entry points its value far outside.
+    ['a position outside the camera data', broken((data) => data.writeUInt32LE(9000, 60))],
+    ['a png cut short', png().subarray(0, 40)],
+    ['a png with no end', Buffer.concat([png().subarray(0, 8), chunk('IDAT', Buffer.alloc(1))])],
+    ['a webp that states more than it holds', webp().subarray(0, 40)],
+    ['camera data of a heic that is not located', heic({ unlocated: true })],
+    ['a heic cut short', heic().subarray(0, 50)],
+  ])('refuses %s', async (_name, input) => {
+    const format = photoFormatOf(input);
+    expect(format).toBeDefined();
+
+    expect(await removePhotoLocation(Buffer.from(input), format ?? 'jpeg')).toEqual({ ok: false });
+  });
+
+  it.each([
+    ['a PDF', Buffer.from('%PDF-1.7 and more')],
+    ['a phone video', Buffer.from('\0\0\0 ftypisom')],
+    ['nothing', Buffer.alloc(0)],
+  ])('does not take %s for a photo', (_name, input) => {
+    expect(photoFormatOf(input)).toBeUndefined();
+  });
+});

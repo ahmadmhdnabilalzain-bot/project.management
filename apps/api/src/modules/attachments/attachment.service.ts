@@ -15,6 +15,7 @@ import {
 } from './attachment-filename.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { HashingSlots, underCompletionLease } from './attachment.completion-admission.js';
+import { readsWholeFile } from './attachment.content-cleaning.js';
 import { readLinkSeconds } from './attachment-link-lifetime.js';
 import { isDownloadable } from './attachment-status.js';
 import {
@@ -107,10 +108,10 @@ export class AttachmentService {
 
   private readonly hashing: HashingSlots;
   /**
-   * A recording is read whole to be cleaned, so a process takes one large one at a time, whatever
-   * the installation allows for other files.
+   * A recording or photo is read whole to be cleaned, so a process takes one large one at a time,
+   * whatever the installation allows for other files.
    */
-  private readonly recordings = new HashingSlots(1);
+  private readonly cleanings = new HashingSlots(1);
 
   async requestUpload(caller: AttachmentCaller, request: UploadSlotRequest): Promise<UploadSlot> {
     const issue = await this.prepareUpload(caller, request);
@@ -235,15 +236,14 @@ export class AttachmentService {
     const admit =
       attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
-    const recordingBytes =
-      mediaKindOf(attachment.declaredContentType) === undefined ? 0 : attachment.sizeBytes;
+    const wholeBytes = readsWholeFile(attachment.declaredContentType) ? attachment.sizeBytes : 0;
     const confirm = () =>
       underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
         completion.confirm(leased, sha256, admit),
       );
     return accepted(
       await this.hashing.use(attachment.sizeBytes, async () =>
-        this.scans.scan(await this.recordings.use(recordingBytes, confirm)),
+        this.scans.scan(await this.cleanings.use(wholeBytes, confirm)),
       ),
     );
   }
