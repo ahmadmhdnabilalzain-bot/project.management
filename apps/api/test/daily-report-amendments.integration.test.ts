@@ -1,4 +1,5 @@
 import { dsrSchema, type Dsr } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lockReport, storedReportHash } from '../src/modules/site/reports/report-lock.js';
 import { ReportRepository } from '../src/modules/site/reports/report.repository.js';
@@ -91,6 +92,20 @@ describe('amending a locked report', () => {
     });
     expect(early.statusCode, early.body).toBe(422);
     expect(early.json()).toMatchObject({ code: 'DSR_NOT_LOCKED' });
+    // The database holds the same rule, whoever writes the row.
+    await expect(
+      inOwnerScope((tx) =>
+        tx.execute(
+          sql`insert into dsr_amendments
+                (tenant_id, project_id, report_id, section_id, owner_org_id, amendment_no, reason, lang,
+                 field_changes)
+              values (${TENANT_A}, ${PROJECT_A1}, ${sent.id}, ${mine(sent).id}, ${w.engineer.orgId},
+                      1, 'Too early.', 'en', '[]'::jsonb)`,
+        ),
+      ),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('only a locked report is amended') as string },
+    });
     report = await lock(sent);
     expect(report.status).toBe('locked');
     expect(report.amendments).toEqual([]);
@@ -214,5 +229,24 @@ describe('amending a locked report', () => {
     await expect(run(`delete from dsr_amendments where report_id = $1`)).rejects.toThrow(
       'never changed or removed',
     );
+  });
+
+  it('takes a wrong quantity and its unit away, both together', async () => {
+    w.as(w.engineer);
+    const correct = (quantityDone: number | null, uom: string | null) =>
+      amend(report, {
+        sectionId: mine(report).id,
+        reason: 'Read from the wrong ticket.',
+        workLines: [{ lineId: line(report).id, quantityDone, uom }],
+      });
+    expect((await correct(12, 'm3')).statusCode).toBe(201);
+
+    const cleared = await correct(null, null);
+
+    expect(cleared.statusCode, cleared.body).toBe(201);
+    expect(dsrSchema.parse(cleared.json()).amendments.at(-1)?.changes).toMatchObject([
+      { field: 'quantityDone', before: 12, after: null },
+      { field: 'uom', before: 'm3', after: null },
+    ]);
   });
 });

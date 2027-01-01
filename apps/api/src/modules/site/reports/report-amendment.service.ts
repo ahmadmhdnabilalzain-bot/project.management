@@ -79,13 +79,19 @@ export class ReportAmendmentService extends ReportCommandBase {
     const corrected = new Set(
       changes.filter((one) => one.target === 'work_line').map((one) => one.id),
     );
-    for (const line of family.workLines.filter((one) => corrected.has(one.id))) {
-      const place = await this.reports.location(tx, projectId, line.locationId);
+    const lines = family.workLines.filter((one) => corrected.has(one.id));
+    const paths = await this.reports.locationPaths(
+      tx,
+      projectId,
+      lines.map((one) => one.locationId),
+    );
+    for (const line of lines) {
+      const locationPath = paths.get(line.locationId);
       const allowed =
-        place !== undefined &&
+        locationPath !== undefined &&
         mayOnLine(principal, projectId, {
           ownerOrgId: principal.orgId,
-          locationPath: place.path,
+          locationPath,
           disciplineCode: line.disciplineCode,
           createdBy: line.createdBy,
         });

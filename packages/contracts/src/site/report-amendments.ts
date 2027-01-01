@@ -31,8 +31,9 @@ export const amendDsrRequestSchema = z
             lineId: z.uuid(),
             description: words.optional(),
             workTypeText: moneyFreeText(z.string().trim().min(1).max(200)).optional(),
-            quantityDone: z.number().min(0).max(99_999_999_999).optional(),
-            uom: moneyFreeText(z.string().trim().min(1).max(20)).optional(),
+            /** `null` takes a wrong quantity and its unit away; both go together. */
+            quantityDone: z.number().min(0).max(99_999_999_999).nullable().optional(),
+            uom: moneyFreeText(z.string().trim().min(1).max(20)).nullable().optional(),
           })
           .refine(({ lineId: _line, ...fields }) => some(fields), { error: 'Correct something.' }),
       )

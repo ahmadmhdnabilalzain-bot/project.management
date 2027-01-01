@@ -331,6 +331,25 @@ export class ReportRepository {
     return row;
   }
 
+  /** The paths of several places at once, by id. A place that was removed is left out. */
+  async locationPaths(
+    tx: TenantTransaction,
+    projectId: string,
+    locationIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const rows = await tx
+      .select({ id: locationNodes.id, path: locationNodes.path })
+      .from(locationNodes)
+      .where(
+        and(
+          eq(locationNodes.projectId, projectId),
+          inArray(locationNodes.id, [...locationIds]),
+          isNull(locationNodes.deletedAt),
+        ),
+      );
+    return new Map(rows.map((row) => [row.id, row.path]));
+  }
+
   async isActivity(tx: TenantTransaction, projectId: string, nodeId: string): Promise<boolean> {
     const rows = await tx
       .select({ id: wbsNodes.id })
