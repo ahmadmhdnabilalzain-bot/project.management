@@ -257,8 +257,9 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-events/attendance-entry.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
-  // Files of an authority requirement: the company the attachment layer took from the principal.
+  // Files of a visit: the same, and only its host adds them.
   'modules/authority-approvals/inspections/inspection.attachments.ts',
+  // Files of an authority requirement: the company the attachment layer took from the principal.
   'modules/authority-approvals/register/authority.attachments.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a
   // request value.
