@@ -138,3 +138,7 @@ export type Programme = z.infer<typeof programmeSchema>;
 export type CreateProgramme = z.infer<typeof createProgrammeSchema>;
 export type ChangeProgramme = z.infer<typeof changeProgrammeSchema>;
 export type ProgrammeReceipt = z.infer<typeof programmeReceiptSchema>;
+
+/** Who takes the programme over: a main contractor of the project. */
+export const changeProgrammeOwnerSchema = z.strictObject({ ownerOrgId: z.uuid() });
+export type ChangeProgrammeOwner = z.infer<typeof changeProgrammeOwnerSchema>;
