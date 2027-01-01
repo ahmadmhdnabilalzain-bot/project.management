@@ -184,6 +184,19 @@ describe('the progress page', () => {
     expect(await screen.findByText(/No approved programme yet/)).toBeInTheDocument();
   });
 
+  it('says that somebody without the right may not see it, and asks for nothing', async () => {
+    const api = server({});
+    await renderApp({ path, permissions: [], apiClient: api.client });
+
+    expect(
+      await screen.findByText('You may not see the progress of this project.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(api.call.mock.calls.filter(([route]) => route.operationId.includes('Progress'))).toEqual(
+      [],
+    );
+  });
+
   it('shows a refusal and none of the figures', async () => {
     await open({
       overview: new ApiError({

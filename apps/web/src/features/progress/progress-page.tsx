@@ -15,11 +15,23 @@ import { Summary } from './summary';
 /** Planned against real progress, measured from claimed and certified work (M04-6b). */
 export function ProgressPage() {
   const { t } = useTranslation('progress');
+  useDocumentTitle(t('title'));
+  // Asking without the right would only show a failure with a button that cannot help.
+  if (useCan()('progress:view')) return <Progress />;
+  return (
+    <>
+      <PageHeader title={t('title')} description={t('description')} />
+      <EmptyState title={t('notAllowed')} />
+    </>
+  );
+}
+
+function Progress() {
+  const { t } = useTranslation('progress');
   const user = useSignedInUser();
   const projectId = useProjectId() ?? '';
   const overview = useProgressOverview(user, projectId);
   const can = useCan();
-  useDocumentTitle(t('title'));
 
   const header = (
     <PageHeader

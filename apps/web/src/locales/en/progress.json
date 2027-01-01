@@ -142,5 +142,6 @@
     "project": {
       "behind": "Project behind plan"
     }
-  }
+  },
+  "notAllowed": "You may not see the progress of this project."
 }
