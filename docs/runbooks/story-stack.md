@@ -37,6 +37,18 @@ administrator with the operator's command, and walks the set-up of an installati
 as the host, the consultant, the main contractor and an ordinary person who is refused. Nothing is
 seeded.
 
+## The acceptance walk
+
+`python3 scripts/story/run.py acceptance-test` first runs the register, search and request for
+information walks, which write records through the product, then has each person of the second project sign in, open every page of their navigation, and ask every
+`GET` route that `/api/openapi.json` publishes. It fails on a page that shows an error, on an answer
+of `500` or above, and on an answer that holds an amount its reader may not see. `contracts.pmc` and
+`contracts.cost` take part only here and in the register's data: each holds a role that reads
+contract values and is a party to no contract.
+
+A new `GET` route is walked without being listed anywhere. The run ends with the routes it could not
+reach because no list answered a record to name: they are not proven by it.
+
 ## What runs
 
 | Service | What it is |

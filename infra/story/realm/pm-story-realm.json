@@ -148,6 +148,38 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000015",
+      "username": "contracts.pmc",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nadia",
+      "lastName": "Rahman",
+      "email": "contracts.pmc@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000016",
+      "username": "contracts.cost",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Tariq",
+      "lastName": "Mansour",
+      "email": "contracts.cost@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

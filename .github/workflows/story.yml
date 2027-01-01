@@ -37,6 +37,10 @@ jobs:
             command: test
           - name: demo-entry
             command: demo-test
+          # Every person of the contract register signs in, then every read the API publishes is
+          # asked as each of them: no amount that is not theirs (M01-5, L-039).
+          - name: acceptance
+            command: acceptance-test
     runs-on: ubuntu-latest
     # Image builds, then the story, which waits five minutes on purpose for a sign-in to grow old.
     timeout-minutes: 35
