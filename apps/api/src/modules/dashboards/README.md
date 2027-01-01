@@ -16,6 +16,18 @@ answers one. Design: `docs/design/dashboards-and-reports.md`.
 
 Until step 4 the widget answers `not_built`. It never shows an example number.
 
+## My Work and ball in court
+
+Both are in `platform/notifications/my-work`.
+
+- W01 is what waits for the reader: their work items and the work sources' `waiting`.
+- W02 is who holds each open record (ADR-0014 D7, design 02 §7.3): open `workflow_step` rows and
+  the work sources' `held`. It names companies, never a person.
+- A record is listed only if its describer shows it to the reader. Row security narrows first;
+  the describer is the one visibility rule.
+- Both read page after page (`first-visible.ts`) until eleven visible records are found, so
+  hidden rows never empty a card. A module that adds a work source writes both methods.
+
 ## When a widget is wrong or missing
 
 - Missing from the dashboard: `widget-access.ts` names the three reasons (release, permission or

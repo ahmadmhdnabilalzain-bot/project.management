@@ -25,8 +25,8 @@ export interface OpenWorkItemQuery {
   readonly limit: number;
 }
 
-const INSTANT = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
-function afterPosition({ dueAt, id }: WorkItemPosition) {
+export const INSTANT = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
+export function afterPosition({ dueAt, id }: WorkItemPosition) {
   return dueAt === null
     ? sql`and due_at is null and id > ${id}::uuid`
     : sql`and (due_at > ${dueAt}::timestamptz or due_at is null
@@ -57,27 +57,6 @@ export async function openWorkItems(
       from work_item_all
      where owner_user_id = ${query.userId}::uuid and status = 'open'
        and record_type in ${query.recordTypes} ${within(query)}
-     order by due_at asc nulls last, id asc
-     limit ${query.limit}`);
-  return result.rows;
-}
-
-/**
- * The open steps of the company the transaction acts for, whoever in it holds them: one row for
- * each step of a record. Row security keeps the items to that company, as above.
- */
-export async function openCompanyWorkItems(
-  tx: TenantTransaction,
-  query: Omit<OpenWorkItemQuery, 'userId'>,
-): Promise<readonly OpenWorkItem[]> {
-  if (query.recordTypes.length === 0) return [];
-  const result = await tx.execute<OpenWorkItem & Record<string, unknown>>(sql`
-    select ${COLUMNS}
-      from (select distinct on (record_type, record_id, step_key) *
-              from work_item_all
-             where status = 'open' and record_type in ${query.recordTypes}
-             order by record_type, record_id, step_key, due_at asc nulls last, id asc) as steps
-     where true ${within(query)}
      order by due_at asc nulls last, id asc
      limit ${query.limit}`);
   return result.rows;

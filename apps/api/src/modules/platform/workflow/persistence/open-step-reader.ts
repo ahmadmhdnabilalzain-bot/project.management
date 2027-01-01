@@ -1,0 +1,63 @@
+/**
+ * The ball in court (ADR-0014 D7, design 02 §7.3): the records of a project that have an open
+ * step, with the companies that hold it. Read from the steps alone, never from work items, so it
+ * cannot widen what a reader sees. No person is named.
+ */
+import { sql } from 'drizzle-orm';
+import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
+import { afterPosition, INSTANT, type OpenWorkItemQuery } from './work-item-reader.js';
+
+export interface OpenRecordStep {
+  /** The step that places the record in the order: the one due first. */
+  readonly id: string;
+  readonly projectId: string;
+  readonly stepKey: string;
+  readonly recordType: string;
+  readonly recordId: string;
+  readonly dueAt: string | null;
+  /** When the earliest of the open steps opened. */
+  readonly createdAt: string;
+  /** Every company that holds an open step of the record; none while nobody is assigned. */
+  readonly holderOrgIds: readonly string[];
+}
+
+/**
+ * One row for each record with an open step on the project the transaction is bound to. Row
+ * security decides which steps are read; whether the record may be opened is for its owner to say.
+ */
+export async function openRecordSteps(
+  tx: TenantTransaction,
+  query: Omit<OpenWorkItemQuery, 'userId'>,
+): Promise<readonly OpenRecordStep[]> {
+  if (query.recordTypes.length === 0) return [];
+  const result = await tx.execute<OpenRecordStep & Record<string, unknown>>(sql`
+    with open_steps as (
+      select s.id, s.step_key, s.due_at, coalesce(s.opened_at, s.created_at) as since,
+             s.candidates, i.project_id, i.record_type, i.record_id
+        from workflow_step_all s
+        join workflow_instance_all i
+          on i.id = s.instance_id and i.instance_class = s.instance_class
+       where s.status = 'open' and i.record_type in ${query.recordTypes}
+    ), records as (
+      select (array_agg(id order by due_at asc nulls last, id))[1] as id,
+             (array_agg(step_key order by due_at asc nulls last, id))[1] as step_key,
+             project_id, record_type, record_id, min(due_at) as due_at, min(since) as since,
+             coalesce(
+               array_agg(distinct holder ->> 'organisationId') filter (where holder is not null),
+               '{}') as holders
+        from open_steps
+        left join lateral jsonb_array_elements(candidates) holder on true
+       group by project_id, record_type, record_id
+    )
+    select id, project_id as "projectId", step_key as "stepKey", record_type as "recordType",
+           record_id as "recordId", holders as "holderOrgIds",
+           to_char(due_at at time zone 'UTC', ${sql.raw(INSTANT)}) as "dueAt",
+           to_char(since at time zone 'UTC', ${sql.raw(INSTANT)}) as "createdAt"
+      from records
+     where true
+       ${query.dueBy === undefined ? sql`` : sql`and due_at <= ${query.dueBy}::timestamptz`}
+       ${query.after === undefined ? sql`` : afterPosition(query.after)}
+     order by due_at asc nulls last, id asc
+     limit ${query.limit}`);
+  return result.rows;
+}
