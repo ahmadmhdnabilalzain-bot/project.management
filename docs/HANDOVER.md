@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 18:00 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Merged today: #520 (corrected tests, CI, documents; no feature). A package of nine approved pull requests is on its way in #559. Nothing is proven yet in the sense of L-107. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 18:30 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Merged today: #520 (corrected tests, CI, documents; no feature). A package of nine approved pull requests is on its way in #559. Two pieces, both behind the scenes (P-MIG, M04-1), are proven in the sense of L-107; no feature is. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -153,7 +153,7 @@ Every session named in this repository is closed or out of reach. Their work is 
 ## Recommendation
 
 1. **Keep the lanes running** that "Active work" lists; nothing is deployed (L-103).
-2. **Finish the open pull requests** in the order of the table below. Most are built and need one correction, a review or a clean run of the checks.
+2. **Finish the open pull requests** in the order of the table of reviews. Most are written and need one correction, a review or a clean run of the checks.
 3. **Then the short pieces that make built things visible:** the screens of claims, pins, transmittals, attendance and expiry dates.
 4. **Then the areas that the demo only shows**, in the order the buyer asks about them: inspections and NCRs (M07), authority approvals (M12), variations (M13), material samples (M16), dashboards (M09), specified against submitted (M23), tender (M14), handover (M15), client decisions (M17), safety (M08), chat (M21).
 5. **Before the first client signs:** the tooling for releases and client copies (L59-RELEASE), the security review, the restore drill and the choice of the host in the UAE.
@@ -182,21 +182,34 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
-| W1 | `session_01VEtrwmgcWA5gdxPn5tgnHH` | Set-up screens #490, import #505 |
-| W2 | `session_01VEtrwjeaRa6qkKar69Hswv` | One rule for the spelling of a discipline, #495, #501, rest of M07-2a |
-| W3 | `session_01VEtrwjEngZMcZzC47PXbaR` | Meetings #411, #500, #506 |
-| W4 | `session_01VEtrwoSJ6tr7i7XDWYdzKJ` | Daily report #494, its second half, M06-7a |
-| W5 | `session_01VEtrwn3k1EVYueWTebdih4` | #503, rest of M11-2a, M11-3a, M11-5a, M11-8a |
-| W6 | `session_01VEtrwnHEMgsFZXFrsx9p9s` | #502, #449, pins on the drawing page |
-| W7 | `session_01VEtrwnhwQnn7KURjHu2VQv` | P-DOC2, M02-8a, M02-13b |
-| W8 | `session_01VEtrwnUdi9HoWLzgPDUcUK` | P-ENG2, P-NTF3 |
-| W9 | `session_01VEtrwjbMSznKEk7EzsjD8R` | M09-3a, M09-4a, M09-5b |
-| W10 | `session_01VEtrwm9tZxarAqz2HPeeBg` | M18-3a, M18-4b, M18-5a |
-| W11 | `session_01VEtrwmmde3Zd5wzv8kV2bJ` | M04-4a, M04-5a, the page of M05-4b, M04-6b |
-
-W12 to W20, by title in the list of sessions: variations (M13); documents and specification (M02-6a, M02-10a, M02-7a, M23-1a, M23-1b, M23-2a); authorities (M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b); client decisions (M17); handover (M15); safety (M08); chat (M21); #416 then the assistant (M19); portals, claim screens, #348 and L61-RECORD.
-
-W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check of staff documents (P-SEARCH, M11-9); correspondence, QR, video and voice notes (M02-14, M02-15, P-MEDIA); missing parts of M03-4a, M23-4a and M05-2a, then stamps (M03-5a, M03-6b); library updates and L59-RELEASE; the programme of release 2; the bill of quantities.
+| W1 | `session_01VEtrwmgcWA5gdxPn5tgnHH` | #505, set-up corrections (`claude/p4-setup-fixes`), screen of the project stage, roles of a company |
+| W2 | `session_01VEtrwjeaRa6qkKar69Hswv` | Inspection corrections (`claude/p4-inspection-fixes`), #501, rest of M07-2a |
+| W3 | `session_01VEtrwjEngZMcZzC47PXbaR` | #500 with the corrections of the minutes, #506 |
+| W4 | `session_01VEtrwoSJ6tr7i7XDWYdzKJ` | #494, amendments of the daily report, M06-7a |
+| W5 | `session_01VEtrwn3k1EVYueWTebdih4` | #503, #556, #537, then private attachments (also for M11-9 and payroll) |
+| W6 | `session_01VEtrwnHEMgsFZXFrsx9p9s` | #449, #530, #502 |
+| W7 | `session_01VEtrwnhwQnn7KURjHu2VQv` | #524, #542 |
+| W8 | `session_01VEtrwnUdi9HoWLzgPDUcUK` | #523, mail (P-NTF3) |
+| W9 | `session_01VEtrwjbMSznKEk7EzsjD8R` | #527, #531, M09-5b, M09-6a |
+| W10 | `session_01VEtrwm9tZxarAqz2HPeeBg` | #532, #544, #547 |
+| W11 | `session_01VEtrwmmde3Zd5wzv8kV2bJ` | #529, #536, #563, #574, then M04-7a, M04-8 |
+| W12 | `session_01VEtrwmAK7AhcX6BTMQwQF9` | Variations: #538, #561, #571 |
+| W13 | `session_01VEtrwitnuLuYU6rNGNhYBR` | #557, optional location of a submittal, then the specification (M23-1a to M23-2a) |
+| W14 | `session_01VEtrwkc3e8fAkWaPZZuzAk` | Authorities: #548, then M12-3a, visits, fines, M12-5b |
+| W15 | `session_01VEtrwkqDQ81beqJYQ1EmdS` | Client decisions: #566, M17-4a, M17-2a, M17-3a, M17-5b |
+| W16 | `session_01VEtrwjcKjEUiHhkapC7AMn` | Handover: #546, M15-2a |
+| W17 | `session_01VEtrwoAQsprx9uTPyBWgU7` | Safety: #551, incidents |
+| W18 | `session_01VEtrwmAps5RyvLzYpgztBY` | Chat: #573, then M21-3a in three parts |
+| W19 | `session_01VEtrwkJziq2c5p39xvA3Nx` | #416, #541, #568, then M19-3a, M19-4b, M19-5a |
+| W20 | `session_01VEtrwkvFmEF8i768zSmAKZ` | #348 and its second stage, #562, claim screens |
+| W21 | `session_01VEtrwo2BmYwqDSpPyBaAyg` | Tender: #565, M14-3a |
+| W22 | `session_01VEtrwnxaUF73mKuthNSQA8` | Quality: #549, #569, M07-3a |
+| W23 | `session_01VEtrwkNSqXCYK3Zwk87DBv` | Attendance: #545, M10-6b |
+| W24 | `session_01VEtrwjKTUjoZuF1FCUrC7g` | Search: #552, text of files; M11-9 after the private attachments |
+| W25 | `session_01VEtrwmsuAgEjgrmgaBJzDX` | #567, QR on drawings, P-MEDIA |
+| W26 | `session_01VEtrwoFqoHiZ4w4fjeE8bH` | #534, #570, one general way of signing, then stamps (M03-5a) |
+| W27 | `session_01VEtrwj6nxy3shnuNc2q3Uu` | #540, image builds, list of parts of each image, release workflow |
+| W28 | `session_01VEtrwmWpQE635WATRfWeWH` | Programme of R2: #522, #525, #550, #553, #560 |
 
 **Created, start refused by the platform.** Their brief is kept; when a place is free, send one message to the next and confirm that it runs:
 
@@ -237,24 +250,34 @@ GitHub runs about five of our jobs at once, and a full run has more than twenty.
 
 After the merge: close those pull requests with a word that #559 holds them, and #512 and #432 of Dependabot if they bring nothing more. The next free number is then **0104**. W37 walks the package on `main` before anything in it counts as proven.
 
-### State of the reviews on 1 January 2027, 18:00 UTC
+### State of the reviews on 1 January 2027, 18:30 UTC
 
-The exact points of each FIX were sent to the worker's session. Look at the top of the pull request for the newest head.
+The exact points of each FIX were sent to the worker's session. Look at the top of the pull request for the newest head. None of these is built in the sense of L-107.
 
 | PR | What | Result |
 | --- | --- | --- |
-| #525 | Calculation of the programme | **MERGE** (`e4796657`), after #522 |
-| #348 | Hand-over of the records of a company that leaves | FIX sent: reminders of late claims stop; two texts of the notice (W20). Its two stages: RULINGS §35 |
-| #546 | Close-out package, server | FIX sent: a contractor sets its own due date at creation; a test with a real drawing (W16) |
-| #552 | Search | FIX sent at `89e7a27d`: response time tells about hidden words; one short query reads the project (W24) |
-| #553 | Reading and writing Primavera and MS Project files | FIX sent: recurring holidays, lost edits, duplicates, old Arabic files, bounds. No real file was ever tried (W28) |
-| #522, #550 | Design and routes of the programme | FIX sent: owner of a programme stored, one primary and one secondary constraint, two writers (W28) |
-| #557 | Kinds of submittal and the specification index | FIX sent: wrong stamped paper when the consultant answers before the safety reviewer (W13) |
-| #538, #545 | Variations; who is on site | Second look and first review run |
-| #564, #563, #562, #561, #560, #556, #551, #543, #541, #537, #536, #530, #502, #449, #416 | Ready for a review or a second look | Due, in the order of the lanes: #449, #502, #530; #541, #416; #543; #537; #536 after #529; #561 after #538; #560 after #550 |
-| #534, #524, #529, #531, #527, #503, #532, #544, #547, #548, #549, #540 | Answered or in correction | Second looks due when the top of the pull request says that all points are answered |
+| #502 | DXF on a drawing or a submittal | **MERGE** (`35334446`); then `main` |
+| #543 | Chat: conversations and members | **MERGE** (`5599890c`) |
+| #525 | Calculation of the programme | **MERGE** (`e4796657`), after #522; three small corrections since |
+| #416 | Regulation reference | One sentence left in `docs/design/module-switch.md`; then approved |
+| #564 | No new submittal at a stage that takes none (found by W37) | **MERGE** (`7002a037`) |
+| #552 | Search | **MERGE** (`23501000`); its speed and its limit of 2,000 are corrected on the next branch (W24) |
+| #529 | Curves of progress | **MERGE** (`a8bc7d6d`) |
+| #536 | Milestones and alerts | FIX sent: 30 s and more with 2,000 activities (W11) |
+| #563 | The screen of who answers for what | FIX sent: places of the same name, filters that vanish, names of buttons (W11) |
+| #572 | A drawing file that the virus check refused | FIX sent: files with a password; a refused file above one that waits (W37) |
+| #527, #531, #549, #569 | Dashboards; non-conformance reports and their cost | Second look runs (#569: first) |
+| #534, #524, #523 | Checking signatures; exports; delegation and pause | Second look runs (#523: first) |
+| #541, #546, #449, #530 | Corrected after a FIX | Second look runs (#541 with the first review of #568) |
+| #348, #557, #522, #550, #553, #538, #545 | Corrected or in correction after a FIX | Second look when the top names the final head |
+| #573 after #543, #561 after #538, #571 after #561, #560 after #550, #544 and #547 after #532, #556 and #537 after #503 | Stacked work | First review, in this order |
+| #494, #500, #503, #505, #532, #540, #548, #562, #566, #567, #570 | Ready | First review or second look |
 
-**Written, not ready for a review yet:** #494, #500, #501, #505, #506, #523, #528, #542; #521 (no worker).
+**Not ready yet:** #501, #506, #528, #542, #551, #565, #574; #521 (no worker, review says FIX).
+
+**The next package** holds #502, #416, #543, #552, #529, #564, #522 with #525, and what is approved by then.
+
+**The automatic reviewer read #559** and raised 35 points, four of them rated major. None lets a company see what it may not. The leader confirmed three majors in the code: a half-filled follow-up action of an inspection result is dropped, places are offered for the wrong discipline, and a company that missed very long minutes cannot be given its copy. The fourth, a checklist answer that is not saved when the request is sent, is with W2. All points are with W1, W2, W3, W27 and W37 as follow-ups with tests. Inspections, set-up and minutes stay **not proven** until these are merged and walked.
 
 **Decided by the leader on 1 January, binding for the slices named:**
 
@@ -280,6 +303,13 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Search: generated columns take the place of the separate index of ADR-0016; the amendment is written in #552.
 - Submittals: one person never answers both the consultant's and the safety review (M02-6a).
 - Assistant: nothing goes to an outside model before personal data is taken out; it uses the reference of rules within RULINGS §34 (M19-2a, M19-5a).
+- Dashboards: stored preferences are not in #531; ADR-0005 gets its amendment first (leader).
+- Client decisions: overdue is a mark, not a blocker, for now (M17-2a).
+- Who is on site: the list says how old the data of each gate is (M10-3a).
+- Signing a decision on any record is one general way in the signatures module, built by W26 after #534. Until then no variation can be approved; M15, M16 and M17 use it too.
+- Chat: contract channels and reach flags move to release 2, because subcontractors have no login (L-061). A direct message belongs to two seats (person and company).
+- Minutes: a suspended company that would have received them is recorded as held back, and gets its copy when it is reinstated.
+- Going back to code before migration 0103, once a tender of an owner exists, means restoring the backup: the older code cannot list such tenders.
 
 **What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
 
@@ -287,28 +317,15 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 
 **GitHub's machines are the bottleneck.** Since #520 drafts skip the browser, story and CodeQL checks, once their branch holds the new `main`. Until then the leader cancels queued browser, story and CodeQL runs of drafts, and runs on heads that a review sent back. Before a merge all of them run in full on the head that is merged.
 
-### Open pull requests
+### Open pull requests of Dependabot
 
-Where the table of reviews above says something newer, it counts. None of them is built in the sense of L-107. Read "Handover (closing)" at the top of each. "Draft" names the migration that still needs a number.
+The other open pull requests stand in the table of reviews above. Older ones carry "Handover (closing)" at their top.
 
-| Order | PR | What it is | State | What is left |
-| --- | --- | --- | --- | --- |
-| 1 | #490 `claude/p4-install-screens` | Set-up screens for companies, projects and roles | Server approved, screens FIX | Points 1 to 5 of its screen review, each with a test (all in its handover): the company dialog that stays stuck, "Send again" only for an administrator's invitation, company names in Arabic on project pages, no part offered that the company already holds, a question before typed text is thrown away |
-| 2 | #495 `claude/p4-inspection-screens` | Screens of inspection requests | FIX, one item | In `raisableDisciplines`: a person without a limit is offered every discipline, also when a colleague is limited to one. Then a second look and the merge of main |
-| 3 | #501 `claude/p4-inspection-files` | Photos and files on an inspection request | Written, no review | A review (its four decisions are in its text), the whole API suite, draft `M07-2b`, clean checks |
-| 4 | #411 `claude/p4-meeting-minutes` | Minutes: draft, items, issue | **MERGE** | The walk on the running app, the whole API suite, draft `M06-3a` as 0102 |
-| 5 | #500 `claude/p4-meeting-actions` | The life of an action | Approved apart from #411 | After #411: merge main, the whole API suite, draft `M06-4a`. `demo-story` stays red until #411 has its number |
-| 6 | #506 `claude/p4-meeting-minutes-screens` | Screens for minutes and actions | Unfinished, does not type-check | Fill `draft.companies` and `draft.people` in the API, rebuild the contracts, the tests, the walk of the Tuesday example. A company that was not invited has no way to find minutes |
-| 7 | #494 `claude/p4-daily-report` | The daily report | Written in part, no review | Four lint errors in `packages/contracts/src/site/reports.ts` (`message:` to `error:`), the whole API suite, mutation checks, a test through a real session, a security review (new definer function on attendance). Then its second half, amendments first. Draft `M06-6a` |
-| 8 | #503 `claude/p4-staff-document-screens` | Screens of company and staff documents | Written, no review | An independent review of its three new reads (they return names), the whole browser suite, main merged after #423. Scan upload comes later |
-| 9 | #505 `claude/p4-import-screens` | Work packages and locations from a file, on screen | Written, no review | The whole API suite, a security review (new routes, a file parser, two new dependencies), a file saved by real Excel, and the dialog fixes of #490 merged in |
-| 10 | #502 `claude/p4-dxf-upload` | A DXF on a drawing or a submittal | Written, no review | A review, the whole API suite and the browser tests, one DXF through a submittal on a real server with the converter on. Open: may the consultant also get the CAD file? Today no |
-| 11 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
-| 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | FIX | The points of the review (see above), a second look, draft `P-NOTES` |
-| 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, its rulings are RULINGS §34. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
-| 14 | #512, #510 Dependabot | New versions of the container images (#512 took the place of #431) | Not looked at | The pins in the compose files, the Helm chart, `render.yaml` and the Dockerfiles must move together (`scripts/check_image_pins.py`) |
-| 15 | #432 Dependabot | NestJS 12.7.1 | Left out | It brings a second copy of `light-my-request`, and the type check fails. Update Fastify in the same step |
-| 16 | #511, #513 Dependabot | Two libraries of the DXF converter | Not looked at | Run the converter tests with the new versions installed; both came right after the last merge |
+| PR | What it is | What is left |
+| --- | --- | --- |
+| #512, #510 | New versions of the container images | The pins in the compose files, the Helm chart, `render.yaml` and the Dockerfiles move together (`scripts/check_image_pins.py`). See what #559 leaves of #512 |
+| #432 | NestJS | Replaced by #555: close it after the merge of #559 |
+| #511, #513 | Two libraries of the DXF converter | Run the converter tests with the new versions installed |
 
 Dependabot opens such pull requests by itself after a merge and may renumber them: look at the live list.
 

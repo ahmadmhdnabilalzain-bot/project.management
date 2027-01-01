@@ -17,7 +17,14 @@ WORKFLOW = REPO_ROOT / ".github/workflows/web-e2e.yml"
 
 PROJECTS = re.compile(r"^  projects: \[\n(.*?)^  \],", re.DOTALL | re.MULTILINE)
 PROJECT_NAME = re.compile(r"\bname: '([\w-]+)'")
-COMMENT = re.compile(r"/\*.*?\*/|(?<![:'\"])//[^\n]*", re.DOTALL)
+# A quoted string is matched first and kept, so that `/*` in a glob or `//` in an address stays.
+STRING_OR_COMMENT = re.compile(
+    r"""('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")|/\*.*?\*/|//[^\n]*""", re.DOTALL
+)
+
+
+def without_comments(source: str) -> str:
+    return STRING_OR_COMMENT.sub(lambda found: found[1] or "", source)
 
 
 @unittest.skipIf(yaml is None, "PyYAML is not installed")
@@ -30,9 +37,15 @@ class WebEndToEndShards(unittest.TestCase):
 
     def test_every_project_of_the_suite_is_run(self) -> None:
         (projects,) = PROJECTS.findall(CONFIG.read_text(encoding="utf-8"))
-        declared = set(PROJECT_NAME.findall(COMMENT.sub("", projects)))
+        declared = set(PROJECT_NAME.findall(without_comments(projects)))
         self.assertTrue(declared, "read no project from the Playwright config")
         self.assertEqual(set(re.findall(r"--project=([\w-]+)", self.commands)), declared)
+
+    def test_comments_go_and_strings_stay(self) -> None:
+        source = "name: 'a', // name: 'b'\nmatch: '**/*.ts', /* name: 'c' */ url: 'http://x'"
+        self.assertEqual(
+            without_comments(source), "name: 'a', \nmatch: '**/*.ts',  url: 'http://x'"
+        )
 
     def test_the_parts_are_numbered_up_to_the_count_the_suite_is_cut_into(self) -> None:
         (count,) = re.findall(r'--shard="\$\{SHARD\}/(\d+)"', self.commands)
