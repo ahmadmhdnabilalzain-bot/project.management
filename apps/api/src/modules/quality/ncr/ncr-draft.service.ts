@@ -29,16 +29,8 @@ import {
   noReviewer,
   wirNotRejected,
 } from './ncr.errors.js';
+import { NCR_RULES, RESPONSIBLE_TYPES } from './ncr.rules.js';
 import type { NcrRepository, Party, StoredNcr } from './ncr.repository.js';
-
-/** Companies whose work a report can be about. */
-const RESPONSIBLE_TYPES: ReadonlySet<string> = new Set([
-  'main_contractor',
-  'enabling_contractor',
-  'nominated_subcontractor',
-  'domestic_subcontractor',
-  'supplier',
-]);
 
 /** Days to answer, by severity. */
 const DAYS_TO_ANSWER: Record<NcrSeverity, number> = { minor: 7, major: 3, critical: 1 };
@@ -103,9 +95,7 @@ export class NcrDraftService {
   async edit(tx: TenantTransaction, change: NcrChange, input: EditNcrRequest): Promise<void> {
     const { writes } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'issuer',
-      permission: 'ncr:edit',
-      from: ['draft'],
+      ...NCR_RULES.edit,
       otherwise: ncrNotDraft,
     });
     await this.assertWritable(tx, change.caller, 'ncr:edit', input);
@@ -124,9 +114,7 @@ export class NcrDraftService {
   async issue(tx: TenantTransaction, change: NcrChange): Promise<void> {
     const { writes, clock } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'reviewer',
-      permission: 'ncr:issue',
-      from: ['draft'],
+      ...NCR_RULES.issue,
       otherwise: ncrNotDraft,
     });
     const { projectId } = change.caller;
@@ -150,9 +138,7 @@ export class NcrDraftService {
   async withdraw(tx: TenantTransaction, change: NcrChange, reason: string): Promise<void> {
     const { writes, moneyGuard } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'reviewer',
-      permission: 'ncr:issue',
-      from: ['issued'],
+      ...NCR_RULES.void,
       otherwise: ncrNotIssued,
     });
     moneyGuard.checkAll({ reason });
@@ -235,6 +221,7 @@ export class NcrDraftService {
     const request = await this.deps.inspections.find(tx, requestId);
     if (
       request?.projectId !== projectId ||
+      request.kind !== 'work' ||
       visibilityOf(principal, projectId, request) === 'hidden'
     ) {
       throw referenceInvalid('sourceRequestId');

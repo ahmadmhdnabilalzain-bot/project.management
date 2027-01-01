@@ -7,7 +7,7 @@
  *   responsible, the other main consultants and the client side;
  * - every reading is ANDed with `ncr:view` for the report's trade and place.
  */
-import type { Permission, Principal } from '@pm/policy';
+import { disciplineKey, distinctDisciplines, type Permission, type Principal } from '@pm/policy';
 import { may } from '../inspections/inspection.access.js';
 
 export interface NcrAttributes {
@@ -53,6 +53,33 @@ export function seesNcr(principal: Principal, projectId: string, ncr: NcrAttribu
 
 /** A code no role can hold: it stands for "a trade the caller has no limit to". */
 const ANOTHER_DISCIPLINE = 'another discipline';
+
+/** The trades offered to whoever writes a report, and those each place takes. */
+export function writableAt(
+  principal: Principal,
+  projectId: string,
+  projectCodes: readonly string[],
+) {
+  const named = new Set(
+    principal.assignments.flatMap((a) =>
+      a.disciplines === 'all' ? [] : (a.disciplines ?? []).map(disciplineKey),
+    ),
+  );
+  const codes = distinctDisciplines([...projectCodes, ...named].map(disciplineKey)).sort();
+  const writes = (disciplineCode: string, locationPath: string) =>
+    mayOnNcr(principal, projectId, 'ncr:create', {
+      issuerOrgId: principal.orgId,
+      disciplineCode,
+      locationPath,
+      raisedBy: principal.userId,
+    });
+  /** `undefined`: any trade at this place. */
+  const only = (path: string): string[] | undefined =>
+    writes(ANOTHER_DISCIPLINE, path) ? undefined : codes.filter((code) => writes(code, path));
+  const anyDiscipline = principal.assignments.some((a) => a.disciplines === 'all');
+  const own = distinctDisciplines([...named].map(disciplineKey)).sort();
+  return { anyDiscipline, disciplines: anyDiscipline ? codes : own, only };
+}
 
 /** `seesNcr` in the terms a query can filter on. */
 export interface NcrReach {

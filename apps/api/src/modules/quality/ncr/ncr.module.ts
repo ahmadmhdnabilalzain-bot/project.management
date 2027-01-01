@@ -15,6 +15,8 @@ import {
 import { InspectionRepository } from '../inspections/inspection.repository.js';
 import { InspectionReviewers } from '../inspections/inspection.reviewers.js';
 import { PlatformQualityNumbering } from '../quality.numbering.js';
+import { NcrChoiceReads } from './ncr.choices.js';
+import { NcrViews } from './ncr.view.js';
 import { NcrCloseService } from './ncr-close.service.js';
 import { NcrCostController } from './ncr-cost.controller.js';
 import { NcrCostRepository } from './ncr-cost.repository.js';
@@ -42,17 +44,28 @@ const reviewers = () => new InspectionReviewers(new ParticipationRepository());
       provide: NcrReads,
       inject: [NcrRepository, WorkflowEngineService],
       useFactory: (repository: NcrRepository, engine: WorkflowEngineService) =>
-        new NcrReads(repository, new InspectionRepository(), async (tx, instanceId, org, user) => {
-          const { state } = await engine.get(tx, instanceId);
-          const step = state.steps.find(
-            (one) =>
-              one.status === 'open' &&
-              one.candidates.some(
-                (candidate) => candidate.userId === user && candidate.organisationId === org,
-              ),
-          );
-          return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
-        }),
+        new NcrReads(
+          repository,
+          new InspectionRepository(),
+          async (tx, instanceId, org, user) => {
+            const { state } = await engine.get(tx, instanceId);
+            const step = state.steps.find(
+              (one) =>
+                one.status === 'open' &&
+                one.candidates.some(
+                  (candidate) => candidate.userId === user && candidate.organisationId === org,
+                ),
+            );
+            return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
+          },
+          new NcrViews(new InspectionRepository(), new NcrCostRepository()),
+        ),
+    },
+    {
+      provide: NcrChoiceReads,
+      inject: [NcrRepository],
+      useFactory: (repository: NcrRepository) =>
+        new NcrChoiceReads(repository, new InspectionRepository()),
     },
     {
       provide: NcrWrites,

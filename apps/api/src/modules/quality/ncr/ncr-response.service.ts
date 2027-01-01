@@ -12,6 +12,7 @@ import type { QualityNumbering } from '../quality.numbering.js';
 import { ensureNcrChain, NCR_CAPA_TEMPLATE_KEY } from './ncr-chain.js';
 import { type NcrChange, NCR_RECORD_TYPE, type NcrWrites } from './ncr.changes.js';
 import { ncrNotAccepted, ncrNotAcknowledged, ncrNotIssued, rcaIncomplete } from './ncr.errors.js';
+import { checksAgain, NCR_RULES } from './ncr.rules.js';
 import type { NcrRepository, StoredNcr } from './ncr.repository.js';
 
 export interface NcrResponseDependencies {
@@ -30,9 +31,7 @@ export class NcrResponseService {
   async acknowledge(tx: TenantTransaction, change: NcrChange): Promise<void> {
     const { writes } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'responder',
-      permission: 'ncr:respond',
-      from: ['issued'],
+      ...NCR_RULES.acknowledge,
       otherwise: ncrNotIssued,
     });
     await writes.touch(tx, change.caller, ncr.id, { status: 'acknowledged' });
@@ -46,9 +45,7 @@ export class NcrResponseService {
   ): Promise<void> {
     const { writes, repository, numbering, moneyGuard, clock } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'responder',
-      permission: 'ncr:respond',
-      from: ['acknowledged'],
+      ...NCR_RULES.respond,
       otherwise: ncrNotAcknowledged,
     });
     if (input.rootCauseNarrative.trim().length < NCR_MIN_NARRATIVE) throw rcaIncomplete();
@@ -82,9 +79,7 @@ export class NcrResponseService {
   async rectified(tx: TenantTransaction, change: NcrChange, note: string): Promise<void> {
     const { writes, moneyGuard, clock } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'responder',
-      permission: 'ncr:respond',
-      from: ['accepted'],
+      ...NCR_RULES.rectified,
       otherwise: ncrNotAccepted,
     });
     moneyGuard.checkAll({ note });
@@ -107,9 +102,7 @@ export class NcrResponseService {
   ): Promise<void> {
     const { writes } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'responder',
-      permission: 'ncr:respond',
-      from: ['rectified', 're_inspection'],
+      ...NCR_RULES.reinspection,
       otherwise: ncrNotAccepted,
     });
     await this.assertChecksAgain(tx, ncr, requestId);
@@ -126,26 +119,7 @@ export class NcrResponseService {
     requestId: string,
   ): Promise<void> {
     const request = await this.deps.inspections.find(tx, requestId);
-    const place = ncr.locationPath;
-    const isThere =
-      place !== null &&
-      (request?.locationPath === place || request?.locationPath?.startsWith(`${place}/`) === true);
-    const isSent =
-      request !== null &&
-      request.counterpartOrgId !== null &&
-      request.status !== 'draft' &&
-      request.status !== 'cancelled';
-    const isNewer =
-      ncr.rectifiedAt !== null && request !== null && request.createdAt >= ncr.rectifiedAt;
-    // A check of other work says nothing about this defect.
-    const isSameWork =
-      request?.disciplineCode.toUpperCase() === ncr.disciplineCode.toUpperCase() &&
-      (ncr.wbsNodeId === null || request.wbsNodeId === ncr.wbsNodeId);
-    if (
-      request?.projectId !== ncr.projectId ||
-      request.ownerOrgId !== ncr.respondingOrgId ||
-      !(isThere && isSent && isNewer && isSameWork)
-    ) {
+    if (request === null || !checksAgain(ncr, request)) {
       throw referenceInvalid('inspectionRequestId');
     }
   }

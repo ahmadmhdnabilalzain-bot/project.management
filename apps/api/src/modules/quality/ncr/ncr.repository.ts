@@ -130,6 +130,28 @@ export class NcrRepository {
     await tx.update(ncrResponses).set(decided).where(eq(ncrResponses.id, id));
   }
 
+  /** The companies appointed on the project in one of these roles, once each. */
+  async parties(
+    tx: TenantTransaction,
+    projectId: string,
+    partyTypes: readonly string[],
+  ): Promise<{ id: string; signsIn: boolean }[]> {
+    const rows = await tx
+      .select({ id: participants.organisationId, accessMode: participants.accessMode })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          inArray(participants.partyType, [...partyTypes]),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(participants.createdAt, participants.id);
+    const byId = new Map(rows.map((row) => [row.id, row.accessMode === 'user']));
+    return [...byId].map(([id, signsIn]) => ({ id, signsIn }));
+  }
+
   /** The company's active appointment on the project, or null. */
   async party(
     tx: TenantTransaction,

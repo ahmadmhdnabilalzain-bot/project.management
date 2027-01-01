@@ -1,34 +1,14 @@
 /** What a caller is shown of a report: all of it, or nothing (`404`). */
-import type { NcrDetail, NcrList, NcrSummary } from '@pm/contracts';
+import type { NcrDetail, NcrList } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { Caller, OpenStepOf } from '../inspections/inspection.read.js';
-import type { InspectionRepository } from '../inspections/inspection.repository.js';
 import { ncrReachOf, seesNcr } from './ncr.access.js';
 import { ncrNotFound } from './ncr.errors.js';
+import { naming, type NcrViews, type ViewInspections } from './ncr.view.js';
 import type { NcrFilter, NcrRepository, ResponseRow, StoredNcr } from './ncr.repository.js';
 
 const iso = (at: Date | null): string | null => at?.toISOString() ?? null;
-
-function summaryOf(ncr: StoredNcr): NcrSummary {
-  return {
-    id: ncr.id,
-    ref: ncr.ref,
-    status: ncr.status as NcrSummary['status'],
-    severity: ncr.severity as NcrSummary['severity'],
-    category: ncr.category,
-    disciplineCode: ncr.disciplineCode,
-    locationNodeId: ncr.locationNodeId,
-    responsibleOrgId: ncr.responsibleOrgId,
-    issuerOrgId: ncr.issuerOrgId,
-    causesDelay: ncr.causesDelay,
-    delayDaysEstimate: ncr.delayDaysEstimate,
-    costState: ncr.costState as NcrSummary['costState'],
-    hasCost: ncr.hasCost,
-    dueAt: iso(ncr.dueAt),
-    rowVersion: ncr.rowVersion,
-  };
-}
 
 function roundOf(response: ResponseRow): NcrDetail['responses'][number] {
   return {
@@ -53,8 +33,9 @@ function roundOf(response: ResponseRow): NcrDetail['responses'][number] {
 export class NcrReads {
   constructor(
     private readonly repository: NcrRepository,
-    private readonly places: Pick<InspectionRepository, 'places'>,
+    private readonly inspections: ViewInspections,
     private readonly openStepOf: OpenStepOf,
+    private readonly views: NcrViews,
   ) {}
 
   /** A report the caller may see; else `404`. */
@@ -76,22 +57,43 @@ export class NcrReads {
     filter: NcrFilter,
     limit: number,
   ): Promise<{ items: NcrList['items']; next: InstantPosition | null }> {
-    const reach = ncrReachOf(principal, projectId, await this.places.places(tx, projectId));
+    const reach = ncrReachOf(principal, projectId, await this.inspections.places(tx, projectId));
     const rows = await this.repository.list(tx, projectId, reach, filter, limit + 1);
     const shown = rows.slice(0, limit);
     const next = rows.length > limit ? (shown.at(-1)?.position ?? null) : null;
-    return { items: shown.map(summaryOf), next };
+    const { of } = await naming(tx, projectId, shown);
+    return { items: shown.map(of), next };
   }
 
-  async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<NcrDetail> {
+  /** `participantId`: the caller's seat, without which no cost decision is offered. */
+  async detail(
+    tx: TenantTransaction,
+    caller: Caller,
+    id: string,
+    participantId?: string,
+  ): Promise<NcrDetail> {
     const ncr = await this.visible(tx, caller, id);
     const { principal } = caller;
     const openStep =
       ncr.workflowInstanceId === null
         ? null
         : await this.openStepOf(tx, ncr.workflowInstanceId, principal.orgId, principal.userId);
+    const { projectId } = caller;
+    const { of, namesOf } = await naming(tx, projectId, [ncr]);
+    const actions = this.views.actions(principal, projectId, ncr);
+    const costActions =
+      participantId === undefined
+        ? []
+        : await this.views.costActions(tx, caller, ncr, participantId);
     return {
-      ...summaryOf(ncr),
+      ...of(ncr),
+      ...namesOf(ncr),
+      sourceRef: await this.views.inspectionRef(tx, caller, ncr.sourceRequestId),
+      reinspectionRef: await this.views.inspectionRef(tx, caller, ncr.reinspectionRequestId),
+      reinspectionOptions: actions.includes('reinspection')
+        ? await this.views.reinspectionOptions(tx, caller, ncr)
+        : [],
+      actions: [...actions, ...costActions],
       sourceKind: ncr.sourceKind as NcrDetail['sourceKind'],
       sourceRequestId: ncr.sourceRequestId,
       description: ncr.description,

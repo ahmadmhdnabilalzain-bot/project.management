@@ -13,6 +13,7 @@ import {
   ncrNotClosed,
   reinspectionRequired,
 } from './ncr.errors.js';
+import { NCR_RULES } from './ncr.rules.js';
 import type { NcrRepository, StoredNcr } from './ncr.repository.js';
 
 export interface NcrCloseDependencies {
@@ -31,9 +32,7 @@ export class NcrCloseService {
   async close(tx: TenantTransaction, change: NcrChange): Promise<void> {
     const { writes, repository, clock } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'reviewer',
-      permission: 'ncr:close',
-      from: ['re_inspection'],
+      ...NCR_RULES.close,
       otherwise: reinspectionRequired,
     });
     const { principal } = change.caller;
@@ -59,9 +58,7 @@ export class NcrCloseService {
   async checkEffectiveness(tx: TenantTransaction, change: NcrChange, note: string): Promise<void> {
     const { writes, moneyGuard, clock } = this.deps;
     const ncr = await writes.held(tx, change, {
-      side: 'reviewer',
-      permission: 'ncr:verify',
-      from: ['closed'],
+      ...NCR_RULES.effectiveness,
       otherwise: ncrNotClosed,
     });
     moneyGuard.checkAll({ note });
