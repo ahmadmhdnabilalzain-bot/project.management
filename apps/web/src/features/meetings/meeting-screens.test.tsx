@@ -9,7 +9,7 @@ import {
 } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import { seriousViolations } from '../../test/axe';
 import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../test/fake-api';
@@ -166,6 +166,14 @@ describe('a new series', () => {
 });
 
 describe('one meeting', () => {
+  // The meeting of the fixture is on a written date, so the day it is read on is fixed too.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T06:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('offers only what the server says the caller may do', async () => {
     await open(ONE, { page: meetingPage({ actions: [] }) });
 

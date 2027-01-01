@@ -8,7 +8,7 @@ import {
 } from '@pm/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import { seriousViolations } from '../../test/axe';
 import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../test/fake-api';
@@ -392,6 +392,14 @@ describe('what is shown is what is signed', () => {
 });
 
 describe('the date to send it again', () => {
+  // The dates below are written out, so the day they are read on is fixed too.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T06:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('is_offered_seven_days_on_with_an_answer_that_sends_back_and_is_what_gets_asked', async () => {
     const { sent } = await open({
       signing: challenge({ ...RETURNED, resubmissionDueOn: '2027-05-03' }),
