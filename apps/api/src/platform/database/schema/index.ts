@@ -1,4 +1,11 @@
 export {
+  AI_RESERVATION_STATES,
+  aiBudgetPeriods,
+  aiBudgetReservations,
+  aiFeatureSettings,
+  aiProjectFeatureSettings,
+} from './assistant.js';
+export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,
   ATTACHMENT_STATUSES,
@@ -10,6 +17,7 @@ export {
   type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
+export * from './chat.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
@@ -48,6 +56,7 @@ export {
 } from './progress-ledger.js';
 export * from './progress-import.js';
 export * from './progress-plan.js';
+export * from './progress-series.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -64,6 +73,7 @@ export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
 export * from './site-meetings.js';
+export * from './site-minutes.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { recordNumberIssue } from './record-number-issue.js';
 export { recordNumberingScheme } from './record-numbering-scheme.js';
@@ -178,6 +188,7 @@ export {
   responsibilityRows,
 } from './responsibility.js';
 export {
+  OWNER_TENDER_KINDS,
   TENDER_KINDS,
   TENDER_PARTY_ROLES,
   TENDER_STATUSES,
@@ -203,3 +214,11 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export {
+  closeoutItem,
+  closeoutItemDueChange,
+  closeoutItemRound,
+  closeoutItemRoundFile,
+  handoverAttestation,
+  handoverSettings,
+} from '../../../modules/handover/persistence/schema.js';

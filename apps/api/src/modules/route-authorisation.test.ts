@@ -77,9 +77,27 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
   'TenderController.create':
-    'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
+    'TenderService.assertMayCreate: tender_package:create and the party type that runs the kind.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'CloseoutItemController.list':
+    'CloseoutItemService.list: closeout:view; the package is read by every company.',
+  'CloseoutItemController.create':
+    'CloseoutItemService.create: closeout:create; a contractor only for itself.',
+  'CloseoutItemController.generate':
+    'CloseoutItemService.generate: closeout:create; a contractor only for itself.',
+  'CloseoutItemController.get': 'CloseoutItemService.get: closeout:view.',
+  'CloseoutItemController.update':
+    'CloseoutItemService.update: closeout:edit on the provider; required needs closeout:approve.',
+  'CloseoutItemController.setApplicability':
+    'CloseoutItemService.setApplicability: closeout:approve.',
+  'CloseoutItemController.submit':
+    'CloseoutSubmissionService.submit: closeout:submit, and only the providing company.',
+  'HandoverController.getSettings': 'HandoverSettingsService.get: closeout:view.',
+  'HandoverController.updateSettings': 'HandoverSettingsService.update: closeout:admin.',
+  'HandoverController.list': 'HandoverAttestationService.list: toc:view.',
+  'HandoverController.record': 'HandoverAttestationService.record: toc:approve.',
+  'HandoverController.revoke': 'HandoverAttestationService.revoke: toc:approve.',
   'PaymentClaimController.list':
     'PaymentClaimService.list: ipc:view; row security gives only claims the company holds.',
   'PaymentClaimController.create':
@@ -200,6 +218,29 @@ describe('company routes', () => {
 });
 
 describe('route authorisation', () => {
+  // The session reads a seat from the project of the path (RULINGS 15): a permission checked
+  // route without one, and not declared otherwise, refuses every signed-in person.
+  it('leaves no permission checked route without a way to a principal', () => {
+    const unreachable = controllers.flatMap((controller) => {
+      const prototype = controller.prototype as object;
+      const base = String(Reflect.getMetadata('path', controller) ?? '');
+      return Object.getOwnPropertyNames(prototype)
+        .map((key) => ({ key, handler: Reflect.get(prototype, key) as object }))
+        .filter(
+          ({ handler }) =>
+            typeof handler === 'function' &&
+            Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined &&
+            ![COMPANY_ROUTE_KEY, OWN_DATA_KEY, REFERENCE_KEY, IS_PUBLIC_KEY].some(
+              (marker) => Reflect.getMetadata(marker, handler) !== undefined,
+            ) &&
+            !`${base}/${String(Reflect.getMetadata('path', handler))}`.includes(':projectId'),
+        )
+        .map(({ key }) => `${controller.name}.${key}`);
+    });
+
+    expect(unreachable).toEqual([]);
+  });
+
   it('walks every controller file of the application', () => {
     const files = readdirSync(fileURLToPath(new URL('..', import.meta.url)), {
       recursive: true,

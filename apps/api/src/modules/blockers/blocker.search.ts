@@ -25,15 +25,13 @@ export function blockerSearchSource(repository: BlockerRepository): SearchSource
             tx,
             seen.map((blocker) => blocker.id),
           );
+          const notes = Map.groupBy(history, (row) => row.blockerId);
           return seen.map((blocker) => ({
             id: blocker.id,
             reference: blocker.ref,
             titleEn: blocker.titleEn,
             titleAr: blocker.titleAr,
-            body: [
-              blocker.description,
-              ...history.filter((row) => row.blockerId === blocker.id).map((row) => row.note),
-            ],
+            body: [blocker.description, ...(notes.get(blocker.id) ?? []).map((row) => row.note)],
             updatedAt: blocker.updatedAt,
           }));
         },

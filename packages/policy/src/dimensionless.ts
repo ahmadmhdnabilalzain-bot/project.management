@@ -23,7 +23,14 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: 'A seat on the organisation chart belongs to a company: no trade and no area.',
   },
   meeting: {
-    permissions: ['meeting:view', 'meeting:create', 'meeting:edit'],
+    permissions: [
+      'meeting:view',
+      'meeting:create',
+      'meeting:edit',
+      'minutes:view',
+      'minutes:create',
+      'minutes:issue',
+    ],
     reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',
   },
   weather_entry: {
@@ -68,6 +75,14 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'baseline:acknowledge',
     ],
     reason: 'The weights and the baseline programme are of the whole project, across every trade.',
+  },
+  closeout_item: {
+    permissions: ['closeout:view', 'attachment:view'],
+    reason: 'Every party reads the whole handover package, whatever trade or place it works in.',
+  },
+  toc: {
+    permissions: ['toc:view'],
+    reason: 'Readiness and taking-over are of the whole project, across every trade and area.',
   },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],

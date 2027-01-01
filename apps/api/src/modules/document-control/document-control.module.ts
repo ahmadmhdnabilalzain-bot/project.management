@@ -40,7 +40,12 @@ import { drawingSearchSource } from './register/drawing.search.js';
 import { submittalSearchSource } from './submittals/submittal.search.js';
 import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { RfiService } from './rfis/rfi.service.js';
+import {
+  AsBuiltDrawings,
+  AsBuiltDrawingsModule,
+} from '../../platform/as-built/as-built-drawings.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { asBuiltDrawingSource } from './register/as-built.source.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
 import { pinHooks } from './pins/pin-hooks.js';
 import { PinController } from './pins/pins.controller.js';
@@ -107,6 +112,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     IdempotencyModule,
     MoneyGuardModule,
     ProjectStructureModule,
+    AsBuiltDrawingsModule,
     PinSourcesModule,
     SigningModule,
     WorkflowModule,
@@ -545,11 +551,13 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
+    this.asBuilt.provide(asBuiltDrawingSource);
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
