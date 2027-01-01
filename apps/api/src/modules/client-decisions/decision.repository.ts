@@ -15,8 +15,27 @@ import {
   wbsNodes,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { Decision } from './decision.model.js';
+import type { Decision, DecisionAttributes } from './decision.model.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
+
+/** One parameter whatever the number of combinations, matched by a hashed sub-query. */
+function hasFactsOf(readable: readonly DecisionAttributes[]) {
+  const facts = readable.map((fact) => ({
+    o: fact.ownerOrgId,
+    c: fact.createdBy ?? '',
+    d: fact.disciplineCode ?? '',
+    p: fact.locationPath ?? '',
+  }));
+  return sql`(
+      ${clientDecisions.ownerOrgId}::text,
+      coalesce(${clientDecisions.createdBy}::text, ''),
+      coalesce(${clientDecisions.disciplineCode}, ''),
+      coalesce(${locationNodes.path}::text, '')
+    ) in (
+      select o, c, d, p
+        from jsonb_to_recordset(${JSON.stringify(facts)}::jsonb) as fact(o text, c text, d text, p text)
+    )`;
+}
 
 export interface DecisionPosition {
   readonly dueOn: string;
@@ -73,6 +92,24 @@ export class DecisionRepository {
   }
 
   /** By due date, the soonest first. */
+  /** The facts the reading rule looks at, once per combination that occurs in the project. */
+  async readingFacts(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<readonly DecisionAttributes[]> {
+    return tx
+      .selectDistinct({
+        ownerOrgId: clientDecisions.ownerOrgId,
+        createdBy: clientDecisions.createdBy,
+        disciplineCode: clientDecisions.disciplineCode,
+        locationPath: locationNodes.path,
+      })
+      .from(clientDecisions)
+      .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
+      .where(eq(clientDecisions.projectId, projectId));
+  }
+
+  /** `readable`, when given, keeps the rows whose facts are one of these combinations. */
   async page(
     tx: TenantTransaction,
     projectId: string,
@@ -80,6 +117,7 @@ export class DecisionRepository {
     callerOrgId: string,
     after: DecisionPosition | undefined,
     limit: number,
+    readable?: readonly DecisionAttributes[],
   ): Promise<readonly Decision[]> {
     const when = <T>(value: T | undefined, condition: (value: T) => ReturnType<typeof eq>) =>
       value === undefined ? undefined : condition(value);
@@ -103,6 +141,7 @@ export class DecisionRepository {
           when(query.criticalToHandover, (flag) =>
             eq(clientDecisions.criticalToHandover, flag === 'true'),
           ),
+          readable === undefined ? undefined : hasFactsOf(readable),
           query.mine === undefined ? undefined : eq(clientDecisions.addressedOrgId, callerOrgId),
           after === undefined
             ? undefined

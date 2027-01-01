@@ -38,7 +38,6 @@ import type { DecisionPosition, DecisionRepository } from './decision.repository
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
 
 /** Rows read per query while a page is filled; above the largest page. */
-const BATCH = 200;
 
 export interface DecisionTarget {
   readonly caller: DecisionCaller;
@@ -193,22 +192,24 @@ export class DecisionService {
     const { repository } = this.dependencies;
     const { limit, ...filters } = query;
     return this.inScope(caller, projectId, async (tx) => {
-      const fill = async (
-        held: readonly Decision[],
-        after: DecisionPosition | undefined,
-      ): Promise<readonly Decision[]> => {
-        const page = await repository.page(tx, projectId, filters, caller.orgId, after, BATCH);
-        const visible = [...held, ...page.filter((row) => access.mayView(row))];
-        const end = page.at(-1);
-        if (end === undefined || visible.length > limit || page.length < BATCH) return visible;
-        return fill(visible, { dueOn: end.dueOn, id: end.id });
-      };
-      const visible = await fill([], from);
-      const items = visible.slice(0, limit);
-      const last = items.at(-1);
+      const facts = await repository.readingFacts(tx, projectId);
+      const readable = facts.filter((fact) => access.mayView(fact));
+      const found = await repository.page(
+        tx,
+        projectId,
+        filters,
+        caller.orgId,
+        from,
+        limit + 1,
+        readable.length === facts.length ? undefined : readable,
+      );
+      const shown = found.slice(0, limit);
+      // Asked again of each row: one written between the two reads is not shown unasked.
+      const items = shown.filter((row) => access.mayView(row));
+      const last = shown.at(-1);
       return {
         items,
-        next: visible.length > limit && last ? { dueOn: last.dueOn, id: last.id } : null,
+        next: found.length > limit && last ? { dueOn: last.dueOn, id: last.id } : null,
         calendar: await this.dependencies.calendar(tx),
       };
     });
