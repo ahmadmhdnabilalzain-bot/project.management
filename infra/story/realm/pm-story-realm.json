@@ -260,6 +260,22 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000028",
+      "username": "permits.manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sami",
+      "lastName": "Haddad",
+      "email": "permits.manager@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }
