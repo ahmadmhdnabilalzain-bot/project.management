@@ -20,6 +20,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/handover/toc/toc.notify-describe.ts',
   'modules/handover/handover.commands.ts',
   'modules/handover/handover.controller.ts',
+  'modules/handover/handover.idempotency.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',

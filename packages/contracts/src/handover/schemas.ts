@@ -83,8 +83,10 @@ export type ListCloseoutItemsQuery = z.infer<typeof listCloseoutItemsQuerySchema
 export const closeoutItemListSchema = z.strictObject({
   data: z.array(closeoutItemSchema),
   page: z.strictObject({ limit: z.int(), nextCursor: z.string().nullable() }),
-  /** Whether the caller may add an item or fill the list from the standard one. */
+  /** Whether the caller may add an item, in one of its disciplines at least. */
   mayCreate: z.boolean(),
+  /** Whether the caller may fill the list from the standard one. */
+  mayGenerate: z.boolean(),
 });
 export type CloseoutItemList = z.infer<typeof closeoutItemListSchema>;
 

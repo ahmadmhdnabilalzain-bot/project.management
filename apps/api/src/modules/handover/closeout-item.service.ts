@@ -23,7 +23,13 @@ import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { actingMainContractor } from '../../platform/parties/acting-main-contractor.js';
 import { itemContext } from './closeout-item.context.js';
-import { assertCompanies, assertNotItsOwnJudge, isRepair } from './closeout-item.guards.js';
+import {
+  assertCompanies,
+  assertNotItsOwnJudge,
+  mayCreateSomewhere,
+  mayGenerate,
+  isRepair,
+} from './closeout-item.guards.js';
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
 import type { ReviewEngine } from './review/closeout-review.js';
 import { withdrawPendingWaiver } from './review/closeout-waiver.js';
@@ -85,7 +91,13 @@ export class CloseoutItemService {
             ? null
             : this.deps.cursors.encode(CLOSEOUT_ITEM_CURSOR, bound, { ref: last.ref }),
       },
-      mayCreate: this.deps.access.may(caller, 'closeout:create'),
+      mayCreate: mayCreateSomewhere(this.deps.access, caller),
+      mayGenerate: mayGenerate(
+        this.deps.access,
+        caller,
+        context.viewer,
+        await actingMainContractor(tx, caller.projectId, caller.principal.orgId),
+      ),
     };
   }
 
@@ -179,7 +191,12 @@ export class CloseoutItemService {
     const moves = providerOrgId !== undefined && providerOrgId !== item.ownerOrgId;
     // The host repairs an item a company can no longer serve, and changes nothing else with it.
     const repair = caller.principal.hostTenant === true && isRepair(context.companies, item, input);
-    await this.deps.access.require(tx, caller, repair ? 'closeout:admin' : 'closeout:edit', item);
+    // Saying only whether an item counts is an approval, not an edit of it.
+    const counts = required !== undefined && required !== item.required;
+    const onlyCounts = Object.keys(input).every((key) => key === 'required') && counts;
+    if (!onlyCounts) {
+      await this.deps.access.require(tx, caller, repair ? 'closeout:admin' : 'closeout:edit', item);
+    }
     // A limited person moves an item only into a discipline they hold.
     if (fields.disciplineCode !== undefined && fields.disciplineCode !== item.disciplineCode) {
       await this.deps.access.require(tx, caller, 'closeout:edit', {
@@ -191,7 +208,7 @@ export class CloseoutItemService {
     if (!isEditable(item.status)) throw itemNotEditable();
     assertNotItsOwnJudge(context.viewer, fields, item);
     // Whether an item counts towards handover is the employer side's to say.
-    if (required !== undefined && required !== item.required) {
+    if (counts) {
       await this.deps.access.require(tx, caller, 'closeout:approve', item);
     }
     if (moves) {

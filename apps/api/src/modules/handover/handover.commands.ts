@@ -30,7 +30,7 @@ import {
 } from './handover.idempotency.js';
 
 export interface HandoverCommandDependencies {
-  readonly items: Pick<CloseoutItemService, 'create'>;
+  readonly items: Pick<CloseoutItemService, 'create' | 'get'>;
   readonly submissions: Pick<CloseoutSubmissionService, 'submit'>;
   readonly exceptions: Pick<CloseoutExceptionService, 'requestWaiver' | 'reopen'>;
   readonly attestations: Pick<HandoverAttestationService, 'record' | 'revoke'>;
@@ -51,7 +51,7 @@ export class HandoverCommands {
       collection: 'closeout-items',
       status: 201,
     } as const;
-    return runOnce(this.deps.idempotency, command, route, (tx) =>
+    return runOnce(this.itemsOnce(command), command, route, (tx) =>
       this.deps.items.create(tx, command.caller, body),
     );
   }
@@ -104,7 +104,7 @@ export class HandoverCommands {
       collection: 'handover-attestations',
       status: 201,
     } as const;
-    return runOnce(this.deps.idempotency, command, route, async (tx) => {
+    return runOnce(this.attestationsOnce(), command, route, async (tx) => {
       const made = await this.deps.attestations.record(tx, command.caller, body);
       return { ...made, rowVersion: 1 };
     });
@@ -122,10 +122,26 @@ export class HandoverCommands {
       collection: 'handover-attestations',
       status: 200,
     } as const;
-    return runOnce(this.deps.idempotency, command, route, async (tx) => {
+    return runOnce(this.attestationsOnce(), command, route, async (tx) => {
       const taken = await this.deps.attestations.revoke(tx, command.caller, attestationId);
       return { ...taken, rowVersion: 2 };
     });
+  }
+
+  private itemsOnce({ caller }: HandoverCommand) {
+    const { idempotency, database, items } = this.deps;
+    return {
+      idempotency,
+      database,
+      reread: (tx: TenantTransaction, id: string) => items.get(tx, caller, id),
+    };
+  }
+
+  /** An attestation is a reason of a few hundred characters, so its answer is always stored. */
+  private attestationsOnce() {
+    const { idempotency, database } = this.deps;
+    const reread = () => Promise.reject(new Error('An attestation is stored whole.'));
+    return { idempotency, database, reread };
   }
 
   /** Before the key is looked up, so a replay is refused to whoever lost the permission. */
@@ -160,6 +176,6 @@ export class HandoverCommands {
   ): Promise<HandoverCommandResult> {
     const { template, itemId, body } = route;
     const once = { template, body, collection: 'closeout-items', status: 201 } as const;
-    return runOnce(this.deps.idempotency, command, { ...once, params: { itemId } }, work);
+    return runOnce(this.itemsOnce(command), command, { ...once, params: { itemId } }, work);
   }
 }
