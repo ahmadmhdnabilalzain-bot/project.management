@@ -395,6 +395,14 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --require-hashes --requirement requirements.txt
+      # This machine has a newer Python than the API image (Debian bookworm, 3.11), and no job
+      # builds the image with the converter on. A pin without a 3.11 wheel fails here instead.
+      - name: Check the converter libraries install on the image's Python
+        if: startsWith(matrix.part, 'api')
+        working-directory: apps/api/cad-converter
+        run: |
+          .venv/bin/pip download --quiet --require-hashes --only-binary=:all: \
+            --python-version 3.11 --dest "$RUNNER_TEMP/image-wheels" --requirement requirements.txt
       # Unit tests plus the Testcontainers integration test. GitHub-hosted
       # runners ship Docker, which Testcontainers uses for a real Postgres.
       - name: Unit and integration tests
