@@ -5,6 +5,17 @@ import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // Invisible characters used both ways in one text.
+  'co\u200bst\u200b45000',
+  'co\u200bst\u200bis 45000',
+  // Control characters render as nothing too, the guard's own mark included.
+  'cost\u000145000',
+  'co\u0007st 45000',
+  // Punctuation that does not end the sentence, and marks that are no word.
+  'price., 45000',
+  'cost.~ 45000',
+  'price .- 45000',
+  'price — — — — 45000',
   // Characters that render as nothing, inside the word and where a space would stand.
   'The co\u200bst is 45000',
   'cost\u200b45000',
@@ -84,7 +95,7 @@ describe('a figure after a price word', () => {
     expect(text.slice(found?.start, found?.end)).toBe('co\u200bst 45000');
   });
 
-  it.each(['.', '!', '…', '/-', '"', '_', '\u200b'])(
+  it.each(['.', '!', '…', '/-', '"', '_', '\u200b', 'a\u200b'])(
     'reads a long run of %j before a letter quickly',
     (mark) => {
       const text = `price 1${mark.repeat(9_990)}a`.slice(0, 9_999);
@@ -92,6 +103,16 @@ describe('a figure after a price word', () => {
       expect(costInReferenceUnits(() => scanForMoney(text))).toBeLessThan(HOSTILE_LIMIT_UNITS);
     },
   );
+
+  it('reads a word with a long run of invisible characters inside it quickly', () => {
+    const text = `a${'\u200b'.repeat(9_000)}a 45000`;
+
+    expect(costInReferenceUnits(() => scanForMoney(text))).toBeLessThan(HOSTILE_LIMIT_UNITS);
+  });
+
+  it('refuses a price word with many invisible characters inside it', () => {
+    expect(scanForMoney(`co${'\u200b'.repeat(40)}st 45000`).clean).toBe(false);
+  });
 
   it('reads a long text of near misses quickly', () => {
     const text = 'price of the 123 '.repeat(580);
