@@ -37,8 +37,8 @@ Each attempt has its own set, record type `wir` with the attempt's id
 | Other main consultants | Never | From the send; the inspector's after the result or return |
 | Client, others | Never | Nothing |
 
-Before the result, the names of the inspector's files show in the list; their
-content does not open.
+Before the result or return, the inspector's files are not listed to anyone else:
+a file's name could tell the finding early.
 
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice

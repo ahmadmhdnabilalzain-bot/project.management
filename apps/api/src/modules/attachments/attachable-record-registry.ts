@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Permission, ResourceContext } from '@pm/policy';
+import type { Permission, Principal, ResourceContext } from '@pm/policy';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { AttachmentRecordTypeNotRegisteredError } from './attachment.errors.js';
 
@@ -16,6 +16,11 @@ export interface RecordScope {
   readonly projectId: string;
   /** The caller's company: a resolver of a GRT record binds it, or the record is hidden. */
   readonly partyOrgId?: string;
+  /**
+   * The caller, when the request is one of theirs: for a record whose reach depends on the
+   * person, such as one a discipline-limited role sees only where it names no discipline.
+   */
+  readonly principal?: Principal;
 }
 
 /** A company asking to add a file to a record, both ids already resolved by the server. */
@@ -48,6 +53,14 @@ export type AdmitFile = (
   request: FileAdmissionRequest,
 ) => Promise<FileAdmission | undefined>;
 
+/** The maker of a record, for as long as its module says the record is still theirs. */
+export interface RecordAuthor {
+  /** What they need instead of the parent permissions, for example `blocker:create`. */
+  readonly permission: Permission;
+  /** Answers for one person acting for one company, never for a company as a whole. */
+  readonly holds: (scope: RecordScope, recordId: string, userId: string) => Promise<boolean>;
+}
+
 interface AttachableRecordBase {
   /** The `record_type` stored on attachments, for example `rfi`. Lower-case snake case. */
   readonly recordType: string;
@@ -64,6 +77,12 @@ interface AttachableRecordBase {
    */
   readonly parentWritePermission: Permission | readonly Permission[];
   /**
+   * Set when whoever made a record may add files to it and read them without the two parent
+   * permissions above: a role may raise a record and not hold the register it goes into. The
+   * attachment permission and {@link resolve} still apply.
+   */
+  readonly author?: RecordAuthor;
+  /**
    * Set when a file of this record must not leave through the attachment download: the record's own
    * module decides which copy may be fetched, and serves it. The attachment routes then show a
    * file only to the company that uploaded it.
@@ -75,6 +94,17 @@ interface AttachableRecordBase {
    * its id; `false` answers as for a file that does not exist.
    */
   readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
+  /**
+   * With `mayReadFile`: a file the caller may not read is left out of the record's list too, where
+   * its name alone would tell what is withheld.
+   */
+  readonly listsReadableOnly?: true;
+  /**
+   * Set when a record stops taking files, such as a closed one. Asked after the caller was found
+   * allowed, when a slot is asked for and when the upload is confirmed; `false` answers
+   * `ATTACHMENT_RECORD_CLOSED`. A grant-protected record says it in `admitFile` instead.
+   */
+  readonly takesFiles?: (scope: RecordScope, recordId: string) => Promise<boolean>;
   /**
    * Loads the record's attributes (tenant, project, owner organisation, discipline, location, ...;
    * never field values) so the policy service can decide on it. Runs under the request's row-level
@@ -89,12 +119,19 @@ interface AttachableRecordBase {
 /** A grant-protected type must say whether a record takes files: there is no default "yes". */
 export type AttachableRecordType = AttachableRecordBase &
   (
-    | { readonly recordClass: 'WSH'; readonly admitFile?: never; readonly canonicalCopy?: never }
+    | {
+        readonly recordClass: 'WSH';
+        readonly admitFile?: never;
+        readonly canonicalCopy?: never;
+        readonly drawingConversion?: never;
+      }
     | {
         readonly recordClass: 'GRT';
         readonly admitFile: AdmitFile;
         /** Each uploaded PDF of this record gets a canonical copy once it is clean. */
         readonly canonicalCopy?: boolean;
+        /** A DXF file of this record type is made into a PDF. */
+        readonly drawingConversion?: boolean;
       }
   );
 

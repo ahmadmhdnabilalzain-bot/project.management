@@ -32,7 +32,7 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { MIN_SEARCH_LENGTH } from '../document-control/register-filters';
-import { useOperationKey } from './operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 import type { RegisterView } from './register-view';
 
 /** How often the record is read while a copy is being made. */

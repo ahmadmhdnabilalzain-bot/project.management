@@ -132,6 +132,7 @@ export const ROWS = [...ENTRIES]
     originatorOrgId: id('0000a'),
     originatorName,
     status: 'active',
+    sheetNumber: null,
     currentRevision: code
       ? { id: id('0c202'), code, statusCode: 'IFC', publishedAt: at(day) }
       : null,
@@ -153,6 +154,8 @@ const revision = (seq: number, container: string, reason: string, day: string) =
   container,
   statusCode: 'IFC',
   reasonForIssue: reason,
+  sheetNumber: null,
+  sheetRevision: null,
   issuedAt: at(day),
   publishedAt: at(day),
   archivedAt: null,

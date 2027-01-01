@@ -141,6 +141,7 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
         };
       }),
     // What the inspector adds is theirs until the result, as the checklist answers are.
+    listsReadableOnly: true,
     mayReadFile: async (scope, fileId) =>
       (await scoped(scope, async (tx, orgId) => {
         const [file] = await tx

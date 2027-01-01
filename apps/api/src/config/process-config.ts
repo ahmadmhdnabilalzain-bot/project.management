@@ -51,6 +51,16 @@ import {
   scannerEnvShape,
   toScanConfig,
 } from './scanner-config.js';
+import {
+  type ContactSealingConfig,
+  contactSealingEnvShape,
+  type MailServerConfig,
+  mailServerEnvShape,
+  mailServerProblem,
+  type MailProblem,
+  toContactSealing,
+  toMailServer,
+} from './mail-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
@@ -166,11 +176,16 @@ const workerShape = {
   ...workerStorageEnvShape,
   ...workerRendererEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
+  DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** The interpreter that has `cad-converter/requirements.txt` installed. */
+  DRAWING_CONVERTER_PYTHON: z.string().startsWith('/').default('/opt/pm-cad/bin/python'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
   /** The API's scanner settings: the worker scans again what waits. */
   ...scannerEnvShape,
   ...workflowTimerEnvShape,
   ...auditEnvShape,
+  ...contactSealingEnvShape,
+  ...mailServerEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -328,9 +343,17 @@ export interface WorkerConfig extends ProcessConfig {
   readonly renderer: RendererConnection | null;
   /** The largest upload there can be. */
   readonly maxUploadBytes: number;
+  /** The interpreter of the drawing converter; `null` while drawings are not converted. */
+  readonly drawingConverterPython: string | null;
   readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
+  /** Opens the addresses of contacts; `null` when no key is set. */
+  readonly contactSealing: ContactSealingConfig | null;
+  /** The mail server of the sends; `null`: sending is off. */
+  readonly mail: MailServerConfig | null;
+  /** Half-set mail settings, for the readiness of the worker; `null`: none. */
+  readonly mailProblem: MailProblem | null;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
   readonly auditDatabaseUrl: string | null;
   /** `null` while no anchor bucket is set. */
@@ -452,6 +475,7 @@ export function loadWorkerConfig(
 ): WorkerConfig {
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
+  const mailProblem = mailServerProblem(env);
   const base = toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT);
   return {
     ...base,
@@ -473,7 +497,12 @@ export function loadWorkerConfig(
     scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
+    drawingConverterPython:
+      env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,
     workflowTimers: toWorkflowTimers(env),
+    contactSealing: toContactSealing(env),
+    mail: mailProblem === null ? toMailServer(env) : null,
+    mailProblem,
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
     anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.

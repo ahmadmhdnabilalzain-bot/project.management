@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { InvitationPreview } from '../../../platform/auth/invitation.js';
 import { userInvitations } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -50,6 +50,20 @@ export class UserInvitationRepository {
       })
       .returning({ id: userInvitations.id });
     return requireRow(row).id;
+  }
+
+  /** The keyed hash of the address an invitation was sent to, and the key that made it. */
+  async addressOf(
+    tx: TenantTransaction,
+    invitationId: string,
+  ): Promise<{ readonly emailHash: string; readonly emailKeyId: string } | undefined> {
+    const [row] = await tx
+      .select({ emailHash: userInvitations.emailHash, emailKeyId: userInvitations.emailKeyId })
+      .from(userInvitations)
+      .where(eq(userInvitations.id, invitationId));
+    return row?.emailHash && row.emailKeyId
+      ? { emailHash: row.emailHash, emailKeyId: row.emailKeyId }
+      : undefined;
   }
 
   /** Ends every invitation of the user that could still be used. */

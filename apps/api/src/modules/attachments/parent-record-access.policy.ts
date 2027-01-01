@@ -30,6 +30,10 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return this.registry.get(recordType)?.generalDownload !== 'refused';
   }
 
+  listsReadableOnly(recordType: string): boolean {
+    return this.registry.get(recordType)?.listsReadableOnly === true;
+  }
+
   async mayReadFile(
     caller: AttachmentCaller,
     file: { readonly id: string; readonly recordType: string },
@@ -38,6 +42,13 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     if (ask === undefined) return true;
     const { tenantId, projectId, principal } = caller;
     return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
+  }
+
+  async takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
+    const ask = this.registry.get(record.recordType)?.takesFiles;
+    if (ask === undefined) return true;
+    const { tenantId, projectId, principal } = caller;
+    return ask({ tenantId, projectId, partyOrgId: principal.orgId }, record.recordId);
   }
 
   canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
@@ -94,27 +105,31 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     if (registration === undefined) {
       return false;
     }
-    const resource = await registration.resolve(
-      {
-        tenantId: caller.tenantId,
-        projectId: caller.projectId,
-        partyOrgId: caller.principal.orgId,
-      },
-      record.recordId,
-    );
+    const scope = {
+      tenantId: caller.tenantId,
+      projectId: caller.projectId,
+      partyOrgId: caller.principal.orgId,
+      principal: caller.principal,
+    };
+    const resource = await registration.resolve(scope, record.recordId);
     // Whatever the module returns, the record must belong to this request's tenant and project.
     if (resource?.tenantId !== caller.tenantId || resource.projectId !== caller.projectId) {
       return false;
     }
     const allowed = (wanted: Permission): boolean =>
       decide({ principal: caller.principal, permission: wanted, resource }).effect === 'allow';
-    if (!allowed(registration.parentViewPermission) || !allowed(permission)) {
+    if (!allowed(permission)) {
       return false;
     }
     // Spec 01 3.3.1: adding a file also needs a write or decision action on the parent record.
+    const onParent =
+      allowed(registration.parentViewPermission) &&
+      (!(needsParentWrite && requiresParentWriteAction(permission)) ||
+        [registration.parentWritePermission].flat().some(allowed));
+    const { author } = registration;
+    if (onParent || author === undefined) return onParent;
     return (
-      !(needsParentWrite && requiresParentWriteAction(permission)) ||
-      [registration.parentWritePermission].flat().some(allowed)
+      allowed(author.permission) && (await author.holds(scope, record.recordId, caller.userId))
     );
   }
 }

@@ -92,6 +92,11 @@ export class BlockerService extends Blockers {
       blockedOrgId: input.blockedOrgId,
       blockingOrgId,
     });
+    // As the directory offers them: a company that does not oversee the project names no
+    // record-only one. A holder the responsibility matrix found was not named by the caller.
+    if (input.blockingOrgId !== undefined && !standing.oversees && parties.proxyOrgId !== null) {
+      throw referenceInvalid('blockingOrgId');
+    }
     return this.create(tx, viewer, input, { ...parties, discipline, holder });
   }
 

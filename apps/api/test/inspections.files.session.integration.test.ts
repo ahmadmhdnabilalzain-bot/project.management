@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
-import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
+import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
 import {
   Browser,
   closeAuthApps,
@@ -213,7 +213,9 @@ beforeAll(async () => {
   supervisor = await company('supervision_consultant', 'resident_engineer');
   developer = await company('developer', 'developer_representative');
   rival = await company('enabling_contractor', 'project_manager');
-  app = await startAuthApp({}, undefined, database, [], storage);
+  app = await startAuthApp({}, undefined, database, [], (builder) => {
+    builder.overrideProvider(ObjectStorage).useValue(storage);
+  });
   const node = async (table: string, type: string) => {
     const { rows } = await run(
       `insert into ${table} (tenant_id, project_id, node_type, code, name_en, path, depth,
@@ -274,10 +276,14 @@ describe('the files of a work inspection', () => {
     expect(await fileStatus(inspector, finding)).toBe(200);
     for (const person of [engineer, supervisor]) {
       expect(await fileStatus(person, finding)).toBe(404);
+      // Not by name either: a name such as "honeycombing.jpg" would tell the finding early.
+      expect(await files(person, attemptId)).toEqual([]);
     }
+    expect(await files(inspector, attemptId)).toEqual([finding]);
     await decide(id, 'rejected');
     for (const person of [engineer, supervisor]) {
       expect(await fileStatus(person, finding)).toBe(200);
+      expect(await files(person, attemptId)).toEqual([finding]);
     }
     await refused(inspector, attemptId, 422, CLOSED);
     await refused(engineer, attemptId, 422, CLOSED);

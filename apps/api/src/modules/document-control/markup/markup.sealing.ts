@@ -9,6 +9,7 @@ import {
   submittalReviewSteps,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { sealVerdicts, verdictDraftVersions } from '../closeout/closeout.sealing.js';
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { colourOf } from './domain/colour.js';
 import { layerToSeal } from './domain/sealing-rules.js';
@@ -42,7 +43,7 @@ export class MarkupSealing {
     const now = await summariseDrafts(tx, stepId);
     const unchanged =
       seen === undefined
-        ? now.marks + now.comments === 0
+        ? now.marks + now.comments + (await verdictDraftVersions(tx, stepId)).length === 0
         : seen.digest === now.digest && seen.marks === now.marks && seen.comments === now.comments;
     if (!unchanged) throw draftsChanged();
   }
@@ -54,6 +55,7 @@ export class MarkupSealing {
   ): Promise<void> {
     await this.sealComments(tx, stepId, outcome);
     await this.sealLayers(tx, stepId);
+    await sealVerdicts(tx, stepId, outcome);
   }
 
   private async sealComments(

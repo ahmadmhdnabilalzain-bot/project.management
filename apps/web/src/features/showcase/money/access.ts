@@ -257,8 +257,7 @@ export interface ContractView extends Pick<
 > {
   readonly start: string;
   readonly end: string;
-  /** Asked with approved variations, never granted: `end` is the one completion date. */
-  readonly daysAsked: number;
+  readonly daysAsked: number; // never granted: `end` stands
   readonly retention: number;
   readonly retentionCapPct: number;
   readonly defectsMonths: number;

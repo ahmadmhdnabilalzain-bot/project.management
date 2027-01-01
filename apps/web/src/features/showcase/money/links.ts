@@ -46,7 +46,10 @@ export async function moneyLinks(viewer: Viewer): Promise<readonly RecordLink[]>
     .map((order) => ({
       from: {
         ref: `money/orders/${order.id}`,
-        title: same(`${order.number} ${order.description}`),
+        title: {
+          en: `${order.number} ${order.description}`,
+          ar: `${order.number} ${order.description_ar}`,
+        },
       },
       to: { ref: 'money/variations/var-002', title: variationTitle('var-002') },
     }));
@@ -64,7 +67,10 @@ export async function moneyLinks(viewer: Viewer): Promise<readonly RecordLink[]>
       return {
         from: {
           ref: `money/orders/${invoice.order}`,
-          title: same(`${order?.number ?? ''} ${order?.description ?? ''}`),
+          title: {
+            en: `${order?.number ?? ''} ${order?.description ?? ''}`,
+            ar: `${order?.number ?? ''} ${order?.description_ar ?? ''}`,
+          },
         },
         to: { ref: `money/orders/${invoice.id}`, title: same(invoice.number) },
       };

@@ -11,6 +11,8 @@ export abstract class AttachmentAccessPolicy {
   /** False when the record's own module serves the files of this type. */
   abstract allowsGeneralDownload(recordType: string): boolean;
   /** May the caller attach a file to this record (and does the record exist for them)? */
+  /** Whether the record still takes new files. Asked only of a caller who may attach. */
+  abstract takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;
   abstract canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;
   /** May the caller see this attachment? `false` is reported as 404, so ids cannot be probed (D-04). */
   abstract canView(caller: AttachmentCaller, attachment: RecordReference): Promise<boolean>;
@@ -19,6 +21,8 @@ export abstract class AttachmentAccessPolicy {
     caller: AttachmentCaller,
     file: { readonly id: string; readonly recordType: string },
   ): Promise<boolean>;
+  /** Whether the list of a record of this type leaves out what `mayReadFile` refuses. */
+  abstract listsReadableOnly(recordType: string): boolean;
   /**
    * For a grant-protected record only: throws unless its module lets this company add a file now.
    * Run it in the transaction that writes the row; it locks the parent.

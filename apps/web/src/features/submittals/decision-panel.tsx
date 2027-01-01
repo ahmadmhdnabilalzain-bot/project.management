@@ -116,6 +116,8 @@ function DecisionPanel({
   const hintId = useId();
   const chosen = step.choices.find((choice) => choice.outcome === outcome);
   const isRequired = chosen?.commentRequired === true;
+  // An approval with comments asks for the comments, the other answers for their reason.
+  const asked = outcome === 'approved_with_comments' ? 'remarks' : 'reason';
   const isDated = asksResubmissionDate(step.stepKey, chosen?.outcome);
   const terms = isDated ? { resubmissionDueOn: sendAgainBy } : {};
   // Blank is no comment; anything else is kept in the one form the server stores.
@@ -217,13 +219,15 @@ function DecisionPanel({
         <TextArea
           className="mt-3"
           label={t(
-            isRequired ? 'submittals.decision.reason' : 'submittals.decision.reasonOptional',
+            isRequired ? `submittals.decision.${asked}` : 'submittals.decision.reasonOptional',
           )}
           required={isRequired}
           maxLength={DECISION_COMMENT_MAX_LENGTH}
           value={comment}
           disabled={isFixing}
-          error={problem ? t(`submittals.decision.problem.${problem}`) : undefined}
+          error={
+            problem && t(`submittals.decision.problem.${problem === 'needed' ? asked : problem}`)
+          }
           onChange={(event) => {
             setComment(event.target.value);
             setProblem(undefined);
