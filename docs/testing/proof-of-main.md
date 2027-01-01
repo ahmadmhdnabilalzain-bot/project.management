@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 10 of the 174 slices of release 1.**
+**Proven: 14 of the 174 slices of release 1.**
 
-**Rows:** 12 passed, 0 failed, 50 not proven.
+**Rows:** 16 passed, 0 failed, 46 not proven.
 
 ## How the product is run
 
@@ -48,7 +48,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-HOT | Module registry and boundary tests pass; every module of the walked installation loads through it | not proven | `6c61d5f` | - |
 | P-MIG | The installation was built by migrating an empty database; the migration runner tests pass. On `2b20d87c`: a set-up from empty, and an installation of `e616fd82` with data upgraded (migrations 104 to 109; 158 tables keep their row counts, 13 new and empty; the records still open) | passed | `2b20d87c` | yes |
 | P-CAT | Policy package tests pass (1538), which hold the permission and role catalogue; refusals seen per party in the walk | not proven | `6c61d5f` | - |
-| P-WEB2 | Nine people sign in through the identity provider and reach their project routes, EN and AR, 390 and 1440. Left: session expiry, sign-out | not proven | `6c61d5f` | - |
+| P-WEB2 | Nine people sign in through the identity provider, English and Arabic, 390 and 1440. The project picker moves between two projects. Sign-out works; a second open tab is told the session ended and offers to carry on where it was; a signed-out visit goes to the sign-in page. Expiry by time was not waited for | passed | `2b20d87c` | yes |
 | P-NUM | The main contractor document controller sets the inspection number pattern; the next request takes it, the earlier keeps its number, the sequence goes on. Client, consultant and other contractor roles are refused. Left: preview, scopes | not proven | `6c61d5f` | - |
 | P-NTF1 | The bell and My work show the notices of the submittal story to the right person. Left: unread counts, other parties | not proven | `6c61d5f` | - |
 | P-NTF2 | My work lists the waiting review and the waiting answer. Left: every other source | not proven | `6c61d5f` | - |
@@ -66,18 +66,18 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | L59-SWITCH | Blockers switched off and on again on the running installation: routes answer MODULE_DISABLED, the menu entry goes, the page says the part is not on, the records are there after switching back. A name that is no module, or a core one, stops the API with the list of those that can be off. Left: jobs of the module while off | not proven | `6c61d5f` | - |
 | L59-VERSION | Every log line carries client, version and commit; public health says nothing of them. `GET /api/health/details` answers the host administrator; another company's administrator and an engineer get 404, signed out 401. State page seen in English at 1440 and Arabic at 390 | passed | `e616fd82`, 1 January 2027 19:16 UTC | yes |
 | M02-1 | Skeleton of the module: boundary and registry tests pass; drawings and submittals of the walk run on it | not proven | `6c61d5f` | - |
-| M02-2a | Two drawings uploaded, numbered and listed as not published for contractor, consultant and client (register open to the project, RULINGS). Left: send, publish, watermark, who may open the files | not proven | `6c61d5f` | - |
-| M02-3a | Review marks and the stamped file were produced in the submittal story. Left: layers, review comments, flatten after sealing, who sees a draft mark | not proven | `6c61d5f` | - |
+| M02-2a | Numbering; P01 then P02; before sending only the author's company opens the file, after sending the chosen companies; an outsider is told not found. A replaced revision prints only with "SUPERSEDED BY P02" and the person's name. Open: F-11, no contract revision (C01) can be made | not proven | `2b20d87c` | - |
+| M02-3a | Rectangle and pen marks drawn on a submitted sheet stay private to the author until the decision is signed, then the contractor and the client see them; a signed layer cannot be changed; the file "with the marks of the review" is made. Comment points: see M02-5a | passed | `2b20d87c` | yes |
 | M02-4a | Material submittals through the screens: create, two files, submit, contractor check, codes A, B, C and D with signature and stamped file, new revision, recall, withdraw (route). A shop drawing is created and listed. Register: waiting, all, search by title and number (nothing was late). Every read and write route refused to those who may not, six people. Record, register and signing in Arabic at 390 | passed | `2b20d87c` | yes |
 | M02-5a | The consultant writes a comment on the sheet and returns with C; sending the new revision is refused until the point is answered; the contractor answers (the person is named to their own company only); the consultant closes the point and approves. Outsiders are told not found; the verdict route refuses others. Reopening a point was not walked | passed | `2b20d87c` | yes |
 | M02-9a | Request for information: issue, clarification and reply, answer, reopen with a new round, close, withdraw of an open one; nine routes refused to those who may not, draft and open. The clarification pause is not built (pending builds, P-ENG2) and an overdue request was not walked | not proven | `2b20d87c` | - |
-| M02-11b | A submitted PDF opens in the viewer. Left: drawing register with drawings, markup | not proven | `6c61d5f` | - |
+| M02-11b | Drawing register with search and discipline filter, viewer, English and Arabic at 390; submittal review workspace with the mark-up canvas. Notes on drawings (#449) are not on `main` and are not part of this row | passed | `2b20d87c` | yes |
 | M02-12b | Register with per-party status, submit and review dialogs, all four codes, signing with a new sign-in, comment points and the resubmission gate, English and Arabic. Stamp placement by a person was not found on screen | not proven | `2b20d87c` | - |
 | M03-1 | Signatures of the story verify as Valid in the app. Left: a changed statement | not proven | `6c61d5f` | - |
 | M03-2 | The production installation signs through the key store. Left: rotation | not proven | `6c61d5f` | - |
 | M03-3a | Decisions signed after a fresh sign-in; each signature shows Valid to the contractor. Left: append-only and refusal cases | not proven | `6c61d5f` | - |
 | M04-1 | A library: package tests pass (171, with the golden vectors); claim and verify in the app use it | passed | `6c61d5f` | yes |
-| M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. Left: weights and roll-up (no active weight set, so the totals are empty), corrections | not proven | `6c61d5f` | - |
+| M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. With active weights both roll up to the work package (16 % claimed, 14 % certified) and the project (4 %, 3.5 %), as the weights give | passed | `2b20d87c` | yes |
 | M04-3a | Through the routes: the project manager imports a programme file, weights activate, the contractor planner submits, the consultant design manager gives no objection on the hash shown, the planner locks, client and resident engineer acknowledge. Others find no plan. No screen. Left: weekly import, return, revised baseline, planned curve after the start date. On `2b20d87c` the planned curve of a package rises after the start date; weekly import, return and a revised baseline are still not walked | not proven | `2b20d87c` | - |
 | M05-1a | Raised on a phone without a signal with two photos, kept on the device and sent when the signal returned; a draft survives a reload. Seen, dated, cleared, sent back, cleared again and confirmed; escalated; handed to another company. Each party opens it as its role allows; outsiders are told it is not found. English, and Arabic at 390. Open: F-10; a person without the right to see blockers reads "could not be loaded" on the record (corrected in #578) | passed | `2b20d87c` | yes |
 | M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` | - |
@@ -141,6 +141,7 @@ All corrected in `docs/runbooks/first-administrator.md` on this branch.
 | F-8 | Recorded: English free text on an Arabic page shows its full stop on the left. | Withdrawn: not a fault. On the live page the text is isolated and reads left to right, full stop at its end. |
 | F-9 | On a drawing outside a person's discipline, "Add a pin" is offered; saving is then refused with "does not exist, or you cannot see it". The refusal is the role's limit. | Fix in #657, not yet walked again. Seen on the package `5e973734`, now `main` `2b20d87c`. |
 | F-10 | A blocker can be raised against, or handed to, the client's company, whose people then read "Your company has to clear this" and have no button: no role of the client side holds the right to acknowledge or clear one (`docs/design/blocker-register.md`, BR-2). Both routes answer 403 to the client's representative. Only a hand-over or a withdrawal moves it on. | For the leader: a decision on the roles, not a small correction. |
+| F-11 | A drawing stays preliminary for ever: every revision is numbered `P01`, `P02`, also for a drawing of kind "issued for construction". `C01` (R-15, AC-16) cannot be reached: nothing on `main` sets the revision phase (`drawing-rules.ts`). | Not built. For the leader: when a drawing turns contract is a product rule, not a small correction. |
 
 ## Walk of the package `572b9ebf`
 
