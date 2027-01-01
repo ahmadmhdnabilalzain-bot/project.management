@@ -241,6 +241,7 @@ describe('a session ended for the person', () => {
     const user = userEvent.setup();
     const app = await open();
     await user.click(await screen.findByRole('radio', { name: 'No' }));
+    window.sessionStorage.setItem('pm.markup:someone:sheet', '{}');
     app.api.state.user = 'revoked';
     app.onUnauthorized(
       new ApiError({ code: 'SESSION_REVOKED', message: 'x', operation: 'x', status: 401 }),
@@ -248,9 +249,8 @@ describe('a session ended for the person', () => {
     await waitFor(() => {
       expect(app.assign).toHaveBeenCalledWith('/signed-out?reason=revoked');
     });
-    expect(Object.keys(window.sessionStorage).filter((key) => key.includes('form-draft'))).toEqual(
-      [],
-    );
+    const left = Object.keys(window.sessionStorage);
+    expect(left.filter((key) => /form-draft|pm\.markup/.test(key))).toEqual([]);
   });
 });
 

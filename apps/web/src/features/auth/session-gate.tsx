@@ -2,7 +2,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
-import { removeFormDrafts } from '../forms/draft-storage';
+import { forgetUnsent } from '../../api/unsent-work';
 import { removeAllDrafts } from '../submittals/signing/draft-storage';
 import { describeError, logger } from '../../observability/logger';
 import { useIsStatusPage } from '../../shell/use-is-status-page';
@@ -117,8 +117,9 @@ function SendToSignIn({
   useEffect(() => {
     // A session ended on purpose takes what was typed and not sent with it, as signing out does.
     if (reason !== 'revoked') return;
+    forgetUnsent();
+    // The platform's storage is the tab's in a browser; a signed decision's draft is read from it.
     removeAllDrafts(storage);
-    removeFormDrafts(storage);
   }, [reason, storage]);
 
   useEffect(() => {
