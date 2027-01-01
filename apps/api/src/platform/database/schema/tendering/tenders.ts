@@ -21,8 +21,9 @@ import { currentTenantId } from '../current-tenant.js';
 import { participants } from '../participants.js';
 import { projects } from '../projects.js';
 
-/** Only the kind whose own rules exist. Another kind arrives with its rules, in its own migration. */
-export const TENDER_KINDS = ['subcontract'] as const;
+/** The kinds the owner tenders (L-045, L-049). The employer is the developer. */
+export const OWNER_TENDER_KINDS = ['main_contract', 'mep_contract'] as const;
+export const TENDER_KINDS = [...OWNER_TENDER_KINDS, 'subcontract'] as const;
 export const TENDER_STATUSES = ['draft'] as const;
 export const TENDER_PARTY_ROLES = ['employer', 'runner', 'pmc', 'pqs', 'evaluator'] as const;
 
@@ -53,8 +54,13 @@ export const tenders = pgTable(
     tenantId: tenantIdColumn(),
     projectId: uuid('project_id').notNull(),
     kind: text('kind').notNull(),
-    /** The main contract a subcontract will sit under. */
-    parentContractId: uuid('parent_contract_id').notNull(),
+    /** The main contract a subcontract will sit under. Only a subcontract tender has one. */
+    parentContractId: uuid('parent_contract_id'),
+    /**
+     * Who will sign the contract of an owner tender: its developer. A subcontract tender has none
+     * here, because its employer is the main contractor that creates it.
+     */
+    employerParticipantId: uuid('employer_participant_id'),
     titleEn: text('title_en'),
     titleAr: text('title_ar'),
     scopeLabel: text('scope_label'),
@@ -76,9 +82,22 @@ export const tenders = pgTable(
       columns: [table.tenantId, table.projectId, table.parentContractId],
       foreignColumns: [contract.tenantId, contract.projectId, contract.id],
     }),
+    foreignKey({
+      name: 'tenders_employer_fk',
+      columns: [table.tenantId, table.projectId, table.employerParticipantId],
+      foreignColumns: [participants.tenantId, participants.projectId, participants.id],
+    }),
     ...actorForeignKeys(table, 'tenders'),
     check('tenders_kind_valid', inList(table.kind, TENDER_KINDS)),
     check('tenders_status_valid', inList(table.status, TENDER_STATUSES)),
+    check(
+      'tenders_parent_contract_by_kind',
+      sql`(${table.kind} = 'subcontract') = (${table.parentContractId} is not null)`,
+    ),
+    check(
+      'tenders_employer_by_kind',
+      sql`(${table.kind} = 'subcontract') = (${table.employerParticipantId} is null)`,
+    ),
     check('tenders_title_present', sql`num_nonnulls(${table.titleEn}, ${table.titleAr}) > 0`),
     check('tenders_title_en_length', sql`char_length(${table.titleEn}) between 1 and 200`),
     check('tenders_title_ar_length', sql`char_length(${table.titleAr}) between 1 and 200`),

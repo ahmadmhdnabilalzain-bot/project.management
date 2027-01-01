@@ -177,6 +177,7 @@ export {
   responsibilityRows,
 } from './responsibility.js';
 export {
+  OWNER_TENDER_KINDS,
   TENDER_KINDS,
   TENDER_PARTY_ROLES,
   TENDER_STATUSES,

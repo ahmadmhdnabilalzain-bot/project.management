@@ -1,6 +1,10 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
-import { TENDER_KINDS, TENDER_STATUSES } from '../../platform/database/schema/index.js';
+import {
+  OWNER_TENDER_KINDS,
+  TENDER_KINDS,
+  TENDER_STATUSES,
+} from '../../platform/database/schema/index.js';
 
 export const MAX_LIST_LIMIT = 100;
 export const DEFAULT_LIST_LIMIT = 50;
@@ -12,14 +16,22 @@ export const idParamSchema = z.uuid();
 const title = z.string().trim().min(1).max(MAX_TITLE);
 const scopeLabel = z.string().trim().min(1).max(MAX_SCOPE_LABEL);
 
+const words = {
+  titleEn: title.optional(),
+  titleAr: title.optional(),
+  scopeLabel: scopeLabel.optional(),
+};
+
+/** A subcontract tender sits under a main contract; an owner tender names its employer. */
 export const createTenderRequestSchema = z
-  .strictObject({
-    kind: z.enum(TENDER_KINDS),
-    parentContractId: z.uuid(),
-    titleEn: title.optional(),
-    titleAr: title.optional(),
-    scopeLabel: scopeLabel.optional(),
-  })
+  .discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('subcontract'), parentContractId: z.uuid(), ...words }),
+    z.strictObject({
+      kind: z.enum(OWNER_TENDER_KINDS),
+      employerParticipantId: z.uuid(),
+      ...words,
+    }),
+  ])
   .refine((body) => body.titleEn !== undefined || body.titleAr !== undefined, {
     error: 'a title in English or Arabic',
     path: ['titleEn'],
@@ -48,7 +60,7 @@ export const tenderSchema = z.object({
   id: z.uuid(),
   projectId: z.uuid(),
   kind: z.enum(TENDER_KINDS),
-  parentContractId: z.uuid(),
+  parentContractId: z.uuid().nullable(),
   titleEn: z.string().nullable(),
   titleAr: z.string().nullable(),
   scopeLabel: z.string().nullable(),
@@ -101,7 +113,7 @@ export const createTenderRoute = defineRoute({
   operationId: 'createTender',
   method: 'post',
   path: BASE,
-  summary: 'Draft a subcontract tender',
+  summary: 'Draft a tender',
   tags,
   idempotency: 'required',
   responses: {
