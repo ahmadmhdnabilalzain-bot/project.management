@@ -4,7 +4,8 @@
  */
 import { progressAlertListSchema, type ProgressAlert } from '@pm/contracts';
 import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { progressAlertConsumer } from '../src/modules/progress/alerts/alert.consumer.js';
 import { alertEvaluationRun } from '../src/modules/progress/alerts/alert-evaluation.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
@@ -89,6 +90,8 @@ describe('the evaluation of the delay rules', () => {
     const open = await openCount();
     expect(open).toBeGreaterThan(1);
     await expect(eventsOf('progress_alert.raised.v1')).resolves.toBe(open);
+    // Whatever the number of alerts, the run says once that there is something to tell.
+    await expect(eventsOf('progress_alert_run.recorded.v1')).resolves.toBe(1);
     const ranks = (await alerts('client')).map((alert) =>
       ['missed', 'at_risk', 'watch'].indexOf(alert.severity),
     );
@@ -174,6 +177,28 @@ describe('the life of an alert', () => {
   });
 });
 
+describe('a change to a milestone', () => {
+  /** Activity and project alerts that a run counted as gone for a day. */
+  const quieted = () =>
+    harness.scalar<number>(
+      `select count(*)::int as value from progress_alert
+        where subject_type <> 'milestone' and state = 'open' and clear_streak > 0`,
+    );
+
+  it('judges the milestones only, and leaves the other alerts as they are', async () => {
+    const response = await harness.post('manager', `/api/v1/projects/${PROJECT}/milestones`, {
+      code: 'MS-NEW',
+      kind: 'contractual',
+      nameEn: 'A milestone added later',
+      plannedDate: addDays(dubaiDateOf(new Date()), -5),
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    await expect(quieted()).resolves.toBe(0);
+    expect((await alerts('client')).map((one) => one.subjectCode)).toContain('MS-NEW');
+  });
+});
+
 describe('the consumer', () => {
   it('judges the project again when its figures change', async () => {
     await harness.postgres.adminPool.query('delete from progress_alert');
@@ -216,5 +241,54 @@ describe('the consumer', () => {
 
     expect(outcome).toBe('applied');
     await expect(openCount()).resolves.toBeGreaterThan(0);
+  });
+});
+
+describe('what an evaluation costs', () => {
+  /** The statements that change alerts during one evaluation. */
+  async function alertUpdates(at: Date): Promise<number> {
+    const query = vi.spyOn(pg.Client.prototype, 'query');
+    try {
+      await evaluate(at);
+      const texts = query.mock.calls.map(([first]) =>
+        typeof first === 'string' ? first : ((first as { text?: string }).text ?? ''),
+      );
+      return texts.filter((text) => /^\s*update "progress_alert"/i.test(text)).length;
+    } finally {
+      query.mockRestore();
+    }
+  }
+
+  it('writes the alerts that moved on in one statement, and none that did not', async () => {
+    await evaluate(morning(7));
+    const unchanged = await alertUpdates(morning(7));
+    const later = await alertUpdates(morning(14));
+
+    await expect(openCount()).resolves.toBeGreaterThan(1);
+    expect(unchanged).toBe(0);
+    expect(later).toBe(1);
+  });
+
+  it('lets one evaluation of a project run at a time', async () => {
+    const holder = await harness.postgres.adminPool.connect();
+    const waiting = () =>
+      harness.scalar<number>(
+        `select count(*)::int as value from pg_locks where locktype = 'advisory' and not granted`,
+      );
+    const key = `progress_alerts:${PROJECT}`;
+    await holder.query('select pg_advisory_lock(hashtextextended($1, 0))', [key]);
+    const running = evaluate(morning(14));
+    try {
+      await vi.waitFor(
+        async () => {
+          expect(await waiting()).toBe(1);
+        },
+        { timeout: 5000 },
+      );
+    } finally {
+      await holder.query('select pg_advisory_unlock(hashtextextended($1, 0))', [key]);
+      holder.release();
+      await running;
+    }
   });
 });

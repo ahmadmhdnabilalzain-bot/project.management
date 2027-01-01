@@ -15,6 +15,7 @@ import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../../platform/events/clock.js';
+import { leafIdsOf } from '../alerts/alert-readers.js';
 import { type EvaluatorDependencies, evaluateProject } from '../alerts/evaluate-project.js';
 import { loadProjectFacts, type ProjectFacts } from '../alerts/project-facts.js';
 import { ProgressCommandError } from '../progress.errors.js';
@@ -152,14 +153,18 @@ export class MilestoneService {
     action: string,
   ): Promise<Milestone> {
     const today = this.today();
+    // Loaded once for the judging and the answer.
+    const facts = await this.facts(tx, projectId, today);
     await evaluateProject(tx, this.deps.evaluator, {
       tenantId: caller.tenantId,
       projectId,
       today,
+      facts,
+      milestonesOnly: true,
     });
     const stored = await this.deps.milestones.forUpdate(tx, projectId, id);
     if (stored === null) throw new Error('A milestone that was just written is gone.');
-    const result = toMilestone(stored, await this.facts(tx, projectId, today), today);
+    const result = toMilestone(stored, facts, today);
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: caller.userId,
@@ -182,7 +187,7 @@ export class MilestoneService {
     activityIds: readonly string[],
   ): Promise<void> {
     if (activityIds.length === 0) return;
-    const { leaves } = await this.facts(tx, projectId, this.today());
+    const leaves = new Set(leafIdsOf(await this.deps.evaluator.reads.nodes(tx, projectId)));
     if (activityIds.some((id) => !leaves.has(id))) {
       throw new ProgressCommandError(
         'referenceInvalid',

@@ -111,6 +111,7 @@ export const progressAlert = pgTable(
     responsibleOrgId: uuid('responsible_org_id'),
     facts: jsonb('facts').notNull(),
     raisedAt: timestamp('raised_at', { withTimezone: true }).notNull(),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }).notNull(),
     clearedAt: timestamp('cleared_at', { withTimezone: true }),
     clearStreak: integer('clear_streak').notNull().default(0),
     lastCleanOn: date('last_clean_on'),

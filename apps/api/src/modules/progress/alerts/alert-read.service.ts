@@ -1,15 +1,13 @@
 import type { ProgressAlert, ProgressAlertList } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { Clock } from '../../../platform/events/clock.js';
 import type { MilestoneRepository } from '../milestones/milestone.repository.js';
 import type { ProgressReadRepository } from '../progress-read.repository.js';
 import type { LeafVisibility } from '../progress.resource.js';
+import { leafIdsOf } from './alert-readers.js';
 import { alertVisibility } from './alert-visibility.js';
 import type { AlertRepository, AlertRow } from './alert.repository.js';
-import { loadProjectFacts } from './project-facts.js';
 
 const MAX_ALERTS = 500;
 const RANK = { missed: 0, at_risk: 1, watch: 2 } as const;
@@ -19,7 +17,6 @@ export interface AlertReadDependencies {
   readonly reads: ProgressReadRepository;
   readonly alerts: AlertRepository;
   readonly milestones: MilestoneRepository;
-  readonly clock: Clock;
 }
 
 interface Named {
@@ -39,7 +36,7 @@ export class AlertReadService {
     const where = { tenantId: principal.tenantId, projectId };
     return this.deps.database.withScope(where, async (tx) => {
       const names = await this.subjects(tx, projectId);
-      const maySee = alertVisibility(mayView, [...names.leaves.keys()]);
+      const maySee = alertVisibility(principal, mayView, names.leafIds);
       const visible = (await this.deps.alerts.open(tx, projectId)).filter(maySee);
       const sorted = visible.toSorted((a, b) => RANK[a.severity] - RANK[b.severity]);
       const shown = sorted.slice(0, MAX_ALERTS);
@@ -59,12 +56,13 @@ export class AlertReadService {
     });
   }
 
+  /** Which nodes are activities, and what the subjects are called. No figure is worked out. */
   private async subjects(tx: TenantTransaction, projectId: string) {
-    const today = dubaiDateOf(this.deps.clock.now());
-    const { leaves } = await loadProjectFacts(tx, this.deps.reads, projectId, today);
+    const nodes = await this.deps.reads.nodes(tx, projectId);
     const milestones = await this.deps.milestones.list(tx, projectId);
     return {
-      leaves,
+      leafIds: leafIdsOf(nodes),
+      leaves: new Map(nodes.map((node) => [node.id, { code: node.code, name: node.name }])),
       milestones: new Map(
         milestones.map((item) => [item.id, { code: item.code, name: item.nameEn }]),
       ),

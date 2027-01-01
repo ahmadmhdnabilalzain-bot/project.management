@@ -26,6 +26,8 @@ export interface AlertRow {
   readonly responsibleOrgId: string | null;
   readonly facts: AlertFacts;
   readonly raisedAt: Date;
+  /** The instant of the run that last had something to tell about the alert. */
+  readonly notifiedAt: Date;
   readonly clearStreak: number;
   readonly lastCleanOn: string | null;
   readonly rowVersion: number;
@@ -41,6 +43,15 @@ export interface NewAlert {
   readonly responsibleOrgId: string | null;
   readonly facts: AlertFacts;
   readonly raisedAt: Date;
+  readonly notifiedAt: Date;
+}
+
+/** The new figures of an open alert that has nothing to tell. */
+export interface AlertRefresh {
+  readonly id: string;
+  readonly severity: AlertSeverity;
+  readonly facts: AlertFacts;
+  readonly responsibleOrgId: string | null;
 }
 
 export type AlertChange = Partial<{
@@ -49,6 +60,7 @@ export type AlertChange = Partial<{
   responsibleOrgId: string | null;
   facts: AlertFacts;
   clearedAt: Date;
+  notifiedAt: Date;
   clearStreak: number;
   lastCleanOn: string | null;
 }>;
@@ -107,6 +119,43 @@ export class AlertRepository {
       .returning();
     if (updated === undefined) throw new Error('An open alert was changed while locked.');
     return row(updated);
+  }
+
+  /** Many open alerts in one statement: their facts move on every day of lateness. */
+  async refresh(tx: TenantTransaction, changes: readonly AlertRefresh[]): Promise<void> {
+    if (changes.length === 0) return;
+    const rows = changes.map((change) => ({
+      id: change.id,
+      severity: change.severity,
+      facts: change.facts,
+      responsible_org_id: change.responsibleOrgId,
+    }));
+    const updated = await tx.execute(sql`
+      update ${progressAlert} as alert
+         set severity = change.severity, facts = change.facts,
+             responsible_org_id = change.responsible_org_id,
+             clear_streak = 0, last_clean_on = null, row_version = alert.row_version + 1
+        from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+             as change(id uuid, severity text, facts jsonb, responsible_org_id uuid)
+       where alert.id = change.id`);
+    if (updated.rowCount !== changes.length) {
+      throw new Error('An open alert was changed while locked.');
+    }
+  }
+
+  /** The open alerts that the run of that instant has to tell about. */
+  async toldAt(tx: TenantTransaction, projectId: string, at: Date): Promise<AlertRow[]> {
+    const rows = await tx
+      .select()
+      .from(progressAlert)
+      .where(
+        and(
+          eq(progressAlert.projectId, projectId),
+          eq(progressAlert.state, 'open'),
+          eq(progressAlert.notifiedAt, at),
+        ),
+      );
+    return rows.map(row);
   }
 
   async findMany(tx: TenantTransaction, ids: readonly string[]): Promise<AlertRow[]> {

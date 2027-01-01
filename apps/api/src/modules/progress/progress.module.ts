@@ -157,14 +157,13 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
     },
     {
       provide: AlertReadService,
-      inject: [Database, ProgressReadRepository, CLOCK],
-      useFactory: (database: Database, reads: ProgressReadRepository, clock: Clock) =>
+      inject: [Database, ProgressReadRepository],
+      useFactory: (database: Database, reads: ProgressReadRepository) =>
         new AlertReadService({
           database,
           reads,
           alerts: new AlertRepository(),
           milestones: new MilestoneRepository(),
-          clock,
         }),
     },
     {

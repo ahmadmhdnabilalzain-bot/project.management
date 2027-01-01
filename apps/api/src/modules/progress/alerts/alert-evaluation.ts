@@ -66,6 +66,8 @@ export function alertEvaluationRun(
           'the delay alerts could not be evaluated; it is tried again at the next run',
         );
       }
+      // A project is judged in one transaction: there is no place inside it to stop at.
+      return undefined;
     });
     return counts;
   };

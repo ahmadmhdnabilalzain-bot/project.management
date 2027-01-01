@@ -8,6 +8,7 @@ import { addDays, diffDays, type IsoDate } from './dates.js';
 import { PPM_FULL } from './leaf-methods.js';
 import { adherenceBand } from './reporting.js';
 import { isFloatConsumed, lagMilliWorkingDays } from './schedule.js';
+import type { WorkingDayCount } from './working-day-index.js';
 
 export const ALERT_RULES = [
   'activity.start_late',
@@ -58,9 +59,13 @@ export interface LeafFacts {
 const workingDaysSince = (calendar: WorkCalendar, from: IsoDate, to: IsoDate): number =>
   to <= from ? 0 : countWorkingDays(calendar, addDays(from, 1), to);
 
-function startLate(leaf: LeafFacts, today: IsoDate, calendar: WorkCalendar): AlertCondition[] {
+/** Working days after `from` up to and including `to`, from a count made once for many leaves. */
+const workingDaysAfter = (count: WorkingDayCount, from: IsoDate, to: IsoDate): number =>
+  to <= from ? 0 : count(addDays(from, 1), to);
+
+function startLate(leaf: LeafFacts, today: IsoDate, count: WorkingDayCount): AlertCondition[] {
   if (leaf.plannedStart === null || leaf.actualPpm > 0) return [];
-  const late = workingDaysSince(calendar, leaf.plannedStart, today);
+  const late = workingDaysAfter(count, leaf.plannedStart, today);
   if (late <= START_GRACE_WORKING_DAYS) return [];
   const escalated = late > START_GRACE_WORKING_DAYS + START_ESCALATION_WORKING_DAYS;
   return [
@@ -73,10 +78,10 @@ function startLate(leaf: LeafFacts, today: IsoDate, calendar: WorkCalendar): Ale
   ];
 }
 
-function finishLate(leaf: LeafFacts, today: IsoDate, calendar: WorkCalendar): AlertCondition[] {
+function finishLate(leaf: LeafFacts, today: IsoDate, count: WorkingDayCount): AlertCondition[] {
   const { plannedFinish } = leaf;
   if (plannedFinish === null || plannedFinish >= today || leaf.actualPpm >= PPM_FULL) return [];
-  const workingDaysLate = workingDaysSince(calendar, plannedFinish, today);
+  const workingDaysLate = workingDaysAfter(count, plannedFinish, today);
   return [
     {
       rule: 'activity.finish_late',
@@ -87,10 +92,10 @@ function finishLate(leaf: LeafFacts, today: IsoDate, calendar: WorkCalendar): Al
   ];
 }
 
-function floatConsumed(leaf: LeafFacts, calendar: WorkCalendar): AlertCondition[] {
+function floatConsumed(leaf: LeafFacts, count: WorkingDayCount): AlertCondition[] {
   const { plannedStart, plannedFinish } = leaf;
   if (plannedStart === null || plannedFinish === null) return [];
-  const days = countWorkingDays(calendar, plannedStart, plannedFinish);
+  const days = count(plannedStart, plannedFinish);
   const lag = lagMilliWorkingDays(leaf.plannedPpm, leaf.actualPpm, days);
   // A leaf that is not behind has consumed nothing, whatever float it was given.
   if (lag === 0 || isFloatConsumed(lag, leaf.totalFloatDays) !== true) return [];
@@ -107,12 +112,12 @@ function floatConsumed(leaf: LeafFacts, calendar: WorkCalendar): AlertCondition[
 export function leafConditions(
   leaf: LeafFacts,
   today: IsoDate,
-  calendar: WorkCalendar,
+  count: WorkingDayCount,
 ): AlertCondition[] {
   return [
-    ...startLate(leaf, today, calendar),
-    ...finishLate(leaf, today, calendar),
-    ...floatConsumed(leaf, calendar),
+    ...startLate(leaf, today, count),
+    ...finishLate(leaf, today, count),
+    ...floatConsumed(leaf, count),
   ];
 }
 
@@ -175,7 +180,7 @@ const keyOf = (item: { readonly rule: string; readonly subjectId: string }): str
 
 /**
  * What one evaluation does to the open alerts: one alert per rule and subject, told again only when
- * its severity changes, cleared after {@link CLEAN_DAYS_TO_CLEAR} clean days. A second evaluation on
+ * its severity gets worse, cleared after {@link CLEAN_DAYS_TO_CLEAR} clean days. A second evaluation on
  * the same day counts for nothing, so evaluating after every event cannot clear an alert early.
  */
 export function advanceAlerts(
@@ -192,7 +197,10 @@ export function advanceAlerts(
       const done = alert.clearStreak + 1 >= CLEAN_DAYS_TO_CLEAR;
       return [{ kind: done ? 'clear' : 'quiet', alert }];
     }
-    const kind = condition.severity === alert.severity ? 'keep' : 'escalate';
+    // Only a worse state is told again; a milder one is only stored.
+    const worse =
+      ALERT_SEVERITIES.indexOf(condition.severity) > ALERT_SEVERITIES.indexOf(alert.severity);
+    const kind = worse ? 'escalate' : 'keep';
     return [{ kind, alert, condition }];
   });
   const raised = conditions

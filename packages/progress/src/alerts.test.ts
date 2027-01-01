@@ -10,9 +10,12 @@ import {
   projectConditions,
 } from './alerts.js';
 import { createCalendar } from './calendar.js';
+import { growingWorkingDayIndex } from './working-day-index.js';
 
 // 2026-03-02 is a Monday; Saturday and Sunday off.
 const calendar = createCalendar({ nonWorkingWeekdays: [0, 6], holidays: [] });
+
+const days = growingWorkingDayIndex(calendar, '2026-01-01').count;
 
 const leaf = (over: Partial<LeafFacts> = {}): LeafFacts => ({
   id: 'l1',
@@ -35,11 +38,11 @@ describe('activity.start_late (WE-12)', () => {
     ['2026-03-06', [['activity.start_late', 'watch']]],
     ['2026-03-09', [['activity.start_late', 'at_risk']]],
   ])('on %s', (today, expected) => {
-    expect(rules(leafConditions(leaf(), today, calendar))).toEqual(expected);
+    expect(rules(leafConditions(leaf(), today, days))).toEqual(expected);
   });
 
   it('closes as soon as anything is done', () => {
-    expect(leafConditions(leaf({ actualPpm: 1 }), '2026-03-09', calendar)).toEqual([]);
+    expect(leafConditions(leaf({ actualPpm: 1 }), '2026-03-09', days)).toEqual([]);
   });
 });
 
@@ -47,8 +50,8 @@ describe('activity.finish_late', () => {
   it('is missed from the day after the planned finish until the leaf is full', () => {
     const late = leaf({ actualPpm: 999_999, plannedPpm: 1_000_000 });
 
-    expect(rules(leafConditions(late, '2026-03-27', calendar))).toEqual([]);
-    expect(leafConditions(late, '2026-03-31', calendar)).toEqual([
+    expect(rules(leafConditions(late, '2026-03-27', days))).toEqual([]);
+    expect(leafConditions(late, '2026-03-31', days)).toEqual([
       {
         rule: 'activity.finish_late',
         severity: 'missed',
@@ -56,7 +59,7 @@ describe('activity.finish_late', () => {
         facts: { plannedDate: '2026-03-27', workingDaysLate: 2 },
       },
     ]);
-    expect(leafConditions({ ...late, actualPpm: 1_000_000 }, '2026-03-31', calendar)).toEqual([]);
+    expect(leafConditions({ ...late, actualPpm: 1_000_000 }, '2026-03-31', days)).toEqual([]);
   });
 });
 
@@ -72,13 +75,13 @@ describe('activity.float_consumed (WE-11)', () => {
   ])('with a float of %s days', (totalFloatDays, expected) => {
     const facts = leaf({ ...behind, totalFloatDays });
 
-    expect(rules(leafConditions(facts, '2026-03-18', calendar))).toEqual(expected);
+    expect(rules(leafConditions(facts, '2026-03-18', days))).toEqual(expected);
   });
 
   it('says nothing of a leaf with no float that is not behind', () => {
     const onTime = leaf({ plannedPpm: 100_000, actualPpm: 100_000, totalFloatDays: 0 });
 
-    expect(leafConditions(onTime, '2026-03-04', calendar)).toEqual([]);
+    expect(leafConditions(onTime, '2026-03-04', days)).toEqual([]);
   });
 });
 
@@ -169,6 +172,29 @@ describe('the life of an alert', () => {
     const counted = { ...open, clearStreak: 1, lastCleanOn: today };
 
     expect(advanceAlerts([counted], [], today)).toEqual([]);
+  });
+});
+
+describe('a severity that goes down', () => {
+  it('is kept and not told again', () => {
+    const open: OpenAlert = {
+      id: 'a1',
+      rule: 'activity.start_late',
+      subjectId: 'l1',
+      severity: 'at_risk',
+      clearStreak: 0,
+      lastCleanOn: null,
+    };
+    const lower: AlertCondition = {
+      rule: 'activity.start_late',
+      severity: 'watch',
+      subjectId: 'l1',
+      facts: {},
+    };
+
+    expect(advanceAlerts([open], [lower], '2026-03-09')).toEqual([
+      { kind: 'keep', alert: open, condition: lower },
+    ]);
   });
 });
 

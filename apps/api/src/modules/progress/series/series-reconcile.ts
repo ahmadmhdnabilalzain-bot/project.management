@@ -73,13 +73,20 @@ export function seriesReconcileRun(
       logger.warn({ job: JOB }, 'no single tenant: nothing reconciled');
       return counts;
     }
-    counts.projects = await forEachProject(database, tenantId, context, async (projectId) => {
+    counts.projects = await forEachProject(database, tenantId, context, async (projectId, from) => {
+      // By id, so that the position of a stop means the same at the next run.
       const leaves = await database.withScope({ tenantId, projectId }, (tx) =>
         repository.usedLeaves(tx, projectId),
       );
+      let done = from ?? '';
       for (const wbsNodeId of leaves) {
+        if (wbsNodeId <= done) continue;
+        // A big project can outlast the job's time: it stops between two leaves.
+        if (context.signal.aborted) return done;
         await reconcileLeaf(tenantId, projectId, wbsNodeId, counts);
+        done = wbsNodeId;
       }
+      return undefined;
     });
     return counts;
   };
