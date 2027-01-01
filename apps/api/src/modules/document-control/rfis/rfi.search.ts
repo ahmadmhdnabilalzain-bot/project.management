@@ -1,6 +1,11 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { rfiEntries, rfis } from '../../../platform/database/schema/index.js';
-import { childWords, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import {
+  childWords,
+  type SearchSource,
+  storedWords,
+  SEARCH_LIMITS,
+} from '../../../platform/search/index.js';
 import { rfiAccess } from './rfi.access.js';
 import type { RfiRepository } from './rfi.repository.js';
 import { RFI_RECORD_TYPE } from './rfi.schema.js';
@@ -27,7 +32,8 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
             ),
           ),
         )
-        .orderBy(desc(rfis.updatedAt));
+        .orderBy(desc(rfis.updatedAt))
+        .limit(SEARCH_LIMITS.candidatesReadPerKind);
       const access = rfiAccess(principal, projectId);
       return {
         ids: candidates.map((row) => row.id),

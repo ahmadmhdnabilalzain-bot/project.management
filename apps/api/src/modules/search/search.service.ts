@@ -13,6 +13,7 @@ import {
   matchRecords,
   type RankedRecord,
   rankRecords,
+  SEARCH_LIMITS,
   searchMatch,
   type SearchSource,
   type SearchSourceRegistry,
@@ -48,6 +49,7 @@ export class SearchService {
     await admit(counter, viewer.principal.userId, Date.now());
     const startedAt = performance.now();
     const sources = this.sourcesFor(kind);
+    const bounded: string[] = [];
     const groups = await database.withScope(scope, async (tx) => {
       await takeTenantPlace(tx, viewer.principal.tenantId);
       const found: SearchResponse['groups'] = [];
@@ -55,6 +57,8 @@ export class SearchService {
       // One after another: they share the transaction's one connection.
       for (const source of sources) {
         const candidates = await source.find(tx, viewer, match);
+        // Older matches of this kind may be missing: an operator sees it here.
+        if (candidates.ids.length >= SEARCH_LIMITS.candidatesReadPerKind) bounded.push(source.kind);
         const ranked = await matchRecords(candidates, (records) => rankRecords(tx, q, records));
         if (ranked.length === 0) continue;
         const items = await hitsOf(tx, q, ranked.slice(0, limit));
@@ -68,6 +72,7 @@ export class SearchService {
         projectId: viewer.projectId,
         kinds: sources.map((source) => source.kind),
         total,
+        boundReached: bounded,
         durationMs: Math.round(performance.now() - startedAt),
       },
       'Search',

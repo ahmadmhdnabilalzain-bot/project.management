@@ -17,7 +17,9 @@ One search over every module of a project: `GET /v1/projects/{projectId}/search?
    snippet.
 
 `matchRecords` reads the candidates 2,000 at a time until 2,000 of them have passed steps 2 and 3,
-or none are left, so that a near miss or a hidden record never takes the place of an older match.
+or none are left, so that a near miss or a hidden record never takes the place of an older match. It
+reads at most 10,000 candidates of a kind (`SEARCH_LIMITS`), the most recently changed; beyond that
+an older match is not found, and the `Search` log line names the kind in `boundReached`.
 
 Nothing is copied into a search index, so there is no second place where visibility is decided, and
 a record is searchable the moment it is saved.
