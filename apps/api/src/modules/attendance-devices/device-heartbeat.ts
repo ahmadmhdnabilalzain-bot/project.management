@@ -7,7 +7,7 @@ import { z } from 'zod';
  * Two rules keep it honest. It counts only when the device holds no unsent event: queued swipes
  * mean the server's picture is incomplete however alive the device is. And its signed timestamp
  * must be recent: a heartbeat is never buffered, so an old one is a captured request replayed, which
- * would make a dead gate look alive.
+ * would make a dead gate look alive. One sent again is answered from memory.
  */
 export const heartbeatBodySchema = z.strictObject({
   sentAtDeviceTime: z.iso.datetime({ offset: true }),
@@ -24,8 +24,18 @@ export const heartbeatResponseSchema = z.strictObject({
 
 export type HeartbeatResponse = z.infer<typeof heartbeatResponseSchema>;
 
-export const isFreshHeartbeat = (
-  signedAtSeconds: number,
-  receivedAt: Date,
-  windowSeconds: number,
-): boolean => Math.abs(receivedAt.getTime() / 1_000 - signedAtSeconds) <= windowSeconds;
+/**
+ * How far from the server's clock a heartbeat may be signed. Not the configurable skew limit: the
+ * replay memory (ten minutes) has to stay longer than twice this.
+ */
+export const HEARTBEAT_FRESHNESS_SECONDS = 300;
+
+export const isFreshHeartbeat = (signedAtSeconds: number, receivedAt: Date): boolean =>
+  Math.abs(receivedAt.getTime() / 1_000 - signedAtSeconds) <= HEARTBEAT_FRESHNESS_SECONDS;
+
+/**
+ * The moment the gate is known to have been up to date: never later than it says it signed, so a
+ * captured heartbeat sent again moves nothing, on this process or another.
+ */
+export const heardAt = (signedAtSeconds: number, receivedAt: Date): Date =>
+  new Date(Math.min(signedAtSeconds * 1_000, receivedAt.getTime()));

@@ -29,12 +29,13 @@ import {
   type SignatureHeaders,
   parseSignatureHeaders,
 } from './ingest-signature.js';
-import { FAILED_SIGNATURES_PER_MINUTE } from './ingest-limits.js';
+import { FAILED_SIGNATURES_PER_MINUTE, HEARTBEATS_PER_MINUTE } from './ingest-limits.js';
 import { openDeviceSecret } from './open-device-secret.js';
 import { tryParse, verifyNothing, verifyRequest } from './ingest-verifier.js';
 import { addressBucket } from './address-bucket.js';
 import {
   type HeartbeatResponse,
+  heardAt,
   heartbeatBodySchema,
   isFreshHeartbeat,
 } from './device-heartbeat.js';
@@ -82,6 +83,11 @@ type Outcome =
 interface Attempt {
   claim?: FirstClaim<RememberedAnswer>;
 }
+
+type BeatOutcome =
+  | Refused
+  | { readonly kind: 'beat'; readonly response: HeartbeatResponse }
+  | { readonly kind: 'beat_again'; readonly answer: Promise<HeartbeatResponse> };
 
 export interface IngestGuards {
   /** Coarse limit per source address (IPv6 grouped by /64), before any database work. */
@@ -132,8 +138,9 @@ export class AttendanceIngestService {
   private readonly trail: IngestAuditTrail;
   private readonly batches: IngestBatchApplier;
   private readonly failedSignatures: FixedWindowRateLimiter;
-  private readonly skewLimitSeconds: number;
   private readonly replays: ReplayCache<RememberedAnswer>;
+  private readonly heartbeatLimit: FixedWindowRateLimiter;
+  private readonly heartbeats: ReplayCache<HeartbeatResponse>;
 
   constructor(
     private readonly database: Pick<Database, 'withScope'>,
@@ -156,7 +163,8 @@ export class AttendanceIngestService {
     this.trail = new IngestAuditTrail(database, audit, clock, guards.auditThrottle, logger);
     this.batches = new IngestBatchApplier(repository, config, this.trail, logger);
     this.failedSignatures = new FixedWindowRateLimiter(clock, FAILED_SIGNATURES_PER_MINUTE);
-    this.skewLimitSeconds = config.skewLimitSeconds;
+    this.heartbeatLimit = new FixedWindowRateLimiter(clock, HEARTBEATS_PER_MINUTE);
+    this.heartbeats = new ReplayCache(clock, REPLAY_TTL_MS, REPLAY_MAX_ENTRIES);
     this.replays = new ReplayCache(clock, REPLAY_TTL_MS, REPLAY_MAX_ENTRIES);
   }
 
@@ -169,19 +177,32 @@ export class AttendanceIngestService {
   async heartbeat(request: Omit<IngestRequest, 'route'>): Promise<HeartbeatResponse> {
     const full: IngestRequest = { ...request, route: 'ingest' };
     const { headers, keyId, receivedAt } = this.open(full);
-    const outcome = await this.database.withScope(
-      { tenantId: keyId.tenantId, projectId: keyId.projectId },
-      (tx) =>
-        this.withProvenDevice(tx, full, headers, keyId, (device) =>
-          this.beat(tx, full, headers, device, receivedAt),
-        ),
-    );
-    if (outcome.kind === 'beat') {
-      return outcome.response;
+    const attempt: { claim?: FirstClaim<HeartbeatResponse> } = {};
+    let outcome: BeatOutcome;
+    try {
+      outcome = await this.database.withScope(
+        { tenantId: keyId.tenantId, projectId: keyId.projectId },
+        (tx) =>
+          this.withProvenDevice(tx, full, headers, keyId, (device) =>
+            this.beat(tx, full, headers, device, receivedAt, attempt),
+          ),
+      );
+    } catch (error) {
+      attempt.claim?.release(error);
+      throw error;
     }
-    throw outcome.kind === 'unknown'
-      ? new DeviceAuthenticationError('unknown_device')
-      : outcome.error;
+    switch (outcome.kind) {
+      case 'beat':
+        attempt.claim?.settle(outcome.response);
+        return outcome.response;
+      case 'beat_again':
+        return outcome.answer;
+      case 'rejected':
+        attempt.claim?.release(outcome.error);
+        throw outcome.error;
+      case 'unknown':
+        throw new DeviceAuthenticationError('unknown_device');
+    }
   }
 
   async ingest(request: IngestRequest): Promise<IngestResponse> {
@@ -302,14 +323,24 @@ export class AttendanceIngestService {
     headers: SignatureHeaders,
     { record, parsed }: Proven,
     receivedAt: Date,
-  ): Promise<Refused | { readonly kind: 'beat'; readonly response: HeartbeatResponse }> {
-    const limited = this.deviceLimit(record);
-    if (limited !== null) {
-      return this.reject(tx, record, INGEST_REJECTION_REASONS.rateLimited, limited);
-    }
-    if (!isFreshHeartbeat(headers.timestamp, receivedAt, this.skewLimitSeconds)) {
+    attempt: { claim?: FirstClaim<HeartbeatResponse> },
+  ): Promise<BeatOutcome> {
+    // Both come before the budget: an old or repeated capture must not spend a gate's allowance.
+    if (!isFreshHeartbeat(headers.timestamp, receivedAt)) {
       const reason = INGEST_REJECTION_REASONS.staleHeartbeat;
       return this.reject(tx, record, reason, new DeviceAuthenticationError(reason));
+    }
+    const claim = this.heartbeats.claim(
+      [record.deviceId, headers.nonce, headers.signature.toString('base64')].join('|'),
+    );
+    if (claim.kind === 'replay') {
+      return { kind: 'beat_again', answer: claim.answer };
+    }
+    attempt.claim = claim;
+    const decision = this.heartbeatLimit.hit(record.deviceId);
+    if (!decision.allowed) {
+      const limited = new IngestRateLimitedError(decision.retryAfterSeconds);
+      return this.reject(tx, record, INGEST_REJECTION_REASONS.rateLimited, limited);
     }
     const body = heartbeatBodySchema.safeParse((parsed ?? tryParse(request.rawBody))?.body);
     if (!body.success) {
@@ -320,7 +351,8 @@ export class AttendanceIngestService {
     }
     const upToDate = body.data.pendingEvents === 0;
     if (upToDate) {
-      await this.repository.markUpToDate(tx, record.deviceId, receivedAt);
+      const heard = heardAt(headers.timestamp, receivedAt);
+      await this.repository.markUpToDate(tx, record.deviceId, heard);
     }
     return {
       kind: 'beat',
