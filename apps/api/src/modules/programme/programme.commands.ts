@@ -9,7 +9,7 @@ import {
   type IdempotencyService,
   parseIdempotencyKey,
 } from '../../platform/idempotency/index.js';
-import { callerOf } from './programme.caller.js';
+import { callerOf, partyScope } from './programme.caller.js';
 import type { ProgrammeCaller } from './programme.service.js';
 
 export interface ProgrammeCommand {
@@ -38,6 +38,7 @@ export async function runProgrammeCommand(
       tenantId: caller.tenantId,
       userId: caller.userId,
       projectId: command.params.projectId,
+      scope: partyScope(caller, command.params.projectId),
       key,
       fingerprint: fingerprintRequest({
         method: 'POST',

@@ -1,5 +1,6 @@
 /** Import and write-back of a programme file through real sessions (design programme.md §7). */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import type { Programme, ProgrammeActivity, ProgrammeImport } from '@pm/contracts';
 import {
   type FileActivity,
@@ -13,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Browser } from './support/auth-session-harness.js';
 import {
   BASE,
+  fixture,
   FOREIGN_NODE,
   NODE,
   people,
@@ -255,6 +257,53 @@ describe('a programme file through a real session', () => {
     expect(codeOf(foreign)).toBe('REFERENCE_INVALID');
     expect((await apply(main, opened.id, clean)).statusCode).toBe(200);
     expect(codeOf(await apply(main, opened.id, clean))).toBe('PROGRAMME_FILE_UNUSABLE');
+  });
+
+  it('keeps an import, and its file, from a second main contractor', async () => {
+    const main = await signedIn('main');
+    const done = await applied(main, 'xer');
+    const second = await signedIn('secondMain');
+    const answers = [
+      await send(second, IMPORTS, { format: 'xer' }),
+      await second.request('GET', `${IMPORTS}/${done.id}`),
+      await send(
+        second,
+        `${IMPORTS}/${done.id}/apply`,
+        { attachmentId: randomUUID(), defaultWbsNodeId: NODE },
+        { ifMatch: 1 },
+      ),
+      await exported(second, done.id),
+    ];
+    expect(answers.map((a) => a.statusCode)).toEqual([404, 404, 404, 404]);
+    const slot = (browser: Browser) =>
+      send(browser, `/api/v1/projects/${PROJECT}/attachments`, {
+        recordType: 'programme_import',
+        recordId: done.id,
+        filename: 'programme.xer',
+        contentType: 'text/plain',
+        sizeBytes: 10,
+      });
+    const asked = await slot(second);
+    // The attachment routes' answers for a record the caller may not see.
+    expect(codeOf(asked)).toBe('REFERENCE_INVALID');
+    const files = (browser: Browser) =>
+      browser.request(
+        'GET',
+        `/api/v1/projects/${PROJECT}/attachments?recordType=programme_import&recordId=${done.id}`,
+      );
+    expect(codeOf(await files(second))).toBe('NOT_FOUND');
+    expect((await files(main)).statusCode).toBe(200);
+  });
+
+  it('is invisible to another company in the database itself', async () => {
+    const database = fixture.createAppDatabase(1);
+    const rows = (partyOrgId: string) =>
+      database.withScope({ tenantId: TENANT, projectId: PROJECT, partyOrgId }, async (tx) => {
+        const found = await tx.execute(sql`select id from programme_import`);
+        return found.rowCount;
+      });
+    expect(await rows(people.main.organisationId)).toBeGreaterThan(0);
+    expect(await rows(people.secondMain.organisationId)).toBe(0);
   });
 
   it.each([

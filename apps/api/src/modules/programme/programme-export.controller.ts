@@ -9,6 +9,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { planResource } from '../progress/plan.resource.js';
 import { callerOf } from './programme.caller.js';
+import { constraintsNotKeptHeader } from './programme-export.headers.js';
 import { buildFile, type ProgrammeFileFormat } from './programme.file.js';
 import { ProgrammeService } from './programme.service.js';
 
@@ -54,13 +55,15 @@ export class ProgrammeExportController {
     reply: FastifyReply,
     projectId: string,
   ): Promise<Buffer> {
-    const { tenantId } = callerOf(request);
-    const { programme, nodes } = await this.database.withScope({ tenantId, projectId }, (tx) =>
-      this.service.forExport(tx, projectId),
+    const caller = callerOf(request);
+    const { programme, nodes } = await this.database.withScope(
+      { tenantId: caller.tenantId, projectId },
+      (tx) => this.service.forExport(tx, caller, projectId),
     );
     // Written after the transaction: a large programme must not hold it open.
     const bytes = buildFile(format, programme, nodes);
     reply.header('content-type', CONTENT_TYPES[format]);
+    reply.headers(constraintsNotKeptHeader(format, programme));
     reply.header('content-disposition', `attachment; filename="programme.${format}"`);
     return Buffer.from(bytes);
   }

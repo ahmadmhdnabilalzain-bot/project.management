@@ -28,6 +28,7 @@ import {
   linkKey,
   type ProgrammeState,
 } from './programme.state.js';
+import { calendarsOf, changedActivities, writeCalendars, writeState } from './programme.writer.js';
 
 export interface ProgrammeCaller {
   readonly tenantId: string;
@@ -71,16 +72,16 @@ export class ProgrammeService {
     return {
       projectId,
       ...row,
-      calendars: await this.calendarsOf(tx, projectId),
+      calendars: await calendarsOf(this.deps, tx, projectId),
       activities: await repository.activities(tx, projectId),
       links: await repository.links(tx, projectId),
     };
   }
 
   /** The programme with the names of the breakdown, for a file of it. */
-  async forExport(tx: TenantTransaction, projectId: string) {
+  async forExport(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string) {
     return {
-      programme: await this.get(tx, projectId),
+      programme: await this.get(tx, caller, projectId),
       nodes: await this.deps.repository.nodeNames(tx, projectId),
     };
   }
@@ -109,7 +110,7 @@ export class ProgrammeService {
       throw new ProgrammeError('exists', 'The project has a programme already.');
     }
     const company = await readCalendar(tx);
-    await this.writeCalendars(tx, scope, [
+    await writeCalendars(this.deps, tx, scope, [
       {
         id: randomUUID(),
         name: 'Site week',
@@ -154,7 +155,8 @@ export class ProgrammeService {
     content: ProgrammeContent,
   ) {
     await this.assertMayWrite(tx, caller, projectId);
-    const row = await this.require(tx, projectId, true);
+    const row = await this.require(tx, projectId, 'update');
+    assertOwner(caller, row.ownerOrgId);
     assertRowVersionMatches(expectedVersion, row.rowVersion);
     const loaded = await this.load(tx, projectId, row);
     const next = applyChange(loaded.state, {
@@ -166,6 +168,16 @@ export class ProgrammeService {
       settings: content.settings,
     });
     return this.store(tx, caller, projectId, row, loaded, next);
+  }
+
+  /** Refused as "not found" to every company but the one that owns the programme. */
+  async assertOwns(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+  ): Promise<void> {
+    const row = await this.require(tx, projectId, 'share');
+    assertOwner(caller, row.ownerOrgId);
   }
 
   async nodes(tx: TenantTransaction, projectId: string) {
@@ -193,7 +205,8 @@ export class ProgrammeService {
       rowVersion: row.rowVersion + 1,
       projectFinish: calculated.projectFinish,
     };
-    await this.write(
+    await writeState(
+      this.deps,
       tx,
       { tenantId: caller.tenantId, projectId },
       state,
@@ -212,7 +225,7 @@ export class ProgrammeService {
 
   private async load(tx: TenantTransaction, projectId: string, row: ProgrammeRow): Promise<Loaded> {
     const { repository } = this.deps;
-    const calendars = await this.calendarsOf(tx, projectId);
+    const calendars = await calendarsOf(this.deps, tx, projectId);
     const activities = await repository.activities(tx, projectId);
     const links = await repository.links(tx, projectId);
     const { ownerOrgId: _owner, rowVersion: _version, projectFinish: _finish, ...settings } = row;
@@ -245,64 +258,6 @@ export class ProgrammeService {
       companies.some((id) => !knownCompanies.has(id))
     ) {
       throw new ProgrammeError('referenceInvalid', 'Unknown WBS node or company.');
-    }
-  }
-
-  /** Removals before additions, calendars before the activities that use them. */
-  private async write(
-    tx: TenantTransaction,
-    scope: { tenantId: string; projectId: string },
-    before: ProgrammeState,
-    after: ProgrammeState,
-    activities: readonly ProgrammeActivity[],
-  ): Promise<void> {
-    const { repository } = this.deps;
-    const gone = <T>(from: ReadonlyMap<string, T>, to: ReadonlyMap<string, T>): [string, T][] =>
-      [...from].filter(([key]) => !to.has(key));
-    const differs = <T>(from: ReadonlyMap<string, T>, to: ReadonlyMap<string, T>): T[] =>
-      [...to].filter(([key, value]) => from.get(key) !== value).map(([, value]) => value);
-
-    await repository.removeLinks(
-      tx,
-      scope.projectId,
-      gone(before.links, after.links).map(([, link]) => link),
-    );
-    await repository.removeActivities(
-      tx,
-      scope.projectId,
-      gone(before.activities, after.activities).map(([id]) => id),
-    );
-    await this.writeCalendars(tx, scope, differs(before.calendars, after.calendars));
-    await repository.upsertActivities(tx, scope, activities);
-    await this.deps.calendars.remove(
-      tx,
-      scope.projectId,
-      'schedule',
-      gone(before.calendars, after.calendars).map(([id]) => id),
-    );
-    await repository.upsertLinks(tx, scope, differs(before.links, after.links));
-  }
-
-  private async calendarsOf(
-    tx: TenantTransaction,
-    projectId: string,
-  ): Promise<ProgrammeCalendar[]> {
-    const rows = await this.deps.calendars.list(tx, projectId, 'schedule');
-    return rows.map((row) => ({
-      ...row,
-      weekdaysOff: [...row.weekdaysOff],
-      holidays: [...row.holidays],
-      extraWorkingDays: [...row.extraWorkingDays],
-    }));
-  }
-
-  private async writeCalendars(
-    tx: TenantTransaction,
-    scope: { tenantId: string; projectId: string },
-    calendars: readonly ProgrammeCalendar[],
-  ): Promise<void> {
-    if (!(await this.deps.calendars.upsert(tx, scope, 'schedule', calendars))) {
-      throw new ProgrammeError('referenceInvalid', 'A calendar id is in use for another kind.');
     }
   }
 
@@ -356,18 +311,4 @@ export class ProgrammeService {
       after: { projectId, ...facts },
     });
   }
-}
-
-/** The activities whose stored row differs, so that a small edit writes few rows. */
-function changedActivities(
-  stored: ReadonlyMap<string, ProgrammeActivity>,
-  calculated: readonly ProgrammeActivity[],
-): ProgrammeActivity[] {
-  return calculated.filter((activity) => {
-    const before = stored.get(activity.id);
-    if (before === undefined) return true;
-    return (Object.keys(activity) as (keyof ProgrammeActivity)[]).some(
-      (key) => activity[key] !== before[key],
-    );
-  });
 }

@@ -1,6 +1,7 @@
 import { PROBLEM_CODES } from '@pm/contracts';
 import type { FastifyRequest } from 'fastify';
 import { getRequestPrincipal } from '../../platform/authz/index.js';
+import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import type { ProgrammeCaller } from './programme.service.js';
 
@@ -13,3 +14,12 @@ export function callerOf(request: FastifyRequest): ProgrammeCaller {
   const { tenantId, userId, orgId } = principal;
   return { tenantId, userId, orgId };
 }
+
+/**
+ * The scope of work on a company's own rows (class PRV: the imports). The company is the one of
+ * the authenticated principal, never one from the request.
+ */
+export const partyScope = (
+  { tenantId, orgId }: { readonly tenantId: string; readonly orgId: string },
+  projectId: string,
+): RequestScope => ({ tenantId, projectId, partyOrgId: orgId });
