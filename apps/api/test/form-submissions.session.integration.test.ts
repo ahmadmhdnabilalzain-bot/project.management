@@ -280,6 +280,24 @@ describe('filling in a form', () => {
     expect(stored?.blobSha256[shown]).toBe('a'.repeat(64));
   });
 
+  // The identity provider offers no second factor (RULINGS §32): asking one would mean no form
+  // is ever signed.
+  it('is_signed_after_confirming_with_the_password', async () => {
+    const made = await draft(answers());
+    await stepUp(filler, 'pm-password');
+    const shown = await challenge(made.id, made.rowVersion);
+    expect(shown.statusCode, shown.body).toBe(201);
+    const { challengeId } = formSignatureChallengeResponseSchema.parse(shown.json());
+    const done = await send(
+      filler,
+      'POST',
+      `/form-submissions/${made.id}/submit`,
+      { signature: signature(challengeId) },
+      made.rowVersion,
+    );
+    expect(done.statusCode, done.body).toBe(200);
+  });
+
   it('does_not_take_the_signature_asked_for_another_form', async () => {
     const signed = await draft(answers());
     const other = await draft(answers({ walkways_clear: { value: 'no', note: 'Blocked.' } }));

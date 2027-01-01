@@ -11,15 +11,13 @@ import type { PrincipalRequest } from '../../../platform/authz/request-principal
 import type { Database } from '../../../platform/database/database.js';
 import { formSubmissionRevisions } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { AcrLevel } from '../../../platform/authz/step-up.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { SignerDirectory } from '../../signatures/ports.js';
 import type { ChallengeService } from '../../signatures/services/challenge.service.js';
 import type { CommittedSignature } from '../../signatures/services/commit.service.js';
-import {
-  DEFAULT_SIGNING_ACR,
-  type DecisionSigning,
-} from '../../signatures/services/decision-signing.js';
+import { type DecisionSigning } from '../../signatures/services/decision-signing.js';
 import { CHALLENGES_PER_MINUTE } from '../../signatures/services/step-challenge.commands.js';
 import { recentChallenges } from '../../signatures/signature-challenge.repository.js';
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
@@ -33,6 +31,12 @@ import type { SubmissionContext, SubmissionService } from './submission.service.
 import { signableSubmission } from './submission.signable.js';
 import { shareSubmitted } from './submission.sharing.js';
 import { assertTakesAnswers } from './submission.version.js';
+
+/**
+ * A filled-in form is neither money nor a taking-over, so its signature asks for the password again
+ * (design digital-signatures-basic §4.4, RULINGS §32). The identity provider offers no second factor.
+ */
+const FORM_SIGNING_ACR: AcrLevel = 'pm-password';
 
 export interface SubmitDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -72,7 +76,7 @@ export class SubmissionSubmitService {
       this.placed(context, row, await content.check(tx, row, answered, 'lock', clock.now()));
       // Everything the submission would be refused for is refused now.
       await signableSubmission(tx, content, row, clock.now());
-      const authentication = await signing.authenticate(request, DEFAULT_SIGNING_ACR);
+      const authentication = await signing.authenticate(request, FORM_SIGNING_ACR);
       const recent = await recentChallenges(tx, principal.userId, () => audit.now());
       if (recent.made >= CHALLENGES_PER_MINUTE) {
         throw new SigningRateLimitedError(recent.oldestLeavesInSeconds);
@@ -234,10 +238,7 @@ export class SubmissionSubmitService {
       return null;
     }
     if (signature === undefined) throw signatureNeeded();
-    const authentication = await this.dependencies.signing.authenticate(
-      request,
-      DEFAULT_SIGNING_ACR,
-    );
+    const authentication = await this.dependencies.signing.authenticate(request, FORM_SIGNING_ACR);
     return this.dependencies.signing.commit(
       tx,
       {
@@ -254,7 +255,7 @@ export class SubmissionSubmitService {
         // A challenge asked for another form is refused before that form is read.
         record: { recordType: FORM_SUBMISSION_RECORD_TYPE, recordId: id },
         permission,
-        minimumAcr: DEFAULT_SIGNING_ACR,
+        minimumAcr: FORM_SIGNING_ACR,
         signature,
         address: request.ip,
         outcome: null,

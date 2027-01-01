@@ -46,16 +46,16 @@ export async function as(person: Person): Promise<Browser> {
   return browser;
 }
 
-export async function stepUp(person: Person): Promise<void> {
+export async function stepUp(person: Person, acr = 'pm-mfa'): Promise<void> {
   const browser = await as(person);
-  const start = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/forms');
+  const start = await browser.request('GET', `/api/auth/step-up?acr=${acr}&return_to=/forms`);
   expect(start.statusCode, start.body).toBe(302);
   const target = new URL(String(start.headers.location));
   const code = app.idp.issueCode({
     sub: person.subject,
     nonce: target.searchParams.get('nonce') ?? '',
     challenge: target.searchParams.get('code_challenge') ?? '',
-    acr: 'pm-mfa',
+    acr,
   });
   const back = await browser.request(
     'GET',
