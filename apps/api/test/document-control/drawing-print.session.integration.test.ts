@@ -287,7 +287,7 @@ beforeAll(async () => {
     builder.overrideProvider(ObjectStorage).useValue(storage);
     builder.overrideProvider(PRINT_COMPOSITOR).useValue({
       printCopy: (request: Parameters<typeof compositor.printCopy>[0]) => {
-        coded.push(request.mark.qrText ?? '');
+        coded.push(request.mark.qrText);
         return compositor.printCopy(request);
       },
     } satisfies PrintCompositor);
