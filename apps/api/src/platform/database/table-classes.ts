@@ -1,3 +1,4 @@
+import { tableClasses as assistant } from '../../modules/assistant/assistant.table-classes.js';
 import { tableClasses as attachments } from '../../modules/attachments/attachments.table-classes.js';
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as attendanceEvents } from '../../modules/attendance-events/attendance-events.table-classes.js';
@@ -11,6 +12,7 @@ import { tableClasses as tendering } from '../../modules/tendering/tendering.tab
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
+import { tableClasses as handover } from '../../modules/handover/handover.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
 import { tableClasses as signatures } from '../../modules/signatures/signatures.table-classes.js';
 import { tableClasses as site } from '../../modules/site/site.table-classes.js';
@@ -68,6 +70,7 @@ export function composeTableClasses(
  * fails when this list is unsorted or misses a `*.table-classes.ts` file on disk.
  */
 export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
+  { area: 'assistant', tableClasses: assistant },
   { area: 'attachments', tableClasses: attachments },
   { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'attendance-events', tableClasses: attendanceEvents },
@@ -82,6 +85,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'document-jobs', tableClasses: documentJobs },
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
+  { area: 'handover', tableClasses: handover },
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'org-chart', tableClasses: orgChart },
