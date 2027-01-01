@@ -31,8 +31,14 @@ All under `/v1/projects/{projectId}/attendance/`, permission `attendance_event:v
 - A day is the UAE calendar day. A person whose last confirmed swipe of the past 16 hours is `in`
   is inside, so a night shift stays inside past midnight.
 - A confirmed swipe dated more than 5 minutes ahead of the server is ignored.
-- Late: first arrival after 07:15. Absent: nothing by 09:00. One shift a project in release 1;
-  these are product defaults (`DAY_RULES`), not legal values.
+- A gate heard from more than 15 minutes ago, or never, is `silent` on the muster, and the muster is
+  then `complete: false`. Every active device of the project is listed with `lastReceivedAt`, the
+  time the server last accepted a batch from it. A batch holds at least one event and there is no
+  heartbeat yet, so a gate where nobody passes reads as silent: an alarm too many, never one too few.
+- Late: first arrival after 07:15. Someone inside at midnight is not late only when their first
+  swipe of the day is the way out.
+- Absent: nothing by 09:00. One shift a project in release 1; these are product defaults
+  (`DAY_RULES`), not legal values.
 
 ## Corrections
 
@@ -55,6 +61,7 @@ party that may see counts.
 
 | Symptom                                                                        | Cause and check                                                                                                                                                    |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Muster `complete: false` with a `silent` gate                                  | Nothing accepted from that device for 15 minutes: check its power and network, then the ingest rejections in the log by `deviceId`.                                |
 | `complete: false` and the warning `attendance presence cut at the swipe limit` | The span holds more swipes than one answer reads. The log line names the project and company.                                                                      |
 | A person who swiped is not on the muster                                       | Look at the event in the event list: `unverified` (then they are under `unconfirmed`), older than 16 hours, or dated ahead of the server (check the device clock). |
 | A name is missing                                                              | The caller's company does not hold the worker.                                                                                                                     |

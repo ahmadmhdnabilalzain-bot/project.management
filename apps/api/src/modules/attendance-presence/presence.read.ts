@@ -4,6 +4,7 @@ import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { CursorList, CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { activeGates } from '../attendance-devices/index.js';
 import {
   type EffectiveSwipe,
   readEffectiveSwipes,
@@ -14,6 +15,7 @@ import {
   absentWorkers,
   dayWindow,
   type DayWindow,
+  gateIsSilent,
   lateArrivals,
   DAY_RULES,
   LOOKBACK_MILLISECONDS,
@@ -92,7 +94,7 @@ export class PresenceReads {
     };
     const after =
       cursor === undefined ? undefined : this.deps.cursors.decode(PRESENCE_CURSOR, scope, cursor);
-    const muster = await this.muster(reader, projectId);
+    const muster = await this.lists(reader, projectId);
     const onSite = [...muster.accountedFor, ...muster.lowAssurance]
       .sort(newestFirst)
       // The cursor is the last entry shown; the page goes on with what sorts behind it.
@@ -112,24 +114,41 @@ export class PresenceReads {
               })
             : null,
       },
-      complete: muster.complete,
+      // Only the swipe limit cuts this list; silent gates are told on the muster.
+      complete: muster.readAll,
     };
   }
 
+  /** The evacuation list. A silent gate makes it incomplete: people may be inside unrecorded. */
   async muster(reader: PresenceReader, projectId: string): Promise<Muster> {
+    const { readAll, now, ...lists } = await this.lists(reader, projectId);
+    const gates = (await this.inScope(reader, projectId, (tx) => activeGates(tx, projectId))).map(
+      ({ deviceId, name, lastReceivedAt }) => ({
+        deviceId,
+        name,
+        lastReceivedAt: lastReceivedAt?.toISOString() ?? null,
+        silent: gateIsSilent(lastReceivedAt, now),
+      }),
+    );
+    return { ...lists, gates, complete: readAll && gates.every((gate) => !gate.silent) };
+  }
+
+  /** Who is inside now; `readAll` is false when there were more swipes than one answer reads. */
+  private async lists(reader: PresenceReader, projectId: string) {
     const now = this.deps.clock.now();
     const { swipes, complete } = await this.inScope(reader, projectId, (tx) =>
       this.swipes(tx, reader, projectId, new Date(now.getTime() - LOOKBACK_MILLISECONDS)),
     );
     const lists = musterOf(swipes, now);
     return {
+      now,
       at: now.toISOString(),
       accountedFor: lists.accountedFor.map(toPresent).sort(newestFirst),
       lowAssurance: lists.lowAssurance.map(toPresent).sort(newestFirst),
       unconfirmed: lists.unconfirmed
         .map((swipe) => ({ ...toPresent(swipe), reason: swipe.unverifiedReason }))
         .sort(newestFirst),
-      complete,
+      readAll: complete,
     };
   }
 
@@ -299,11 +318,9 @@ export class PresenceReads {
     );
     const complete = past.complete && future.complete;
     if (!complete) this.deps.onTruncated(projectId, orgId);
-    // A correction may have moved a swipe out of the span it was read in.
-    const inSpan = [...believed, ...past.swipes].filter(
-      (swipe) => swipe.time >= from && (to === undefined || swipe.time < to),
-    );
-    return { swipes: inSpan, complete };
+    // A correction may move a swipe out of the span it was read in: every rule in `day-rules.ts`
+    // bounds its own window, so nothing is filtered by time here.
+    return { swipes: [...believed, ...past.swipes], complete };
   }
 
   private inScope<T>(

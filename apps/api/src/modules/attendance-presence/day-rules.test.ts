@@ -154,6 +154,12 @@ describe('late arrivals', () => {
     expect(ids(lateArrivals(swipes, window))).toEqual([]);
   });
 
+  it('is not hidden by an exit nobody swiped the day before', () => {
+    const swipes = [swipe('a', 'in', at('06', '08:30')), swipe('a', 'in', at('07', '09:00'))];
+
+    expect(ids(lateArrivals(swipes, dayWindow(civilDate('2027-03-07'))))).toEqual(['a']);
+  });
+
   it('ignores an unconfirmed arrival', () => {
     const swipes = [swipe('a', 'in', at('07', '09:00'), { state: 'unverified' })];
 

@@ -5,6 +5,7 @@ import type {
   CosignRequest,
 } from '../src/modules/attendance-events/attendance-event.contract.js';
 import { PresenceReads } from '../src/modules/attendance-presence/index.js';
+import { expectedWorkers } from '../src/modules/roster/index.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { RequestValidationError } from '../src/platform/errors/request-validation.error.js';
 import { systemClock } from '../src/platform/events/clock.js';
@@ -18,6 +19,7 @@ import {
   SUB,
   WORKERS,
   activeDevice,
+  onRoster,
   post,
   startAttendanceScene,
   swipe,
@@ -299,5 +301,158 @@ describe('swipes dated ahead of the server', () => {
     const muster = await readsAt(dubai('26', '08:00'), 2).muster(as(MAIN), PROJECT_A1);
 
     expect(workersOn(muster.accountedFor)).toEqual([WORKERS.main]);
+  });
+});
+
+describe('a gate that has gone quiet', () => {
+  const heardAt = (time: Date | null) =>
+    fixture.adminExec('update attendance_devices set last_received_at = $1 where id = $2', [
+      time,
+      gate.id,
+    ]);
+  const musterAt = (time: Date) => readsAt(time).muster(as(MAIN), PROJECT_A1);
+  const ofGate = async (time: Date) => {
+    const muster = await musterAt(time);
+    return { muster, line: muster.gates.find((each) => each.deviceId === gate.id) };
+  };
+
+  it('is noted by every batch the gate sends, a repeated one too', async () => {
+    const batch = [scan(WORKERS.main, 'out', dubai('27', '07:00'))];
+    await post(gate, batch);
+    await heardAt(null);
+    await post(gate, batch);
+
+    const { rows } = await fixture.postgres.adminPool.query<{ heard: Date | null }>(
+      'select last_received_at as heard from attendance_devices where id = $1',
+      [gate.id],
+    );
+
+    expect(Date.now() - (rows[0]?.heard?.getTime() ?? 0)).toBeLessThan(60_000);
+  });
+
+  it('makes the muster say it may be incomplete, with the time it was last heard', async () => {
+    await heardAt(dubai('12', '07:45'));
+
+    const onTime = await ofGate(dubai('12', '08:00'));
+    const late = await ofGate(dubai('12', '08:01'));
+
+    expect(onTime.line).toEqual({
+      deviceId: gate.id,
+      name: 'Gate turnstile',
+      lastReceivedAt: dubai('12', '07:45').toISOString(),
+      silent: false,
+    });
+    expect(late.line).toMatchObject({ silent: true });
+    expect(late.muster.complete).toBe(false);
+  });
+
+  it('counts a gate never heard from as quiet, and a gate that is not active not at all', async () => {
+    const other = await activeDevice();
+    await heardAt(null);
+
+    const both = await musterAt(dubai('12', '08:00'));
+    await fixture.adminExec(
+      `update attendance_devices set status = 'suspended', suspended_by = approved_by,
+         suspended_at = now(), suspend_reason = 'faulty' where id = any($1::uuid[])`,
+      [[other.id]],
+    );
+    const after = await musterAt(dubai('12', '08:00'));
+
+    expect(both.gates.filter((each) => [gate.id, other.id].includes(each.deviceId))).toEqual([
+      expect.objectContaining({ lastReceivedAt: null, silent: true }),
+      expect.objectContaining({ lastReceivedAt: null, silent: true }),
+    ]);
+    const listed = after.gates.map((each) => each.deviceId);
+    expect(listed).toContain(gate.id);
+    expect(listed).not.toContain(other.id);
+  });
+});
+
+describe('who was expected on a day', () => {
+  const expected = () =>
+    fixture.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: MAIN },
+      (tx) => expectedWorkers(tx, PROJECT_A1, '2025-03-12'),
+    );
+  const person = (suffix: string) => `c0000000-0000-4000-8000-0000000000${suffix}`;
+  const add = async (suffix: string, changes: string) => {
+    await onRoster(person(suffix), MAIN, MAIN, null);
+    await fixture.adminExec(
+      `update ${changes} where ${changes.startsWith('worker') ? 'id' : 'worker_id'} = $1`,
+      [person(suffix)],
+    );
+  };
+
+  it.each([
+    ['only planned', '31', "project_person set status = 'planned'"],
+    ['starting later', '32', "project_person set from_date = '2025-03-13'"],
+    ['already gone', '33', "project_person set status = 'ended', to_date = '2025-03-11'"],
+    ['offboarded', '34', "worker set status = 'offboarded'"],
+  ])('leaves out a worker who is %s', async (_name, suffix, changes) => {
+    await add(suffix, changes);
+
+    expect((await expected()).map((each) => each.workerId)).not.toContain(person(suffix));
+  });
+
+  it('takes the newer of two assignments that cover the day', async () => {
+    await add('35', "project_person set status = 'ended', to_date = '2025-03-31'");
+    await fixture.adminExec(
+      `insert into trade (tenant_id, code, name_en, name_ar) values ($1, 'welder', 'Welder', 'لحام')`,
+      [TENANT_A],
+    );
+    await fixture.adminExec(
+      `insert into project_person (tenant_id, project_id, owner_org_id, employer_org_id, worker_id,
+         trade_id, from_date, status)
+       select $1, $2, $3, $3, $4, t.id, '2025-03-01', 'active' from trade t
+       where t.tenant_id = $1 and t.code = 'welder'`,
+      [TENANT_A, PROJECT_A1, MAIN, person('35')],
+    );
+
+    const found = (await expected()).find((each) => each.workerId === person('35'));
+
+    expect(found?.tradeCode).toBe('welder');
+  });
+});
+
+describe('what only some rows may reach', () => {
+  it('counts no manpower from an arrival nobody has confirmed', async () => {
+    const before = await readsAt(dubai('24', '12:00')).manpower(as(MAIN), PROJECT_A1);
+    await fixture.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: MAIN },
+      (tx) =>
+        new AttendanceEntryService(fixture.database, new AuditWriter()).recordIn(
+          tx,
+          { tenantId: TENANT_A, orgId: MAIN, userId: ACTOR },
+          PROJECT_A1,
+          {
+            workerId: WORKERS.main,
+            occurredAt: dubai('24', '07:00').toISOString(),
+            direction: 'in',
+            reason: 'FORGOT_TO_SWIPE',
+          },
+        ),
+    );
+
+    const after = await readsAt(dubai('24', '12:00')).manpower(as(MAIN), PROJECT_A1);
+
+    expect(before.total).toBe(0);
+    expect(after.total).toBe(0);
+  });
+
+  it('calls nobody late on a day off, and nobody late or absent on a holiday', async () => {
+    await post(gate, [scan(WORKERS.main, 'in', dubai('22', '11:00'))]);
+    const saturday = await readsAt(dubai('22', '12:00')).late(as(MAIN), PROJECT_A1);
+    const working = await readsAt(dubai('25', '12:00')).absent(as(MAIN), PROJECT_A1);
+    await fixture.adminExec(
+      `insert into tenant_calendar_holiday (tenant_id, holiday_date, label)
+       values ($1, '2025-03-25', 'Synthetic holiday')`,
+      [TENANT_A],
+    );
+
+    const holiday = await readsAt(dubai('25', '12:00')).absent(as(MAIN), PROJECT_A1);
+
+    expect(saturday).toMatchObject({ workingDay: false, data: [] });
+    expect(working.data.length).toBeGreaterThan(0);
+    expect(holiday).toMatchObject({ workingDay: false, data: [] });
   });
 });

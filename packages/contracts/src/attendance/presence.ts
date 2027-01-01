@@ -69,7 +69,18 @@ export const musterSchema = z.strictObject({
   lowAssurance: z.array(presentSchema),
   /** Possibly on site: an arrival nobody has confirmed. */
   unconfirmed: z.array(presentSchema.extend({ reason: z.string().nullable() })),
-  complete,
+  /** Every active gate of the project, with when the server last heard from it. */
+  gates: z.array(
+    z.strictObject({
+      deviceId: z.uuid(),
+      name: z.string(),
+      lastReceivedAt: z.iso.datetime().nullable(),
+      /** Nothing for longer than the limit: its arrivals may be missing from the lists. */
+      silent: z.boolean(),
+    }),
+  ),
+  /** False when a gate is silent, or there were more swipes than one answer reads. */
+  complete: z.boolean(),
 });
 export type Muster = z.infer<typeof musterSchema>;
 

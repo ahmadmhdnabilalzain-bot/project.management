@@ -16,13 +16,69 @@
 -- A correction is granted to the holder only, so without this another company's gate would keep
 -- showing the swipe the holder put right.
 --
--- Data: no row is changed.
--- Rollback: DROP FUNCTION "attendance_presence_counts"(), "attendance_presence_counts_at"(
+-- attendance_devices.last_received_at is when the server last accepted a batch from a gate, so the
+-- muster can say that a gate is silent and the list may miss people.
+--
+-- Data: the new column is NULL on every device until it next sends; such a gate reads as silent.
+-- Rollback: ALTER TABLE "attendance_devices" DROP COLUMN "last_received_at"; DROP FUNCTION "attendance_presence_counts"(), "attendance_presence_counts_at"(
 -- timestamptz), "attendance_superseded"(uuid[]); DROP POLICY "roster_definer_read" ON
 -- "attendance_event", "attendance_event_decision" and "record_party_grant"; REVOKE ALL ON those
 -- tables FROM "pm_roster_definer".
 -- Nothing changes with these three lines: they name the tables whose policies this draft changes,
 -- which the schema check asks of a draft.
+ALTER TABLE "attendance_devices" ADD COLUMN "last_received_at" timestamp with time zone;--> statement-breakpoint
+GRANT UPDATE ("last_received_at") ON "attendance_devices" TO "pm_app";--> statement-breakpoint
+-- The device guard of 0019, unchanged but for the new column among ingest's own.
+CREATE OR REPLACE FUNCTION "attendance_device_acting_organisation"() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  acting uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+  device record;
+  stops boolean;
+BEGIN
+  IF current_user <> 'pm_app' THEN
+    RETURN NEW;
+  END IF;
+  IF TG_TABLE_NAME = 'attendance_devices' THEN
+    -- Everything but ingest's own three columns is a management write.
+    IF TG_OP = 'UPDATE' AND to_jsonb(NEW) - 'last_seq' - 'last_received_at' - 'updated_at'
+        = to_jsonb(OLD) - 'last_seq' - 'last_received_at' - 'updated_at' THEN
+      RETURN NEW;
+    END IF;
+    device := NEW;
+    stops := TG_OP = 'UPDATE' AND NEW.status IN ('suspended', 'revoked');
+  ELSE
+    SELECT * INTO device FROM attendance_devices WHERE tenant_id = NEW.tenant_id AND id = NEW.device_id;
+    stops := TG_OP = 'UPDATE' AND NEW.state = 'revoked';
+  END IF;
+  IF acting = device.owner_org_id THEN
+    RETURN NEW;
+  END IF;
+  IF acting IS NOT NULL
+     AND EXISTS (
+       SELECT 1 FROM participants AS main
+       WHERE main.tenant_id = device.tenant_id AND main.project_id = device.project_id
+         AND main.organisation_id = acting AND main.party_type = 'main_contractor'
+         AND main.status = 'active' AND main.deleted_at IS NULL)
+     AND EXISTS (
+       SELECT 1 FROM participants AS employer
+       WHERE employer.tenant_id = device.tenant_id AND employer.project_id = device.project_id
+         AND employer.organisation_id = device.owner_org_id AND employer.access_mode = 'record_only'
+         AND (stops OR (employer.status = 'active' AND employer.deleted_at IS NULL)))
+     AND NOT EXISTS (
+       SELECT 1 FROM participants AS employer
+       WHERE employer.tenant_id = device.tenant_id AND employer.project_id = device.project_id
+         AND employer.organisation_id = device.owner_org_id AND employer.access_mode <> 'record_only'
+         AND employer.status = 'active' AND employer.deleted_at IS NULL)
+  THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'the acting organisation may not manage this device'
+    USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'attendance_device_acting_organisation';
+END;
+$$;--> statement-breakpoint
 ALTER TABLE "attendance_event" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "attendance_event_decision" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "record_party_grant" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

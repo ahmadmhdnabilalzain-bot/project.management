@@ -256,7 +256,11 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     );
   }
 
-  setLastSeq(_tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void> {
+  noteBatch(
+    _tx: TenantTransaction,
+    deviceId: string,
+    { lastSeq }: { readonly lastSeq: number; readonly receivedAt: Date },
+  ): Promise<void> {
     this.lastSeq.set(deviceId, lastSeq);
     return Promise.resolve();
   }

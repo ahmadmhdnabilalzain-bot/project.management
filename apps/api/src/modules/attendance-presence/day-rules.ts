@@ -15,6 +15,8 @@ export const DAY_RULES = {
   maxShiftHours: 16,
   /** How far ahead of the server a verified swipe may be dated: the ingest's skew limit. */
   clockAheadMinutes: 5,
+  /** A gate heard from longer ago than this is silent: the muster may miss people (design 06). */
+  gateSilentAfterMinutes: 15,
 } as const;
 
 const MINUTE = 60_000;
@@ -29,6 +31,12 @@ export interface SwipeFact {
   /** `verified` counts. `unverified` waits for a person; a refused swipe is not passed in. */
   readonly state: 'verified' | 'unverified';
   readonly assurance: Assurance | null;
+}
+
+/** True when nothing was received from a gate for longer than the limit, or ever. */
+export function gateIsSilent(lastReceivedAt: Date | null, now: Date): boolean {
+  const limit = DAY_RULES.gateSilentAfterMinutes * MINUTE;
+  return lastReceivedAt === null || now.getTime() - lastReceivedAt.getTime() > limit;
 }
 
 export interface DayWindow {
@@ -127,8 +135,9 @@ const arrivalOn = (swipe: SwipeFact, { start, end }: DayWindow) =>
   swipe.direction === 'in' && swipe.time >= start && swipe.time < end;
 
 /**
- * The first verified arrival of each person who was late. Someone already inside when the day began
- * (a night shift) is not late for coming back from a break.
+ * The first verified arrival of each person who was late. Someone carried over from a night shift
+ * is not late for coming back from a break: inside at midnight, and the first swipe of the day is
+ * the way out. Without that `out`, being inside at midnight is an exit nobody swiped.
  */
 export function lateArrivals<Swipe extends SwipeFact>(
   swipes: readonly Swipe[],
@@ -137,10 +146,15 @@ export function lateArrivals<Swipe extends SwipeFact>(
   const late: Swipe[] = [];
   for (const own of byPerson(swipes).values()) {
     const first = own.find((swipe) => swipe.state === 'verified' && arrivalOn(swipe, window));
-    const carriedOver = insideAt(
-      own.filter((swipe) => swipe.time < window.start),
-      window.start,
+    const firstOfDay = own.find(
+      (swipe) => swipe.state === 'verified' && swipe.time >= window.start,
     );
+    const carriedOver =
+      firstOfDay?.direction === 'out' &&
+      insideAt(
+        own.filter((swipe) => swipe.time < window.start),
+        window.start,
+      );
     if (first !== undefined && !carriedOver && first.time > window.lateAfter) late.push(first);
   }
   return late;

@@ -103,3 +103,45 @@ describe('the presence routes through a signed-in session', () => {
     expect(response.statusCode, response.body).toBe(400);
   });
 });
+
+// Last, because these take companies off the project.
+describe('a contractor that lost its place', () => {
+  const SET_STATUS = 'update participants set status = $1 where id = $2';
+
+  it('once suspended, still reads its own people and nobody else’s (RULINGS section 15)', async () => {
+    await fixture.adminExec(SET_STATUS, ['suspended', contractor.participantId]);
+
+    for (const route of ROUTES) {
+      const response = await get(contractor, route);
+
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.body).not.toContain(workerOf('23'));
+    }
+    expect((await get(contractor, 'muster')).body).toContain(workerOf('21'));
+  });
+
+  it('cannot be removed while it alone holds records', async () => {
+    const removal = fixture.adminExec(SET_STATUS, ['removed', contractor.participantId]);
+
+    await expect(removal).rejects.toThrow('only originator');
+  });
+
+  it('once removed, is answered not found by every route', async () => {
+    // Without records the removal goes through as it stands.
+    await fixture.adminExec(SET_STATUS, ['removed', bystander.participantId]);
+    // With records only a hand-over allows it; forced here to prove the read side on its own.
+    await fixture.adminExec(
+      `begin; set local session_replication_role = replica;
+       update participants set status = 'removed' where id = '${contractor.participantId}';
+       commit`,
+    );
+
+    for (const who of [bystander, contractor]) {
+      for (const route of ROUTES) {
+        const response = await get(who, route);
+
+        expect(response.statusCode, `${route} ${response.body}`).toBe(404);
+      }
+    }
+  });
+});
