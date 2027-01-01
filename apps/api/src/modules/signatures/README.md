@@ -81,8 +81,9 @@ The browser hashes the file, so the file is never uploaded. The bundle is refuse
 `SIGNATURE_SUBJECT_NOT_VISIBLE`) when an earlier signature of the record is of a step the caller does
 not read, because its envelope would say that the step was signed, and when.
 
-Every check is one `signature.verification_run` audit event, and thirty a minute is the limit for one
-person. An `invalid` verdict adds `signature.verification_failed`, and a bundle
+Every check is one `signature.verification_run` audit event, and one that is refused after the route
+admitted the caller is one `signature.verification_refused` event with the problem code. Thirty of the
+two together a minute is the limit for one person. An `invalid` verdict adds `signature.verification_failed`, and a bundle
 `signature.evidence_exported`.
 
 | Refusal                       | Cause                                                                                  |

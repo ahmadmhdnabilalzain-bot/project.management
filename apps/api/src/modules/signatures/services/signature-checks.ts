@@ -12,7 +12,8 @@ import type { Database } from '../../../platform/database/database.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
-import { statedStepOf } from '../domain/stated-step.js';
+import { DomainError } from '../../../platform/errors/domain-error.js';
+import { statedStepOf, statesFile } from '../domain/stated-step.js';
 import type { StoredSignature } from '../domain/verify-stored.js';
 import type { SignatureReading } from '../ports.js';
 import { recentActions } from '../recent-actions.repository.js';
@@ -31,6 +32,7 @@ export const CHECKS_PER_MINUTE = 30;
 export const MAX_FILE_MATCHES = 50;
 
 const CHECK_RUN = 'signature.verification_run';
+const CHECK_REFUSED = 'signature.verification_refused';
 const CHECK_FAILED = 'signature.verification_failed';
 const EVIDENCE_EXPORTED = 'signature.evidence_exported';
 
@@ -142,19 +144,35 @@ export class SignatureChecks {
     });
   }
 
-  /** Every check is counted before it is answered, under a lock on the person. */
-  private run<T>(caller: CheckCaller, work: (tx: TenantTransaction) => Promise<T>): Promise<T> {
-    return this.dependencies.database.withScope(caller.scope, async (tx) => {
+  /**
+   * Every check is counted under a lock on the person, and so is every refusal: otherwise asking
+   * for what is not there would be free. A refusal is committed with its count and thrown after.
+   */
+  private async run<T>(
+    caller: CheckCaller,
+    work: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    const done = await this.dependencies.database.withScope(caller.scope, async (tx) => {
       const recent = await recentActions(
         tx,
-        { userId: caller.principal.userId, action: CHECK_RUN },
+        { userId: caller.principal.userId, actions: [CHECK_RUN, CHECK_REFUSED] },
         () => this.dependencies.audit.now(),
       );
       if (recent.made >= CHECKS_PER_MINUTE) {
         throw new SigningRateLimitedError(recent.oldestLeavesInSeconds);
       }
-      return work(tx);
+      try {
+        return { answer: await work(tx) };
+      } catch (error) {
+        // A refusal is decided before anything is written; a failure of the database is not one.
+        if (!(error instanceof DomainError)) throw error;
+        const project = { recordType: 'project', recordId: caller.projectId };
+        await this.record(tx, caller, CHECK_REFUSED, project, { code: error.code });
+        return { refusal: error };
+      }
     });
+    if ('refusal' in done) throw done.refusal;
+    return done.answer;
   }
 
   /** 404 for a signature the caller may not know of, 403 for one they may not verify. */
@@ -261,6 +279,10 @@ export class SignatureChecks {
         found.push(
           ...onRecord
             .filter((row) => statedStepOf(row.statement).stepId === file.stepId)
+            // An upload counts only where the signature lists the copy that was made from it.
+            .filter(
+              (row) => file.signedAs === undefined || statesFile(row.statement, file.signedAs),
+            )
             .map((row) => ({ ...row, relation: file.relation })),
         );
       }

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { grtDocumentJobs, grtDocumentRenderJobs } from '../../../platform/database/schema/index.js';
 import type { AcrLevel } from '../../../platform/authz/step-up.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -57,7 +57,11 @@ async function filesWithHash(
   { projectId, sha256 }: { readonly projectId: string; readonly sha256: string },
 ): Promise<FileOfStep[]> {
   const uploads = await tx
-    .select(stepsHolding)
+    .select({
+      ...stepsHolding,
+      documentVersionId: grtDocumentJobs.attachmentId,
+      copySha256: grtDocumentJobs.resultSha256,
+    })
     .from(grtDocumentJobs)
     .innerJoin(submittalRevisions, eq(submittalRevisions.id, grtDocumentJobs.recordId))
     .innerJoin(
@@ -69,6 +73,8 @@ async function filesWithHash(
         eq(grtDocumentJobs.projectId, projectId),
         eq(grtDocumentJobs.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
         eq(grtDocumentJobs.sourceSha256, sha256),
+        // Only a copy that was made can have been signed.
+        isNotNull(grtDocumentJobs.resultSha256),
       ),
     );
   const generated = await tx
@@ -86,7 +92,12 @@ async function filesWithHash(
       ),
     );
   return [
-    ...uploads.map((row) => ({ ...row, relation: 'source' as const })),
+    ...uploads.map(({ documentVersionId, copySha256, ...step }) => ({
+      ...step,
+      relation: 'source' as const,
+      // Non-null by the condition above.
+      signedAs: { documentVersionId, sha256: copySha256 ?? '' },
+    })),
     ...generated.map((row) => ({ ...row, relation: 'generated' as const })),
   ];
 }

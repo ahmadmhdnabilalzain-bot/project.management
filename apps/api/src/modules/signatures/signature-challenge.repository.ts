@@ -37,10 +37,10 @@ export function recentChallenges(
   userId: string,
   clock: () => Date,
 ): Promise<RecentActions> {
-  return recentActions(tx, { userId, action: CREATED }, clock);
+  return recentActions(tx, { userId, actions: [CREATED] }, clock);
 }
 
 /** The query of {@link recentChallenges}, for the test of its plan. */
 export function recentChallengesQuery(userId: string, now: Date): SQL {
-  return recentActionsQuery({ userId, action: CREATED }, now);
+  return recentActionsQuery({ userId, actions: [CREATED] }, now);
 }

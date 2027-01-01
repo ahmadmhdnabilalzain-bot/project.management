@@ -76,6 +76,11 @@ export interface FileOfStep {
   readonly recordId: string;
   readonly stepId: string;
   readonly relation: Exclude<SignatureFileRelation, 'signed'>;
+  /**
+   * For a file that reached the signer as a copy: the entry the sealed statement must list, so that
+   * a file that was on the record but not among what was signed is tied to no signature.
+   */
+  readonly signedAs?: { readonly documentVersionId: string; readonly sha256: string };
 }
 
 /** How a record's signatures are read after they were made. */

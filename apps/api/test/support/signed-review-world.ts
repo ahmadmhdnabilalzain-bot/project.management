@@ -27,6 +27,7 @@ export const PEOPLE = {
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   rival: { org: RIVAL, role: 'contractor_document_controller' },
   controller: { org: IDS.consultant, role: 'consultant_document_controller' },
+  manager: { org: IDS.contractor, role: 'project_manager' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -143,7 +144,7 @@ export const browserOf = (who: Person): Browser => {
 
 export function call(
   who: Person,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   options: { body?: object; version?: number; key?: string } = {},
 ) {
@@ -168,7 +169,7 @@ export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   return response.json<SubmittalDetail>();
 }
 
-async function uploaded(revisionId: string): Promise<string> {
+async function uploaded(revisionId: string, sha256 = 'a'.repeat(64)): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
@@ -187,7 +188,7 @@ async function uploaded(revisionId: string): Promise<string> {
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
     id,
-    'a'.repeat(64),
+    sha256,
   ]);
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
   return id;
@@ -199,8 +200,25 @@ export const openStep = async (who: Person, id: string) => {
   return open;
 };
 
+interface Drafted {
+  /** The hash of one more file, named on the draft and removed again before it is sent. */
+  readonly removedBeforeSending?: string;
+}
+
+async function nameFile(id: string, attachmentId: string, role: string): Promise<void> {
+  const { rowVersion } = await read('engineer', id);
+  const named = await call('engineer', 'PUT', `/submittals/${id}/files/${attachmentId}`, {
+    body: { role },
+    version: rowVersion,
+  });
+  expect(named.statusCode, named.body).toBe(200);
+}
+
 /** A submittal as sent, waiting for the contractor's own check. */
-export async function sentToTheCheck(): Promise<{ id: string; revisionId: string }> {
+export async function sentToTheCheck({ removedBeforeSending }: Drafted = {}): Promise<{
+  id: string;
+  revisionId: string;
+}> {
   const created = await call('engineer', 'POST', '/submittals', {
     body: {
       kind: 'mas',
@@ -213,16 +231,21 @@ export async function sentToTheCheck(): Promise<{ id: string; revisionId: string
   expect(created.statusCode, created.body).toBe(201);
   const { id, revisionId } = created.json<SubmittalDetail>();
   for (const role of ['datasheet', 'compliance_statement']) {
-    const { rowVersion } = await read('engineer', id);
-    const named = await call(
-      'engineer',
-      'PUT',
-      `/submittals/${id}/files/${await uploaded(revisionId)}`,
-      { body: { role }, version: rowVersion },
-    );
-    expect(named.statusCode, named.body).toBe(200);
+    await nameFile(id, await uploaded(revisionId), role);
   }
+  const removed =
+    removedBeforeSending === undefined
+      ? undefined
+      : await uploaded(revisionId, removedBeforeSending);
+  if (removed !== undefined) await nameFile(id, removed, 'supporting');
   await makeCopies(revisionId);
+  if (removed !== undefined) {
+    const { rowVersion } = await read('engineer', id);
+    const dropped = await call('engineer', 'DELETE', `/submittals/${id}/files/${removed}`, {
+      version: rowVersion,
+    });
+    expect(dropped.statusCode, dropped.body).toBe(200);
+  }
   const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
     version: (await read('engineer', id)).rowVersion,
   });
@@ -231,8 +254,10 @@ export async function sentToTheCheck(): Promise<{ id: string; revisionId: string
 }
 
 /** A submittal that passed the contractor's check and waits for the consultant. */
-export async function waitingForConsultant(): Promise<{ id: string; revisionId: string }> {
-  const { id, revisionId } = await sentToTheCheck();
+export async function waitingForConsultant(
+  drafted?: Drafted,
+): Promise<{ id: string; revisionId: string }> {
+  const { id, revisionId } = await sentToTheCheck(drafted);
   const open = await openStep('checker', id);
   const checked = await call('checker', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
     body: { outcome: 'approved' },
@@ -299,8 +324,8 @@ export const count = async (sql: string, values: unknown[]): Promise<number> => 
 };
 
 /** The consultant signs code C on a submittal that waits for them. */
-export async function signedReturn(): Promise<string> {
-  const { id } = await waitingForConsultant();
+export async function signedReturn(drafted?: Drafted): Promise<string> {
+  const { id } = await waitingForConsultant(drafted);
   const open = await openStep('resident', id);
   await signAndDecide('resident', id, open, 'return_record', 'revise_and_resubmit');
   return id;

@@ -159,6 +159,15 @@ describe('find the signatures behind a file', () => {
     expect(await matches('checker', sha256)).toEqual([]);
   });
 
+  it('does not tie a signature to an upload that was taken off the draft before it', async () => {
+    const removed = createHash('sha256').update('taken off the draft').digest('hex');
+    const other = await signedReturn({ removedBeforeSending: removed });
+
+    expect(await matches('checker', removed)).toEqual([]);
+    // The files that stayed on that draft are still found as what its signature was made from.
+    expect((await matches('checker', UPLOAD_SHA)).map((match) => match.recordId)).toContain(other);
+  });
+
   it('finds nothing for a company that cannot read the record', async () => {
     expect(await matches('rival', COPY_SHA)).toEqual([]);
     expect(await matches('rival', STAMPED_SHA)).toEqual([]);
@@ -317,7 +326,9 @@ describe('a signature of a step whose result stays with its company', () => {
 
 describe('the limit on checks', () => {
   it('stops a person after thirty checks in a minute, and says how long to wait', async () => {
-    const made = await audited('signature.verification_run', 'controller');
+    const made =
+      (await audited('signature.verification_run', 'controller')) +
+      (await audited('signature.verification_refused', 'controller'));
     for (let n = made; n < 30; n += 1) {
       expect((await checkFile('controller', COPY_SHA)).statusCode).toBe(200);
     }
@@ -328,5 +339,17 @@ describe('the limit on checks', () => {
     expect(response.json()).toMatchObject({ code: 'RATE_LIMITED' });
     expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
     expect((await checkFile('checker', COPY_SHA)).statusCode).toBe(200);
+  });
+
+  it('counts the checks it refuses, so that asking for what is not there is limited too', async () => {
+    const unknown = randomUUID();
+    for (let n = 0; n < 30; n += 1) {
+      expect((await verify('manager', unknown)).statusCode).toBe(404);
+    }
+
+    const response = await verify('manager', unknown);
+
+    expect(response.statusCode, response.body).toBe(429);
+    expect(await audited('signature.verification_refused', 'manager')).toBe(30);
   });
 });

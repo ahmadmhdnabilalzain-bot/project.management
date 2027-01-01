@@ -1,13 +1,19 @@
-import { type SQL, sql } from 'drizzle-orm';
+import { inArray, type SQL, sql } from 'drizzle-orm';
 import { auditEvents } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 /**
- * How often one person did one thing in the last minute, in every company and project of the
+ * How often one person did a thing in the last minute, in every company and project of the
  * installation: counted in the audit chain, which the tenant reads as a whole.
  */
 
 const WINDOW_MS = 60_000;
+
+export interface Asked {
+  readonly userId: string;
+  /** Counted together; the first one names the lock. */
+  readonly actions: readonly [string, ...string[]];
+}
 
 export interface RecentActions {
   readonly made: number;
@@ -18,10 +24,7 @@ export interface RecentActions {
  * The query of {@link recentActions}, so that a test can ask the database for its plan. The
  * cutoff is a bound value: a volatile `clock_timestamp()` there would read the whole log.
  */
-export function recentActionsQuery(
-  asked: { readonly userId: string; readonly action: string },
-  now: Date,
-): SQL {
+export function recentActionsQuery(asked: Asked, now: Date): SQL {
   const since = new Date(now.getTime() - WINDOW_MS).toISOString();
   return sql`
     select count(*)::int as made,
@@ -29,7 +32,7 @@ export function recentActionsQuery(
       from ${auditEvents}
      where ${auditEvents.occurredAt} > ${since}::timestamptz
        and ${auditEvents.actorId} = ${asked.userId}
-       and ${auditEvents.action} = ${asked.action}`;
+       and ${inArray(auditEvents.action, [...asked.actions])}`;
 }
 
 /**
@@ -38,11 +41,11 @@ export function recentActionsQuery(
  */
 export async function recentActions(
   tx: TenantTransaction,
-  asked: { readonly userId: string; readonly action: string },
+  asked: Asked,
   clock: () => Date,
 ): Promise<RecentActions> {
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`${asked.action}:${asked.userId}`}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${`${asked.actions[0]}:${asked.userId}`}, 0))`,
   );
   const now = clock();
   const { rows } = await tx.execute<{ made: number; oldest_ms: number | null }>(
