@@ -48,6 +48,7 @@ const ROLES = {
   t_notification_member: [
     'create role t_notification_member login in role pm_app, pm_notification_definer',
   ],
+  t_chat_member: ['create role t_chat_member login in role pm_app, pm_chat'],
   t_contract_member: ['create role t_contract_member login in role pm_app, pm_contract_definer'],
   t_roster_member: ['create role t_roster_member login in role pm_app, pm_roster_definer'],
   t_tender_member: ['create role t_tender_member login in role pm_app, pm_tender_party'],

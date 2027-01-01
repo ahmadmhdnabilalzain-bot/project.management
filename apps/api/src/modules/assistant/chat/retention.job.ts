@@ -6,7 +6,7 @@
 import { sql } from 'drizzle-orm';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
-import { installationTenant } from '../../../platform/installation/installation-tenant.js';
+import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import { defineJob } from '../../../platform/jobs/define-job.js';
 
 const BATCH = 500;
@@ -42,8 +42,8 @@ export const assistantRetentionJob = defineJob({
   timeLimitMs: 120_000,
   create: ({ database }) => ({
     run: async () => {
-      const tenantId = await installationTenant(database);
-      return { purged: tenantId === null ? 0 : await purgeConversations(database, tenantId) };
+      const tenantId = await tenantOfInstallation(database);
+      return { purged: tenantId === undefined ? 0 : await purgeConversations(database, tenantId) };
     },
   }),
 });
