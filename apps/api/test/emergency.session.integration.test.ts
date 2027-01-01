@@ -234,6 +234,14 @@ describe('setting up and confirming', () => {
 });
 
 describe('the call lists', () => {
+  it('says a confirmed plan changed when a line does', async () => {
+    ok(await post('hse', '/emergency-plan/confirm'));
+    const added = ok(await post('hse', '/emergency-entries', line('utility_strike', named())));
+    expect(added.plan?.changedSinceConfirmation).toBe(true);
+    const again = ok(await post('manager', '/emergency-plan/confirm'));
+    expect(again.plan?.changedSinceConfirmation).toBe(false);
+  });
+
   it('adds a line at the end and leaves a repeat alone', async () => {
     const key = randomUUID();
     const body = line('fire', named());

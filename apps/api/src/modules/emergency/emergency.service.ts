@@ -10,7 +10,7 @@ import { addDays, dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type EmergencyViewer, type Standing, standingOf } from './emergency.access.js';
-import { phoneHash, record } from './emergency.audit.js';
+import { record } from './emergency.audit.js';
 import {
   emergencyNotFound,
   planEmpty,
@@ -145,7 +145,6 @@ export class EmergencyService extends EmergencyWrites {
     await this.markChanged(tx, viewer, plan);
     await record(audit, tx, viewer, 'emergency.entry_created', 'emergency_entry', entry.id, {
       emergencyKind: entry.emergencyKind,
-      phoneSha256: phoneHash(entry.phone),
     });
     return this.tree(tx, viewer, standing);
   }
@@ -179,65 +178,9 @@ export class EmergencyService extends EmergencyWrites {
       entryId,
       {
         rowVersion: entry.rowVersion + 1,
-        ...(columns.phone === entry.phone
-          ? {}
-          : {
-              phoneSha256Before: phoneHash(entry.phone),
-              phoneSha256After: phoneHash(columns.phone),
-            }),
+        phoneChanged: columns.phone !== entry.phone,
       },
     );
-    return this.tree(tx, viewer, standing);
-  }
-
-  async retireEntry(
-    tx: TenantTransaction,
-    viewer: EmergencyViewer,
-    entryId: string,
-    reason: string,
-  ): Promise<EmergencyPlanView> {
-    const { standing, plan } = await this.edit(tx, viewer);
-    const entry = await this.entry(tx, viewer, entryId);
-    this.deps.moneyGuard.checkAll({ reason });
-    await this.deps.repository.changeEntry(tx, entry, {
-      status: 'retired',
-      retiredReason: reason,
-      ...this.stamp(viewer),
-    });
-    await this.markChanged(tx, viewer, plan);
-    await record(
-      this.deps.audit,
-      tx,
-      viewer,
-      'emergency.entry_retired',
-      'emergency_entry',
-      entryId,
-    );
-    return this.tree(tx, viewer, standing);
-  }
-
-  async reorder(
-    tx: TenantTransaction,
-    viewer: EmergencyViewer,
-    { emergencyKind, entryIds }: ReorderEmergencyEntries,
-  ): Promise<EmergencyPlanView> {
-    const { standing, plan } = await this.edit(tx, viewer);
-    const { repository, audit } = this.deps;
-    const onList = (await repository.entries(tx, viewer.projectId)).filter(
-      (entry) => entry.emergencyKind === emergencyKind,
-    );
-    const named = new Set(entryIds);
-    const whole =
-      named.size === entryIds.length &&
-      onList.length === entryIds.length &&
-      onList.every(({ id }) => named.has(id));
-    if (!whole) throw reorderIncomplete();
-    await repository.reorder(tx, entryIds, this.stamp(viewer));
-    await this.markChanged(tx, viewer, plan);
-    await record(audit, tx, viewer, 'emergency.reordered', 'emergency_plan', plan.id, {
-      emergencyKind,
-      entryIds,
-    });
     return this.tree(tx, viewer, standing);
   }
 

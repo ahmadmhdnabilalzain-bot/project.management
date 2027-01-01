@@ -2,7 +2,7 @@ import type { EmergencyExternalBody, EmergencyPlanView } from '@pm/contracts';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { EmergencyViewer } from './emergency.access.js';
-import { phoneHash, record } from './emergency.audit.js';
+import { record } from './emergency.audit.js';
 import { emergencyNotFound, externalInUse } from './emergency.errors.js';
 import type { ExternalRow } from './emergency.repository.js';
 import { EmergencyWrites } from './emergency.writes.js';
@@ -21,7 +21,7 @@ export class EmergencyExternalService extends EmergencyWrites {
     ]);
     if (row === undefined) throw new Error('The outside service was not written.');
     await this.markChanged(tx, viewer, plan);
-    await this.auditExternal(tx, viewer, row.id, 'created', phoneHash(row.phone));
+    await this.auditExternal(tx, viewer, row.id, 'created');
     return this.tree(tx, viewer, standing);
   }
 
@@ -38,7 +38,7 @@ export class EmergencyExternalService extends EmergencyWrites {
     this.assertWords(input);
     await this.deps.repository.changeExternal(tx, row, { ...input, ...this.stamp(viewer) });
     await this.markChanged(tx, viewer, plan);
-    await this.auditExternal(tx, viewer, row.id, 'changed', phoneHash(input.phone));
+    await this.auditExternal(tx, viewer, row.id, 'changed');
     return this.tree(tx, viewer, standing);
   }
 
@@ -59,7 +59,7 @@ export class EmergencyExternalService extends EmergencyWrites {
       ...this.stamp(viewer),
     });
     await this.markChanged(tx, viewer, plan);
-    await this.auditExternal(tx, viewer, row.id, 'retired', null);
+    await this.auditExternal(tx, viewer, row.id, 'retired');
     return this.tree(tx, viewer, standing);
   }
 
@@ -79,7 +79,6 @@ export class EmergencyExternalService extends EmergencyWrites {
     viewer: EmergencyViewer,
     id: string,
     change: string,
-    phoneSha256: string | null,
   ): Promise<void> {
     const { audit, logger } = this.deps;
     await record(

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { EmergencyViewer } from './emergency.access.js';
@@ -12,10 +11,10 @@ export type EmergencyAction =
   | 'emergency.plan_changed'
   | 'emergency.plan_confirmed';
 
-/** The log holds no number and no name: a change of phone is two hashes (design section 9). */
-export const phoneHash = (phone: string | null): string | null =>
-  phone === null ? null : createHash('sha256').update(phone).digest('hex');
-
+/**
+ * The log holds no number and no name, and no digest of one: a phone number is short enough to be
+ * found again from its hash. A change of number is recorded as a fact.
+ */
 export function record(
   audit: Pick<AuditWriter, 'record'>,
   tx: TenantTransaction,
