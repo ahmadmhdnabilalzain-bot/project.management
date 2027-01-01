@@ -492,6 +492,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0005 Amendment 10, ruling R10: the trigger on who may still write in a channel reads as pm_chat; SELECT only, tenant and project of the transaction, never the text. Mutation-tested in chat-channel-writing.integration.test.ts.',
   },
+  'public.chat_conversation.chat_conversation_pm_chat_close': {
+    roles: ['pm_chat'],
+    command: 'UPDATE',
+    reason:
+      'ADR-0005 Amendment 10: the trigger that closes a channel its last person left writes its state as pm_chat; those two columns, tenant and project of the transaction. Mutation-tested in chat-channel-admins.integration.test.ts.',
+  },
   'public.participants.participants_pm_chat_read': {
     roles: ['pm_chat'],
     command: 'SELECT',

@@ -276,3 +276,124 @@ ALTER FUNCTION "chat_channel_writing_guard"() OWNER TO "pm_chat";
 REVOKE CREATE ON SCHEMA public FROM "pm_chat";
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "chat_channel_writing_guard"() FROM PUBLIC;
+--> statement-breakpoint
+-- An administrator other than this one who can act: a live member and seat of a company that is
+-- active and has logins. Runs as the caller.
+CREATE FUNCTION "chat_other_admin_can_act"(p_conversation_id uuid, p_user_id uuid) RETURNS boolean
+  LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.chat_member m
+      JOIN public.participants p
+        ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
+       AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+      JOIN public.project_members s
+        ON s.tenant_id = m.tenant_id AND s.project_id = m.project_id AND s.user_id = m.user_id
+       AND s.participant_id = m.participant_id AND s.deleted_at IS NULL
+     WHERE m.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+       AND m.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+       AND m.conversation_id = p_conversation_id AND m.user_id <> p_user_id
+       AND m.role = 'admin' AND m.left_at IS NULL)
+$$;
+--> statement-breakpoint
+-- M21-1a's guard, with the rule for the last administrator replaced.
+CREATE OR REPLACE FUNCTION "chat_member_guard"() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  caller_user uuid := nullif(current_setting('app.user_id', true), '')::uuid;
+  own boolean := OLD.user_id = nullif(current_setting('app.user_id', true), '')::uuid;
+  conversation_kind text;
+  administers boolean;
+BEGIN
+  SELECT c.kind INTO conversation_kind FROM public.chat_conversation c
+   WHERE c.tenant_id = OLD.tenant_id AND c.project_id = OLD.project_id AND c.id = OLD.conversation_id;
+  IF NEW.left_at IS DISTINCT FROM OLD.left_at AND conversation_kind = 'dm' THEN
+    RAISE EXCEPTION 'A direct message is not left'
+      USING ERRCODE = '23514', CONSTRAINT = 'chat_member_dm_pair';
+  END IF;
+  IF own AND NEW.left_at IS NOT DISTINCT FROM OLD.left_at AND NEW.role = OLD.role THEN
+    RETURN NEW;
+  END IF;
+  -- The same lock as an admission: the rules below read the other members.
+  IF conversation_kind = 'channel' THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(OLD.conversation_id::text, 0));
+  END IF;
+  administers := conversation_kind = 'channel' AND public.chat_caller_side() IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.chat_member m
+     WHERE m.tenant_id = OLD.tenant_id AND m.project_id = OLD.project_id
+       AND m.conversation_id = OLD.conversation_id AND m.user_id = caller_user
+       AND m.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid
+       AND m.role = 'admin' AND m.left_at IS NULL);
+
+  IF NOT own THEN
+    IF NEW.last_read_seq IS DISTINCT FROM OLD.last_read_seq
+       OR NEW.receipts_visible IS DISTINCT FROM OLD.receipts_visible
+       OR NEW.muted_until IS DISTINCT FROM OLD.muted_until
+       OR administers IS NOT TRUE
+    THEN
+      RAISE EXCEPTION 'Only the member changes this'
+        USING ERRCODE = '42501', CONSTRAINT = 'chat_member_not_yours';
+    END IF;
+    IF (NEW.left_at IS DISTINCT FROM OLD.left_at OR NEW.role <> OLD.role)
+       AND OLD.participant_id <> nullif(current_setting('app.participant_id', true), '')::uuid
+       AND public.chat_own_company_only(OLD.conversation_id)
+    THEN
+      RAISE EXCEPTION 'This person cannot be reached'
+        USING ERRCODE = '42501', CONSTRAINT = 'chat_party_not_reachable';
+    END IF;
+  END IF;
+  IF NEW.role <> OLD.role AND (administers IS NOT TRUE OR OLD.left_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'Only an administrator of the conversation does this'
+      USING ERRCODE = '42501', CONSTRAINT = 'chat_member_not_admin';
+  END IF;
+  -- The channel keeps an administrator who can act. Its only remaining person may always leave.
+  IF OLD.role = 'admin' AND OLD.left_at IS NULL
+     AND (NEW.left_at IS NOT NULL OR NEW.role <> 'admin')
+     AND NOT public.chat_other_admin_can_act(OLD.conversation_id, OLD.user_id)
+     AND (NEW.left_at IS NULL OR EXISTS (
+       SELECT 1 FROM public.chat_member m
+        WHERE m.tenant_id = OLD.tenant_id AND m.project_id = OLD.project_id
+          AND m.conversation_id = OLD.conversation_id AND m.user_id <> OLD.user_id
+          AND m.left_at IS NULL))
+  THEN
+    RAISE EXCEPTION 'Name another administrator first'
+      USING ERRCODE = '23514', CONSTRAINT = 'chat_member_last_admin';
+  END IF;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+-- A channel its last person has left is closed.
+CREATE FUNCTION "chat_channel_close"() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  UPDATE public.chat_conversation c SET state = 'archived', updated_at = now()
+   WHERE c.tenant_id = OLD.tenant_id AND c.project_id = OLD.project_id AND c.id = OLD.conversation_id
+     AND c.kind = 'channel' AND NOT EXISTS (
+       SELECT 1 FROM public.chat_member m
+        WHERE m.tenant_id = c.tenant_id AND m.conversation_id = c.id AND m.left_at IS NULL);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "chat_member_close" AFTER UPDATE OF "left_at" ON "chat_member"
+  FOR EACH ROW WHEN (OLD.left_at IS NULL AND NEW.left_at IS NOT NULL)
+  EXECUTE FUNCTION "chat_channel_close"();
+--> statement-breakpoint
+GRANT UPDATE ("state", "updated_at") ON "chat_conversation" TO "pm_chat";
+--> statement-breakpoint
+CREATE POLICY "chat_conversation_pm_chat_close" ON "chat_conversation" AS PERMISSIVE FOR UPDATE TO "pm_chat" USING ("chat_conversation"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_conversation"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("chat_conversation"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_conversation"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO "pm_chat";
+--> statement-breakpoint
+ALTER FUNCTION "chat_channel_close"() OWNER TO "pm_chat";
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_chat";
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "chat_channel_close"() FROM PUBLIC;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "chat_other_admin_can_act"(uuid, uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "chat_other_admin_can_act"(uuid, uuid) TO "pm_chat";

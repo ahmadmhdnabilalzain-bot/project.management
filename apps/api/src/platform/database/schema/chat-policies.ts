@@ -28,6 +28,16 @@ export const tenantProjectScope = (table: Scoped) =>
 export const definerRead = (name: string, table: Scoped) =>
   pgPolicy(name, { as: 'permissive', for: 'select', to: pmChat, using: inScope(table) });
 
+/** pm_chat closes a channel its last person left; the grant narrows this to state and updated_at. */
+export const definerClose = (name: string, table: Scoped) =>
+  pgPolicy(name, {
+    as: 'permissive',
+    for: 'update',
+    to: pmChat,
+    using: inScope(table),
+    withCheck: inScope(table),
+  });
+
 /** One restrictive policy per command, all TO pm_app so that they never bind pm_chat. */
 export const membershipPolicies = (member: SQL, insert: SQL) => [
   pgPolicy('mbr_membership', { as: 'restrictive', for: 'select', to: pmApp, using: member }),

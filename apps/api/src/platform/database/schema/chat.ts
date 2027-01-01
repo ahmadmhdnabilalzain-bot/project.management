@@ -20,7 +20,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from './common.js';
 import { currentParticipantId, currentUserId } from './current-scope.js';
-import { definerRead, membershipPolicies, tenantProjectScope } from './chat-policies.js';
+import {
+  definerClose,
+  definerRead,
+  membershipPolicies,
+  tenantProjectScope,
+} from './chat-policies.js';
 import { participants } from './participants.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -97,6 +102,7 @@ export const chatConversations = pgTable(
     ),
     tenantProjectScope(table),
     definerRead('chat_conversation_pm_chat_read', table),
+    definerClose('chat_conversation_pm_chat_close', table),
     ...membershipPolicies(
       sql`chat_is_member(${table.id})`,
       sql`${table.createdBy} = ${currentUserId} and ${table.createdByParticipantId} = ${currentParticipantId}`,

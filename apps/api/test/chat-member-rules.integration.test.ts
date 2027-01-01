@@ -278,7 +278,7 @@ describe('the last administrator of a channel', () => {
   });
 
   it('holds when two administrators leave at once', async () => {
-    const id = await channel('lead_consultant', ['main_contractor']);
+    const id = await channel('lead_consultant', ['main_contractor', 'contractor_two']);
     await makeAdmin('lead_consultant', id, 'main_contractor');
     const found = await whileHolding(
       'lead_consultant',
