@@ -4,6 +4,7 @@
  */
 import type {
   IncidentCause,
+  IncidentClass,
   Investigation,
   InvestigationLevel,
   ReviewInvestigation,
@@ -20,7 +21,12 @@ import { randomUUID } from 'node:crypto';
 import type { Caller } from '../hse.commands.js';
 import { hseForbidden } from '../hse.errors.js';
 import { isSerious } from './domain/classification.js';
-import { INVESTIGATION_DAYS, missingCauses, SERIOUS_CLASSES } from './domain/followup.js';
+import {
+  INVESTIGATION_DAYS,
+  isOwnWork,
+  missingCauses,
+  SERIOUS_CLASSES,
+} from './domain/followup.js';
 import { assertHandles } from './incident.access.js';
 import { causesIncomplete, reasonRequired, stageNotAllowed } from './incident.errors.js';
 import type {
@@ -53,7 +59,7 @@ export async function isSeriousIncident(
   incident: FoundIncident,
 ): Promise<boolean> {
   return (
-    (incident.class !== null && isSerious(incident.class as (typeof SERIOUS_CLASSES)[number])) ||
+    (incident.class !== null && isSerious(incident.class as IncidentClass)) ||
     (await incidents.wasClassed(tx, incident.id, SERIOUS_CLASSES))
   );
 }
@@ -116,7 +122,17 @@ export class IncidentInvestigationService {
         position,
       })),
     );
-    await this.save(tx, command, investigation, { method: input.method });
+    const { userId } = command.caller.principal;
+    await this.save(tx, command, investigation, {
+      method: input.method,
+      contributorIds: [...new Set([...investigation.contributorIds, userId])],
+    });
+    await this.record(
+      tx,
+      command.caller.principal,
+      'incident.investigation_causes_written',
+      command.incidentId,
+    );
     return this.view(tx, command.incidentId);
   }
 
@@ -153,9 +169,8 @@ export class IncidentInvestigationService {
     const { principal } = command.caller;
     const investigation = await this.open(tx, command, 'incident:close', 'submitted');
     const incident = await this.deps.reads.visible(tx, command.caller, command.incidentId);
-    const ownWork = [investigation.investigatorUserId, investigation.submittedBy];
     if (
-      ownWork.includes(principal.userId) &&
+      isOwnWork(investigation, principal.userId) &&
       (await isSeriousIncident(tx, this.deps.incidents, incident))
     ) {
       throw hseForbidden();

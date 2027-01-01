@@ -21,6 +21,18 @@ export const SERIOUS_CLASSES: readonly IncidentClass[] = [
 /** Days to investigate, by level (spec 04 §5.6). */
 export const INVESTIGATION_DAYS: Record<InvestigationLevel, number> = { full: 7, basic: 30 };
 
+/** Who had a hand in an investigation: none of them accepts or closes a serious one. */
+export interface Authorship {
+  readonly investigatorUserId: string;
+  readonly submittedBy: string | null;
+  readonly contributorIds: readonly string[];
+}
+
+export function isOwnWork(investigation: Authorship, userId: string): boolean {
+  const { investigatorUserId, submittedBy, contributorIds } = investigation;
+  return [investigatorUserId, submittedBy, ...contributorIds].includes(userId);
+}
+
 /** The cause kinds still missing. A near miss needs any one cause. */
 export function missingCauses(
   level: InvestigationLevel,

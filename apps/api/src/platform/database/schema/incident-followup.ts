@@ -50,6 +50,11 @@ export const incidentInvestigations = pgTable(
     investigatorOrgId: uuid('investigator_org_id').notNull(),
     level: text('level').notNull(),
     dueOn: date('due_on').notNull(),
+    /** Everybody who wrote a cause, ever: the list of causes is replaced, this is not. */
+    contributorIds: uuid('contributor_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     method: text('method'),
     status: text('status').notNull().default('in_progress'),
     submittedAt: instant('submitted_at'),

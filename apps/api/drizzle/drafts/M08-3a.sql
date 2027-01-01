@@ -146,6 +146,7 @@ CREATE TABLE "incident_investigations" (
 	"investigator_org_id" uuid NOT NULL,
 	"level" text NOT NULL,
 	"due_on" date NOT NULL,
+	"contributor_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	"method" text,
 	"status" text DEFAULT 'in_progress' NOT NULL,
 	"submitted_at" timestamp with time zone,
@@ -557,7 +558,7 @@ GRANT SELECT, INSERT ON "incident_investigations", "incident_causes", "incident_
 -- The causes are a list that is written again as a whole while the investigation is open.
 GRANT DELETE ON "incident_causes" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("level", "method", "status", "submitted_at", "submitted_by", "accepted_at", "accepted_by", "returned_reason", "updated_at", "row_version") ON "incident_investigations" TO "pm_app";
+GRANT UPDATE ("level", "method", "due_on", "contributor_ids", "status", "submitted_at", "submitted_by", "accepted_at", "accepted_by", "returned_reason", "updated_at", "row_version") ON "incident_investigations" TO "pm_app";
 --> statement-breakpoint
 -- What an action asks, of whom and by when never changes: only how far it is.
 GRANT UPDATE ("status", "done_at", "done_by", "done_note", "verified_at", "verified_by", "returned_reason", "effectiveness_result", "effectiveness_by", "updated_at", "row_version") ON "incident_actions" TO "pm_app";

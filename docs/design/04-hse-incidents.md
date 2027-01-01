@@ -142,7 +142,8 @@ Each entry has a structured value: `{ recipient, appliesTo: { caseClasses[], eve
 - **After new facts, a notice judged not required is asked again.** The superseded row keeps its reason.
 - **A death:** whoever reported an incident that was ever classified as a fatality cannot change its class or place, or waive a notice of it.
 - **Investigation:** the person who starts it is the investigator. The investigation and its causes are read by the companies that handle the incident only.
-- **Review by the consultant is not built.** A holder of `incident:close` in a handling company accepts or returns; for a serious class not the investigator and not the submitter. A class lowered later keeps the incident serious.
+- **Review by the consultant is not built.** A holder of `incident:close` in a handling company accepts or returns. For a serious class, whoever started the investigation, wrote a cause or submitted it neither accepts nor closes. A class lowered later keeps the incident serious.
+- **A class raised to serious** opens a basic investigation again, in full and due in 7 days: its acceptance may have been the investigator's own.
 - **Actions** go to a contractor with a login: nobody else could mark one done. A company that owns one reads the incident's shared view. Others read `sharedDescription`, never the description or the notes.
 - **Work started again** is recorded by the main contractor (`incident:resume_work`). The blocker register is not linked yet.
 - **Reopen and void are not built,** nor the engine steps, reminders and work items.

@@ -6,7 +6,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import { hseForbidden } from '../hse.errors.js';
-import { type ActionState, closeBlocker, missingCauses } from './domain/followup.js';
+import { type ActionState, closeBlocker, isOwnWork, missingCauses } from './domain/followup.js';
 import { closeBlocked, sentOutOfRange, stageNotAllowed } from './incident.errors.js';
 import type { IncidentFollowupRepository } from './incident.followup.repository.js';
 import { guardTexts, handled } from './incident.guard.js';
@@ -60,7 +60,9 @@ export class IncidentCloseService {
     assertRowVersionMatches(command.expectedRowVersion, incident.rowVersion);
     const investigation = await this.deps.followup.investigation(tx, incidentId);
     const serious = await isSeriousIncident(tx, this.deps.incidents, incident);
-    if (serious && investigation?.investigatorUserId === principal.userId) throw hseForbidden();
+    if (serious && investigation !== null && isOwnWork(investigation, principal.userId)) {
+      throw hseForbidden();
+    }
     const blocker = await this.blocker(tx, incident, serious);
     if (blocker !== null) throw closeBlocked(blocker);
     await this.save(tx, command, incident, 'incident.closed', {

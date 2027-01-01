@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CloseFacts, closeBlocker, missingCauses } from './followup.js';
+import { type CloseFacts, closeBlocker, isOwnWork, missingCauses } from './followup.js';
 
 describe('the causes an investigation needs', () => {
   it.each([
@@ -66,5 +66,17 @@ describe('what keeps an incident open', () => {
 
   it('does not ask a stoppage that never was to be resumed', () => {
     expect(closeBlocker({ ...READY, workStopped: false, workResumed: false })).toBeNull();
+  });
+});
+
+describe('isOwnWork', () => {
+  const written = { investigatorUserId: 'a', submittedBy: 'b', contributorIds: ['c'] };
+
+  it.each(['a', 'b', 'c'])('counts %s, who had a hand in it', (userId) => {
+    expect(isOwnWork(written, userId)).toBe(true);
+  });
+
+  it('does not count somebody who had none', () => {
+    expect(isOwnWork(written, 'd')).toBe(false);
   });
 });

@@ -20,6 +20,7 @@ import { assertHandles } from './incident.access.js';
 import { identifierInText, notClassifiable, reasonRequired } from './incident.errors.js';
 import type { IncidentNoticeRepository, NoticeRow } from './incident.notice.repository.js';
 import type { IncidentReads } from './incident.read.js';
+import { type ReopenRepository, reopenForFullInvestigation } from './incident.reopen.js';
 import type { CaseRow, IncidentRepository, FoundIncident } from './incident.repository.js';
 
 const CLASSIFIABLE: ReadonlySet<string> = new Set([
@@ -33,6 +34,7 @@ export interface ClassifyDependencies {
   readonly reads: IncidentReads;
   readonly incidents: IncidentRepository;
   readonly notices: IncidentNoticeRepository;
+  readonly followup: ReopenRepository;
   readonly registry: RuleRegistry;
   readonly calendars: Pick<CalendarService, 'forTenant'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
@@ -79,12 +81,18 @@ export class IncidentClassifyService {
     for (const one of input.cases) {
       await this.deps.notices.classifyCase(tx, one.caseId, one.injuryClass, one.lostDays);
     }
+    const reopened = await reopenForFullInvestigation(tx, this.deps.followup, {
+      incidentId: id,
+      incidentClass: input.class,
+      now,
+    });
+    const status = incident.status === 'reported' ? 'classified' : incident.status;
     const saved = await this.deps.notices.classify(tx, id, expectedRowVersion, {
       class: input.class,
       occurrenceType: input.occurrenceType ?? null,
       siteEmirate: input.emirate,
       siteAuthorityArea: area,
-      status: incident.status === 'reported' ? 'classified' : incident.status,
+      status: reopened ? 'investigating' : status,
       lostDaysTotal: input.cases.reduce((total, one) => total + one.lostDays, 0),
       updatedBy: principal.userId,
       updatedAt: now,

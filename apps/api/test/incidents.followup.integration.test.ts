@@ -297,6 +297,67 @@ describe('the investigation', () => {
   });
 });
 
+describe('nobody accepts or closes their own work on a serious incident', () => {
+  it('counts whoever wrote a cause or submitted, not only who started it', async () => {
+    const second = await colleague(holder, 'hse_manager');
+    const incident = await classified();
+    const started = parsed(await start(holder, incident));
+    const written = parsed(await step(manager, incident, 'causes', CAUSES, started));
+    const waiting = parsed(await step(holder, incident, 'submission', {}, written));
+    const accept = { decision: 'accepted' };
+
+    await refused(step(manager, incident, 'review', accept, waiting), 403);
+    parsed(await step(second, incident, 'review', accept, waiting));
+    await refused(close(manager, incident), 403);
+    // The other manager wrote nothing, and is stopped by the open notices only.
+    await refused(close(second, incident), 409, 'INCIDENT_CLOSE_BLOCKED');
+  });
+
+  it('counts whoever did no more than submit it', async () => {
+    const incident = await classified();
+    const started = parsed(await start(holder, incident));
+    const written = parsed(await step(holder, incident, 'causes', CAUSES, started));
+    const waiting = parsed(await step(manager, incident, 'submission', {}, written));
+
+    await refused(step(manager, incident, 'review', { decision: 'accepted' }, waiting), 403);
+    await refused(close(manager, incident), 403);
+  });
+
+  it('asks for a new, full investigation when a minor one turns serious', async () => {
+    const incident = await classified({ injuryClass: 'medical_treatment' });
+    const started = parsed(await start(manager, incident));
+    const written = parsed(await step(manager, incident, 'causes', CAUSES, started));
+    const waiting = parsed(await step(manager, incident, 'submission', {}, written));
+    // Allowed here: nothing serious happened, as far as anybody knew.
+    parsed(await step(manager, incident, 'review', { decision: 'accepted' }, waiting));
+    const now = await detail(incident);
+
+    const raised = await send(
+      manager,
+      'PUT',
+      url(incident, '/classification'),
+      {
+        class: 'lost_time',
+        cases: now.cases.map((one) => ({ caseId: one.id, injuryClass: 'lost_time', lostDays: 3 })),
+        emirate: 'dubai',
+        reason: 'The worker did not come back.',
+      },
+      now.rowVersion,
+    );
+    expect(raised.statusCode, raised.body).toBe(200);
+
+    expect((await detail(incident)).status).toBe('investigating');
+    const reopened = parsed(await get(holder, url(incident, '/investigation')));
+    expect(reopened.investigation).toMatchObject({
+      status: 'in_progress',
+      level: 'full',
+      dueOn: today(7),
+    });
+    const again = parsed(await step(holder, incident, 'submission', {}, reopened));
+    await refused(step(manager, incident, 'review', { decision: 'accepted' }, again), 403);
+  });
+});
+
 describe('the actions', () => {
   it('give the owner the full text, everybody else the shared one', async () => {
     const incident = await classified();
