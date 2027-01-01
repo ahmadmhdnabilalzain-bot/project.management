@@ -13,6 +13,7 @@ import {
   requestCloseoutWaiverRoute,
   type SubmitCloseoutItem,
   submitCloseoutItemRoute,
+  type HandoverAttestation,
 } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
 import type { Database } from '../../platform/database/database.js';
@@ -29,6 +30,7 @@ import {
   type HandoverCommand,
   type HandoverCommandResult,
   runOnce,
+  type OnceRoute,
 } from './handover.idempotency.js';
 
 export interface HandoverCommandDependencies {
@@ -121,7 +123,7 @@ export class HandoverCommands {
       collection: 'handover-attestations',
       status: 201,
     } as const;
-    return runOnce(this.attestationsOnce(), command, route, async (tx) => {
+    return this.answerAttestation(command, route, async (tx) => {
       const made = await this.deps.attestations.record(tx, command.caller, body);
       return { ...made, rowVersion: 1 };
     });
@@ -139,10 +141,24 @@ export class HandoverCommands {
       collection: 'handover-attestations',
       status: 200,
     } as const;
-    return runOnce(this.attestationsOnce(), command, route, async (tx) => {
+    return this.answerAttestation(command, route, async (tx) => {
       const taken = await this.deps.attestations.revoke(tx, command.caller, attestationId);
       return { ...taken, rowVersion: 2 };
     });
+  }
+
+  /**
+   * The stored answer carries a version for its ETag. An attestation has none in its contract,
+   * which is strict, so it is taken out again before the answer is sent.
+   */
+  private async answerAttestation(
+    command: HandoverCommand,
+    route: OnceRoute,
+    work: (tx: TenantTransaction) => Promise<HandoverAttestation & { rowVersion: number }>,
+  ): Promise<HandoverCommandResult> {
+    const result = await runOnce(this.attestationsOnce(), command, route, work);
+    const { rowVersion: _, ...body } = result.response.body as Record<string, unknown>;
+    return { ...result, response: { ...result.response, body } };
   }
 
   private itemsOnce({ caller }: HandoverCommand) {

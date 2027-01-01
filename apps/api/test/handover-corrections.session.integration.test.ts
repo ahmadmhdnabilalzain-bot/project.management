@@ -3,11 +3,12 @@
  * people limited to a discipline, and a list longer than one page. Through real sessions.
  */
 import { randomUUID } from 'node:crypto';
-import type {
-  CloseoutItemDetail,
-  CloseoutItemList,
-  HandoverAttestation,
-  HandoverAttestationList,
+import {
+  type CloseoutItemDetail,
+  type CloseoutItemList,
+  type HandoverAttestation,
+  type HandoverAttestationList,
+  handoverAttestationSchema,
 } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -164,6 +165,23 @@ describe('the discipline of an item', () => {
 describe('an attestation sent twice', () => {
   const url = `${BASE}/handover-attestations`;
   const body = { kind: 'quality_records', reason: 'Checked on site.' };
+
+  // The web refuses an answer with a field its contract does not name: it said "not done"
+  // about a statement that had been saved.
+  it('is answered exactly as the contract says, the first time and again', async () => {
+    const key = randomUUID();
+    // Its own kind: the tests below read the whole list of theirs.
+    const own = { ...body, kind: 'authority_outputs' };
+    const first = await ok(201, who.director, 'POST', url, { body: own, key });
+    const again = await ok(201, who.director, 'POST', url, { body: own, key });
+    const { id } = handoverAttestationSchema.parse(first);
+    const taken = await ok(200, who.director, 'POST', `${url}/${id}/revoke`, {
+      key: randomUUID(),
+    });
+
+    expect(handoverAttestationSchema.safeParse(again).error).toBeUndefined();
+    expect(handoverAttestationSchema.safeParse(taken).error).toBeUndefined();
+  });
 
   it('is not brought back by a late retry once it was withdrawn', async () => {
     const key = randomUUID();
