@@ -212,6 +212,8 @@ export const PROBLEM_CODES = {
   aiStatementNotAccepted: 'AI_STATEMENT_NOT_ACCEPTED',
   /** 422: a government client's installation cannot switch AI on. */
   aiGovernmentApprovalRequired: 'AI_GOVERNMENT_APPROVAL_REQUIRED',
+  /** 422: hints are switched on for a project whose guest terms nobody confirmed. */
+  aiGuestTermsMissing: 'AI_GUEST_TERMS_MISSING',
   /** 422: AI is switched on without a positive monthly budget. */
   aiBudgetRequired: 'AI_BUDGET_REQUIRED',
   /** 422: S3 and S4 data never reaches a model. */

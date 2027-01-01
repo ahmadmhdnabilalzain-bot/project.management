@@ -1,5 +1,9 @@
 import {
   ASSISTANT_ROUTES,
+  getHintProjectSettingsRoute,
+  getHintSettingsRoute,
+  putHintProjectSettingsRoute,
+  putHintSettingsRoute,
   putProjectCodeBasisRoute,
   addContractPartyRoute,
   createContractRoute,
@@ -274,6 +278,11 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   ...ASSISTANT_ROUTES,
   // So is recording the codes a project is built to (design ai-review-hints §8.1).
   putProjectCodeBasisRoute,
+  // And the hint switches, like the assistant's.
+  getHintSettingsRoute,
+  putHintSettingsRoute,
+  getHintProjectSettingsRoute,
+  putHintProjectSettingsRoute,
   healthDetailsRoute,
 ];
 

@@ -123,9 +123,14 @@ export const PRODUCT_MODULES = {
   },
   hints: {
     kind: 'switchable',
-    requires: [],
+    requires: [
+      {
+        module: 'assistant',
+        because: 'its switches and budget are the AI base the assistant brought (design M20-1a)',
+      },
+    ],
     resources: ['code_basis'],
-    recordTypes: ['project_code_basis'],
+    recordTypes: ['project_code_basis', 'ai_hint_project_settings'],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {

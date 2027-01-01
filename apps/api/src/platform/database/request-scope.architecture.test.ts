@@ -35,6 +35,8 @@ const WITH_SCOPE_CALLERS = [
   // The codes a project is built to, class WSH: the tenant of the principal and the project of
   // the route, which the guard has admitted. No party binding.
   'modules/hints/code-basis.service.ts',
+  // The hint switch of a project, class WSH: as the assistant's switch below.
+  'modules/hints/hint-switch.service.ts',
   // The AI switch of a project, class WSH: the tenant of the principal and the project of the
   // route, which only the host's administrator reaches. No party binding.
   'modules/assistant/settings/settings.service.ts',

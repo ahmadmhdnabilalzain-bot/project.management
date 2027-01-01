@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { ASSISTANT_FEATURE, ASSISTANT_LIMITS } from '@pm/contracts';
+import { type AI_FEATURES, ASSISTANT_FEATURE, ASSISTANT_LIMITS } from '@pm/contracts';
 import {
   aiBudgetPeriods,
   aiFeatureSettings,
@@ -37,17 +37,28 @@ export const TENANT_DEFAULTS: TenantSettingsValues & { readonly rowVersion: numb
   rowVersion: 1,
 };
 
-const ofAssistant = eq(aiFeatureSettings.feature, ASSISTANT_FEATURE);
-const switchOf = (projectId: string) =>
-  and(
-    eq(aiProjectFeatureSettings.projectId, projectId),
-    eq(aiProjectFeatureSettings.feature, ASSISTANT_FEATURE),
-  );
+export type AiFeature = (typeof AI_FEATURES)[number];
 
-/** Data access for the AI switches. Every method runs inside a scoped transaction. */
+/**
+ * Data access for one AI feature's switches, the assistant's unless another is named. Every method
+ * runs inside a scoped transaction.
+ */
 export class AssistantSettingsRepository {
+  constructor(private readonly feature: AiFeature = ASSISTANT_FEATURE) {}
+
+  private get ofFeature() {
+    return eq(aiFeatureSettings.feature, this.feature);
+  }
+
+  private switchOf(projectId: string) {
+    return and(
+      eq(aiProjectFeatureSettings.projectId, projectId),
+      eq(aiProjectFeatureSettings.feature, this.feature),
+    );
+  }
+
   async findTenant(tx: TenantTransaction): Promise<TenantSettings | undefined> {
-    const [row] = await tx.select().from(aiFeatureSettings).where(ofAssistant);
+    const [row] = await tx.select().from(aiFeatureSettings).where(this.ofFeature);
     return row;
   }
 
@@ -57,11 +68,11 @@ export class AssistantSettingsRepository {
       .insert(aiFeatureSettings)
       .values({
         tenantId,
-        feature: ASSISTANT_FEATURE,
+        feature: this.feature,
         monthlyBudgetMicroUsd: TENANT_DEFAULTS.monthlyBudgetMicroUsd,
       })
       .onConflictDoNothing();
-    const [row] = await tx.select().from(aiFeatureSettings).where(ofAssistant).for('update');
+    const [row] = await tx.select().from(aiFeatureSettings).where(this.ofFeature).for('update');
     if (!row) throw new Error('The assistant settings row was not visible after creating it.');
     return row;
   }
@@ -79,7 +90,7 @@ export class AssistantSettingsRepository {
         updatedAt: sql`now()`,
         rowVersion: sql`${aiFeatureSettings.rowVersion} + 1`,
       })
-      .where(ofAssistant)
+      .where(this.ofFeature)
       .returning();
     if (!row) throw new Error('Updating the assistant settings changed no row.');
     return row;
@@ -97,7 +108,7 @@ export class AssistantSettingsRepository {
       })
       .where(
         and(
-          eq(aiBudgetPeriods.feature, ASSISTANT_FEATURE),
+          eq(aiBudgetPeriods.feature, this.feature),
           eq(aiBudgetPeriods.periodStart, periodStart),
         ),
       );
@@ -112,7 +123,7 @@ export class AssistantSettingsRepository {
   }
 
   async findProject(tx: TenantTransaction, projectId: string): Promise<ProjectSwitch | undefined> {
-    const [row] = await tx.select().from(aiProjectFeatureSettings).where(switchOf(projectId));
+    const [row] = await tx.select().from(aiProjectFeatureSettings).where(this.switchOf(projectId));
     return row;
   }
 
@@ -124,12 +135,12 @@ export class AssistantSettingsRepository {
   ): Promise<ProjectSwitch> {
     await tx
       .insert(aiProjectFeatureSettings)
-      .values({ tenantId, projectId, feature: ASSISTANT_FEATURE, enabled: true })
+      .values({ tenantId, projectId, feature: this.feature, enabled: true })
       .onConflictDoNothing();
     const [row] = await tx
       .select()
       .from(aiProjectFeatureSettings)
-      .where(switchOf(projectId))
+      .where(this.switchOf(projectId))
       .for('update');
     if (!row) throw new Error('The assistant project switch was not visible after creating it.');
     return row;
@@ -149,7 +160,7 @@ export class AssistantSettingsRepository {
         updatedAt: sql`now()`,
         rowVersion: sql`${aiProjectFeatureSettings.rowVersion} + 1`,
       })
-      .where(switchOf(projectId))
+      .where(this.switchOf(projectId))
       .returning();
     if (!row) throw new Error('Updating the assistant project switch changed no row.');
     return row;

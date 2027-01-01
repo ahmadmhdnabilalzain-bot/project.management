@@ -37,25 +37,29 @@ export interface SettingsDependencies {
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly logger: Pick<PinoLogger, 'info'>;
   readonly sector: ClientSector;
+  /** What an administrator accepts before switching on; the assistant's unless given. */
+  readonly statement?: { readonly version: string; readonly processingLocation: string };
   readonly now?: () => Date;
 }
 
 type Patched = TenantSettingsValues;
 
+const ASSISTANT_STATEMENT = {
+  version: ASSISTANT_STATEMENT_VERSION,
+  processingLocation: ASSISTANT_PROCESSING_LOCATION,
+};
+
 /** The values after a change, or the rule that refuses it. */
 function nextSettings(
   before: TenantSettingsValues,
   patch: UpdateAssistantSettingsRequest,
-  context: { sector: ClientSector; userId: string; at: Date },
+  context: { sector: ClientSector; userId: string; at: Date; statementVersion: string },
 ): Patched {
   const { acceptStatementVersion, maxClass, ...plain } = patch;
   if (maxClass !== undefined && !(AI_ALLOWED_CLASSES as readonly string[]).includes(maxClass)) {
     throw new AiClassNotAllowedError();
   }
-  if (
-    acceptStatementVersion !== undefined &&
-    acceptStatementVersion !== ASSISTANT_STATEMENT_VERSION
-  ) {
+  if (acceptStatementVersion !== undefined && acceptStatementVersion !== context.statementVersion) {
     throw new AiStatementNotAcceptedError();
   }
   const accepted =
@@ -75,7 +79,7 @@ function nextSettings(
   if (!next.enabled) return next;
   if (context.sector !== 'commercial') throw new AiGovernmentApprovalRequiredError();
   if (next.monthlyBudgetMicroUsd <= 0) throw new AiBudgetRequiredError();
-  if (next.statementVersion !== ASSISTANT_STATEMENT_VERSION) {
+  if (next.statementVersion !== context.statementVersion) {
     throw new AiStatementNotAcceptedError();
   }
   return next;
@@ -94,6 +98,10 @@ const valuesOf = (row: TenantSettingsValues): TenantSettingsValues => ({
 export class AssistantSettingsService {
   constructor(private readonly deps: SettingsDependencies) {}
 
+  private get statement() {
+    return this.deps.statement ?? ASSISTANT_STATEMENT;
+  }
+
   async get(caller: SettingsCaller): Promise<AssistantSettingsResponse> {
     const row = await this.deps.database.withTenant(caller.tenantId, (tx) =>
       this.deps.repository.findTenant(tx),
@@ -111,13 +119,18 @@ export class AssistantSettingsService {
     const after = await database.withTenant(caller.tenantId, async (tx) => {
       const before = await repository.lockTenant(tx, caller.tenantId);
       assertRowVersionMatches(expectedRowVersion, before.rowVersion);
-      const next = nextSettings(valuesOf(before), patch, { sector, userId: caller.userId, at });
+      const next = nextSettings(valuesOf(before), patch, {
+        sector,
+        userId: caller.userId,
+        at,
+        statementVersion: this.statement.version,
+      });
       const row = await repository.updateTenant(tx, next, caller.userId);
       await repository.applyLimit(tx, periodStartOf(at), row.monthlyBudgetMicroUsd);
       await this.recordChange(tx, caller, 'ai_feature_settings', caller.tenantId, before, row);
       return row;
     });
-    this.deps.logger.info({ changed: Object.keys(patch) }, 'Assistant settings changed');
+    this.deps.logger.info({ changed: Object.keys(patch) }, 'AI settings changed');
     return this.view(after);
   }
 
@@ -183,8 +196,8 @@ export class AssistantSettingsService {
       retentionDays: row.retentionDays,
       monthlyBudgetMicroUsd: row.monthlyBudgetMicroUsd,
       acceptedStatementVersion: row.statementVersion,
-      statementVersion: ASSISTANT_STATEMENT_VERSION,
-      processingLocation: ASSISTANT_PROCESSING_LOCATION,
+      statementVersion: this.statement.version,
+      processingLocation: this.statement.processingLocation,
       governmentLocked: this.deps.sector !== 'commercial',
       rowVersion: row.rowVersion,
     };

@@ -41,12 +41,3 @@ export const codeBasisOfProject: ResourceResolver = (request) => {
     base
   );
 };
-
-/** Only the host's administrator records it: a company role, as for the AI switches. */
-export const codeBasisOfInstallation: ResourceResolver = (request) => {
-  const principal = getRequestPrincipal(request);
-  if (principal === undefined) return undefined;
-  const { company } = request;
-  const host = company?.roles.includes('tenant_admin') === true;
-  return { tenantId: principal.tenantId, ...(host ? { ownerOrgId: company.orgId } : {}) };
-};

@@ -15,7 +15,12 @@ export const codeBasisEntrySchema = z.strictObject({
   codeId: z.string().regex(/^[A-Z][A-Z0-9-]{1,31}$/, 'capital letters, digits and "-"'),
   emirate: emirateSchema,
   authority: moneyFreeText(z.string().trim().min(1).max(120)),
-  editionInForce: moneyFreeText(z.string().max(16).regex(/^[0-9A-Za-z.-]{1,16}$/)),
+  editionInForce: moneyFreeText(
+    z
+      .string()
+      .max(16)
+      .regex(/^[0-9A-Za-z.-]{1,16}$/),
+  ),
   /** The permit date: the edition that governs is the one in force when the permit was issued. */
   editionBasisDate: z.iso.date(),
   sourceNote: moneyFreeText(z.string().trim().min(1).max(500)),
@@ -75,5 +80,3 @@ export const putProjectCodeBasisRoute = defineRoute({
     428: problem('PRECONDITION_REQUIRED: no If-Match header.'),
   },
 });
-
-export const HINT_ROUTES = [getProjectCodeBasisRoute, putProjectCodeBasisRoute] as const;

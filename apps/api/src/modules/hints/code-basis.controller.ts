@@ -18,8 +18,9 @@ import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/i
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
+import { installationAiSettings } from '../assistant/assistant.resources.js';
 import { type CodeBasisCaller, CodeBasisService } from './code-basis.service.js';
-import { codeBasisOfInstallation, codeBasisOfProject } from './hints.resources.js';
+import { codeBasisOfProject } from './hints.resources.js';
 
 const projectPipe = new ZodValidationPipe(z.uuid());
 
@@ -54,7 +55,7 @@ export class CodeBasisController {
 
   @Route(putProjectCodeBasisRoute)
   @CompanyRoute()
-  @RequirePermission('code_basis:edit', codeBasisOfInstallation)
+  @RequirePermission('code_basis:edit', installationAiSettings)
   async put(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
