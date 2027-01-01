@@ -273,4 +273,44 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason:
       "named-people-privacy.md sections 4 and 5: counts of the people deployed on the transaction's project across holders, under the small-count rule; company ids, trade codes and numbers only.",
   },
+  {
+    signature: 'public.chat_is_member(uuid)',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0005 Amendment 10: asked by the policies of the MBR tables, within the transaction's tenant and project; answers a yes or no about the signed-in person alone.",
+  },
+  {
+    signature: 'public.chat_may_add_member(uuid, uuid)',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 10: the insert policy of chat_member; true for a member, or for the creator putting themselves into their empty conversation.',
+  },
+  {
+    signature: 'public.chat_member_reach()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      "L-055 j: the trigger that refuses to admit a person the caller may not reach; reads the caller from the transaction's settings only.",
+  },
+  {
+    signature: 'public.chat_member_guard()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      "ADR-0020: the trigger that keeps a member's read state their own and a direct message whole.",
+  },
+  {
+    signature: 'public.chat_dm_complete()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      "ADR-0020: the deferred trigger that refuses a direct message without both its people, so that nobody can take the pair's key alone.",
+  },
 ];

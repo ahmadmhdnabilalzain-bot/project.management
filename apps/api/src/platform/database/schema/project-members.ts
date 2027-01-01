@@ -5,6 +5,8 @@ import {
   foreignKey,
   index,
   jsonb,
+  pgPolicy,
+  pgRole,
   pgTable,
   text,
   timestamp,
@@ -14,8 +16,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
 import { actorColumns, envelopeColumns, tenantIdColumn, tenantPolicy, inList } from './common.js';
+import { currentProjectId } from './current-scope.js';
+import { currentTenantId } from './current-tenant.js';
 import { participants } from './participants.js';
 import { users } from './users.js';
+
+const pmChat = pgRole('pm_chat').existing();
 
 /**
  * A user's seat on one project, acting for one participant (spec 01 §4.2
@@ -67,6 +73,13 @@ export const projectMembers = pgTable(
     ...actorForeignKeys(table, 'project_members'),
     check('project_members_version_positive', sql`${table.version} >= 1`),
     tenantPolicy(table),
+    // ADR-0020: the chat reach trigger checks that the person it admits holds this seat (R10).
+    pgPolicy('project_members_pm_chat_read', {
+      as: 'permissive',
+      for: 'select',
+      to: pmChat,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();
 

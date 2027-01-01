@@ -12,6 +12,7 @@ export const PROJECT_SCOPED_CLASSES: ReadonlySet<string> = new Set([
   'PRV',
   'CON',
   'TND',
+  'MBR',
 ]);
 
 /**
@@ -28,7 +29,7 @@ export const ORGANISATION_SCOPED_TABLES: Readonly<Record<string, string>> = {
 
 /**
  * The restrictive policy each non-WSH project-scoped class must carry next to
- * `tenant_project_scope` (ADR-0005 Amendments 2 and 4). The names are the contract between the
+ * `tenant_project_scope` (ADR-0005 Amendments 2, 4 and 10). The names are the contract between the
  * migrations that add those tables and the fitness rule; a class policy under another name does
  * not count.
  */
@@ -37,6 +38,7 @@ export const CLASS_RESTRICTIVE_POLICY: Readonly<Record<string, string>> = {
   PRV: 'prv_owner_org',
   CON: 'con_contract_party',
   TND: 'tender_membership',
+  MBR: 'mbr_membership',
 };
 
 /**

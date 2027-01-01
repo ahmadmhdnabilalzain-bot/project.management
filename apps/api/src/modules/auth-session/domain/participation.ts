@@ -92,6 +92,7 @@ export function principalFor(seat: Participation): SeatPrincipal | null {
       projectId,
       partyOrgId: organisationId,
       participantId,
+      userId,
       principalKeys: principalKeys(
         userId,
         participantId,

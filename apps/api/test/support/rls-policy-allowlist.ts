@@ -468,4 +468,28 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. The planner reads mutes through notification_muted_recipients. Mutation-tested in notifications-rls.integration.test.ts.',
   },
+  'public.chat_conversation.chat_conversation_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0005 Amendment 10, ruling R10: the membership functions and triggers read conversations as the NOLOGIN definer role pm_chat; SELECT only, tenant and project of the transaction. Mutation-tested in chat-membership.integration.test.ts.',
+  },
+  'public.chat_member.chat_member_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0005 Amendment 10, ruling R10: the same functions read the members as pm_chat; SELECT only, tenant and project of the transaction. Mutation-tested in chat-membership.integration.test.ts.',
+  },
+  'public.participants.participants_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'L-055 j: the reach trigger reads the party types of the caller and of the person admitted; SELECT on seven columns, tenant and project of the transaction.',
+  },
+  'public.project_members.project_members_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'L-055 j: the reach trigger checks that the person admitted sits under that party; SELECT on five columns, tenant and project of the transaction.',
+  },
 };

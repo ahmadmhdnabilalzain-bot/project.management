@@ -26,10 +26,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   calendar
   camp
   cashflow_forecast
-  chat_channel
-  chat_dm
-  chat_hold
-  chat_message
   client_decision
   closeout
   cobie

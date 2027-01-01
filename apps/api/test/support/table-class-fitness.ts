@@ -28,6 +28,7 @@ import {
   unmatchedOrganisationScoped,
 } from './organisation-scoped-fitness.js';
 import { tndViolations } from './tnd-class-fitness.js';
+import { mbrViolations } from './mbr-class-fitness.js';
 
 /**
  * Fitness rules for the table classes of ADR-0005 Amendments 2 and 4 and leader rulings R9 and
@@ -54,6 +55,9 @@ import { tndViolations } from './tnd-class-fitness.js';
  *   USING must read `record_party_grant` for this table's record type, the caller's
  *   `app.party_org_id`, the tenant and the project; a predicate such as `true` is refused. A table
  *   that carries the trigger but is not registered as GRT is refused too.
+ *
+ * - **MBR tables** are readable and changeable by members only (`mbr-class-fitness.ts`): the
+ *   restrictive `mbr_membership*` policies cover every command and each one asks about the person.
  *
  * Each table has one class by construction: the registry is a map keyed by table name.
  */
@@ -348,6 +352,9 @@ export async function findTableClassViolations(
     }
     if (tableClass === 'TND') {
       violations.push(...tndViolations(table, onTable));
+    }
+    if (tableClass === 'MBR') {
+      violations.push(...mbrViolations(table, onTable));
     }
     if (tableClass === 'GRT') {
       violations.push(...grtViolations(table, onTable, declared.get(table), parts.get(table)));

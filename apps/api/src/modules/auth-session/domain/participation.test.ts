@@ -39,6 +39,7 @@ describe('principalFor', () => {
         projectId: ids.projectId,
         partyOrgId: ids.organisationId,
         participantId: ids.participantId,
+        userId: ids.userId,
         principalKeys: [
           `participant:${ids.participantId}`,
           `role:${ids.participantId}:project_manager`,

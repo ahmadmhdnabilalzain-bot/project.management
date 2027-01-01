@@ -59,6 +59,12 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  chat: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['chat_channel', 'chat_dm', 'chat_hold', 'chat_message'],
+    recordTypes: [],
+  },
   contracts: {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
     resources: ['contract'],

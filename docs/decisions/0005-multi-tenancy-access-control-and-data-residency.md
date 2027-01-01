@@ -1103,3 +1103,26 @@ The write policies of a `GRT` table let only an `active` party with a login writ
 aside). A refused insert or update reaches the API as SQLSTATE `42501`; a refused delete matches no
 row. The first route over a `GRT` table maps `42501` to `403 FORBIDDEN` (the problem rules of
 Amendment 2 section 5), never to a `500`, and tests it with a suspended party.
+
+### Amendment 10: conversations are reachable by their members (class `MBR`) (draft)
+
+**Status:** draft, for the leader to accept with slice M21-1a (ADR-0020).
+
+- **Context:** a chat conversation belongs to the people in it, not to a company: a colleague of a
+  member must not read it. No existing class says that.
+- **Decision:**
+  - A new table class `MBR`: `tenant_id` and `project_id`, the canonical `tenant_project_scope`
+    policy, and RESTRICTIVE `mbr_membership*` policies `TO pm_app` for every command, each of which
+    asks about the signed-in person.
+  - A fifth per-request setting, `app.user_id`, bound with the others. Without it no row of the
+    class is reachable.
+  - Membership is asked through `SECURITY DEFINER` functions owned by the `NOLOGIN` role `pm_chat`,
+    which reads through its own tenant-and-project policies (ruling R10). Row security stays forced:
+    no `FORCE` exception is made, although ADR-0020 allowed one.
+  - The rule who may start a conversation with whom (L-055 j) is held in `@pm/policy` and again by a
+    trigger on `chat_member`, which reads the caller from the settings. A test compares the two for
+    every pair of party types.
+- **Consequences:** an administrator with no seat in a conversation cannot read it. Support and
+  legal access need their own reviewed route (retention and hold, a later slice). A person who
+  moves to another company on the project loses their conversations, as the history was that
+  company's seat.

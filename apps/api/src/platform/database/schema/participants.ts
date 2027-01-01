@@ -35,6 +35,7 @@ import {
 import { users } from './users.js';
 
 const pmWorkflowDefiner = pgRole('pm_workflow_definer').existing();
+const pmChat = pgRole('pm_chat').existing();
 
 const quoted = (values: readonly string[]): string => values.map((v) => `'${v}'`).join(', ');
 
@@ -171,6 +172,13 @@ export const participants = pgTable(
       as: 'permissive',
       for: 'select',
       to: pmWorkflowDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    // ADR-0020: the chat reach trigger reads the party of the people it admits (R10).
+    pgPolicy('participants_pm_chat_read', {
+      as: 'permissive',
+      for: 'select',
+      to: pmChat,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
