@@ -32,9 +32,11 @@ All under `/v1/projects/{projectId}/attendance/`, permission `attendance_event:v
   is inside, so a night shift stays inside past midnight.
 - A confirmed swipe dated more than 5 minutes ahead of the server is ignored.
 - A gate heard from more than 15 minutes ago, or never, is `silent` on the muster, and the muster is
-  then `complete: false`. Every active device of the project is listed with `lastReceivedAt`, the
-  time the server last accepted a batch from it. A batch holds at least one event and there is no
-  heartbeat yet, so a gate where nobody passes reads as silent: an alarm too many, never one too few.
+  then `complete: false`. `gates` lists the active devices the caller's company runs, with
+  `lastReceivedAt`; silent gates of other companies are only counted (`otherSilentGates`).
+- `lastReceivedAt` moves only for a batch with new swipes: a signed batch has no age limit, so one
+  sent again proves nothing. There is no heartbeat yet, so a gate where nobody passes reads as
+  silent: an alarm too many, never one too few.
 - Late: first arrival after 07:15. Someone inside at midnight is not late only when their first
   swipe of the day is the way out.
 - Absent: nothing by 09:00. One shift a project in release 1; these are product defaults

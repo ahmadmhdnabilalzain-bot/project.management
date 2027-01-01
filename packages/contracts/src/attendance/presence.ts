@@ -69,7 +69,7 @@ export const musterSchema = z.strictObject({
   lowAssurance: z.array(presentSchema),
   /** Possibly on site: an arrival nobody has confirmed. */
   unconfirmed: z.array(presentSchema.extend({ reason: z.string().nullable() })),
-  /** Every active gate of the project, with when the server last heard from it. */
+  /** The active gates the caller's company runs, with when a new swipe last came from each. */
   gates: z.array(
     z.strictObject({
       deviceId: z.uuid(),
@@ -79,6 +79,8 @@ export const musterSchema = z.strictObject({
       silent: z.boolean(),
     }),
   ),
+  /** Silent gates of other companies: a number only, their people may be the caller's. */
+  otherSilentGates: z.number().int().nonnegative(),
   /** False when a gate is silent, or there were more swipes than one answer reads. */
   complete: z.boolean(),
 });

@@ -191,7 +191,7 @@ export abstract class AttendanceDeviceRepository {
     deviceId: string,
     deviceSeq: number,
   ): Promise<Buffer | null>;
-  /** Notes an accepted batch: when it arrived, and the highest sequence number so far. */
+  /** Notes a batch with new swipes: when it arrived, and the highest sequence number so far. */
   abstract noteBatch(
     tx: TenantTransaction,
     deviceId: string,

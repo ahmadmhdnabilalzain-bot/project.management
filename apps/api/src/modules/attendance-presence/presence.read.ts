@@ -122,15 +122,22 @@ export class PresenceReads {
   /** The evacuation list. A silent gate makes it incomplete: people may be inside unrecorded. */
   async muster(reader: PresenceReader, projectId: string): Promise<Muster> {
     const { readAll, now, ...lists } = await this.lists(reader, projectId);
-    const gates = (await this.inScope(reader, projectId, (tx) => activeGates(tx, projectId))).map(
-      ({ deviceId, name, lastReceivedAt }) => ({
+    const active = await this.inScope(reader, projectId, (tx) =>
+      activeGates(tx, projectId, reader.orgId),
+    );
+    const gates = active
+      .filter((gate) => gate.run)
+      .map(({ deviceId, name, lastReceivedAt }) => ({
         deviceId,
         name,
         lastReceivedAt: lastReceivedAt?.toISOString() ?? null,
         silent: gateIsSilent(lastReceivedAt, now),
-      }),
-    );
-    return { ...lists, gates, complete: readAll && gates.every((gate) => !gate.silent) };
+      }));
+    const otherSilentGates = active.filter(
+      (gate) => !gate.run && gateIsSilent(gate.lastReceivedAt, now),
+    ).length;
+    const complete = readAll && otherSilentGates === 0 && gates.every((gate) => !gate.silent);
+    return { ...lists, gates, otherSilentGates, complete };
   }
 
   /** Who is inside now; `readAll` is false when there were more swipes than one answer reads. */
