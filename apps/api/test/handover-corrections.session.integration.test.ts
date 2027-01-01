@@ -166,23 +166,6 @@ describe('an attestation sent twice', () => {
   const url = `${BASE}/handover-attestations`;
   const body = { kind: 'quality_records', reason: 'Checked on site.' };
 
-  // The web refuses an answer with a field its contract does not name: it said "not done"
-  // about a statement that had been saved.
-  it('is answered exactly as the contract says, the first time and again', async () => {
-    const key = randomUUID();
-    // Its own kind: the tests below read the whole list of theirs.
-    const own = { ...body, kind: 'authority_outputs' };
-    const first = await ok(201, who.director, 'POST', url, { body: own, key });
-    const again = await ok(201, who.director, 'POST', url, { body: own, key });
-    const { id } = handoverAttestationSchema.parse(first);
-    const taken = await ok(200, who.director, 'POST', `${url}/${id}/revoke`, {
-      key: randomUUID(),
-    });
-
-    expect(handoverAttestationSchema.safeParse(again).error).toBeUndefined();
-    expect(handoverAttestationSchema.safeParse(taken).error).toBeUndefined();
-  });
-
   it('is not brought back by a late retry once it was withdrawn', async () => {
     const key = randomUUID();
     const first = await ok<HandoverAttestation>(201, who.director, 'POST', url, { body, key });
@@ -213,6 +196,23 @@ describe('an attestation sent twice', () => {
 
     await role('project_director');
     expect(response.statusCode, response.body).toBe(403);
+  });
+
+  // The web refuses an answer with a field its contract does not name: it said "not done"
+  // about a statement that had been saved.
+  it('is answered exactly as the contract says, the first time and again', async () => {
+    const key = randomUUID();
+    // Its own kind, and last: the tests above read the whole list of theirs.
+    const own = { ...body, kind: 'authority_outputs' };
+    const first = await ok(201, who.director, 'POST', url, { body: own, key });
+    const again = await ok(201, who.director, 'POST', url, { body: own, key });
+    const { id } = handoverAttestationSchema.parse(first);
+    const taken = await ok(200, who.director, 'POST', `${url}/${id}/revoke`, {
+      key: randomUUID(),
+    });
+
+    expect(handoverAttestationSchema.safeParse(again).error).toBeUndefined();
+    expect(handoverAttestationSchema.safeParse(taken).error).toBeUndefined();
   });
 });
 
