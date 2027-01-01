@@ -36,7 +36,7 @@ import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
-import { literally, namableWorkPackages } from './work-package-rule.js';
+import { literally, namableNodes, namableWorkPackages } from './work-package-rule.js';
 import { parentsOf } from './work-package-parents.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
@@ -47,6 +47,9 @@ export interface RevisionFields {
   readonly titleEn?: string | null;
   readonly titleAr?: string | null;
   readonly specSection?: string | null;
+  /** Set by the server from `specSection`, never by a request. */
+  readonly specSectionId?: string | null;
+  readonly activityNodeId?: string | null;
   readonly countryOfOrigin?: string | null;
   readonly drawingRef?: string | null;
   readonly disciplineCode?: string | null;
@@ -73,6 +76,8 @@ export interface RegisterCriteria {
   readonly kinds?: readonly SubmittalKind[] | undefined;
   readonly states?: readonly SubmittalState[] | undefined;
   readonly disciplineCodes?: readonly string[] | undefined;
+  /** Sections of the specification index. */
+  readonly specSectionIds?: readonly string[] | undefined;
   /** Part of the reference or of either title. */
   readonly search?: string | undefined;
   /** A company with an open review step. */
@@ -149,6 +154,15 @@ export class SubmittalRepository {
       .select({ id: wbsNodes.id })
       .from(wbsNodes)
       .where(and(namableWorkPackages(projectId), eq(wbsNodes.id, id)));
+    return rows.length > 0;
+  }
+
+  /** A live activity of the project's work breakdown, which a method statement is written for. */
+  async activityExists(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: wbsNodes.id })
+      .from(wbsNodes)
+      .where(and(namableNodes(projectId, 'activity'), eq(wbsNodes.id, id)));
     return rows.length > 0;
   }
 
@@ -291,7 +305,8 @@ export class SubmittalRepository {
       )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
-    const { kinds, states, disciplineCodes, search, waitingOn, reviewLateOn } = criteria;
+    const { kinds, states, disciplineCodes, specSectionIds, search, waitingOn, reviewLateOn } =
+      criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
     const state =
@@ -307,7 +322,9 @@ export class SubmittalRepository {
           titleEn: latest.titleEn,
           titleAr: latest.titleAr,
           specSection: latest.specSection,
+          specSectionId: latest.specSectionId,
           countryOfOrigin: latest.countryOfOrigin,
+          activityNodeId: latest.activityNodeId,
           drawingRef: latest.drawingRef,
           disciplineCode: latest.disciplineCode,
           wbsNodeId: latest.wbsNodeId,
@@ -339,6 +356,7 @@ export class SubmittalRepository {
           kinds && inArray(submittals.kind, [...kinds]),
           states && inArray(state, [...states]),
           disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
+          specSectionIds && inArray(latest.specSectionId, [...specSectionIds]),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
           reviewLateOn === undefined
             ? undefined

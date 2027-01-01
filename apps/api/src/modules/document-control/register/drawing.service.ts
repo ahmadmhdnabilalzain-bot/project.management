@@ -386,7 +386,7 @@ export class DrawingService {
       if (source !== undefined) {
         const fits =
           needsApproval(drawing.drawingType) &&
-          (await repository.isShopDrawingSubmittal(scoped, caller, source));
+          (await repository.isDrawingSubmittal(scoped, caller, source));
         if (!fits) throw submittalUnknown();
       }
       const id = randomUUID();

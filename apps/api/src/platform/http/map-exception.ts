@@ -64,6 +64,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.contactSecondPerson]: 'Second Person Needed',
   [DOCUMENT_CONTROL_PROBLEM_CODES.fileNotSendable]: 'File Cannot Be Sent',
   [DOCUMENT_CONTROL_PROBLEM_CODES.attachmentsTooLarge]: 'Files Too Large',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.specSectionUnknown]: 'Section Not In The Index',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.specSectionDuplicate]: 'Section Already Listed',
   [DOCUMENT_CONTROL_PROBLEM_CODES.sendingNotSetUp]: 'Sending Not Set Up',
   [PROBLEM_CODES.badRequest]: 'Bad Request',
   [PROBLEM_CODES.validationFailed]: 'Validation Failed',

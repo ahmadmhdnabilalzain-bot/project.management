@@ -16,6 +16,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from '../../../platform/database/schema/actor-keys.js';
+import { specSections } from '../spec-sections/spec-section.schema.js';
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import { actorColumns, inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
@@ -144,6 +145,10 @@ export const submittalRevisions = pgTable(
     drawingRef: text('drawing_ref'),
     disciplineCode: text('discipline_code'),
     wbsNodeId: uuid('wbs_node_id'),
+    /** The activity a method statement or RAMS is for. */
+    activityNodeId: uuid('activity_node_id'),
+    /** Set by the server when the section text matches an active row of the index. */
+    specSectionId: uuid('spec_section_id'),
     locationNodeId: uuid('location_node_id'),
     subcontractorOrgId: uuid('subcontractor_org_id'),
     workflowInstanceId: uuid('workflow_instance_id'),
@@ -181,6 +186,21 @@ export const submittalRevisions = pgTable(
       columns: [table.tenantId, table.projectId, table.wbsNodeId],
       foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
     }),
+    foreignKey({
+      name: 'submittal_revisions_activity_fk',
+      columns: [table.tenantId, table.projectId, table.activityNodeId],
+      foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
+    }),
+    foreignKey({
+      name: 'submittal_revisions_spec_section_fk',
+      columns: [table.tenantId, table.projectId, table.specSectionId],
+      foreignColumns: [specSections.tenantId, specSections.projectId, specSections.id],
+    }),
+    index('submittal_revisions_spec_section_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.specSectionId,
+    ),
     foreignKey({
       name: 'submittal_revisions_location_fk',
       columns: [table.tenantId, table.projectId, table.locationNodeId],

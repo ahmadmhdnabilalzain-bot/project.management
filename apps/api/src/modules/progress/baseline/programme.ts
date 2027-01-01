@@ -7,7 +7,7 @@ import {
 import { distributeLargestRemainder, equalWeightsBp } from '@pm/progress';
 import type { ProgressMethod } from '../../../platform/database/schema/index.js';
 import { z } from 'zod';
-import { type CsvRow, readTable } from './csv.js';
+import { type CsvRow, readTable } from '../../../platform/csv/csv.js';
 
 /**
  * The baseline programme file (design `live-progress-report.md` §3.1) read against the WBS as it

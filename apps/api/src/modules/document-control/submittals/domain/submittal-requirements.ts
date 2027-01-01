@@ -11,6 +11,7 @@ export interface SubmittalContent {
   readonly specSection: string | null;
   readonly countryOfOrigin: string | null;
   readonly drawingRef: string | null;
+  readonly activityNodeId: string | null;
   /** The roles of the files that are uploaded and scanned. */
   readonly fileRoles: readonly SubmittalFileRole[];
 }
@@ -19,14 +20,21 @@ export interface SubmittalContent {
 export const FILE_ROLES_OF_KIND: Readonly<Record<SubmittalKind, readonly SubmittalFileRole[]>> = {
   mas: ['datasheet', 'compliance_statement', 'test_report', 'sample_photo', 'supporting'],
   shop_drawing: ['primary', 'compliance_statement', 'supporting'],
+  method_statement: ['primary', 'hazard_summary', 'compliance_statement', 'supporting'],
+  rams: ['primary', 'hazard_summary', 'compliance_statement', 'supporting'],
+  drawing: ['primary', 'supporting'],
+  specification: ['primary', 'compliance_statement', 'supporting'],
+  material_sample: ['sample_submitted', 'datasheet', 'test_report', 'supporting'],
 };
 
-type TextField = 'wbsNodeId' | 'specSection' | 'countryOfOrigin' | 'drawingRef';
+type TextField = 'wbsNodeId' | 'activityNodeId' | 'specSection' | 'countryOfOrigin' | 'drawingRef';
 
 interface Requirement {
   readonly fields: readonly TextField[];
   readonly files: readonly SubmittalFileRole[];
 }
+
+const METHOD: Requirement = { fields: ['activityNodeId'], files: ['primary', 'hazard_summary'] };
 
 const REQUIREMENTS: Readonly<Record<SubmittalKind, Requirement>> = {
   mas: {
@@ -34,6 +42,12 @@ const REQUIREMENTS: Readonly<Record<SubmittalKind, Requirement>> = {
     files: ['datasheet', 'compliance_statement'],
   },
   shop_drawing: { fields: ['wbsNodeId', 'drawingRef'], files: ['primary'] },
+  method_statement: METHOD,
+  rams: METHOD,
+  // The register links an approved file to a sheet by its number (design 02 §3.3).
+  drawing: { fields: ['drawingRef'], files: ['primary'] },
+  specification: { fields: ['specSection'], files: ['primary'] },
+  material_sample: { fields: ['specSection'], files: ['sample_submitted'] },
 };
 
 const blank = (value: string | null): boolean => value === null || value.trim() === '';
@@ -48,3 +62,12 @@ export function missingFields(kind: SubmittalKind, content: SubmittalContent): s
     ...files.filter((role) => !content.fileRoles.includes(role)).map((role) => `files.${role}`),
   ];
 }
+
+/** The kinds whose approved primary file is a sheet of the drawing register. */
+export const DRAWING_KINDS = [
+  'shop_drawing',
+  'drawing',
+] as const satisfies readonly SubmittalKind[];
+
+export const isDrawingKind = (kind: SubmittalKind): boolean =>
+  (DRAWING_KINDS as readonly SubmittalKind[]).includes(kind);

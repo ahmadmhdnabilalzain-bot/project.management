@@ -81,7 +81,7 @@ function nextLink(projectId: string, query: ListSubmittalsQuery, cursor: string)
   return `</api${listSubmittalsRoute.path.replace('{projectId}', projectId)}?${params.toString()}>; rel="next"`;
 }
 
-function contextOf(request: FastifyRequest, projectId: string) {
+export function contextOf(request: FastifyRequest, projectId: string) {
   const principal = principalOf(request);
   const caller: SubmittalCaller = {
     tenantId: principal.tenantId,

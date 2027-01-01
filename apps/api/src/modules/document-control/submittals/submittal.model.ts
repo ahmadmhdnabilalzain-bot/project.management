@@ -41,7 +41,11 @@ export interface Submittal {
   readonly titleEn: string | null;
   readonly titleAr: string | null;
   readonly specSection: string | null;
+  /** The row of the specification index the section text names, if it names one. */
+  readonly specSectionId: string | null;
   readonly countryOfOrigin: string | null;
+  /** The activity a method statement or RAMS is written for. */
+  readonly activityNodeId: string | null;
   readonly drawingRef: string | null;
   readonly disciplineCode: string | null;
   readonly wbsNodeId: string | null;

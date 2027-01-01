@@ -1,4 +1,4 @@
-import { readTable } from './csv.js';
+import { readTable } from '../../../platform/csv/csv.js';
 import { date, decimal, type Fault, type ImportIssue, MAX_IMPORT_ISSUES } from './programme.js';
 
 /**

@@ -29,6 +29,7 @@ import { withDecisionComments } from './submittal-comments.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import { revisionFields } from './submittal.fields.js';
+import { specSectionIdOf } from '../spec-sections/spec-section.reference.js';
 import type { RegisterRow, RevisionFields, SubmittalRepository } from './submittal.repository.js';
 
 /** Rows read per query while a register page is filled; above the largest page. */
@@ -77,7 +78,11 @@ export class SubmittalDraftService {
     input: CreateSubmittalRequest,
   ): Promise<Submittal> {
     const { kind, ...fields } = input;
-    const revision = revisionFields(fields);
+    const requested = revisionFields(fields);
+    const revision = {
+      ...requested,
+      specSectionId: await specSectionIdOf(tx, projectId, kind, requested.specSection),
+    };
     const locationPath = await this.checkReferences(tx, projectId, revision);
     const allowed = access.mayCreate({
       ownerOrgId: caller.orgId,
@@ -157,6 +162,10 @@ export class SubmittalDraftService {
       kinds: query['filter[kind]'],
       states: query['filter[state]'],
       disciplineCodes: query['filter[disciplineCode]'],
+      specSectionIds:
+        query['filter[specSectionId]'] === undefined
+          ? undefined
+          : [query['filter[specSectionId]']],
       search: query.q,
       waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
       reviewLateOn: query['filter[review]'] === 'late' ? dubaiDateOf(this.clock.now()) : undefined,
@@ -202,7 +211,19 @@ export class SubmittalDraftService {
   ): Promise<Submittal> {
     return this.inScope(caller, projectId, async (tx) => {
       const before = await this.editable(tx, projectId, access, id, expectedRowVersion);
-      const fields = revisionFields(input);
+      const requested = revisionFields(input);
+      const fields =
+        'specSection' in requested
+          ? {
+              ...requested,
+              specSectionId: await specSectionIdOf(
+                tx,
+                projectId,
+                before.kind,
+                requested.specSection,
+              ),
+            }
+          : requested;
       const merged = { ...before, ...fields };
       if (!merged.titleEn && !merged.titleAr) throw titleRequired();
       const locationPath = await this.checkReferences(tx, projectId, fields);
@@ -314,9 +335,12 @@ export class SubmittalDraftService {
     projectId: string,
     fields: RevisionFields,
   ): Promise<string | null> {
-    const { wbsNodeId, locationNodeId, subcontractorOrgId } = fields;
+    const { wbsNodeId, activityNodeId, locationNodeId, subcontractorOrgId } = fields;
     if (wbsNodeId && !(await this.repository.wbsNodeExists(tx, projectId, wbsNodeId))) {
       throw badReference('work package');
+    }
+    if (activityNodeId && !(await this.repository.activityExists(tx, projectId, activityNodeId))) {
+      throw badReference('activity');
     }
     if (subcontractorOrgId) {
       if (!(await this.repository.isWorkingParty(tx, projectId, subcontractorOrgId))) {

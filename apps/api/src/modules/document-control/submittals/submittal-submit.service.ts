@@ -17,6 +17,7 @@ import type {
   WorkflowEngineService,
   WorkflowSnapshot,
 } from '../../platform/workflow/index.js';
+import { specSectionIdOf } from '../spec-sections/spec-section.reference.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { REVIEW_CONSTRAINTS, REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
 import { missingFields } from './domain/submittal-requirements.js';
@@ -47,7 +48,15 @@ import {
 } from './submittal-submit.checks.js';
 
 /** The `{TYPE}` of each kind of submittal (design 02 §2.5.1). */
-const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = { mas: 'MAS', shop_drawing: 'SHD' };
+const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = {
+  mas: 'MAS',
+  shop_drawing: 'SHD',
+  method_statement: 'MS',
+  rams: 'RAMS',
+  drawing: 'DWG',
+  specification: 'SPC',
+  material_sample: 'SMP',
+};
 
 export interface SubmitTarget {
   readonly id: string;
@@ -137,6 +146,8 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
+    // Resolved again: the index may have gained or retired the section since the draft was saved.
+    const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
     const preparer = revision.preparedBy ?? actor.userId;
     const makers = [actor.userId, preparer, ...revision.contributorIds];
@@ -149,6 +160,7 @@ export class SubmittalSubmitService {
       .update(submittalRevisions)
       .set({
         state: stateAfterEngine(snapshot.state),
+        specSectionId,
         submittedAt: at,
         // Set only when the chain starts with the consultant; otherwise the date waits for them.
         reviewDueOn: reviewDueOf(snapshot),

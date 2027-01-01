@@ -28,6 +28,8 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { SpecSectionController } from './spec-sections/spec-section.controller.js';
+import { SpecSectionService } from './spec-sections/spec-section.service.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
@@ -113,6 +115,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     MarkupController,
     PinController,
     RfiController,
+    SpecSectionController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -242,6 +245,17 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         new WorkPackageChoices(database, cursors),
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: SpecSectionService,
+      inject: [SubmittalRepository, AuditWriter, CursorSigner],
+      useFactory: (submittals: SubmittalRepository, audit: AuditWriter, cursors: CursorSigner) =>
+        new SpecSectionService({
+          submittals,
+          closeout: new CloseoutRepository(),
+          audit,
+          cursors,
+        }),
+    },
     {
       provide: CloseoutService,
       inject: [Database, MoneyGuard, AuditWriter],

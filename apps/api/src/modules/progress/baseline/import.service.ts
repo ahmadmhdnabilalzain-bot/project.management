@@ -5,7 +5,7 @@ import { lockPlan } from '../plan-tree.js';
 import { ProgressCommandError } from '../progress.errors.js';
 import type { ProgressRepository } from '../progress.repository.js';
 import type { ProgressCaller } from '../progress.service.js';
-import { CsvError } from './csv.js';
+import { CsvError } from '../../../platform/csv/csv.js';
 import type { ImportFile, ImportRow, BaselineImportRepository } from './import.repository.js';
 import type { ProgrammeWriter } from './programme.writer.js';
 import { readProgramme, type ProgrammePlan } from './programme.js';

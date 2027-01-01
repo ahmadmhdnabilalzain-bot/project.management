@@ -19,6 +19,7 @@ export const tableClasses: AreaTableClasses = {
   rfi_answers: 'GRT',
   rfi_entries: 'GRT',
   rfis: 'GRT',
+  spec_sections: 'WSH',
   submittal_files: 'GRT',
   submittal_point_answers: 'GRT',
   submittal_point_verdict_drafts: 'PRV',

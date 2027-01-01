@@ -21,6 +21,8 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   titleEn: 'Stone',
   titleAr: null,
   specSection: null,
+  specSectionId: null,
+  activityNodeId: null,
   countryOfOrigin: null,
   drawingRef: null,
   disciplineCode: null,

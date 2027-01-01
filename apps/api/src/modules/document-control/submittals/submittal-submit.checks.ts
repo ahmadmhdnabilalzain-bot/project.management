@@ -11,6 +11,7 @@ import { pointsUnanswered } from '../closeout/closeout.errors.js';
 import { loadPoints, unansweredOf } from '../closeout/closeout.points.js';
 import { CloseoutRepository } from '../closeout/closeout.repository.js';
 import { drawingRevisions, drawings } from '../register/drawings.schema.js';
+import { isDrawingKind } from './domain/submittal-requirements.js';
 import type { Submittal } from './submittal.model.js';
 
 /** A copy of a file is not made yet. A retry may pass, because the copy is asked for. */
@@ -63,7 +64,7 @@ const asRegistered = (number: string | null) => (number ?? '').trim().toUpperCas
  * or the approval would not cover it (see `drawing-approval.ts`).
  */
 export async function assertNamesItsSheets(tx: TenantTransaction, draft: Submittal): Promise<void> {
-  if (draft.kind !== 'shop_drawing') return;
+  if (!isDrawingKind(draft.kind)) return;
   const sheets = await tx
     .select({ number: drawings.ref })
     .from(drawingRevisions)

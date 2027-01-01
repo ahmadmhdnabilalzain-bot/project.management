@@ -13,7 +13,15 @@ import { WORKFLOW_STEP_STATUSES } from '../workflow/vocabulary.js';
  * with the step's `stepId` and `rowVersion`. Files are the attachment routes, with the record type
  * `submittal_revision` and the revision's id.
  */
-export const SUBMITTAL_KINDS = ['mas', 'shop_drawing'] as const;
+export const SUBMITTAL_KINDS = [
+  'mas',
+  'shop_drawing',
+  'method_statement',
+  'rams',
+  'drawing',
+  'specification',
+  'material_sample',
+] as const;
 export type SubmittalKind = (typeof SUBMITTAL_KINDS)[number];
 
 export const SUBMITTAL_FILE_ROLES = [
@@ -22,6 +30,8 @@ export const SUBMITTAL_FILE_ROLES = [
   'compliance_statement',
   'test_report',
   'sample_photo',
+  'hazard_summary',
+  'sample_submitted',
   'supporting',
 ] as const;
 export type SubmittalFileRole = (typeof SUBMITTAL_FILE_ROLES)[number];
@@ -69,6 +79,8 @@ const editableFields = {
   titleAr: moneyFreeText(typedTitle(200)),
   disciplineCode: z.string().regex(/^[A-Z0-9]{1,10}$/),
   wbsNodeId: z.uuid(),
+  /** The activity of the work breakdown a method statement or RAMS is for. */
+  activityNodeId: z.uuid(),
   locationNodeId: z.uuid(),
   specSection: typedLine(60),
   countryOfOrigin: z.string().regex(/^[A-Z]{2}$/),
@@ -126,6 +138,8 @@ export const listSubmittalsQuerySchema = z.strictObject({
   'filter[kind]': anyOf(z.enum(SUBMITTAL_KINDS)).optional(),
   'filter[state]': anyOf(z.enum(SUBMITTAL_STATES)).optional(),
   'filter[disciplineCode]': anyOf(editableFields.disciplineCode).optional(),
+  /** Submittals that name this section of the index. */
+  'filter[specSectionId]': z.uuid().optional(),
   /** `me`: a step of the caller's company is open. The register's "what waits for us". */
   'filter[waitingOn]': z.literal('me').optional(),
   /** `late`: still in review after the day it was due. */
@@ -188,6 +202,7 @@ export const submittalSchema = z.object({
   drawingRef: z.string().nullable(),
   disciplineCode: z.string().nullable(),
   wbsNodeId: z.uuid().nullable(),
+  activityNodeId: z.uuid().nullable(),
   locationNodeId: z.uuid().nullable(),
   subcontractorOrganisationId: z.uuid().nullable(),
   ownerOrganisationId: z.uuid(),
@@ -308,6 +323,7 @@ export const submittalRevisionDetailSchema = submittalRevisionSchema.extend({
   drawingRef: z.string().nullable(),
   disciplineCode: z.string().nullable(),
   wbsNodeId: z.uuid().nullable(),
+  activityNodeId: z.uuid().nullable(),
   locationNodeId: z.uuid().nullable(),
   subcontractorOrganisationId: z.uuid().nullable(),
   files: z.array(submittalFileSchema),

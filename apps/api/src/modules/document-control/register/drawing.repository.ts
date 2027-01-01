@@ -21,6 +21,7 @@ import { recordPartyGrant } from '../../../platform/grants/record-party-grant.sc
 import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
+import { DRAWING_KINDS } from '../submittals/domain/submittal-requirements.js';
 import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
 
 /**
@@ -209,8 +210,8 @@ export async function insertRevision(tx: TenantTransaction, row: RevisionInsert)
   await tx.insert(drawingRevisions).values(row);
 }
 
-/** Whether the id names a shop drawing submittal revision that the company owns. */
-export async function isShopDrawingSubmittal(
+/** Whether the id names a revision of a drawing submittal that the company owns. */
+export async function isDrawingSubmittal(
   tx: TenantTransaction,
   owner: { readonly projectId: string; readonly orgId: string },
   submittalRevisionId: string,
@@ -224,7 +225,7 @@ export async function isShopDrawingSubmittal(
         eq(submittalRevisions.projectId, owner.projectId),
         eq(submittalRevisions.ownerOrgId, owner.orgId),
         eq(submittalRevisions.id, submittalRevisionId),
-        eq(submittals.kind, 'shop_drawing'),
+        inArray(submittals.kind, [...DRAWING_KINDS]),
       ),
     );
   return rows.length > 0;

@@ -1,0 +1,106 @@
+/**
+ * The kinds added by M02-6a run the same record, chain and reader rules as a material submittal.
+ * Real application, real sessions; only the identity provider, the uploaded bytes and the copy job
+ * are stand-ins.
+ */
+import type { SubmittalDetail } from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IDS } from '../grants/grants-fixture.js';
+import { seedWorkPackage } from '../support/work-package.js';
+import {
+  addFile,
+  call,
+  command,
+  commanded,
+  create,
+  decided,
+  read,
+  run,
+  startStory,
+  stopStory,
+  userOf,
+} from './submittal-story.fixture.js';
+
+let activity: string;
+let trade: string;
+
+beforeAll(async () => {
+  await startStory();
+  const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
+  activity = await seedWorkPackage(run, owner, { nodeType: 'activity' });
+  trade = await seedWorkPackage(run, owner);
+  const added = await call('checker', 'POST', '/spec-sections', {
+    body: { sectionNo: '09 30 00', titleEn: 'Tiling' },
+  });
+  expect(added.statusCode, added.body).toBe(201);
+});
+afterAll(stopStory);
+
+/** What each kind is created with, and the files it cannot be sent without. */
+const KINDS = [
+  ['method_statement', () => ({ activityNodeId: activity }), ['primary', 'hazard_summary']],
+  ['rams', () => ({ activityNodeId: activity }), ['primary', 'hazard_summary']],
+  ['drawing', () => ({ drawingRef: 'A-101' }), ['primary']],
+  ['specification', () => ({}), ['primary']],
+  ['material_sample', () => ({}), ['sample_submitted']],
+] as const;
+
+describe.each(KINDS)('a %s submittal', (kind, fields, roles) => {
+  it('is sent when complete, reviewed, and read by the other side only after it is sent', async () => {
+    const id = await create({ kind, countryOfOrigin: undefined, ...fields() });
+
+    const early = await command('engineer', id, 'submit');
+    expect(early.statusCode, early.body).toBe(400);
+    expect(early.json<{ errors: { path: string }[] }>().errors.map((e) => e.path)).toEqual(
+      roles.map((role) => `files.${role}`),
+    );
+
+    for (const role of roles) await addFile(id, role);
+    for (const who of ['resident', 'developer', 'stranger'] as const) {
+      expect((await call(who, 'GET', `/submittals/${id}`)).statusCode, who).toBe(404);
+    }
+    const sent = await commanded('engineer', id, 'submit');
+    expect(sent).toMatchObject({ kind, state: 'in_review' });
+    expect(sent.ref).not.toBeNull();
+
+    await decided('checker', id, { outcome: 'approved' });
+    await decided('resident', id, { outcome: 'approved' });
+    expect((await read('engineer', id)).state).toBe('approved');
+    expect((await read('developer', id)).state).toBe('approved');
+    expect((await call('stranger', 'GET', `/submittals/${id}`)).statusCode).toBe(404);
+  });
+});
+
+describe('the activity a method statement is written for', () => {
+  it('is an activity of the project, not a work package or an unknown id', async () => {
+    for (const activityNodeId of [trade, IDS.projectA1]) {
+      const refused = await call('engineer', 'POST', '/submittals', {
+        body: { kind: 'method_statement', titleEn: 'Excavation', activityNodeId },
+      });
+      expect(refused.statusCode, refused.body).toBe(422);
+    }
+  });
+
+  it('goes with the next revision, and with the section', async () => {
+    const id = await create({
+      kind: 'method_statement',
+      activityNodeId: activity,
+      countryOfOrigin: undefined,
+    });
+    await addFile(id, 'primary');
+    await addFile(id, 'hazard_summary');
+    await commanded('engineer', id, 'submit');
+    await decided('checker', id, { outcome: 'approved' });
+    await decided('resident', id, { outcome: 'revise_and_resubmit', comment: 'Add the shoring.' });
+    const draft: SubmittalDetail = await commanded('engineer', id, 'revisions');
+    expect(draft).toMatchObject({ revisionNo: 2, activityNodeId: activity });
+    const kept = await run(
+      `select spec_section_id from submittal_revisions where submittal_id = $1
+        order by revision_no`,
+      [id],
+    );
+    const [first, second] = kept.rows as { spec_section_id: string | null }[];
+    expect(first?.spec_section_id).not.toBeNull();
+    expect(second?.spec_section_id).toBe(first?.spec_section_id);
+  });
+});

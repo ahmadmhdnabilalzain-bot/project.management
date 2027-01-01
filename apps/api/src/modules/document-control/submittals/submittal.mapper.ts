@@ -37,7 +37,7 @@ const OUTCOME_OF_STATE: Readonly<Partial<Record<SubmittalState, SubmittalOutcome
   rejected: 'rejected',
 };
 
-function outcomeOf(state: SubmittalState) {
+export function outcomeOf(state: SubmittalState) {
   const outcome = OUTCOME_OF_STATE[state] ?? null;
   return {
     outcome,
@@ -72,6 +72,7 @@ export function toSubmittalResponse(
     titleAr: submittal.titleAr,
     specSection: submittal.specSection,
     countryOfOrigin: submittal.countryOfOrigin,
+    activityNodeId: submittal.activityNodeId,
     drawingRef: submittal.drawingRef,
     disciplineCode: submittal.disciplineCode,
     wbsNodeId: submittal.wbsNodeId,
@@ -143,6 +144,7 @@ export function toRevisionDetail(
     titleAr: submittal.titleAr,
     specSection: submittal.specSection,
     countryOfOrigin: submittal.countryOfOrigin,
+    activityNodeId: submittal.activityNodeId,
     drawingRef: submittal.drawingRef,
     disciplineCode: submittal.disciplineCode,
     wbsNodeId: submittal.wbsNodeId,

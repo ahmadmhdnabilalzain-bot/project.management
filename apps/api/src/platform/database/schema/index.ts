@@ -141,6 +141,7 @@ export {
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
+export { specSections } from '../../../modules/document-control/spec-sections/spec-section.schema.js';
 export {
   markupAnnotations,
   markupDrafts,
