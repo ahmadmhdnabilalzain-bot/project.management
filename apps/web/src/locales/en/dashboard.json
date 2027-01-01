@@ -56,7 +56,7 @@
   },
   "board": {
     "title": "Dashboard",
-    "intro": "What this project asks of you and your company.",
+    "intro": "What is waiting on this project, and with whom.",
     "failed": "The dashboard could not be loaded",
     "loading": "Loading {{title}}…",
     "widgetFailed": "This part could not be loaded",

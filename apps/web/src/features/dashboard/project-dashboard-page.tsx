@@ -53,7 +53,7 @@ function Widgets({
   const built = widgets.filter((widget) => widget.status === 'ready');
   const notBuilt = widgets.filter((widget) => widget.status === 'not_built');
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-8">
       <div className="grid items-start gap-8 xl:grid-cols-2">
         {built.map((widget) => {
           const { id } = widget;
