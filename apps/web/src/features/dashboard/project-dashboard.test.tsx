@@ -104,14 +104,19 @@ describe("a project's dashboard", () => {
     expect(link).toHaveAttribute('href', PATH);
   });
 
-  it('names what is not built yet, once, and gives it no figure', async () => {
+  it('does not show a widget that is not built', async () => {
     await open();
 
-    const rest = await region('Not on this page yet');
-    expect(rest.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      'Submittals status',
-    ]);
-    expect(screen.queryByRole('region', { name: 'Submittals status' })).toBeNull();
+    await region('My Work');
+    expect(screen.queryByText('Submittals status')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Not on this page yet' })).toBeNull();
+  });
+
+  it('says there is nothing to show when none of the widgets is built', async () => {
+    await open(fakeDashboard([testWidget('W06', 'Submittals status', 'not_built')], {}));
+
+    expect(await screen.findByText('Nothing is on your dashboard')).toBeVisible();
+    expect(screen.queryByText('Submittals status')).toBeNull();
   });
 
   it('says that only the first records are shown, and leads to all of my work', async () => {

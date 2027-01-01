@@ -22,9 +22,8 @@ test('the dashboard is reached from the menu and leads to a record by keyboard',
   await expect(court.getByText(/With Gulf Design Consultants/)).toBeVisible();
   const [left, right] = [await mine.boundingBox(), await court.boundingBox()];
   expect(right?.x).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
-  await expect(
-    page.getByRole('region', { name: 'Not on this page yet' }).getByRole('listitem'),
-  ).toHaveCount(3);
+  // A widget that is not built is not on the page.
+  await expect(page.getByText('Submittals status')).toHaveCount(0);
   expect(await seriousViolations(page)).toEqual([]);
 
   await mine.getByRole('link', { name: 'Review: Lobby floor stone' }).focus();

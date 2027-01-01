@@ -1,5 +1,4 @@
 import type { DashboardWidget } from '@pm/contracts';
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentProject } from '../../app/current-project';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
@@ -46,25 +45,21 @@ function Widgets({
       />
     );
   }
-  const { widgets } = dashboard.data;
-  if (widgets.length === 0) {
+  // A widget without a source is not shown to anybody: no empty box, and never an example figure.
+  const built = dashboard.data.widgets.filter((widget) => widget.status === 'ready');
+  if (built.length === 0) {
     return <EmptyState title={t('board.emptyTitle')} description={t('board.emptyBody')} />;
   }
-  const built = widgets.filter((widget) => widget.status === 'ready');
-  const notBuilt = widgets.filter((widget) => widget.status === 'not_built');
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid items-start gap-8 xl:grid-cols-2">
-        {built.map((widget) => {
-          const { id } = widget;
-          return isWorkList(id) ? (
-            <WorkListWidgetCard key={id} widget={{ ...widget, id }} projectId={projectId} />
-          ) : (
-            <UnknownWidget key={id} widget={widget} />
-          );
-        })}
-      </div>
-      {notBuilt.length > 0 && <NotBuilt widgets={notBuilt} />}
+    <div className="grid items-start gap-8 xl:grid-cols-2">
+      {built.map((widget) => {
+        const { id } = widget;
+        return isWorkList(id) ? (
+          <WorkListWidgetCard key={id} widget={{ ...widget, id }} projectId={projectId} />
+        ) : (
+          <UnknownWidget key={id} widget={widget} />
+        );
+      })}
     </div>
   );
 }
@@ -77,27 +72,5 @@ function UnknownWidget({ widget }: { readonly widget: DashboardWidget }) {
     <Card title={widget.title[language]}>
       <p className="text-text-muted">{t('board.reload')}</p>
     </Card>
-  );
-}
-
-/** One quiet index, not a wall of empty boxes, and never a figure. */
-function NotBuilt({ widgets }: { readonly widgets: readonly DashboardWidget[] }) {
-  const { t } = useTranslation('dashboard');
-  const language = useLanguage();
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="text-lg">
-        {t('board.notBuiltTitle')}
-      </h2>
-      <p className="text-sm text-text-muted">{t('board.notBuiltBody')}</p>
-      <ul className="grid gap-x-8 sm:grid-cols-2 xl:grid-cols-3">
-        {widgets.map((widget) => (
-          <li key={widget.id} className="border-b border-divider py-3 text-text-muted">
-            {widget.title[language]}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
