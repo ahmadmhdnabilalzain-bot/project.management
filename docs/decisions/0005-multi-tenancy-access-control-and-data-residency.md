@@ -1103,3 +1103,45 @@ The write policies of a `GRT` table let only an `active` party with a login writ
 aside). A refused insert or update reaches the API as SQLSTATE `42501`; a refused delete matches no
 row. The first route over a `GRT` table maps `42501` to `403 FORBIDDEN` (the problem rules of
 Amendment 2 section 5), never to a `500`, and tests it with a suspended party.
+
+### Amendment 10: conversations are reachable by their members (class `MBR`) (draft)
+
+**Status:** draft, for the leader to accept with slice M21-1a (ADR-0020).
+
+- **Context:** a chat conversation belongs to the people in it, not to a company: a colleague of a
+  member must not read it. No existing class says that.
+- **Decision:**
+  - A new table class `MBR`: `tenant_id` and `project_id`, the canonical `tenant_project_scope`
+    policy, and RESTRICTIVE `mbr_membership*` policies `TO pm_app` for every command, each of which
+    asks about the signed-in person.
+  - A sixth per-request setting, `app.user_id`, bound with the others. Without it no row of the
+    class is reachable.
+  - Membership is asked through `SECURITY DEFINER` functions owned by the `NOLOGIN` role `pm_chat`,
+    which reads through its own tenant-and-project policies (ruling R10). Row security stays forced:
+    no `FORCE` exception is made, although ADR-0020 allowed one.
+  - The rule who may start a conversation with whom (L-055 j) is held in `@pm/policy` and again by a
+    trigger on `chat_member`, which reads the caller from the settings. A test compares the two for
+    every pair of party types.
+  - In a channel only its administrator adds another person, and only the founder or an
+    administrator makes an administrator. A direct message holds both its people from the start and
+    is not left. A new member row starts with nothing read, muted or left. Somebody who is not in a
+    conversation is told one thing only when they try to add to it: that they do not administer it.
+  - A suspended company, or one without logins, writes nothing that reaches others: it opens no
+    conversation, and adds, removes or names nobody. Its people still mark what they read and may
+    leave.
+  - In a channel that holds somebody of the client side, an administrator of a company that is
+    neither the client side nor a consultant adds, removes, brings back, names and unnames only
+    people of their own company. The consultant and the client side add and remove anyone they may reach. So a
+    contractor is never left alone with the client in a channel it could not have started.
+  - If every consultant has left such a channel, a contractor reads it but writes again only after
+    the client side has written or a consultant is back. Held where messages are written (slice
+    M21-2a).
+  - A channel's last administrator neither leaves, nor is removed or demoted, before another is
+    named, also when two try at once. Somebody who comes back is an ordinary member.
+- **What the database does not check:** on reads it asks only for membership, not whether the
+  company is suspended or the seat removed. The request does that (`principalFor`), and binds no
+  scope for a person who may not act.
+- **Consequences:** an administrator with no seat in a conversation cannot read it. Support and
+  legal access need their own reviewed route (retention and hold, a later slice). A person who
+  moves to another company on the project loses their conversations, as the history was that
+  company's seat.
