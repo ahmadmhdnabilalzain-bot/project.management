@@ -232,11 +232,13 @@ describe('properties', () => {
     );
   });
 
-  it('keeps every table row id reachable from the shipped scanner', () => {
-    for (const row of GUARD_TABLE) {
+  // One test for each row: together they came near the limit of one test on a busy machine.
+  it.each(GUARD_TABLE.map((row) => [row.id, row] as const))(
+    'keeps the table row %s reachable from the shipped scanner',
+    (_id, row) => {
       const first = row.positives[0];
       expect(first).toBeDefined();
       expect(refused(first ?? '')).toBe(true);
-    }
-  });
+    },
+  );
 });
