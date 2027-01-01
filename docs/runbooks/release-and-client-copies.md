@@ -21,12 +21,17 @@ They never create a repository, push an image to a registry, deploy, or merge a 
 ## Cut a release
 
 Use the **release** workflow (GitHub, **Actions**, then **release**, then **Run workflow**), on
-`main` for `x.y.0` or on `release/x.y` for a patch. Give the version and whether going back to the
-older code is safe. Run it first with **publish** off: it checks that the release may be cut,
-builds the four images and keeps them listed with their parts (`images-and-parts`, 90 days). Run it
+`main` for `x.y.0` or on `release/x.y` for a patch. Give the version, whether going back to the
+older code is safe, and the settings the release adds. Run it first with **publish** off: it checks that the release may be cut,
+builds the four images, scans them and keeps their lists of parts (`images-and-parts`, 90 days). Run it
 again with **publish** on to create the tag. Its job `release-publish` is the only one that may write.
 
-The same from a machine, for what the workflow has no box for (`--new-setting`, `--carried`,
+**Before the first real release, an administrator switches on the approval** (nothing does it for
+you): **Settings**, **Environments**, `release` (create it if it is not there): tick **Required
+reviewers** and name who may approve; under **Deployment branches and tags** choose **Selected
+branches** and add `main` and `release/*`. Until then anyone who can run workflows can publish.
+
+The same from a machine, for what the workflow has no box for (`--carried`,
 `--min-upgrade-from`, an older `--commit`):
 
 ```sh
@@ -197,8 +202,11 @@ python3 scripts/release/run.py images --version v1.1.0 --out ../images --dry-run
 ```
 
 It builds `api`, `web` (production profile), `auth-edge` and `keycloak` (without the demo realm and
-its sign-in cards) from an export of the checked-out commit, and writes `images.json` (commit, image
-ids) and one CycloneDX list of parts per image. It needs Docker with Buildx, and Trivy
+its sign-in cards) from an export of the checked-out commit, scans them as CI does (a fixable high or
+critical finding stops it), and writes `images.json` (client, commit, image ids) and one CycloneDX
+list of parts per image. The version must be the tag of the checkout, or in a copy the release it
+is made from; `--candidate` builds a master's commit before its tag. A copy's images are tagged
+`pm-<client>-<name>:<version>`. It needs Docker with Buildx, and Trivy
 (`TRIVY_BIN` if it is not on the path). `--repo` names a copy's checkout, `--bake-file` adds an
 override such as a registry mirror. It refuses uncommitted changes and a list with no parts.
 

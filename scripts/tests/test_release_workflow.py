@@ -60,7 +60,21 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("${{", self.commands(self.build) + self.commands(self.publish))
 
     def test_nothing_is_pushed_to_a_registry_or_deployed(self) -> None:
-        self.assertNotRegex(self.text, r"docker (login|push)|--push|packages: write|environment:")
+        self.assertNotRegex(self.text, r"docker (login|push)|--push|packages: write")
+
+    def test_publishing_goes_through_the_release_environment(self) -> None:
+        self.assertEqual(self.publish["environment"], "release")
+        self.assertNotIn("environment", self.build)
+
+    def test_new_settings_reach_the_record(self) -> None:
+        self.assertIn("new-settings", self.flow[True]["workflow_dispatch"]["inputs"])
+        for job in (self.build, self.publish):
+            self.assertIn('--new-setting "${NEW_SETTINGS}"', self.commands(job))
+
+    def test_the_build_sees_every_tag_and_builds_a_commit_before_its_tag(self) -> None:
+        checkout = self.build["steps"][0]
+        self.assertEqual(checkout["with"]["fetch-depth"], 0)
+        self.assertIn("--candidate", self.commands(self.build))
 
     def test_actions_are_pinned_and_the_scanner_is_the_one_ci_uses(self) -> None:
         for use in re.findall(r"uses: (\S+)", self.text):

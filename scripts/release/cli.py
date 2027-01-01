@@ -38,7 +38,8 @@ def _parser() -> argparse.ArgumentParser:
     release.add_argument("--code-rollback-safe", required=True, choices=("yes", "no"))
     release.add_argument("--commit", help="default: the head of main, or of release/X.Y")
     release.add_argument("--min-upgrade-from", type=Version.parse)
-    release.add_argument("--new-setting", action="append", default=[], help="repeatable")
+    release.add_argument("--new-setting", action="extend", type=_list, default=[],
+                         help="repeatable, or several by comma")  # fmt: skip
     release.add_argument("--carried", action="append", default=[], help="a patch carried by hand")
     release.add_argument("--unchecked-ci", action="store_true", help="for a master not on GitHub")
     release.add_argument("--out", type=Path, help="also write release.json here")
@@ -60,6 +61,7 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument("--version", required=True, type=Version.parse, help="vX.Y.Z")
     build.add_argument("--repo", type=Path, default=TOOLS)
     build.add_argument("--out", required=True, type=Path, help="a directory outside the checkout")
+    build.add_argument("--candidate", action="store_true", help="the master, before the tag")
     build.add_argument("--bake-file", action="append", default=[], type=Path, help="an override")
     build.add_argument("--dry-run", action="store_true", help="show the commands, run nothing")
 
@@ -99,7 +101,9 @@ def _run(args: argparse.Namespace) -> int:
         return _drift(args)
     if args.command == "images":
         overrides = tuple(path.resolve() for path in args.bake_file)
-        request = images.ImagesRequest(args.repo, args.version, args.out, overrides)
+        request = images.ImagesRequest(
+            args.repo, args.version, args.out, overrides, args.candidate
+        )
         images.build(request, Publisher(args.dry_run), images.run_tool)
         return 0
     master = args.master or Repository(TOOLS).run("remote", "get-url", "origin")

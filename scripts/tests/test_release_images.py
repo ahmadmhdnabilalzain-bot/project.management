@@ -23,7 +23,8 @@ PARTS = {"bomFormat": "CycloneDX", "components": [{"name": "openssl", "version":
 class Tools:
     """Records what was asked of docker and Trivy, and answers as they would."""
 
-    def __init__(self, sbom: object = PARTS) -> None:
+    def __init__(self, sbom: object = PARTS, fail: str = "") -> None:
+        self.fail = fail
         self.calls: list[list[str]] = []
         self.environments: list[dict[str, str]] = []
         self.sbom = sbom
@@ -33,6 +34,8 @@ class Tools:
     def __call__(self, command: list[str], environment: dict[str, str]) -> str:
         self.calls.append(command)
         self.environments.append(environment)
+        if self.fail and any(word.endswith(self.fail) for word in command):
+            raise ReleaseError(f"{self.fail} failed")
         if command[:3] == ["docker", "buildx", "bake"]:
             context = Path(next(w for w in command if w.startswith("*.context=")).split("=", 1)[1])
             self.context = sorted(p.name for p in context.iterdir() if p.name != ".git")
@@ -58,6 +61,7 @@ class ImagesTests(unittest.TestCase):
         self.git("add", "file")
         self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "one")
         self.commit = self.git("rev-parse", "HEAD")
+        self.git("tag", "v1.2.3")
         self.said: list[str] = []
 
     def git(self, *arguments: str) -> str:
@@ -65,9 +69,91 @@ class ImagesTests(unittest.TestCase):
             ["git", "-C", str(self.checkout), *arguments], check=True, capture_output=True, text=True
         ).stdout.strip()
 
-    def build(self, tools: Tools, dry_run: bool = False, overrides: tuple[Path, ...] = ()) -> None:
-        request = images.ImagesRequest(self.checkout, VERSION, self.out, overrides)
+    def build(
+        self, tools: Tools, dry_run: bool = False, overrides: tuple[Path, ...] = (),
+        version: Version = VERSION, candidate: bool = False,
+    ) -> None:  # fmt: skip
+        request = images.ImagesRequest(self.checkout, version, self.out, overrides, candidate)
         images.build(request, Publisher(dry_run, self.said.append), tools)
+
+    def save(self, name: str, text: str) -> str:
+        path = self.checkout / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        self.git("add", name)
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", name)
+        return self.git("rev-parse", "HEAD")
+
+    def record(self) -> dict:
+        return json.loads((self.out / "images.json").read_text())
+
+    def test_the_version_is_the_tag_of_the_checkout(self) -> None:
+        tools = Tools()
+        with self.assertRaisesRegex(ReleaseError, "not tagged v1.2.4"):
+            self.build(tools, version=Version.parse("v1.2.4"))
+        self.save("file", "two")
+        with self.assertRaisesRegex(ReleaseError, "not tagged v1.2.3"):
+            self.build(tools)
+        self.assertEqual(tools.calls, [])
+
+    def test_a_candidate_is_a_commit_before_its_tag(self) -> None:
+        tools = Tools()
+        with self.assertRaisesRegex(ReleaseError, "already released"):
+            self.build(tools, candidate=True)
+        with self.assertRaisesRegex(ReleaseError, "is v1.2.3"):
+            self.build(tools, version=Version.parse("v1.3.0"), candidate=True)
+        self.save("file", "two")
+        with self.assertRaisesRegex(ReleaseError, "already released"):
+            self.build(tools, candidate=True)
+        self.assertEqual(tools.calls, [])
+        self.build(tools, version=Version.parse("v1.3.0"), candidate=True)
+        self.assertEqual(self.record()["version"], "v1.3.0")
+
+    def test_the_images_of_a_copy_bear_the_client_s_name(self) -> None:
+        self.save("client/manifest.yaml", 'client: "acme"\n')
+        tools = Tools()
+        self.build(tools)
+        self.assertIn("api.tags=pm-acme-api:v1.2.3", tools.calls[0])
+        self.assertEqual(self.record()["client"], "acme")
+        self.assertEqual(self.record()["images"][0]["tag"], "pm-acme-api:v1.2.3")
+
+    def test_the_master_s_images_name_no_client(self) -> None:
+        self.build(Tools())
+        self.assertIsNone(self.record()["client"])
+
+    def test_a_copy_is_built_at_its_release_and_with_the_shared_files_of_it(self) -> None:
+        self.save("client/manifest.yaml", 'client: "acme"\n')
+        with self.assertRaisesRegex(ReleaseError, "made from v1.2.3"):
+            self.build(Tools(), version=Version.parse("v1.3.0"))
+        with self.assertRaisesRegex(ReleaseError, "only a master"):
+            self.build(Tools(), version=Version.parse("v1.3.0"), candidate=True)
+        self.save("file", "changed in the copy")
+        with self.assertRaisesRegex(ReleaseError, "shared files differ"):
+            self.build(Tools())
+
+    def test_client_images_are_scanned_and_a_finding_leaves_no_record(self) -> None:
+        tools = Tools()
+        self.build(tools)
+        scan = next(c for c in tools.calls if c[0] == "bash")
+        self.assertEqual(scan[-4:], [f"pm-{name}:v1.2.3" for name in images.IMAGES])
+        self.assertTrue(any(c[-1].endswith("check_trivyignore.py") for c in tools.calls))
+        for failing in ("scan_images.sh", "check_trivyignore.py"):
+            with self.subTest(failing):
+                with self.assertRaises(ReleaseError):
+                    self.build(Tools(fail=failing))
+                self.assertFalse((self.out / "images.json").exists())
+
+    def test_the_recorded_commit_is_the_one_built_when_head_moves_meanwhile(self) -> None:
+        tools = Tools()
+
+        def say(line: str) -> None:
+            if line.startswith("make "):
+                self.save("later", "committed while the build ran")
+
+        request = images.ImagesRequest(self.checkout, VERSION, self.out)
+        images.build(request, Publisher(False, say), tools)
+        self.assertEqual(tools.context_commit, self.commit)
+        self.assertEqual(self.record()["commit"], self.commit)
 
     def test_the_four_product_images_are_built_for_production(self) -> None:
         tools = Tools()

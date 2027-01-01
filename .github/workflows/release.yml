@@ -17,6 +17,11 @@ on:
         required: true
         type: choice
         options: ["no", "yes"]
+      new-settings:
+        description: "Settings this release adds, by comma"
+        required: false
+        type: string
+        default: ""
       publish:
         description: "Create the tag. Left off: a dry run."
         required: true
@@ -47,13 +52,18 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       ROLLBACK_SAFE: ${{ inputs.code-rollback-safe }}
+      NEW_SETTINGS: ${{ inputs.new-settings }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # every release tag: a version already released is not built again
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      # The image-scan exceptions are YAML.
+      - name: Install Python dev dependencies (hash-pinned)
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
       # Before the slow part: a release that may not be cut stops here.
       - name: Check that the release may be cut (dry run)
         env:
@@ -61,6 +71,7 @@ jobs:
         run: >-
           python3 scripts/release/run.py release --dry-run --version "${VERSION}"
           --code-rollback-safe "${ROLLBACK_SAFE}" --commit "${GITHUB_SHA}"
+          --new-setting "${NEW_SETTINGS}"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Fetch Trivy
         id: fetch-trivy
@@ -77,10 +88,10 @@ jobs:
           set -euo pipefail
           mkdir "${RUNNER_TEMP}/trivy"
           tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
-      - name: Build the images and list their parts
+      - name: Build the images, list their parts and scan them
         run: >-
           TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" python3 scripts/release/run.py images
-          --version "${VERSION}" --out "${RUNNER_TEMP}/images"
+          --version "${VERSION}" --candidate --out "${RUNNER_TEMP}/images"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images-and-parts
@@ -92,6 +103,8 @@ jobs:
     name: release-publish
     needs: build
     if: ${{ inputs.publish }}
+    # Who may approve a release is set on this environment by an administrator (the runbook).
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -100,6 +113,7 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       ROLLBACK_SAFE: ${{ inputs.code-rollback-safe }}
+      NEW_SETTINGS: ${{ inputs.new-settings }}
       GH_TOKEN: ${{ github.token }}
       GIT_COMMITTER_NAME: github-actions[bot]
       GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
@@ -117,3 +131,4 @@ jobs:
         run: >-
           python3 scripts/release/run.py release --version "${VERSION}"
           --code-rollback-safe "${ROLLBACK_SAFE}" --commit "${GITHUB_SHA}"
+          --new-setting "${NEW_SETTINGS}"

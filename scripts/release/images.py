@@ -17,10 +17,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from release.client import MANIFEST, named_in
+from release.drift import base_release, require_no_drift
 from release.errors import ReleaseError
 from release.git import Repository
 from release.publish import Publisher
-from release.versions import Version
+from release.versions import Version, released
 
 BAKE_FILE = "scripts/ci/docker-bake.hcl"
 # The four images of the product. `demo-admin` belongs to the demo only.
@@ -38,6 +40,8 @@ class ImagesRequest:
     out: Path
     # Further bake files, read after the repository's own: a registry mirror, a proxy.
     overrides: tuple[Path, ...] = ()
+    # The master's commit before its tag exists, as the release workflow builds it.
+    candidate: bool = False
 
 
 def run_tool(command: list[str], environment: dict[str, str]) -> str:
@@ -58,7 +62,7 @@ def digest(path: Path) -> str:
 
 
 def build(request: ImagesRequest, publish: Publisher, tool: Tool) -> None:
-    """Build, list the parts of each image, and only then write the record of all four."""
+    """Build, list the parts, scan, and only then write the record of all four."""
     checkout, out, version = request.checkout.resolve(), request.out.resolve(), request.version
     if out.is_relative_to(checkout):
         raise ReleaseError(f"--out {out} must be outside the checkout it describes")
@@ -66,6 +70,9 @@ def build(request: ImagesRequest, publish: Publisher, tool: Tool) -> None:
     if repository.run("status", "--porcelain"):
         raise ReleaseError(f"{checkout} has uncommitted changes: images are built from a commit")
     commit = repository.run("rev-parse", "HEAD")
+    client = _client_of(repository, commit, request)
+    prefix = "pm" if client is None else f"pm-{client}"
+    tags = {name: f"{prefix}-{name}:{version}" for name in IMAGES}
     record = out / RECORD
     publish(f"remove any earlier {record}", lambda: record.unlink(missing_ok=True))
     publish(f"make {out}", lambda: out.mkdir(parents=True, exist_ok=True))
@@ -75,11 +82,56 @@ def build(request: ImagesRequest, publish: Publisher, tool: Tool) -> None:
         source = Repository.clone(str(checkout), Path(scratch) / "source", "--no-checkout")
         source.run("checkout", "--quiet", "--detach", commit)
         environment = {"APP_VERSION": str(version), "APP_COMMIT": commit}
-        _run(publish, tool, _bake(source.path, request), environment)
+        _run(publish, tool, _bake(source.path, request, tags), environment)
+        built = _list_parts(publish, tool, out, tags)
+        _scan(publish, tool, source.path, list(tags.values()))
+    text = json.dumps(
+        {"version": str(version), "commit": commit, "client": client, "images": built}, indent=2
+    )
+    publish(f"write {record}", lambda: record.write_text(text + "\n", encoding="utf-8"))
+
+
+def _client_of(repository: Repository, commit: str, request: ImagesRequest) -> str | None:
+    """Whose images these are, once the version is proven to be that of the checkout."""
+    version, manifest = request.version, repository.read(commit, MANIFEST)
+    if manifest is None:
+        _require_master_version(repository, commit, version, request.candidate)
+        return None
+    slug = named_in(manifest)
+    if slug is None:
+        raise ReleaseError(f"{MANIFEST} names no client")
+    if request.candidate:
+        raise ReleaseError("--candidate is for the release of a master: only a master has one")
+    base = base_release(repository, commit)
+    if version != base:
+        raise ReleaseError(f"this copy is made from {base}, not {version}: upgrade it first")
+    require_no_drift(repository, str(base), "HEAD")
+    return slug
+
+
+def _require_master_version(
+    repository: Repository, commit: str, version: Version, candidate: bool
+) -> None:
+    here = [
+        tag for tag in released(repository)
+        if repository.run("rev-parse", f"refs/tags/{tag}^{{commit}}") == commit
+    ]  # fmt: skip
+    if not candidate:
+        if version not in here:
+            raise ReleaseError(
+                f"the checkout is not tagged {version}. For a commit before its tag: --candidate"
+            )
+    elif version in released(repository):
+        raise ReleaseError(f"{version} is already released: check out its tag, without --candidate")
+    elif here:
+        raise ReleaseError(f"this commit is {here[0]}: build it under that version")
+
+
+def _list_parts(publish: Publisher, tool: Tool, out: Path, tags: dict[str, str]) -> list[dict]:
     trivy = os.environ.get("TRIVY_BIN", "trivy")
     built = []
-    for name in IMAGES:
-        tag, sbom = f"pm-{name}:{version}", out / f"sbom-{name}.cdx.json"
+    for name, tag in tags.items():
+        sbom = out / f"sbom-{name}.cdx.json"
         _run(publish, tool, [trivy, "image", "--no-progress", "--format", "cyclonedx",
                              "--output", str(sbom), tag], {})  # fmt: skip
         if publish.dry_run:
@@ -87,11 +139,16 @@ def build(request: ImagesRequest, publish: Publisher, tool: Tool) -> None:
         identifier = tool(["docker", "image", "inspect", "--format", "{{.Id}}", tag], {}).strip()
         built.append({"name": name, "tag": tag, "id": identifier, "sbom": sbom.name,
                       "sbomSha256": digest(sbom), "components": _count_parts(sbom)})  # fmt: skip
-    text = json.dumps({"version": str(version), "commit": commit, "images": built}, indent=2) + "\n"
-    publish(f"write {record}", lambda: record.write_text(text, encoding="utf-8"))
+    return built
 
 
-def _bake(checkout: Path, request: ImagesRequest) -> list[str]:
+def _scan(publish: Publisher, tool: Tool, source: Path, tags: list[str]) -> None:
+    """The gate and the dated exceptions CI holds the same images to."""
+    _run(publish, tool, ["python3", str(source / "scripts/ci/check_trivyignore.py")], {})
+    _run(publish, tool, ["bash", str(source / "scripts/ci/scan_images.sh"), *tags], {})
+
+
+def _bake(checkout: Path, request: ImagesRequest, tags: dict[str, str]) -> list[str]:
     """Bake runs from wherever this does, so it is told the checkout's file and its context."""
     command = ["docker", "buildx", "bake", "--allow", f"fs.read={checkout}"]
     for file in (checkout / BAKE_FILE, *request.overrides):
@@ -101,7 +158,7 @@ def _bake(checkout: Path, request: ImagesRequest) -> list[str]:
     # The Keycloak file ends with a demo stage (realm, sign-in cards): a client gets the one before.
     settings = [f"*.context={checkout}", "web.args.VITE_DEPLOYMENT_PROFILE=production",
                 "keycloak.target=runtime"]  # fmt: skip
-    settings += [f"{name}.tags=pm-{name}:{request.version}" for name in IMAGES]
+    settings += [f"{name}.tags={tag}" for name, tag in tags.items()]
     for setting in settings:
         command += ["--set", setting]
     return [*command, *IMAGES]
