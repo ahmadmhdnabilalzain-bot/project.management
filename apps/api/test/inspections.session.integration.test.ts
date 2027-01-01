@@ -693,6 +693,58 @@ describe('a work inspection, from draft to result', () => {
     expect(two.nextCursor).toBeNull();
   });
 
+  it('offers only codes and places the save accepts', async () => {
+    const east = await node('location_nodes', 'building', 'EAST');
+    const west = await node('location_nodes', 'building', 'WEST');
+    const person = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'site_engineer');
+    const limit = (role: string, disciplines: string[], location: string) =>
+      run(
+        `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+         select tenant_id, id, $2,
+                jsonb_build_object('disciplines', $3::text[], 'locations', array[$4::text])
+           from project_members where user_id = $1`,
+        [person.userId, role, disciplines, location],
+      );
+    await run(
+      `delete from project_member_roles where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [person.userId],
+    );
+    // A code with a dot cannot be sent: the contract refuses it.
+    await limit('site_engineer', ['MEP', 'M.E'], east);
+    await limit('qa_qc_engineer', ['CIV'], west);
+
+    const choices = inspectionChoicesSchema
+      .strict()
+      .parse((await (await as(person)).request('GET', `${BASE}/inspection-choices`)).json());
+
+    expect(choices.disciplines).toEqual(['CIV', 'MEP']);
+    const only = new Map(choices.locations.map((one) => [one.code, one.only]));
+    expect(only).toEqual(
+      new Map([
+        ['EAST', ['MEP']],
+        ['WEST', ['CIV']],
+      ]),
+    );
+    for (const [locationNodeId, disciplineCode, status] of [
+      [east, 'MEP', 201],
+      [west, 'CIV', 201],
+      [east, 'CIV', 403],
+      [west, 'MEP', 403],
+    ] as const) {
+      const body = { disciplineCode, wbsNodeId: activity, locationNodeId, lang: 'en' };
+      await ok(
+        send(person, 'POST', '/inspection-requests', { ...body, noItpReason: 'Check.' }),
+        status,
+      );
+    }
+    // Where nothing narrows a place, it says nothing about it.
+    const free = inspectionChoicesSchema.parse(
+      (await (await as(engineer)).request('GET', `${BASE}/inspection-choices`)).json(),
+    );
+    expect(free.locations.every((one) => one.only === undefined)).toBe(true);
+  });
+
   it('reads a limit and a request typed in another case as one discipline', async () => {
     const tower = await node('location_nodes', 'building', 'CASE');
     const typed = await draft({ locationNodeId: tower, disciplineCode: 'Mep' });

@@ -190,9 +190,11 @@ export {
   submittalSendFiles,
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
+export { externalInspectionRecords } from './external-records.js';
 export {
   inspectionAttempts,
   inspectionChecklistItems,
+  inspectionMaterials,
   inspectionRequests,
   inspectionSlots,
   wirCommentActions,

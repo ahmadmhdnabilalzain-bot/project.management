@@ -14,7 +14,7 @@ import {
 } from './document-control/submittals/submittal.registration.js';
 import {
   buildInspectionWorkflow,
-  inspectionRegistration,
+  inspectionRegistrations,
 } from './quality/inspections/inspection.registration.js';
 import { buildNcrWorkflow, ncrRegistration } from './quality/ncr/ncr.registration.js';
 import { buildSnagWorkflow, snagRegistration } from './quality/snags/snag.registration.js';
@@ -35,7 +35,7 @@ const registrations = (
   _logger: EventLogger,
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
-  inspectionRegistration(buildInspectionWorkflow()),
+  ...inspectionRegistrations(buildInspectionWorkflow()),
   ncrRegistration(buildNcrWorkflow()),
   snagRegistration(buildSnagWorkflow()),
 ];

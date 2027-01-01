@@ -11,7 +11,10 @@ import type { DescribeRecords, RecordPresentation } from '../../platform/notific
 import { seatReader } from '../../platform/notifications/seat-reader.js';
 import { visibilityOf } from './inspection.access.js';
 
-const TYPE_LABELS = { en: 'Work inspection', ar: 'معاينة أعمال' } as const;
+const TYPES = {
+  work: { en: 'Work inspection', ar: 'معاينة أعمال', page: 'inspections' },
+  material: { en: 'Material inspection', ar: 'معاينة مواد', page: 'material-inspections' },
+} as const;
 
 /**
  * The content port of inspections for notifications: a request is shown to a reader only if their
@@ -53,13 +56,13 @@ export function describeInspections(
         )
         .map((row) => {
           const presentation: RecordPresentation = {
-            typeLabel: TYPE_LABELS[locale],
+            typeLabel: TYPES[row.request.kind][locale],
             reference: row.request.ref,
             projectName: row.projectName,
             title: (locale === 'ar' ? (row.placeAr ?? row.place) : row.place) ?? row.request.ref,
             status: row.request.status,
             dueDate: null,
-            deepLink: `/projects/${projectId}/quality/inspections/${row.request.id}`,
+            deepLink: `/projects/${projectId}/quality/${TYPES[row.request.kind].page}/${row.request.id}`,
           };
           return [row.request.id, presentation] as const;
         });

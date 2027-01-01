@@ -93,6 +93,7 @@ export function notificationSources(
         ['wir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],
         ['snag', describeSnags(database, logger)],
+        ['mir', describeInspections(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],

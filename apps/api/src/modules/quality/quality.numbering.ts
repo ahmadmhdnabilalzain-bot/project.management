@@ -3,7 +3,7 @@ import type { NumberingService, RecordNumber } from '../../platform/numbering/in
 
 /**
  * The record types quality numbers and their series codes (design 04 §2.3, spec 04 §4.1).
- * `XIR` for external records is a proposal (design 04 §9.3), so it is not registered here.
+ * `XIR` for external records is the design's proposal (§9.3).
  */
 export const QUALITY_SERIES = {
   wir: 'WIR',
@@ -11,6 +11,7 @@ export const QUALITY_SERIES = {
   ncr: 'NCR',
   capa: 'CAPA',
   snag: 'SNAG',
+  xir: 'XIR',
 } as const;
 
 export type QualityRecordType = keyof typeof QUALITY_SERIES;

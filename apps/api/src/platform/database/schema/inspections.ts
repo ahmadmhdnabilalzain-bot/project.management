@@ -20,6 +20,8 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  numeric,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
 import { inList, tenantIdColumn } from './common.js';
@@ -58,6 +60,10 @@ export const inspectionRequests = pgTable(
     ownerOrgId: uuid('owner_org_id').notNull(),
     /** The inspecting organisation, set at submit. */
     counterpartOrgId: uuid('counterpart_org_id'),
+    /** `work` or `material` (design 04 Q-3). It decides which rights and chain apply. */
+    kind: text('kind', { enum: ['work', 'material'] })
+      .notNull()
+      .default('work'),
     disciplineCode: text('discipline_code').notNull(),
     wbsNodeId: uuid('wbs_node_id').notNull(),
     locationNodeId: uuid('location_node_id').notNull(),
@@ -128,6 +134,7 @@ export const inspectionRequests = pgTable(
       foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
     }).onDelete('restrict'),
     ...actorForeignKeys(table, 'inspection_requests'),
+    check('inspection_requests_kind_valid', sql`${table.kind} in ('work', 'material')`),
     check('inspection_requests_status_valid', inList(table.status, INSPECTION_STATUSES)),
     check('inspection_requests_reason_present', sql`length(btrim(${table.noItpReason})) > 0`),
     check('inspection_requests_attempt_positive', sql`${table.currentAttemptNo} >= 1`),
@@ -289,6 +296,50 @@ export const inspectionChecklistItems = pgTable(
     check(
       'inspection_checklist_items_inspector_reason',
       sql`${table.inspectorAnswer} <> 'na' or length(btrim(coalesce(${table.inspectorNaReason}, ''))) > 0`,
+    ),
+    tenantProjectScope(table),
+  ],
+).enableRLS();
+
+/** What was delivered, one row per material request (design 04 §2.4 `mir_details`). */
+export const inspectionMaterials = pgTable(
+  'inspection_materials',
+  {
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    requestId: uuid('request_id').notNull(),
+    /** The approved material submittal. Its key is added by the migration: another module's table. */
+    materialSubmittalId: uuid('material_submittal_id'),
+    noMasReason: text('no_mas_reason'),
+    brand: text('brand').notNull(),
+    model: text('model'),
+    batchOrHeatNo: text('batch_or_heat_no'),
+    quantity: numeric('quantity', { precision: 18, scale: 3 }).notNull(),
+    uom: text('uom').notNull(),
+    poRef: text('po_ref'),
+    deliveryRef: text('delivery_ref'),
+    damageFound: boolean('damage_found').notNull(),
+    damageNotes: text('damage_notes'),
+  },
+  (table) => [
+    primaryKey({ name: 'inspection_materials_pk', columns: [table.tenantId, table.requestId] }),
+    foreignKey({
+      name: 'inspection_materials_request_fk',
+      columns: [table.tenantId, table.projectId, table.requestId],
+      foreignColumns: [
+        inspectionRequests.tenantId,
+        inspectionRequests.projectId,
+        inspectionRequests.id,
+      ],
+    }).onDelete('restrict'),
+    check(
+      'inspection_materials_approval_or_reason',
+      sql`(${table.materialSubmittalId} is null) = (length(btrim(coalesce(${table.noMasReason}, ''))) > 0)`,
+    ),
+    check('inspection_materials_quantity_positive', sql`${table.quantity} > 0`),
+    check(
+      'inspection_materials_damage_described',
+      sql`${table.damageFound} = (length(btrim(coalesce(${table.damageNotes}, ''))) > 0)`,
     ),
     tenantProjectScope(table),
   ],
