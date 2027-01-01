@@ -8,6 +8,7 @@ Readers of programme files (design `docs/design/programme.md`, §7). Pure: bytes
 | `model.ts`               | What a file says, whatever its format, and the warnings    |
 | `xer/tables.ts`          | The line layout of Primavera XER                           |
 | `xer/calendar.ts`        | The nested `clndr_data` of a calendar                      |
+| `xer/constraints.ts`     | The constraint types and what each limits                  |
 | `xer/read.ts`            | Projects, WBS, activities, constraints and links of an XER |
 | `msp/tree.ts`            | Project XML as a small tree; no document type is accepted  |
 | `msp/calendar.ts`        | Week days, exceptions and base calendars                   |

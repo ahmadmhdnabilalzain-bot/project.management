@@ -304,3 +304,36 @@ describe('the odd corners of an export', () => {
     expect(refusal(file(['TASK', wide])).code).toBe('FILE_TOO_LARGE');
   });
 });
+
+describe('hostile and small values', () => {
+  const withData = (data: string): Table => ['CALENDAR', ['clndr_id', 'clndr_data'], ['10', data]];
+
+  it('reads a long run of blanks in linear time and refuses a longer one', () => {
+    const blanks = ' '.repeat(FILE_LIMITS.calendarText - 10);
+    const started = performance.now();
+    expect(refusal(file(PROJECT, withData(`(${blanks}x`))).code).toBe('FILE_MALFORMED');
+    expect(performance.now() - started).toBeLessThan(2000);
+    const longer = 'x'.repeat(FILE_LIMITS.calendarText + 1);
+    expect(refusal(file(PROJECT, withData(longer))).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it('refuses too many calendars', () => {
+    const rows = Array.from({ length: FILE_LIMITS.calendars + 1 }, (_, i) => [String(i), '']);
+    const many: Table = ['CALENDAR', ['clndr_id', 'clndr_data'], ...rows];
+    expect(refusal(file(PROJECT, many)).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it.each(['constructor', '__proto__', 'toString'])('takes %s for no known type', (type) => {
+    const tasks: Table = ['TASK', TASK_FIELDS, task('1', 'A', type)];
+    expect(refusal(file(PROJECT, CALENDAR, tasks)).faults[0]?.field).toBe('task_type');
+  });
+
+  it('keeps work under one day as one day', () => {
+    const tasks: Table = [
+      'TASK',
+      TASK_FIELDS,
+      task('1', 'A', 'TT_Task', { target_drtn_hr_cnt: '2' }),
+    ];
+    expect(readXer(file(PROJECT, CALENDAR, tasks)).activities[0]?.durationDays).toBe(1);
+  });
+});

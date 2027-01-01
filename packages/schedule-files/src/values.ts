@@ -29,7 +29,10 @@ export function numberOf(value: string): number | undefined {
 export const textOf = (value: string): string =>
   value.replace(/\s+/g, ' ').trim().slice(0, FILE_LIMITS.text);
 
-/** Hours as whole days of a calendar, half a day going up; says whether that changed anything. */
+/**
+ * Hours as whole days of a calendar, to the nearest day and half away from zero (design
+ * programme.md §7.1); says whether that changed anything.
+ */
 export function daysOfHours(
   hours: number,
   hoursPerDay: number,
@@ -37,6 +40,15 @@ export function daysOfHours(
   const exact = hours / hoursPerDay;
   const days = Math.sign(exact) * Math.round(Math.abs(exact));
   return { days: days === 0 ? 0 : days, rounded: Math.abs(exact - days) > 1e-6 };
+}
+
+/** A duration as whole days: work under one day stays one day, not a milestone. */
+export function durationDays(
+  hours: number,
+  hoursPerDay: number,
+): { readonly days: number; readonly rounded: boolean } {
+  const result = daysOfHours(hours, hoursPerDay);
+  return hours > 0 && result.days === 0 ? { days: 1, rounded: true } : result;
 }
 
 /** An empty field states nothing. */

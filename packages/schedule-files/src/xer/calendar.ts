@@ -23,8 +23,15 @@ const malformed = (): ScheduleFileError =>
   new ScheduleFileError('FILE_MALFORMED', 'A calendar cannot be read.');
 
 function parseGroups(data: string): Group[] {
-  // Exports pad the nesting with control characters and blanks.
-  const text = data.replace(/[\s\p{Cc}]+(?=[()])/gu, '');
+  if (data.length > FILE_LIMITS.calendarText) {
+    throw new ScheduleFileError('FILE_TOO_LARGE', 'A calendar is too long.');
+  }
+  // Exports pad the nesting with control characters and blanks. Each run is matched once and
+  // then looked past: a look-ahead in the pattern would rescan a long run from every character.
+  const text = data.replace(/[\s\p{Cc}]+/gu, (run: string, offset: number, all: string) => {
+    const next = all[offset + run.length];
+    return next === '(' || next === ')' ? '' : run;
+  });
   let at = 0;
   const take = (character: string): void => {
     if (text[at] !== character) throw malformed();

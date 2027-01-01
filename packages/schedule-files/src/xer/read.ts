@@ -8,42 +8,29 @@ import type {
   ActivityKind,
   FileActivity,
   FileCalendar,
-  FileConstraints,
   FileLink,
   FileProgramme,
   FileWbsNode,
   LinkType,
 } from '../model.js';
-import { dayOf, daysOfHours, numberOf, orNull, textOf } from '../values.js';
+import { dayOf, daysOfHours, durationDays, numberOf, orNull, textOf } from '../values.js';
 import { readPattern } from './calendar.js';
+import { readConstraints } from './constraints.js';
 import { readTables, type XerRow, type XerTables } from './tables.js';
 
-const KINDS: Readonly<Record<string, ActivityKind>> = {
-  TT_Task: 'task',
-  TT_Rsrc: 'task',
-  TT_Mile: 'start_milestone',
-  TT_FinMile: 'finish_milestone',
-};
+const KINDS = new Map<string, ActivityKind>([
+  ['TT_Task', 'task'],
+  ['TT_Rsrc', 'task'],
+  ['TT_Mile', 'start_milestone'],
+  ['TT_FinMile', 'finish_milestone'],
+]);
 const SKIPPED = new Set(['TT_LOE', 'TT_WBS']);
-const LINKS: Readonly<Record<string, LinkType>> = {
-  PR_FS: 'FS',
-  PR_SS: 'SS',
-  PR_FF: 'FF',
-  PR_SF: 'SF',
-};
-
-type Bound = keyof FileConstraints;
-/** What each constraint type limits; the mandatory ones are kept as limits and said so. */
-const CONSTRAINTS: Readonly<Record<string, readonly Bound[]>> = {
-  CS_MSOA: ['startNoEarlierThan'],
-  CS_MSOB: ['startNoLaterThan'],
-  CS_MEOA: ['finishNoEarlierThan'],
-  CS_MEOB: ['finishNoLaterThan'],
-  CS_MSO: ['startNoEarlierThan', 'startNoLaterThan'],
-  CS_MEO: ['finishNoEarlierThan', 'finishNoLaterThan'],
-  CS_MANDSTART: ['startNoEarlierThan', 'startNoLaterThan'],
-  CS_MANDFIN: ['finishNoEarlierThan', 'finishNoLaterThan'],
-};
+const LINKS = new Map<string, LinkType>([
+  ['PR_FS', 'FS'],
+  ['PR_SS', 'SS'],
+  ['PR_FF', 'FF'],
+  ['PR_SF', 'SF'],
+]);
 
 const DEFAULT_HOURS = 8;
 
@@ -110,6 +97,9 @@ function optionalDay(
 }
 
 function readCalendars(rows: readonly XerRow[], report: Report): Map<string, FileCalendar> {
+  if (rows.length > FILE_LIMITS.calendars) {
+    throw new ScheduleFileError('FILE_TOO_LARGE', 'The file has too many calendars.');
+  }
   return new Map(
     rows.map((row) => {
       const key = row['clndr_id'] ?? '';
@@ -159,7 +149,7 @@ function readActivity(
     report.warn('ACTIVITY_SKIPPED', textOf(row['task_code'] ?? key));
     return [];
   }
-  const kind = KINDS[type];
+  const kind = KINDS.get(type);
   const calendar = calendars.get(row['clndr_id'] ?? '');
   const code = textOf(row['task_code'] ?? '');
   if (kind === undefined) report.fault('TASK', key, 'task_type');
@@ -174,7 +164,7 @@ function readActivity(
       report.fault('TASK', key, field);
       return 0;
     }
-    const result = daysOfHours(hours, calendar.hoursPerDay);
+    const result = durationDays(hours, calendar.hoursPerDay);
     if (result.rounded) report.warn('DURATION_ROUNDED', code);
     return result.days;
   };
@@ -202,36 +192,6 @@ function readActivity(
   ];
 }
 
-function readConstraints(
-  row: XerRow,
-  code: string,
-  dated: (field: string) => IsoDate | null,
-  report: Report,
-): FileConstraints {
-  const bounds: Record<Bound, IsoDate | null> = {
-    startNoEarlierThan: null,
-    startNoLaterThan: null,
-    finishNoEarlierThan: null,
-    finishNoLaterThan: null,
-  };
-  for (const [typeField, dateField] of [
-    ['cstr_type', 'cstr_date'],
-    ['cstr_type2', 'cstr_date2'],
-  ] as const) {
-    const type = row[typeField] ?? '';
-    if (type === '') continue;
-    const limited = CONSTRAINTS[type];
-    const date = dated(dateField);
-    if (limited === undefined || date === null) {
-      report.warn('CONSTRAINT_UNSUPPORTED', code);
-      continue;
-    }
-    if (type.startsWith('CS_MAND')) report.warn('CONSTRAINT_SOFTENED', code);
-    for (const bound of limited) bounds[bound] = date;
-  }
-  return bounds;
-}
-
 function readLinks(
   rows: readonly XerRow[],
   activities: readonly FileActivity[],
@@ -251,7 +211,7 @@ function readLinks(
       report.warn('LINK_SKIPPED', key);
       return [];
     }
-    const type = LINKS[row['pred_type'] ?? ''];
+    const type = LINKS.get(row['pred_type'] ?? '');
     const hours = numberOf(orNull(row['lag_hr_cnt']) ?? '0');
     if (type === undefined) report.fault('TASKPRED', key, 'pred_type');
     if (hours === undefined) report.fault('TASKPRED', key, 'lag_hr_cnt');

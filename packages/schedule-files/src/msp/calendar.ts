@@ -30,15 +30,19 @@ function periodOf(element: XmlElement | undefined, ref: string, report: Report):
   return Array.from({ length }, (_, i) => fromEpochDay(toEpochDay(from) + i));
 }
 
+function assertDates(dates: Pattern['dates']): void {
+  if (dates.size > FILE_LIMITS.calendarDates) {
+    throw new ScheduleFileError('FILE_TOO_LARGE', 'A calendar has too many exceptions.');
+  }
+}
+
 function ownPattern(calendar: XmlElement, ref: string, report: Report): Pattern {
   const pattern: Pattern = { week: new Map(), dates: new Map() };
   const except = (element: XmlElement, working: boolean): void => {
     for (const day of periodOf(child(element, 'TimePeriod'), ref, report)) {
       pattern.dates.set(day, working);
     }
-    if (pattern.dates.size > FILE_LIMITS.calendarDates) {
-      throw new ScheduleFileError('FILE_TOO_LARGE', 'A calendar has too many exceptions.');
-    }
+    assertDates(pattern.dates);
   };
   for (const day of childrenOf(child(calendar, 'WeekDays'), 'WeekDay')) {
     const type = Number(value(day, 'DayType'));
@@ -61,9 +65,11 @@ export function readCalendars(
   hoursPerDay: number,
   report: Report,
 ): Map<string, FileCalendar> {
-  const elements = new Map(
-    childrenOf(child(project, 'Calendars'), 'Calendar').map((c) => [value(c, 'UID'), c]),
-  );
+  const listed = childrenOf(child(project, 'Calendars'), 'Calendar');
+  if (listed.length > FILE_LIMITS.calendars) {
+    throw new ScheduleFileError('FILE_TOO_LARGE', 'The file has too many calendars.');
+  }
+  const elements = new Map(listed.map((c) => [value(c, 'UID'), c]));
   const resolved = new Map<string, Pattern>();
   const resolve = (key: string, seen: ReadonlySet<string>): Pattern => {
     const done = resolved.get(key);
@@ -79,6 +85,8 @@ export function readCalendars(
       week: new Map([...base.week, ...own.week]),
       dates: new Map([...base.dates, ...own.dates]),
     };
+    // Inheritance adds up: without this a chain of calendars multiplies the dates.
+    assertDates(merged.dates);
     resolved.set(key, merged);
     return merged;
   };

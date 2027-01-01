@@ -209,3 +209,27 @@ describe('the odd corners of a Project file', () => {
     ]);
   });
 });
+
+describe('calendars that multiply', () => {
+  const calendar = (uid: number, inner: string) =>
+    `<Calendar><UID>${uid}</UID><BaseCalendarUID>${uid - 1}</BaseCalendarUID>${inner}</Calendar>`;
+  const file = (calendars: string) =>
+    bytes(`<Project><Calendars>${calendars}</Calendars></Project>`);
+
+  it('refuses dates that add up along a chain of bases', () => {
+    const chain = [2000, 2008, 2016]
+      .map((year, i) =>
+        calendar(
+          i + 1,
+          `<Exceptions>${exception(`${year}-01-01`, `${year + 6}-01-01`, 0)}</Exceptions>`,
+        ),
+      )
+      .join('');
+    expect(refusal(file(chain)).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it('refuses too many calendars', () => {
+    const many = Array.from({ length: 201 }, (_, i) => calendar(i + 1, '')).join('');
+    expect(refusal(file(many)).code).toBe('FILE_TOO_LARGE');
+  });
+});

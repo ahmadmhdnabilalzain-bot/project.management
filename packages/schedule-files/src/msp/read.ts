@@ -13,7 +13,7 @@ import type {
   FileWbsNode,
   LinkType,
 } from '../model.js';
-import { dayOf, daysOfHours, numberOf, orNull, textOf } from '../values.js';
+import { dayOf, daysOfHours, durationDays, numberOf, orNull, textOf } from '../values.js';
 import { readCalendars } from './calendar.js';
 import { child, childrenOf, readTree, value, type XmlElement } from './tree.js';
 
@@ -153,7 +153,7 @@ function readActivity(
     }
     const [, d = '0', h = '0', m = '0', s = '0'] = parts;
     const hours = Number(d) * 24 + Number(h) + Number(m) / 60 + Number(s) / 3600;
-    const result = daysOfHours(hours, context.hoursPerDay);
+    const result = durationDays(hours, context.hoursPerDay);
     if (result.rounded) report.warn('DURATION_ROUNDED', key);
     return result.days;
   };

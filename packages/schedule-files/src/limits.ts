@@ -8,5 +8,9 @@ export const FILE_LIMITS = {
   faults: 100,
   activities: 20_000,
   links: 60_000,
+  calendars: 200,
+  /** Dated exceptions of one calendar, what it inherits included. */
   calendarDates: 4000,
+  /** Characters of one `clndr_data` value. */
+  calendarText: 500_000,
 } as const;
