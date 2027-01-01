@@ -8,10 +8,13 @@ import {
   PAYMENT_CLAIM_LIST_MAX,
   type PaymentClaim,
 } from '@pm/contracts';
+import type { DecideOptions } from '@pm/policy';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import { scopedWidget } from '../dashboards/scoped-widget.js';
-import type { WidgetProvider } from '../dashboards/widget-provider.js';
+import type { WidgetProvider, WidgetRequest } from '../dashboards/widget-provider.js';
+import { claimPermitted } from './payment-claim.decisions.js';
 import { describeClaims } from './payment-claim.describe.js';
 import * as repository from './payment-claim.repository.js';
 
@@ -34,8 +37,15 @@ const rowOf = (projectId: string, claim: PaymentClaim): ClaimStatusWidget['items
   link: `/projects/${projectId}/payment-claims/${claim.id}`,
 });
 
-export function claimStatusWidget(database: ScopedDatabase, clock: Clock): WidgetProvider {
-  return scopedWidget('W14', database, async (tx, { projectId }) => {
+export function claimStatusWidget(
+  database: ScopedDatabase,
+  clock: Clock,
+  policy: DecideOptions = {},
+): WidgetProvider {
+  // The register's own decision: a seat limited to a trade or a place does not get this list.
+  const admits: WidgetProvider['admits'] = (principal, projectId) =>
+    claimPermitted(principal, projectId, 'ipc:view', principal.orgId, policy);
+  const read = async (tx: TenantTransaction, { projectId }: WidgetRequest) => {
     const claims = await repository.listClaims(tx, PAYMENT_CLAIM_LIST_MAX);
     const described = await describeClaims(tx, claims, clock.now());
     const unpaid = described.filter((claim) => claim.stage !== 'paid').sort(mostPressing);
@@ -43,5 +53,6 @@ export function claimStatusWidget(database: ScopedDatabase, clock: Clock): Widge
       items: unpaid.slice(0, OVERSIGHT_WIDGET_ROWS).map((claim) => rowOf(projectId, claim)),
       hasMore: unpaid.length > OVERSIGHT_WIDGET_ROWS,
     } satisfies ClaimStatusWidget;
-  });
+  };
+  return scopedWidget('W14', database, read, { admits });
 }

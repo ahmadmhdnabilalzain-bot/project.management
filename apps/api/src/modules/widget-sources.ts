@@ -1,8 +1,10 @@
 import { Global, Module } from '@nestjs/common';
+import type { DecideOptions } from '@pm/policy';
 import { type AppConfig, APP_CONFIG } from '../config/index.js';
 import { Database } from '../platform/database/database.js';
 import { systemClock } from '../platform/events/clock.js';
 import { blockersWidget } from './blockers/index.js';
+import { AUTHZ_OPTIONS } from '../platform/authz/index.js';
 import { WIDGET_PROVIDERS, type WidgetProvider } from './dashboards/widget-provider.js';
 import { registerWidgets } from './document-control/index.js';
 import { NotificationFeed } from './platform/notifications/feed/notification-feed.js';
@@ -22,17 +24,24 @@ import { meetingsWidget } from './site/meetings/meeting.stats.js';
   providers: [
     {
       provide: WIDGET_PROVIDERS,
-      inject: [MyWork, NotificationFeed, APP_CONFIG, Database],
+      inject: [
+        MyWork,
+        NotificationFeed,
+        APP_CONFIG,
+        Database,
+        { token: AUTHZ_OPTIONS, optional: true },
+      ],
       useFactory: (
         work: MyWork,
         feed: NotificationFeed,
         config: AppConfig,
         database: Database,
+        policy?: DecideOptions,
       ): readonly WidgetProvider[] => [
         ...workWidgets(work, feed, workGate(config.database.poolMax)),
         ...registerWidgets(database, systemClock),
         meetingsWidget(database, systemClock),
-        claimStatusWidget(database, systemClock),
+        claimStatusWidget(database, systemClock, policy),
         blockersWidget(database, systemClock),
       ],
     },

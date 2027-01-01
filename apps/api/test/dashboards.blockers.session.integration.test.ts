@@ -164,6 +164,36 @@ describe('the blocking issues on the card', () => {
     expect(first?.link).toBe(`/projects/${PROJECT}/blockers/${first?.blockerId ?? ''}`);
   });
 
+  it.each([
+    ['a discipline', '{"disciplines": ["MEC"], "locations": "all"}'],
+    ['a place', `{"disciplines": "all", "locations": ["${randomUUID()}"]}`],
+  ])('answer as the register does for a seat limited to %s', async (_label, conditions) => {
+    const person = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      people.consultant,
+      'resident_engineer',
+    );
+    await run(
+      `update project_member_roles set abac_conditions = $2
+        where project_member_id = (select id from project_members where user_id = $1)`,
+      [person.userId, conditions],
+    );
+    const browser = new Browser(app);
+    await browser.signIn(person.subject);
+
+    const register = await browser.request('GET', `${BASE}/blockers?status=open&limit=100`, {});
+    const widget = await browser.request('GET', `${BASE}/widgets/W35/data`, {});
+
+    expect(widget.statusCode).toBe(register.statusCode === 200 ? 200 : 404);
+    if (register.statusCode !== 200) return;
+    const listed = register.json<{ items: { id: string }[] }>().items.map((item) => item.id);
+    const data = widget.json<WidgetData>();
+    if (data.status !== 'ready') throw new Error('W35 is not ready');
+    const shown = (data.data as unknown as BlockersWidget).items.map((item) => item.blockerId);
+    expect(listed).toEqual(expect.arrayContaining(shown));
+    expect(shown).toHaveLength(Math.min(listed.length, 5));
+  });
+
   it('drop a blocker that is no longer open', async () => {
     const [first] = (await card('contractor')).items;
     await run(

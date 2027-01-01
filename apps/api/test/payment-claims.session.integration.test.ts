@@ -906,6 +906,25 @@ describe('the claim status widget (W14)', () => {
     expect(await card(engineer)).toBe('not offered');
   });
 
+  it.each([
+    ['no limit', '{"disciplines": "all", "locations": "all"}'],
+    ['a discipline', '{"disciplines": ["MEC"], "locations": "all"}'],
+    ['a place', `{"disciplines": "all", "locations": ["${randomUUID()}"]}`],
+  ])('answers as the register does for a seat with %s', async (label, conditions) => {
+    const person = await seatsOn(run, TENANT).colleague(PROJECT, who.certifier, 'certifier');
+    await run(
+      `update project_member_roles set abac_conditions = $2
+        where project_member_id = (select id from project_members where user_id = $1)`,
+      [person.userId, conditions],
+    );
+
+    const register = (await call(person, 'GET', CLAIMS)).statusCode;
+    const shown = await card(person);
+
+    if (label === 'no limit') expect(register).toBe(200);
+    expect(shown === 'not offered').toBe(register !== 200);
+  });
+
   it('drops a claim once it is paid', async () => {
     await run(`update payment_claim set stage = 'paid', paid_on = current_date where id = $1`, [
       lateId,
