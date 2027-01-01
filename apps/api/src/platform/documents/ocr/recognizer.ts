@@ -9,7 +9,8 @@ import { readPicture, type TesseractOptions } from './tesseract.js';
 export const DEFAULT_RENDER_LIMITS: RenderLimits = {
   timeoutMs: 30_000,
   maxMemoryBytes: 768 * 1024 * 1024,
-  dpi: 300,
+  // Measured on printed pages of 9 to 24 points: every word was read at 200, fewer at 300.
+  dpi: 200,
   maxPixels: 12_000_000,
 };
 
@@ -36,7 +37,7 @@ export type PageRecognizer = (
 export interface PageRecognizerOptions {
   readonly tesseractPath: string;
   readonly render?: RenderLimits;
-  readonly tesseract?: Omit<TesseractOptions, 'tesseractPath'>;
+  readonly tesseract?: Omit<TesseractOptions, 'tesseractPath' | 'dpi'>;
   /** The built entry by default. */
   readonly entry?: URL;
 }
@@ -74,7 +75,7 @@ export function createPageRecognizer({
       const read = await readPicture(
         folder,
         picture,
-        { ...tesseract, tesseractPath },
+        { ...tesseract, dpi: render.dpi, tesseractPath },
         reading.stop,
       );
       if ('code' in read) return ended(read.code, reading.deadline);

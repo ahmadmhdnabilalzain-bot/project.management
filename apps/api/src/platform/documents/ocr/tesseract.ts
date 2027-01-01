@@ -8,13 +8,15 @@ import { confined, programFolder } from '../../process/confine.js';
 import { readHelperFile } from '../../process/helper-file.js';
 import type { RecogniseErrorCode } from './protocol.js';
 
-/** English first: mixed lines keep their Latin words and codes. */
-export const OCR_LANGUAGES = ['eng', 'ara'] as const;
+/** Arabic first: with English first a short Arabic line can come out as Latin signs. */
+export const OCR_LANGUAGES = ['ara', 'eng'] as const;
 
 export interface TesseractOptions {
   /** An absolute path. */
   readonly tesseractPath: string;
   readonly timeoutMs: number;
+  /** Dots to the inch of the picture, which a PNG without that mark does not say. */
+  readonly dpi: number;
   readonly maxAddressBytes: number;
   /** The text of one page; a page holds a few kilobytes. */
   readonly maxOutputBytes: number;
@@ -29,7 +31,7 @@ export async function readPicture(
 ): Promise<{ readonly text: string } | { readonly code: RecogniseErrorCode }> {
   const program = confined(
     tesseractPath,
-    [picture, join(folder, 'out'), '-l', OCR_LANGUAGES.join('+')],
+    [picture, join(folder, 'out'), '-l', OCR_LANGUAGES.join('+'), '--dpi', String(limits.dpi)],
     { read: [programFolder(tesseractPath)], write: [folder] },
   );
   const child = spawn(

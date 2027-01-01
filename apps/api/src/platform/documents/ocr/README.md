@@ -4,8 +4,9 @@
 in English and Arabic. Everything happens on this server.
 
 1. `render-child.ts` draws the page with the PDF library (`pdfjs-dist`, Apache-2.0) on
-   `@napi-rs/canvas` (MIT): 300 dots to the inch, at most 12 million pixels.
-2. Tesseract (Apache-2.0, with its `eng` and `ara` data; Leptonica, BSD-2-Clause) reads the picture.
+   `@napi-rs/canvas` (MIT): 200 dots to the inch, at most 12 million pixels.
+2. Tesseract (Apache-2.0, with its `ara` and `eng` data; Leptonica, BSD-2-Clause) reads the picture,
+   Arabic first. Resolution and order were measured on synthetic printed pages, not on real scans.
 
 Both run confined (`platform/process/confine`): no network, no file beside their own code and the
 temporary folder of the page, a deadline and a memory limit. The drawing process alone may load a

@@ -90,6 +90,17 @@ describe('the text of a scanned page', () => {
     expect(await recognise(saved, 1)).toContain('Bituminous membrane');
   }, 60_000);
 
+  it('is read whole where the lettering is large', async () => {
+    const heading = await readFile(
+      new URL('../../../../test/fixtures/large-arabic-scan.pdf', import.meta.url),
+    );
+
+    const read = await recognise(heading, 1);
+
+    expect(read).toContain('خرسانة مسلحة');
+    expect(read).toContain('anemometer');
+  }, 60_000);
+
   it('is not waited for beyond its time', async () => {
     const limited = createPageRecognizer({
       tesseractPath: TESSERACT,
