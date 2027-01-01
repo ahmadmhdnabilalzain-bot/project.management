@@ -53,7 +53,15 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'The choices of the add-drawing form name no drawing; the trade and area chosen are judged when it is created.',
   },
   authority_requirement: {
-    permissions: ['noc:view', 'noc:create', 'noc:edit', 'noc:approve', 'noc:accept'],
+    permissions: [
+      'noc:view',
+      'noc:create',
+      'noc:edit',
+      'noc:approve',
+      'noc:accept',
+      'attachment:view',
+      'attachment:add',
+    ],
     reason:
       'A gate concerns the whole project: a register narrowed to a trade or a place would hide why.',
   },

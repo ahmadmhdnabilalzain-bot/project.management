@@ -964,6 +964,13 @@ describe('a document in force (what the review of the register asked for)', () =
     const row = await item(contractor, 'demo_utility_connection_noc');
     expect(row).toMatchObject({ documentInForce: null, currentDocument: { fileState: 'refused' } });
     expect(row.state).not.toBe('in_progress');
+
+    // A file already known to be infected is refused in words, not as a file that does not exist.
+    const known = certificate(await attach(contractor, row.id, 'infected'));
+    const url = `/authority-requirements/${row.id}/documents`;
+    const refused = await send(contractor, 'POST', url, known);
+    expect(refused.statusCode, refused.body).toBe(400);
+    expect(refused.body).toContain('failed the virus check');
   });
 
   it('lets a consultant that obtains an item file it, and another person accept it', async () => {
@@ -1017,6 +1024,24 @@ describe('a document in force (what the review of the register asked for)', () =
     );
     expect((await list(limited)).items.length).toBeGreaterThan(0);
     await gate(limited, 'handover');
+
+    // Filing takes a file, so the limit does not stop the file either, nor reading it.
+    await obtains(contractor, 'demo_site_safety_notice');
+    const row = await item(limited, 'demo_site_safety_notice');
+    const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+    const slot = await (
+      await as(limited)
+    ).csrfJson('POST', `${BASE}/attachments`, {
+      recordType: 'authority_requirement',
+      recordId: row.id,
+      filename: 'certificate.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: pdf.length,
+    });
+    expect(slot.statusCode, slot.body).toBe(201);
+    await ok(
+      get(limited, `/attachments/${slot.json<{ attachment: { id: string } }>().attachment.id}`),
+    );
   });
 
   it('refuses an issue date in the future, a file on a waived item and a waiver of a met one', async () => {
