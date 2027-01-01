@@ -239,7 +239,8 @@ CREATE TRIGGER "ptw_permits_ends" BEFORE UPDATE ON "ptw_permits"
 -- Who lifts a stop (leader's ruling on M08), also when the service is bypassed: the company that
 -- stopped the work, or a consultant when the stop is a contractor's or its company is no longer
 -- active. A contractor never lifts the stop of a consultant or of the client side. A stop is in
--- the name of the company that writes it, and stays so while it lasts.
+-- the name of the company that writes it; only the client side or a consultant takes over a
+-- contractor's. A stopped permit is not closed.
 CREATE FUNCTION "ptw_permit_stop_lifts"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -250,9 +251,25 @@ BEGIN
 			RAISE EXCEPTION 'a stop is in the name of its company' USING ERRCODE = 'check_violation';
 		END IF;
 	ELSIF OLD.status = 'suspended' AND NEW.status = 'suspended' THEN
-		IF NEW.suspended_org_id IS DISTINCT FROM OLD.suspended_org_id THEN
-			RAISE EXCEPTION 'a stop does not change its company' USING ERRCODE = 'check_violation';
+		IF NEW.suspended_org_id IS DISTINCT FROM OLD.suspended_org_id AND NOT (
+			NEW.suspended_org_id IS NOT DISTINCT FROM acting
+			AND EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+					AND p.organisation_id = acting AND p.status = 'active'
+					AND p.party_class IN ('developer', 'consultant')
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+					AND p.organisation_id = OLD.suspended_org_id AND p.status = 'active'
+					AND p.party_class NOT IN ('contractor', 'subcontractor')
+			)
+		) THEN
+			RAISE EXCEPTION 'a stop changes its company only to a stronger side' USING ERRCODE = 'check_violation';
 		END IF;
+	ELSIF OLD.status = 'suspended' AND NEW.status = 'closed' THEN
+		RAISE EXCEPTION 'a stopped permit is not closed' USING ERRCODE = 'check_violation';
 	ELSIF OLD.status = 'suspended' AND NEW.status NOT IN ('expired', 'closed') THEN
 		IF acting IS DISTINCT FROM OLD.suspended_org_id AND NOT (
 			EXISTS (

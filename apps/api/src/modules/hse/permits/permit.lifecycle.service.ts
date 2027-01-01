@@ -38,7 +38,7 @@ import {
   referenceInvalid,
   validityExceeded,
 } from './permit.errors.js';
-import { mayLift } from './domain/parties.js';
+import { mayLift, mayTakeOverStop } from './domain/parties.js';
 import { type Caller, type PermitReads, statusOf } from './permit.read.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import type { Change } from './permit.service.js';
@@ -59,9 +59,11 @@ export interface ActingChange extends Change {
   readonly actor: ActorContext;
 }
 
-/** The statuses a permit can be stopped in, and closed from. */
+/**
+ * The statuses a permit can be stopped in, and closed from (design §3.1). A stopped permit is not
+ * closed: the stop is lifted first, by whoever may lift it.
+ */
 const WORKING: ReadonlySet<PtwStatus> = new Set(['active', 'renewal_due']);
-const CLOSABLE: ReadonlySet<PtwStatus> = new Set(['active', 'renewal_due', 'suspended']);
 
 export class PermitLifecycle {
   constructor(private readonly deps: LifecycleDependencies) {}
@@ -173,10 +175,15 @@ export class PermitLifecycle {
     });
   }
 
-  /** Stops the work at once. Any company with the right may, not only the permit's. */
+  /**
+   * Stops the work at once. Any company with the right may, not only the permit's. On work that a
+   * contractor stopped, the client side or a consultant puts its own stop (`mayTakeOverStop`).
+   */
   async suspend(tx: TenantTransaction, change: Change, reason: string): Promise<void> {
     const { permit, now, status } = await this.permitted(tx, change, 'ptw:suspend');
-    if (!WORKING.has(status)) throw notActive();
+    if (!WORKING.has(status) && !(await this.takesOver(tx, change.caller, permit, status))) {
+      throw notActive();
+    }
     this.deps.moneyGuard.checkAll({ reason });
     const { userId } = change.caller.principal;
     await this.deps.transitions.move(tx, permit, {
@@ -191,6 +198,18 @@ export class PermitLifecycle {
         suspendedAt: now,
       },
     });
+  }
+
+  private async takesOver(
+    tx: TenantTransaction,
+    { principal }: Caller,
+    permit: StoredPermit,
+    status: PtwStatus,
+  ): Promise<boolean> {
+    if (status !== 'suspended') return false;
+    const stopper = permit.suspendedOrgId ?? permit.ownerOrgId;
+    const appointments = await this.deps.repository.appointments(tx, permit.projectId, stopper);
+    return mayTakeOverStop(principal, stopper, appointments);
   }
 
   /**
@@ -223,7 +242,7 @@ export class PermitLifecycle {
   /** The work is done and the place is handed back safe. */
   async close(tx: TenantTransaction, change: Change, input: ClosePermit): Promise<void> {
     const { permit, now, status } = await this.own(tx, change, 'ptw:close');
-    if (!CLOSABLE.has(status)) throw notActive();
+    if (!WORKING.has(status)) throw notActive();
     this.deps.moneyGuard.checkAll({ handbackNote: input.handbackNote });
     const { userId } = change.caller.principal;
     await this.deps.transitions.move(tx, permit, {

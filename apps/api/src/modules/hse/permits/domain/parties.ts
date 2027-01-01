@@ -42,3 +42,17 @@ export function mayLift(
   const active = stopper.filter((appointment) => appointment.status === 'active');
   return active.every((appointment) => CONTRACTING.has(classOf(appointment.partyType)));
 }
+
+/**
+ * The client side and the consultants put their own stop on work a contractor has stopped, so
+ * that the contractor lifting its stop does not lift theirs. Never the other way round.
+ */
+export function mayTakeOverStop(
+  viewer: Viewer,
+  stopperOrgId: string,
+  stopper: readonly Appointment[],
+): boolean {
+  if (viewer.orgId === stopperOrgId || !OVERSEERS.has(classOf(viewer.partyTypeId))) return false;
+  const active = stopper.filter((appointment) => appointment.status === 'active');
+  return active.every((appointment) => CONTRACTING.has(classOf(appointment.partyType)));
+}
