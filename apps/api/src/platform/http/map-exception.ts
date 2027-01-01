@@ -47,6 +47,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotWaivable]: 'Item Cannot Be Waived',
   [HANDOVER_PROBLEM_CODES.closeoutWaiverPending]: 'Waiver Already Requested',
+  [HANDOVER_PROBLEM_CODES.closeoutDueRequestPending]: 'New Date Already Requested',
+  [HANDOVER_PROBLEM_CODES.closeoutDueDateInvalid]: 'Due Date Not Accepted',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotReopenable]: 'Item Cannot Be Reopened',
   [HANDOVER_PROBLEM_CODES.closeoutNoApprover]: 'No One To Approve',
   [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',

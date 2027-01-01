@@ -20,6 +20,10 @@ export const HANDOVER_PROBLEM_CODES = {
   closeoutItemNotReopenable: 'CLOSEOUT_ITEM_NOT_REOPENABLE',
   /** Nobody on the project can approve a waiver. */
   closeoutNoApprover: 'CLOSEOUT_NO_APPROVER',
+  /** A request for a new due date of this item already waits for the reviewer. */
+  closeoutDueRequestPending: 'CLOSEOUT_DUE_REQUEST_PENDING',
+  /** A new due date that is past, or the date that stands. */
+  closeoutDueDateInvalid: 'CLOSEOUT_DUE_DATE_INVALID',
   /** A taking over while a hold point is not released. */
   holdPointsUnreleased: 'HOLD_POINTS_UNRELEASED',
   /** A taking over while a critical snag is open. */

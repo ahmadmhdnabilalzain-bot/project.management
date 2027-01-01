@@ -8,6 +8,7 @@ import {
 
 export const CLOSEOUT_REVIEW_TEMPLATE_KEY = '04.closeout_review';
 export const CLOSEOUT_WAIVER_TEMPLATE_KEY = '04.closeout_waiver';
+export const CLOSEOUT_DUE_DATE_TEMPLATE_KEY = '04.closeout_due_date';
 
 /** One review by the consultant (design 4.3). Who exactly is decided when the step opens. */
 export const DEFAULT_CLOSEOUT_REVIEW_CHAIN = {
@@ -50,7 +51,28 @@ export const DEFAULT_CLOSEOUT_WAIVER_CHAIN = {
   ],
 } as const;
 
+/** The reviewer of the item answers a request for a new due date. */
+export const DEFAULT_CLOSEOUT_DUE_DATE_CHAIN = {
+  revision: 1,
+  stages: [
+    {
+      step: {
+        key: 'dueDateDecision',
+        label: { en: 'New due date', ar: 'تاريخ استحقاق جديد' },
+        permission: 'closeout:review',
+        constraints: { actorNot: ['instance.submitter'] },
+        outcomes: [
+          { outcome: 'approved', permission: 'closeout:review' },
+          { outcome: 'rejected', permission: 'closeout:review' },
+        ],
+        assigneeRule: { kind: 'role', role: 'resident_engineer' },
+      },
+    },
+  ],
+} as const;
+
 const CHAINS = {
+  [CLOSEOUT_DUE_DATE_TEMPLATE_KEY]: DEFAULT_CLOSEOUT_DUE_DATE_CHAIN,
   [CLOSEOUT_REVIEW_TEMPLATE_KEY]: DEFAULT_CLOSEOUT_REVIEW_CHAIN,
   [CLOSEOUT_WAIVER_TEMPLATE_KEY]: DEFAULT_CLOSEOUT_WAIVER_CHAIN,
 };

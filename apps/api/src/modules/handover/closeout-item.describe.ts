@@ -6,6 +6,7 @@ import { actionsFor, type ItemViewer } from './domain/item-rules.js';
 import type { ProjectCompanies } from './handover.parties.js';
 import type { ReviewEngine } from './review/closeout-review.js';
 import { readReview } from './review/closeout-review.reader.js';
+import { dueRequestsOf } from './review/closeout-due-request.repository.js';
 import { waiversOf } from './review/closeout-waiver.repository.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
@@ -52,7 +53,9 @@ export async function describeDetail(
 ): Promise<CloseoutItemDetail> {
   const rounds = await repository.roundsOf(tx, item.id);
   const waivers = await waiversOf(tx, item.id);
-  const review = await readReview(tx, engine, { rounds, waivers }, context.viewer);
+  const dueRequests = await dueRequestsOf(tx, item.id);
+  const records = { rounds, waivers, dueRequests };
+  const review = await readReview(tx, engine, records, context.viewer);
   const files = await repository.filesOfRounds(
     tx,
     rounds.map((round) => round.id),
@@ -95,6 +98,16 @@ export async function describeDetail(
       outcome: waiver.outcome,
       decidedAt: waiver.decidedAt?.toISOString() ?? null,
       comment: review.waiverCommentOf(waiver),
+    })),
+    dueDateDecision: review.dueDate,
+    dueRequests: dueRequests.map((request) => ({
+      dueOn: request.dueOn,
+      reason: request.reason,
+      requestedBy: context.companies.named(request.requestedOrgId),
+      requestedAt: request.requestedAt.toISOString(),
+      outcome: request.outcome,
+      decidedAt: request.decidedAt?.toISOString() ?? null,
+      comment: review.dueRequestCommentOf(request),
     })),
     reopenings: reopenings.map((one) => ({
       roundNo: one.roundNo,

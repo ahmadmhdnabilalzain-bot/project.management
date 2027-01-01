@@ -93,6 +93,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'CloseoutSubmissionService.submit: closeout:submit, and only the providing company.',
   'CloseoutItemController.requestWaiver':
     'CloseoutExceptionService.requestWaiver: closeout:create; a contractor only for its own item.',
+  'CloseoutItemController.requestDueDate':
+    'CloseoutExceptionService.requestDueDate: closeout:submit, and only the providing company.',
   'CloseoutItemController.reopen':
     'CloseoutExceptionService.reopen: closeout:reopen, and nobody of the contractor side.',
   'TocController.list': 'TocService.list: toc:view.',

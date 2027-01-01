@@ -9,6 +9,7 @@ import {
   HANDOVER_METER_STATES,
   HANDOVER_METER_WARNINGS,
   CLOSEOUT_ROUND_OUTCOMES,
+  CLOSEOUT_DUE_REQUEST_OUTCOMES,
   CLOSEOUT_WAIVER_OUTCOMES,
   CLOSEOUT_STATUSES,
   HANDOVER_ATTESTATION_KINDS,
@@ -130,6 +131,21 @@ export const closeoutWaiverSchema = z.strictObject({
 });
 export type CloseoutWaiver = z.infer<typeof closeoutWaiverSchema>;
 
+/** A provider's request to move its item's due date, oldest first. */
+export const closeoutDueRequestSchema = z.strictObject({
+  dueOn: z.iso.date(),
+  reason: z.string(),
+  requestedBy: company,
+  requestedAt: z.iso.datetime(),
+  outcome: z.enum(CLOSEOUT_DUE_REQUEST_OUTCOMES),
+  decidedAt: z.iso.datetime().nullable(),
+  comment: z.string().nullable(),
+});
+export type CloseoutDueRequest = z.infer<typeof closeoutDueRequestSchema>;
+
+export const requestCloseoutDueDateSchema = z.strictObject({ dueOn: z.iso.date(), reason: note });
+export type RequestCloseoutDueDate = z.infer<typeof requestCloseoutDueDateSchema>;
+
 export const closeoutReopeningSchema = z.strictObject({
   /** The accepted round that was reopened; it stays as it was. */
   roundNo: z.int().min(1),
@@ -152,6 +168,9 @@ export const closeoutItemDetailSchema = closeoutItemSchema.extend({
   /** The waiver step the caller may decide now; null for others. */
   waiverDecision: decisionStep.nullable(),
   reopenings: z.array(closeoutReopeningSchema),
+  dueRequests: z.array(closeoutDueRequestSchema),
+  /** The due date step the caller may decide now; null for others. */
+  dueDateDecision: decisionStep.nullable(),
 });
 export type CloseoutItemDetail = z.infer<typeof closeoutItemDetailSchema>;
 

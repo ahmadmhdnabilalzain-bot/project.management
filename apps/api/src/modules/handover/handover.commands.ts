@@ -8,6 +8,8 @@ import {
   recordHandoverAttestationRoute,
   revokeHandoverAttestationRoute,
   reopenCloseoutItemRoute,
+  type RequestCloseoutDueDate,
+  requestCloseoutDueDateRoute,
   requestCloseoutWaiverRoute,
   type SubmitCloseoutItem,
   submitCloseoutItemRoute,
@@ -32,7 +34,10 @@ import {
 export interface HandoverCommandDependencies {
   readonly items: Pick<CloseoutItemService, 'create' | 'get'>;
   readonly submissions: Pick<CloseoutSubmissionService, 'submit'>;
-  readonly exceptions: Pick<CloseoutExceptionService, 'requestWaiver' | 'reopen'>;
+  readonly exceptions: Pick<
+    CloseoutExceptionService,
+    'requestWaiver' | 'requestDueDate' | 'reopen'
+  >;
   readonly attestations: Pick<HandoverAttestationService, 'record' | 'revoke'>;
   readonly idempotency: Pick<IdempotencyService, 'execute'>;
   readonly access: Pick<HandoverAccess, 'may'>;
@@ -77,6 +82,18 @@ export class HandoverCommands {
     const route = { template: requestCloseoutWaiverRoute.path, itemId, body };
     return this.onItem(command, route, (tx) =>
       this.deps.exceptions.requestWaiver(tx, command.caller, itemId, body),
+    );
+  }
+
+  async requestDueDate(
+    command: HandoverCommand,
+    itemId: string,
+    body: RequestCloseoutDueDate,
+  ): Promise<HandoverCommandResult> {
+    await this.assertStillOnItem(command, 'closeout:submit', itemId);
+    const route = { template: requestCloseoutDueDateRoute.path, itemId, body };
+    return this.onItem(command, route, (tx) =>
+      this.deps.exceptions.requestDueDate(tx, command.caller, itemId, body),
     );
   }
 

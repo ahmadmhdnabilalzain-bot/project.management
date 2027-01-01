@@ -93,6 +93,7 @@ export function notificationSources(
         ['wir', describeInspections(database, logger)],
         ['closeout_item', describeCloseoutItems(database, logger)],
         ['closeout_waiver', describeCloseoutItems(database, logger, 'waiver')],
+        ['closeout_due_request', describeCloseoutItems(database, logger, 'dueRequest')],
         ['toc', describeTocs(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],

@@ -34,6 +34,7 @@ export const CLOSEOUT_ACTIONS = [
   'set_not_applicable',
   'restore',
   'request_waiver',
+  'request_due_date',
   'reopen',
 ] as const;
 export type CloseoutAction = (typeof CLOSEOUT_ACTIONS)[number];
@@ -95,3 +96,7 @@ export type TocStatus = (typeof TOC_STATUSES)[number];
 
 export const TOC_ISSUER_KINDS = ['engineer', 'employer'] as const;
 export type TocIssuerKind = (typeof TOC_ISSUER_KINDS)[number];
+
+/** A request for a new due date ends the same ways a waiver does. */
+export const CLOSEOUT_DUE_REQUEST_OUTCOMES = CLOSEOUT_WAIVER_OUTCOMES;
+export type CloseoutDueRequestOutcome = CloseoutWaiverOutcome;

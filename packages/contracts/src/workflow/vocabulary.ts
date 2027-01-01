@@ -68,5 +68,6 @@ export const WORKFLOW_ENGINE_RECORD_TYPES: readonly string[] = [
   'wir',
   'closeout_item',
   'closeout_waiver',
+  'closeout_due_request',
   'toc',
 ];

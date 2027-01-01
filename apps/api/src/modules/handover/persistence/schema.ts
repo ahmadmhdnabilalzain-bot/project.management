@@ -9,6 +9,7 @@
 import {
   CLOSEOUT_CATEGORIES,
   CLOSEOUT_ROUND_OUTCOMES,
+  CLOSEOUT_DUE_REQUEST_OUTCOMES,
   CLOSEOUT_WAIVER_OUTCOMES,
   CLOSEOUT_STATUSES,
   HANDOVER_ATTESTATION_KINDS,
@@ -41,6 +42,8 @@ import { grtWritePolicies } from '../../../platform/grants/grt-table.js';
 export const CLOSEOUT_ITEM_RECORD_TYPE = 'closeout_item';
 /** A record of its own: the engine keeps one chain of one template per record. */
 export const CLOSEOUT_WAIVER_RECORD_TYPE = 'closeout_waiver';
+
+export const CLOSEOUT_DUE_REQUEST_RECORD_TYPE = 'closeout_due_request';
 
 export const wshPolicies = (table: {
   readonly tenantId: AnyPgColumn;
@@ -325,6 +328,43 @@ export const closeoutWaiver = pgTable(
     companyKey(table.tenantId, table.requestedOrgId, 'closeout_waiver_company_fk'),
     check('closeout_waiver_outcome_valid', inList(table.outcome, CLOSEOUT_WAIVER_OUTCOMES)),
     check('closeout_waiver_reason_present', sql`btrim(${table.reason}) <> ''`),
+    ...wshPolicies(table),
+  ],
+).enableRLS();
+
+/** A provider's request for a new due date. Only its outcome is written again (trigger). */
+export const closeoutDueRequest = pgTable(
+  'closeout_due_request',
+  {
+    id: uuid('id').primaryKey(),
+    ...scopeColumns(),
+    itemId: uuid('item_id').notNull(),
+    dueOn: date('due_on').notNull(),
+    reason: text('reason').notNull(),
+    requestedBy: uuid('requested_by').notNull(),
+    requestedOrgId: uuid('requested_org_id').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+    outcome: text('outcome', { enum: CLOSEOUT_DUE_REQUEST_OUTCOMES }).notNull().default('pending'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** Set in the same transaction as the request, once its approval has started. */
+    reviewInstanceId: uuid('review_instance_id'),
+  },
+  (table) => [
+    uniqueIndex('closeout_due_request_one_pending_uq')
+      .on(table.tenantId, table.itemId)
+      .where(sql`${table.outcome} = 'pending'`),
+    index('closeout_due_request_item_idx').on(table.tenantId, table.projectId, table.itemId),
+    foreignKey({
+      name: 'closeout_due_request_item_fk',
+      columns: [table.tenantId, table.projectId, table.itemId],
+      foreignColumns: [closeoutItem.tenantId, closeoutItem.projectId, closeoutItem.id],
+    }).onDelete('restrict'),
+    companyKey(table.tenantId, table.requestedOrgId, 'closeout_due_request_company_fk'),
+    check(
+      'closeout_due_request_outcome_valid',
+      inList(table.outcome, CLOSEOUT_DUE_REQUEST_OUTCOMES),
+    ),
+    check('closeout_due_request_reason_present', sql`btrim(${table.reason}) <> ''`),
     ...wshPolicies(table),
   ],
 ).enableRLS();

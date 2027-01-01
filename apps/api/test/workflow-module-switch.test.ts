@@ -31,7 +31,15 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
     .overrideProvider(Database)
     .useValue(new InMemoryAttendanceRepository().database())
     .overrideProvider(WORKFLOW_RECORD_TYPES)
-    .useValue(['submittal', 'wir', 'closeout_item', 'closeout_waiver', 'rfi'])
+    .useValue([
+      'submittal',
+      'wir',
+      'closeout_item',
+      'closeout_waiver',
+      'closeout_due_request',
+      'toc',
+      'rfi',
+    ])
     .compile();
   const app = moduleRef.createNestApplication(createFastifyAdapter(config));
   closers.push(() => app.close());
