@@ -280,6 +280,10 @@ test('the dialog is worked with the keyboard alone and gives the focus back', as
   await page.getByRole('textbox', { name: 'Your name' }).focus();
   await page.keyboard.type('M. Haddad');
   await page.keyboard.press('Escape');
+  // What was typed is asked about first; the answer that loses nothing has the focus.
+  await expect(dialog.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Review and sign' })).toBeFocused();
 });
