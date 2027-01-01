@@ -4,6 +4,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildTextReader } from '../../../../test/support/text-build.js';
+import { plainText } from './pages.js';
 import { createTextReader, DEFAULT_TEXT_LIMITS, type TextReader } from './reader.js';
 
 const ARABIC_FONT = fileURLToPath(
@@ -91,5 +92,17 @@ describe('the text of a PDF', () => {
     const limited = createTextReader({ entry, limits: { ...DEFAULT_TEXT_LIMITS, ...limit } });
 
     await expect(limited.read(await source())).rejects.toMatchObject({ code });
+  });
+});
+
+describe('plain text', () => {
+  // Some writers map Arabic glyphs to presentation forms; a search for ordinary letters needs them back.
+  it('turns presentation forms and ligatures into ordinary letters, and spaces single', () => {
+    const items = [
+      { str: '\uFEED\uFE8D\uFE9F\uFEEC\uFE94', hasEOL: true },
+      { str: '  o\uFB03ce ', hasEOL: false },
+    ];
+
+    expect(plainText(items)).toBe('\u0648\u0627\u062C\u0647\u0629 office');
   });
 });
