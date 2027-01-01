@@ -18,6 +18,9 @@ and a `FileProgramme` out, or the reverse; a `ScheduleFileError` otherwise.
 | `msp/tree.ts`            | Project XML as a small tree; no document type is accepted  |
 | `msp/calendar.ts`        | Week days, exceptions and base calendars                   |
 | `msp/read.ts`            | Tasks, summary tasks as WBS, constraints and links         |
+| `msp/write.ts`           | `writeMspXml`: the imported file with the edits, or a new one|
+| `msp/write-tasks.ts`     | Tasks and links that differ; `outline.ts` keeps their order|
+| `msp/xml.ts`             | Where each element stands, and replacing one value         |
 | `limits.ts`, `faults.ts` | The size limits, and the collection of faulty rows         |
 
 An error names tables, ids and field names, never a value read from the file.
