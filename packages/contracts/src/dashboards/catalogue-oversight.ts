@@ -1,4 +1,5 @@
 import { widget } from './catalogue-builder.js';
+import { blockersWidgetSchema, meetingsWidgetSchema } from './oversight-widgets.js';
 import { drawingStatusWidgetSchema } from './register-widgets.js';
 import type { WidgetDefinition } from './widget-definition.js';
 import { workListWidgetSchema } from './work-widgets.js';
@@ -37,6 +38,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['meeting_action:view'] },
     { module: 'meetings', port: 'MeetingActionStats' },
     { en: 'Meetings and actions', ar: 'الاجتماعات والإجراءات' },
+    { version: 2, schema: meetingsWidgetSchema },
   ),
   widget(
     'W23',
@@ -130,6 +132,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['blocker:view'] },
     { module: 'blockers', port: 'Blockers' },
     { en: 'Blocking issues', ar: 'المشكلات المعطِّلة' },
+    { version: 2, schema: blockersWidgetSchema },
   ),
   widget(
     'W36',

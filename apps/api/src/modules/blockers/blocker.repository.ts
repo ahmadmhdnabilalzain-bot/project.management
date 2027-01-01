@@ -74,6 +74,8 @@ export interface BlockerFilter {
   readonly causeClass?: Blocker['causeClass'] | undefined;
   /** Open and needed before this date. */
   readonly lateOn?: string | undefined;
+  /** By the day it is needed, for a short list with no next page; else newest first. */
+  readonly soonestFirst?: boolean | undefined;
   readonly after?: InstantPosition | undefined;
   readonly limit: number;
 }
@@ -273,7 +275,11 @@ export class BlockerRepository extends BlockerProjectReads {
       .select({ ...columns, cursorAt: exactInstant(blockers.createdAt) })
       .from(blockers)
       .where(and(visible(projectId, visibility), matching(visibility.orgId, filter)))
-      .orderBy(desc(blockers.createdAt), desc(blockers.id))
+      .orderBy(
+        ...(filter.soonestFirst
+          ? [asc(blockers.neededBy), asc(blockers.id)]
+          : [desc(blockers.createdAt), desc(blockers.id)]),
+      )
       .limit(filter.limit + 1);
     return rows.map(({ cursorAt, ...row }) => ({ ...toBlocker(row), cursorAt }));
   }

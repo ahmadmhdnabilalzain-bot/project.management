@@ -5,7 +5,13 @@
  * provider is a stand-in.
  */
 import { randomUUID } from 'node:crypto';
-import type { PaymentClaim, PaymentClaimDetail, PaymentClaimList } from '@pm/contracts';
+import type {
+  ClaimStatusWidget,
+  PaymentClaim,
+  PaymentClaimDetail,
+  PaymentClaimList,
+  WidgetData,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { notificationSources } from '../src/modules/notification-sources.js';
 import {
@@ -802,6 +808,112 @@ describe('a failure while the amount is written', () => {
     }
     expect(logLines.join('')).toContain('could not be stored');
     expect(logLines.join('')).not.toContain(String(AMOUNT));
+  });
+});
+
+describe('the claim status widget (W14)', () => {
+  /** The card of the person, or why there is none. */
+  async function card(person: Person): Promise<ClaimStatusWidget | 'not offered'> {
+    const response = await call(person, 'GET', `${BASE}/widgets/W14/data`);
+    if (response.statusCode === 404) return 'not offered';
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.body).not.toContain(String(AMOUNT));
+    const data = response.json<WidgetData>();
+    if (data.status !== 'ready') throw new Error(`W14 answers ${data.status}`);
+    return data.data as unknown as ClaimStatusWidget;
+  }
+  const offered = async (person: Person): Promise<ClaimStatusWidget> => {
+    const found = await card(person);
+    if (found === 'not offered') throw new Error('W14 is not offered');
+    return found;
+  };
+  /** What the register lists to this person that still waits to be paid. */
+  const unpaid = async (person: Person): Promise<readonly PaymentClaim[]> => {
+    const list = (await call(person, 'GET', CLAIMS)).json<PaymentClaimList>();
+    return list.items.filter((claim) => claim.stage !== 'paid');
+  };
+
+  let lateId: string;
+
+  beforeAll(async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(30) });
+    // Late, and of an older period than the rest: the register's own order would put it last.
+    await run(
+      `update payment_claim set due_on = $2, period_from = '2025-01-01', period_to = '2025-01-31'
+        where id = $1`,
+      [id, daysOn(-10)],
+    );
+    lateId = id;
+    // More than a card holds.
+    for (let n = 0; n < 5; n += 1) await raise(who.surveyor, contractId);
+  });
+
+  it('says that there are more than it shows', async () => {
+    expect((await unpaid(who.surveyor)).length).toBeGreaterThan(5);
+    expect(await offered(who.surveyor)).toMatchObject({ hasMore: true });
+  });
+
+  it.each(['finance', 'representative', 'certifier', 'resident', 'surveyor', 'rival'] as const)(
+    'shows the %s only claims of their register',
+    async (name) => {
+      const mine = await unpaid(who[name]);
+      const shown = await offered(who[name]);
+
+      expect(shown.items).toHaveLength(Math.min(mine.length, 5));
+      expect(mine.map((claim) => claim.id)).toEqual(
+        expect.arrayContaining(shown.items.map((item) => item.claimId)),
+      );
+      expect(shown.hasMore).toBe(mine.length > 5);
+    },
+  );
+
+  it('shows another contractor nothing of this one', async () => {
+    const theirs = (await offered(who.rival)).items;
+
+    expect(theirs.map((item) => item.contractorName).filter((name) => name !== 'Rival')).toEqual(
+      [],
+    );
+  });
+
+  it('puts the latest first and says who holds it', async () => {
+    const [first] = (await offered(who.certifier)).items;
+
+    expect(first).toMatchObject({
+      claimId: lateId,
+      contractorName: 'Ironbark',
+      holderName: 'Keystone',
+      stage: 'submitted',
+      daysLate: 10,
+      link: `/projects/${PROJECT}/payment-claims/${lateId}`,
+    });
+  });
+
+  it('shows a consultant with no place on the contract what their register shows', async () => {
+    const theirs = await unpaid(who.otherConsultant);
+    const shown = await offered(who.otherConsultant);
+
+    expect(shown.items).toHaveLength(Math.min(theirs.length, 5));
+    expect(theirs.map((claim) => claim.id)).toEqual(
+      expect.arrayContaining(shown.items.map((item) => item.claimId)),
+    );
+  });
+
+  it('is not offered to a person whose role reads no claim', async () => {
+    const engineer = await seatsOn(run, TENANT).colleague(PROJECT, who.surveyor, 'site_engineer');
+
+    expect((await call(engineer, 'GET', CLAIMS)).statusCode).toBe(403);
+    expect(await card(engineer)).toBe('not offered');
+  });
+
+  it('drops a claim once it is paid', async () => {
+    await run(`update payment_claim set stage = 'paid', paid_on = current_date where id = $1`, [
+      lateId,
+    ]);
+
+    const ids = (await offered(who.certifier)).items.map((item) => item.claimId);
+
+    expect(ids).not.toContain(lateId);
   });
 });
 

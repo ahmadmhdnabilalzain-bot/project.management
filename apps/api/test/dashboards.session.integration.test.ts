@@ -91,7 +91,7 @@ describe('which widgets a person is offered', () => {
 
     expect(status.get('W01')).toBe('ready');
     expect(status.get('W02')).toBe('ready');
-    expect(status.get('W22')).toBe('not_built');
+    expect(status.get('W40')).toBe('not_built');
     // Later releases are not offered at all.
     expect(status.has('W13')).toBe(false);
     expect(status.has('W29')).toBe(false);
@@ -143,10 +143,10 @@ describe('the order and the choice of widgets', () => {
 
 describe('a widget with no source', () => {
   it('says so and carries no number', async () => {
-    const response = await widget('resident', 'W22');
+    const response = await widget('resident', 'W40');
 
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.json()).toEqual({ widgetId: 'W22', widgetVersion: 1, status: 'not_built' });
+    expect(response.json()).toEqual({ widgetId: 'W40', widgetVersion: 1, status: 'not_built' });
   });
 });
 
