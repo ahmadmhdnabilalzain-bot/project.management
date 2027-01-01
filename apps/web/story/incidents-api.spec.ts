@@ -13,12 +13,24 @@ const SHARED = 'Work on the stair was stopped for an hour.';
 const parties = ['holder', 'manager', 'adviser', 'client', 'rival'] as const;
 const walk = seats(parties);
 
+interface Notice {
+  readonly id: string;
+  readonly ruleKey: string;
+  readonly step: number;
+  readonly mark: string;
+  readonly status: string;
+  readonly displayState: string;
+  readonly referenceNo: string | null;
+  readonly rowVersion: number;
+}
+
 interface Incident {
   readonly id: string;
   readonly ref: string;
   readonly summary: string | null;
   readonly sharedSummary: string;
   readonly personsInjured: number | null;
+  readonly rowVersion: number;
   readonly cases: readonly { readonly id: string; readonly employerOrgId: string }[];
 }
 
@@ -101,6 +113,62 @@ test('an incident, as every party reads it', async ({ browser }) => {
   await expectStatus(await walk.get('rival', `${own}/person`), 404, 'another’s person');
   expect((await walk.get('rival', `${other}/person`)).status()).toBe(200);
   seen('other contractor: its own case and person only; ours is 404');
+
+  const now = await walk.get('holder', `/incidents/${incident.id}`);
+  const { rowVersion, cases } = (await now.json()) as Incident;
+  const classification = {
+    class: 'lost_time',
+    cases: cases.map((one) => ({ caseId: one.id, injuryClass: 'lost_time', lostDays: 2 })),
+    emirate: 'dubai',
+    authorityArea: 'dda',
+  };
+  const url = `/incidents/${incident.id}/classification`;
+  await expectStatus(
+    await walk.send('adviser', 'PUT', url, classification, rowVersion),
+    403,
+    'adviser classifies',
+  );
+  await expectStatus(
+    await walk.send('holder', 'PUT', url, classification, rowVersion),
+    200,
+    'holder classifies',
+  );
+  seen('adviser: classifying refused (403); HSE officer: classified as lost time, 2 days each');
+
+  const notices = async (party: (typeof parties)[number]) => {
+    const response = await walk.get(party, `/incidents/${incident.id}/notices`);
+    await expectStatus(response, 200, `${party} reads the notices`);
+    return ((await response.json()) as { items: Notice[] }).items;
+  };
+  const listed = await notices('manager');
+  for (const one of listed) {
+    seen(`notice ${one.ruleKey} step ${String(one.step)}: ${one.displayState}, ${one.mark}`);
+  }
+  const federal = listed.find((one) => one.ruleKey.endsWith('fed_work_injury') && one.step === 1);
+  if (federal === undefined) throw new Error('No federal notice was computed.');
+  const sentUrl = `/incidents/${incident.id}/notices/${federal.id}/sent`;
+  const sent = { sentAt: new Date().toISOString(), method: 'website', referenceNo: 'TEST-77' };
+  await expectStatus(
+    await walk.send('holder', 'PUT', sentUrl, sent, federal.rowVersion),
+    403,
+    'officer records',
+  );
+  await expectStatus(
+    await walk.send('manager', 'PUT', sentUrl, sent, federal.rowVersion),
+    200,
+    'manager records',
+  );
+  seen('HSE officer: recording the notice refused (403); HSE manager: recorded as sent');
+  for (const party of ['adviser', 'client'] as const) {
+    const seenByThem = (await notices(party)).find((one) => one.id === federal.id);
+    expect(seenByThem).toMatchObject({ status: 'sent', referenceNo: null });
+    seen(`${party}: sees that the authority was told, and no reference number`);
+  }
+  await expectStatus(
+    await walk.get('rival', `/incidents/${incident.id}/notices`),
+    200,
+    'an employer of an injured person reads',
+  );
 
   const list = await walk.get('client', '/incidents');
   await expectStatus(list, 200, 'client lists');

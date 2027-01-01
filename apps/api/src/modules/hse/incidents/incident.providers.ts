@@ -1,4 +1,7 @@
 import type { Provider } from '@nestjs/common';
+import { AUTHORITY_CANDIDATE_PACKS, createRuleRegistry, type RuleRegistry } from '@pm/rules';
+import { type AppConfig, APP_CONFIG } from '../../../config/index.js';
+import { CalendarService } from '../../../platform/calendar/index.js';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { ColumnEncryption } from '../../../platform/crypto/column-encryption.js';
 import { systemClock } from '../../../platform/events/clock.js';
@@ -6,6 +9,10 @@ import { IdempotencyService } from '../../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../../platform/money-guard/index.js';
 import { NumberingService } from '../../../platform/numbering/index.js';
 import { IdempotentCommands } from '../hse.commands.js';
+import { IncidentClassificationController } from './incident.classification.controller.js';
+import { IncidentClassifyService } from './incident.classify.service.js';
+import { IncidentNoticeRepository } from './incident.notice.repository.js';
+import { IncidentNoticeService } from './incident.notice.service.js';
 import { INCIDENT_COMMANDS, IncidentController } from './incident.controller.js';
 import { IncidentPrivateController } from './incident.private.controller.js';
 import { IncidentPrivateRepository } from './incident.private.repository.js';
@@ -15,9 +22,80 @@ import { IncidentReportService } from './incident.report.service.js';
 import { IncidentRepository } from './incident.repository.js';
 
 /** Incidents and near misses (design `docs/design/04-hse-incidents.md`): part of `HseModule`. */
-export const incidentControllers = [IncidentController, IncidentPrivateController];
+export const incidentControllers = [
+  IncidentController,
+  IncidentPrivateController,
+  IncidentClassificationController,
+];
+
+/** The authority time limits. */
+export const INCIDENT_RULES = Symbol('INCIDENT_RULES');
 
 export const incidentProviders: Provider[] = [
+  {
+    provide: INCIDENT_RULES,
+    inject: [APP_CONFIG],
+    // No professional has confirmed these packs, and production refuses an unconfirmed pack
+    // (ADR-0006): it computes no deadline. Other profiles show each one with its mark.
+    useFactory: (config: AppConfig): RuleRegistry =>
+      config.deploymentProfile === 'production'
+        ? createRuleRegistry({ packs: [], context: 'production' })
+        : createRuleRegistry({
+            packs: [...AUTHORITY_CANDIDATE_PACKS],
+            context: 'non_production',
+          }),
+  },
+  { provide: IncidentNoticeRepository, useFactory: () => new IncidentNoticeRepository() },
+  {
+    provide: IncidentClassifyService,
+    inject: [
+      IncidentReads,
+      IncidentRepository,
+      IncidentNoticeRepository,
+      INCIDENT_RULES,
+      CalendarService,
+      MoneyGuard,
+      AuditWriter,
+    ],
+    useFactory: (
+      reads: IncidentReads,
+      incidents: IncidentRepository,
+      notices: IncidentNoticeRepository,
+      registry: RuleRegistry,
+      calendars: CalendarService,
+      moneyGuard: MoneyGuard,
+      audit: AuditWriter,
+    ) =>
+      new IncidentClassifyService({
+        reads,
+        incidents,
+        notices,
+        registry,
+        calendars,
+        moneyGuard,
+        audit,
+        clock: systemClock,
+      }),
+  },
+  {
+    provide: IncidentNoticeService,
+    inject: [IncidentReads, IncidentNoticeRepository, INCIDENT_RULES, MoneyGuard, AuditWriter],
+    useFactory: (
+      reads: IncidentReads,
+      notices: IncidentNoticeRepository,
+      registry: RuleRegistry,
+      moneyGuard: MoneyGuard,
+      audit: AuditWriter,
+    ) =>
+      new IncidentNoticeService({
+        reads,
+        notices,
+        registry,
+        moneyGuard,
+        audit,
+        clock: systemClock,
+      }),
+  },
   { provide: IncidentPrivateRepository, useFactory: () => new IncidentPrivateRepository() },
   {
     provide: IncidentPrivateService,

@@ -21,6 +21,7 @@ const summaryOf = (principal: Principal, incident: IncidentRow): IncidentSummary
   id: incident.id,
   ref: incident.ref,
   status: incident.status as IncidentSummary['status'],
+  occurrenceType: incident.occurrenceType as IncidentSummary['occurrenceType'],
   class: incident.class as IncidentSummary['class'],
   reportedKind: incident.reportedKind as IncidentSummary['reportedKind'],
   occurredAt: incident.occurredAt.toISOString(),

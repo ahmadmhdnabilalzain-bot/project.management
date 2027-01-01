@@ -29,3 +29,23 @@ export const takesNoRecord = (): DomainError =>
     409,
     'The incident is past the stage that takes this record.',
   );
+
+export const notClassifiable = (detail: string): DomainError =>
+  new DomainError(HSE_PROBLEM_CODES.incidentNotClassifiable, 422, detail);
+
+export const reasonRequired = (): DomainError =>
+  new DomainError(HSE_PROBLEM_CODES.incidentReasonRequired, 422, 'Say why the class changes.');
+
+export const noticeNotPending = (): DomainError =>
+  new DomainError(
+    HSE_PROBLEM_CODES.incidentNoticeNotPending,
+    409,
+    'This notice is no longer waiting for an answer.',
+  );
+
+export const sentOutOfRange = (): DomainError =>
+  new DomainError(
+    HSE_PROBLEM_CODES.incidentNoticeSentOutOfRange,
+    422,
+    'The time sent is before the incident or in the future.',
+  );

@@ -15,6 +15,10 @@ export const HSE_PROBLEM_CODES = {
   incidentOccurredInFuture: 'INCIDENT_OCCURRED_IN_FUTURE',
   incidentPrivateAlreadyRecorded: 'INCIDENT_PRIVATE_ALREADY_RECORDED',
   incidentTakesNoRecord: 'INCIDENT_TAKES_NO_RECORD',
+  incidentNotClassifiable: 'INCIDENT_NOT_CLASSIFIABLE',
+  incidentReasonRequired: 'INCIDENT_RECLASSIFY_REASON_REQUIRED',
+  incidentNoticeNotPending: 'INCIDENT_NOTICE_NOT_PENDING',
+  incidentNoticeSentOutOfRange: 'INCIDENT_NOTICE_SENT_OUT_OF_RANGE',
   personalIdentifierInText: 'PERSONAL_IDENTIFIER_IN_TEXT',
 } as const;
 

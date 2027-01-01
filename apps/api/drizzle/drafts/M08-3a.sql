@@ -1,3 +1,41 @@
+CREATE TABLE "incident_authority_notices" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"incident_id" uuid NOT NULL,
+	"rule_key" text NOT NULL,
+	"step" smallint NOT NULL,
+	"pack_id" text NOT NULL,
+	"pack_version" text NOT NULL,
+	"source_title" text NOT NULL,
+	"source_url" text NOT NULL,
+	"mark" text NOT NULL,
+	"recipients" text[] NOT NULL,
+	"duration_amount" integer,
+	"duration_unit" text,
+	"trigger_at" timestamp with time zone NOT NULL,
+	"due_at" timestamp with time zone,
+	"calendar_confirmed" boolean NOT NULL,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"sent_at" timestamp with time zone,
+	"sent_by" uuid,
+	"method" text,
+	"reference_no" text,
+	"not_required_reason" text,
+	"decided_by" uuid,
+	"decided_at" timestamp with time zone,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"row_version" integer DEFAULT 1 NOT NULL,
+	CONSTRAINT "incident_notices_status_valid" CHECK ("incident_authority_notices"."status" in ('pending', 'sent', 'not_required', 'superseded')),
+	CONSTRAINT "incident_notices_method_valid" CHECK ("incident_authority_notices"."method" in ('phone', 'website', 'app', 'service_centre', 'email', 'form', 'in_person')),
+	CONSTRAINT "incident_notices_mark_valid" CHECK ("incident_authority_notices"."mark" in ('official_source_named', 'unverified')),
+	CONSTRAINT "incident_notices_sent_complete" CHECK (("incident_authority_notices"."status" = 'sent') = ("incident_authority_notices"."sent_at" is not null and "incident_authority_notices"."method" is not null)),
+	CONSTRAINT "incident_notices_not_required_has_reason" CHECK (("incident_authority_notices"."status" = 'not_required') = ("incident_authority_notices"."not_required_reason" is not null)),
+	CONSTRAINT "incident_notices_text_length" CHECK (coalesce(char_length("reference_no"), 0) <= 100 and coalesce(char_length("not_required_reason"), 0) <= 500)
+);
+--> statement-breakpoint
+ALTER TABLE "incident_authority_notices" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 CREATE TABLE "incident_cases" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -115,6 +153,8 @@ CREATE TABLE "incidents" (
 	"summary" text NOT NULL,
 	"shared_summary" text NOT NULL,
 	"summary_language" text NOT NULL,
+	"site_emirate" text,
+	"site_authority_area" text,
 	"work_stopped" boolean DEFAULT false NOT NULL,
 	"persons_injured" smallint DEFAULT 0 NOT NULL,
 	"lost_days_total" integer DEFAULT 0 NOT NULL,
@@ -143,6 +183,14 @@ CREATE TABLE "incidents" (
 );
 --> statement-breakpoint
 ALTER TABLE "incidents" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "incident_authority_notices" ADD CONSTRAINT "incident_authority_notices_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_authority_notices" ADD CONSTRAINT "incident_notices_incident_fk" FOREIGN KEY ("tenant_id","project_id","incident_id") REFERENCES "public"."incidents"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_authority_notices" ADD CONSTRAINT "incident_notices_sent_by_fk" FOREIGN KEY ("tenant_id","sent_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_authority_notices" ADD CONSTRAINT "incident_notices_decided_by_fk" FOREIGN KEY ("tenant_id","decided_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "incident_cases" ADD CONSTRAINT "incident_cases_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -188,6 +236,10 @@ ALTER TABLE "incidents" ADD CONSTRAINT "incidents_wbs_fk" FOREIGN KEY ("tenant_i
 --> statement-breakpoint
 ALTER TABLE "incidents" ADD CONSTRAINT "incidents_reported_by_fk" FOREIGN KEY ("tenant_id","reported_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
+CREATE INDEX "incident_notices_incident_idx" ON "incident_authority_notices" USING btree ("tenant_id","project_id","incident_id");
+--> statement-breakpoint
+CREATE UNIQUE INDEX "incident_notices_live_uq" ON "incident_authority_notices" USING btree ("tenant_id","incident_id","rule_key","step") WHERE "incident_authority_notices"."status" <> 'superseded';
+--> statement-breakpoint
 CREATE INDEX "incident_cases_incident_idx" ON "incident_cases" USING btree ("tenant_id","project_id","incident_id");
 --> statement-breakpoint
 CREATE INDEX "incident_cases_employer_idx" ON "incident_cases" USING btree ("tenant_id","project_id","employer_org_id");
@@ -213,6 +265,8 @@ CREATE INDEX "incidents_owner_idx" ON "incidents" USING btree ("tenant_id","proj
 CREATE INDEX "incidents_reported_by_idx" ON "incidents" USING btree ("tenant_id","reported_by");
 --> statement-breakpoint
 CREATE POLICY "hse_definer_select" ON "participants" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "participants"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "incident_authority_notices" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_authority_notices"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_authority_notices"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_authority_notices"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_authority_notices"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incident_cases" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
@@ -266,6 +320,8 @@ ALTER TABLE "incident_cases" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "incident_class_history" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
+ALTER TABLE "incident_authority_notices" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
 ALTER TABLE "incident_persons" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "incident_medical" FORCE ROW LEVEL SECURITY;
@@ -302,6 +358,52 @@ CREATE CONSTRAINT TRIGGER "incidents_count_cases" AFTER INSERT OR UPDATE ON "inc
 CREATE CONSTRAINT TRIGGER "incident_cases_counted" AFTER INSERT OR UPDATE ON "incident_cases"
 	DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "incident_counts_its_cases"();
 --> statement-breakpoint
+-- A classified event has the class of its gravest case, and one that hurt nobody has no injury
+-- class (design 04-hse-incidents §3.3). The service says so first; this is what cannot be bypassed.
+CREATE FUNCTION "incident_class_follows_cases"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	grades constant text[] := ARRAY['first_aid','medical_treatment','restricted_work','lost_time','fatality'];
+	changed uuid;
+	event text;
+	cases integer;
+	graded integer;
+	gravest integer;
+BEGIN
+	IF TG_TABLE_NAME = 'incidents' THEN
+		changed := NEW.id;
+	ELSE
+		changed := NEW.incident_id;
+	END IF;
+	SELECT i.class INTO event FROM public.incidents i WHERE i.id = changed;
+	IF event IS NULL THEN
+		RETURN NULL;
+	END IF;
+	SELECT count(*), count(c.injury_class), max(array_position(grades, c.injury_class))
+		INTO cases, graded, gravest
+		FROM public.incident_cases c WHERE c.incident_id = changed;
+	IF (cases = 0 AND event = ANY (grades))
+		OR (cases > 0 AND (graded <> cases OR grades[gravest] IS DISTINCT FROM event)) THEN
+		RAISE EXCEPTION 'the class is not the class of the gravest case' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NULL;
+END;
+$$;
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER "incidents_class_follows" AFTER INSERT OR UPDATE ON "incidents"
+	DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "incident_class_follows_cases"();
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER "incident_cases_class_follows" AFTER INSERT OR UPDATE ON "incident_cases"
+	DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "incident_class_follows_cases"();
+--> statement-breakpoint
+CREATE TRIGGER "incident_notices_bump_row_version" BEFORE UPDATE ON "incident_authority_notices"
+	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "incident_authority_notices" TO "pm_app";
+--> statement-breakpoint
+-- The rule a notice was computed from never changes: only its answer does.
+GRANT UPDATE ("status", "sent_at", "sent_by", "method", "reference_no", "not_required_reason", "decided_by", "decided_at", "updated_at", "row_version") ON "incident_authority_notices" TO "pm_app";
+--> statement-breakpoint
 CREATE TRIGGER "incidents_bump_row_version" BEFORE UPDATE ON "incidents"
 	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();
 --> statement-breakpoint
@@ -310,7 +412,7 @@ CREATE TRIGGER "incident_cases_bump_row_version" BEFORE UPDATE ON "incident_case
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "incidents", "incident_cases", "incident_class_history" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("status", "class", "occurrence_type", "potential_severity", "occurred_at", "discovered_at", "location_node_id", "wbs_node_id", "summary", "summary_language", "work_stopped", "persons_injured", "lost_days_total", "has_cost", "retain_until", "workflow_instance_id", "closed_at", "closed_by", "void_reason", "updated_by", "updated_at", "row_version") ON "incidents" TO "pm_app";
+GRANT UPDATE ("status", "class", "occurrence_type", "site_emirate", "site_authority_area", "potential_severity", "occurred_at", "discovered_at", "location_node_id", "wbs_node_id", "summary", "summary_language", "work_stopped", "persons_injured", "lost_days_total", "has_cost", "retain_until", "workflow_instance_id", "closed_at", "closed_by", "void_reason", "updated_by", "updated_at", "row_version") ON "incidents" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("injury_class", "trade_id", "lost_days", "restricted_days", "returned_to_work_on", "row_version") ON "incident_cases" TO "pm_app";
 --> statement-breakpoint

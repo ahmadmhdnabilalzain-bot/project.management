@@ -130,6 +130,16 @@ Each entry has a structured value: `{ recipient, appliesTo: { caseClasses[], eve
 | Block **closing** while a required notice has neither a sent time nor a `not_required` decision (R-37) | Block the report, the classification or the investigation |
 | Send reminders at 50%, 80% and 100% of the interval (timers, mandatory notification class) | Say "overdue" or "breach" anywhere in the product |
 
+### 2.4 As built (M08-3a), where it differs from the text above
+
+- **The limits are the `authority.clock.*` entries** of the authority rule packs, not a second set of `hse.incident.*` keys. Each notice copies the rule key, the pack version, the source and the mark.
+- **Which class raises which clock event** is a table in `packages/rules/src/authority/incident-clocks.ts`. No professional has confirmed it, and it errs towards naming a deadline.
+- **Production computes no deadline.** No professional has confirmed the packs, and ADR-0006 refuses an unconfirmed pack in production. Other profiles show each limit with its mark. Confirming the packs turns the deadlines on, with no code change.
+- **The place of the site** (emirate and authority area) is stated at classification, because a project does not yet record it.
+- **Classification is a route**, `PUT .../incidents/{incidentId}/classification` with `If-Match`, used for the first class and for a later one (which needs a reason). The engine steps of section 5.1 come with the investigation.
+- **Notices:** `GET .../notices`, `PUT .../notices/{noticeId}/sent` and `.../not-required`. Method, reference and reason are shown only to the notifiers of the company that handles the incident. Reminders and the close check come with the investigation.
+- **Who handles an incident:** a holder of the right in the reporting company or in the main contractor.
+
 ## 3. Data model
 
 ### 3.1 Conventions

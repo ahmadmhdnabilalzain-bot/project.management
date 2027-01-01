@@ -1,0 +1,349 @@
+/**
+ * Classifying an incident and telling the authority (M08-3a), with real sessions: who may classify,
+ * what the database refuses, which notices the rule packs start, and what each company reads.
+ */
+import {
+  incidentDetailSchema,
+  incidentNoticeListSchema,
+  type IncidentDetail,
+  type IncidentNoticeList,
+} from '@pm/contracts';
+import { randomUUID } from 'node:crypto';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  adviser,
+  colleague,
+  developer,
+  get,
+  holder,
+  newPlace,
+  refused,
+  rival,
+  run,
+  send,
+  usePermitWorld,
+} from './support/permit-world.js';
+import type { Person } from './support/seats.js';
+
+usePermitWorld();
+
+let manager: Person;
+beforeAll(async () => {
+  manager = await colleague(holder, 'hse_manager');
+});
+
+/** A Dubai site in the DDA zone: the federal notice and the DDA circular both apply. */
+const SITE = { emirate: 'dubai', authorityArea: 'dda' } as const;
+const EVIDENCE = { sentAt: '', method: 'website', referenceNo: 'MOHRE-77' };
+
+async function reported(injured: readonly Person[] = [holder]): Promise<IncidentDetail> {
+  const response = await send(holder, 'POST', '/incidents', {
+    reportedKind: 'injury',
+    occurredAt: new Date(Date.now() - 60_000).toISOString(),
+    locationNodeId: await newPlace(),
+    summary: 'A worker fell from a short ladder.',
+    sharedSummary: 'A fall on the ground floor.',
+    summaryLanguage: 'en',
+    workStopped: false,
+    injured: injured.map((one) => ({ employerOrgId: one.organisationId })),
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  return incidentDetailSchema.parse(response.json());
+}
+
+const classification = (incident: IncidentDetail, injuryClass = 'lost_time', changes = {}) => ({
+  class: injuryClass,
+  cases: incident.cases.map((one) => ({ caseId: one.id, injuryClass, lostDays: 0 })),
+  ...SITE,
+  ...changes,
+});
+
+const put = (person: Person, url: string, body: object, version: number) =>
+  send(person, 'PUT', url, body, version);
+
+const classify = (person: Person, incident: IncidentDetail, body: object) =>
+  put(person, `/incidents/${incident.id}/classification`, body, incident.rowVersion);
+
+async function classified(changes = {}, injuryClass = 'lost_time'): Promise<IncidentDetail> {
+  const incident = await reported();
+  const response = await classify(holder, incident, classification(incident, injuryClass, changes));
+  expect(response.statusCode, response.body).toBe(200);
+  return incidentDetailSchema.parse(response.json());
+}
+
+async function notices(person: Person, id: string): Promise<IncidentNoticeList> {
+  const response = await get(person, `/incidents/${id}/notices`);
+  expect(response.statusCode, response.body).toBe(200);
+  return incidentNoticeListSchema.parse(response.json());
+}
+
+const live = (list: IncidentNoticeList) =>
+  list.items
+    .filter((one) => one.status !== 'superseded')
+    .map((one) => `${one.ruleKey.replace('authority.clock.', '')}#${String(one.step)}`)
+    .sort();
+
+/** The 48 hour notice of the federal rule. */
+const federalTimed = (list: IncidentNoticeList) => {
+  const found = list.items.find(
+    (one) => one.ruleKey === 'authority.clock.fed_work_injury' && one.step === 1,
+  );
+  if (found === undefined) throw new Error('No federal notice.');
+  return found;
+};
+
+const answer = (person: Person, id: string, list: IncidentNoticeList, body: object) => {
+  const notice = federalTimed(list);
+  return put(person, `/incidents/${id}/notices/${notice.id}/sent`, body, notice.rowVersion);
+};
+
+describe('classifying', () => {
+  it('sets the classes, the lost days and the history', async () => {
+    const incident = await reported();
+    const body = classification(incident);
+    for (const one of body.cases) one.lostDays = 3;
+
+    const response = await classify(holder, incident, body);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(incidentDetailSchema.parse(response.json())).toMatchObject({
+      status: 'classified',
+      class: 'lost_time',
+      lostDaysTotal: 3,
+      rowVersion: incident.rowVersion + 1,
+    });
+    const history = await run(
+      `select case_id is null as event, class_after from incident_class_history
+        where incident_id = $1 order by 1`,
+      [incident.id],
+    );
+    expect(history.rows).toEqual([
+      { event: false, class_after: 'lost_time' },
+      { event: true, class_after: 'lost_time' },
+    ]);
+  });
+
+  it('is refused to the client side, the adviser and another contractor', async () => {
+    const incident = await reported();
+    for (const person of [developer, adviser, rival]) {
+      const response = await classify(person, incident, classification(incident));
+      expect([403, 404], response.body).toContain(response.statusCode);
+    }
+  });
+
+  it('refuses classes that do not fit, cases left out and an unknown area', async () => {
+    const incident = await reported([holder, rival]);
+    const full = classification(incident);
+    const cases = [
+      [{ ...full, class: 'first_aid' }, 'INCIDENT_NOT_CLASSIFIABLE'],
+      [{ ...full, cases: full.cases.slice(1) }, 'REFERENCE_INVALID'],
+      [{ ...full, cases: [full.cases[0], full.cases[0]] }, 'REFERENCE_INVALID'],
+      [
+        { ...full, cases: [{ ...full.cases[0], caseId: randomUUID() }, full.cases[1]] },
+        'REFERENCE_INVALID',
+      ],
+      [{ ...full, authorityArea: 'atlantis' }, 'REFERENCE_INVALID'],
+      [
+        {
+          ...classification(incident, 'medical_treatment'),
+          cases: full.cases.map((one) => ({
+            ...one,
+            injuryClass: 'medical_treatment',
+            lostDays: 1,
+          })),
+        },
+        'INCIDENT_NOT_CLASSIFIABLE',
+      ],
+    ] as const;
+    for (const [body, code] of cases) {
+      await refused(classify(holder, incident, body), 422, code);
+    }
+  });
+
+  it('wants a reason to change a class, and keeps money and identity numbers out of it', async () => {
+    const incident = await classified();
+    const lighter = classification(incident, 'first_aid');
+    await refused(classify(holder, incident, lighter), 422, 'INCIDENT_RECLASSIFY_REASON_REQUIRED');
+    await refused(
+      classify(holder, incident, { ...lighter, reason: 'The claim is AED 5,000.' }),
+      422,
+      'MONEY_IN_TEXT',
+    );
+    await refused(
+      classify(holder, incident, { ...lighter, reason: 'ID 784-1990-1234567-1.' }),
+      422,
+      'PERSONAL_IDENTIFIER_IN_TEXT',
+    );
+  });
+
+  it('refuses a version that somebody else moved on', async () => {
+    const incident = await reported();
+    expect((await classify(holder, incident, classification(incident))).statusCode).toBe(200);
+    await refused(classify(holder, incident, classification(incident)), 409, 'STALE_VERSION');
+  });
+
+  it('wants the kind of occurrence for a dangerous one, and starts its limits', async () => {
+    const incident = await reported([]);
+    const body = classification(incident, 'dangerous_occurrence', {
+      emirate: 'sharjah',
+      authorityArea: undefined,
+    });
+    await refused(classify(holder, incident, body), 422, 'INCIDENT_NOT_CLASSIFIABLE');
+    const response = await classify(holder, incident, {
+      ...body,
+      occurrenceType: 'scaffold_collapse',
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(live(await notices(holder, incident.id))).toContain('shj_dangerous_occurrence_notice#1');
+  });
+
+  it('refuses a void report, and a notice of it takes no answer', async () => {
+    const incident = await classified();
+    await run(
+      `update incidents set status = 'void', void_reason = 'Entered twice.' where id = $1`,
+      [incident.id],
+    );
+    const moved = { ...incident, rowVersion: incident.rowVersion + 1 };
+    await refused(classify(holder, moved, classification(moved)), 422, 'INCIDENT_NOT_CLASSIFIABLE');
+    const list = await notices(manager, incident.id);
+    const body = { ...EVIDENCE, sentAt: new Date().toISOString() };
+    await refused(answer(manager, incident.id, list, body), 409, 'INCIDENT_NOTICE_NOT_PENDING');
+  });
+
+  it('is held to the gravest case by the database too', async () => {
+    const incident = await classified();
+    await expect(
+      run(`update incidents set class = 'first_aid' where id = $1`, [incident.id]),
+    ).rejects.toThrow(/gravest case/);
+  });
+});
+
+describe('the authority notices', () => {
+  it('names each limit with its source and its mark', async () => {
+    const incident = await classified();
+
+    const list = await notices(holder, incident.id);
+
+    expect(list.rulesLoaded).toBe(true);
+    expect(live(list)).toEqual([
+      'dxb_dda_accident#0',
+      'dxb_dda_accident#1',
+      'dxb_dda_accident#2',
+      'fed_work_injury#0',
+      'fed_work_injury#1',
+    ]);
+    const federal = federalTimed(list);
+    expect(federal.sourceTitle).not.toBe('');
+    expect(federal.mark).toMatch(/official_source_named|unverified/);
+    expect(Date.parse(federal.dueAt ?? '') - Date.parse(incident.occurredAt)).toBe(48 * 3_600_000);
+    expect(federal.displayState).toBe('upcoming');
+  });
+
+  it('starts none for first aid', async () => {
+    const incident = await classified({}, 'first_aid');
+    expect((await notices(holder, incident.id)).items).toEqual([]);
+  });
+
+  it('follows a new class: pending ones are superseded and an answered one stays', async () => {
+    const incident = await classified();
+    const sent = await answer(manager, incident.id, await notices(manager, incident.id), {
+      ...EVIDENCE,
+      sentAt: new Date().toISOString(),
+    });
+    expect(sent.statusCode, sent.body).toBe(200);
+
+    const again = await classify(holder, incident, {
+      ...classification(incident, 'first_aid'),
+      reason: 'The doctor found a graze only.',
+    });
+
+    expect(again.statusCode, again.body).toBe(200);
+    const after = await notices(holder, incident.id);
+    expect(live(after)).toEqual(['fed_work_injury#1']);
+    expect(after.items.filter((one) => one.status === 'superseded')).toHaveLength(4);
+  });
+
+  it('records that a person sent one, and shows the others only that it was sent', async () => {
+    const incident = await classified();
+    const body = { ...EVIDENCE, sentAt: new Date().toISOString() };
+    const response = await answer(manager, incident.id, await notices(manager, incident.id), body);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(federalTimed(incidentNoticeListSchema.parse(response.json()))).toMatchObject({
+      status: 'sent',
+      displayState: 'sent',
+      method: 'website',
+      referenceNo: 'MOHRE-77',
+    });
+    for (const [who, person] of Object.entries({ developer, adviser, officer: holder })) {
+      expect(federalTimed(await notices(person, incident.id)), who).toMatchObject({
+        status: 'sent',
+        method: null,
+        referenceNo: null,
+      });
+    }
+  });
+
+  it('is answered only by a notifier of the company that handles it', async () => {
+    const incident = await classified();
+    const list = await notices(holder, incident.id);
+    const body = { ...EVIDENCE, sentAt: new Date().toISOString() };
+    for (const person of [holder, developer, adviser]) {
+      const response = await answer(person, incident.id, list, body);
+      expect([403, 404], response.body).toContain(response.statusCode);
+    }
+    expect((await get(rival, `/incidents/${incident.id}/notices`)).statusCode).toBe(404);
+  });
+
+  it('refuses a time before the incident or to come, and an identity number', async () => {
+    const incident = await classified();
+    const list = await notices(manager, incident.id);
+    for (const sentAt of [
+      new Date(Date.parse(incident.occurredAt) - 1_000),
+      new Date(Date.now() + 3_600_000),
+    ]) {
+      const body = { ...EVIDENCE, sentAt: sentAt.toISOString() };
+      await refused(
+        answer(manager, incident.id, list, body),
+        422,
+        'INCIDENT_NOTICE_SENT_OUT_OF_RANGE',
+      );
+    }
+    const body = {
+      ...EVIDENCE,
+      sentAt: new Date().toISOString(),
+      referenceNo: '784-1990-1234567-1',
+    };
+    await refused(answer(manager, incident.id, list, body), 422, 'PERSONAL_IDENTIFIER_IN_TEXT');
+  });
+
+  it('records with its reason that one is not needed, once', async () => {
+    const incident = await classified();
+    const notice = federalTimed(await notices(manager, incident.id));
+    const url = `/incidents/${incident.id}/notices/${notice.id}/not-required`;
+    const reason = 'The injured person is not on a work visa of this employer.';
+
+    const response = await put(manager, url, { reason }, notice.rowVersion);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(federalTimed(incidentNoticeListSchema.parse(response.json()))).toMatchObject({
+      status: 'not_required',
+      notRequiredReason: reason,
+    });
+    expect(federalTimed(await notices(developer, incident.id)).notRequiredReason).toBeNull();
+    await refused(
+      put(manager, url, { reason }, notice.rowVersion + 1),
+      409,
+      'INCIDENT_NOTICE_NOT_PENDING',
+    );
+  });
+
+  it('cannot have its rule rewritten by the application', async () => {
+    const granted = await run(
+      `select has_column_privilege('pm_app', 'incident_authority_notices', 'due_at', 'UPDATE') as due,
+              has_column_privilege('pm_app', 'incident_authority_notices', 'status', 'UPDATE') as status,
+              has_table_privilege('pm_app', 'incident_authority_notices', 'DELETE') as gone`,
+      [],
+    );
+    expect(granted.rows).toEqual([{ due: false, status: true, gone: false }]);
+  });
+});

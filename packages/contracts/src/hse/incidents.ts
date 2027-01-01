@@ -11,6 +11,7 @@ import {
   INCIDENT_LIMITS,
   INCIDENT_STATUSES,
   INJURY_CLASSES,
+  OCCURRENCE_TYPES,
   POTENTIAL_SEVERITIES,
   REPORTED_KINDS,
 } from './incident-values.js';
@@ -42,6 +43,7 @@ export const incidentSummarySchema = z.object({
   ref: z.string(),
   status: z.enum(INCIDENT_STATUSES),
   class: z.enum(INCIDENT_CLASSES).nullable(),
+  occurrenceType: z.enum(OCCURRENCE_TYPES).nullable(),
   reportedKind: z.enum(REPORTED_KINDS),
   occurredAt: instant,
   locationNodeId: z.uuid(),

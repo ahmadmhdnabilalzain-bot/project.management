@@ -221,6 +221,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // Permits and gas limits: the scope of the request, as the guard built it from the seat.
   // Incidents: the scope of the request, as the guard built it from the seat.
+  'modules/hse/incidents/incident.classification.controller.ts',
   'modules/hse/incidents/incident.controller.ts',
   'modules/hse/incidents/incident.private.controller.ts',
   'modules/hse/limits/hse-limit.controller.ts',

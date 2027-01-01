@@ -63,6 +63,9 @@ export const incidents = pgTable(
     /** What other companies read in place of `summary`. */
     sharedSummary: text('shared_summary').notNull(),
     summaryLanguage: text('summary_language').notNull(),
+    /** Where the site is, as stated at classification: it picks the authorities. */
+    siteEmirate: text('site_emirate'),
+    siteAuthorityArea: text('site_authority_area'),
     workStopped: boolean('work_stopped').notNull().default(false),
     personsInjured: smallint('persons_injured').notNull().default(0),
     lostDaysTotal: integer('lost_days_total').notNull().default(0),
