@@ -689,6 +689,20 @@ half an hour after the first.
 - Leader, 17:46: the live demo holds its data (104 records, no error), dated back and saved as the state to return to. Every menu page of the three parties opens (53, 55 and 60). The tester walks the main story on the real address; then the owner gets the link.
 - Leader, 17:50 to 18:05: told the owner that the link comes at about 23:00 UAE. The main story passed on the live demo. Before the link: the first update (the new logo, the photo-like building, the developer's home that said "0 waiting" while two variations waited, and large figures that touched on a tablet), then a short second round.
 
+### 1 January 2027
+
+- Owner, about 15:20: check the handover, audit the plan, and open as many sub sessions as needed to finish the project perfectly (L-100).
+- Owner, about 15:25: remove the sub sessions that are done or irrelevant (L-101). Leader: the twenty of 21 to 23 December are archived. The leader first said that none held unsaved work; the results then showed a mark for unpushed work on eighteen, and the leader corrected that to the owner.
+- Leader, 15:29: eleven workers started. The plan was corrected: step 1 no longer holds up the lanes that need nothing from it, and the dashboards come before the screens that use them.
+- Owner, about 15:30 and 15:33: take the project off Render, and spend nothing there until it is fully done (L-102, L-103). Leader: the ten services are suspended. The database could only be deleted in the dashboard. The owner asked how, got the steps, and deleted the whole project; the leader checked that nothing of the demo is left.
+- Leader, the audit of the plan: nine things the owner had asked for had no slice and have one now; nine states in the list of pending builds were wrong against the code and are corrected; releases 2 to 5 are cut into slices.
+- Owner, about 15:35: how many features are pending, and confirm the target of the project. Leader: 52 pieces finished and about 191 pending (127 in release 1, 64 in the later ones, a first estimate), and the target in ten lines.
+- Owner, about 15:37: "all good", open as many sub sessions as needed and finish as soon as possible (L-104). Leader: nine more workers, twenty in all.
+- Owner, about 15:38: no limit to the number of sessions, use as many as possible (L-105). Leader: sixteen more opened; 29 run, the platform refused the start of the last seven, which wait for a free place.
+- Owner, about 15:41: check the workers every 10 minutes instead of 5 (L-106). Done.
+- Owner, about 15:45: something is built only when it is tested, proven and merged green on main; nothing is assumed, so that no pile of faults appears at the end (L-107). Leader: written down as the rule for every slice, and one worker gets no other task than to walk `main` as each party. The 52 pieces counted as finished are proven again.
+- Leader to the owner, 15:45 to 16:15: the honest count is 0 proven pieces; the tester of `main` runs and has set up the product from an empty database; a browser test on `main` failed because of an expired date and is corrected; GitHub runs too few checks at once, which is being changed; reviews: one approved, the others sent back.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

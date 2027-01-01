@@ -11,14 +11,19 @@ import {
   Skeleton,
   TextField,
 } from '../../components/ui';
+import { useMediaQuery } from '../../components/ui/use-media-query';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { FormDialog } from './form-dialog';
 import { JobFields, type Job, isComplete } from './job-fields';
 import { NamesError, ShowMore, Stack } from './parts';
+import { PeopleList } from './people-list';
 import { PERSON_PATH } from './paths';
 import { useAddPerson, useCompany, usePeople } from './queries';
 import { usePaperWords } from './words';
+
+/** Below this a table of people is too narrow to read. */
+const NARROW_QUERY = '(max-width: 599px)';
 
 export function PeoplePage() {
   const { may } = useCompany();
@@ -32,6 +37,7 @@ function People() {
   const people = usePeople();
   const words = usePaperWords();
   const [isAdding, setAdding] = useState(false);
+  const isNarrow = useMediaQuery(NARROW_QUERY);
   return (
     <Stack>
       <PageHeader
@@ -59,6 +65,11 @@ function People() {
           error={people.error}
           onRetry={() => void people.refetch()}
         />
+      ) : isNarrow && people.rows.length > 0 ? (
+        <>
+          <PeopleList label={t('people.title')} people={people.rows} />
+          {people.hasNextPage && <ShowMore list={people} />}
+        </>
       ) : (
         <DataTable
           caption={t('people.title')}

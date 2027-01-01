@@ -2,14 +2,14 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ACTIVITY, HOLDER, PLACE, newFake, server, type Fake } from './blockers-server';
 import { PROJECT, seriousViolations } from './support';
 
-/** A week ahead: the form refuses a date that has passed. */
-const NEEDED_BY = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
-
 /**
  * A blocker written where there is no signal (docs/design/offline-drafts.md): a real browser, the
  * network cut under it, and IndexedDB as it is on a phone.
  */
 const URL_PATH = `/projects/${PROJECT.projectId}/blockers/new`;
+
+/** A week from now: the form refuses a day that is past, so a date written here would expire. */
+const NEEDED_BY = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 async function cut(context: BrowserContext, fake: Fake, isDown: boolean) {
   fake.isDown = isDown;

@@ -315,7 +315,9 @@ describe('what the screens read across a company’s papers', () => {
       (row) => row.id === s.person.id,
     );
 
-    expect(one?.papers).toEqual({ onFile: 3, expired: 1, expiringSoon: 1 });
+    expect(one?.papers).toMatchObject({ onFile: 3, expired: 1, expiringSoon: 1 });
+    // The one that ran out is the first to expire.
+    expect(one?.papers).toHaveProperty('next.expiryDate', inDays(-3));
   });
 
   it('gives another company nothing, on its own path or the holder’s', async () => {

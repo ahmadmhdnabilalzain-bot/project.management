@@ -106,13 +106,14 @@ export class CompanyDocumentService {
     if (type.subjectKind !== 'company' || type.expirySource === 'external') {
       throw typeNotApplicable('This type is not a company document.');
     }
-    const { companyOrganisationId, documentTypeId, ...fields } = input;
-    return this.insert(tx, actor, {
+    const { companyOrganisationId, documentTypeId, submit, ...fields } = input;
+    const draft = await this.insert(tx, actor, {
       ...columnsOf(fields),
       companyOrgId: companyOrganisationId ?? actor.orgId,
       documentTypeId,
       expirySource: type.expirySource,
     });
+    return this.submittedIf(tx, actor, draft, submit);
   }
 
   /** A new draft of the same company, type and project, while the source stays current. */
@@ -123,14 +124,25 @@ export class CompanyDocumentService {
     input: RenewCompanyDocument,
   ): Promise<CompanyDocumentResponse> {
     const { row } = await this.find(tx, documentId);
-    return this.insert(tx, actor, {
-      ...input,
+    const { submit, ...fields } = input;
+    const draft = await this.insert(tx, actor, {
+      ...fields,
       companyOrgId: row.companyOrgId,
       documentTypeId: row.documentTypeId,
       expirySource: row.expirySource,
       scopeProjectId: row.scopeProjectId,
       supersedesId: row.id,
     });
+    return this.submittedIf(tx, actor, draft, submit);
+  }
+
+  private async submittedIf(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    draft: CompanyDocumentResponse,
+    submit: boolean | undefined,
+  ): Promise<CompanyDocumentResponse> {
+    return submit === true ? this.submitIn(tx, actor, draft.id, draft.rowVersion) : draft;
   }
 
   async update(

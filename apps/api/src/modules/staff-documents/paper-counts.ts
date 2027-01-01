@@ -9,6 +9,8 @@ import { viewableTypeIds } from './viewable-types.js';
 
 type Counts = NonNullable<PersonRecordResponse['papers']>;
 
+export const NO_PAPERS: Counts = { onFile: 0, expired: 0, expiringSoon: 0, next: null };
+
 /** Each person's current papers, of the types the caller may be told of. */
 export async function paperCounts(
   tx: TenantTransaction,
@@ -25,7 +27,11 @@ export async function paperCounts(
   );
   if (types.length === 0) return found;
   const rows = await tx
-    .select({ personId: personDocuments.personId, expiryDate: personDocuments.expiryDate })
+    .select({
+      personId: personDocuments.personId,
+      documentTypeId: personDocuments.documentTypeId,
+      expiryDate: personDocuments.expiryDate,
+    })
     .from(personDocuments)
     .where(
       and(
@@ -40,12 +46,18 @@ export async function paperCounts(
     );
   const today = dubaiDateOf(new Date());
   const soon = addDays(today, EXPIRY_HORIZON_DAYS);
-  for (const { personId, expiryDate } of rows) {
-    const counts = found.get(personId) ?? { onFile: 0, expired: 0, expiringSoon: 0 };
-    counts.onFile += 1;
-    if (expiryDate !== null && expiryDate < today) counts.expired += 1;
-    else if (expiryDate !== null && expiryDate <= soon) counts.expiringSoon += 1;
-    found.set(personId, counts);
+  for (const { personId, documentTypeId, expiryDate } of rows) {
+    const counts = found.get(personId) ?? NO_PAPERS;
+    const isNext =
+      expiryDate !== null && (counts.next === null || expiryDate < counts.next.expiryDate);
+    const isExpired = expiryDate !== null && expiryDate < today;
+    const isSoon = expiryDate !== null && !isExpired && expiryDate <= soon;
+    found.set(personId, {
+      onFile: counts.onFile + 1,
+      expired: counts.expired + (isExpired ? 1 : 0),
+      expiringSoon: counts.expiringSoon + (isSoon ? 1 : 0),
+      next: isNext ? { documentTypeId, expiryDate } : counts.next,
+    });
   }
   return found;
 }

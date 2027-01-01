@@ -229,6 +229,15 @@ export function usePaperChanges(owner: PaperOwner) {
   const routes = owner === 'company' ? companyDocumentRoutes : personDocumentRoutes;
   const params = { organisationId, ...(owner === 'company' ? {} : owner) };
 
+  /** Adds or renews and submits in one request: a refusal leaves no draft behind. */
+  const createSubmitted = (route: RouteContract, path: object, body: object) => {
+    const sent = { ...body, submit: true };
+    return ask<Paper>(route, 201, {
+      params: { ...params, ...path },
+      body: sent,
+      idempotencyKey: keyOf([route.operationId, params, path, sent]),
+    });
+  };
   const submit = (paper: Pick<Paper, 'id' | 'rowVersion'>) =>
     ask<Paper>(routes.submit, 200, {
       params: { ...params, documentId: paper.id },
@@ -238,22 +247,16 @@ export function usePaperChanges(owner: PaperOwner) {
     });
 
   return {
-    add: useChange(async (body: Record<string, unknown>) => {
-      const made = await ask<Paper>(routes.create, 201, {
-        params,
-        body,
-        idempotencyKey: keyOf(['add', params, body]),
-      });
-      return submit(made);
-    }),
-    renew: useChange(async ({ paper, body }: { paper: Paper; body: object }) => {
-      const made = await ask<Paper>(routes.renew, 201, {
+    add: useChange((body: Record<string, unknown>) => createSubmitted(routes.create, {}, body)),
+    renew: useChange(({ paper, body }: { paper: Paper; body: object }) =>
+      createSubmitted(routes.renew, { documentId: paper.id }, body),
+    ),
+    remove: useChange((paper: Paper) =>
+      ask(routes.remove, 200, {
         params: { ...params, documentId: paper.id },
-        body,
-        idempotencyKey: keyOf(['renew', paper.id, body]),
-      });
-      return submit(made);
-    }),
+        ifMatch: paper.rowVersion,
+      }),
+    ),
     submit: useChange(submit),
   };
 }
