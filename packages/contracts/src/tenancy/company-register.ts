@@ -1,15 +1,10 @@
 /** The register of companies, and who may sign in for each (P-INSTALL). Company routes. */
-import {
-  createOrganisationSchema,
-  defineRoute,
-  inviteUserSchema,
-  PARTY_TYPES,
-  PROBLEM_CONTENT_TYPE,
-  problemDetailsSchema,
-} from '@pm/contracts';
-import { COMPANY_ROLE_IDS } from '@pm/policy';
 import { z } from 'zod';
-import { EMIRATES } from '../../platform/database/schema/tenancy-enums.js';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
+import { createOrganisationSchema, inviteUserSchema } from './index.js';
+import { PARTY_TYPES } from './party-catalogue.js';
+import { COMPANY_ROLE_KEYS, EMIRATES } from './register-values.js';
 
 export const MAX_COMPANY_LIST_LIMIT = 100;
 export const DEFAULT_COMPANY_LIST_LIMIT = 50;
@@ -77,7 +72,7 @@ export const invitationSchema = z.object({
   membershipId: z.uuid(),
   userId: z.uuid(),
   displayName: z.string(),
-  companyRoles: z.array(z.enum(COMPANY_ROLE_IDS)),
+  companyRoles: z.array(z.enum(COMPANY_ROLE_KEYS)),
   createdAt: z.string(),
   expiresAt: z.string(),
   expired: z.boolean(),
@@ -107,7 +102,7 @@ export const memberSchema = z.object({
   status: z.string(),
   /** The concurrency token of the membership and its company roles: send it in `If-Match`. */
   rowVersion: z.number().int(),
-  companyRoles: z.array(z.enum(COMPANY_ROLE_IDS)),
+  companyRoles: z.array(z.enum(COMPANY_ROLE_KEYS)),
   signedIn: z.boolean(),
 });
 export type Member = z.infer<typeof memberSchema>;

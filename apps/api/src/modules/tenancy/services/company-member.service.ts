@@ -6,7 +6,7 @@ import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
-import type { ListQuery, MemberList } from '../company.contract.js';
+import type { ListQuery, MemberList } from '@pm/contracts';
 import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import { CompanyPeopleRepository } from '../repositories/company-people.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';

@@ -41,6 +41,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "keycloak/keycloak"
         update-types: ["version-update:semver-major"]
+      # ClamAV 1.4 is the long-term support line (until 2027-08); 1.5 is not one. Take patches
+      # only, and move to the next LTS line by hand.
+      - dependency-name: "clamav/clamav"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       docker-images:
         patterns:
@@ -106,18 +110,35 @@ updates:
     labels:
       - dependencies
   # Python checking tools: requirements-dev.in, compiled to the hash-pinned requirements-dev.txt.
-  # scripts/demo_drawings holds the libraries that draw the demo sheets, run by hand;
-  # apps/api/cad-converter the ones that turn an uploaded DXF into a PDF.
+  # scripts/demo_drawings holds the libraries that draw the demo sheets, run by hand.
   - package-ecosystem: pip
     directories:
       - "/"
       - "/scripts/demo_drawings"
-      - "/apps/api/cad-converter"
     schedule:
       interval: weekly
       day: monday
     cooldown:
       default-days: 7
+    commit-message:
+      prefix: build
+    labels:
+      - dependencies
+  # apps/api/cad-converter: the libraries that turn an uploaded DXF into a PDF. They run on the
+  # Python 3.11 of the API image, and these versions dropped it. Remove the ignores when the
+  # image's Python is 3.12 or later.
+  - package-ecosystem: pip
+    directory: "/apps/api/cad-converter"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "numpy"
+        versions: [">=2.5"]
+      - dependency-name: "contourpy"
+        versions: [">=1.4"]
     commit-message:
       prefix: build
     labels:

@@ -96,3 +96,25 @@ export class MeetingConflictError extends DomainError {
     );
   }
 }
+
+export class ActionOwnerError extends DomainError {
+  constructor(detail: string) {
+    super(PROBLEM_CODES.actionOwnerInvalid, 422, detail);
+  }
+}
+
+export class MinutesIncompleteError extends DomainError {
+  constructor(detail: string) {
+    super(PROBLEM_CODES.minutesInvalid, 422, detail);
+  }
+}
+
+export class NotMinutesIssuerError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.forbidden,
+      403,
+      'Only the company that runs the series writes its minutes.',
+    );
+  }
+}

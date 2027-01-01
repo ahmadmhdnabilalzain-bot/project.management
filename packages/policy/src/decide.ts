@@ -1,4 +1,5 @@
 import { hasNoDimensions } from './dimensionless.js';
+import { disciplineKey } from './discipline.js';
 import { SEPARATION_OF_DUTIES_PERMISSIONS, type Permission } from './generated/catalogue.js';
 import {
   type DecideInput,
@@ -52,6 +53,11 @@ const EDIT_ACTIONS = new Set(['edit', 'delete']);
  */
 const OWNER_ONLY_RESOURCES: ReadonlySet<string> = new Set(['taxinvoice']);
 
+const holdsDiscipline = (limits: readonly string[], discipline: string): boolean => {
+  const wanted = disciplineKey(discipline);
+  return limits.some((limit) => disciplineKey(limit) === wanted);
+};
+
 /**
  * The conditions that decide whether an assignment applies to this record at
  * all: scope, party role, organisation (A2), discipline (A3), location (A4) and
@@ -76,7 +82,7 @@ function applicabilityFailure(
   // Roles without the condition keep the list as an optional narrowing.
   const disciplines = assignment.disciplines ?? [];
   if (disciplines !== 'all' && !wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
-    if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
+    if (resource.discipline === undefined || !holdsDiscipline(disciplines, resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }

@@ -1,5 +1,5 @@
 import { getRequestPrincipal, type ResourceResolver } from '../../platform/authz/index.js';
-import { companyIdParamSchema } from './company.contract.js';
+import { companyIdParamSchema } from '@pm/contracts';
 
 /** The register itself: a list, or a new company. The policy decides who reaches it. */
 export const companyRegisterResource: ResourceResolver = (request) => {

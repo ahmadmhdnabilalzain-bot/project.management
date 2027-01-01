@@ -3,5 +3,10 @@
   "breadcrumb": "Breadcrumb",
   "table": {
     "empty": "There are no records to show."
+  },
+  "discard": {
+    "question": "Discard what you entered?",
+    "keep": "Keep editing",
+    "confirm": "Discard"
   }
 }

@@ -2,7 +2,7 @@ import { DOCUMENT_CONTROL_PERMISSIONS, QUALITY_PERMISSIONS } from '@pm/contracts
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/render-app';
-import { TEST_PROJECT } from '../test/fake-api';
+import { TEST_PROJECT, testUser } from '../test/fake-api';
 import { createAppNavRegistry } from './navigation';
 
 const entries = createAppNavRegistry().entries();
@@ -18,8 +18,13 @@ describe('menu registry', () => {
 
   it('draws_every_icon_at_one_size_and_one_stroke_width', async () => {
     const permissions = entries.flatMap((entry) => entry.requiredPermission ?? []);
-    await renderApp({ path: `/projects/${TEST_PROJECT.projectId}`, permissions });
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    const companyPermissions = entries.flatMap((entry) => entry.companyPermission ?? []);
+    await renderApp({
+      path: `/projects/${TEST_PROJECT.projectId}`,
+      permissions,
+      user: testUser({ companyPermissions }),
+    });
+    const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
     await within(nav).findByRole('link', { name: 'Quality' });
 
     const icons = within(nav)
