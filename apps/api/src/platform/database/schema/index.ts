@@ -92,7 +92,7 @@ export {
 } from '../../../modules/signatures/signature-evidence.schema.js';
 export { prvSignatureDetail } from '../../../modules/signatures/signature-detail.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
-export { blockers, blockerUpdates } from './blockers.js';
+export { blockerLateNotices, blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
 export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {

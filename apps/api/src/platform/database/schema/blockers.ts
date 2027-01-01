@@ -231,6 +231,35 @@ export const blockers = pgTable(
       'blockers_source_complete',
       sql`(${table.sourceRefType} is null) = (${table.sourceRefId} is null)`,
     ),
+    // The hourly job lists open blockers across companies, with their date and no word of them.
+    pgPolicy('late_for_tick', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.status} = 'open' and ${table.deletedAt} is null`,
+    }),
+    tenantProjectScope(table),
+  ],
+).enableRLS();
+
+/** That a blocker was reported late, so that it is reported once. */
+export const blockerLateNotices = pgTable(
+  'blocker_late_notices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    blockerId: uuid('blocker_id').notNull(),
+    at: instant('at').notNull().defaultNow(),
+  },
+  (table) => [
+    unique('blocker_late_notices_once_uq').on(table.tenantId, table.blockerId),
+    foreignKey({
+      name: 'blocker_late_notices_blocker_fk',
+      columns: [table.tenantId, table.projectId, table.blockerId],
+      foreignColumns: [blockers.tenantId, blockers.projectId, blockers.id],
+    }).onDelete('restrict'),
+    // So that the job lists only what was not reported: ids only.
+    pgPolicy('late_notice_for_tick', { for: 'select', to: 'pm_timer', using: sql`true` }),
     tenantProjectScope(table),
   ],
 ).enableRLS();

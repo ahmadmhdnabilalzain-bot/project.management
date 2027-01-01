@@ -50,6 +50,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.attachments.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // Reports a late blocker in the tenant and project of the row the timer login listed.
+  'modules/blockers/blocker.late.job.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',

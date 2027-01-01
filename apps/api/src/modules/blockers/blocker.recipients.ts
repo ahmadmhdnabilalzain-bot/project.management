@@ -1,4 +1,4 @@
-import { blockerRaisedV1, blockerStatusChangedV1 } from '@pm/contracts';
+import { blockerLateV1, blockerRaisedV1, blockerStatusChangedV1 } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ConsumedEvent } from '../../platform/events/consumers/handler.js';
@@ -72,6 +72,16 @@ const blockingAudience = (blocker: Blocker): Audience => ({
   permission: 'blocker:edit',
 });
 
+const waitingAudience = (blocker: Blocker): Audience => ({
+  organisationIds: [blocker.blockedOrgId, blocker.ownerOrgId],
+  permission: 'blocker:close',
+});
+
+export type Side = 'blocking' | 'blocked';
+
+const audienceOf = (side: Side, blocker: Blocker): Audience =>
+  side === 'blocking' ? blockingAudience(blocker) : waitingAudience(blocker);
+
 /**
  * Who a raised blocker waits for: the people of the blocking side who may clear it, and never the
  * person who raised it. A delivery that arrives after the blocker left `open` tells nobody.
@@ -91,7 +101,7 @@ export function blockingPeople(logger: Pick<EventLogger, 'warn'>) {
 
 export interface ChangeAudience {
   readonly change: 'redated' | 'cancelled' | 'reassigned';
-  readonly side: 'blocking' | 'blocked';
+  readonly side: Side;
 }
 
 /**
@@ -107,13 +117,19 @@ export function changePeople(logger: Pick<EventLogger, 'warn'>, { change, side }
     if (payload.change !== change) return [];
     const blocker = await blockerOf(delivery, payload.blocker_id);
     if (blocker.status !== status || blocker.blockingOrgId !== payload.blocking_org_id) return [];
-    const audience: Audience =
-      side === 'blocking'
-        ? blockingAudience(blocker)
-        : {
-            organisationIds: [blocker.blockedOrgId, blocker.ownerOrgId],
-            permission: 'blocker:close',
-          };
+    const audience = audienceOf(side, blocker);
     return told(delivery, blocker, audience, delivery.event.envelope.actor.id);
+  };
+}
+
+/** Who hears that a blocker is past its date: nobody once it has left `open`. */
+export function latePeople(logger: Pick<EventLogger, 'warn'>, side: Side) {
+  const told = peopleOf(logger);
+
+  return async (delivery: Delivery): Promise<Told> => {
+    const { blocker_id: blockerId } = blockerLateV1.payload.parse(delivery.event.payload);
+    const blocker = await blockerOf(delivery, blockerId);
+    if (blocker.status !== 'open') return [];
+    return told(delivery, blocker, audienceOf(side, blocker), null);
   };
 }

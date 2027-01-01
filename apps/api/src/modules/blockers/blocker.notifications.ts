@@ -1,7 +1,13 @@
-import { blockerRaisedV1, blockerStatusChangedV1 } from '@pm/contracts';
+import { blockerLateV1, blockerRaisedV1, blockerStatusChangedV1 } from '@pm/contracts';
 import { defineNotificationType } from '../platform/notifications/domain/notification-type.js';
 import type { EventLogger } from '../../platform/events/observability/ports.js';
-import { blockingPeople, type ChangeAudience, changePeople } from './blocker.recipients.js';
+import {
+  blockingPeople,
+  type ChangeAudience,
+  changePeople,
+  latePeople,
+  type Side,
+} from './blocker.recipients.js';
 
 /** "Another company waits for yours": told to the blocking side when a blocker is raised. */
 export const blockerRaisedNotification = (logger: Pick<EventLogger, 'warn'>) =>
@@ -47,6 +53,39 @@ const changed = (
       params: {},
     }),
   });
+
+const late = (
+  logger: Pick<EventLogger, 'warn'>,
+  typeKey: string,
+  side: Side,
+  titles: { readonly en: string; readonly ar: string },
+) =>
+  defineNotificationType({
+    typeKey,
+    class: 'deadline',
+    urgency: 'normal',
+    eventName: blockerLateV1.type,
+    params: {},
+    messages: { en: { title: titles.en }, ar: { title: titles.ar } },
+    reason: side === 'blocking' ? 'blocking_party' : 'blocked_party',
+    recipients: latePeople(logger, side),
+    content: (event) => ({
+      record: { type: 'blocker', id: blockerLateV1.payload.parse(event.payload).blocker_id },
+      params: {},
+    }),
+  });
+
+/** Past the date it was needed by: told to the side that holds it and the side that waits. */
+export const blockerLateNotifications = (logger: Pick<EventLogger, 'warn'>) => [
+  late(logger, 'platform.blocker_late', 'blocking', {
+    en: 'A blocker your company holds is past its date',
+    ar: 'تأخّر عن موعده عائق مسند إلى شركتكم',
+  }),
+  late(logger, 'platform.blocker_late_waiting', 'blocked', {
+    en: 'A blocker you wait on is past its date',
+    ar: 'تأخّر عن موعده عائق تنتظرون إزالته',
+  }),
+];
 
 /** A new clear date, a hand-over to another company and a withdrawal. */
 export const blockerChangeNotifications = (logger: Pick<EventLogger, 'warn'>) => [

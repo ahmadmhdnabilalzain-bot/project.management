@@ -1,4 +1,5 @@
 import {
+  blockerLateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
@@ -39,6 +40,7 @@ describe('registeredConsumers', () => {
       workflowClosedV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
+      blockerLateV1.type,
       meetingSeriesInvitedV1.type,
       meetingSeriesEndedV1.type,
       meetingChangedV1.type,
