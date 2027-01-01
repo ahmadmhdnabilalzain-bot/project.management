@@ -64,6 +64,7 @@ const materialSchema = z.object({
   certificates: z.array(
     z.object({
       title: z.string(),
+      title_ar: z.string(),
       number: z.string(),
       /** The test standard, by number only. */
       standard: z.string(),

@@ -40,7 +40,11 @@ export function RecordReference({ record }: { readonly record: RecordOfChat }) {
       {target?.screen === 'submittals' || target?.screen === 'drawings' ? (
         <Link
           to={target.screen === 'submittals' ? `${base}/submittals` : base}
-          search={() => ({ q: target.search })}
+          search={() =>
+            target.screen === 'submittals'
+              ? { view: 'all', q: target.search }
+              : { q: target.search }
+          }
           className={linkClass}
         >
           {label}

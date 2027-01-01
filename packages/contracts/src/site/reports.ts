@@ -132,7 +132,7 @@ export const ensureDsrRequestSchema = z.strictObject({
 export const listDsrQuerySchema = z
   .strictObject({ from: z.iso.date(), to: z.iso.date() })
   .refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) <= 92 * 86_400_000, {
-    message: 'Ask for at most 93 days, from before to.',
+    error: 'Ask for at most 93 days, from before to.',
     path: ['to'],
   });
 
@@ -149,11 +149,11 @@ export const updateDsrRequestSchema = z
       .array(typedManpowerLine)
       .max(100)
       .refine((lines) => new Set(lines.map((line) => line.tradeCode)).size === lines.length, {
-        message: 'One number for each trade.',
+        error: 'One number for each trade.',
       }),
   })
   .partial()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Change at least one field.' });
+  .refine((body) => Object.keys(body).length > 0, { error: 'Change at least one field.' });
 
 /** Typed weather for the report. Without a body the day's entry or the station's readings are used. */
 export const putDsrWeatherRequestSchema = z.strictObject({
@@ -175,7 +175,7 @@ export const openDsrSectionRequestSchema = z.strictObject({ organisationId: z.uu
 export const updateDsrSectionRequestSchema = z
   .strictObject({ noActivity: z.boolean(), summaryText: words.nullable(), lang })
   .partial()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Change at least one field.' });
+  .refine((body) => Object.keys(body).length > 0, { error: 'Change at least one field.' });
 
 const workLineFields = {
   wbsNodeId: z.uuid().nullish(),

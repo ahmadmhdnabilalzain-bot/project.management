@@ -1,15 +1,128 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { systemClock } from '../../platform/events/clock.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
+import { ParticipationRepository } from '../auth-session/index.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
+import { BuiltInChecklists, InspectionChecklists } from './inspections/checklist.port.js';
+import { InspectionBookingService } from './inspections/inspection-booking.service.js';
+import { InspectionCommands } from './inspections/inspection.commands.js';
+import { InspectionController } from './inspections/inspection.controller.js';
+import { InspectionReads } from './inspections/inspection.read.js';
+import { inspectionRegistration } from './inspections/inspection.registration.js';
+import { InspectionRepository } from './inspections/inspection.repository.js';
+import { InspectionReviewers } from './inspections/inspection.reviewers.js';
+import { InspectionService } from './inspections/inspection.service.js';
+import { InspectionWorkflow } from './inspections/inspection.workflow.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
 
 /**
  * Quality: inspections (WIR and MIR), NCRs and snags (spec 04, design `docs/design/04-quality.md`).
- * Skeleton only: no controllers, services or tables yet. Slices S2 onward add them inside this
- * directory. References come from the platform `NumberingService` through the `QualityNumbering`
+ * Work inspection requests with booking and result are built (`inspections/`). References come from the platform `NumberingService` through the `QualityNumbering`
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
+  imports: [IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  controllers: [InspectionController],
   providers: [
+    { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
+    { provide: InspectionChecklists, useFactory: () => new BuiltInChecklists() },
+    {
+      provide: InspectionReviewers,
+      useFactory: () => new InspectionReviewers(new ParticipationRepository()),
+    },
+    {
+      provide: InspectionReads,
+      inject: [InspectionRepository, WorkflowEngineService],
+      useFactory: (repository: InspectionRepository, engine: WorkflowEngineService) =>
+        new InspectionReads(repository, async (tx, instanceId, organisationId, userId) => {
+          const { state } = await engine.get(tx, instanceId);
+          const step = state.steps.find(
+            (one) =>
+              one.status === 'open' &&
+              one.candidates.some(
+                (candidate) =>
+                  candidate.userId === userId && candidate.organisationId === organisationId,
+              ),
+          );
+          return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
+        }),
+    },
+    {
+      provide: InspectionService,
+      inject: [
+        InspectionRepository,
+        InspectionReads,
+        QualityNumbering,
+        InspectionChecklists,
+        MoneyGuard,
+        AuditWriter,
+      ],
+      useFactory: (
+        repository: InspectionRepository,
+        reads: InspectionReads,
+        numbering: QualityNumbering,
+        checklists: InspectionChecklists,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ) =>
+        new InspectionService({
+          repository,
+          reads,
+          numbering,
+          checklists,
+          moneyGuard,
+          audit,
+          clock: systemClock,
+        }),
+    },
+    {
+      provide: InspectionBookingService,
+      inject: [
+        InspectionRepository,
+        InspectionReads,
+        InspectionReviewers,
+        WorkflowEngineService,
+        MoneyGuard,
+        AuditWriter,
+      ],
+      useFactory: (
+        repository: InspectionRepository,
+        reads: InspectionReads,
+        reviewers: InspectionReviewers,
+        engine: WorkflowEngineService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ) =>
+        new InspectionBookingService({
+          repository,
+          reads,
+          reviewers,
+          engine,
+          moneyGuard,
+          audit,
+          clock: systemClock,
+        }),
+    },
+    {
+      provide: InspectionCommands,
+      inject: [InspectionReads, IdempotencyService],
+      useFactory: (reads: InspectionReads, idempotency: IdempotencyService) =>
+        new InspectionCommands(reads, idempotency),
+    },
+    {
+      provide: InspectionWorkflow,
+      inject: [InspectionRepository, InspectionReviewers],
+      useFactory: (repository: InspectionRepository, reviewers: InspectionReviewers) =>
+        new InspectionWorkflow(repository, reviewers, systemClock),
+    },
     {
       provide: QualityNumbering,
       inject: [NumberingService],
@@ -19,4 +132,13 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
   ],
   exports: [QualityNumbering],
 })
-export class QualityModule {}
+export class QualityModule implements OnModuleInit {
+  constructor(
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
+  ) {}
+
+  onModuleInit(): void {
+    this.workflows.register(inspectionRegistration(this.inspections));
+  }
+}

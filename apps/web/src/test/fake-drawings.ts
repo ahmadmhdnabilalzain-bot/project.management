@@ -1,6 +1,10 @@
 import {
   getDrawingRevisionFileRoute,
   getDrawingRoute,
+  printDrawingRevisionRoute,
+  getDrawingConversionRoute,
+  confirmDrawingConversionRoute,
+  type DrawingConversionState,
   listDrawingsRoute,
   type Drawing,
   type DrawingDetail,
@@ -8,7 +12,7 @@ import {
   type RouteContract,
 } from '@pm/contracts';
 import { vi } from 'vitest';
-import type { ApiClient, CallOptions } from '../api/client';
+import type { ApiClient, CallOptions, FileAnswer } from '../api/client';
 import { refusal } from './fake-api';
 
 /** Synthetic drawings only. */
@@ -23,6 +27,8 @@ export function revision(changes: Partial<DrawingRevision> = {}): DrawingRevisio
     container: 'published',
     statusCode: 'IFC',
     reasonForIssue: 'Issued for construction',
+    sheetNumber: null,
+    sheetRevision: null,
     issuedAt: '2026-12-12T06:00:00.000Z',
     publishedAt: '2026-12-12T06:00:00.000Z',
     archivedAt: null,
@@ -56,6 +62,7 @@ export function drawing(changes: Partial<Drawing> = {}): Drawing {
     originatorOrgId: id('0000a'),
     originatorName: 'Gulf Build',
     status: 'active',
+    sheetNumber: null,
     currentRevision: {
       id: id('0c202'),
       code: 'C02',
@@ -91,6 +98,12 @@ export interface FakeDrawings {
   /** One entry per page the server gives, in order. */
   pages?: readonly (readonly Drawing[])[];
   detail?: DrawingDetail;
+  /** Makes only the print route fail. */
+  printFailure?: Error;
+  /** Headers of the print answer. */
+  printHeaders?: Record<string, string>;
+  /** What the conversion route says; `null`, the default, is a PDF that was uploaded as PDF. */
+  conversion?: DrawingConversionState['conversion'];
   /** Makes only the file route fail. */
   fileFailure?: Error;
   /** Set it to make every drawing route fail from now on. */
@@ -115,6 +128,17 @@ export function fakeDrawings(server: FakeDrawings = {}) {
         return server.detail
           ? ok(server.detail)
           : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
+      case getDrawingConversionRoute.operationId:
+        return ok({ conversion: server.conversion ?? null });
+      case confirmDrawingConversionRoute.operationId:
+        // As the server: only the file that is there now is confirmed.
+        if ((options.body as { fileId?: string }).fileId !== server.conversion?.fileId) {
+          return Promise.reject(refusal(409, 'STALE_VERSION', route.operationId));
+        }
+        server.conversion = server.conversion
+          ? { ...server.conversion, confirmedAt: '2026-12-22T09:00:00.000Z', mayConfirm: false }
+          : null;
+        return ok({ conversion: server.conversion ?? null });
       case getDrawingRevisionFileRoute.operationId:
         if (server.fileFailure) return Promise.reject(server.fileFailure);
         return ok({
@@ -127,5 +151,19 @@ export function fakeDrawings(server: FakeDrawings = {}) {
         return Promise.reject(new Error(`Not faked: ${route.operationId}`));
     }
   });
-  return { client: { call } as unknown as ApiClient, call };
+  const file = vi.fn((route: RouteContract): Promise<FileAnswer> => {
+    if (route.operationId !== printDrawingRevisionRoute.operationId) {
+      return Promise.reject(new Error(`Not faked: ${route.operationId}`));
+    }
+    if (server.printFailure) return Promise.reject(server.printFailure);
+    return Promise.resolve({
+      blob: new Blob(['%PDF'], { type: 'application/pdf' }),
+      headers: new Headers({
+        'x-pm-print-sheet-mm': '841x594',
+        'x-pm-print-strip-pages': '0',
+        ...server.printHeaders,
+      }),
+    });
+  });
+  return { client: { call, file } as unknown as ApiClient, call, file };
 }

@@ -23,9 +23,12 @@ describe('the list of record types without dimensions', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
       'attendance_headcount',
       'daily_site_report',
+      'drawing_options',
       'drawing_register',
       'form_template',
       'meeting',
+      'progress_plan',
+      'project_position',
       'responsibility_row',
       'site_settings',
       'tender',
@@ -36,8 +39,18 @@ describe('the list of record types without dimensions', () => {
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
+    // The form's choices only; nothing is written through it.
+    drawing_options: ['drawing:create'],
     daily_site_report: ['dsr:create', 'dsr:edit', 'dsr:submit', 'dsr:review', 'dsr:approve'],
     meeting: ['meeting:create', 'meeting:edit'],
+    progress_plan: [
+      'wbs:edit',
+      'schedule:import',
+      'schedule:baseline',
+      'baseline:approve',
+      'baseline:acknowledge',
+    ],
+    project_position: ['position:create', 'position:edit', 'position:remove'],
     weather_entry: ['dsr:edit'],
     site_settings: ['project:edit'],
     responsibility_row: ['responsibility:edit'],

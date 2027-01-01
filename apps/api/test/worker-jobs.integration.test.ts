@@ -2,7 +2,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadWorkerConfig } from '../src/config/process-config.js';
+import { canonicalCopyConsumer } from '../src/platform/documents/jobs/canonical-copy.consumer.js';
 import { defineJob } from '../src/platform/jobs/define-job.js';
+import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
 import { startWorkerProcess } from '../src/processes/worker-process.js';
 import { type EventsFixture, startEventsFixture, waitFor } from './events/support.js';
 
@@ -65,5 +67,56 @@ describe('a stopping worker process', () => {
     expect(finished).toBe(true);
     await pause(600);
     expect(runs).toBe(1);
+  });
+});
+
+describe('a worker on a server that cannot confine what reads uploads', () => {
+  const start = (problem: string | null) => {
+    const { publicKey } = generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'der' },
+    });
+    const config = loadWorkerConfig(
+      {
+        NODE_ENV: 'test',
+        DEPLOYMENT_PROFILE: 'local',
+        TELEMETRY_MODE: 'off',
+        LOG_LEVEL: 'silent',
+        HOST: '127.0.0.1',
+        EVENTS_WORKER_HEALTH_PORT: '0',
+        ATTACHMENT_ORPHAN_SWEEP: 'off',
+        VALKEY_URL: fixture.valkey.url,
+        DATABASE_URL: fixture.postgres.urlFor('pm_app'),
+        EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
+      },
+      { withRelay: false },
+    );
+    const reader = canonicalCopyConsumer({
+      compositor: { canonicalize: () => Promise.reject(new Error('not run')) },
+      storage: new InMemoryObjectStorage(),
+      maxSourceBytes: 1,
+    });
+    return startWorkerProcess(config, [reader], {
+      jobDefinitions: [],
+      confinement: () => Promise.resolve(problem),
+    });
+  };
+  const ready = async (port: number) => {
+    const answer = await fetch(`http://127.0.0.1:${String(port)}/readyz`);
+    return { status: answer.status, body: (await answer.json()) as { checks: object } };
+  };
+
+  it.each([
+    ['is not ready, so that a rollout stops there', 'It needs Landlock.', 503, 'down'],
+    ['is ready where it can', null, 200, 'up'],
+  ])('%s', async (_what, problem, status, check) => {
+    const worker = await start(problem);
+    try {
+      const answer = await ready(worker.healthPort);
+
+      expect(answer.status).toBe(status);
+      expect(answer.body.checks).toMatchObject({ confinement: check, database: 'up' });
+    } finally {
+      await worker.stop();
+    }
   });
 });

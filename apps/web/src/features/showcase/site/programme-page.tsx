@@ -19,7 +19,7 @@ import { sitePage, useSite, type Site } from './page';
 import { stateOf, STATE_TONE } from './state';
 
 function ProgrammeFigures({ site }: { readonly site: Site }) {
-  const { t, activities, percent, format, date } = site;
+  const { t, activities, percent, format, planDate } = site;
   const all = progressOf(activities);
   const behind = pointsBetween(all?.actual ?? 0, all?.planned ?? 0);
   const enclosure = site.data.project.milestones.find((m) => m.id === 'ms-enclosure');
@@ -45,12 +45,12 @@ function ProgrammeFigures({ site }: { readonly site: Site }) {
         },
         {
           label: t('figure.enclosure'),
-          value: date(enclosure?.forecast_day ?? 0),
+          value: planDate(enclosure?.forecast_day ?? 0),
           status: { tone: 'danger', label: t('figure.daysLate', { days: format.number(slip) }) },
         },
         {
           label: t('figure.handover'),
-          value: date(handover),
+          value: planDate(handover),
           ...(handover <= site.data.project.project.handover_day
             ? { status: { tone: 'success' as const, label: t('figure.onBaseline') } }
             : {}),
@@ -67,7 +67,7 @@ function ActivityTable({
   readonly site: Site;
   readonly rows: readonly Activity[];
 }) {
-  const { t, nameIn, date, percent, format, nameOf } = site;
+  const { t, nameIn, planDate: date, percent, format, nameOf } = site;
   return (
     <Register
       caption={t('programme.title')}

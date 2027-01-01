@@ -75,6 +75,8 @@ export interface StoredCompanyGrant {
   readonly roleKeys: readonly string[];
   /** A guest company whose every appointment in force is suspended: it reads and changes nothing. */
   readonly suspended: boolean;
+  /** A guest company with no appointment in force: its roles do not count yet (RULINGS 29). */
+  readonly awaitingAppointment?: true;
 }
 
 /** Reads the caller's seat under row-level security. Run inside `withTenant`. */
@@ -228,6 +230,8 @@ export class ParticipationRepository {
       partyTypes: first.partyTypes.filter((type) => !recordOnly.includes(type)),
       roleKeys: counts ? rows.flatMap((row) => (row.roleKey === null ? [] : [row.roleKey])) : [],
       suspended: appointments.length > 0 && appointments.every((status) => status === 'suspended'),
+      // Only somebody who holds a role has one that is waiting; anybody else is answered as before.
+      ...(counts || rows.every((row) => row.roleKey === null) ? {} : { awaitingAppointment: true }),
     };
   }
 

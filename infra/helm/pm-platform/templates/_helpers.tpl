@@ -167,6 +167,59 @@ Call with a dict: root, component, constraints. */}}
   value: {{ include "pm.fullname" . }}-virus-scanner
 {{- end -}}
 
+{{/* The sealing key of contacts' addresses, for the API and the worker, while mail is on. */}}
+{{- define "pm.contactSealingEnv" -}}
+{{- with .Values.documentMail }}
+{{- if and .enabled .sealingKey.secretRef.name }}
+- name: MAIL_ADDRESS_SEALING_KEY_ID
+  value: {{ .sealingKey.id | quote }}
+- name: MAIL_ADDRESS_SEALING_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .sealingKey.secretRef.name }}
+      key: {{ .sealingKey.secretRef.key }}
+{{- if .sealingKey.earlierKeysKey }}
+- name: MAIL_ADDRESS_EARLIER_KEYS
+  valueFrom:
+    secretKeyRef:
+      name: {{ .sealingKey.secretRef.name }}
+      key: {{ .sealingKey.earlierKeysKey }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The mail server, for the worker only. A half-filled set is rendered as it is: the worker's
+readiness names the variable.
+*/}}
+{{- define "pm.mailServerEnv" -}}
+{{- if .Values.documentMail.enabled }}
+{{- with .Values.smtp }}
+- name: MAIL_SMTP_HOST
+  value: {{ .host | quote }}
+- name: MAIL_SMTP_PORT
+  value: {{ .port | quote }}
+- name: MAIL_SMTP_SECURE
+  value: {{ .secure | quote }}
+- name: MAIL_FROM
+  value: {{ .from | quote }}
+{{- if .authSecretRef.name }}
+- name: MAIL_SMTP_USERNAME
+  valueFrom:
+    secretKeyRef:
+      name: {{ .authSecretRef.name }}
+      key: {{ .authSecretRef.usernameKey }}
+- name: MAIL_SMTP_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ .authSecretRef.name }}
+      key: {{ .authSecretRef.passwordKey }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
 {{/* The opt-outs from verified TLS, rendered only when switched on. */}}
 {{- define "pm.databaseTransportEnv" -}}
 {{- if (.Values.database).allowPlaintext }}

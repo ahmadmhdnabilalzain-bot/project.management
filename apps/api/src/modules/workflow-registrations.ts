@@ -15,6 +15,10 @@ import {
 import { ParticipationRepository } from './auth-session/index.js';
 import { reportRegistration, ReportWorkflow } from './site/reports/report.workflow.js';
 import {
+  buildInspectionWorkflow,
+  inspectionRegistration,
+} from './quality/inspections/inspection.registration.js';
+import {
   type WorkflowRegistration,
   WorkflowRegistry,
 } from './platform/workflow/workflow-registry.js';
@@ -31,6 +35,7 @@ const registrations = (
   _logger: EventLogger,
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
+  inspectionRegistration(buildInspectionWorkflow()),
   reportRegistration(new ReportWorkflow(new ParticipationRepository())),
 ];
 

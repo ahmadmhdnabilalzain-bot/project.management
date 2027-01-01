@@ -1,9 +1,12 @@
 import { and, eq } from 'drizzle-orm';
 import type { Principal } from '@pm/policy';
 import type { Database } from '../../platform/database/database.js';
+import { addDays, type CivilDate, civilDate, dubaiDateOf } from '../../platform/calendar/index.js';
 import { participants } from '../../platform/database/schema/participants.js';
+import { projects } from '../../platform/database/schema/projects.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ContractCaller } from './contract-caller.js';
+import { insertContractDate } from './contract-dates.repository.js';
 import { setContractValue } from './contract-commercial.repository.js';
 import type { ContractRecords } from './contract-records.js';
 import type { ContractRegisterService } from './contract-register.service.js';
@@ -17,6 +20,8 @@ export interface DemoContractsContext {
   readonly actorId: string;
   /** Demo company reference (`gc-ironbark`) to organisation id. */
   readonly organisationIds: ReadonlyMap<string, string>;
+  /** The day the demo is made, `YYYY-MM-DD`; today on a Dubai site when absent. */
+  readonly today?: string;
 }
 
 export interface DemoContractsServices {
@@ -33,6 +38,13 @@ interface Party {
 
 const MINOR_PER_AED = 100n;
 
+/** What every contract of one run is written with. */
+interface Demo {
+  readonly parties: ReadonlyMap<string, Party>;
+  readonly references: ReadonlyMap<string, string>;
+  readonly today: CivilDate;
+}
+
 /**
  * Writes the demo contracts as their employers would: one scoped transaction per contract, through
  * the register, with the same policies, triggers, audit entries and events as a request. A contract
@@ -43,6 +55,11 @@ export async function seedDemoContracts(
   context: DemoContractsContext,
 ): Promise<void> {
   const parties = await readParties(services.database, context);
+  const demo: Demo = {
+    parties,
+    references: await demoReferences(services.database, context),
+    today: context.today === undefined ? dubaiDateOf(new Date()) : civilDate(context.today),
+  };
   for (const spec of DEMO_CONTRACTS) {
     const employer = required(parties, spec.employer);
     const { tenantId, projectId } = context;
@@ -53,7 +70,7 @@ export async function seedDemoContracts(
       partyOrgId: employer.organisationId,
     };
     await services.database.withScope(scope, (tx) =>
-      seedContract(tx, services, context, parties, spec),
+      seedContract(tx, services, context, demo, spec),
     );
   }
 }
@@ -62,16 +79,19 @@ async function seedContract(
   tx: TenantTransaction,
   { register, records }: DemoContractsServices,
   context: DemoContractsContext,
-  parties: ReadonlyMap<string, Party>,
+  { parties, references, today }: Demo,
   spec: DemoContract,
 ): Promise<void> {
-  if ((await contractId(tx, context.projectId, spec.id)) !== undefined) return;
+  const reference = required(references, spec.id);
+  if ((await contractId(tx, context.projectId, reference)) !== undefined) return;
   const caller = callerFor(context, required(parties, spec.employer));
   const parentContractId =
-    spec.parent === undefined ? undefined : await contractId(tx, context.projectId, spec.parent);
+    spec.parent === undefined
+      ? undefined
+      : await contractId(tx, context.projectId, required(references, spec.parent));
   const created = await register.create(tx, caller, {
     kind: spec.kind,
-    reference: referenceOf(spec.id),
+    reference,
     title: spec.title,
     parentContractId,
     contractForm: spec.contractForm,
@@ -89,19 +109,65 @@ async function seedContract(
   const value = { currency: 'AED', contractSumMinor: amount, contractSumAedMinor: amount };
   const stored = await setContractValue(tx, created.id, value, undefined);
   await records.valueChanged(tx, caller, created.id, stored.rowVersion);
+  if (spec.completionDay !== undefined) {
+    const dateAfter = addDays(today, spec.completionDay);
+    await recordCompletion(tx, records, caller, created.id, dateAfter);
+  }
 }
 
-const referenceOf = (seedId: string): string => seedId.toUpperCase();
+/** The first date of the ledger, as its employer records it; the trigger checks who that is. */
+async function recordCompletion(
+  tx: TenantTransaction,
+  records: ContractRecords,
+  caller: ContractCaller,
+  contractId: string,
+  dateAfter: CivilDate,
+): Promise<void> {
+  const entry = { contractId, seq: 1, daysDelta: 0, dateAfter };
+  await insertContractDate(tx, {
+    ...entry,
+    tenantId: caller.principal.tenantId,
+    projectId: caller.projectId,
+    kind: 'initial',
+    reason: 'As stated in the contract.',
+    enteredByParticipantId: caller.participantId,
+  });
+  await records.dateAppended(tx, caller, { ...entry, eotClaimId: null });
+}
+
+/**
+ * Each demo contract's number, in the form of the `CTR` series on the project's code, in the order
+ * of the list. Invented for the demo: the seed file gives none. The series passes over a number
+ * that was typed, so a contract written later takes the next free one.
+ */
+async function demoReferences(
+  database: DemoContractsServices['database'],
+  { tenantId, projectId }: DemoContractsContext,
+): Promise<ReadonlyMap<string, string>> {
+  const [project] = await database.withTenant(tenantId, (tx) =>
+    tx.select({ code: projects.code }).from(projects).where(eq(projects.id, projectId)),
+  );
+  const code = project?.code;
+  if (!code) throw new Error('Demo contracts: the project has no code to number them with');
+  return new Map(DEMO_CONTRACTS.map(({ id }) => [id, demoContractReference(code, id)]));
+}
+
+/** The number of one demo contract, for the seeds that hang records on it. */
+export function demoContractReference(projectCode: string, seedId: string): string {
+  const position = DEMO_CONTRACTS.findIndex(({ id }) => id === seedId) + 1;
+  if (position === 0) throw new Error(`Demo contracts: "${seedId}" is not in the list`);
+  return `CTR-${projectCode}-${String(position).padStart(4, '0')}`;
+}
 
 async function contractId(
   tx: TenantTransaction,
   projectId: string,
-  seedId: string,
+  reference: string,
 ): Promise<string | undefined> {
   const [row] = await tx
     .select({ id: contract.id })
     .from(contract)
-    .where(and(eq(contract.projectId, projectId), eq(contract.reference, referenceOf(seedId))));
+    .where(and(eq(contract.projectId, projectId), eq(contract.reference, reference)));
   return row?.id;
 }
 
@@ -143,10 +209,8 @@ async function readParties(
   return parties;
 }
 
-function required(parties: ReadonlyMap<string, Party>, reference: string): Party {
-  const party = parties.get(reference);
-  if (party === undefined) {
-    throw new Error(`Demo contracts: company "${reference}" is not on the project`);
-  }
-  return party;
+function required<T>(entries: ReadonlyMap<string, T>, key: string): T {
+  const entry = entries.get(key);
+  if (entry === undefined) throw new Error(`Demo contracts: "${key}" is not on the project`);
+  return entry;
 }

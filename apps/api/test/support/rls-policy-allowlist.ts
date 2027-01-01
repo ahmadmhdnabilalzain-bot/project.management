@@ -30,6 +30,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0015 D5: workflow_instance_submitters reads who sent an instance as the NOLOGIN definer role pm_workflow_definer; SELECT only, tenant and project from the transaction, five id columns granted.',
   },
+  'public.wbs_progress_config.installation_definer_scope': {
+    roles: ['pm_provisioning_definer'],
+    command: 'ALL',
+    reason:
+      'P-INSTALL structure import: installation_set_work_package_company writes as the NOLOGIN role pm_provisioning_definer; tenant and project of the transaction only. Mutation-tested in import-structure.integration.test.ts.',
+  },
+  'public.progress_entry.installation_definer_read': {
+    roles: ['pm_provisioning_definer'],
+    command: 'SELECT',
+    reason:
+      'P-INSTALL structure import: the same function asks whether work has progress on it; SELECT only, tenant and project of the transaction.',
+  },
   'public.record_party_grant.grant_definer_select': {
     roles: ['pm_grant_definer'],
     command: 'SELECT',
@@ -341,6 +353,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'SELECT',
     reason:
       'ADR-0014 D4: the tick orders its queue by retry time. The row holds ids, counts and a code, no deadline and no record or instance id; pm_timer cannot write.',
+  },
+  'public.payment_claim.claim_due_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'Spec 05 section 5.0: the reminder job lists claims whose due date is coming, across companies. The role holds SELECT on the id, tenant, project, claimant, due date and stage columns only, never an amount (that is another table), and writes nothing. Tested in payment-claims.session.integration.test.ts.',
+  },
+  'public.payment_claim_notice.claim_notice_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The reminder job leaves out what it has sent. SELECT on tenant, claim, kind and date only, and no write. Tested in payment-claims.session.integration.test.ts.',
   },
   'public.notification.prv_owner_org': {
     roles: ['pm_app'],

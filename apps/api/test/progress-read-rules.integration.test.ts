@@ -271,6 +271,18 @@ describe('the list envelope and its input', () => {
     expect(all.page).toEqual({ limit: 9, nextCursor: null });
   });
 
+  it('sends the Arabic name of a node that has one, and none of its own otherwise', async () => {
+    await admin("update wbs_nodes set name_ar = 'الأساسات' where code = 'WP-SUBSTRUCTURE'");
+
+    const nodes = (await harness.get('client', 'nodes?limit=9')).json<{
+      data: { code: string; nameAr: string | null }[];
+    }>().data;
+
+    expect(nodes.find((node) => node.code === 'WP-SUBSTRUCTURE')?.nameAr).toBe('الأساسات');
+    expect(nodes.find((node) => node.code === 'WP-SUPERSTRUCTURE')?.nameAr).toBeNull();
+    await admin("update wbs_nodes set name_ar = null where code = 'WP-SUBSTRUCTURE'");
+  });
+
   it('links the next page, keeping the parent', async () => {
     const response = await harness.get('client', `nodes?limit=4&parentId=${ROOT}`);
 

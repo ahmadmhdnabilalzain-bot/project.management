@@ -6,3 +6,5 @@ export {
   readAttendedHeadcount,
   readDeployedHeadcount,
 } from './roster.headcount.js';
+export { createWorker, type NewWorker, workerNames } from './roster.port.js';
+export { workers } from './roster.schema.js';

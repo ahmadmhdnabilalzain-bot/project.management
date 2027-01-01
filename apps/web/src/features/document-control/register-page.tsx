@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
+  buttonStyles,
   DataTable,
   EmptyState,
   ErrorState,
@@ -15,6 +16,7 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
+import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
@@ -31,6 +33,7 @@ export function RegisterPage() {
   useDocumentTitle(t('register.title'));
   const projectId = useProjectId() ?? '';
   const user = useSignedInUser();
+  const can = useCan();
   const filters = readFilters(useSearch({ strict: false }));
   const navigate = useNavigate();
   const register = useDrawingRegister(user, projectId, filters);
@@ -43,7 +46,22 @@ export function RegisterPage() {
 
   return (
     <>
-      <PageHeader title={t('register.title')} />
+      <PageHeader
+        title={t('register.title')}
+        {...(can('drawing:create')
+          ? {
+              actions: (
+                <Link
+                  to="/projects/$projectId/document-control/add"
+                  params={{ projectId }}
+                  className={buttonStyles('primary')}
+                >
+                  {t('add.title')}
+                </Link>
+              ),
+            }
+          : {})}
+      />
       <RegisterFilterBar filters={filters} onChange={apply} />
       {register.error && (
         <ErrorState
@@ -151,13 +169,20 @@ function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
   const text = useDrawingText();
 
   const number = (drawing: Drawing) => (
-    <Link
-      to={DRAWING_PATH}
-      params={{ projectId, drawingId: drawing.id }}
-      className="inline-flex min-h-6 items-center font-semibold whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
-    >
-      <bdi>{drawing.ref}</bdi>
-    </Link>
+    <span className="flex flex-col items-start">
+      <Link
+        to={DRAWING_PATH}
+        params={{ projectId, drawingId: drawing.id }}
+        className="inline-flex min-h-6 items-center font-semibold whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
+      >
+        <bdi>{drawing.ref}</bdi>
+      </Link>
+      {drawing.sheetNumber !== null && drawing.sheetNumber !== drawing.ref && (
+        <span className="text-sm text-text-muted">
+          {t('register.onSheet')} <bdi dir="ltr">{drawing.sheetNumber}</bdi>
+        </span>
+      )}
+    </span>
   );
 
   if (isPhone) {

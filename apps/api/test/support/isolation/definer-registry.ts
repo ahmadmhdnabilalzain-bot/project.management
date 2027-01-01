@@ -109,6 +109,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       'docs/runbooks/first-administrator.md: makes the one tenant of the installation, its host company and first administrator, without a login. Takes no tenant; refuses once an administrator has one.',
   },
   {
+    signature: 'public.installation_set_work_package_company(uuid, uuid, uuid)',
+    owner: 'pm_provisioning_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-INSTALL structure import: names the contractor that answers for a work package of the transaction's project, or drops the measurement of one that was split. The table takes no direct write from the runtime role.",
+  },
+  {
     signature: 'public.installation_tenant_state()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

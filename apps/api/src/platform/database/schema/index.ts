@@ -46,6 +46,7 @@ export {
   VERIFICATION_STATUSES,
   type VerificationStatus,
 } from './progress-ledger.js';
+export * from './progress-import.js';
 export * from './progress-plan.js';
 export {
   PROGRESS_METHODS,
@@ -94,6 +95,7 @@ export { prvSignatureDetail } from '../../../modules/signatures/signature-detail
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
+export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {
   grtDocumentRenderJobs,
   grtDocumentRenderSnapshots,
@@ -125,6 +127,8 @@ export {
   formVersionCounter,
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
+export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
+export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
 export {
   complianceSettings,
   documentRequirements,
@@ -137,6 +141,7 @@ export {
   submittalRevisions,
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
+export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
 export {
   markupAnnotations,
   markupDrafts,
@@ -145,9 +150,27 @@ export {
   reviewComments,
 } from '../../../modules/document-control/markup/markup.schema.js';
 export {
+  submittalPointAnswers,
+  submittalPointVerdictDrafts,
+  submittalPointVerdicts,
+} from '../../../modules/document-control/closeout/closeout.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
+export {
+  drawingPinPlacements,
+  drawingPins,
+  drawingRevisionSheets,
+} from '../../../modules/document-control/pins/pins.schema.js';
+export {
+  CONTACT_VISIBILITIES,
+  HOLDER_KINDS,
+  positionHolder,
+  positionRequirement,
+  projectPosition,
+  REQUIREMENT_BASES,
+} from '../../../modules/platform/org-chart/org-chart.schema.js';
 export {
   RESPONSIBILITY_KINDS,
   RESPONSIBILITY_STATUSES,
@@ -160,3 +183,22 @@ export {
   tenderParty,
   tenders,
 } from './tendering/tenders.js';
+
+export {
+  subcontractorContacts,
+  submittalSendFiles,
+  submittalSends,
+} from '../../../modules/document-control/sends/send.schema.js';
+export {
+  inspectionAttempts,
+  inspectionChecklistItems,
+  inspectionRequests,
+  inspectionSlots,
+  wirCommentActions,
+} from './inspections.js';
+export {
+  paymentClaim,
+  paymentClaimAmount,
+  paymentClaimNotice,
+  paymentClaimStep,
+} from '../../../modules/payment-claims/persistence/schema.js';
