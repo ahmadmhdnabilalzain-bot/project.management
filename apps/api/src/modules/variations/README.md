@@ -22,13 +22,17 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
 → `approved`, `rejected` or `returned`. The raising company may also end at
 `withdrawn`, or take an undecided submission back to `draft` (recall).
 
-| Step (template `05.variation`) | Taken by                                 | Skipped when                                                               |
-| ------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `consultantAssessment`         | the engineer or PMC on the contract      | the contract has neither, and then the owner always decides                |
-| `ownerApproval`                | the employer on the contract, **signed** | the owner rule says the engineer's word is enough (`domain/owner-rule.ts`) |
+| Step (template `05.variation`) | Taken by                                 | Skipped when             |
+| ------------------------------ | ---------------------------------------- | ------------------------ |
+| `consultantAssessment`         | the engineer or PMC on the contract      | the contract has neither |
+| `ownerApproval`                | the employer on the contract, **signed** | never                    |
 
-- The consultant sets no amount (L-086), so the owner rule is worked out once,
-  from the quoted price, at submission.
+- No variation is approved without a signature, and the consultant, who reads no amount (L-086),
+  approves none: its agreement moves the variation to the owner.
+- Delegating approval (`ownerApprovalAlways: false`) is refused with
+  `APPROVAL_DELEGATION_UNAVAILABLE`. Once a variation can be signed it will let the consultant sign
+  within the authority the employer delegates, on the employer's rule, with no amount in any
+  answer. `domain/owner-rule.ts` holds that rule.
 - The owner's step needs a signature and fails closed. Signing a variation
   waits for the signature evidence tables of records read by every party, so on
   a real server the owner's step cannot be completed yet.
@@ -45,6 +49,8 @@ the contractor alone, and stated by the contractor while the row is `raised`.
 - The consultant and the contractor raise any kind; the owner's side and the
   subcontractors only a mismatch with an approved sample
   (`domain/raisable.ts`).
+- Only a party of the contract raises against it, in the service and in the database. A
+  mismatch with an approved sample stays open to whoever sees it.
 - The raiser changes or withdraws its finding. A consultant on the contract
   marks a duplicate.
 - A consultant on the contract starts the assessment (`deviation-assessment.service.ts`):
@@ -55,6 +61,8 @@ the contractor alone, and stated by the contractor while the row is `raised`.
   any cost, `critical`, an authority approval, value engineering, or the contract's
   policy. The consultant cannot read the policy, so its two flags without money are
   mirrored into `deviation_owner_rules`.
+- A deviation follows the same policy switch as a variation. Delegation cannot be set through
+  the API today, so the consultant's acceptance alone is reachable only on a stored row.
 - The owner's step needs a signature that cannot be made yet, so such a deviation
   stays at `awaiting_owner`.
 - Conversion to a variation, closing, conditions of an acceptance and baseline

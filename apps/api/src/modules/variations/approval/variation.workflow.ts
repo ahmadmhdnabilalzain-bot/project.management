@@ -75,18 +75,15 @@ export class VariationWorkflow implements WorkflowModulePort, AssigneeResolver {
 
   /**
    * A consultant's roles reach their own company's records only (A2), so the record is assigned to
-   * the engineer's company. Also after its step is gone, so that a late decision is told so.
+   * the assessing company. Also after its step is gone, so that a late decision is told so.
    */
   async policyResource(tx: TenantTransaction, record: RecordRef): Promise<RecordPolicyAttributes> {
     const row = await this.current(tx, record.id);
-    const [engineer] = await this.reviewers.companies(tx, {
-      contractId: row.contractId,
-      roles: ['engineer'],
-    });
+    const assessor = await this.reviewers.assessor(tx, row.contractId);
     return {
       confidential: false,
       ownerOrgId: row.raisedByOrgId,
-      ...(engineer?.organisationId ? { assignedOrgId: engineer.organisationId } : {}),
+      ...(assessor ? { assignedOrgId: assessor.organisationId } : {}),
     };
   }
 
@@ -99,13 +96,14 @@ export class VariationWorkflow implements WorkflowModulePort, AssigneeResolver {
     const review = REVIEW_OF[step.key];
     if (typeof id !== 'string' || review === undefined) return [];
     const row = await this.current(tx, id);
+    const roles = await this.reviewers.stepRoles(tx, row.contractId, review.roles);
     return this.reviewers.holding(
       tx,
       {
         tenantId: row.tenantId,
         projectId: context.projectId,
         contractId: row.contractId,
-        roles: review.roles,
+        roles,
       },
       review.need,
     );

@@ -16,7 +16,6 @@ import {
   call,
   contractId,
   nameOf,
-  policyUrl,
   run,
   useVariationWorld,
   WALLED,
@@ -92,15 +91,15 @@ let lenient = false;
 async function consultantMayDecide(): Promise<void> {
   if (lenient) return;
   lenient = true;
-  const response = await call(who.finance, 'PUT', policyUrl(), {
-    body: {
-      currency: 'AED',
-      engineerAuthorityMinor: 5,
-      ownerReservedCauses: [],
-      ownerApprovalAlways: false,
-    },
-  });
-  expect(response.statusCode, response.body).toBeLessThan(300);
+  // Delegation cannot be set through the API until a variation can be signed; the chain still
+  // follows what the database says, so the stored row is written here.
+  await run(
+    `insert into contract_approval_policies
+       (tenant_id, project_id, contract_id, currency, engineer_authority_minor,
+        owner_approval_always, set_by_participant_id)
+     select tenant_id, project_id, id, 'AED', 5, false, $2 from contract where id = $1`,
+    [contractId, who.finance.participantId],
+  );
 }
 
 describe('starting an assessment', () => {
@@ -218,5 +217,28 @@ describe('the person who raised a finding', () => {
     // The only consultant who may decide raised it.
     expect(answer.json(), answer.body).toMatchObject({ code: 'DEVIATION_REVIEWER_MISSING' });
     expect((await read(who.manager, id)).status).toBe('raised');
+  });
+});
+
+describe('a contract whose only consultant is a PMC', () => {
+  it('has its finding assessed by that company, which can decide what it is offered', async () => {
+    const made = await call(who.finance, 'POST', `${BASE}/contracts`, {
+      body: {
+        kind: 'main',
+        reference: 'ORD-PMC',
+        parties: [
+          { participantId: who.finance.participantId, role: 'employer' },
+          { participantId: who.surveyor.participantId, role: 'contractor' },
+          { participantId: who.certifier.participantId, role: 'pmc' },
+        ],
+      },
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const id = await raise({ contractId: made.json<{ id: string }>().id });
+    const started = await start(who.resident, id);
+    expect(started.statusCode, started.body).toBe(200);
+    const answer = await decide(who.designManager, id, 'approved');
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect((await read(who.manager, id)).status).toBe('awaiting_owner');
   });
 });
