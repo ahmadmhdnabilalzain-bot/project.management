@@ -31,7 +31,8 @@ export async function consultantReviewersOf(
       and(
         inArray(submittalReviewSteps.submittalRevisionId, [...revisionIds]),
         eq(participants.partyClass, 'consultant'),
-        eq(participants.status, 'active'),
+        // A suspended company reads on; it only stops writing (RULINGS, state of a participation).
+        inArray(participants.status, ['active', 'suspended']),
         isNull(participants.deletedAt),
       ),
     );

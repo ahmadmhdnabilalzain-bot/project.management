@@ -337,6 +337,27 @@ describe('a shop drawing uploaded as DXF', () => {
     });
   });
 
+  it.each([
+    ['suspended', 200],
+    ['removed', 404],
+  ] as const)('answers a consultant who was %s with %i', async (status, answer) => {
+    const made = await sent();
+    await decided('checker', made.id, { outcome: 'approved' });
+    const setStatus = (to: string) =>
+      run('update participants set status = $3 where project_id = $1 and organisation_id = $2', [
+        IDS.projectA1,
+        IDS.consultant,
+        to,
+      ]);
+
+    await setStatus(status);
+    try {
+      expect((await download('resident', made.dxf)).statusCode).toBe(answer);
+    } finally {
+      await setStatus('active');
+    }
+  });
+
   // No chain of this story gives the client a step, so one is written as a step that opens would be.
   it('keeps the CAD file from a client, also one that reviews the drawing', async () => {
     const made = await sent();
@@ -364,14 +385,13 @@ describe('a shop drawing uploaded as DXF', () => {
     expect((await download('resident', made.dxf)).statusCode).toBe(200);
   });
 
-  it('is sent and read as it is where no PDF is made of drawing files', async () => {
+  it('is not sent as the drawing where no PDF was made of it, or a client could take it', async () => {
     const made = await draft('primary', false);
-    const answer = await command('engineer', made.id, 'submit');
-    await decided('checker', made.id, { outcome: 'approved' });
 
-    expect(answer.statusCode, answer.body).toBe(200);
-    expect(await fileOf('resident', made)).toMatchObject({ copyState: 'not_needed' });
-    expect((await download('resident', made.dxf)).statusCode).toBe(200);
+    const answer = await command('engineer', made.id, 'submit');
+
+    expect([answer.statusCode, code(answer)]).toEqual([422, 'SUBMITTAL_DRAWING_NOT_CONVERTED']);
+    expect((await download('resident', made.dxf)).statusCode).toBe(404);
   });
 
   it('takes its PDF away with it', async () => {

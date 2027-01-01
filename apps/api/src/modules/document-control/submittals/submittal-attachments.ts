@@ -10,7 +10,6 @@ import {
   locationNodes,
   submittalFiles,
 } from '../../../platform/database/schema/index.js';
-import { grtConversionJobs } from '../../../platform/documents/jobs/conversion-job.schema.js';
 import { DXF_CONTENT_TYPE } from '../../../platform/documents/jobs/request-drawing-conversion.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hasEnded, mayReadResult } from './domain/review-view.js';
@@ -78,8 +77,6 @@ async function isCadKeptFrom(tx: TenantTransaction, fileId: string, orgId: strin
     .select({ revisionId: submittalFiles.submittalRevisionId })
     .from(grtAttachments)
     .innerJoin(submittalFiles, eq(submittalFiles.attachmentId, grtAttachments.id))
-    // Only where a PDF is made of it: without one, the CAD file is all there is to review.
-    .innerJoin(grtConversionJobs, eq(grtConversionJobs.attachmentId, grtAttachments.id))
     .where(
       and(
         eq(grtAttachments.id, fileId),

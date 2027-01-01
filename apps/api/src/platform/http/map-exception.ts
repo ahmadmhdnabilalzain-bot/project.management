@@ -158,6 +158,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer]: 'No Reviewer Available',
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady]: 'File Still Being Prepared',
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused]: 'File Cannot Be Reviewed',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalDrawingNotConverted]: 'Drawing Not Converted',
   [DOCUMENT_CONTROL_PROBLEM_CODES.pinAlreadyPlaced]: 'Already Pinned',
   [DOCUMENT_CONTROL_PROBLEM_CODES.pinNotCurrentRevision]: 'Not The Current Revision',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',

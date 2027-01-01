@@ -43,6 +43,7 @@ import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
 import {
   assertCopiesMade,
+  assertDrawingConverted,
   assertNamesItsSheets,
   assertPointsAnswered,
 } from './submittal-submit.checks.js';
@@ -262,6 +263,7 @@ export class SubmittalSubmitService {
     if (missing.length > 0) throw submittalIncomplete(missing);
     if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
     await assertNamesItsSheets(tx, draft);
+    await assertDrawingConverted(tx, draft);
     // A file that is sent as it is waits for no PDF.
     await assertCopiesMade(
       tx,
