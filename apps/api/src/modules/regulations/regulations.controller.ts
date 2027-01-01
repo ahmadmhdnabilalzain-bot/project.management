@@ -1,11 +1,7 @@
 import { Controller, Inject, Param, Query, Req } from '@nestjs/common';
 import { PROBLEM_CODES } from '@pm/contracts';
 import type { FastifyRequest } from 'fastify';
-import {
-  getRequestPrincipal,
-  RequirePermission,
-  type ResourceResolver,
-} from '../../platform/authz/index.js';
+import { getRequestPrincipal, RequirePermission } from '../../platform/authz/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -19,26 +15,10 @@ import {
   searchRegulationsQuerySchema,
   searchRegulationsRoute,
 } from './regulations.contract.js';
+import { projectReference } from './regulations.resource.js';
 import { RegulationsService } from './regulations.service.js';
 
 const projectPipe = new ZodValidationPipe(regulationProjectParamSchema);
-
-/**
- * The project is the resource: the reference is read by the members of a project. It has no trade
- * and no area, so a role limited to some (a resident engineer) reads it too (RULINGS §15).
- */
-const projectResource: ResourceResolver = (request) => {
-  const principal = getRequestPrincipal(request);
-  const { projectId } = request.params as { projectId?: string };
-  if (principal === undefined || projectId === undefined) return undefined;
-  return {
-    tenantId: principal.tenantId,
-    projectId,
-    ownerOrgId: principal.orgId,
-    resourceType: 'code_basis_reference',
-    dimensions: 'none',
-  };
-};
 
 /** HTTP transport for the reference of construction rules. Read only. */
 @Controller()
@@ -46,7 +26,7 @@ export class RegulationsController {
   constructor(@Inject(RegulationsService) private readonly service: RegulationsService) {}
 
   @Route(searchRegulationsRoute)
-  @RequirePermission('code_basis:view', projectResource)
+  @RequirePermission('code_basis:view', projectReference)
   async search(
     @Req() request: FastifyRequest,
     @Param('projectId', projectPipe) projectId: string,
@@ -56,7 +36,7 @@ export class RegulationsController {
   }
 
   @Route(getRegulationRoute)
-  @RequirePermission('code_basis:view', projectResource)
+  @RequirePermission('code_basis:view', projectReference)
   async entry(
     @Req() request: FastifyRequest,
     @Param('projectId', projectPipe) projectId: string,
