@@ -136,7 +136,13 @@ export class ProgrammeRepository {
     const rows = await tx
       .select({ id: wbsNodes.id })
       .from(wbsNodes)
-      .where(and(eq(wbsNodes.projectId, projectId), inArray(wbsNodes.id, [...ids])));
+      .where(
+        and(
+          eq(wbsNodes.projectId, projectId),
+          inArray(wbsNodes.id, [...ids]),
+          isNull(wbsNodes.deletedAt),
+        ),
+      );
     return new Set(rows.map((row) => row.id));
   }
 
