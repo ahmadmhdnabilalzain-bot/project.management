@@ -84,6 +84,10 @@ export const formSubmissionRevisionSchema = z.object({
   revisionNo: z.number().int(),
   submittedAt: instant,
   submittedByUserId: z.uuid(),
+  /** Who submitted, as a reader names them; null when the account is gone. */
+  signer: z
+    .object({ name: z.string(), companyEn: z.string(), companyAr: z.string().nullable() })
+    .nullable(),
   /** Why this revision replaces the one before; null on the first. */
   correctionReason: z.string().nullable(),
   values,

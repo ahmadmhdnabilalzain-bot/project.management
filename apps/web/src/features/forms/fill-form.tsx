@@ -1,17 +1,26 @@
-import type { FormSignatureChallengeResponse, FormSubmissionDetail } from '@pm/contracts';
-import { useState } from 'react';
+import type { FormSubmissionDetail } from '@pm/contracts';
+import { useBlocker } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ErrorState, PHONE_QUERY, useMediaQuery } from '../../components/ui';
+import { Button, ErrorState } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
-import { useSignedInUser } from '../auth/session-context';
-import { clientFacts } from '../submittals/signing/client-facts';
-import { EMPTY_MARK, hasMark, markToSend } from '../submittals/signing/mark';
 import { useFormFiles } from './file-queries';
 import { FormSections } from './form-sections';
-import { answerErrors, definitionOf, resolve, sendable, type Values } from './model';
+import { answerErrors, resolve } from './model';
 import { FORM_PERMISSIONS } from './permissions';
-import { useCommands } from './queries';
 import { SignDialog } from './sign-dialog';
+import { useFill } from './use-fill';
+import { useSignedInUser } from '../auth/session-context';
+
+/** Of a group of choices at fault, the chosen one, which is where the keyboard would land too. */
+function focusFirstFault(within: HTMLElement | null): void {
+  const first = within?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
+  if (!first) return;
+  const chosen = [...(within?.querySelectorAll<HTMLInputElement>('input:checked') ?? [])].find(
+    (input) => input.name === first.name,
+  );
+  (chosen ?? first).focus();
+}
 
 /** A draft being filled in: save it half done, or sign and submit it. */
 export function FillForm({
@@ -21,80 +30,34 @@ export function FillForm({
   readonly projectId: string;
   readonly submission: FormSubmissionDetail;
 }) {
-  const { t, i18n } = useTranslation('forms');
+  const { t } = useTranslation('forms');
   const user = useSignedInUser();
   const can = useCan();
-  const isPhone = useMediaQuery(PHONE_QUERY);
-  const definition = definitionOf(submission.document);
   const files = useFormFiles(user, projectId, submission.id);
-  const { save, challenge, submit } = useCommands(user, projectId, submission.id);
-  const [values, setValues] = useState<Values>(submission.values);
-  // The version the answers on screen are built on; a colleague's save makes the next one fail.
-  const [rowVersion, setRowVersion] = useState(submission.rowVersion);
-  const [isDirty, setDirty] = useState(false);
-  const [shown, setShown] = useState<FormSignatureChallengeResponse>();
-  const [mark, setMark] = useState(EMPTY_MARK);
-  const [isMarkMissing, setMarkMissing] = useState(false);
+  const fill = useFill(projectId, submission);
+  const { failure, isDirty } = fill;
+  const form = useRef<HTMLDivElement>(null);
+  const errors = answerErrors(failure);
+  const { values } = fill.answers.draft;
 
-  const resolution = resolve(submission.versionId, submission.document, values);
-  const needsSignature = definition.sections.some((section) =>
-    section.fields.some((field) => field.type === 'signature'),
-  );
-  const failure = save.error ?? challenge.error ?? (shown ? null : submit.error);
-
-  /** Saves what is on screen, if anything changed, and answers with the version it now has. */
-  const keep = async (): Promise<number> => {
-    if (!isDirty) return rowVersion;
-    const saved = await save.mutateAsync({
-      values: sendable(definition, values, resolution),
-      rowVersion,
-    });
-    setRowVersion(saved.rowVersion);
-    setDirty(false);
-    return saved.rowVersion;
-  };
-
-  // Every failure is shown from its mutation; nothing is lost here.
-  const run = (work: () => Promise<unknown>) => () => {
-    save.reset();
-    challenge.reset();
-    submit.reset();
-    work().catch(() => undefined);
-  };
-
-  const review = run(async () => {
-    const version = await keep();
-    if (needsSignature) setShown(await challenge.mutateAsync(version));
-    else await submit.mutateAsync({ body: {}, rowVersion: version });
+  useBlocker({
+    shouldBlockFn: () => isDirty && !window.confirm(t('fill.leave')),
+    enableBeforeUnload: () => isDirty,
+    disabled: !isDirty,
   });
 
-  const sign = run(async () => {
-    if (!shown) return;
-    if (!hasMark(mark)) {
-      setMarkMissing(true);
-      return;
-    }
-    await submit.mutateAsync({
-      rowVersion,
-      body: {
-        signature: {
-          challengeId: shown.challengeId,
-          localeShown: i18n.resolvedLanguage === 'ar' ? 'ar' : 'en',
-          mark: await markToSend(mark),
-          client: clientFacts(isPhone),
-        },
-      },
-    });
-    setShown(undefined);
-  });
+  // On a phone the answer at fault is far from the buttons: go to it.
+  useEffect(() => {
+    if (failure) focusFirstFault(form.current);
+  }, [failure]);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
+    <div ref={form} className="flex max-w-3xl flex-col gap-5">
       <FormSections
-        definition={definition}
+        definition={fill.definition}
         values={values}
-        resolution={resolution}
-        errors={answerErrors(failure)}
+        resolution={resolve(submission.versionId, submission.document, values)}
+        errors={errors}
         places={submission.places}
         files={{
           projectId,
@@ -102,49 +65,61 @@ export function FillForm({
           files: files.data ?? [],
           mayAttach: can(FORM_PERMISSIONS.attach),
         }}
-        onChange={(next) => {
-          setValues(next);
-          setDirty(true);
-        }}
+        onChange={fill.answers.change}
       />
-      {failure && <ErrorState title={t('fill.refused')} error={failure} headingLevel={2} />}
-      {/* Within reach of a thumb however long the checklist is. */}
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-card-line bg-surface py-3">
-        <Button
-          isLoading={challenge.isPending || (submit.isPending && !shown)}
-          disabled={save.isPending}
-          onClick={review}
-        >
-          {t(needsSignature ? 'fill.signAndSubmit' : 'fill.submit')}
-        </Button>
-        <Button
-          variant="secondary"
-          isLoading={save.isPending}
-          disabled={!isDirty}
-          onClick={run(keep)}
-        >
-          {t('fill.save')}
-        </Button>
-        <p role="status" className="text-sm text-text-muted">
-          {isDirty ? t('fill.unsaved') : save.isSuccess ? t('fill.saved') : ''}
-        </p>
-      </div>
-      {shown && (
+      {/* Within reach of a thumb however long the checklist is, with what went wrong. */}
+      <section
+        aria-label={t('fill.actions')}
+        className="sticky bottom-0 flex flex-col gap-3 border-t border-card-line bg-surface py-3"
+      >
+        {fill.hasConflict && (
+          <div role="alert" className="flex flex-col items-start gap-2">
+            <p className="font-medium">{t('fill.conflict')}</p>
+            <p className="text-sm">{t('fill.conflictBody')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={fill.keepMine}>
+                {t('fill.keepMine')}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={fill.takeTheirs}>
+                {t('fill.takeTheirs')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {failure && (
+          <ErrorState
+            title={t(errors.size > 0 ? 'fill.marked' : 'fill.refused')}
+            description={t('fill.refusedBody')}
+            error={failure}
+            headingLevel={2}
+          />
+        )}
+        {fill.changedWhileSigning && <p role="alert">{t('fill.changedWhileSigning')}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            isLoading={fill.isReviewing}
+            disabled={fill.isBusy || fill.isUploading || fill.hasConflict}
+            onClick={fill.review}
+          >
+            {t(fill.needsSignature ? 'fill.signAndSubmit' : 'fill.submit')}
+          </Button>
+          <Button
+            variant="secondary"
+            isLoading={fill.isSaving}
+            disabled={!isDirty || fill.isBusy || fill.hasConflict}
+            onClick={fill.save}
+          >
+            {t('fill.save')}
+          </Button>
+          <p role="status" className="text-sm text-text-muted">
+            {isDirty ? t('fill.unsaved') : fill.isSaved ? t('fill.saved') : ''}
+          </p>
+        </div>
+      </section>
+      {fill.signing && (
         <SignDialog
-          shown={shown}
-          mark={mark}
-          markError={isMarkMissing ? t('sign.markNeeded') : undefined}
-          onMark={(next) => {
-            setMarkMissing(false);
-            setMark(next);
-          }}
-          isSending={submit.isPending}
-          error={submit.error}
-          onClose={() => {
-            setShown(undefined);
-            submit.reset();
-          }}
-          onSign={sign}
+          {...fill.signing}
+          markError={fill.signing.markError ? t('sign.markNeeded') : undefined}
         />
       )}
     </div>

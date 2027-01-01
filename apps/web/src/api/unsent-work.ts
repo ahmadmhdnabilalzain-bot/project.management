@@ -1,4 +1,5 @@
 import { forgetProject, forgetProjectOfOthers } from './last-project';
+import { removeFormDrafts } from '../features/forms/draft-storage';
 import { DRAFT_PREFIX, removeAllDrafts } from '../features/submittals/signing/draft-storage';
 
 /**
@@ -47,6 +48,7 @@ function forgetHere(): void {
     window.sessionStorage.removeItem(key);
   });
   removeAllDrafts(window.sessionStorage);
+  removeFormDrafts(window.sessionStorage);
   forgetProject();
 }
 
@@ -73,6 +75,7 @@ function signerOf(kept: string | null): unknown {
 export function forgetOthers(identityId: string): void {
   const storage = window.sessionStorage;
   forgetProjectOfOthers(identityId);
+  removeFormDrafts(storage, identityId);
   const mine = [`${UNSENT_PREFIX}:${identityId}:`, `${UNSENT_PREFIX}-note:${identityId}:`];
   for (const key of keptKeys(storage)) {
     if (!mine.some((start) => key.startsWith(start))) storage.removeItem(key);

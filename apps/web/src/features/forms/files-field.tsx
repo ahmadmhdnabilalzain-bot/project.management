@@ -1,9 +1,13 @@
 import type { AttachmentResponse } from '@pm/contracts';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
+import { buttonStyles } from '../../components/ui/button';
+import { cx } from '../../components/ui/class-names';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { useUpload } from './file-queries';
+import type { Update } from './use-draft';
 
 export interface FileContext {
   readonly projectId: string;
@@ -21,6 +25,7 @@ export function FilesField({
   max,
   imagesOnly,
   context,
+  error,
   onChange,
 }: {
   readonly label: string;
@@ -28,36 +33,38 @@ export function FilesField({
   readonly max: number;
   readonly imagesOnly: boolean;
   readonly context: FileContext;
-  /** Absent once the form no longer changes. */
-  readonly onChange?: (ids: readonly string[]) => void;
+  readonly error?: string | undefined;
+  readonly onChange: (update: Update<readonly string[]>) => void;
 }) {
   const { t } = useTranslation('forms');
   const format = useFormatters();
   const user = useSignedInUser();
   const upload = useUpload(user, context.projectId, context.submissionId);
+  const inputId = useId();
   const nameOf = (id: string) =>
     context.files.find((file) => file.id === id)?.filename ?? t('files.unnamed');
   const stateOf = (id: string) => context.files.find((file) => file.id === id)?.status;
 
   const add = async (picked: readonly File[]) => {
-    let held = ids;
     for (const file of picked.slice(0, max - ids.length)) {
-      held = [...held, await upload.mutateAsync(file)];
-      onChange?.(held);
+      const id = await upload.mutateAsync(file);
+      onChange((held) => (held.includes(id) || held.length >= max ? held : [...held, id]));
     }
   };
 
   return (
     <div className="flex flex-col gap-2">
-      {onChange && context.mayAttach && ids.length < max && (
-        <label className="flex flex-col gap-1 text-sm font-medium text-text">
-          {label}
+      {context.mayAttach && ids.length < max && (
+        // The browser's own file button speaks the device's language, not the reader's.
+        <span className="self-start">
           <input
+            id={inputId}
             type="file"
             accept={imagesOnly ? IMAGES : undefined}
             multiple={max > 1}
             disabled={upload.isPending}
-            className="min-h-11 text-base font-normal"
+            aria-invalid={error ? true : undefined}
+            className="peer sr-only"
             onChange={(event) => {
               const picked = [...(event.target.files ?? [])];
               event.target.value = '';
@@ -65,7 +72,16 @@ export function FilesField({
               add(picked).catch(() => undefined);
             }}
           />
-        </label>
+          <label
+            htmlFor={inputId}
+            className={cx(
+              buttonStyles('secondary'),
+              'min-h-11 cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-disabled:opacity-60',
+            )}
+          >
+            {label}
+          </label>
+        </span>
       )}
       {upload.isPending && <p role="status">{t('files.sending')}</p>}
       {upload.error && (
@@ -81,17 +97,15 @@ export function FilesField({
                   <span className="ms-2 text-sm text-text-muted">{t('files.checking')}</span>
                 )}
               </span>
-              {onChange && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    onChange(ids.filter((held) => held !== id));
-                  }}
-                >
-                  {t('files.remove', { number: format.number(index + 1) })}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  onChange((held) => held.filter((one) => one !== id));
+                }}
+              >
+                {t('files.remove', { number: format.number(index + 1) })}
+              </Button>
             </li>
           ))}
         </ul>

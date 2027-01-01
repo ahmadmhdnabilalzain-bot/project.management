@@ -67,6 +67,7 @@ export function RecordPage() {
         />
       ) : (
         <div className="flex max-w-3xl flex-col gap-4">
+          <Signed submission={submission} />
           <Correct projectId={projectId} submission={submission} />
           <AnswersView projectId={projectId} submission={submission} />
           <Revisions submission={submission} />
@@ -110,9 +111,36 @@ function Correct({
   );
 }
 
+/** Who stands behind what is shown: the latest revision's signer, their company and when. */
+function Signed({ submission }: { readonly submission: FormSubmissionDetail }) {
+  const format = useFormatters();
+  const signedBy = useSignedBy();
+  const latest = submission.revisions.at(-1);
+  if (latest === undefined || submission.status !== 'submitted') return null;
+  return (
+    <div className="border-s-4 border-accent ps-3">
+      <p className="font-medium">{signedBy(latest)}</p>
+      <p className="text-sm text-text-muted">{format.dateTime(new Date(latest.submittedAt))}</p>
+    </div>
+  );
+}
+
+function useSignedBy() {
+  const { t, i18n } = useTranslation('forms');
+  return ({ signer, signatureEventId }: FormSubmissionDetail['revisions'][number]) => {
+    const isSigned = signatureEventId !== null;
+    if (signer === null) return t(isSigned ? 'record.signed' : 'record.submitted');
+    const company = (i18n.resolvedLanguage === 'ar' ? signer.companyAr : null) ?? signer.companyEn;
+    return t(isSigned ? 'record.signedBy' : 'record.submittedBy', { name: signer.name, company });
+  };
+}
+
 function Revisions({ submission }: { readonly submission: FormSubmissionDetail }) {
   const { t } = useTranslation('forms');
   const format = useFormatters();
+  const signedBy = useSignedBy();
+  // One revision is already named above the answers.
+  if (submission.revisions.length < 2 && submission.status === 'submitted') return null;
   if (submission.revisions.length === 0) return null;
   return (
     <Card title={t('record.revisions')}>
@@ -125,9 +153,7 @@ function Revisions({ submission }: { readonly submission: FormSubmissionDetail }
                 {format.dateTime(new Date(revision.submittedAt))}
               </span>
             </p>
-            {revision.signatureEventId !== null && (
-              <p className="text-sm text-text-muted">{t('record.signed')}</p>
-            )}
+            <p className="text-sm text-text-muted">{signedBy(revision)}</p>
             {revision.correctionReason !== null && (
               <p dir="auto" className="break-words">
                 {revision.correctionReason}

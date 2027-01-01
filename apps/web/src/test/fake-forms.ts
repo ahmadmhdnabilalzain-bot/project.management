@@ -2,12 +2,14 @@ import {
   correctFormRoute,
   createFormSignatureChallengeRoute,
   createFormSubmissionRoute,
+  downloadAttachmentRoute,
   getFormSubmissionRoute,
   listAttachmentsRoute,
   listFormChoicesRoute,
   listFormSubmissionsRoute,
   saveFormValuesRoute,
   submitFormRoute,
+  type AttachmentResponse,
   type FormSignatureChallengeResponse,
   type FormSubmissionDetail,
   type RouteContract,
@@ -86,6 +88,13 @@ export function submission(changes: Partial<FormSubmissionDetail> = {}): FormSub
 export interface FakeForms {
   /** The one filled-in form the server holds. Commands change it. */
   record?: FormSubmissionDetail;
+  /** Answers a call itself, to hold it back or to fail it; `undefined` leaves it to the fake. */
+  intercept?: (
+    route: RouteContract,
+    options: CallOptions | undefined,
+    change: (changes: Partial<FormSubmissionDetail>) => Promise<unknown>,
+  ) => Promise<unknown> | undefined;
+  files?: readonly AttachmentResponse[];
 }
 
 export const challenge = (
@@ -118,6 +127,8 @@ export function fakeForms(server: FakeForms = {}) {
   };
   const call = vi.fn((route: RouteContract, options?: CallOptions) => {
     const body = options?.body as { values?: Record<string, unknown>; reason?: string };
+    const own = server.intercept?.(route, options, change);
+    if (own) return own;
     switch (route.operationId) {
       case listFormSubmissionsRoute.operationId:
         return ok({ items: [held], nextCursor: null });
@@ -140,7 +151,12 @@ export function fakeForms(server: FakeForms = {}) {
       case getFormSubmissionRoute.operationId:
         return ok(held);
       case listAttachmentsRoute.operationId:
-        return ok({ items: [], nextCursor: null });
+        return ok({ items: server.files ?? [], nextCursor: null });
+      case downloadAttachmentRoute.operationId:
+        return ok({
+          filename: 'walkway.png',
+          download: { url: 'https://storage.example.test/walkway', headers: {} },
+        });
       case saveFormValuesRoute.operationId:
         return change({ values: body.values ?? {} });
       case createFormSignatureChallengeRoute.operationId:

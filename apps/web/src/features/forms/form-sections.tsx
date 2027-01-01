@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Heading } from '../../components/ui';
 import { FieldInput } from './field-input';
 import type { FileContext } from './files-field';
+import type { Update } from './use-draft';
 import { fieldKey, rowsOf, withAnswer, type Row, type Values } from './model';
 import { useWords } from './words';
 import en from '../../locales/en/forms.json';
@@ -20,7 +21,8 @@ export interface SectionsProps {
   readonly errors: ReadonlyMap<string, string>;
   readonly places: readonly FormPlace[];
   readonly files: FileContext;
-  readonly onChange: (values: Values) => void;
+  /** Changes are steps from what is there, so that a late one undoes nothing typed meanwhile. */
+  readonly onChange: (update: Update<Values>) => void;
 }
 
 /** The form itself: its titled parts, with only the fields that show for these answers. */
@@ -36,8 +38,8 @@ export function FormSections(props: SectionsProps) {
           {...props}
           section={section}
           from={props.values}
-          onAnswer={(key, answer) => {
-            props.onChange(withAnswer(props.values, key, answer));
+          onAnswer={(key, update) => {
+            props.onChange((values) => withAnswer(values, key, update(values[key])));
           }}
         />
       ) : (
@@ -57,7 +59,7 @@ function Fields({
   readonly section: FormSection;
   readonly row?: Row;
   readonly from: Values;
-  readonly onAnswer: (key: string, answer: unknown) => void;
+  readonly onAnswer: (key: string, update: Update<unknown>) => void;
 }) {
   const { t } = useTranslation('forms');
   const shown = (field: FormField) => props.resolution.visible.has(fieldKey(section, field, row));
@@ -73,8 +75,8 @@ function Fields({
         error={code === undefined ? undefined : t(`error.${worded(code)}`)}
         places={props.places}
         files={props.files}
-        onChange={(answer) => {
-          onAnswer(field.key, answer);
+        onChange={(update) => {
+          onAnswer(field.key, update);
         }}
       />
     );
@@ -84,8 +86,8 @@ function Fields({
 function Rows({ section, ...props }: SectionsProps & { readonly section: FormSection }) {
   const { t } = useTranslation('forms');
   const rows = rowsOf(props.values, section);
-  const write = (next: readonly Values[]) => {
-    props.onChange(withAnswer(props.values, section.key, next));
+  const write = (update: Update<readonly Row[]>) => {
+    props.onChange((values) => withAnswer(values, section.key, update(rowsOf(values, section))));
   };
   return (
     <>
@@ -97,8 +99,14 @@ function Rows({ section, ...props }: SectionsProps & { readonly section: FormSec
             section={section}
             row={row}
             from={row}
-            onAnswer={(key, answer) => {
-              write(rows.map((held) => (held === row ? withAnswer(row, key, answer) : held)));
+            onAnswer={(key, update) => {
+              write((now) =>
+                now.map((held) =>
+                  held.rowId === row.rowId
+                    ? { ...withAnswer(held, key, update(held[key])), rowId: row.rowId }
+                    : held,
+                ),
+              );
             }}
           />
           <Button
@@ -106,7 +114,7 @@ function Rows({ section, ...props }: SectionsProps & { readonly section: FormSec
             size="sm"
             className="self-start"
             onClick={() => {
-              write(rows.filter((held) => held !== row));
+              write((now) => now.filter((held) => held.rowId !== row.rowId));
             }}
           >
             {t('fill.removeRow', { number: index + 1 })}
@@ -118,7 +126,8 @@ function Rows({ section, ...props }: SectionsProps & { readonly section: FormSec
           variant="secondary"
           className="self-start"
           onClick={() => {
-            write([...rows, { rowId: crypto.randomUUID() }]);
+            const rowId = crypto.randomUUID();
+            write((now) => [...now, { rowId }]);
           }}
         >
           {t('fill.addRow')}

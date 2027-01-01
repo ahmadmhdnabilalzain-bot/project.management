@@ -144,7 +144,12 @@ export class SubmissionService {
   ): Promise<FormSubmissionDetail> {
     const revisions = await this.dependencies.repository.revisions(tx, row.id);
     const places = await placesOf(tx, this.dependencies.repository, principal, row, revisions);
-    return toDetail(row, revisions, places, principal);
+    const signers = await this.dependencies.repository.signers(
+      tx,
+      row.ownerOrgId,
+      revisions.map((revision) => revision.submittedBy),
+    );
+    return toDetail(row, revisions, places, principal, signers);
   }
 
   /** Rows the policy hides are skipped, so a page is short only when the log ends. */

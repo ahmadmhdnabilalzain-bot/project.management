@@ -1,4 +1,4 @@
-import type { FormSubmissionStatus } from '@pm/contracts';
+import type { FormSubmissionRevision, FormSubmissionStatus } from '@pm/contracts';
 import { and, asc, desc, eq, inArray, lt, or, sql, isNull } from 'drizzle-orm';
 import {
   formDefinition,
@@ -7,6 +7,8 @@ import {
   formVersion,
   grtAttachments,
   locationNodes,
+  organisations,
+  users,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
@@ -17,6 +19,7 @@ import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissi
 
 export type SubmissionRow = typeof formSubmissions.$inferSelect;
 export type RevisionRow = typeof formSubmissionRevisions.$inferSelect;
+export type RevisionSigner = NonNullable<FormSubmissionRevision['signer']>;
 
 /** A submission with what its definition, its pinned version and its location say. */
 export interface Submission extends SubmissionRow {
@@ -74,6 +77,26 @@ export class SubmissionRepository {
       and(eq(formSubmissions.projectId, projectId), eq(formSubmissions.id, id)),
     );
     return found === undefined ? undefined : flat(found);
+  }
+
+  /** The people and their one company, as a submitted revision names them. */
+  async signers(
+    tx: TenantTransaction,
+    ownerOrgId: string,
+    userIds: readonly string[],
+  ): Promise<ReadonlyMap<string, RevisionSigner>> {
+    if (userIds.length === 0) return new Map();
+    const found = await tx
+      .select({
+        userId: users.id,
+        name: users.displayName,
+        companyEn: organisations.legalNameEn,
+        companyAr: organisations.legalNameAr,
+      })
+      .from(users)
+      .innerJoin(organisations, eq(organisations.id, ownerOrgId))
+      .where(and(inArray(users.id, [...userIds]), isNull(users.deletedAt)));
+    return new Map(found.map(({ userId, ...signer }) => [userId, signer]));
   }
 
   /** Newest first. */

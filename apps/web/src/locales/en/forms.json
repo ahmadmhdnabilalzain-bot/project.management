@@ -1,6 +1,9 @@
 {
   "title": "Forms",
-  "status": { "draft": "Draft", "submitted": "Submitted" },
+  "status": {
+    "draft": "Draft",
+    "submitted": "Submitted"
+  },
   "register": {
     "start": "Fill in a form",
     "ref": "Number",
@@ -31,16 +34,36 @@
     "signAndSubmit": "Sign and submit",
     "unsaved": "Changes not saved yet",
     "saved": "Draft saved",
-    "refused": "Not done"
+    "refused": "Not saved",
+    "actions": "Save and submit",
+    "marked": "Not saved. Fix what is marked.",
+    "refusedBody": "Your answers are still on this screen.",
+    "leave": "Your answers are not saved yet. Leave this form?",
+    "conflict": "This form was saved somewhere else",
+    "conflictBody": "Choose which answers to go on with. Nothing is replaced until you choose.",
+    "keepMine": "Keep what is on this screen",
+    "takeTheirs": "Use the saved answers",
+    "changedWhileSigning": "The answers changed. Check them and sign again."
   },
-  "check": { "yes": "Yes", "no": "No", "na": "Not applicable", "note": "Note", "photos": "Photos" },
+  "check": {
+    "yes": "Yes",
+    "no": "No",
+    "na": "Not applicable",
+    "note": "Note",
+    "photos": "Photos"
+  },
   "files": {
     "add": "Add a file",
     "sending": "Sending the file…",
     "failed": "The file was not added",
     "checking": "Being checked",
     "unnamed": "A file",
-    "remove": "Remove file {{number}}"
+    "remove": "Remove file {{number}}",
+    "addPhotos": "Add photos",
+    "download": "Download",
+    "downloadName": "Download {{name}}",
+    "downloadFailed": "The file was not downloaded",
+    "noPicture": "The picture could not be shown"
   },
   "sign": {
     "title": "Sign and submit",
@@ -53,9 +76,18 @@
     "errorTitle": "The form could not be loaded",
     "revisions": "What was submitted",
     "revision": "Revision {{number}}",
-    "signed": "Signed"
+    "signed": "Signed",
+    "signedBy": "Signed by {{name}} for {{company}}",
+    "submittedBy": "Submitted by {{name}} for {{company}}",
+    "submitted": "Submitted"
   },
-  "view": { "none": "No answer", "unknownPlace": "A place no longer listed" },
+  "view": {
+    "none": "No answer",
+    "unknownPlace": "A place no longer listed",
+    "failed_one": "{{count}} item not passed",
+    "failed_other": "{{count}} items not passed",
+    "allPassed": "All items passed"
+  },
   "correct": {
     "open": "Correct this form",
     "title": "Correct this form",

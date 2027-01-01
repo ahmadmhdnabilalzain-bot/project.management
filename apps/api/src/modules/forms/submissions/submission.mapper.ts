@@ -5,7 +5,7 @@ import type {
 } from '@pm/contracts';
 import type { FormDefinition } from '@pm/forms';
 import type { Principal } from '@pm/policy';
-import type { RevisionRow, Submission } from './submission.repository.js';
+import type { RevisionRow, RevisionSigner, Submission } from './submission.repository.js';
 
 export function toSummary(row: Submission): FormSubmissionSummary {
   return {
@@ -27,7 +27,11 @@ export function toSummary(row: Submission): FormSubmissionSummary {
   };
 }
 
-const toRevision = (row: RevisionRow): FormSubmissionRevision => ({
+const toRevision = (
+  row: RevisionRow,
+  signers: ReadonlyMap<string, RevisionSigner>,
+): FormSubmissionRevision => ({
+  signer: signers.get(row.submittedBy) ?? null,
   revisionNo: row.revisionNo,
   submittedAt: row.submittedAt.toISOString(),
   submittedByUserId: row.submittedBy,
@@ -42,13 +46,14 @@ export function toDetail(
   revisions: readonly RevisionRow[],
   places: FormSubmissionDetail['places'],
   principal: Principal,
+  signers: ReadonlyMap<string, RevisionSigner>,
 ): FormSubmissionDetail {
   return {
     places,
     ...toSummary(row),
     document: row.document as Record<string, unknown>,
     values: row.draftValues ?? revisions.at(-1)?.values ?? {},
-    revisions: revisions.map(toRevision),
+    revisions: revisions.map((revision) => toRevision(revision, signers)),
     isMine: row.ownerOrgId === principal.orgId,
   };
 }

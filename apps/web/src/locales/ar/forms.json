@@ -1,6 +1,9 @@
 {
   "title": "النماذج",
-  "status": { "draft": "مسودة", "submitted": "مُقدَّم" },
+  "status": {
+    "draft": "مسودة",
+    "submitted": "مُقدَّم"
+  },
   "register": {
     "start": "تعبئة نموذج",
     "ref": "الرقم",
@@ -31,16 +34,36 @@
     "signAndSubmit": "التوقيع والتقديم",
     "unsaved": "توجد تغييرات لم تُحفظ",
     "saved": "حُفظت المسودة",
-    "refused": "لم يتم"
+    "refused": "لم يتم الحفظ",
+    "actions": "الحفظ والإرسال",
+    "marked": "لم يتم الحفظ. صحّح ما هو مُعلَّم.",
+    "refusedBody": "إجاباتك ما زالت على هذه الشاشة.",
+    "leave": "لم تُحفظ إجاباتك بعد. هل تريد مغادرة هذا النموذج؟",
+    "conflict": "حُفظ هذا النموذج من مكان آخر",
+    "conflictBody": "اختر الإجابات التي ستتابع بها. لا يُستبدل شيء قبل أن تختار.",
+    "keepMine": "الإبقاء على ما في هذه الشاشة",
+    "takeTheirs": "استخدام الإجابات المحفوظة",
+    "changedWhileSigning": "تغيّرت الإجابات. راجعها ثم وقّع من جديد."
   },
-  "check": { "yes": "نعم", "no": "لا", "na": "لا ينطبق", "note": "ملاحظة", "photos": "الصور" },
+  "check": {
+    "yes": "نعم",
+    "no": "لا",
+    "na": "لا ينطبق",
+    "note": "ملاحظة",
+    "photos": "الصور"
+  },
   "files": {
     "add": "إضافة ملف",
     "sending": "جارٍ إرسال الملف…",
     "failed": "لم يُضف الملف",
     "checking": "قيد الفحص",
     "unnamed": "ملف",
-    "remove": "حذف الملف {{number}}"
+    "remove": "حذف الملف {{number}}",
+    "addPhotos": "إضافة صور",
+    "download": "تنزيل",
+    "downloadName": "تنزيل {{name}}",
+    "downloadFailed": "لم يتم تنزيل الملف",
+    "noPicture": "تعذّر عرض الصورة"
   },
   "sign": {
     "title": "التوقيع والتقديم",
@@ -53,9 +76,22 @@
     "errorTitle": "تعذر تحميل النموذج",
     "revisions": "ما تم تقديمه",
     "revision": "المراجعة {{number}}",
-    "signed": "موقَّع"
+    "signed": "موقَّع",
+    "signedBy": "وقّعه {{name}} عن {{company}}",
+    "submittedBy": "أرسله {{name}} عن {{company}}",
+    "submitted": "مُرسَل"
   },
-  "view": { "none": "لا إجابة", "unknownPlace": "موقع لم يعد مدرجاً" },
+  "view": {
+    "none": "لا إجابة",
+    "unknownPlace": "موقع لم يعد مدرجاً",
+    "failed_zero": "لا توجد بنود غير مستوفاة",
+    "failed_one": "بند واحد غير مستوفٍ",
+    "failed_two": "بندان غير مستوفيين",
+    "failed_few": "{{count}} بنود غير مستوفاة",
+    "failed_many": "{{count}} بندًا غير مستوفٍ",
+    "failed_other": "{{count}} بند غير مستوفٍ",
+    "allPassed": "جميع البنود مستوفاة"
+  },
   "correct": {
     "open": "تصحيح هذا النموذج",
     "title": "تصحيح هذا النموذج",

@@ -169,6 +169,9 @@ describe('who reads a filled-in form', () => {
         locationNodeId: place,
       });
       expect(seen.revisions).toEqual(first.revisions);
+      // A signed record names its signer and their company to everyone who may read it.
+      expect(seen.revisions[0]?.signer?.name).toBeTruthy();
+      expect(seen.revisions[0]?.signer?.companyEn).toBeTruthy();
       const listed = async (status: string) =>
         formSubmissionListSchema
           .parse((await get(viewer, `/form-submissions?status=${status}&limit=100`)).json())
