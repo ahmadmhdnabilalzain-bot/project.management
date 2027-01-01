@@ -50,6 +50,7 @@ export {
   callerIsActive,
   conContractParty,
   conMoneySide,
+  onContract,
   pmApp,
   tenantProjectScope,
 } from './persistence/policies.js';

@@ -77,7 +77,7 @@ BEGIN
   RETURN NEW;
 END $$;--> statement-breakpoint
 -- Who may move the status where. The raising company never answers its own variation; a reviewer's
--- company changes the status and nothing else; where the owner must approve, only the employer can.
+-- company changes the status and nothing else; only the employer approves.
 CREATE FUNCTION "public"."variations_guard_review"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -98,7 +98,7 @@ BEGIN
      OR NEW.status NOT IN ('under_assessment', 'awaiting_owner', 'approved', 'rejected', 'returned') THEN
     RAISE EXCEPTION 'a reviewer answers only a variation in review' USING ERRCODE = 'check_violation';
   END IF;
-  IF NEW.status = 'approved' AND OLD.owner_approval_required IS NOT FALSE AND NOT EXISTS (
+  IF NEW.status = 'approved' AND NOT EXISTS (
     SELECT 1 FROM public.contract_party c
      WHERE c.tenant_id = OLD.tenant_id AND c.contract_id = OLD.contract_id AND c.role = 'employer'
        AND c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid

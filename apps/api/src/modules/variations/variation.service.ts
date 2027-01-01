@@ -260,7 +260,7 @@ export class VariationService {
   ): Promise<StoredVariation> {
     const row = await this.lockOwn(tx, caller, id, action);
     assertVersion(row, ifMatch);
-    if (!actionsOf(statusOf(row)).includes(action)) throw variationAlreadyDecided();
+    if (!actionsOf(statusOf(row), row).includes(action)) throw variationAlreadyDecided();
     return row;
   }
 

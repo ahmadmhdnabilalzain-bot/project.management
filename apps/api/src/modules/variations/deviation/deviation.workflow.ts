@@ -61,14 +61,11 @@ export class DeviationWorkflow implements WorkflowModulePort, AssigneeResolver {
   /** A consultant's roles reach their own company's records only (A2). */
   async policyResource(tx: TenantTransaction, record: RecordRef): Promise<RecordPolicyAttributes> {
     const row = await this.current(tx, record.id);
-    const [engineer] = await this.reviewers.companies(tx, {
-      contractId: row.contractId,
-      roles: ['engineer'],
-    });
+    const assessor = await this.reviewers.assessor(tx, row.contractId);
     return {
       confidential: false,
       ownerOrgId: row.raisedByOrgId,
-      ...(engineer?.organisationId ? { assignedOrgId: engineer.organisationId } : {}),
+      ...(assessor ? { assignedOrgId: assessor.organisationId } : {}),
     };
   }
 
@@ -82,13 +79,14 @@ export class DeviationWorkflow implements WorkflowModulePort, AssigneeResolver {
     const review = DEVIATION_REVIEW[step.key];
     if (typeof id !== 'string' || review === undefined) return [];
     const row = await this.current(tx, id);
+    const roles = await this.reviewers.stepRoles(tx, row.contractId, review.roles);
     const holding = await this.reviewers.holding(
       tx,
       {
         tenantId: row.tenantId,
         projectId: context.projectId,
         contractId: row.contractId,
-        roles: review.roles,
+        roles,
       },
       review.need,
     );

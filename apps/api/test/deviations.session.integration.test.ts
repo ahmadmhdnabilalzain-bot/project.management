@@ -4,7 +4,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { DeviationDetail, DeviationList } from '@pm/contracts';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { seatsOn, type Person } from './support/seats.js';
 import {
   AMOUNT,
   BASE,
@@ -12,7 +13,9 @@ import {
   contractId,
   logLines,
   nameOf,
+  PROJECT,
   run,
+  TENANT,
   useVariationWorld,
   WALLED,
   who,
@@ -21,6 +24,18 @@ import {
 const DEVIATIONS = `${BASE}/deviations`;
 
 useVariationWorld();
+
+/** The project manager of a contractor that is on the project and not on the contract. */
+let otherManager: Person;
+
+beforeAll(async () => {
+  otherManager = await seatsOn(run, TENANT).colleague(PROJECT, who.rival, 'project_manager');
+  await run(
+    `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'
+      where project_member_id = (select id from project_members where user_id = $1)`,
+    [otherManager.userId],
+  );
+});
 
 const body = (extra: object = {}) => ({
   contractId,
@@ -70,6 +85,15 @@ describe('raising a deviation', () => {
     }
   });
 
+  it('is refused to a main contractor that is not on the contract, a sample mismatch aside', async () => {
+    for (const sourceKind of ['substitution_request', 'value_engineering', 'technical_query']) {
+      const response = await call(otherManager, 'POST', DEVIATIONS, {
+        body: body({ sourceKind }),
+      });
+      expect(response.statusCode, `${sourceKind} ${response.body}`).toBe(403);
+    }
+  });
+
   it('takes no price in its trade code, which every party reads', async () => {
     const priced = await call(who.manager, 'POST', DEVIATIONS, {
       body: body({ disciplineCode: 'AED4000' }),
@@ -115,6 +139,23 @@ describe('ending a deviation', () => {
     }
     const done = await call(who.resident, 'POST', `${DEVIATIONS}/${id}/supersede`, duplicate);
     expect(done.json(), done.body).toMatchObject({ status: 'superseded' });
+  });
+});
+
+describe('the reason a deviation ends', () => {
+  it('takes no price, withdrawn or marked a duplicate', async () => {
+    const { id, rowVersion } = await raise();
+    for (const [person, action] of [
+      [who.manager, 'withdraw'],
+      [who.certifier, 'supersede'],
+    ] as const) {
+      const response = await call(person, 'POST', `${DEVIATIONS}/${id}/${action}`, {
+        body: { reason: 'Priced at AED 4,000 elsewhere' },
+        version: rowVersion,
+      });
+      expect(response.statusCode, `${action} ${response.body}`).toBe(422);
+      expect(response.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    }
   });
 });
 

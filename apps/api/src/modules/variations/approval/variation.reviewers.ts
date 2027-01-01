@@ -52,6 +52,33 @@ export class VariationReviewers {
       );
   }
 
+  /**
+   * The one company that assesses: the engineer, or the PMC where the contract names no engineer.
+   * A consultant's roles reach their own company's records only (A2), so the step is offered to the
+   * company the record is assigned to and to no other.
+   */
+  async assessor(
+    tx: TenantTransaction,
+    contractId: string,
+  ): Promise<{ role: ContractRole; organisationId: string } | undefined> {
+    for (const role of ASSESSOR_ROLES) {
+      const [company] = await this.companies(tx, { contractId, roles: [role] });
+      if (company) return { role, organisationId: company.organisationId };
+    }
+    return undefined;
+  }
+
+  /** The roles a step is offered to: a consultant's step goes to the one company that assesses. */
+  async stepRoles(
+    tx: TenantTransaction,
+    contractId: string,
+    roles: ReviewerSearch['roles'],
+  ): Promise<ReviewerSearch['roles']> {
+    if (roles !== ASSESSOR_ROLES) return roles;
+    const assessor = await this.assessor(tx, contractId);
+    return assessor ? [assessor.role] : [];
+  }
+
   async holding(
     tx: TenantTransaction,
     search: ReviewerSearch,

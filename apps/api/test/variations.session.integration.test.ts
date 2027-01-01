@@ -181,7 +181,7 @@ describe('when the owner must approve', () => {
     currency: 'AED',
     engineerAuthorityMinor: AUTHORITY,
     ownerReservedCauses: ['statutory_change'],
-    ownerApprovalAlways: false,
+    ownerApprovalAlways: true,
   };
 
   it('is the employer’s to set and the two parties’ to read', async () => {
@@ -216,18 +216,13 @@ describe('when the owner must approve', () => {
     expect((await call(who.director, 'GET', policyUrl())).body).toBe(before.body);
   });
 
-  it('then follows the cause and the price', async () => {
-    const within = await submitted({}, AUTHORITY);
-    expect(within.ownerApprovalRequired).toBe(false);
-    const above = await submitted({}, AUTHORITY + 1);
-    expect(above.ownerApprovalRequired).toBe(true);
-    const omission = await submitted({}, -(AUTHORITY + 1));
-    expect(omission.ownerApprovalRequired).toBe(true);
-    const reserved = await submitted({ cause: 'statutory_change' }, 1);
-    expect(reserved.ownerApprovalRequired).toBe(true);
-    // The contract states no measured basis, so a changed design is the owner's (Art. 829).
-    const design = await submitted({ cause: 'design_change' }, 1);
-    expect(design.ownerApprovalRequired).toBe(true);
+  it('cannot be delegated until a variation can be signed', async () => {
+    const before = await call(who.director, 'GET', policyUrl());
+    const answer = await set(who.finance, { ...policy, ownerApprovalAlways: false }, 1);
+    expect(answer.json(), answer.body).toMatchObject({ code: 'APPROVAL_DELEGATION_UNAVAILABLE' });
+    expect((await call(who.director, 'GET', policyUrl())).body).toBe(before.body);
+    // So every variation is the owner's, however small.
+    expect((await submitted({}, 1)).ownerApprovalRequired).toBe(true);
   });
 });
 

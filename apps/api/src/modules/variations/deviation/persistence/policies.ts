@@ -15,6 +15,7 @@ import {
   activeContractorOf,
   activeReviewerOf,
   callerIsActive,
+  onContract,
   pmApp,
 } from '../../../contracts/index.js';
 
@@ -31,6 +32,18 @@ export const ownNameOnDeviation = (table: RegisterColumns) =>
     for: 'insert',
     to: pmApp,
     withCheck: sql`${table.raisedByOrgId} = ${currentPartyOrgId} and ${table.raisedByParticipantId} = ${currentParticipantId} and ${callerIsActive(table)}`,
+  });
+
+/**
+ * A finding against a contract is raised by a party of it. A mismatch with an approved sample is
+ * raised by whoever sees it (design §5.4).
+ */
+export const raisedByParty = (table: RegisterColumns & { readonly sourceKind: AnyPgColumn }) =>
+  pgPolicy('deviation_party_raises', {
+    as: 'restrictive',
+    for: 'insert',
+    to: pmApp,
+    withCheck: sql`case when ${table.sourceKind} = 'sample_mismatch' then true else ${onContract(table)} end`,
   });
 
 export const raiserOrPartyUpdates = (table: RegisterColumns) => {

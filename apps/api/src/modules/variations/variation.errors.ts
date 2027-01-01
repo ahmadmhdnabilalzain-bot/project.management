@@ -49,6 +49,17 @@ export const contractKindNotSupported = () =>
     422,
     'A variation is raised under a main contract.',
   );
+/**
+ * `ownerApprovalAlways: false` will let the consultant sign an approval within the authority the
+ * employer delegates, on the employer's rule and without the amount in any answer. A variation
+ * cannot be signed yet, so nothing is delegated.
+ */
+export const delegationUnavailable = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.approvalDelegationUnavailable,
+    422,
+    'Approval cannot be delegated until a variation can be signed. The owner approves each one.',
+  );
 export const noVariationReviewer = () =>
   refuse(
     VARIATION_PROBLEM_CODES.variationReviewerMissing,
