@@ -36,6 +36,8 @@ export const CHAT_MEMBER_ROLES = ['member', 'admin'] as const;
 
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
+const SEAT_PATTERN = `${UUID_PATTERN}:${UUID_PATTERN}`;
+
 export const chatConversations = pgTable(
   'chat_conversation',
   {
@@ -84,13 +86,14 @@ export const chatConversations = pgTable(
       'chat_conversation_dm_key_by_kind',
       sql`(${table.kind} = 'dm') = (${table.dmKey} is not null)`,
     ),
+    // Two seats, "user:participant|user:participant", of two different people, in a stable order.
     check(
       'chat_conversation_dm_key_shape',
-      sql`${table.dmKey} ~ ${sql.raw(`'^${UUID_PATTERN}:${UUID_PATTERN}$'`)} and split_part(${table.dmKey}, ':', 1) < split_part(${table.dmKey}, ':', 2)`,
+      sql`${table.dmKey} ~ ${sql.raw(`'^${SEAT_PATTERN}[|]${SEAT_PATTERN}$'`)} and split_part(${table.dmKey}, '|', 1) < split_part(${table.dmKey}, '|', 2) and split_part(split_part(${table.dmKey}, '|', 1), ':', 1) <> split_part(split_part(${table.dmKey}, '|', 2), ':', 1)`,
     ),
     check(
       'chat_conversation_dm_has_creator',
-      sql`${table.createdBy}::text in (split_part(${table.dmKey}, ':', 1), split_part(${table.dmKey}, ':', 2))`,
+      sql`${table.createdBy}::text || ':' || ${table.createdByParticipantId}::text in (split_part(${table.dmKey}, '|', 1), split_part(${table.dmKey}, '|', 2))`,
     ),
     check(
       'chat_conversation_title_by_kind',

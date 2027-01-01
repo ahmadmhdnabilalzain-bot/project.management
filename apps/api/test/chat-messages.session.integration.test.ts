@@ -425,6 +425,31 @@ describe('messages', () => {
   });
 });
 
+describe('a person who moves to another company', () => {
+  it('starts a new conversation, and the old one stays with the old seat', async () => {
+    // Their own writer: the shared consultant has used up its limit on new conversations.
+    const writer = await signedIn('Writer', 'lead_consultant');
+    const mover = await signedIn('Mover', 'main_contractor');
+    const old = await conversationOf(writer, mover);
+    expect((await post(writer, old, 'for the old company')).statusCode).toBe(201);
+
+    await run(`update project_members set deleted_at = now() where user_id = $1`, [
+      mover.person.userId,
+    ]);
+    await people.secondCompany(mover.person, PROJECT);
+    const opened = await open(writer, mover);
+
+    expect(opened.statusCode, opened.body).toBe(201);
+    expect(idOf(opened)).not.toBe(old);
+    expect((await read(mover, old)).statusCode).toBe(404);
+    expect((await call(mover, 'GET', '/conversations')).body).not.toContain(old);
+    expect((await read(mover, idOf(opened))).body).not.toContain('for the old company');
+    expect((await read(writer, old)).body).toContain('for the old company');
+    const again = await open(mover, writer);
+    expect([again.statusCode, idOf(again)]).toEqual([200, idOf(opened)]);
+  });
+});
+
 interface RevisionRow {
   chain_no: string;
   message_id: string;

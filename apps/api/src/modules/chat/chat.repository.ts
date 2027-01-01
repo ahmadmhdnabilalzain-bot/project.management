@@ -12,7 +12,18 @@ export interface MyConversation {
   readonly lastReadSeq: number;
 }
 
-export const dmKeyOf = (a: string, b: string): string => (a < b ? `${a}:${b}` : `${b}:${a}`);
+/** A person in one company: who a direct message belongs to, so a move opens a new one. */
+export interface Seat {
+  readonly userId: string;
+  readonly participantId: string;
+}
+
+/** The two seats in a stable order; the database holds the same shape. */
+export const dmKeyOf = (a: Seat, b: Seat): string =>
+  [a, b]
+    .map(({ userId, participantId }) => `${userId}:${participantId}`)
+    .sort()
+    .join('|');
 
 const mine = (viewer: ChatViewer) =>
   and(
@@ -48,10 +59,10 @@ export async function findMine(
 export async function findMyDirectMessage(
   tx: TenantTransaction,
   viewer: ChatViewer,
-  otherUserId: string,
+  other: Seat,
 ): Promise<MyConversation | undefined> {
   const [row] = await myConversations(tx, viewer).where(
-    eq(chatConversations.dmKey, dmKeyOf(viewer.userId, otherUserId)),
+    eq(chatConversations.dmKey, dmKeyOf(viewer, other)),
   );
   return row;
 }
@@ -86,7 +97,7 @@ export function otherMembers(
 export async function insertDirectMessage(
   tx: TenantTransaction,
   viewer: ChatViewer,
-  other: { readonly userId: string; readonly participantId: string },
+  other: Seat,
 ): Promise<string> {
   const id = randomUUID();
   const { tenantId, projectId, userId, participantId } = viewer;
@@ -95,7 +106,7 @@ export async function insertDirectMessage(
     tenantId,
     projectId,
     kind: 'dm',
-    dmKey: dmKeyOf(userId, other.userId),
+    dmKey: dmKeyOf(viewer, other),
     createdBy: userId,
     createdByParticipantId: participantId,
   });

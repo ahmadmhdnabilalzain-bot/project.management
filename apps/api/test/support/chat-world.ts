@@ -78,7 +78,10 @@ export const as = <T>(
 };
 
 export const pairOf = (a: string, b: string): string =>
-  [who(a).userId, who(b).userId].sort().join(':');
+  [who(a), who(b)]
+    .map((person) => `${person.userId}:${person.participantId}`)
+    .sort()
+    .join('|');
 
 export const insertConversation = (tx: TenantTransaction, by: string, id: string, dm?: string) =>
   tx.execute(sql`

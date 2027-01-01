@@ -72,16 +72,16 @@ export class ChatConversations {
     viewer: ChatViewer,
     targetUserId: string,
   ): Promise<{ created: boolean; conversation: ChatConversation }> {
-    const existing = await findMyDirectMessage(tx, viewer, targetUserId);
+    const target = (await peopleWhoChat(tx, viewer.projectId)).find(
+      (person) => person.userId === targetUserId,
+    );
+    if (target === undefined || target.userId === viewer.userId) throw chatTargetInvalid();
+    const existing = await findMyDirectMessage(tx, viewer, target);
     if (existing !== undefined) {
       const conversation = await this.one(tx, viewer, existing);
       if (conversation.readOnly) throw chatTargetInvalid();
       return { created: false, conversation };
     }
-    const target = (await peopleWhoChat(tx, viewer.projectId)).find(
-      (person) => person.userId === targetUserId,
-    );
-    if (target === undefined || target.userId === viewer.userId) throw chatTargetInvalid();
     if (!mayWriteTo(viewer, target)) {
       this.deps.logger.warn(
         { projectId: viewer.projectId, userId: viewer.userId, reason: 'client_side' },

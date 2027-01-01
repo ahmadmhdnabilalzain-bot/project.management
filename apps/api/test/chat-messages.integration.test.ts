@@ -59,7 +59,10 @@ beforeAll(async () => {
   sender = await people.seat(PROJECT);
   other = await people.seat(PROJECT);
   stranger = await people.seat(PROJECT);
-  const pair = [sender.userId, other.userId].sort().join(':');
+  const pair = [sender, other]
+    .map((person) => `${person.userId}:${person.participantId}`)
+    .sort()
+    .join('|');
   await database.withScope(scopeOf(sender), async (tx) => {
     await tx.execute(sql`insert into chat_conversation
       (id, tenant_id, project_id, kind, dm_key, created_by, created_by_participant_id)
