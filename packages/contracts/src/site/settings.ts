@@ -45,6 +45,11 @@ export const siteSettingsSchema = z.object({
   timeZone: z.enum(SITE_TIME_ZONES),
   ...fields,
   weatherStationId: z.string().nullable(),
+  /**
+   * Whether the caller's company may change them: with more than one main contractor no
+   * contractor may. The person needs `project:edit` as well.
+   */
+  mayChange: z.boolean(),
   /** Also in the `ETag`; send it back in `If-Match`. */
   rowVersion: z.int().min(1),
 });

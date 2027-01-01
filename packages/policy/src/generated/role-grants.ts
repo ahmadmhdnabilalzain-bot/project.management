@@ -707,6 +707,7 @@ export const ROLE_GRANTS: Grants = {
       'progress_report:acknowledge',
       'progress_report:export',
       'progress_report:view',
+      'project:edit',
       'project:view',
       'project_stage:view',
       'ptw:view',

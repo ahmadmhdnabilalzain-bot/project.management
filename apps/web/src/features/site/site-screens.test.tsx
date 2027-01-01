@@ -207,6 +207,13 @@ describe('the settings screen', () => {
     expect(screen.queryByRole('button', { name: 'Change the settings' })).not.toBeInTheDocument();
   });
 
+  it('offers_no_change_to_a_company_that_may_not_make_it', async () => {
+    await open(`${BASE}/settings`, { settings: settings({ mayChange: false }) });
+
+    expect(await screen.findByText('18:00')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change the settings' })).not.toBeInTheDocument();
+  });
+
   it('sends_only_what_was_changed_on_the_version_read', async () => {
     const user = userEvent.setup();
     const { sent } = await open(`${BASE}/settings`);

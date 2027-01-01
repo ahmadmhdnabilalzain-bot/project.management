@@ -60,3 +60,31 @@ export async function assertMayWrite(
   }
   return participation;
 }
+
+/**
+ * Whether the organisation may change what holds for the whole project: the client side always,
+ * anyone else only while the project has no more than one active main contractor. A person needs
+ * the permission to edit as well. Call it inside the transaction of the change, so the count is the
+ * one that holds.
+ */
+export async function maySetProjectWide(
+  tx: TenantTransaction,
+  projectId: string,
+  { active, clientSide }: Participation,
+): Promise<boolean> {
+  if (!active) return false;
+  if (clientSide) return true;
+  const mainContractors = await tx
+    .select({ organisationId: participants.organisationId })
+    .from(participants)
+    .where(
+      and(
+        eq(participants.projectId, projectId),
+        eq(participants.partyType, 'main_contractor'),
+        eq(participants.status, 'active'),
+        isNull(participants.deletedAt),
+      ),
+    )
+    .limit(2);
+  return mainContractors.length < 2;
+}

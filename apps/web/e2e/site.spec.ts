@@ -7,6 +7,7 @@ import { COMPANY, fakeServer, outsideTheViewport, PROJECT, seriousViolations } f
 
 const SETTINGS: SiteSettingsResponse = {
   projectId: PROJECT.projectId,
+  mayChange: true,
   timeZone: 'Asia/Dubai',
   submitDueTime: '18:00',
   overdueAlertTime: '20:00',

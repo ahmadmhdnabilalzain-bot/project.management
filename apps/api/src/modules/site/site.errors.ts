@@ -23,6 +23,16 @@ export class ReporterListForbiddenError extends DomainError {
   }
 }
 
+export class ProjectWideForbiddenError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.forbidden,
+      403,
+      'On a project with more than one main contractor, the client side sets this.',
+    );
+  }
+}
+
 export class NotReportingOrganisationError extends DomainError {
   constructor() {
     super(
