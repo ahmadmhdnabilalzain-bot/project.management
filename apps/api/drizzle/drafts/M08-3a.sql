@@ -37,6 +37,67 @@ CREATE TABLE "incident_class_history" (
 --> statement-breakpoint
 ALTER TABLE "incident_class_history" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
+CREATE TABLE "incident_medical" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"incident_id" uuid NOT NULL,
+	"case_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"recorded_by" uuid NOT NULL,
+	"recorded_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"injury_nature_enc" "bytea" NOT NULL,
+	"body_part_enc" "bytea",
+	"treatment_level_enc" "bytea" NOT NULL,
+	"treatment_notes_enc" "bytea",
+	"lost_days_basis_enc" "bytea",
+	"fit_to_return_on_enc" "bytea",
+	"health_flag" boolean DEFAULT true NOT NULL,
+	CONSTRAINT "incident_medical_case_uq" UNIQUE("tenant_id","case_id"),
+	CONSTRAINT "incident_medical_is_health_data" CHECK ("incident_medical"."health_flag")
+);
+--> statement-breakpoint
+ALTER TABLE "incident_medical" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "incident_persons" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"incident_id" uuid NOT NULL,
+	"case_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"recorded_by" uuid NOT NULL,
+	"recorded_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"full_name_enc" "bytea" NOT NULL,
+	"nationality_enc" "bytea",
+	"contact_enc" "bytea",
+	"identity_document_ref_enc" "bytea",
+	CONSTRAINT "incident_persons_case_uq" UNIQUE("tenant_id","case_id")
+);
+--> statement-breakpoint
+ALTER TABLE "incident_persons" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "incident_private_access" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"incident_id" uuid NOT NULL,
+	"case_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"scope" text NOT NULL,
+	"principal_key" text NOT NULL,
+	"basis" text NOT NULL,
+	"granted_by" uuid NOT NULL,
+	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_on" date,
+	"revoked_at" timestamp with time zone,
+	CONSTRAINT "incident_private_access_scope" CHECK ("incident_private_access"."scope" in ('identity', 'medical')),
+	CONSTRAINT "incident_private_access_basis" CHECK ("incident_private_access"."basis" in ('employer', 'grant')),
+	CONSTRAINT "incident_private_access_key" CHECK ("incident_private_access"."principal_key" ~ '^(participant|user|role):')
+);
+--> statement-breakpoint
+ALTER TABLE "incident_private_access" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 CREATE TABLE "incidents" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -101,6 +162,22 @@ ALTER TABLE "incident_class_history" ADD CONSTRAINT "incident_class_history_case
 --> statement-breakpoint
 ALTER TABLE "incident_class_history" ADD CONSTRAINT "incident_class_history_by_fk" FOREIGN KEY ("tenant_id","by_user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
+ALTER TABLE "incident_medical" ADD CONSTRAINT "incident_medical_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_medical" ADD CONSTRAINT "incident_medical_case_fk" FOREIGN KEY ("tenant_id","project_id","case_id") REFERENCES "public"."incident_cases"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_medical" ADD CONSTRAINT "incident_medical_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_persons" ADD CONSTRAINT "incident_persons_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_persons" ADD CONSTRAINT "incident_persons_case_fk" FOREIGN KEY ("tenant_id","project_id","case_id") REFERENCES "public"."incident_cases"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_persons" ADD CONSTRAINT "incident_persons_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_private_access" ADD CONSTRAINT "incident_private_access_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_private_access" ADD CONSTRAINT "incident_private_access_case_fk" FOREIGN KEY ("tenant_id","project_id","case_id") REFERENCES "public"."incident_cases"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
 ALTER TABLE "incidents" ADD CONSTRAINT "incidents_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "incidents" ADD CONSTRAINT "incidents_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
@@ -121,6 +198,10 @@ CREATE INDEX "incident_cases_participant_idx" ON "incident_cases" USING btree ("
 --> statement-breakpoint
 CREATE INDEX "incident_class_history_idx" ON "incident_class_history" USING btree ("tenant_id","project_id","incident_id");
 --> statement-breakpoint
+CREATE UNIQUE INDEX "incident_private_access_live_uq" ON "incident_private_access" USING btree ("tenant_id","case_id","scope","principal_key") WHERE "incident_private_access"."revoked_at" is null;
+--> statement-breakpoint
+CREATE INDEX "incident_private_access_case_idx" ON "incident_private_access" USING btree ("tenant_id","project_id","case_id");
+--> statement-breakpoint
 CREATE INDEX "incidents_status_idx" ON "incidents" USING btree ("tenant_id","project_id","status");
 --> statement-breakpoint
 CREATE INDEX "incidents_class_idx" ON "incidents" USING btree ("tenant_id","project_id","class","occurred_at");
@@ -133,17 +214,67 @@ CREATE INDEX "incidents_owner_idx" ON "incidents" USING btree ("tenant_id","proj
 --> statement-breakpoint
 CREATE INDEX "incidents_reported_by_idx" ON "incidents" USING btree ("tenant_id","reported_by");
 --> statement-breakpoint
+CREATE POLICY "hse_definer_select" ON "participants" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "participants"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incident_cases" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "hse_definer_select" ON "incident_cases" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incident_class_history" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_class_history"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_class_history"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_class_history"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_class_history"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "incident_medical" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_medical"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_medical"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_medical"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_medical"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "incident_medical" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("incident_medical"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("incident_medical"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "prv_access" ON "incident_medical" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from incident_private_access a where a.tenant_id = "incident_medical"."tenant_id"
+  and a.incident_id = "incident_medical"."incident_id" and a.case_id = "incident_medical"."case_id"
+  and a.scope = 'medical' and a.revoked_at is null
+  and coalesce(a.expires_on, 'infinity'::date) >= current_date
+  and a.principal_key = any (string_to_array(nullif(current_setting('app.principal_keys', true), ''), ','))));
+--> statement-breakpoint
+CREATE POLICY "hse_definer_select" ON "incident_medical" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incident_medical"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_medical"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "hse_definer_insert" ON "incident_medical" AS PERMISSIVE FOR INSERT TO "pm_hse" WITH CHECK ("incident_medical"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_medical"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "incident_persons" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_persons"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_persons"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_persons"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_persons"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "incident_persons" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("incident_persons"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("incident_persons"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "prv_access" ON "incident_persons" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from incident_private_access a where a.tenant_id = "incident_persons"."tenant_id"
+  and a.incident_id = "incident_persons"."incident_id" and a.case_id = "incident_persons"."case_id"
+  and a.scope = 'identity' and a.revoked_at is null
+  and coalesce(a.expires_on, 'infinity'::date) >= current_date
+  and a.principal_key = any (string_to_array(nullif(current_setting('app.principal_keys', true), ''), ','))));
+--> statement-breakpoint
+CREATE POLICY "hse_definer_select" ON "incident_persons" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incident_persons"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_persons"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "hse_definer_insert" ON "incident_persons" AS PERMISSIVE FOR INSERT TO "pm_hse" WITH CHECK ("incident_persons"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_persons"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "incident_private_access" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_private_access"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_private_access"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_private_access"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_private_access"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "incident_private_access" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("incident_private_access"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("incident_private_access"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "own_keys" ON "incident_private_access" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("incident_private_access"."principal_key" = any (string_to_array(nullif(current_setting('app.principal_keys', true), ''), ',')));
+--> statement-breakpoint
+CREATE POLICY "hse_definer_select" ON "incident_private_access" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incident_private_access"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_private_access"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "hse_definer_insert" ON "incident_private_access" AS PERMISSIVE FOR INSERT TO "pm_hse" WITH CHECK ("incident_private_access"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_private_access"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incidents" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incidents"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incidents"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incidents"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incidents"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "hse_definer_select" ON "incidents" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incidents"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incidents"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 ALTER TABLE "incidents" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "incident_cases" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "incident_class_history" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "incident_persons" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "incident_medical" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "incident_private_access" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 -- The count on the event is the number of its cases, checked when the transaction ends, so that a
 -- report writes both in any order. A report is never deleted, and history is never changed.
@@ -186,3 +317,126 @@ GRANT SELECT, INSERT ON "incidents", "incident_cases", "incident_class_history" 
 GRANT UPDATE ("status", "class", "occurrence_type", "potential_severity", "occurred_at", "discovered_at", "location_node_id", "wbs_node_id", "summary", "summary_language", "work_stopped", "persons_injured", "lost_days_total", "has_cost", "retain_until", "workflow_instance_id", "closed_at", "closed_by", "void_reason", "updated_by", "updated_at", "row_version") ON "incidents" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("injury_class", "trade_id", "lost_days", "restricted_days", "returned_to_work_on", "row_version") ON "incident_cases" TO "pm_app";
+--> statement-breakpoint
+-- The private record of an injured person (design 04-hse-incidents §3.4, RULINGS §14). The
+-- application reads it under an access row and never writes it: this function does. pm_hse owns
+-- no table, bypasses nothing and reaches only its transaction's tenant and project.
+GRANT SELECT ON "incident_persons", "incident_medical", "incident_private_access" TO "pm_app";
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "incident_persons", "incident_medical", "incident_private_access" TO "pm_hse";
+--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "status") ON "incidents" TO "pm_hse";
+--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "incident_id", "employer_participant_id", "employer_org_id") ON "incident_cases" TO "pm_hse";
+--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "organisation_id", "party_type", "access_mode", "status", "deleted_at") ON "participants" TO "pm_hse";
+--> statement-breakpoint
+-- No tenant, project, company or holder is an argument: all are read from the transaction and
+-- the rows. Errors are fixed codes with no value in them. It returns the id of the row written.
+CREATE FUNCTION "public"."hse_record_incident_person"(p_case_id uuid, p_mode text, p_values jsonb)
+RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_company uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+	v_participant uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
+	v_keys text[] := string_to_array(coalesce(current_setting('app.principal_keys', true), ''), ',');
+	v_user uuid;
+	v_incident uuid;
+	v_status text;
+	v_employer uuid;
+	v_employer_org uuid;
+	v_mode text;
+	v_holder uuid;
+	v_holder_org uuid;
+	v_contractors integer;
+	v_row uuid := (p_values->>'id')::uuid;
+	v_scope text;
+BEGIN
+	IF v_tenant IS NULL OR v_project IS NULL OR v_company IS NULL OR v_participant IS NULL THEN
+		RAISE EXCEPTION 'no scope' USING ERRCODE = 'PH403';
+	END IF;
+	SELECT substr(k, 6)::uuid INTO v_user FROM unnest(v_keys) AS k WHERE k LIKE 'user:%' LIMIT 1;
+	SELECT c.incident_id, i.status, c.employer_participant_id, c.employer_org_id
+		INTO v_incident, v_status, v_employer, v_employer_org
+		FROM public.incident_cases c
+		JOIN public.incidents i
+			ON i.tenant_id = c.tenant_id AND i.project_id = c.project_id AND i.id = c.incident_id
+		WHERE c.tenant_id = v_tenant AND c.project_id = v_project AND c.id = p_case_id;
+	IF v_incident IS NULL OR v_user IS NULL THEN
+		RAISE EXCEPTION 'no such case' USING ERRCODE = 'PH404';
+	END IF;
+
+	SELECT p.access_mode INTO v_mode FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.id = v_employer
+			AND p.organisation_id = v_employer_org AND p.deleted_at IS NULL;
+	IF v_mode IS NULL THEN
+		RAISE EXCEPTION 'the employer does not match the case' USING ERRCODE = 'PH422';
+	END IF;
+	IF v_mode = 'record_only' THEN
+		SELECT count(*) INTO v_contractors FROM public.participants p
+			WHERE p.tenant_id = v_tenant AND p.project_id = v_project
+				AND p.party_type = 'main_contractor' AND p.status = 'active' AND p.deleted_at IS NULL;
+		IF v_contractors <> 1 THEN
+			RAISE EXCEPTION 'no single holder' USING ERRCODE = 'PH422';
+		END IF;
+		SELECT p.id, p.organisation_id INTO v_holder, v_holder_org FROM public.participants p
+			WHERE p.tenant_id = v_tenant AND p.project_id = v_project
+				AND p.party_type = 'main_contractor' AND p.status = 'active' AND p.deleted_at IS NULL;
+	ELSE
+		v_holder := v_employer;
+		v_holder_org := v_employer_org;
+	END IF;
+
+	-- Only the holder records it. To anybody else the case has no private record to speak of.
+	IF v_company <> v_holder_org OR v_participant <> v_holder
+		OR NOT ('participant:' || v_holder::text) = ANY (v_keys) THEN
+		RAISE EXCEPTION 'not the holder' USING ERRCODE = 'PH404';
+	END IF;
+	IF v_status NOT IN ('reported', 'classified') THEN
+		RAISE EXCEPTION 'the incident takes no new record' USING ERRCODE = 'PH409';
+	END IF;
+
+	IF p_mode = 'person' THEN
+		v_scope := 'identity';
+		INSERT INTO public.incident_persons (id, tenant_id, project_id, incident_id, case_id,
+			owner_org_id, recorded_by, full_name_enc, nationality_enc, contact_enc,
+			identity_document_ref_enc)
+		VALUES (v_row, v_tenant, v_project, v_incident, p_case_id, v_holder_org, v_user,
+			decode(p_values->>'fullName', 'base64'), decode(p_values->>'nationality', 'base64'),
+			decode(p_values->>'contact', 'base64'),
+			decode(p_values->>'identityDocumentRef', 'base64'));
+	ELSIF p_mode = 'medical' THEN
+		v_scope := 'medical';
+		INSERT INTO public.incident_medical (id, tenant_id, project_id, incident_id, case_id,
+			owner_org_id, recorded_by, injury_nature_enc, body_part_enc, treatment_level_enc,
+			treatment_notes_enc, lost_days_basis_enc, fit_to_return_on_enc)
+		VALUES (v_row, v_tenant, v_project, v_incident, p_case_id, v_holder_org, v_user,
+			decode(p_values->>'injuryNature', 'base64'), decode(p_values->>'bodyPart', 'base64'),
+			decode(p_values->>'treatmentLevel', 'base64'),
+			decode(p_values->>'treatmentNotes', 'base64'),
+			decode(p_values->>'lostDaysBasis', 'base64'),
+			decode(p_values->>'fitToReturnOn', 'base64'));
+	ELSE
+		RAISE EXCEPTION 'unknown mode' USING ERRCODE = 'PH422';
+	END IF;
+
+	INSERT INTO public.incident_private_access (tenant_id, project_id, incident_id, case_id,
+		owner_org_id, scope, principal_key, basis, granted_by)
+	VALUES (v_tenant, v_project, v_incident, p_case_id, v_holder_org, v_scope,
+		'participant:' || v_holder::text, 'employer', v_user);
+	RETURN v_row;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."hse_record_incident_person"(uuid, text, jsonb) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "public"."hse_record_incident_person"(uuid, text, jsonb) TO "pm_app";
+--> statement-breakpoint
+-- ALTER FUNCTION ... OWNER TO needs CREATE on the schema for the new owner, taken straight back.
+GRANT CREATE ON SCHEMA public TO "pm_hse";
+--> statement-breakpoint
+ALTER FUNCTION "public"."hse_record_incident_person"(uuid, text, jsonb) OWNER TO "pm_hse";
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_hse";

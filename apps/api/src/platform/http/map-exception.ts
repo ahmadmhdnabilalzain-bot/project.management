@@ -130,6 +130,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HSE_PROBLEM_CODES.ptwNotActive]: 'Permit Not Active',
   [HSE_PROBLEM_CODES.ptwNotSuspended]: 'Permit Not Suspended',
   [HSE_PROBLEM_CODES.incidentOccurredInFuture]: 'Incident Time In The Future',
+  [HSE_PROBLEM_CODES.incidentPrivateAlreadyRecorded]: 'Already Recorded',
+  [HSE_PROBLEM_CODES.incidentTakesNoRecord]: 'Incident Takes No New Record',
   [HSE_PROBLEM_CODES.personalIdentifierInText]: 'Identity Number In Text',
   [QUALITY_PROBLEM_CODES.inspectionNotEditable]: 'Inspection Not Editable',
   [QUALITY_PROBLEM_CODES.inspectionNotBookable]: 'Inspection Not Bookable',

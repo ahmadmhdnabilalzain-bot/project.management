@@ -4,6 +4,9 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   incident_cases: 'WSH',
   incident_class_history: 'WSH',
+  incident_medical: 'PRV',
+  incident_persons: 'PRV',
+  incident_private_access: 'PRV',
   incidents: 'WSH',
   project_hse_limits: 'WSH',
   ptw_checks: 'WSH',

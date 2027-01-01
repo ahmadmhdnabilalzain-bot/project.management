@@ -17,6 +17,7 @@ import { actorForeignKeys } from './actor-keys.js';
 import { currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
 import { actorColumns, envelopeColumns, inList, tenantIdColumn, tenantPolicy } from './common.js';
+import { definerReads } from './hse-definer.js';
 import { organisations } from './organisations.js';
 import { projects } from './projects.js';
 import {
@@ -167,6 +168,8 @@ export const participants = pgTable(
     check('participants_version_positive', sql`${table.version} >= 1`),
     tenantPolicy(table),
     // RULINGS §3: the work-item functions see the participants of the bound tenant and project only.
+    // The record of an injured person: the holder is read again from the employer's own row.
+    definerReads(table),
     pgPolicy('workflow_definer_scope', {
       as: 'permissive',
       for: 'select',

@@ -25,6 +25,7 @@ import {
 import { inList, tenantIdColumn } from './common.js';
 import { organisations } from './organisations.js';
 import { participants } from './participants.js';
+import { definerReads } from './hse-definer.js';
 import { tenantProjectScope } from './permits.js';
 import { locationNodes, wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
@@ -133,6 +134,7 @@ export const incidents = pgTable(
     ),
     check('incidents_not_in_the_future', sql`${table.occurredAt} <= ${table.reportedAt}`),
     tenantProjectScope(table),
+    definerReads(table),
   ],
 );
 
@@ -181,6 +183,7 @@ export const incidentCases = pgTable(
     check('incident_cases_class_valid', inList(table.injuryClass, INJURY_CLASSES)),
     check('incident_cases_days', sql`${table.lostDays} >= 0 and ${table.restrictedDays} >= 0`),
     tenantProjectScope(table),
+    definerReads(table),
   ],
 );
 

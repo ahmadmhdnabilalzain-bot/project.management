@@ -6,6 +6,60 @@ import type { RlsPolicyAllowlist } from './rls-fitness.js';
  * Adding an entry is a security decision.
  */
 export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
+  'public.incidents.hse_definer_select': {
+    roles: ['pm_hse'],
+    command: 'SELECT',
+    reason:
+      'M08-3a (design 04-hse-incidents §3.4): the NOLOGIN role pm_hse, owner of hse_record_incident_person, reads the status of the incident; SELECT only, tenant and project of the transaction. Mutation-tested in incidents.private.integration.test.ts.',
+  },
+  'public.incident_cases.hse_definer_select': {
+    roles: ['pm_hse'],
+    command: 'SELECT',
+    reason:
+      'M08-3a (design 04-hse-incidents §3.4): the NOLOGIN role pm_hse, owner of hse_record_incident_person, reads the case and its employer; SELECT only, tenant and project of the transaction. Mutation-tested in incidents.private.integration.test.ts.',
+  },
+  'public.participants.hse_definer_select': {
+    roles: ['pm_hse'],
+    command: 'SELECT',
+    reason:
+      'M08-3a (design 04-hse-incidents §3.4): the NOLOGIN role pm_hse, owner of hse_record_incident_person, reads the employer’s participation again; SELECT only, tenant and project of the transaction. Mutation-tested in incidents.private.integration.test.ts.',
+  },
+  'public.incident_persons.hse_definer_select': {
+    roles: ['pm_hse'],
+    command: 'SELECT',
+    reason:
+      'M08-3a (design 04-hse-incidents §3.4): the NOLOGIN role pm_hse, owner of hse_record_incident_person, reads its own insert back; SELECT only, tenant and project of the transaction. Mutation-tested in incidents.private.integration.test.ts.',
+  },
+  'public.incident_medical.hse_definer_select': {
+    roles: ['pm_hse'],
+    command: 'SELECT',
+    reason:
+      'M08-3a (design 04-hse-incidents §3.4): the NOLOGIN role pm_hse, owner of hse_record_incident_person, reads its own insert back; SELECT only, tenant and project of the transaction. Mutation-tested in incidents.private.integration.test.ts.',
+  },
+  'public.incident_private_access.hse_definer_select': {
+    roles: ['pm_hse'],
+    command: 'SELECT',
+    reason:
+      'M08-3a (design 04-hse-incidents §3.4): the NOLOGIN role pm_hse, owner of hse_record_incident_person, reads its own insert back; SELECT only, tenant and project of the transaction. Mutation-tested in incidents.private.integration.test.ts.',
+  },
+  'public.incident_persons.hse_definer_insert': {
+    roles: ['pm_hse'],
+    command: 'INSERT',
+    reason:
+      'M08-3a: the function writes the private record and the holder’s access row as pm_hse; WITH CHECK is tenant and project of the transaction. pm_app holds no write grant on the table.',
+  },
+  'public.incident_medical.hse_definer_insert': {
+    roles: ['pm_hse'],
+    command: 'INSERT',
+    reason:
+      'M08-3a: the function writes the private record and the holder’s access row as pm_hse; WITH CHECK is tenant and project of the transaction. pm_app holds no write grant on the table.',
+  },
+  'public.incident_private_access.hse_definer_insert': {
+    roles: ['pm_hse'],
+    command: 'INSERT',
+    reason:
+      'M08-3a: the function writes the private record and the holder’s access row as pm_hse; WITH CHECK is tenant and project of the transaction. pm_app holds no write grant on the table.',
+  },
   'public.tenants.installation_count': {
     roles: ['pm_installation_definer'],
     command: 'SELECT',

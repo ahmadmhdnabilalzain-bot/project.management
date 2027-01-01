@@ -212,3 +212,4 @@ export {
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
 export { incidentCases, incidentClassHistory, incidents } from './incidents.js';
+export { incidentMedical, incidentPersons, incidentPrivateAccess } from './incident-private.js';

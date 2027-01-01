@@ -13,6 +13,8 @@ export const HSE_PROBLEM_CODES = {
   ptwNotActive: 'PTW_NOT_ACTIVE',
   ptwNotSuspended: 'PTW_NOT_SUSPENDED',
   incidentOccurredInFuture: 'INCIDENT_OCCURRED_IN_FUTURE',
+  incidentPrivateAlreadyRecorded: 'INCIDENT_PRIVATE_ALREADY_RECORDED',
+  incidentTakesNoRecord: 'INCIDENT_TAKES_NO_RECORD',
   personalIdentifierInText: 'PERSONAL_IDENTIFIER_IN_TEXT',
 } as const;
 
