@@ -6,7 +6,6 @@ import { unexpectedAnswer } from '../../api/answers';
 import { isRefusal } from '../../api/errors';
 import { onDraftsChanged, openOutbox } from './offline/session';
 
-/** A refusal is an answer, unlike a lost signal. Hidden and missing look the same. */
 /**
  * What the form offers, or `null` when the server refuses it to this person. Kept in memory for as
  * long as the page lives, so a lost signal keeps whichever of the two was last answered.

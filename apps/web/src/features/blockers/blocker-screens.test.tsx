@@ -313,13 +313,28 @@ describe('one blocker', () => {
 });
 
 describe('raising a blocker', () => {
-  it('says_a_refused_person_has_no_such_page_and_not_that_a_signal_is_missing', async () => {
+  it.each([
+    [404, 'NOT_FOUND'],
+    [403, 'FORBIDDEN'],
+  ])(
+    'says_a_person_refused_with_%d_has_no_such_page_and_not_that_a_signal_is_missing',
+    async (status, code) => {
+      await open(`${REGISTER}/new`, {
+        failOnce: { getBlockerChoices: [refusal(status, code, 'getBlockerChoices')] },
+      });
+
+      expect(await heading('Page not found')).toBeInTheDocument();
+      expect(screen.queryByText(/needs a signal/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('says_why_there_is_no_form_when_the_choices_cannot_be_read', async () => {
     await open(`${REGISTER}/new`, {
-      failOnce: { getBlockerChoices: [refusal(404, 'NOT_FOUND', 'getBlockerChoices')] },
+      failOnce: { getBlockerChoices: [refusal(409, 'CONFLICT', 'getBlockerChoices')] },
     });
 
-    expect(await heading('Page not found')).toBeInTheDocument();
-    expect(screen.queryByText(/needs a signal/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/needs a signal/);
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
   });
 
   it('takes_the_form_away_when_the_right_to_raise_is_lost_while_it_is_open', async () => {
