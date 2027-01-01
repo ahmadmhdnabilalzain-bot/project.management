@@ -56,7 +56,8 @@ describe('modulesFor', () => {
   });
 
   it('wires_no_switchable_module_when_all_of_them_are_off', () => {
-    const wired = modulesFor(switchesWithOff(...switchable.map(({ id }) => id)));
+    // One product module can wire more than one Nest module: the switch is named once.
+    const wired = modulesFor(switchesWithOff(...new Set(switchable.map(({ id }) => id))));
 
     expect(switchable.length).toBeGreaterThan(0);
     for (const { module } of switchable) expect(wired).not.toContain(module);

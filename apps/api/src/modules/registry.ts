@@ -11,6 +11,7 @@ import { DocumentControlModule } from './document-control/document-control.modul
 import { FormsModule } from './forms/forms.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
+import { NcrModule } from './quality/ncr/ncr.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
 import { ProgressModule } from './progress/progress.module.js';
@@ -59,6 +60,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'forms', module: FormsModule },
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
+  { id: 'quality', module: NcrModule },
   { id: 'notifications', module: NotificationsModule },
   { id: 'openapi', module: OpenApiModule },
   { id: 'org-chart', module: OrgChartModule },

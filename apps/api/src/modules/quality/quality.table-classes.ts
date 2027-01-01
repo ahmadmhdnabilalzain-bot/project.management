@@ -11,5 +11,7 @@ export const tableClasses: AreaTableClasses = {
   inspection_checklist_items: 'WSH',
   inspection_requests: 'WSH',
   inspection_slots: 'WSH',
+  ncr_responses: 'WSH',
+  ncrs: 'WSH',
   wir_comment_actions: 'WSH',
 };

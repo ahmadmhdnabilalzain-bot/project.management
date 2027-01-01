@@ -42,8 +42,21 @@ export class InspectionReviewers {
     },
   ): Promise<string[]> {
     const { tenantId, projectId, organisationId, record } = search;
-    const mayInspect = (principal: Principal) =>
-      DECIDING.every((permission) => may(principal, projectId, permission, record));
+    return this.seated(tx, { tenantId, projectId, organisationId }, (principal) =>
+      DECIDING.every((permission) => may(principal, projectId, permission, record)),
+    );
+  }
+
+  /** The users of a company on a project whose session would pass `qualifies`. */
+  async seated(
+    tx: TenantTransaction,
+    {
+      tenantId,
+      projectId,
+      organisationId,
+    }: { readonly tenantId: string; readonly projectId: string; readonly organisationId: string },
+    qualifies: (principal: Principal) => boolean,
+  ): Promise<string[]> {
     const seated = await tx
       .select({ userId: projectMembers.userId })
       .from(projectMembers)
@@ -63,7 +76,7 @@ export class InspectionReviewers {
     for (const { userId } of seated) {
       const seat = await this.participations.loadParticipation(tx, tenantId, userId, projectId);
       const principal = seat === null ? null : principalFor(seat)?.principal;
-      if (principal && principal.suspended !== true && mayInspect(principal)) found.push(userId);
+      if (principal && principal.suspended !== true && qualifies(principal)) found.push(userId);
     }
     return found;
   }

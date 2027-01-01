@@ -36,6 +36,8 @@ import { workflowStepDeemedWithheldV1 } from './workflow/workflow-step-deemed-wi
 import { workflowStepDecidedV1 } from './workflow/workflow-step-decided.v1.js';
 import { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 import { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
+import { ncrClosedV1 } from './quality/ncr-closed.v1.js';
+import { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 
 export * from './canonical-json.js';
 export * from './contract-rules.js';
@@ -68,6 +70,8 @@ export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-ho
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
+export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
+export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -88,6 +92,8 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
  * listed here (ADR-0013 D6); `contract-rules.test.ts` walks this list.
  */
 export const EVENT_CONTRACTS: readonly EventContract[] = [
+  ncrClosedV1,
+  ncrIssuedV1,
   contractCommercialChangedV1,
   contractCreatedV1,
   contractDateAdjustedV1,

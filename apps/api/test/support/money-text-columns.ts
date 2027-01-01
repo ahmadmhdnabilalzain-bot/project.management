@@ -174,6 +174,42 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.retired_reason': {
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
+  'ncr_responses.capa_ref': { notFreeText: 'Allocated by the numbering service.' },
+  'ncr_responses.corrective_action': {
+    guardedBy: 'NcrResponseService.respond: MoneyGuard.checkAll',
+  },
+  'ncr_responses.decision': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.decision_comment': {
+    guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
+  },
+  'ncr_responses.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.preventive_action': {
+    guardedBy: 'NcrResponseService.respond: MoneyGuard.checkAll',
+  },
+  'ncr_responses.proposed_disposition': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.root_cause_category': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.root_cause_narrative': {
+    guardedBy: 'NcrResponseService.respond: MoneyGuard.checkAll',
+  },
+  'ncrs.category': { guardedBy: 'NcrDraftService create and edit: MoneyGuard.checkAll' },
+  'ncrs.cost_state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.description': { guardedBy: 'NcrDraftService create and edit: MoneyGuard.checkAll' },
+  'ncrs.discipline_code': { notFreeText: 'A trade code of at most 32 letters, digits, _ and -.' },
+  'ncrs.disposition': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.effectiveness_note': {
+    guardedBy: 'NcrCloseService.checkEffectiveness: MoneyGuard.checkAll',
+  },
+  'ncrs.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.no_contract_basis': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.no_contract_reason': {
+    guardedBy: 'Nothing writes it yet; the route that does (M07-7a) checks it.',
+  },
+  'ncrs.rectification_note': { guardedBy: 'NcrResponseService.rectified: MoneyGuard.checkAll' },
+  'ncrs.ref': { notFreeText: 'Allocated by the numbering service.' },
+  'ncrs.severity': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.source_kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.void_reason': { guardedBy: 'NcrDraftService.withdraw: MoneyGuard.checkAll' },
   'inspection_attempts.lang': { notFreeText: 'A closed list (CHECK constraint).' },
   'inspection_attempts.notes': {
     guardedBy: 'InspectionService create and edit: MoneyGuard.checkAll',

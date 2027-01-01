@@ -345,6 +345,17 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.newAttempt',
   'InspectionController.submit',
   'LocationController.list',
+  // Non-conformance reports are site records, as inspections are.
+  'NcrController.acknowledge',
+  'NcrController.close',
+  'NcrController.create',
+  'NcrController.edit',
+  'NcrController.effectiveness',
+  'NcrController.issue',
+  'NcrController.rectified',
+  'NcrController.reinspection',
+  'NcrController.respond',
+  'NcrController.withdraw',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

@@ -25,7 +25,8 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
 
 /**
  * Quality: inspections (WIR and MIR), NCRs and snags (spec 04, design `docs/design/04-quality.md`).
- * Work inspection requests with booking and result are built (`inspections/`). References come from the platform `NumberingService` through the `QualityNumbering`
+ * Work inspection requests with booking and result (`inspections/`) and non-conformance reports
+ * (`ncr/`, its own module) are built. References come from the platform `NumberingService` through the `QualityNumbering`
  * port. Registered in `modules/registry.ts`.
  */
 @Module({

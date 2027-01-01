@@ -195,6 +195,7 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export { ncrResponses, ncrs } from './ncrs.js';
 export {
   paymentClaim,
   paymentClaimAmount,
