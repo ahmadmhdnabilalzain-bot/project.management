@@ -65,6 +65,7 @@
     "cancel": "Cancel",
     "chooseType": "Choose a type",
     "noScan": "Scanned copies cannot be attached yet.",
+    "datedByCompany": "The expiry date of this licence is kept on the company’s record.",
     "actions": "Actions",
     "submitNamed": "Submit {{type}}",
     "renewNamed": "Renew {{type}}",

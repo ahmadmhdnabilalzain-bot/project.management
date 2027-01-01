@@ -14,6 +14,7 @@ export const paperId = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}
 export const SUB_ID = paperId('0aaaa');
 export const PASSPORT_TYPE = paperId('0d001');
 export const LICENCE_TYPE = paperId('0d002');
+export const INSURANCE_TYPE = paperId('0d003');
 export const ENGINEER_ROLE = paperId('0e001');
 
 export const HOLDER_PERMISSIONS = [
@@ -98,7 +99,15 @@ export interface FakePapers {
 }
 
 const page = <T>(data: readonly T[]) => ({ data, page: { limit: 50, nextCursor: null } });
-const type = (id: string, code: string, nameEn: string, nameAr: string, subjectKind: string) => ({
+const type = (
+  id: string,
+  code: string,
+  nameEn: string,
+  nameAr: string,
+  subjectKind: string,
+  expirySource = 'own',
+) => ({
+  expirySource,
   id,
   code,
   nameEn,
@@ -174,7 +183,23 @@ export function fakePapers(server: FakePapers = {}) {
           200,
           page([
             type(PASSPORT_TYPE, 'P-PASSPORT', 'Passport', 'جواز السفر', 'person'),
-            type(LICENCE_TYPE, 'O-TRADE', 'Trade licence', 'رخصة تجارية', 'company'),
+            type(
+              LICENCE_TYPE,
+              'O-TRADE',
+              'Trade licence',
+              'رخصة تجارية',
+              'company',
+              'organisation_licence',
+            ),
+            type(INSURANCE_TYPE, 'O-EL', 'Employer liability', 'مسؤولية صاحب العمل', 'company'),
+            type(
+              paperId('0d004'),
+              'O-EXT',
+              'Held elsewhere',
+              'لدى جهة أخرى',
+              'company',
+              'external',
+            ),
           ]),
         );
       case 'listStaffRoles':

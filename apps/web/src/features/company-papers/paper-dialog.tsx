@@ -38,10 +38,12 @@ export function PaperDialog({
   const [isMissing, setMissing] = useState(false);
   const type = words.types.find((each) => each.id === typeId);
   const action = renewed ? changes.renew : changes.add;
+  // A trade licence expires when the company's record says so: the paper carries no date.
+  const datedByCompany = type?.expirySource === 'organisation_licence';
 
   const save = () => {
     const needsNumber = !isCompany && type?.numberRequired === true && number.trim() === '';
-    const needsExpiry = type?.hasExpiry === true && expiryDate === '';
+    const needsExpiry = !datedByCompany && type?.hasExpiry === true && expiryDate === '';
     if (typeId === '' || needsNumber || needsExpiry) {
       setMissing(true);
       return;
@@ -51,7 +53,7 @@ export function PaperDialog({
         ? { referenceNo: orNull(number), issuer: orNull(issuer) }
         : { number: orNull(number), issuingBody: orNull(issuer) }),
       issueDate: orNull(issueDate),
-      expiryDate: orNull(expiryDate),
+      expiryDate: datedByCompany ? null : orNull(expiryDate),
     };
     const done = { onSuccess: onClose };
     if (renewed) changes.renew.mutate({ paper: renewed, body: fields }, done);
@@ -90,8 +92,12 @@ export function PaperDialog({
           value={typeId}
           error={required(typeId === '')}
           options={words.types
+            // What is held elsewhere takes no paper here.
             .filter(
-              (each) => each.active && each.subjectKind === (isCompany ? 'company' : 'person'),
+              (each) =>
+                each.active &&
+                each.subjectKind === (isCompany ? 'company' : 'person') &&
+                (isCompany ? each.expirySource !== 'external' : each.expirySource === 'own'),
             )
             .map((each) => ({ value: each.id, label: words.named(each) }))}
           onChange={(event) => {
@@ -127,16 +133,20 @@ export function PaperDialog({
           setIssueDate(event.target.value);
         }}
       />
-      <TextField
-        label={t('paper.expires')}
-        type="date"
-        required={type?.hasExpiry === true}
-        value={expiryDate}
-        error={required(type?.hasExpiry === true && expiryDate === '')}
-        onChange={(event) => {
-          setExpiryDate(event.target.value);
-        }}
-      />
+      {datedByCompany ? (
+        <p className="text-sm text-text-muted">{t('paper.datedByCompany')}</p>
+      ) : (
+        <TextField
+          label={t('paper.expires')}
+          type="date"
+          required={type?.hasExpiry === true}
+          value={expiryDate}
+          error={required(type?.hasExpiry === true && expiryDate === '')}
+          onChange={(event) => {
+            setExpiryDate(event.target.value);
+          }}
+        />
+      )}
     </FormDialog>
   );
 }

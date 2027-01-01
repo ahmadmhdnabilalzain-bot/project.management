@@ -201,7 +201,10 @@ describe('company papers', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Add a company paper' }));
     const dialog = within(screen.getByRole('dialog'));
-    await userEvent.selectOptions(dialog.getByRole('combobox', { name: /Type/ }), 'Trade licence');
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: /Type/ }),
+      'Employer liability',
+    );
     await userEvent.type(dialog.getByLabelText(/Expiry date/), '2031-05-01');
     await userEvent.click(dialog.getByRole('button', { name: 'Save and submit' }));
     expect(server.sent('createCompanyDocument')[0]?.body).toMatchObject({
@@ -209,6 +212,23 @@ describe('company papers', () => {
       expiryDate: '2031-05-01',
     });
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('a trade licence', () => {
+  it('is_saved_without_an_expiry_date_which_the_companys_record_holds', async () => {
+    const server = await open('/company/papers');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a company paper' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const types = dialog.getByRole('combobox', { name: /Type/ });
+    expect(within(types).queryByRole('option', { name: 'Held elsewhere' })).toBeNull();
+
+    await userEvent.selectOptions(types, 'Trade licence');
+
+    expect(dialog.queryByLabelText(/Expiry date/)).toBeNull();
+    expect(dialog.getByText(/kept on the company’s record/)).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: 'Save and submit' }));
+    expect(server.sent('createCompanyDocument')[0]?.body).toMatchObject({ expiryDate: null });
   });
 });
 

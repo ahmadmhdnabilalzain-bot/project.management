@@ -4,11 +4,7 @@ import { z } from 'zod';
 import { Database } from '../../platform/database/database.js';
 import type { Caller } from './caller.js';
 import { cursorCode, cursorSortOrder, decodeCursor, pageOf } from './cursor.js';
-import type {
-  ListStaffRolesQuery,
-  StaffRoleListResponse,
-  StaffRoleResponse,
-} from '@pm/contracts';
+import type { ListStaffRolesQuery, StaffRoleListResponse, StaffRoleResponse } from '@pm/contracts';
 import { staffRoles } from './staff-documents.schema.js';
 
 const cursorKey = z.tuple([cursorSortOrder, cursorCode]);

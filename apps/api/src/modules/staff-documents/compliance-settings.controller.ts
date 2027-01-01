@@ -6,11 +6,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { callerOf } from './caller.js';
 import { ComplianceSettingsService } from './compliance-settings.service.js';
-import {
-  type PutSettings,
-  putSettingsSchema,
-  type SettingsResponse,
-} from '@pm/contracts';
+import { type PutSettings, putSettingsSchema, type SettingsResponse } from '@pm/contracts';
 import { readReference, writeTenantSettings } from './staff-documents.resources.js';
 import { getSettingsRoute, putSettingsRoute } from '@pm/contracts';
 
