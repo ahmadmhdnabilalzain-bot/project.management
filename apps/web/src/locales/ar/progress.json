@@ -109,5 +109,55 @@
       "TOO_MANY_WEEKS": "عدد الأسابيع أكبر من المسموح",
       "WEIGHT_SUM": "مجموع الأوزان لا يساوي 100٪"
     }
+  },
+  "oversight": {
+    "handover": "التسليم",
+    "alerts": "تنبيهات التأخير",
+    "failed": "تعذّر التحميل.",
+    "dateNotSet": "لم يُحدد التاريخ",
+    "handedOver": "تم التسليم في {{date}}",
+    "planned": "المخطط {{date}}",
+    "forecast": "المتوقع {{date}}",
+    "adherence": "التقدم {{value}} من المخطط",
+    "none": "لا توجد تنبيهات تأخير.",
+    "more": "توجد تنبيهات مفتوحة أكثر من المعروضة هنا.",
+    "overdue_zero": "متأخر (بالأيام): {{count}}",
+    "overdue_one": "متأخر (بالأيام): {{count}}",
+    "overdue_two": "متأخر (بالأيام): {{count}}",
+    "overdue_few": "متأخر (بالأيام): {{count}}",
+    "overdue_many": "متأخر (بالأيام): {{count}}",
+    "overdue_other": "متأخر (بالأيام): {{count}}",
+    "days_zero": "الأيام المتبقية: {{count}}",
+    "days_one": "الأيام المتبقية: {{count}}",
+    "days_two": "الأيام المتبقية: {{count}}",
+    "days_few": "الأيام المتبقية: {{count}}",
+    "days_many": "الأيام المتبقية: {{count}}",
+    "days_other": "الأيام المتبقية: {{count}}",
+    "workingDays_zero": "أيام العمل: {{count}}",
+    "workingDays_one": "أيام العمل: {{count}}",
+    "workingDays_two": "أيام العمل: {{count}}",
+    "workingDays_few": "أيام العمل: {{count}}",
+    "workingDays_many": "أيام العمل: {{count}}",
+    "workingDays_other": "أيام العمل: {{count}}",
+    "late_zero": "أيام العمل المتأخرة: {{count}}",
+    "late_one": "أيام العمل المتأخرة: {{count}}",
+    "late_two": "أيام العمل المتأخرة: {{count}}",
+    "late_few": "أيام العمل المتأخرة: {{count}}",
+    "late_many": "أيام العمل المتأخرة: {{count}}",
+    "late_other": "أيام العمل المتأخرة: {{count}}"
+  },
+  "rule": {
+    "activity": {
+      "start_late": "تأخر البدء",
+      "finish_late": "تأخر الانتهاء",
+      "float_consumed": "استُنفد الهامش الزمني"
+    },
+    "milestone": {
+      "at_risk": "معلم مهدد",
+      "missed": "معلم فائت"
+    },
+    "project": {
+      "behind": "المشروع متأخر عن المخطط"
+    }
   }
 }

@@ -8,6 +8,7 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { Curve } from './curve';
 import { Nodes } from './nodes';
+import { Oversight } from './oversight';
 import { useProgressOverview } from './queries';
 import { Summary } from './summary';
 
@@ -71,6 +72,7 @@ export function ProgressPage() {
         <p className="mb-4 text-text-muted">{t('noBaseline')}</p>
       )}
       <Summary overview={overview.data} />
+      <Oversight user={user} projectId={projectId} />
       <Curve user={user} projectId={projectId} overview={overview.data} />
       <Nodes user={user} projectId={projectId} />
     </>

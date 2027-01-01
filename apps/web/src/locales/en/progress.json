@@ -109,5 +109,39 @@
       "TOO_MANY_WEEKS": "Too many weeks",
       "WEIGHT_SUM": "The weights do not add up to 100%"
     }
+  },
+  "oversight": {
+    "handover": "Handover",
+    "alerts": "Delay alerts",
+    "failed": "This could not be loaded.",
+    "dateNotSet": "Date not set",
+    "handedOver": "Handed over on {{date}}",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "overdue_one": "{{count}} day overdue",
+    "overdue_other": "{{count}} days overdue",
+    "workingDays_one": "{{count}} working day",
+    "workingDays_other": "{{count}} working days",
+    "planned": "Planned {{date}}",
+    "forecast": "Forecast {{date}}",
+    "adherence": "Progress at {{value}} of plan",
+    "none": "No delay alerts.",
+    "late_one": "{{count}} working day late",
+    "late_other": "{{count}} working days late",
+    "more": "More alerts are open than are listed here."
+  },
+  "rule": {
+    "activity": {
+      "start_late": "Start overdue",
+      "finish_late": "Finish overdue",
+      "float_consumed": "Float used up"
+    },
+    "milestone": {
+      "at_risk": "Milestone at risk",
+      "missed": "Milestone missed"
+    },
+    "project": {
+      "behind": "Project behind plan"
+    }
   }
 }
