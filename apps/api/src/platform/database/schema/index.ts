@@ -146,6 +146,10 @@ export {
   precheckSettings,
   submittalPrecheckResults,
 } from '../../../modules/document-control/submittals/precheck/precheck.schema.js';
+export {
+  baselineSetItems,
+  baselineSets,
+} from '../../../modules/document-control/baselines/baseline.schema.js';
 export { reviewRoutingRules } from '../../../modules/document-control/submittals/routing/routing-rule.schema.js';
 export {
   markupAnnotations,

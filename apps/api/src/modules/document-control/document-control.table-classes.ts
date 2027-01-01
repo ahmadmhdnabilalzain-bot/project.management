@@ -17,6 +17,8 @@ export const tableClasses: AreaTableClasses = {
   review_comments: 'GRT',
   subcontractor_contacts: 'PRV',
   precheck_settings: 'TEN',
+  baseline_set_items: 'WSH',
+  baseline_sets: 'WSH',
   review_routing_rules: 'TEN',
   rfi_answers: 'GRT',
   rfi_entries: 'GRT',

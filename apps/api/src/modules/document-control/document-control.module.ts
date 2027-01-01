@@ -84,6 +84,8 @@ import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { PrecheckController } from './submittals/precheck/precheck.controller.js';
 import { PrecheckService } from './submittals/precheck/precheck.service.js';
+import { BaselineController } from './baselines/baseline.controller.js';
+import { BaselineService } from './baselines/baseline.service.js';
 import { RoutingRuleController } from './submittals/routing/routing-rule.controller.js';
 import { RoutingRuleService } from './submittals/routing/routing-rule.service.js';
 import { SHEET_READER } from './submittals/precheck/sheet-text.js';
@@ -124,6 +126,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     RfiController,
     SpecSectionController,
     PrecheckController,
+    BaselineController,
     RoutingRuleController,
     SubcontractorSendController,
     SubmittalController,
@@ -569,6 +572,11 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       inject: [Database, AuditWriter],
       useFactory: (database: Database, audit: AuditWriter) =>
         new RoutingRuleService(database, audit),
+    },
+    {
+      provide: BaselineService,
+      inject: [Database, AuditWriter],
+      useFactory: (database: Database, audit: AuditWriter) => new BaselineService(database, audit),
     },
     {
       provide: PrecheckService,

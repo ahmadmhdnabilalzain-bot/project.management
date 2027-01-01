@@ -452,6 +452,17 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'weather_observations.time_zone': {
     notFreeText: 'A closed list the table check enforces.',
   },
+  'baseline_set_items.file_sha256': { notFreeText: 'A hash copied from the revision.' },
+  'baseline_set_items.revision_code': { notFreeText: 'Copied from the numbered revision.' },
+  'baseline_set_items.sheet_ref': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
+  'baseline_sets.approval_reference': {
+    guardedBy: 'createBaselineSetSchema.authority.approvalReference',
+  },
+  'baseline_sets.authority_key': { guardedBy: 'createBaselineSetSchema.authority.authorityKey' },
+  'baseline_sets.discipline_code': { guardedBy: 'createBaselineSetSchema.disciplineCode' },
+  'baseline_sets.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'baseline_sets.name': { guardedBy: 'createBaselineSetSchema.name' },
+  'baseline_sets.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'drawings.discipline_code': { guardedBy: 'createDrawingRequestSchema.disciplineCode' },
   'drawings.drawing_type': { notFreeText: 'A closed list (CHECK constraint).' },
   'drawings.phase': { guardedBy: 'createDrawingRequestSchema.phase' },
