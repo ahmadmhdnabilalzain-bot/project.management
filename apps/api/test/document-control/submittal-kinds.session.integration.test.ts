@@ -144,3 +144,24 @@ describe('a shop drawing', () => {
     expect((await read('engineer', id)).state).toBe('draft');
   });
 });
+
+describe('a method statement whose activity was archived after it was written', () => {
+  it('is not sent, and says so', async () => {
+    const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
+    const gone = await seedWorkPackage(run, owner, { nodeType: 'activity' });
+    const id = await create({
+      kind: 'method_statement',
+      activityNodeId: gone,
+      countryOfOrigin: undefined,
+    });
+    await addFile(id, 'primary');
+    await addFile(id, 'hazard_summary');
+    await run('update wbs_nodes set deleted_at = now() where id = $1', [gone]);
+
+    const refused = await command('engineer', id, 'submit');
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json<{ code: string }>().code).toBe('REFERENCE_INVALID');
+    expect((await read('engineer', id)).state).toBe('draft');
+  });
+});

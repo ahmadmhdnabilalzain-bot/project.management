@@ -30,6 +30,7 @@ import {
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
+  badReference,
   notAllowed,
   noReviewer,
   notFound,
@@ -153,6 +154,11 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
+    // Chosen when it was written; the programme may have archived it since.
+    const { activityNodeId } = draft;
+    if (activityNodeId && !(await this.repository.activityExists(tx, projectId, activityNodeId))) {
+      throw badReference('activity');
+    }
     // Resolved again: the index may have gained or retired the section since the draft was saved.
     const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
