@@ -4,6 +4,7 @@ export * from './decide.js';
 export * from './definition.js';
 export * from './errors.js';
 export * from './reassign.js';
+export * from './redate.js';
 export * from './recall.js';
 export { eligibleCandidates } from './rules.js';
 export * from './start.js';

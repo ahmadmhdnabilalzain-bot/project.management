@@ -81,7 +81,12 @@ import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
-import { submittalRegistration } from './submittals/submittal.registration.js';
+import { redatableSubmittalRegistration } from './submittals/submittal.registration.js';
+import { SubmittalDateCommands } from './submittals/dates/date.commands.js';
+import { SubmittalDateController } from './submittals/dates/date.controller.js';
+import { submittalRedating } from './submittals/dates/date.redating.js';
+import { SubmittalDateRepository } from './submittals/dates/date.repository.js';
+import { SubmittalDateService } from './submittals/dates/date.service.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
@@ -115,6 +120,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     RfiController,
     SubcontractorSendController,
     SubmittalController,
+    SubmittalDateController,
     WorkPackageController,
   ],
   providers: [
@@ -505,6 +511,43 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         }),
     },
     {
+      provide: SubmittalDateService,
+      inject: [
+        Database,
+        SubmittalRepository,
+        InstanceRepository,
+        MoneyGuard,
+        AuditWriter,
+        Outbox,
+        CLOCK,
+      ],
+      useFactory: (
+        database: Database,
+        submittals: SubmittalRepository,
+        instances: InstanceRepository,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        outbox: Outbox,
+        clock: Clock,
+      ) =>
+        new SubmittalDateService({
+          database,
+          submittals,
+          dates: new SubmittalDateRepository(),
+          instances,
+          days: submittalDays(clock),
+          moneyGuard,
+          audit,
+          outbox,
+        }),
+    },
+    {
+      provide: SubmittalDateCommands,
+      inject: [SubmittalDateService, IdempotencyService],
+      useFactory: (dates: SubmittalDateService, idempotency: IdempotencyService) =>
+        new SubmittalDateCommands(dates, idempotency),
+    },
+    {
       provide: SubmittalCommands,
       inject: [
         SubmittalDraftService,
@@ -548,7 +591,17 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));
     this.attachable.register(rfiAnswerFiles(this.database));
-    this.workflows.register(submittalRegistration(this.submittalWorkflow));
+    this.workflows.register(
+      redatableSubmittalRegistration(
+        this.submittalWorkflow,
+        submittalRedating({
+          submittals: new SubmittalRepository(),
+          dates: new SubmittalDateRepository(),
+          days: submittalDays(this.clock),
+          outbox: new Outbox(),
+        }),
+      ),
+    );
     this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
   }
 

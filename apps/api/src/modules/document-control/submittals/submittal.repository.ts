@@ -38,6 +38,7 @@ import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 import { literally, namableWorkPackages } from './work-package-rule.js';
 import { parentsOf } from './work-package-parents.js';
+import { currentDue } from './dates/current-date.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -316,8 +317,8 @@ export class SubmittalRepository {
           rowVersion: latest.rowVersion,
           contributorIds: latest.contributorIds,
           updatedAt: latest.updatedAt,
-          reviewDueOn: latest.reviewDueOn,
-          resubmissionDueOn: latest.resubmissionDueOn,
+          reviewDueOn: sql<string | null>`${currentDue('review', 'latest')}::text`,
+          resubmissionDueOn: sql<string | null>`${currentDue('resubmission', 'latest')}::text`,
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,
@@ -343,7 +344,7 @@ export class SubmittalRepository {
           reviewLateOn === undefined
             ? undefined
             : and(
-                lt(latest.reviewDueOn, reviewLateOn),
+                lt(currentDue('review', 'latest'), reviewLateOn),
                 inArray(latest.state, ['submitted', 'in_review']),
               ),
           pattern === undefined
@@ -429,8 +430,10 @@ export class SubmittalRepository {
         revisionNo: submittalRevisions.revisionNo,
         state: submittalRevisions.state,
         submittedAt: submittalRevisions.submittedAt,
-        reviewDueOn: submittalRevisions.reviewDueOn,
-        resubmissionDueOn: submittalRevisions.resubmissionDueOn,
+        reviewDueOn: sql<string | null>`${currentDue('review', 'submittal_revisions')}::text`,
+        resubmissionDueOn: sql<
+          string | null
+        >`${currentDue('resubmission', 'submittal_revisions')}::text`,
       })
       .from(submittalRevisions)
       .where(

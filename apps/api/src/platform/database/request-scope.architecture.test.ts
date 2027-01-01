@@ -94,6 +94,11 @@ const WITH_SCOPE_CALLERS = [
   // Contacts and sends, private to one company: the scope the session built for the route's
   // project, unchanged.
   'modules/document-control/sends/send.service.ts',
+  // The dates of a submittal: the scope of the route's project; the job and the notices act as a
+  // company that holds the revision.
+  'modules/document-control/submittals/dates/date.service.ts',
+  'modules/document-control/submittals/dates/overdue.job.ts',
+  'modules/document-control/submittals/dates/date.notifications.ts',
   // Erasure of retired contacts, one company at a time.
   'modules/document-control/sends/contact-erasure.ts',
   // The handover marker, in the scope of the company the send acts as.
@@ -336,6 +341,9 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/sends/send.consumer.ts',
   // The count of a company's sends over its other projects, one scope each.
   'modules/document-control/sends/send.service.ts',
+  // A late resubmission and the notice of a date name one of the two companies that hold it.
+  'modules/document-control/submittals/dates/overdue.job.ts',
+  'modules/document-control/submittals/dates/date.notifications.ts',
   // Erasure of retired contacts: each company of each project in turn, from the participant rows.
   'modules/document-control/sends/contact-erasure.ts',
   // A job on rows protected by grants acts as the company its signed event names.

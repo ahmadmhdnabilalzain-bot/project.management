@@ -1,4 +1,4 @@
-import type { ResourceContext } from '@pm/policy';
+import type { Permission, Principal, ResourceContext } from '@pm/policy';
 import type { WorkflowRecordClass, ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
@@ -189,6 +189,43 @@ export interface WorkflowModulePort {
    * loudly (the decision rolls back) so no module can believe it was honoured.
    */
   onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<ClosedResult | undefined>;
+  /** The module's rule for moving a due date later. A record type without it keeps its dates. */
+  redating?: StepRedating;
+}
+
+export interface RedatedStep {
+  readonly key: string;
+  readonly projectId: string;
+  /** The one company the step is for. */
+  readonly organisationId: string;
+}
+
+export interface StepRedating {
+  /**
+   * Throws 403 where this person may not move the date of this step. Returns the permission they
+   * do it under, so that the project stage can refuse it too.
+   */
+  assertMayRedate(
+    tx: TenantTransaction,
+    record: RecordRef,
+    step: RedatedStep,
+    principal: Principal,
+  ): Promise<Permission>;
+  /**
+   * Refuses the date where the record's rules do (a day off, too far ahead), and keeps the change
+   * on the record. Runs in the transaction that moves the date.
+   */
+  recordRedate(
+    tx: TenantTransaction,
+    change: {
+      readonly record: RecordRef;
+      readonly actor: ActorContext;
+      readonly instanceId: string;
+      readonly stepId: string;
+      readonly dueOn: string;
+      readonly reason: string;
+    },
+  ): Promise<void>;
 }
 
 export interface ModuleRegistry {

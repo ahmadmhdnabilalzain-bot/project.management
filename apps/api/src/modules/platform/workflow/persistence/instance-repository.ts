@@ -401,10 +401,14 @@ export class InstanceRepository {
           throw new Error('A transition without a timer scope created a timer.');
         }
         await insertTimer(tx, key, after, timer, scope);
-      } else if (previous.status !== timer.status) {
+      } else if (
+        previous.status !== timer.status ||
+        previous.fireAt.getTime() !== timer.fireAt.getTime()
+      ) {
         await tx.execute(sql`
           update ${sql.identifier(family.timer)}
              set status = ${timer.status},
+                 fire_at = ${timer.fireAt},
                  fired_at = ${timer.status === 'fired' ? at : null},
                  row_version = row_version + 1
            where tenant_id = ${after.tenantId} and id = ${timer.id} and status = ${previous.status}

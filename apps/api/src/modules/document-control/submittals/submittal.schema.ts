@@ -126,6 +126,12 @@ export const submittals = pgTable(
       sql`${table.deletedAt} is null or ${table.ref} is null`,
     ),
     ...grtPolicies(table, SUBMITTAL_RECORD_TYPE),
+    // The job for late resubmissions reads whether a submittal still stands.
+    pgPolicy('submittal_for_overdue_tick', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.deletedAt} is null`,
+    }),
     ...grtCopyReadsOnlyPolicies(table, { type: SUBMITTAL_RECORD_TYPE, id: table.id }),
   ],
 ).enableRLS();
@@ -229,6 +235,12 @@ export const submittalRevisions = pgTable(
       sql`(${table.workflowInstanceId} is null) = (${table.workflowCycle} is null)`,
     ),
     ...grtPolicies(table, SUBMITTAL_REVISION_RECORD_TYPE),
+    // The same job reads the dates of what was sent, never a draft.
+    pgPolicy('revision_for_overdue_tick', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.state} not in ('draft', 'discarded')`,
+    }),
     ...grtCopyReadsOnlyPolicies(
       table,
       { type: SUBMITTAL_REVISION_RECORD_TYPE, id: table.id },

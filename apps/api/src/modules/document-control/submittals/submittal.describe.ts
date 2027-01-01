@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import {
   locationNodes,
@@ -11,6 +11,7 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
+import { currentDue } from './dates/current-date.js';
 import { submittalAccess } from './submittal.access.js';
 import { stateSeen } from './submittal.repository.js';
 
@@ -42,8 +43,8 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
       state: stateSeen(latest.state, latest.createdAt).mapWith(String),
       titleEn: latest.titleEn,
       titleAr: latest.titleAr,
-      reviewDueOn: latest.reviewDueOn,
-      resubmissionDueOn: latest.resubmissionDueOn,
+      reviewDueOn: sql<string | null>`${currentDue('review', 'latest')}::text`,
+      resubmissionDueOn: sql<string | null>`${currentDue('resubmission', 'latest')}::text`,
       disciplineCode: latest.disciplineCode,
       locationPath: locationNodes.path,
       projectName: projects.name,

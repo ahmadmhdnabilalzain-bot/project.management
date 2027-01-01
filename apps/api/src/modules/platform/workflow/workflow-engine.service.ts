@@ -9,6 +9,7 @@ import {
   type EngineDeps,
   fireTimer as fireTimerTransition,
   reassignStep,
+  redateStep,
   recallWorkflow,
   resubmitWorkflow,
   startWorkflow,
@@ -22,6 +23,7 @@ import type {
   DecideCommand,
   InstanceCommand,
   ReassignCommand,
+  RedateCommand,
   ResubmitCommand,
   SubmitCommand,
   SystemWithdrawCommand,
@@ -53,6 +55,7 @@ export type {
   DecideCommand,
   InstanceCommand,
   ReassignCommand,
+  RedateCommand,
   ResubmitCommand,
   SubmitCommand,
   SystemWithdrawCommand,
@@ -258,6 +261,43 @@ export class WorkflowEngineService {
         detail = {
           before: { candidates: from },
           after: { stepId: command.stepId, candidates: to, reasonSha256: reason.sha256 },
+        };
+        return transition;
+      },
+      'pinned',
+      () => detail,
+    );
+  }
+
+  /**
+   * Moves the due date of an open step later and replaces its timers. The module of the record
+   * authorises it and keeps the reason (engine request E-1).
+   */
+  async redate(tx: TenantTransaction, command: RedateCommand): Promise<WorkflowSnapshot> {
+    const reason = this.checkedText('reason', command.reason);
+    let detail: AuditDetail | undefined;
+    return this.mutate(
+      tx,
+      command,
+      'workflow.redated',
+      async (loaded, template, deps) => {
+        const dueAt = deps.calendar.endOfWorkingDayFrom(
+          new Date(`${command.dueOn}T12:00:00+04:00`),
+        );
+        const transition = await redateStep(
+          loaded.state,
+          template.definition,
+          { ...command, dueAt },
+          deps,
+        );
+        const before = loaded.state.steps.find((step) => step.id === command.stepId)?.dueAt;
+        detail = {
+          before: { dueAt: before?.toISOString() ?? null },
+          after: {
+            stepId: command.stepId,
+            dueAt: dueAt.toISOString(),
+            reasonSha256: reason.sha256,
+          },
         };
         return transition;
       },

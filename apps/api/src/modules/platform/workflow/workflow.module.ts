@@ -19,6 +19,8 @@ import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
+import { StepRedateCommands } from './step-redate.commands.js';
+import { StepRedateService } from './step-redate.service.js';
 import { StepReassignCommands } from './step-reassign.commands.js';
 import { StepReassignService } from './step-reassign.service.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
@@ -124,6 +126,33 @@ const LOG_CONTEXT = 'Workflow';
         logger: PinoLogger,
       ): StepDecisionCommands =>
         new StepDecisionCommands({ decisions, engine, signing, idempotency, logger }),
+    },
+    {
+      provide: StepRedateCommands,
+      inject: [
+        WorkflowEngineService,
+        IdempotencyService,
+        getLoggerToken(LOG_CONTEXT),
+        WORKFLOW_MODULE_REGISTRY,
+        MODULE_SWITCHES,
+      ],
+      useFactory: (
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+        modules: ModuleRegistry,
+        switches: ModuleSwitches,
+      ): StepRedateCommands => {
+        const redates = new StepRedateService({
+          engine,
+          instances: new InstanceRepository(),
+          modules,
+          switches,
+          stageOf: readProjectStage,
+          logger,
+        });
+        return new StepRedateCommands(redates, idempotency, logger);
+      },
     },
     {
       provide: StepReassignCommands,

@@ -22,6 +22,7 @@ import {
 } from '../../../platform/database/schema/index.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
 import type { WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
+import { currentDue } from './dates/current-date.js';
 import { endOfDubaiDay } from './domain/review-due.js';
 import { submittalAccess } from './submittal.access.js';
 import { sentBackTo } from './submittal.repository.js';
@@ -104,13 +105,15 @@ export const returnedSubmittals: WorkSource = {
       codes.length === 0 ? undefined : inArray(sent.disciplineCode, codes),
       trades.has(null) ? isNull(sent.disciplineCode) : undefined,
     );
+    // The date in force, which an extension moves.
+    const dueOn = currentDue('resubmission', 'sent');
     const rows = await tx
       .select({
         id: sent.id,
         recordId: submittals.id,
         state: sent.state,
         createdAt: exactInstant(sent.updatedAt),
-        dueOn: sent.resubmissionDueOn,
+        dueOn: sql<string | null>`${dueOn}::text`,
         ownerOrgId: submittals.ownerOrgId,
         createdBy: submittals.createdBy,
         disciplineCode: sent.disciplineCode,
@@ -119,8 +122,8 @@ export const returnedSubmittals: WorkSource = {
       .from(submittals)
       .innerJoin(sent, eq(sent.submittalId, submittals.id))
       .leftJoin(locationNodes, eq(locationNodes.id, sent.locationNodeId))
-      .where(and(ownAndSentBack, inTrade, placedWithin(sent.resubmissionDueOn, sent.id, query)))
-      .orderBy(sql`${sent.resubmissionDueOn} asc nulls last`, sent.id)
+      .where(and(ownAndSentBack, inTrade, placedWithin(dueOn, sent.id, query)))
+      .orderBy(sql`${dueOn} asc nulls last`, sent.id)
       .limit(query.limit);
     return rows.map((row) => ({
       id: row.id,

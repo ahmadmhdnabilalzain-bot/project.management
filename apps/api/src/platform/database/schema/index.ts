@@ -140,6 +140,10 @@ export {
   submittalRevisions,
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
+export {
+  submittalDateEvents,
+  submittalDateNotices,
+} from '../../../modules/document-control/submittals/dates/date.schema.js';
 export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
 export {
   markupAnnotations,
