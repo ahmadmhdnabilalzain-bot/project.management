@@ -9,12 +9,12 @@
 BEGIN;
 
 INSERT INTO organisations (id, tenant_id, legal_name_en, legal_name_ar, party_types) VALUES
-  ('30000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001',
-   'Early Works Company', 'شركة الأعمال التمهيدية', '{enabling_contractor}');
+  ('30000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001',
+   'Story Early Works Company', 'شركة الأعمال التمهيدية', '{enabling_contractor}');
 
 INSERT INTO participants (tenant_id, project_id, organisation_id, party_type, status, access_mode)
 VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
-        '30000000-0000-4000-8000-000000000004', 'enabling_contractor', 'active', 'user');
+        '30000000-0000-4000-8000-000000000009', 'enabling_contractor', 'active', 'user');
 
 INSERT INTO trade (tenant_id, code, name_en, name_ar) VALUES
   ('10000000-0000-4000-8000-000000000001', 'mason', 'Mason', 'بنّاء')
@@ -39,7 +39,7 @@ INSERT INTO story_person VALUES
   ('70000000-0000-4000-8000-000000000023', 'Faisal Amin',
    '30000000-0000-4000-8000-000000000003', 'developer_representative'),
   ('70000000-0000-4000-8000-000000000024', 'Laila Hassan',
-   '30000000-0000-4000-8000-000000000004', 'project_manager');
+   '30000000-0000-4000-8000-000000000009', 'project_manager');
 
 INSERT INTO identity (identity_id, issuer, subject)
 SELECT subject::uuid, 'https://127.0.0.1:8443/realms/pm-story', subject FROM story_person;

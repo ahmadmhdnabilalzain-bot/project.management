@@ -123,6 +123,7 @@ def make_environment() -> dict[str, str]:
     values["STORY_USER_PASSWORD"] = "story-" + secrets.token_hex(12)
     values["STORY_DATA_ROOT"] = root_key()
     values["STORY_SESSION_ROOT"] = root_key()
+    values["STORY_ATTENDANCE_KEY"] = root_key()
     values["STORY_COMMIT"] = commit
     values["STORY_EVENTS_PRIVATE"], values["STORY_EVENTS_PUBLIC"] = event_key_pair()
     values["STORY_TLS_DIR"] = str(TLS)
