@@ -91,6 +91,32 @@ async function raised(browser: Browser): Promise<string> {
   return created.json<{ blockerId: string }>().blockerId;
 }
 
+describe('the counts, with a session', () => {
+  const counts = async (person: Person) => {
+    const browser = await signedIn(person);
+    const response = await browser.request('GET', `${BASE}/summary`, {});
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<{ open: number }>().open;
+  };
+
+  it('counts_for_each_company_only_what_it_is_a_party_to', async () => {
+    // A company below the main contractor, with no part in the blocker it must not count.
+    const third = await seatsOn(
+      (text, values) => fixture.adminPool.query(text, values),
+      TENANT,
+    ).seat(PROJECT);
+    await fixture.adminPool.query(
+      `update participants set party_type = 'enabling_contractor' where id = $1`,
+      [third.participantId],
+    );
+    const before = await Promise.all([raiser, holder, third].map(counts));
+    await raised(await signedIn(raiser));
+
+    const after = await Promise.all([raiser, holder, third].map(counts));
+    expect(after.map((open, i) => open - (before[i] ?? 0))).toEqual([1, 1, 0]);
+  });
+});
+
 describe('changing a blocker with a session', () => {
   it('redate_is_taken_by_the_blocking_company', async () => {
     const id = await raised(await signedIn(raiser));

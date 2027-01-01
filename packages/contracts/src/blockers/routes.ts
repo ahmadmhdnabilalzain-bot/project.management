@@ -82,6 +82,34 @@ export const listBlockersQuerySchema = z.strictObject({
 });
 export type ListBlockersQuery = z.infer<typeof listBlockersQuerySchema>;
 
+/** The register's filters that make sense for a count: every count is of open blockers. */
+export const blockerSummaryQuerySchema = listBlockersQuerySchema.pick({
+  role: true,
+  blockingOrgId: true,
+  blockedOrgId: true,
+  locationId: true,
+  discipline: true,
+  wbsNodeId: true,
+  sourceKind: true,
+  causeClass: true,
+});
+export type BlockerSummaryQuery = z.infer<typeof blockerSummaryQuerySchema>;
+
+const openCounts = { open: z.int().min(0), late: z.int().min(0) };
+
+export const blockerSummarySchema = z.object({
+  /** The Dubai date that lateness and age are measured on. */
+  asOf: z.iso.date(),
+  open: z.int().min(0),
+  lateAgainstNeededBy: z.int().min(0),
+  byBlockingOrg: z.array(z.object({ organisationId: z.uuid(), ...openCounts })),
+  byLocation: z.array(z.object({ locationId: z.uuid().nullable(), ...openCounts })),
+  byCauseClass: z.array(z.object({ causeClass: z.enum(BLOCKER_CAUSE_CLASSES), ...openCounts })),
+  /** Days since the oldest open one was raised; null when none is open. */
+  oldestAgeDays: z.int().min(0).nullable(),
+});
+export type BlockerSummary = z.infer<typeof blockerSummarySchema>;
+
 export const blockerSchema = z.object({
   id: z.uuid(),
   projectId: z.uuid(),
@@ -221,6 +249,15 @@ export const listBlockersRoute = defineRoute({
   responses: { 200: { description: 'A page.', schema: blockerListSchema }, ...common },
 });
 
+export const getBlockerSummaryRoute = defineRoute({
+  operationId: 'getBlockerSummary',
+  method: 'get',
+  path: '/v1/projects/{projectId}/blockers/summary',
+  summary: 'Counts of the open blockers the caller may see',
+  tags: ['blockers'],
+  responses: { 200: { description: 'The counts.', schema: blockerSummarySchema }, ...common },
+});
+
 export const getBlockerRoute = defineRoute({
   operationId: 'getBlocker',
   method: 'get',
@@ -322,6 +359,7 @@ export const reassignBlockerRoute = stepRoute(
 
 export const BLOCKER_ROUTES = [
   listBlockersRoute,
+  getBlockerSummaryRoute,
   getBlockerRoute,
   editBlockerRoute,
   getBlockerDirectoryRoute,

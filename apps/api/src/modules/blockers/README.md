@@ -12,6 +12,7 @@ The cross-party blocker register. Design: `docs/design/blocker-register.md`.
 | Handing a blocker to another company | `blocker.reassignment.ts`                                    |
 | One blocker, its history, the names  | `blocker.reading.ts`                                         |
 | Files (photos) of a blocker          | `blocker.attachments.ts`                                     |
+| Counts, and the list for an activity | `blocker.overview.ts`, `blocker.overview.repository.ts`      |
 | Who is told, and what they are shown | `blocker.recipients.ts`, `blocker.describe.ts`               |
 | Every read and write of the tables   | `blocker.repository.ts`                                      |
 

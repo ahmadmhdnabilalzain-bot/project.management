@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
  */
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 const ALLOWED = [
+  'modules/blockers/blocker.overview.repository.ts',
   'modules/blockers/blocker.queries.ts',
   'modules/blockers/blocker.repository.ts',
   'modules/blockers/blockers.table-classes.ts',

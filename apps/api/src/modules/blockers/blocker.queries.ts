@@ -66,7 +66,7 @@ function atOrUnder(locationId: string): SQL {
       and (below.path = top.path or starts_with(below.path, top.path || '/')))`;
 }
 
-export function matching(orgId: string, filter: BlockerFilter): SQL | undefined {
+export function matching(orgId: string, filter: Omit<BlockerFilter, 'limit'>): SQL | undefined {
   const { after, role } = filter;
   const eqIf = (column: AnyPgColumn, value: string | undefined): SQL | undefined =>
     value === undefined ? undefined : eq(column, value);

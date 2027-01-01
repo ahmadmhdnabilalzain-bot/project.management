@@ -35,7 +35,11 @@ import {
   stepRequestSchema,
   type BlockerListResponse,
   type BlockerResponse,
+  blockerSummaryQuerySchema,
+  type BlockerSummary,
+  type BlockerSummaryQuery,
   getBlockerRoute,
+  getBlockerSummaryRoute,
   idParamSchema,
   listBlockersQuerySchema,
   listBlockersRoute,
@@ -116,6 +120,16 @@ export class BlockerController {
     return this.scoped(request, projectId, (tx, viewer) =>
       this.reading.directory(tx, viewer, { forRaising: true }),
     );
+  }
+
+  @Route(getBlockerSummaryRoute)
+  @RequirePermission('blocker:view', readResource)
+  summary(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(blockerSummaryQuerySchema)) query: BlockerSummaryQuery,
+  ): Promise<BlockerSummary> {
+    return this.scoped(request, projectId, (tx, viewer) => this.service.summary(tx, viewer, query));
   }
 
   @Route(getBlockerRoute)
