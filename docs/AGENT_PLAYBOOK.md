@@ -16,7 +16,7 @@ Related: `CLAUDE.md` (entry rules), `docs/HANDOVER.md` (current state), `docs/LE
 ### Leader (Claude Opus, tech lead)
 
 - Owns architecture, ADRs, task decomposition, briefs, model selection, review, merge, and the handover.
-- Dispatches up to 20 workers in parallel (L-029) and checks running workers about every 5 minutes.
+- Dispatches as many workers in parallel as the platform starts (L-105) and checks running workers every 10 minutes (L-106).
 - Reviews every PR against `docs/ENGINEERING_STANDARDS.md` and merges only green PRs.
 - Updates `docs/HANDOVER.md` after every phase; keeps `docs/LEDGER.md` complete.
 - **Must never:** merge red CI, merge unreviewed work, let a worker stall silently, write briefs that cannot be verified, bypass standards to hit a date, or put secrets in the repo.
@@ -45,7 +45,7 @@ Rules:
 
 ## 3. Execution modes
 
-Maximum concurrency across both modes: **20 workers** (L-029). Prefer fewer when tasks touch shared code.
+The owner sets no limit to the number of workers (L-105). The platform does: about 29 cloud sessions started on 1 January 2027, the next ones were refused. Prefer fewer when tasks touch shared code.
 
 ### a. In-process sub-agents (Agent tool)
 
@@ -61,7 +61,7 @@ Use for tasks that run in the current checkout and finish within one session.
 Use for long-running, independent workstreams.
 
 - Each session works on its own branch `claude/p<phase>-<slug>` and opens a **draft PR** early; it marks ready for review only when the Definition of Done is met.
-- Workers never merge. The leader monitors on a ~5-minute cadence (section 5), reviews, and merges.
+- Workers never merge. The leader monitors on a 10-minute cadence (section 5), reviews, and merges.
 - Brief must be self-contained: the session has no chat history. Include repo links, doc paths, and acceptance criteria.
 - Keep each PR within the size limit in the standards; split tasks that would exceed it.
 
@@ -116,7 +116,7 @@ Brief rules:
 
 ## 5. Monitoring and unblocking
 
-Check every running worker about every **5 minutes**. A silent worker is a stalled worker until proven otherwise.
+Check every running worker every **10 minutes** (L-106). A silent worker is a stalled worker until proven otherwise.
 
 What to look for:
 
@@ -156,8 +156,8 @@ Review failures go back to the worker as a specific list; a second failed review
 
 1. **Plan:** write the phase goal, tasks, and dependencies in `docs/ROADMAP.md`; record any decision as an ADR; check the Ledger for owner constraints.
 2. **Brief:** write one brief per task (section 4) with disjoint file ownership and model tier per section 2.
-3. **Dispatch:** start workers (max 20 concurrent); note who owns what in `docs/HANDOVER.md` "active work".
-4. **Monitor:** check every ~5 minutes; steer, re-brief, escalate, or take over (section 5).
+3. **Dispatch:** start workers (no fixed limit, L-105; section 3 says what the platform starts); note who owns what in `docs/HANDOVER.md` "active work".
+4. **Monitor:** check every 10 minutes; steer, re-brief, escalate, or take over (section 5).
 5. **Review:** apply the checklist in section 6 to every PR; send back or fix.
 6. **Merge:** leader merges green, reviewed PRs only; confirm `main` CI is green after merge.
 7. **Handover update:** update `docs/HANDOVER.md` (state, decisions, open questions, next steps, how to run and verify).
@@ -243,3 +243,54 @@ A docs-only PR gets the same brief without package checks.
 4. On `FIX`, the leader sends the worker a numbered fix list, decides any ruling the review raised, and writes that ruling into `docs/design/RULINGS.md` in its next PR.
 5. A re-review checks only the fix list and the commits after it.
 6. After every merge, the leader tells the workers with stacked or migration-ordered PRs to merge main (RULINGS §7). A CI rerun is not enough, because a rerun reuses the old merge ref.
+
+## 10. Standing brief of a cloud worker
+
+Every cloud worker follows this section. Its own brief names only the lane, the branches and what is special.
+
+### Before you write code
+
+1. You are a worker, not the leader (see `CLAUDE.md`). Read `docs/ENGINEERING_STANDARDS.md`, your slices in `docs/product/r1-build-plan.md` and `docs/product/pending-builds.md`, the design they name, and the parts of `docs/design/RULINGS.md` that concern them.
+2. Check in the code what exists already. The lists are a careful reading, not a test.
+3. For an open pull request, read "Handover (closing)" at its top first, then merge main. If its base was a stacked branch that reached main as a squash, set the base to main; where a plain merge then conflicts in files you never touched, take main's version of those.
+
+### How you work
+
+- **One branch and one draft pull request per slice.** A new slice starts from main on `claude/p4-<slug>`. Push to your own branches only. Never merge a pull request, never start a sub-session or sub-agent, never force-push.
+- **The checks of GitHub are shared** by all workers. Push your branch often, but open a new draft pull request only when its slice is complete and your own checks pass. One exception: when something stops you and only the leader can decide it, open the draft early and put the question at the top.
+- **Status for the leader** stands at the top of the pull request text and is always current: the head, what is done, what is not verified, questions, and the word READY FOR REVIEW when it is. It is the only channel: do not use `send_message` or `send_later`, which can stop at a prompt nobody answers.
+- **Never run `sleep`** to wait for CI. Go on with the next slice of the lane, stacked on the first if it needs it.
+- **Push at least every 30 minutes.** Work that is not pushed is lost with the machine.
+- A design question: decide by the rulings and the design, write the decision and its reason in the pull request, and go on. Stop only where every choice would be thrown away by the other answer.
+- Ignore set-up questionnaires of plugins. Avoid commands that ask for an approval: no `rm -rf`, `git reset --hard`, `git clean -f` or bare `git stash`. A hook blocks shell commands with the words "secret" or "credentials": use the file tools for such text.
+- Nothing personal, no key and no name of an AI model goes into a commit, a comment in the code or a pull request. The commit trailer your own session gives you is the exception.
+
+### What a slice must have
+
+- Tests first: see each fail, then pass. Remove each guard you add once and see a test fail. Never weaken or skip a test.
+- A migration stays a draft in `apps/api/drizzle/drafts/`, without a number. The leader says when to number it.
+- Every new route has one test through `SessionPrincipalSource` for each party, also for the party that must be refused or must not know the record exists.
+- Money walls hold (L-062, L-086, L-090): no amount reaches a party that may not see it, also not in an error, an export or a count.
+- Screens: English and Arabic, 390 to 1440 px, keyboard, the look of the existing pages, no example data outside the demo build, the first load within its limit. Example data for the demo and one browser test of the story. The example page of the area goes.
+- At the end: the package's lint, type check, unit tests and build; the integration tests of what you touched; `python3 scripts/check_governance.py`; markdown lint. CI runs the whole suite.
+
+### Your machine
+
+- Docker for Testcontainers is started by hand: `dockerd > /tmp/dockerd.log 2>&1 &`, then wait until `docker info` answers.
+- `pnpm install --frozen-lockfile`, then `pnpm -r --filter './packages/*' run build`. `turbo` cannot spawn here: run packages one at a time.
+- `platform/documents/overlay` needs `qpdf` and Node 26 (see "Environment quirks" in the handover).
+- A shallow clone without a merge base: `git fetch --unshallow`.
+
+## 11. When a slice is built (L-107)
+
+A slice is **built** when all five are true. Before that it is "not built" in every list and every report to the owner.
+
+1. **Tested.** Unit, integration and browser tests pass, and each guard was removed once to see a test fail.
+2. **Proven in the running app.** The worker starts the real parts (API, worker, database, sign-in, files) and walks the story in a browser as every party that has a role in it, also as the party that must be refused, in English and Arabic, at 390 and 1440 px. No fake, no example page, no injected person. The pull request names each step with what was seen. A server-only slice is walked through its routes with real sessions, and counts as built for the server only.
+3. **Reviewed.** An independent reviewer reads the evidence, repeats at least one step of it, and says `VERDICT: MERGE`.
+4. **Merged green.** All required checks and the browser story pass on the head that is merged.
+5. **Still right on `main`.** The tester of `main` walks it again together with everything else.
+
+What was not run is written as **not proven**, with the reason. "Should work" is not a result.
+
+**The tester of `main`** is one worker with no other task. After every group of merges it starts the whole product from an empty database, sets it up as a client would, and walks every merged story, also those that wait for their first proof, as the client, the consultant and the main contractor. It keeps the list of stories in `docs/testing/proof-of-main.md`: story, parties, the head it last passed on, and what is not proven. Each fault becomes a test that fails, then a correction. Faults on `main` come before new slices.
