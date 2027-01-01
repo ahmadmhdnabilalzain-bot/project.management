@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, DataTable, ErrorState } from '../../components/ui';
-import { RemoveDraft } from './remove-draft';
 import { companyDatedState, paperState, STATE_TONE } from './paper-state';
 import type { Paper, usePaperChanges } from './queries';
 import { usePaperWords } from './words';
@@ -17,6 +15,7 @@ export function PaperTable({
   mayCreate,
   mayEdit,
   onRenew,
+  onRemove,
 }: {
   readonly caption: string;
   readonly papers: readonly Paper[];
@@ -24,10 +23,11 @@ export function PaperTable({
   readonly mayCreate: boolean;
   readonly mayEdit: boolean;
   readonly onRenew: (paper: Paper) => void;
+  /** The page asks first: this table is gone when its last row is. */
+  readonly onRemove: (paper: Paper) => void;
 }) {
   const { t } = useTranslation('company-papers');
   const words = usePaperWords();
-  const [removing, setRemoving] = useState<Paper>();
 
   /** The date a paper expires and what that makes it; no state while its type is unread. */
   const standing = (paper: Paper) => {
@@ -96,8 +96,7 @@ export function PaperTable({
                       variant="secondary"
                       aria-label={t('paper.removeNamed', { type })}
                       onClick={() => {
-                        changes.remove.reset();
-                        setRemoving(paper);
+                        onRemove(paper);
                       }}
                     >
                       {t('paper.remove')}
@@ -121,15 +120,6 @@ export function PaperTable({
           },
         ]}
       />
-      {removing && (
-        <RemoveDraft
-          paper={removing}
-          changes={changes}
-          onClose={() => {
-            setRemoving(undefined);
-          }}
-        />
-      )}
       {changes.submit.error !== null && (
         <ErrorState
           title={t('failed')}

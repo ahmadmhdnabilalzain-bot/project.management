@@ -42,11 +42,8 @@ interface NavEntryBase {
    * is enough. Omit for an entry everyone sees.
    */
   readonly requiredPermission?: string | readonly string[];
-  /**
-   * For a page of the chosen company itself: what its company roles must permit. A project
-   * permission never opens such a page, and the other way round.
-   */
-  readonly requiredCompanyPermission?: string;
+  /** A permission held in the company itself, for a page outside any project. */
+  readonly companyPermission?: string;
   /** Lower numbers come first; ties sort by `id`. */
   readonly order: number;
   /** Match the route exactly for the current-page marker (needed for `/`). */

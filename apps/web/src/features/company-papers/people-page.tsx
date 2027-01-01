@@ -14,6 +14,7 @@ import {
 import { useMediaQuery } from '../../components/ui/use-media-query';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
+import { SearchField } from '../document-control/search-field';
 import { FormDialog } from './form-dialog';
 import { JobFields, type Job, isComplete } from './job-fields';
 import { NamesError, ShowMore, Stack } from './parts';
@@ -34,7 +35,16 @@ function People() {
   const { t } = useTranslation('company-papers');
   useDocumentTitle(t('people.title'));
   const { may } = useCompany();
-  const people = usePeople();
+  const [search, setSearch] = useState('');
+  const people = usePeople(search);
+  const isSearching = search.trim().length >= 2;
+  const nobody = (
+    <EmptyState
+      headingLevel={2}
+      title={t(isSearching ? 'people.noneFound' : 'people.empty')}
+      description={t(isSearching ? 'people.noneFoundBody' : 'people.emptyBody')}
+    />
+  );
   const words = usePaperWords();
   const [isAdding, setAdding] = useState(false);
   const isNarrow = useMediaQuery(NARROW_QUERY);
@@ -57,6 +67,7 @@ function People() {
         }
       />
       <NamesError />
+      <SearchField label={t('people.search')} applied={search} onApply={setSearch} />
       {people.isPending ? (
         <Skeleton />
       ) : people.data === undefined ? (
@@ -65,7 +76,9 @@ function People() {
           error={people.error}
           onRetry={() => void people.refetch()}
         />
-      ) : isNarrow && people.rows.length > 0 ? (
+      ) : isNarrow && people.rows.length === 0 ? (
+        nobody
+      ) : isNarrow ? (
         <>
           <PeopleList label={t('people.title')} people={people.rows} />
           {people.hasNextPage && <ShowMore list={people} />}
@@ -76,13 +89,7 @@ function People() {
           isCaptionHidden
           rows={people.rows}
           getRowId={(person) => person.id}
-          emptyState={
-            <EmptyState
-              headingLevel={2}
-              title={t('people.empty')}
-              description={t('people.emptyBody')}
-            />
-          }
+          emptyState={nobody}
           columns={[
             {
               key: 'name',

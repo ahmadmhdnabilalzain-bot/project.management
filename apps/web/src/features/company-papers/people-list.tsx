@@ -46,7 +46,10 @@ export function PeopleList({
             params={{ personId: person.id }}
             className="flex min-h-11 flex-col gap-1 py-3 text-sm hover:bg-surface"
           >
-            <bdi className="text-base font-medium">{person.fullName}</bdi>
+            {/* Wrapped, so that the name sits on the side its row reads from, whatever script it is in. */}
+            <span className="text-base font-medium">
+              <bdi>{person.fullName}</bdi>
+            </span>
             <span className="text-text-muted">
               {person.staffRoleId === null ? t('people.noJob') : words.roleName(person.staffRoleId)}
             </span>

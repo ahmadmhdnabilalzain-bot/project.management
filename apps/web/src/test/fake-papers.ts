@@ -142,6 +142,10 @@ export function fakePapers(server: FakePapers = {}) {
     switch (operationId) {
       case 'listPersonRecords':
         return answer(200, page(people));
+      case 'searchPersonRecords': {
+        const { q } = options.body as { q: string };
+        return answer(200, page(people.filter((p) => p.fullName.includes(q))));
+      }
       case 'getPersonRecord':
         return answer(
           200,
@@ -157,8 +161,10 @@ export function fakePapers(server: FakePapers = {}) {
         return answer(
           200,
           page(
-            (hasSubmitted() ? server.papersAfterSubmit : undefined) ??
-              server.papers ?? [passport()],
+            (
+              (hasSubmitted() ? server.papersAfterSubmit : undefined) ??
+              server.papers ?? [passport()]
+            ).filter((p) => !isRemoved(p.id)),
           ),
         );
       case 'listCompanyDocuments':
@@ -245,6 +251,11 @@ export function fakePapers(server: FakePapers = {}) {
     call.mock.calls
       .filter(([route]) => route.operationId === operationId)
       .map(([, options]) => options);
+  function isRemoved(documentId: string) {
+    return sent('removePersonDocument').some(
+      (options) => options?.params?.['documentId'] === documentId,
+    );
+  }
   /** A paper was submitted, by its own call or together with its creation. */
   function hasSubmitted() {
     return (
