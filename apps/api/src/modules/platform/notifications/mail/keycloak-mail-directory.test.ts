@@ -44,4 +44,10 @@ describe('the address of a person, from the identity provider', () => {
       addressFrom(json({}), vi.fn<typeof fetch>().mockRejectedValue(new Error('down'))),
     ).rejects.toMatchObject(refused);
   });
+
+  it.each([401, 403])('says_that_it_was_refused_when_answered_%i', async (status) => {
+    await expect(addressFrom(json({}, status))).rejects.toMatchObject({
+      code: 'MAIL_DIRECTORY_REFUSED',
+    });
+  });
 });

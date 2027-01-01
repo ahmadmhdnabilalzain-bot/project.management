@@ -5,7 +5,6 @@ const facts: MailFacts = {
   typeLabel: 'Material submittal',
   reference: 'ABC-MAT-0042',
   projectName: 'Marina Tower',
-  status: 'In review',
   dueDate: '2026-12-31',
   deepLink: '/projects/p1/submittals/s1',
 };
@@ -34,7 +33,7 @@ describe('notification mail', () => {
   });
 
   it('leaves_the_title_out_whatever_the_record_is_called', () => {
-    const withTitle = { ...facts, title: 'SECRET-TITLE', note: 'SECRET-NOTE' };
+    const withTitle = { ...facts, title: 'SECRET-TITLE', note: 'SECRET-NOTE', status: 'SECRET' };
     const { subject, text } = notificationMail({
       locale: 'en',
       class: 'assignment',

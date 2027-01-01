@@ -4,18 +4,18 @@ import type { RecordPresentation } from '../ports.js';
 /**
  * The words of a notification mail (ADR-0015 D6). It says that something waits, or was answered,
  * and links to it. Only what is listed here leaves the platform: never the record's title, a
- * person's name, a comment, a file or an amount.
+ * person's name, a comment, a file or an amount. The status stays out too: describers give it as a
+ * code for the screens to word.
  */
 export type MailFacts = Pick<
   RecordPresentation,
-  'typeLabel' | 'reference' | 'projectName' | 'status' | 'dueDate' | 'deepLink'
+  'typeLabel' | 'reference' | 'projectName' | 'dueDate' | 'deepLink'
 >;
 
 interface Words {
   readonly waiting: string;
   readonly told: string;
   readonly project: string;
-  readonly status: string;
   readonly due: string;
   readonly open: string;
   readonly footer: string;
@@ -26,7 +26,6 @@ const CATALOGUE: Readonly<Record<NotificationLocale, Words>> = {
     waiting: 'Something waits for you',
     told: 'There is news on your work',
     project: 'Project',
-    status: 'Status',
     due: 'Due',
     open: 'Open it after signing in',
     footer: 'This message holds no documents. Do not reply to it.',
@@ -35,7 +34,6 @@ const CATALOGUE: Readonly<Record<NotificationLocale, Words>> = {
     waiting: 'هناك ما ينتظرك',
     told: 'هناك جديد في عملك',
     project: 'المشروع',
-    status: 'الحالة',
     due: 'تاريخ الاستحقاق',
     open: 'افتحه بعد تسجيل الدخول',
     footer: 'هذه الرسالة لا تحتوي على مستندات. لا ترد عليها.',
@@ -92,7 +90,6 @@ export function notificationMail(input: {
       '',
       record,
       `${words.project}: ${value(facts.projectName)}`,
-      `${words.status}: ${value(facts.status)}`,
       ...due,
       '',
       `${words.open}:`,
