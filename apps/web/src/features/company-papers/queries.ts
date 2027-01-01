@@ -5,6 +5,7 @@ import {
   listDocumentTypesRoute,
   listStaffRolesRoute,
   personDocumentRoutes,
+  offboardPersonRoute,
   personRecordRoutes,
   type CompanyDocumentList,
   type CompanyDocumentResponse,
@@ -72,15 +73,23 @@ function usePages<Item>(
   return { ...query, data, rows: data?.pages.flatMap((page) => page.data) ?? [] };
 }
 
-export function usePeople() {
+/** The people by name; with two characters or more of `search`, those it finds. */
+export function usePeople(search: string) {
   const { organisationId, key } = useCompany();
   const ask = useAsk();
-  return usePages([...key, 'people'], (cursor, signal) =>
-    ask<PersonRecordList>(personRecordRoutes.list, 200, {
-      signal,
-      params: { organisationId },
-      query: { cursor },
-    }),
+  const q = search.trim().length >= 2 ? search.trim() : '';
+  return usePages([...key, 'people', q], (cursor, signal) =>
+    q === ''
+      ? ask<PersonRecordList>(personRecordRoutes.list, 200, {
+          signal,
+          params: { organisationId },
+          query: { cursor },
+        })
+      : ask<PersonRecordList>(personRecordRoutes.search, 200, {
+          signal,
+          params: { organisationId },
+          body: { q, ...(cursor === undefined ? {} : { cursor }) },
+        }),
   );
 }
 
@@ -212,6 +221,21 @@ export function useChangePerson(personId: string) {
       params: { organisationId, personId },
       body,
       ifMatch: rowVersion,
+    }),
+  );
+}
+
+/** Records that a person left the employer. */
+export function useOffboardPerson(personId: string) {
+  const { organisationId } = useCompany();
+  const ask = useAsk();
+  const keyOf = useOperationKey();
+  return useChange(({ body, rowVersion }: { body: object; rowVersion: number }) =>
+    ask(offboardPersonRoute, 200, {
+      params: { organisationId, personId },
+      body,
+      ifMatch: rowVersion,
+      idempotencyKey: keyOf(['offboard', personId, rowVersion, body]),
     }),
   );
 }

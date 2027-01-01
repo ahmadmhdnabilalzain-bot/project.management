@@ -5,11 +5,20 @@ import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../comp
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { EditJob } from './edit-job';
+import { OffboardDialog } from './offboard-dialog';
 import { PaperDialog, type PaperRequest } from './paper-dialog';
 import { PaperTable } from './paper-table';
+import { RemoveDraft } from './remove-draft';
 import { NamesError, ShowMore, Stack, useFocusWhenOpenerGone } from './parts';
 import { PEOPLE_PATH } from './paths';
-import { useCompany, usePaperChanges, usePerson, usePersonPapers } from './queries';
+import {
+  useCompany,
+  useOffboardPerson,
+  usePaperChanges,
+  usePerson,
+  usePersonPapers,
+  type Paper,
+} from './queries';
 import { usePaperWords } from './words';
 
 export function PersonPage() {
@@ -27,8 +36,15 @@ function Person({ personId }: { readonly personId: string }) {
   const changes = usePaperChanges({ personId });
   const words = usePaperWords();
   const [request, setRequest] = useState<PaperRequest>();
+  const [removing, setRemoving] = useState<Paper>();
   const [isEditing, setEditing] = useState(false);
-  const list = useFocusWhenOpenerGone(request !== undefined);
+  const [isLeaving, setLeaving] = useState(false);
+  const offboard = useOffboardPerson(personId);
+  const list = useFocusWhenOpenerGone(
+    // Each of these can take the control that was pressed off the page.
+    request !== undefined || removing !== undefined || isLeaving || changes.submit.isPending,
+    changes.submit.submittedAt,
+  );
   useDocumentTitle(person.data?.fullName ?? t('people.title'));
 
   if (person.isPending) return <Skeleton />;
@@ -72,6 +88,17 @@ function Person({ personId }: { readonly personId: string }) {
                 {t(record.staffRoleId === null ? 'person.complete' : 'person.change')}
               </Button>
             )}
+            {may('worker:offboard') && !isClosed && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  offboard.reset();
+                  setLeaving(true);
+                }}
+              >
+                {t('person.offboard')}
+              </Button>
+            )}
             {mayCreate && (
               <Button
                 onClick={() => {
@@ -88,38 +115,54 @@ function Person({ personId }: { readonly personId: string }) {
       {hasLeft && <p className="text-sm text-text-muted">{t('person.left')}</p>}
       <NamesError />
       {hasCompanyLeft && <p className="text-sm text-text-muted">{t('person.companyLeft')}</p>}
-      {papers.isPending ? (
-        <Skeleton />
-      ) : papers.data === undefined ? (
-        <ErrorState
-          title={t('loadFailed')}
-          error={papers.error}
-          onRetry={() => void papers.refetch()}
-        />
-      ) : papers.rows.length === 0 ? (
-        <EmptyState headingLevel={2} title={t('person.none')} />
-      ) : (
-        <div
-          ref={list}
-          role="group"
-          aria-label={t('person.papers')}
-          tabIndex={-1}
-          className="flex flex-col gap-4"
-        >
-          <PaperTable
-            owner={{ personId }}
-            caption={t('person.papers')}
-            papers={papers.rows}
-            changes={changes}
-            mayCreate={mayCreate}
-            mayEdit={may('person_document:edit') && !isClosed}
-            onRenew={(paper) => {
-              changes.renew.reset();
-              setRequest({ renews: paper });
-            }}
+      {/* Always here, so that focus has somewhere to go when the last row is removed. */}
+      <div
+        ref={list}
+        role="group"
+        aria-label={t('person.papers')}
+        tabIndex={-1}
+        className="flex flex-col gap-4"
+      >
+        {papers.isPending ? (
+          <Skeleton />
+        ) : papers.data === undefined ? (
+          <ErrorState
+            title={t('loadFailed')}
+            error={papers.error}
+            onRetry={() => void papers.refetch()}
           />
-          <ShowMore list={papers} />
-        </div>
+        ) : papers.rows.length === 0 ? (
+          <EmptyState headingLevel={2} title={t('person.none')} />
+        ) : (
+          <>
+            <PaperTable
+              owner={{ personId }}
+              caption={t('person.papers')}
+              papers={papers.rows}
+              changes={changes}
+              mayCreate={mayCreate}
+              mayEdit={may('person_document:edit') && !isClosed}
+              onRemove={(paper) => {
+                changes.remove.reset();
+                setRemoving(paper);
+              }}
+              onRenew={(paper) => {
+                changes.renew.reset();
+                setRequest({ renews: paper });
+              }}
+            />
+            <ShowMore list={papers} />
+          </>
+        )}
+      </div>
+      {removing && (
+        <RemoveDraft
+          paper={removing}
+          changes={changes}
+          onClose={() => {
+            setRemoving(undefined);
+          }}
+        />
       )}
       {request && (
         <PaperDialog
@@ -128,6 +171,15 @@ function Person({ personId }: { readonly personId: string }) {
           changes={changes}
           onClose={() => {
             setRequest(undefined);
+          }}
+        />
+      )}
+      {isLeaving && (
+        <OffboardDialog
+          record={record}
+          offboard={offboard}
+          onClose={() => {
+            setLeaving(false);
           }}
         />
       )}

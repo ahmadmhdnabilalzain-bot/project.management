@@ -28,9 +28,9 @@ describe('module of each page', () => {
       id,
       moduleId,
       requiredPermission: project,
-      requiredCompanyPermission,
+      companyPermission,
     } of navEntries) {
-      const requiredPermission = project ?? requiredCompanyPermission;
+      const requiredPermission = project ?? companyPermission;
       if (requiredPermission === undefined) continue;
       const owned: readonly string[] = PRODUCT_MODULES[moduleId].resources;
       for (const permission of [requiredPermission].flat()) {

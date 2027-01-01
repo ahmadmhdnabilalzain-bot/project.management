@@ -137,7 +137,7 @@ export const offboardPersonRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'Offboarded.', schema: personRecordSchema },
-    422: rules,
+    422: problem('PERSON_LAST_DAY_NOT_ALLOWED or PERSON_OFFBOARDED.'),
     ...versioned,
   },
 });
@@ -147,7 +147,15 @@ export const personRecordRoutes = {
     operationId: 'listPersonRecords',
     method: 'get',
     path: PEOPLE,
-    summary: 'The people whose records the company holds (keyset pagination)',
+    summary: 'The people whose records the company holds, by name (keyset pagination)',
+    tags,
+    responses: { 200: { description: 'A page.', schema: personRecordListSchema } },
+  }),
+  search: defineRoute({
+    operationId: 'searchPersonRecords',
+    method: 'post',
+    path: `${PEOPLE}/search`,
+    summary: 'The people found by name or by the end of a paper number (keyset pagination)',
     tags,
     responses: { 200: { description: 'A page.', schema: personRecordListSchema } },
   }),

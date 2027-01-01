@@ -22,6 +22,7 @@ export const HOLDER_PERMISSIONS = [
   'worker:view',
   'worker:create',
   'worker:edit',
+  'worker:offboard',
   'person_document:view',
   'person_document:create',
   'person_document:edit',
@@ -158,13 +159,21 @@ export function fakePapers(server: FakePapers = {}) {
     switch (operationId) {
       case 'listPersonRecords':
         return answer(200, page(people));
+      case 'searchPersonRecords': {
+        const { q } = options.body as { q: string };
+        return answer(200, page(people.filter((p) => p.fullName.includes(q))));
+      }
       case 'getPersonRecord':
         return answer(
           200,
           server.personNow?.() ??
-            (sent('updatePersonRecord').length > 0 ? server.personAfterChange : undefined) ??
+            (sent('updatePersonRecord').length + sent('offboardPerson').length > 0
+              ? server.personAfterChange
+              : undefined) ??
             people.find((p) => p.id === options.params?.['personId']),
         );
+      case 'offboardPerson':
+        return answer(200, server.personAfterChange ?? people[0]);
       case 'updatePersonRecord':
         return answer(200, people[0]);
       case 'createPersonRecord':
@@ -173,8 +182,10 @@ export function fakePapers(server: FakePapers = {}) {
         return answer(
           200,
           page(
-            (hasSubmitted() ? server.papersAfterSubmit : undefined) ??
-              server.papers ?? [passport()],
+            (
+              (hasSubmitted() ? server.papersAfterSubmit : undefined) ??
+              server.papers ?? [passport()]
+            ).filter((p) => !isRemoved(p.id)),
           ),
         );
       case 'listCompanyDocuments':
@@ -282,6 +293,11 @@ export function fakePapers(server: FakePapers = {}) {
     call.mock.calls
       .filter(([route]) => route.operationId === operationId)
       .map(([, options]) => options);
+  function isRemoved(documentId: string) {
+    return sent('removePersonDocument').some(
+      (options) => options?.params?.['documentId'] === documentId,
+    );
+  }
   /** A paper was submitted, by its own call or together with its creation. */
   function hasSubmitted() {
     return (

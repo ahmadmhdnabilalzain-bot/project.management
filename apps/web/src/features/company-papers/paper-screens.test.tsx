@@ -53,6 +53,25 @@ describe('a draft that was left behind', () => {
     });
   });
 
+  it('keeps_focus_on_the_papers_when_the_last_one_is_removed', async () => {
+    await open(PERSON, { papers: [draft] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Passport draft' }));
+
+    await userEvent.click(openDialog().getByRole('button', { name: 'Remove draft' }));
+
+    expect(await screen.findByText('No papers on file')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Papers' })).toHaveFocus();
+  });
+
+  it('keeps_focus_on_the_papers_when_a_submitted_draft_loses_its_button', async () => {
+    await open(PERSON, { papers: [draft], papersAfterSubmit: [passport({ id: draft.id })] });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Submit Passport' }));
+
+    expect(await screen.findByRole('button', { name: 'Renew Passport' })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Papers' })).toHaveFocus();
+  });
+
   it('is_not_offered_for_a_submitted_paper', async () => {
     await open(PERSON);
 
@@ -162,7 +181,7 @@ describe('typed text in a dialog', () => {
     await typeSomething();
 
     await userEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
-    expect(openDialog().getByText('Discard what you typed?')).toBeVisible();
+    expect(openDialog().getByText('Discard what you entered?')).toBeVisible();
     await userEvent.click(openDialog().getByRole('button', { name: 'Keep editing' }));
     expect(openDialog().getByRole('textbox', { name: /Name/ })).toHaveValue('Sami');
 
@@ -234,5 +253,17 @@ describe('the people on a phone', () => {
     expect(row).toHaveTextContent(/Expired/);
     expect(screen.queryByRole('table')).toBeNull();
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('the search for a person', () => {
+  it('asks_the_server_in_the_body_and_says_when_nobody_is_found', async () => {
+    const server = await open('/company/people');
+    const field = await screen.findByRole('searchbox', { name: 'Search by name or number' });
+
+    await userEvent.type(field, 'Nobody{Enter}');
+
+    expect(await screen.findByText('Nobody found')).toBeVisible();
+    expect(server.sent('searchPersonRecords')[0]).toMatchObject({ body: { q: 'Nobody' } });
   });
 });

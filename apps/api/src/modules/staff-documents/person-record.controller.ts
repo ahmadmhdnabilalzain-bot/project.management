@@ -30,6 +30,8 @@ import {
   type PersonRecordList,
   type PersonRecordResponse,
   recordParamSchema,
+  type SearchPersonRecords,
+  searchPersonRecordsSchema,
 } from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
 import { personRecordRoutes as routes } from '@pm/contracts';
@@ -61,6 +63,18 @@ export class PersonRecordController {
     const list = await this.service.list(companyActorOf(request), query);
     setNextLink(reply, request.url, query, list.page.nextCursor);
     return list;
+  }
+
+  @Route(routes.search)
+  @HttpCode(200)
+  @CompanyRoute()
+  @RequirePermission('worker:view', companyPapers)
+  search(
+    @Req() request: FastifyRequest,
+    @Body(new ZodValidationPipe(searchPersonRecordsSchema)) body: SearchPersonRecords,
+  ): Promise<PersonRecordList> {
+    const { q, ...page } = body;
+    return this.service.list(companyActorOf(request), page, q);
   }
 
   @Route(routes.get)

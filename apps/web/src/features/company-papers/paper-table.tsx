@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, DataTable, ErrorState } from '../../components/ui';
-import { RemoveDraft } from './remove-draft';
 import { companyDatedState, paperState, STATE_TONE } from './paper-state';
 import type { Paper, PaperOwner, usePaperChanges } from './queries';
 import { ScanDialog } from './scan-dialog';
@@ -19,6 +18,7 @@ export function PaperTable({
   mayCreate,
   mayEdit,
   onRenew,
+  onRemove,
 }: {
   readonly owner: PaperOwner;
   readonly caption: string;
@@ -27,10 +27,11 @@ export function PaperTable({
   readonly mayCreate: boolean;
   readonly mayEdit: boolean;
   readonly onRenew: (paper: Paper) => void;
+  /** The page asks first: this table is gone when its last row is. */
+  readonly onRemove: (paper: Paper) => void;
 }) {
   const { t } = useTranslation('company-papers');
   const words = usePaperWords();
-  const [removing, setRemoving] = useState<Paper>();
   // By id, so that the dialog follows the paper as the list is read again.
   const [filesOf, setFilesOf] = useState<string>();
   const filed = papers.find((paper) => paper.id === filesOf);
@@ -100,6 +101,7 @@ export function PaperTable({
                   <span className="flex flex-wrap gap-2">
                     {files}
                     <Button
+                      key="submit"
                       size="sm"
                       variant="secondary"
                       aria-label={t('paper.submitNamed', { type })}
@@ -111,12 +113,12 @@ export function PaperTable({
                       {t('paper.submit')}
                     </Button>
                     <Button
+                      key="remove"
                       size="sm"
                       variant="secondary"
                       aria-label={t('paper.removeNamed', { type })}
                       onClick={() => {
-                        changes.remove.reset();
-                        setRemoving(paper);
+                        onRemove(paper);
                       }}
                     >
                       {t('paper.remove')}
@@ -129,6 +131,7 @@ export function PaperTable({
                   {files}
                   {paper.state === 'submitted' && mayCreate && (
                     <Button
+                      key="renew"
                       size="sm"
                       variant="secondary"
                       aria-label={t('paper.renewNamed', { type })}
@@ -153,15 +156,6 @@ export function PaperTable({
           mayRemove={mayEdit}
           onClose={() => {
             setFilesOf(undefined);
-          }}
-        />
-      )}
-      {removing && (
-        <RemoveDraft
-          paper={removing}
-          changes={changes}
-          onClose={() => {
-            setRemoving(undefined);
           }}
         />
       )}

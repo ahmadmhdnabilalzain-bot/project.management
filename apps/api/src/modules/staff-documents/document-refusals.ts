@@ -19,6 +19,10 @@ export const datesInvalid = rule(
   PROBLEM_CODES.documentDatesInvalid,
   'The dates do not fit this document: check the issue and expiry dates.',
 );
+export const lastDayNotAllowed = rule(
+  PROBLEM_CODES.personLastDayNotAllowed,
+  'The last day of service is not one that can be recorded.',
+);
 const offboarded = rule(PROBLEM_CODES.personOffboarded, 'This person has been offboarded.');
 
 /** What the database refuses, by constraint name (the triggers and checks of M11-2a). */

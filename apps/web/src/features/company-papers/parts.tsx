@@ -38,18 +38,21 @@ export function NamesError() {
 }
 
 /**
- * Where focus goes when a dialog closes and the button that opened it is gone, as a renewed
- * paper's is: to the region of `ref`, and not to the top of the page.
+ * Where focus goes when the control that was pressed is gone, as the button of a renewed or
+ * removed paper is: to the region of `ref`, and not to the top of the page. `isOpen` is true while
+ * a dialog or a call is under way; `attempt` changes with each call, so that one answered before
+ * the page drew it as under way is still seen.
  */
-export function useFocusWhenOpenerGone(isOpen: boolean) {
+export function useFocusWhenOpenerGone(isOpen: boolean, attempt = 0) {
   const ref = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(false);
+  const last = useRef({ isOpen: false, attempt });
   // Runs after the dialog's own effect has tried to give focus back.
   useEffect(() => {
-    if (!isOpen && wasOpen.current && document.activeElement === document.body) {
+    const ended = last.current.isOpen || last.current.attempt !== attempt;
+    if (!isOpen && ended && document.activeElement === document.body) {
       ref.current?.focus();
     }
-    wasOpen.current = isOpen;
-  }, [isOpen]);
+    last.current = { isOpen, attempt };
+  }, [isOpen, attempt]);
   return ref;
 }

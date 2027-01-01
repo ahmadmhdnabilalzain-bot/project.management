@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import { VirusScanner } from '../src/modules/attachments/scan/virus-scanner.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
 import { ScriptedScanner } from './support/attachments-fixtures.js';
@@ -242,7 +243,7 @@ describe('the scan of a person’s document', () => {
       'POST',
       employer.path(`${personPath}/offboard`),
       { 'idempotency-key': `"${randomUUID()}"`, 'if-match': `"${String(person.body.rowVersion)}"` },
-      { endOfServiceAt: '2026-12-31' },
+      { endOfServiceAt: dubaiDateOf(new Date()) },
     );
 
     expect(reply.status, reply.text).toBe(200);

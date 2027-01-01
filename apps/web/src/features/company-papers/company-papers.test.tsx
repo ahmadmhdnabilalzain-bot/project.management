@@ -51,6 +51,43 @@ describe('staff papers', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('says_that_leaving_cannot_be_undone_before_it_is_confirmed', async () => {
+    const actor = userEvent.setup();
+    const papers = await open(PERSON, { personAfterChange: person({ status: 'offboarded' }) });
+    await heading(person().fullName);
+
+    await actor.click(await screen.findByRole('button', { name: 'Record as left' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText(/This cannot be undone/)).toBeVisible();
+    await actor.click(dialog.getByRole('button', { name: 'Confirm that they left' }));
+    expect(papers.sent('offboardPerson')).toEqual([]);
+    await actor.type(dialog.getByLabelText(/Last day of work/), '2026-05-31');
+    await actor.click(dialog.getByRole('button', { name: 'Confirm that they left' }));
+
+    expect(await screen.findByText('Left the company. This record is closed.')).toBeVisible();
+    expect(papers.sent('offboardPerson')).toMatchObject([
+      { body: { endOfServiceAt: '2026-05-31' }, ifMatch: person().rowVersion },
+    ]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Papers' })).toHaveFocus();
+    });
+  });
+
+  it('offers_no_one_without_the_permission_to_record_a_departure', async () => {
+    await open(
+      PERSON,
+      {},
+      {
+        companyPermissions: HOLDER_PERMISSIONS.filter((each) => each !== 'worker:offboard'),
+      },
+    );
+
+    await screen.findByRole('button', { name: 'Change job details' });
+
+    expect(screen.queryByRole('button', { name: 'Record as left' })).not.toBeInTheDocument();
+  });
+
   it('lists_people_with_their_company_job_and_the_state_of_their_papers', async () => {
     await open('/company/people', {
       people: [

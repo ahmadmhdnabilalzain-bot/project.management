@@ -3,12 +3,12 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { PersonRecordResponse } from '@pm/contracts';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
-import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
+import { addDays, dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { CompanyActor } from './company-actor.js';
-import { answeringRefusals, datesInvalid } from './document-refusals.js';
-import { PersonRecordService } from './person-record.service.js';
+import { answeringRefusals, lastDayNotAllowed } from './document-refusals.js';
+import { PersonRecordService, type PersonRow } from './person-record.service.js';
 import { personDocuments, personRecords } from './person.schema.js';
 import { notFound } from './staff-documents.errors.js';
 
@@ -31,7 +31,6 @@ export class PersonOffboardingService {
     expected: number,
     endOfServiceAt: string,
   ): Promise<PersonRecordResponse> {
-    if (endOfServiceAt > dubaiDateOf(this.audit.now())) throw datesInvalid(undefined);
     return answeringRefusals(async () => {
       const ofPerson = and(
         eq(personDocuments.personId, personId),
@@ -51,6 +50,7 @@ export class PersonOffboardingService {
         .for('update');
       if (before === undefined) throw notFound();
       assertRowVersionMatches(expected, before.rowVersion);
+      this.requireLastDay(before, endOfServiceAt);
 
       const changed = {
         updatedAt: this.audit.now(),
@@ -90,6 +90,18 @@ export class PersonOffboardingService {
       );
       return this.people.answerOf(tx, actor, after);
     });
+  }
+
+  /**
+   * Not in the future, not before the record was made, and at most a year back. A project roster
+   * is read only inside its project, so an earlier day on one is not counted here.
+   */
+  private requireLastDay(person: PersonRow, lastDay: string): void {
+    const today = dubaiDateOf(this.audit.now());
+    const aYearBack = addDays(today, -365);
+    if (lastDay > today || lastDay < dubaiDateOf(person.createdAt) || lastDay < aYearBack) {
+      throw lastDayNotAllowed(undefined);
+    }
   }
 
   private async record(

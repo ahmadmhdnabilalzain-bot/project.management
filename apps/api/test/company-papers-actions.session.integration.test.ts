@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import { REVEALS_PER_HOUR } from '../src/modules/staff-documents/person-document-reveal.js';
 import {
   type Company,
@@ -214,6 +214,46 @@ describe('revealing the number of a document', () => {
     expect(refused.text).not.toContain(NUMBER);
   });
 
+  it('counts only the last hour toward the limit', async () => {
+    const officer = await world.signedIn(['hr_officer']);
+    const person = await world.newPerson(officer);
+    const draft = await officer.post(`people/${person.id}/documents`, {
+      documentTypeId: await world.typeId('P-PASSPORT'),
+      number: NUMBER,
+      expiryDate: '2030-01-01',
+    });
+    const path = `people/${person.id}/documents/${draft.body.id}`;
+    await Promise.all(Array.from({ length: REVEALS_PER_HOUR }, () => reveal(officer, path)));
+    expect((await reveal(officer, path)).status).toBe(429);
+    // The log is append-only for the product; the test moves the clock of those entries.
+    await world.run(`alter table audit_event disable trigger user`);
+    await world.run(
+      `update audit_event set occurred_at = occurred_at - interval '61 minutes' where actor_id = $1`,
+      [officer.who.userId],
+    );
+    await world.run(`alter table audit_event enable trigger user`);
+
+    expect((await reveal(officer, path)).status).toBe(200);
+  });
+
+  it('shows no number to a suspended company', async () => {
+    const officer = await world.signedIn(['hr_officer']);
+    const person = await world.newPerson(officer);
+    const draft = await officer.post(`people/${person.id}/documents`, {
+      documentTypeId: await world.typeId('P-PASSPORT'),
+      number: NUMBER,
+      expiryDate: '2030-01-01',
+    });
+    await world.run(`update participants set status = 'suspended' where id = $1`, [
+      officer.who.participantId,
+    ]);
+
+    const refused = await reveal(officer, `people/${person.id}/documents/${draft.body.id}`);
+
+    expect(refused.status).toBe(403);
+    expect(refused.text).not.toContain(NUMBER);
+  });
+
   it('stops at the hourly limit of one person, and says when to try again', async () => {
     const officer = await world.signedIn(['hr_officer']);
     const person = await world.newPerson(officer);
@@ -315,10 +355,59 @@ describe('offboarding a person', () => {
     const missing = await offboard(hr, person.id, 1, {});
     const stale = await offboard(hr, person.id, 7);
 
-    expect([future.status, future.body.code]).toEqual([422, 'DOCUMENT_DATES_INVALID']);
+    expect([future.status, future.body.code]).toEqual([422, 'PERSON_LAST_DAY_NOT_ALLOWED']);
     expect(missing.status).toBe(400);
     expect([stale.status, stale.body.code]).toEqual([409, 'STALE_VERSION']);
     expect((await hr.get(`people/${person.id}`)).body).toMatchObject({ status: 'active' });
+  });
+
+  const daysAgo = (days: number) => addDays(today(), -days);
+
+  /** A person whose record was made `days` ago. */
+  async function enteredDaysAgo(days: number) {
+    const person = await world.newPerson(hr);
+    await world.run(
+      `update person_record set created_at = now() - make_interval(days => $2) where id = $1`,
+      [person.id, days],
+    );
+    return person;
+  }
+
+  it('refuses a last day before the record was made', async () => {
+    const person = await enteredDaysAgo(30);
+
+    const before = await offboard(hr, person.id, 1, { endOfServiceAt: daysAgo(31) });
+    const done = await offboard(hr, person.id, 1, { endOfServiceAt: daysAgo(30) });
+
+    expect([before.status, before.body.code]).toEqual([422, 'PERSON_LAST_DAY_NOT_ALLOWED']);
+    expect(done.status, done.text).toBe(200);
+  });
+
+  it('refuses a last day more than a year back', async () => {
+    const person = await enteredDaysAgo(800);
+
+    const refused = await offboard(hr, person.id, 1, { endOfServiceAt: daysAgo(366) });
+    const done = await offboard(hr, person.id, 1, { endOfServiceAt: daysAgo(365) });
+
+    expect([refused.status, done.status]).toEqual([422, 200]);
+  });
+
+  it('lets a person who comes back have a new record, and not a second open one', async () => {
+    const person = await world.newPerson(hr);
+    const again = () =>
+      world.run(
+        `insert into person_record (tenant_id, owner_org_id, employer_org_id, subject_kind,
+                                    worker_id, is_synthetic, created_by, updated_by)
+         select tenant_id, owner_org_id, employer_org_id, subject_kind, worker_id, is_synthetic,
+                created_by, updated_by
+           from person_record where id = $1`,
+        [person.id],
+      );
+    await expect(again()).rejects.toThrow('person_record_worker_unique');
+
+    expect((await offboard(hr, person.id)).status).toBe(200);
+
+    await expect(again()).resolves.toBeDefined();
   });
 
   it.each([

@@ -114,11 +114,12 @@ describe('a person in the list', () => {
       submit: true,
     });
     // A draft does not count, however soon it ends.
-    await hr.post(base, {
-      documentTypeId: await world.typeId('P-VISA'),
+    const draft = await hr.post(base, {
+      documentTypeId: await world.typeId('P-RESVISA'),
       number: '1',
       expiryDate: '2027-02-01',
     });
+    expect([draft.status, draft.body.state]).toEqual([201, 'draft']);
 
     const listed = (await hr.get('people')).body.data.find(
       (row) => row.id === person.id,
@@ -140,5 +141,101 @@ describe('a person in the list', () => {
     };
 
     expect(read.papers.next).toBeNull();
+  });
+});
+
+describe('the pages of the expiry watch', () => {
+  it('loses no paper when two fall due on the same day', async () => {
+    const person = await world.newPerson(hr);
+    const base = `people/${person.id}/documents`;
+    // The earliest date on the watch, so that these two lead it.
+    const made = [
+      await hr.post(base, await passport({ submit: true, expiryDate: '2001-01-01' })),
+      await hr.post(base, {
+        documentTypeId: await world.typeId('P-EID'),
+        number: '784-2',
+        expiryDate: '2001-01-01',
+        submit: true,
+      }),
+    ];
+    expect(made.map((answer) => answer.status)).toEqual([201, 201]);
+
+    const first = (await hr.get('expiry-watch?limit=1')).body as unknown as Watch;
+    const second = (await hr.get(`expiry-watch?limit=1&cursor=${first.page.nextCursor ?? ''}`))
+      .body as unknown as Watch;
+
+    expect([first.data[0]?.documentId, second.data[0]?.documentId].sort()).toEqual(
+      made.map((answer) => answer.body.id).sort(),
+    );
+  });
+});
+
+interface Watch {
+  readonly data: readonly { readonly documentId: string }[];
+  readonly page: { readonly nextCursor: string | null };
+}
+
+describe('the list of people', () => {
+  interface Listed {
+    readonly data: readonly { readonly id: string; readonly fullName: string }[];
+    readonly page: { readonly nextCursor: string | null };
+  }
+  let holder: Company;
+  const ids = new Map<string, string>();
+
+  beforeAll(async () => {
+    holder = await world.signedIn(['hr_officer']);
+    for (const name of ['Zayed Noor', 'amal Haddad', 'Bilal Saeed']) {
+      ids.set(name, (await world.newPerson(holder, { fullName: name })).id);
+    }
+    const made = await holder.post(
+      `people/${ids.get('Bilal Saeed') ?? ''}/documents`,
+      await passport({ submit: true, number: 'K1239876' }),
+    );
+    expect(made.status).toBe(201);
+  });
+
+  const names = (listed: Listed) => listed.data.map((row) => row.fullName);
+  const search = async (body: object) => {
+    const answer = await holder.post('people/search', body);
+    expect(answer.status).toBe(200);
+    return answer.body as unknown as Listed;
+  };
+
+  it('is_ordered_by_name_without_regard_to_case_across_its_pages', async () => {
+    const seen: string[] = [];
+    let cursor = '';
+    do {
+      const page = (await holder.get(`people?limit=1${cursor}`)).body as unknown as Listed;
+      seen.push(...names(page));
+      cursor = page.page.nextCursor === null ? '' : `&cursor=${page.page.nextCursor}`;
+    } while (cursor !== '' && seen.length < 10);
+
+    expect(seen).toEqual(['amal Haddad', 'Bilal Saeed', 'Zayed Noor']);
+  });
+
+  it('finds_by_part_of_a_name_and_pages_what_it_finds', async () => {
+    const first = await search({ q: 'ED', limit: 1 });
+    const second = await search({ q: 'ED', limit: 1, cursor: first.page.nextCursor });
+
+    expect([...names(first), ...names(second)]).toEqual(['Bilal Saeed', 'Zayed Noor']);
+    expect(second.page.nextCursor).toBeNull();
+  });
+
+  it('takes_the_wildcards_of_the_database_as_letters', async () => {
+    expect(names(await search({ q: '%%' }))).toEqual([]);
+  });
+
+  it('finds_by_the_digits_a_paper_number_ends_in', async () => {
+    expect(names(await search({ q: '9876' }))).toEqual(['Bilal Saeed']);
+    expect(names(await search({ q: '1239' }))).toEqual([]);
+  });
+
+  it('shows_another_company_nobody', async () => {
+    const other = await world.signedIn(['hr_officer']);
+
+    const found = await other.post('people/search', { q: 'Bilal' });
+
+    expect([found.status, (found.body as unknown as Listed).data]).toEqual([200, []]);
   });
 });
