@@ -13,6 +13,8 @@ export const FILE_LIMITS = {
   calendars: 200,
   /** Dated exceptions of one calendar, what it inherits included. */
   calendarDates: 4000,
+  /** Days expanded from the calendars of one file, all together. */
+  calendarDatesInFile: 100_000,
   /** Characters of one `clndr_data` value. */
   calendarText: 500_000,
 } as const;
