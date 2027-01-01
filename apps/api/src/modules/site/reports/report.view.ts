@@ -23,7 +23,11 @@ export const toSummary = (report: ReportRow): DsrSummary => ({
 export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
   rows.map((row) => toSummary(row.report));
 
-export function toDsr(family: ReportFamily): Dsr {
+/**
+ * The report as `viewerOrgId` reads it. `typedManpower` is the compiler's input and goes back to
+ * that company only: once sent, the numbers that count are in `manpower`, whoever reads.
+ */
+export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
   const { report, weather, sections, workLines, evidence, manpower } = family;
   return {
     ...toSummary(report),
@@ -96,6 +100,6 @@ export function toDsr(family: ReportFamily): Dsr {
     manpowerSource: report.manpowerSource as Dsr['manpowerSource'],
     manpowerCountedAt: iso(report.manpowerCountedAt),
     manpowerIncomplete: report.manpowerIncomplete,
-    typedManpower: report.typedManpower,
+    typedManpower: report.ownerOrgId === viewerOrgId ? report.typedManpower : [],
   };
 }

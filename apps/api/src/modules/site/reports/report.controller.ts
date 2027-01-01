@@ -52,10 +52,15 @@ import { toDsr, toSummaries } from './report.view.js';
 const id = new ZodValidationPipe(z.uuid());
 const day = new ZodValidationPipe(z.iso.date());
 
-const answer = (reply: FastifyReply, family: ReportFamily, created?: boolean): Dsr => {
+const answer = (
+  request: FastifyRequest,
+  reply: FastifyReply,
+  family: ReportFamily,
+  created?: boolean,
+): Dsr => {
   if (created !== undefined) reply.status(created ? 201 : 200);
   reply.header('etag', formatRowVersionEtag(family.report.rowVersion));
-  return toDsr(family);
+  return toDsr(family, principalOf(request).orgId);
 };
 
 const sectionOf = (
@@ -83,7 +88,7 @@ export class ReportController {
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<Dsr> {
     const target = { principal: principalOf(request), projectId, reportId };
-    return answer(reply, await this.sending.submit(target, parseIfMatch(ifMatch)));
+    return answer(request, reply, await this.sending.submit(target, parseIfMatch(ifMatch)));
   }
 
   @Route(listDsrRoute)
@@ -105,7 +110,7 @@ export class ReportController {
     @Param('reportId', id) reportId: string,
   ): Promise<Dsr> {
     const target = { principal: principalOf(request), projectId, reportId };
-    return answer(reply, await this.reports.get(target));
+    return answer(request, reply, await this.reports.get(target));
   }
 
   @Route(ensureDsrRoute)
@@ -119,7 +124,7 @@ export class ReportController {
   ): Promise<Dsr> {
     const principal = principalOf(request);
     const made = await this.reports.ensure({ principal, projectId, reportDate, body });
-    return answer(reply, made.family, made.created);
+    return answer(request, reply, made.family, made.created);
   }
 
   @Route(updateDsrRoute)
@@ -133,7 +138,7 @@ export class ReportController {
     @Body(new ZodValidationPipe(updateDsrRequestSchema)) body: UpdateDsrRequest,
   ): Promise<Dsr> {
     const target = { principal: principalOf(request), projectId, reportId };
-    return answer(reply, await this.reports.update(target, parseIfMatch(ifMatch), body));
+    return answer(request, reply, await this.reports.update(target, parseIfMatch(ifMatch), body));
   }
 
   @Route(putDsrWeatherRoute)
@@ -146,7 +151,7 @@ export class ReportController {
     @Body(new ZodValidationPipe(putDsrWeatherRequestSchema)) body: PutDsrWeatherRequest,
   ): Promise<Dsr> {
     const target = { principal: principalOf(request), projectId, reportId };
-    return answer(reply, await this.reports.putWeather(target, body.typed));
+    return answer(request, reply, await this.reports.putWeather(target, body.typed));
   }
 
   @Route(openDsrSectionRoute)
@@ -160,7 +165,7 @@ export class ReportController {
   ): Promise<Dsr> {
     const principal = principalOf(request);
     const made = await this.sections.open(principal, projectId, reportId, body.organisationId);
-    return answer(reply, made.family, made.created);
+    return answer(request, reply, made.family, made.created);
   }
 
   @Route(updateDsrSectionRoute)
@@ -174,7 +179,7 @@ export class ReportController {
     @Body(new ZodValidationPipe(updateDsrSectionRequestSchema)) body: UpdateDsrSectionRequest,
   ): Promise<Dsr> {
     const target = sectionOf(request, projectId, sectionId);
-    return answer(reply, await this.sections.update(target, parseIfMatch(ifMatch), body));
+    return answer(request, reply, await this.sections.update(target, parseIfMatch(ifMatch), body));
   }
 
   @Route(submitDsrSectionRoute)
@@ -187,7 +192,7 @@ export class ReportController {
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<Dsr> {
     const target = sectionOf(request, projectId, sectionId);
-    return answer(reply, await this.sections.submit(target, parseIfMatch(ifMatch)));
+    return answer(request, reply, await this.sections.submit(target, parseIfMatch(ifMatch)));
   }
 
   @Route(returnDsrSectionRoute)
@@ -200,7 +205,7 @@ export class ReportController {
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<Dsr> {
     const target = sectionOf(request, projectId, sectionId);
-    return answer(reply, await this.sections.sendBack(target, parseIfMatch(ifMatch)));
+    return answer(request, reply, await this.sections.sendBack(target, parseIfMatch(ifMatch)));
   }
 
   @Route(addDsrWorkLineRoute)
@@ -213,7 +218,7 @@ export class ReportController {
     @Body(new ZodValidationPipe(addDsrWorkLineRequestSchema)) body: AddDsrWorkLineRequest,
   ): Promise<Dsr> {
     const made = await this.sections.addLine(sectionOf(request, projectId, sectionId), body);
-    return answer(reply, made.family, made.created);
+    return answer(request, reply, made.family, made.created);
   }
 
   @Route(updateDsrWorkLineRoute)
@@ -229,7 +234,7 @@ export class ReportController {
   ): Promise<Dsr> {
     const target = sectionOf(request, projectId, sectionId);
     const version = parseIfMatch(ifMatch);
-    return answer(reply, await this.sections.updateLine(target, lineId, version, body));
+    return answer(request, reply, await this.sections.updateLine(target, lineId, version, body));
   }
 
   @Route(removeDsrWorkLineRoute)
@@ -243,7 +248,11 @@ export class ReportController {
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<Dsr> {
     const target = sectionOf(request, projectId, sectionId);
-    return answer(reply, await this.sections.removeLine(target, lineId, parseIfMatch(ifMatch)));
+    return answer(
+      request,
+      reply,
+      await this.sections.removeLine(target, lineId, parseIfMatch(ifMatch)),
+    );
   }
 
   @Route(addDsrEvidenceRoute)
@@ -256,6 +265,6 @@ export class ReportController {
     @Body(new ZodValidationPipe(addDsrEvidenceRequestSchema)) body: AddDsrEvidenceRequest,
   ): Promise<Dsr> {
     const made = await this.sections.addEvidence(sectionOf(request, projectId, sectionId), body);
-    return answer(reply, made.family, made.created);
+    return answer(request, reply, made.family, made.created);
   }
 }
