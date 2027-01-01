@@ -10,7 +10,7 @@ import { unexpectedAnswer } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
 import { saveFile } from '../document-control/file-access';
-import { useOperationKey } from './operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 import { submittalsKey } from './submittal-queries';
 
 /** A document is usually there within seconds: ask often for a minute, then rarely, then stop. */

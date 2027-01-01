@@ -18,7 +18,7 @@ export function Bar({
   readonly site: Site;
   readonly place: Place;
 }) {
-  const { t, date, percent, data } = site;
+  const { t, planDate: date, percent, data } = site;
   const { at, span } = place;
 
   if (row.kind === 'milestones') {
@@ -94,7 +94,7 @@ function Diamonds({
   readonly site: Site;
   readonly at: Place['at'];
 }) {
-  const { t, date, percent } = site;
+  const { t, planDate: date, percent } = site;
   const forecast = milestone.actual_day ?? milestone.forecast_day;
   const slipped = forecast > milestone.baseline_day && milestone.status === 'slipping';
   const diamond = (day: number, look: string) => (

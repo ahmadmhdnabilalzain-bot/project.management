@@ -15,6 +15,7 @@ import type { Side } from './side';
  */
 const TILES: Readonly<Record<Side, readonly string[]>> = {
   developer: [
+    'money.decisions',
     'waiting',
     'handover',
     'authority.inspections',

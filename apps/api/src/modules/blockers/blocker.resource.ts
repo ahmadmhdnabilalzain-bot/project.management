@@ -1,10 +1,10 @@
+import { idParamSchema } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
   type ResourceResolver,
 } from '../../platform/authz/index.js';
-import { idParamSchema } from './blocker.contract.js';
 import { anywhere, blockerResources } from './blocker.visibility.js';
 
 /** Loads the path of a live location of the project. Set by the module on start-up. */
@@ -36,6 +36,7 @@ const projectResource =
     return at === null ? undefined : anywhere(at.principal, at.projectId, permission);
   };
 
+export const choicesResource = projectResource('blocker:create');
 export const readResource = projectResource('blocker:view');
 export const editResource = projectResource('blocker:edit');
 export const closeResource = projectResource('blocker:close');

@@ -833,6 +833,14 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - Every record that one company sends to another on a project (submittals, requests for information, and what follows) is read by the client side and the main consultants through `copy` grants (L-083). They read no draft, no private note and no amount that L-062, L-086 or L-090 hides, and they never write.
 - The dates of a contract in the example data are fixed. What stands around "today" moves with the day the demo is opened.
 
+### Site blockers and pins, decided on 23 December
+
+- The words, the impact and the days of a blocker can be edited until the first acknowledgement, and never after it, also when a reassignment has cleared it. The database holds the rule.
+- The directory of a register names only the companies the reader's own company may name, and those on records it sees. Record-only and removed companies beyond that are not listed.
+- A file on a blocker shows the company and the date. A closed or cancelled blocker takes no new file.
+- A pin on a drawing is moved only by the company that placed it, and stands only on a published revision.
+- A role that can see any amount counts as a money role (§32, "Who sets up a project"), the project manager included.
+
 ### Removal of a company from a project
 
 - A removal needs `participant:hand_over` and `participant:remove`. The project director and the lead consultant's design manager hold both; the client's representative sees the preview only.
@@ -876,6 +884,18 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Documents and email (L-083)
 
 - A document leaves by email only when a person sends it to the recorded contact of a subcontractor, and never with a priced file. The sending is logged.
+
+### Minutes and actions of a meeting (L-083, plan in #411)
+
+- The order is: draft, items and issue for comment; then the actions; then comments, approval, the PDF, and the latest minutes for a company that joins later.
+- Issued minutes name the office staff who attended to every company that reads them. For a company without a login only the company is named.
+- An action names the responsible company, and a person only inside that company; its due date; the company that checks it and the day of the check. It is open, reported done, accepted, or sent back with a reason. Not done on the day of the check, it is overdue for both sides and waits in My Work of both.
+- Nothing accepts itself: approval of minutes is a person's act until the engine has a guard for open comments.
+
+### Payment claims, status only (L-062, #477)
+
+- A draft claim stays inside the contractor. The client and the consultants see a claim from the moment it is submitted: stage, holder, due date and delay, never an amount.
+- The list shows unpaid claims first and says when it is cut. A claim the reminder job cannot act for never holds up the ones behind it.
 
 ### Containers
 

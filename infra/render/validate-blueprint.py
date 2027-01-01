@@ -12,7 +12,8 @@ Needs `pip install pyyaml jsonschema`. Beyond the schema it checks what the sche
 * no environment variable holds a literal that looks like a credential;
 * any variable whose name matches PASSWORD, SECRET, TOKEN, KEY or _URL is never a
   literal: it must be `sync: false`, `generateValue: true` or `fromService`;
-* every variable has a value, `sync: false`, `generateValue` or `fromService`.
+* every variable has a value, `sync: false`, `generateValue` or `fromService`;
+* no `dockerCommand` or `preDeployCommand` holds a quote character: Render reads none.
 
 The checks live in `validate()` so tests can call them on in-memory blueprints.
 """
@@ -35,9 +36,19 @@ SUSPICIOUS_VALUE = re.compile(r"(://[^\s/:@]+:[^\s/@]+@|AKIA[0-9A-Z]{16}|-----BE
 # are not a credential: these exact keys carry public identifiers, not secrets.
 # (Every entry is a reviewed exception.)
 ALLOWED_LITERAL_KEYS: frozenset = frozenset(
-    # The name of a key provider, not a key.
-    {"CRYPTO_KEY_PROVIDER"}
+    # The name of a key provider, the id of a key pair and a variable that says how file
+    # addresses are written: none of them is a key.
+    {"CRYPTO_KEY_PROVIDER", "EVENTS_SIGNING_KEY_ID"}
 )
+
+
+def all_services(blueprint: dict) -> list:
+    """Every service, wherever it is declared: at the top, or in a project's environment."""
+    services = list(blueprint.get("services", []))
+    for project in blueprint.get("projects", []):
+        for environment in project.get("environments", []):
+            services += environment.get("services", [])
+    return services
 
 
 def validate(blueprint: dict, schema: dict) -> list:
@@ -51,12 +62,19 @@ def validate(blueprint: dict, schema: dict) -> list:
         location = "/".join(str(part) for part in error.absolute_path) or "(root)"
         problems.append(f"schema: {location}: {error.message}")
 
-    services = list(blueprint.get("services", []))
+    services = all_services(blueprint)
     names = {item["name"]: item["type"] for item in services if "name" in item}
     if len(names) != len(services):
         problems.append("duplicate service names")
 
     for service in services:
+        # Render does not parse quotes: a quoted script arrives as one word and is "not found".
+        for field in ("dockerCommand", "preDeployCommand"):
+            if re.search(r"[\"'`]", str(service.get(field, ""))):
+                problems.append(
+                    f"{service.get('name')}.{field}: holds a quote character, which Render does "
+                    "not read; write it without quotes (/bin/sh -c command args)"
+                )
         for var in service.get("envVars", []):
             where = f"{service.get('name')}.{var.get('key')}"
             reference = var.get("fromService")
@@ -106,7 +124,7 @@ def main(argv: list) -> int:
         for problem in problems:
             print(f"  {problem}")
         return 1
-    services = blueprint.get("services", [])
+    services = all_services(blueprint)
     print(
         f"OK: {blueprint_path} is valid "
         f"({len(services)} resources: {', '.join(sorted(s['name'] for s in services))})"

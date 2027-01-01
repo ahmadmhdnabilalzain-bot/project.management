@@ -14,6 +14,6 @@ const entryModules = import.meta.glob<NavEntry | readonly NavEntry[]>(
 );
 
 export function createAppNavRegistry(): NavRegistry {
-  // A feature with several pages exports a list.
+  // A feature with several screens exports a list.
   return createNavRegistry(Object.values(entryModules).flat());
 }

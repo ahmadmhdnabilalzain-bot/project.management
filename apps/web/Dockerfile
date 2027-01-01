@@ -65,9 +65,13 @@ ENV XDG_DATA_HOME=/tmp/caddy \
 
 COPY --from=build /repo/apps/web/dist /srv
 COPY infra/edge/Caddyfile /etc/caddy/Caddyfile
+# `none` leaves the site as it is. The demo's blueprint sets `demo`, which puts the whole site
+# behind its private link. No other build sets this (scripts/tests/test_demo_entry_guards.py).
+ARG EDGE_GATE=none
+COPY infra/edge/gates/${EDGE_GATE}/ /etc/caddy/gate/
 
 # Readable by group 0 and everyone, writable by root only (random UID in group 0 on OpenShift).
-RUN chown -R 0:0 /srv /etc/caddy/Caddyfile && chmod -R u=rwX,g=rX,o=rX /srv /etc/caddy/Caddyfile
+RUN chown -R 0:0 /srv /etc/caddy/Caddyfile /etc/caddy/gate && chmod -R u=rwX,g=rX,o=rX /srv /etc/caddy/Caddyfile /etc/caddy/gate
 
 # Numeric (matches `app` above), so Kubernetes can verify `runAsNonRoot`. OpenShift
 # assigns a random UID in group 0 instead: /tmp/caddy is group-0 writable (g=u), and

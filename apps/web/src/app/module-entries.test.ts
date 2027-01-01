@@ -33,7 +33,9 @@ describe('module of each page', () => {
       const requiredPermission = project ?? requiredCompanyPermission;
       if (requiredPermission === undefined) continue;
       const owned: readonly string[] = PRODUCT_MODULES[moduleId].resources;
-      expect(owned, id).toContain(requiredPermission.split(':')[0]);
+      for (const permission of [requiredPermission].flat()) {
+        expect(owned, id).toContain(permission.split(':')[0]);
+      }
     }
   });
 });

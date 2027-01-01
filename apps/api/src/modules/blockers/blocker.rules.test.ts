@@ -1,5 +1,6 @@
 import {
   BLOCKER_CAUSE_CLASSES,
+  BLOCKER_HISTORY_KINDS,
   BLOCKER_IMPACT_LEVELS,
   BLOCKER_REASON_CATEGORIES,
   BLOCKER_SOURCE_KINDS,
@@ -60,6 +61,7 @@ describe('blocker rules', () => {
   });
 
   it('keeps the database value lists equal to the contract lists', () => {
+    expect(schema.BLOCKER_UPDATE_KINDS).toEqual(BLOCKER_HISTORY_KINDS);
     expect(schema.BLOCKER_REASON_VALUES).toEqual(BLOCKER_REASON_CATEGORIES);
     expect(schema.BLOCKER_IMPACT_VALUES).toEqual(BLOCKER_IMPACT_LEVELS);
     expect(schema.BLOCKER_STATUS_VALUES).toEqual(BLOCKER_STATUSES);

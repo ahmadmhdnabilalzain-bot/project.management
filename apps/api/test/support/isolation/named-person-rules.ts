@@ -30,6 +30,9 @@ export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
   'public.users.mobile': "a signed-in user's own contact number, not a worker's record",
   'public.grt_signature_event.subject_id':
     'the id of the grt_signed_subject row, the record that was signed, not of a person',
+  'public.drawing_pins.subject_id': 'the id of the record pinned on a drawing, not of a person',
+  'public.position_holder.contact_work_phone':
+    "the work number of a named contact on a seat of the organisation chart (seats refuse worker roles), shown as the holder's contact visibility allows",
 };
 
 /** A column that names a worker or carries their contact or identity data. */

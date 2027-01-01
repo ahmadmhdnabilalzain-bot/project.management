@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The entry's folder, and the packages and manifests Node resolves its imports through. */
-function readablePaths(entry: URL): string[] {
+export function readablePaths(entry: URL): string[] {
   let folder = dirname(fileURLToPath(entry));
   const paths = [folder];
   for (;;) {

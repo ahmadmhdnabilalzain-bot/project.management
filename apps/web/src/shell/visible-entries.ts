@@ -30,7 +30,11 @@ export function useVisibleEntries(): readonly VisibleEntry[] {
   const visible = [...registry.entries(), ...showcase]
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
     .filter((entry) => isEnabled(entry.moduleId))
-    .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission))
+    .filter(
+      (entry) =>
+        entry.requiredPermission === undefined ||
+        [entry.requiredPermission].flat().some((permission) => can(permission)),
+    )
     .filter(
       (entry) =>
         entry.requiredCompanyPermission === undefined ||

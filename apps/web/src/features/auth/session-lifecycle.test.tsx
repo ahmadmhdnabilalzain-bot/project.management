@@ -202,6 +202,21 @@ describe('leaving and coming back', () => {
 });
 
 describe('screens before the app', () => {
+  it('sends someone who pressed Back after signing out to sign in, not to an error', async () => {
+    window.sessionStorage.setItem('pm.signin.started', String(Date.now()));
+    const entries = vi
+      .spyOn(window.performance, 'getEntriesByType')
+      .mockReturnValue([{ type: 'back_forward' } as unknown as PerformanceEntry]);
+
+    const { assign } = await renderApp({ user: null });
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith(expect.stringContaining('/auth/login'));
+    });
+    expect(screen.queryByRole('heading', { name: /Sign-in failed/ })).not.toBeInTheDocument();
+    entries.mockRestore();
+  });
+
   it('opens system status when the session cannot be read', async () => {
     await renderApp({
       user: refusal(503, 'SESSION_STORE_UNAVAILABLE', 'getSession'),
