@@ -61,6 +61,22 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'authority_inspections.status': { notFreeText: 'CHECK list' },
   'authority_visit_notices.notice': { notFreeText: 'CHECK list' },
+  'authority_penalties.cause': {
+    guardedBy: 'AuthorityPenaltyService.create: MoneyGuard.checkAll',
+  },
+  'authority_penalties.kind': { notFreeText: 'CHECK list' },
+  'authority_penalties.legal_basis_text': {
+    guardedBy: 'AuthorityPenaltyService.create: MoneyGuard.checkAll',
+  },
+  'authority_penalties.ref': { notFreeText: 'issued by NumberingService' },
+  'authority_penalties.status': { notFreeText: 'CHECK list' },
+  'authority_penalties.status_reason': {
+    guardedBy: 'AuthorityPenaltyService.changeStatus: MoneyGuard.checkAll',
+  },
+  'authority_penalty_amounts.currency': { notFreeText: 'one code in the contract (AED)' },
+  'authority_penalty_amounts.receipt_no': {
+    notFreeText: 'stored with the amount, on a row only the amount parties read',
+  },
   'authority_project_profiles.attributes': {
     notFreeText: 'closed names with enum, number or boolean values (projectAttributesSchema)',
   },
