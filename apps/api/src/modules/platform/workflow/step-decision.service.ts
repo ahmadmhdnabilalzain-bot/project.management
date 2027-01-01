@@ -206,7 +206,14 @@ export class StepDecisionService {
     // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
     const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
       definition.permission) as Permission;
-    const actingFor = await this.dependencies.engine.actingFor(tx, state, step, request.actor);
+    const actingFor = await this.dependencies.engine.actingFor(
+      tx,
+      state,
+      step,
+      request.actor,
+      // A question has no outcome; the step's own permission guards it.
+      request.outcome,
+    );
     const resource: ResourceContext = {
       ...(await module.policyResource(tx, record)),
       tenantId: state.tenantId,

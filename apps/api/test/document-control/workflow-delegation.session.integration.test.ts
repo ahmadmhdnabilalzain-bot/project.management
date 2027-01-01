@@ -10,6 +10,8 @@ import {
   startStory,
   stopStory,
   userOf,
+  type Person,
+  waitingFor,
 } from './submittal-story.fixture.js';
 
 /** A reviewer on leave hands their steps to a colleague, through real sessions (ADR-0014 D2). */
@@ -36,9 +38,26 @@ const delegate = (who: 'resident' | 'developer' | 'manager', to: string, body: o
     body: { delegateUserId: to, startsOn: day(0), endsOn: day(5), ...body },
   });
 
-const itemsOf = async (userId: string): Promise<number> =>
+/** Stored items only: a delegation copies none, so a copy can never outlive it or hold a step. */
+const storedItemsOf = async (userId: string): Promise<number> =>
   (await run(`select 1 from work_item where owner_user_id = $1 and status = 'open'`, [userId])).rows
     .length;
+
+const listed = async (who: Person): Promise<number> => (await waitingFor(who)).length;
+
+const moveDelegation = (id: string, startsOn: string, endsOn: string) =>
+  run(`update workflow_delegation set starts_on = $2, ends_on = $3 where id = $1`, [
+    id,
+    startsOn,
+    endsOn,
+  ]);
+
+const seatOf = (userId: string, roleKey: string, disciplines: string) =>
+  run(
+    `update project_member_roles r set role_key = $2, abac_conditions = $3
+       from project_members m where m.id = r.project_member_id and m.user_id = $1`,
+    [userId, roleKey, `{"disciplines": ${disciplines}, "locations": "all"}`],
+  );
 
 const audited = async (action: string): Promise<number> =>
   (await run(`select 1 from audit_event where action = $1`, [action])).rows.length;
@@ -84,7 +103,7 @@ describe('handing your review to a colleague', () => {
 
     const later = await delegate('resident', userOf('deputy'), { startsOn: day(2) });
     expect(later.statusCode, later.body).toBe(201);
-    expect(await itemsOf(userOf('deputy'))).toBe(0);
+    expect(await listed('deputy')).toBe(0);
     expect(
       (await decide('deputy', submittal, APPROVE, await openStep('resident', submittal)))
         .statusCode,
@@ -94,7 +113,8 @@ describe('handing your review to a colleague', () => {
   it('shows the colleague what waits, and takes it back when it is ended', async () => {
     const granted = await delegate('resident', userOf('deputy'));
     expect(granted.statusCode, granted.body).toBe(201);
-    expect(await itemsOf(userOf('deputy'))).toBe(1);
+    expect(await listed('deputy')).toBe(1);
+    expect(await storedItemsOf(userOf('deputy'))).toBe(0);
     expect(await audited('workflow.delegated')).toBeGreaterThan(0);
     expect(await offered('deputy')).toBeGreaterThan(0);
     const { id } = granted.json<{ id: string }>();
@@ -108,7 +128,7 @@ describe('handing your review to a colleague', () => {
 
     const ended = await call('resident', 'DELETE', `/workflow/delegations/${id}`);
     expect(ended.statusCode, ended.body).toBe(204);
-    expect(await itemsOf(userOf('deputy'))).toBe(0);
+    expect(await listed('deputy')).toBe(0);
     expect(await offered('deputy')).toBe(0);
     expect(await audited('workflow.delegation_revoked')).toBe(1);
     expect(
@@ -117,20 +137,59 @@ describe('handing your review to a colleague', () => {
     ).toBe(403);
   });
 
+  it('follows the dates of the delegation with nothing else to happen', async () => {
+    const granted = await delegate('resident', userOf('deputy'), { startsOn: day(2) });
+    const { id } = granted.json<{ id: string }>();
+    expect(await listed('deputy')).toBe(0);
+
+    await moveDelegation(id, day(0), day(5));
+    expect(await listed('deputy')).toBe(1);
+
+    await moveDelegation(id, day(-3), day(-1));
+    expect(await listed('deputy')).toBe(0);
+    expect(await offered('deputy')).toBe(0);
+  });
+
+  it.each([
+    ['role', 'lead_consultant_document_controller', '"all"'],
+    ['discipline', 'resident_engineer', '["ZZ"]'],
+  ])(
+    'gives the colleague nothing once the %s of the person acted for no longer allows it',
+    async (_what, roleKey, disciplines) => {
+      const granted = await delegate('resident', userOf('deputy'));
+      expect(granted.statusCode, granted.body).toBe(201);
+      const step = await openStep('resident', submittal);
+      await seatOf(userOf('resident'), roleKey, disciplines);
+      try {
+        expect(await listed('deputy')).toBe(0);
+        expect(await offered('deputy')).toBe(0);
+        const refused = await decide('deputy', submittal, APPROVE, step);
+        expect(refused.statusCode, refused.body).toBe(403);
+      } finally {
+        await seatOf(userOf('resident'), 'resident_engineer', '"all"');
+      }
+      expect(await listed('deputy')).toBe(1);
+      const { id } = granted.json<{ id: string }>();
+      expect((await call('resident', 'DELETE', `/workflow/delegations/${id}`)).statusCode).toBe(
+        204,
+      );
+    },
+  );
+
   it('passes the waiting step on with an onward delegation, and takes both back', async () => {
     const granted = await delegate('resident', userOf('deputy'));
     const onward = await call('deputy', 'POST', '/workflow/delegations', {
       body: { delegateUserId: userOf('secondDeputy'), startsOn: day(0), endsOn: day(5) },
     });
     expect(onward.statusCode, onward.body).toBe(201);
-    expect(await itemsOf(userOf('secondDeputy'))).toBe(1);
+    expect(await listed('secondDeputy')).toBe(1);
 
     const { id } = granted.json<{ id: string }>();
     expect((await call('resident', 'DELETE', `/workflow/delegations/${id}`)).statusCode).toBe(204);
 
-    expect(await itemsOf(userOf('deputy'))).toBe(0);
-    expect(await itemsOf(userOf('secondDeputy'))).toBe(0);
-    expect(await itemsOf(userOf('resident'))).toBe(1);
+    expect(await listed('deputy')).toBe(0);
+    expect(await listed('secondDeputy')).toBe(0);
+    expect(await listed('resident')).toBe(1);
     const onwardId = onward.json<{ id: string }>().id;
     expect((await call('deputy', 'DELETE', `/workflow/delegations/${onwardId}`)).statusCode).toBe(
       204,
@@ -150,7 +209,7 @@ describe('handing your review to a colleague', () => {
       [step.stepId],
     );
     expect(rows).toEqual([{ actor_id: userOf('deputy'), acting_for_user_id: userOf('resident') }]);
-    expect(await itemsOf(userOf('deputy'))).toBe(0);
-    expect(await itemsOf(userOf('resident'))).toBe(0);
+    expect(await listed('deputy')).toBe(0);
+    expect(await listed('resident')).toBe(0);
   });
 });

@@ -38,3 +38,5 @@ export {
 } from './workflow-registry.js';
 export { ProjectTemplates, type ProjectTemplateCommand } from './project-templates.js';
 export { WORKFLOW_HOOK_FAILED, WorkflowHookError } from './hook-error.js';
+export { DelegatedWork, type WaitingStep } from './delegated-work.js';
+export { DelegationRepository } from './persistence/delegation-repository.js';

@@ -23,7 +23,6 @@ import { DelegationCommands } from './delegation.commands.js';
 import { DelegationController } from './delegation.controller.js';
 import { DelegationService } from './delegation.service.js';
 import { DelegationRepository } from './persistence/delegation-repository.js';
-import { WorkItemGateway } from './persistence/work-item-gateway.js';
 import { Database } from '../../../platform/database/database.js';
 import { systemClock } from '../../../platform/events/clock.js';
 import { StepReassignCommands } from './step-reassign.commands.js';
@@ -145,25 +144,15 @@ const LOG_CONTEXT = 'Workflow';
     },
     {
       provide: DelegationCommands,
-      inject: [
-        WorkflowEngineService,
-        IdempotencyService,
-        Database,
-        AuditWriter,
-        getLoggerToken(LOG_CONTEXT),
-      ],
+      inject: [IdempotencyService, Database, AuditWriter, getLoggerToken(LOG_CONTEXT)],
       useFactory: (
-        engine: WorkflowEngineService,
         idempotency: IdempotencyService,
         database: Database,
         audit: AuditWriter,
         logger: PinoLogger,
       ): DelegationCommands => {
         const delegations = new DelegationService({
-          engine,
           delegations: new DelegationRepository(),
-          templates: new TemplateRepository(),
-          workItems: new WorkItemGateway(),
           audit,
           logger,
           clock: systemClock,

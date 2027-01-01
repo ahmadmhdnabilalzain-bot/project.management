@@ -6,6 +6,12 @@ import { NotificationFeed } from './feed/notification-feed.js';
 import { NotificationController } from './http/notification.controller.js';
 import { MyWorkController } from './my-work/my-work.controller.js';
 import { MyWork } from './my-work/my-work.service.js';
+import {
+  DelegatedWork,
+  DelegationRepository,
+  WorkflowEngineService,
+  WorkflowModule,
+} from '../workflow/index.js';
 import { NOTIFICATION_SOURCES, type NotificationSources } from './registration.js';
 
 /**
@@ -13,19 +19,30 @@ import { NOTIFICATION_SOURCES, type NotificationSources } from './registration.j
  * `modules/notification-sources.ts`, which the planner uses too.
  */
 @Module({
+  imports: [WorkflowModule],
   controllers: [NotificationController, MyWorkController],
   providers: [
     {
       provide: MyWork,
-      inject: [Database, PinoLogger, NOTIFICATION_SOURCES],
+      inject: [Database, PinoLogger, NOTIFICATION_SOURCES, WorkflowEngineService],
       useFactory: (
         database: Database,
         logger: PinoLogger,
         { switches, describers, workSources }: NotificationSources,
+        engine: WorkflowEngineService,
       ): MyWork => {
         logger.setContext(MyWork.name);
         const clock = systemClock;
-        return new MyWork({ database, switches, describers, workSources, logger, clock });
+        const delegated = new DelegatedWork(engine, new DelegationRepository(), clock);
+        return new MyWork({
+          database,
+          switches,
+          describers,
+          workSources,
+          delegated,
+          logger,
+          clock,
+        });
       },
     },
     {

@@ -22,6 +22,8 @@ import { actingForOf } from './domain/delegation.js';
 import { flattenSteps } from './domain/definition.js';
 import { barredFrom } from './domain/rules.js';
 import type { DeemedWithheldReason, StepState, WorkflowState } from './domain/state.js';
+import type { StepDefinition } from './domain/definition.js';
+import type { WorkflowDecisionOutcome } from '@pm/contracts';
 import type { ActorContext } from './ports.js';
 import { dubaiDateOf } from '../../../platform/calendar/index.js';
 import { DelegationRepository } from './persistence/delegation-repository.js';
@@ -100,7 +102,7 @@ export class WorkflowEngineService {
   constructor(private readonly options: WorkflowEngineOptions) {
     this.clock = options.clock ?? systemClock;
     this.finisher = new TransitionFinisher(
-      new EffectApplier(options.outbox, options.workItems, this.delegations, this.clock),
+      new EffectApplier(options.outbox, options.workItems),
       options.audit,
       options.logger,
     );
@@ -209,6 +211,7 @@ export class WorkflowEngineService {
           state,
           state.steps.find((step) => step.id === command.stepId),
           command.actor,
+          command.outcome,
         ),
         actorOrganisationId: command.actor.organisationId,
         outcome: command.outcome,
@@ -221,13 +224,16 @@ export class WorkflowEngineService {
 
   /**
    * Whose step this person takes as their delegate today, or null when they are a candidate
-   * themselves or nobody's delegate.
+   * themselves or nobody's delegate. The person acted for is judged as of now, by the rule that
+   * hands steps out: whoever may no longer decide lends nobody their step (ADR-0014 Q-3, R-7).
+   * With an outcome, they must be able to record that one.
    */
   async actingFor(
     tx: TenantTransaction,
     state: WorkflowState,
     step: Pick<StepState, 'key' | 'candidates'> | undefined,
     actor: Pick<ActorContext, 'userId' | 'organisationId'>,
+    outcome?: WorkflowDecisionOutcome,
   ): Promise<string | null> {
     const candidateIds = (step?.candidates ?? [])
       .filter((candidate) => candidate.organisationId === actor.organisationId)
@@ -247,9 +253,29 @@ export class WorkflowEngineService {
       state.templateVersion,
     );
     const entry = flattenSteps(definition).find((found) => found.step.key === step?.key);
-    return entry === undefined
-      ? null
-      : actingForOf(links, candidateIds, actor.userId, barredFrom(state, entry));
+    if (entry === undefined) {
+      return null;
+    }
+    const isBarred = barredFrom(state, entry);
+    // Cheap first: most people are nobody's delegate, and the eligibility read is not free.
+    if (actingForOf(links, candidateIds, actor.userId, isBarred) === null) {
+      return null;
+    }
+    const narrowed = outcome === undefined ? entry.step : onlyOutcome(entry.step, outcome);
+    const eligible = await options.resolver.resolve(tx, narrowed, {
+      recordType: state.recordType,
+      instanceId: state.id,
+      projectId: state.projectId,
+      cycle: state.cycle,
+      factsPublic: state.factsPublic,
+    });
+    const stillAllowed = new Set(eligible.map((candidate) => candidate.userId));
+    return actingForOf(
+      links,
+      candidateIds.filter((id) => stillAllowed.has(id)),
+      actor.userId,
+      isBarred,
+    );
   }
 
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
@@ -257,7 +283,13 @@ export class WorkflowEngineService {
     let detail: AuditDetail | undefined;
     const run = async (loaded: LoadedInstance, template: StoredTemplate, deps: EngineDeps) => {
       const step = loaded.state.steps.find((candidate) => candidate.id === command.stepId);
-      const actingForId = await this.actingFor(tx, loaded.state, step, command.actor);
+      const actingForId = await this.actingFor(
+        tx,
+        loaded.state,
+        step,
+        command.actor,
+        command.outcome,
+      );
       detail =
         actingForId === null
           ? undefined
@@ -675,4 +707,13 @@ export class WorkflowEngineService {
     }
     return ref;
   }
+}
+
+/** The step as if it offered one outcome, to ask who may record that one. */
+function onlyOutcome(step: StepDefinition, outcome: WorkflowDecisionOutcome): StepDefinition {
+  const outcomes = step.outcomes.filter(
+    (entry) => (typeof entry === 'string' ? entry : entry.outcome) === outcome,
+  );
+  // An outcome the step never offers is refused by name further on, not as a missing step.
+  return outcomes.length === 0 ? step : { ...step, outcomes };
 }

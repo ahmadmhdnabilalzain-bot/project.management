@@ -7,27 +7,13 @@ import { dubaiDateOf } from '../../../platform/calendar/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { Clock } from '../../../platform/events/clock.js';
-import { actingForOf, delegatesOf } from './domain/delegation.js';
-import { flattenSteps } from './domain/definition.js';
-import { barredFrom } from './domain/rules.js';
-import type { StepState, WorkflowState } from './domain/state.js';
-import type {
-  DelegationRepository,
-  DelegationRow,
-  OpenStepItem,
-} from './persistence/delegation-repository.js';
-import type { TemplateRepository } from './persistence/template-repository.js';
-import type { WorkItemGateway } from './persistence/work-item-gateway.js';
+import type { DelegationRepository, DelegationRow } from './persistence/delegation-repository.js';
 import type { ActorContext } from './ports.js';
-import type { WorkflowEngineService } from './workflow-engine.service.js';
 
 const HTTP_UNPROCESSABLE = 422;
 
 export interface DelegationDependencies {
-  readonly engine: Pick<WorkflowEngineService, 'get'>;
   readonly delegations: DelegationRepository;
-  readonly templates: TemplateRepository;
-  readonly workItems: WorkItemGateway;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly logger: Pick<PinoLogger, 'info'>;
   readonly clock: Clock;
@@ -42,7 +28,8 @@ export interface DelegationRequest {
 /**
  * Hands a person's steps to a colleague of the same company, and takes them back (ADR-0014 D2).
  * Only one's own. What the delegate may do is judged when they act, with their own permissions, so
- * granting gives nothing they could not be given; the work items only show them what waits.
+ * granting gives nothing they could not be given. Nothing is copied: what waits for the delegate is
+ * read when asked (`DelegatedWork`), so a start date, an end date or a revocation needs no job.
  */
 export class DelegationService {
   constructor(private readonly dependencies: DelegationDependencies) {}
@@ -97,9 +84,6 @@ export class DelegationService {
         templateKey: row.templateKey,
       },
     });
-    if (row.startsOn <= today) {
-      await this.handOutWaiting(tx, actor, row);
-    }
     return row;
   }
 
@@ -119,7 +103,6 @@ export class DelegationService {
       recordId: projectId,
       after: { delegationId: row.id, delegateUserId: row.delegateUserId },
     });
-    await this.takeBack(tx, actor, row.delegateUserId);
   }
 
   private async assertColleague(
@@ -142,145 +125,7 @@ export class DelegationService {
       );
     }
   }
-
-  /** The steps that already wait for the delegator appear for the delegate too. */
-  private async handOutWaiting(
-    tx: TenantTransaction,
-    actor: ActorContext,
-    row: DelegationRow,
-  ): Promise<void> {
-    const { delegations, workItems } = this.dependencies;
-    const items = await delegations.openItemsOf(tx, actor.userId);
-    for (const userId of await this.standIns(tx, actor, row.delegateUserId)) {
-      const held = new Set((await delegations.openItemsOf(tx, userId)).map((item) => item.stepId));
-      for (const item of items) {
-        if (held.has(item.stepId)) continue;
-        const { state, step } = await this.stepOf(tx, item);
-        if (step === undefined || !(await this.holdsStep(tx, actor, state, step))) continue;
-        if (row.templateKey !== null && row.templateKey !== state.templateKey) continue;
-        if (!(await this.mayTake(tx, actor, state, step.key, userId))) {
-          continue;
-        }
-        await workItems.open(tx, {
-          key: classKey(item),
-          instanceId: item.instanceId,
-          stepId: item.stepId,
-          stepKey: item.stepKey,
-          recordType: item.recordType,
-          recordId: item.recordId,
-          ownerOrganisationId: actor.organisationId,
-          ownerUserId: userId,
-          dueAt: item.dueAt,
-        });
-      }
-    }
-  }
-
-  /**
-   * Whether the delegator holds the step, in their own right or for somebody who delegated to
-   * them. Another work item, such as a question to answer, is not handed on.
-   */
-  private async holdsStep(
-    tx: TenantTransaction,
-    actor: ActorContext,
-    state: WorkflowState,
-    step: StepState,
-  ): Promise<boolean> {
-    const candidateIds = step.candidates.map((candidate) => candidate.userId);
-    if (candidateIds.includes(actor.userId)) return true;
-    const today = dubaiDateOf(this.dependencies.clock.now());
-    const links = await this.dependencies.delegations.inForce(
-      tx,
-      actor.organisationId,
-      today,
-      state.templateKey,
-    );
-    const isBarred = barredFrom(state, await this.entryOf(tx, state, step.key));
-    return actingForOf(links, candidateIds, actor.userId, isBarred) !== null;
-  }
-
-  /** Whether a chain to this person passes nobody who is barred, and they are not barred. */
-  private async mayTake(
-    tx: TenantTransaction,
-    actor: ActorContext,
-    state: WorkflowState,
-    stepKey: string,
-    userId: string,
-  ): Promise<boolean> {
-    const today = dubaiDateOf(this.dependencies.clock.now());
-    const links = await this.dependencies.delegations.inForce(
-      tx,
-      actor.organisationId,
-      today,
-      state.templateKey,
-    );
-    const isBarred = barredFrom(state, await this.entryOf(tx, state, stepKey));
-    return delegatesOf(links, actor.userId, isBarred).includes(userId);
-  }
-
-  /** The delegate, and whoever the delegate has in turn delegated to (R-36). */
-  private async standIns(
-    tx: TenantTransaction,
-    actor: ActorContext,
-    delegateUserId: string,
-  ): Promise<readonly string[]> {
-    const { delegations, clock } = this.dependencies;
-    const today = dubaiDateOf(clock.now());
-    const links = await delegations.inForce(tx, actor.organisationId, today, null);
-    const onward = delegatesOf(links, delegateUserId).filter((id) => id !== actor.userId);
-    return [delegateUserId, ...onward];
-  }
-
-  /** Closes the items the former delegate holds only because of a delegation that has ended. */
-  private async takeBack(
-    tx: TenantTransaction,
-    actor: ActorContext,
-    delegateUserId: string,
-  ): Promise<void> {
-    const { delegations, workItems, clock } = this.dependencies;
-    const today = dubaiDateOf(clock.now());
-    for (const userId of await this.standIns(tx, actor, delegateUserId)) {
-      for (const item of await delegations.openItemsOf(tx, userId)) {
-        const { state, step } = await this.stepOf(tx, item);
-        if (step === undefined) continue;
-        const candidateIds = step.candidates.map((candidate) => candidate.userId);
-        if (candidateIds.includes(userId)) continue;
-        const links = await delegations.inForce(tx, actor.organisationId, today, state.templateKey);
-        const isBarred = barredFrom(state, await this.entryOf(tx, state, step.key));
-        if (!isBarred(userId) && actingForOf(links, candidateIds, userId, isBarred) !== null) {
-          continue;
-        }
-        // A submitter's own item, such as a question to answer, stays.
-        if (state.submitterId === userId) continue;
-        await workItems.close(tx, item.stepId, 'cancelled', userId);
-      }
-    }
-  }
-
-  /** The step in its definition, which holds who maker-checker keeps off it. */
-  private async entryOf(tx: TenantTransaction, state: WorkflowState, stepKey: string) {
-    const template = await this.dependencies.templates.load(
-      tx,
-      state.templateKey,
-      state.templateVersion,
-    );
-    const entry = flattenSteps(template.definition).find((found) => found.step.key === stepKey);
-    if (entry === undefined) {
-      throw new Error(`Template ${state.templateKey} has no step ${stepKey}.`);
-    }
-    return entry;
-  }
-
-  private async stepOf(tx: TenantTransaction, item: OpenStepItem) {
-    const { state } = await this.dependencies.engine.get(tx, item.instanceId);
-    return { state, step: state.steps.find((candidate) => candidate.id === item.stepId) };
-  }
 }
-
-const classKey = (item: OpenStepItem) => ({
-  recordClass: item.instanceClass,
-  contractId: item.contractId,
-});
 
 const refused = (
   code: ConstructorParameters<typeof DomainError>[0],

@@ -163,6 +163,15 @@ export function call(
   );
 }
 
+/** The records that wait on this person's My Work, as their own session is answered. */
+export async function waitingFor(who: Person): Promise<string[]> {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  const response = await browser.request('GET', '/api/v1/me/work-items', {});
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<{ data: { record: { id: string } }[] }>().data.map((item) => item.record.id);
+}
+
 export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   const response = await call(who, 'GET', `/submittals/${id}`);
   expect(response.statusCode, response.body).toBe(200);

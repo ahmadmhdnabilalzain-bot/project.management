@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { CompanyPeopleRepository } from '../src/modules/tenancy/repositories/company-people.repository.js';
+import { OpenReviewSteps } from '../src/modules/tenancy/services/open-review-steps.js';
 import { DelegationRepository } from '../src/modules/platform/workflow/persistence/delegation-repository.js';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import {
@@ -89,10 +91,24 @@ const approve = (ids: { instanceId: string; stepId: string }) =>
   );
 
 describe('a step that opens while a delegation runs', () => {
-  it('waits for the delegate too, who decides it for the delegator', async () => {
+  it('is held by the delegator alone, and the delegate decides it for them', async () => {
     await delegate();
     const ids = await submitted();
-    expect(await holders(ids)).toEqual([IDS.userReviewer, IDS.userReviewer2]);
+    // No copy: removing the only reviewer is still refused, whoever stands in for them.
+    expect(await holders(ids)).toEqual([IDS.userReviewer]);
+    await expect(
+      new OpenReviewSteps(harness.database, new CompanyPeopleRepository()).requireNoneOnSeats(
+        IDS.tenantA,
+        IDS.orgConsultant,
+        [
+          {
+            projectId: IDS.projectA1,
+            participantId: actor.reviewer.participantId,
+            userId: IDS.userReviewer,
+          },
+        ],
+      ),
+    ).rejects.toMatchObject({ rule: 'OPEN_STEP_HELD_ALONE' });
 
     await approve(ids);
 

@@ -24,6 +24,8 @@ export class StepStandIns {
       readonly templateKey: string;
       readonly candidates: readonly Candidate[];
       readonly submitterIds: readonly string[];
+      /** Who of a company could take the step now; only their delegates stand in (R-7). */
+      readonly eligibleNow: (organisationId: string) => Promise<readonly string[]>;
     },
   ): Promise<readonly string[]> {
     const isBarred = (userId: string): boolean => step.submitterIds.includes(userId);
@@ -31,8 +33,10 @@ export class StepStandIns {
     const found: string[] = [];
     for (const organisationId of new Set(step.candidates.map((c) => c.organisationId))) {
       const links = await this.delegations.inForce(tx, organisationId, today, step.templateKey);
+      if (links.length === 0) continue;
+      const eligible = new Set(await step.eligibleNow(organisationId));
       for (const candidate of step.candidates) {
-        if (candidate.organisationId === organisationId) {
+        if (candidate.organisationId === organisationId && eligible.has(candidate.userId)) {
           found.push(...delegatesOf(links, candidate.userId, isBarred));
         }
       }
