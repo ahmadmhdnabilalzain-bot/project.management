@@ -590,3 +590,25 @@ describe('a member who leaves', () => {
     },
   );
 });
+
+describe('GET /api/health/details', () => {
+  const details = (browser: Browser) => browser.request('GET', '/api/health/details');
+
+  it('answers the administrator of the host, signed in, with no project chosen', async () => {
+    await grant(host.userId, 'tenant_admin');
+
+    const response = await details(await signedIn(host));
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json<{ service: string }>().service).toBe('api');
+  });
+
+  it('refuses the administrator of another company, and says nothing', async () => {
+    const other = await administrator();
+
+    const response = await details(await signedIn(other));
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body).not.toContain('commit');
+  });
+});
