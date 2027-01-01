@@ -33,6 +33,8 @@ export interface CommitRequest extends DecisionToSign {
   readonly stepId: string | null;
   /** The permission the signer acts with, which picks the role the statement names. */
   readonly permission: Permission;
+  /** Whom a delegate signs for, sealed beside their own name; null in their own. */
+  readonly actingForUserId: string | null;
   readonly localeShown: 'en' | 'ar';
   readonly mark: { readonly kind: 'drawn' | 'typed' | 'none'; readonly sha256: string | null };
   /** The level the act needs; `authentication` must reach it. */
@@ -98,6 +100,7 @@ export class CommitService {
             identity: authentication.identity,
             permission: request.permission,
           }),
+          actingForUserId: request.actingForUserId,
           record,
           intent,
           localeShown: request.localeShown,

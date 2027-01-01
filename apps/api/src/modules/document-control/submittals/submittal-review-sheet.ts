@@ -116,12 +116,26 @@ async function personName(tx: TenantTransaction, userId: string) {
   return sheetLine(row?.name, 120);
 }
 
+/** A delegate is named with whom they stood in for, on every line that names them. */
+async function namedAs(tx: TenantTransaction, userId: string, actingForId: string | null) {
+  const name = await personName(tx, userId);
+  if (name === undefined || actingForId === null) return name;
+  const other = await personName(tx, actingForId);
+  // A record that names somebody acted for must be able to say who.
+  if (other === undefined) throw new Error(`The person acted for, ${actingForId}, has no name.`);
+  return `${name} for ${other}`;
+}
+
 /** What a document may say about the signature of a decision: only what its stored row holds. */
-async function signatureOf(tx: TenantTransaction, signatureEventId: string | null) {
+async function signatureOf(
+  tx: TenantTransaction,
+  signatureEventId: string | null,
+  actingForId: string | null,
+) {
   if (signatureEventId === null) return undefined;
   const found = await findDecisionSignature(tx, signatureEventId);
   if (found === undefined) return undefined;
-  const signerName = await personName(tx, found.signerUserId);
+  const signerName = await namedAs(tx, found.signerUserId, actingForId);
   if (signerName === undefined) return undefined;
   return {
     signerName,
@@ -208,7 +222,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     const comment = sheetParagraph(decision.comment, 4000);
     const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
     const specSection = sheetLine(revision.specSection, 80);
-    const signed = await signatureOf(tx, decision.signatureEventId);
+    const signed = await signatureOf(tx, decision.signatureEventId, decision.actingForId);
     // The role on this project: the sealed one of a signature, else the seat's.
     const seat = await this.people.findSeat(
       tx,
@@ -220,7 +234,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       signed?.signerPosition ??
       reviewerRoleName(seat?.roles.map((role) => role.roleKey) ?? [], LOCALE);
     const who = {
-      reviewerName: (await personName(tx, decision.actorId)) ?? position,
+      reviewerName: (await namedAs(tx, decision.actorId, decision.actingForId)) ?? position,
       reviewerPosition: position,
     };
     const again = resubmitBy === undefined ? {} : { resubmitBy };

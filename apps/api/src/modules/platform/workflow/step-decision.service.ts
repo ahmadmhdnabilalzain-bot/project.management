@@ -42,6 +42,8 @@ export interface DecidableStep {
   /** The permission the outcome needs. */
   readonly permission: Permission;
   readonly resource: ResourceContext;
+  /** Whose step the caller takes as their delegate, or null in their own name. */
+  readonly actingForUserId: string | null;
 }
 
 export interface StepDecisionDependencies {
@@ -254,6 +256,7 @@ export class StepDecisionService {
       definition,
       permission,
       resource,
+      actingForUserId: actingFor,
     };
   }
 

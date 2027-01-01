@@ -14,6 +14,7 @@ export const DEFAULT_SIGNING_ACR: AcrLevel = 'pm-mfa';
 export interface DecisionToCommit extends DecisionToSign {
   readonly stepId: string;
   readonly permission: CommitRequest['permission'];
+  readonly actingForUserId: CommitRequest['actingForUserId'];
   readonly minimumAcr: AcrLevel;
   readonly signature: DecisionSignature;
   /** The client's address as the server saw it. */
@@ -65,6 +66,7 @@ export class DecisionSigning {
         commentSha256: decision.commentSha256,
         resubmissionDueOn: decision.resubmissionDueOn,
         permission: decision.permission,
+        actingForUserId: decision.actingForUserId,
         client: {
           // Only the browser session has a sign-in that can be raised (ADR-0011 D8).
           channel: 'web_bff',

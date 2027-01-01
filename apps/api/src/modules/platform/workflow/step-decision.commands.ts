@@ -178,7 +178,7 @@ export class StepDecisionCommands {
   ): Promise<CommittedSignature> {
     const { decisions, engine, signing } = this.dependencies;
     const decidable = await decisions.assertMaySign(tx, decision);
-    const { instanceId, definition, permission } = decidable;
+    const { instanceId, definition, permission, actingForUserId } = decidable;
     const minimumAcr = definition.signatureMinAcr ?? DEFAULT_SIGNING_ACR;
     const authentication = await signing.authenticate(request, minimumAcr);
     const { actor, stepId, outcome, comment } = decision;
@@ -198,6 +198,7 @@ export class StepDecisionCommands {
       {
         stepId,
         permission,
+        actingForUserId,
         minimumAcr,
         signature,
         outcome,
