@@ -25,6 +25,21 @@ export async function pdf(browser: Browser, words: string): Promise<Buffer> {
   return bytes;
 }
 
+/** A PDF whose page is a picture of the words, as a scanner makes: it holds no text. */
+export async function scannedPdf(browser: Browser, words: readonly string[]): Promise<Buffer> {
+  const page = await browser.newPage({ viewport: { width: 794, height: 1123 } });
+  await page.setContent(
+    `<body style="font:32px sans-serif">${words.map((line) => `<p dir="auto">${line}</p>`).join('')}</body>`,
+  );
+  const picture = (await page.screenshot()).toString('base64');
+  await page.setContent(
+    `<body style="margin:0"><img style="width:100%" src="data:image/png;base64,${picture}"></body>`,
+  );
+  const bytes = await page.pdf({ format: 'A4' });
+  await page.close();
+  return bytes;
+}
+
 export async function upload(
   page: Page,
   role: string,

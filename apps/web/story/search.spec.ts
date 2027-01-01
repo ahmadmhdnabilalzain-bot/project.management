@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { openFromRegisterAll, passTheCheck, pdf, submit, upload } from './acts.js';
+import { openFromRegisterAll, passTheCheck, pdf, scannedPdf, submit, upload } from './acts.js';
 
 // Search on the real stack: records are made through the product's routes, and each party asks the
 // real API with its own signed-in browser. The people are those of infra/story/contracts-seed.sql.
@@ -199,19 +199,29 @@ test('the words inside uploaded files are found by those who may read the files'
   const sheet = await pdf(browser, 'Honed travertine slab');
   await upload(controller, 'Data sheet', 'panel-data-sheet.pdf', sheet);
   await upload(controller, 'Compliance statement', 'panel-compliance.docx', WORD_FILE, DOCX);
+  // A scan: its page is a picture, which the server has to read.
+  const scan = await scannedPdf(browser, [
+    'Calibration certificate of the anemometer',
+    'خرسانة مسلحة',
+  ]);
+  await upload(controller, 'Test report', 'panel-test-report.pdf', scan);
 
   // The worker reads the files after they are ready, which takes a moment.
   const found = (page: Page, who: Login, words: string) => search(page, who, words, TOWER);
   const hit = [`submittal: ${PANEL}`];
-  await ['travertine', 'pozzolana', 'واجهه'].reduce(async (before, words) => {
-    await before;
-    await expect.poll(() => found(controller, 'story.controller', words), SLOWLY).toEqual(hit);
-  }, Promise.resolve());
+  await ['travertine', 'pozzolana', 'واجهه', 'anemometer', 'خرسانه'].reduce(
+    async (before, words) => {
+      await before;
+      await expect.poll(() => found(controller, 'story.controller', words), SLOWLY).toEqual(hit);
+    },
+    Promise.resolve(),
+  );
 
   // Not yet sent: the consultant is told nothing of the draft or of its files.
   const engineer = await signIn(browser, 'story.engineer');
   expect(await found(engineer, 'story.engineer', 'travertine')).toEqual([]);
   expect(await found(engineer, 'story.engineer', 'pozzolana')).toEqual([]);
+  expect(await found(engineer, 'story.engineer', 'anemometer')).toEqual([]);
 
   await submit(controller);
   const manager = await signIn(browser, 'story.manager');
@@ -219,6 +229,7 @@ test('the words inside uploaded files are found by those who may read the files'
 
   // Sent to the consultant: its search now reads the files it may open.
   await expect.poll(() => found(engineer, 'story.engineer', 'travertine'), SLOWLY).toEqual(hit);
+  await expect.poll(() => found(engineer, 'story.engineer', 'anemometer'), SLOWLY).toEqual(hit);
 
   // A person of another project is answered nothing at all.
   const outsider = await signIn(browser, 'contracts.main');

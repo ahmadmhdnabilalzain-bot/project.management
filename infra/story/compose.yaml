@@ -154,6 +154,8 @@ services:
     environment:
       <<: *common
       DATABASE_URL: postgres://pm_app:${STORY_DB_APP_KEY:?}@127.0.0.1:5432/pm
+      # Scanned pages of uploaded files are read for search, with the Tesseract of the image.
+      DOCUMENT_OCR_ENABLED: 'true'
       WORKFLOW_TIMER_DATABASE_URL: postgres://pm_timer:${STORY_DB_TIMER_KEY:?}@127.0.0.1:5432/pm
       RENDERER_URL: http://127.0.0.1:3100
       RENDERER_USERNAME: story
