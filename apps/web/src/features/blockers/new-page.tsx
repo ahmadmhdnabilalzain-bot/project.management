@@ -32,9 +32,8 @@ export function NewBlockerPage() {
   useEffect(() => startSending(client), [client]);
   // An answer that refuses is not a lost signal. Hidden and missing look the same.
   const refusal = choices.error;
-  // With choices already read, the form and what waits in it stay on screen.
   const refused = refusal instanceof ApiError && (refusal.status === 404 || refusal.status === 403);
-  if (!choices.data && refused) {
+  if (refused) {
     return <NotFoundPage />;
   }
 

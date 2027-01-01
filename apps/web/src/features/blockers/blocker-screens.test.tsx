@@ -10,7 +10,8 @@ import {
   attachmentSchema,
   type RouteContract,
 } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, act } from '@testing-library/react';
+import { draftsChanged } from './offline/session';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import arabicBlockers from '../../locales/ar/blockers.json';
@@ -318,6 +319,20 @@ describe('raising a blocker', () => {
 
     expect(await heading('Page not found')).toBeInTheDocument();
     expect(screen.queryByText(/needs a signal/)).not.toBeInTheDocument();
+  });
+
+  it('takes_the_form_away_when_the_right_to_raise_is_lost_while_it_is_open', async () => {
+    const server: FakeBlockers = {};
+    await open(`${REGISTER}/new`, server);
+    await screen.findByLabelText('Title in English');
+
+    server.failOnce = { getBlockerChoices: [refusal(404, 'NOT_FOUND', 'getBlockerChoices')] };
+    act(() => {
+      draftsChanged();
+    });
+
+    expect(await heading('Page not found')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Title in English')).not.toBeInTheDocument();
   });
 
   it('asks_for_what_is_missing_and_sends_nothing', async () => {
