@@ -431,3 +431,54 @@ describe('who sees and writes a report', () => {
     );
   });
 });
+
+describe('a withdrawn report', () => {
+  it('takes no further round and no change, by a direct write either', async () => {
+    const id = await issued();
+    await ok(act(resident, id, 'void', { reason: 'Raised twice.' }));
+
+    await expect(
+      run(
+        `insert into ncr_responses (tenant_id, project_id, ncr_id, cycle_no, capa_ref,
+           root_cause_category, root_cause_narrative, proposed_disposition, corrective_action,
+           preventive_action, action_due_on, lang, submitted_by, submitted_at)
+         values ($1, $2, $3, 1, 'CAPA-V', 'workmanship', 'Written past the application.',
+           'repair', 'Repair.', 'Brief.', '2099-01-01', 'en', $4, now())`,
+        [TENANT, PROJECT, id, manager.userId],
+      ),
+    ).rejects.toThrow('takes no further round');
+    await expect(run(`update ncrs set status = 'issued' where id = $1`, [id])).rejects.toThrow(
+      /cannot change/,
+    );
+  });
+});
+
+// Last in the file: it fills the register.
+describe('a long register', () => {
+  const COPIES = 5_000;
+  /** Generous: a guard against a scan per row, not a benchmark of this machine. */
+  const LIMIT_MS = 2_000;
+
+  it('answers a page of 100 in time with 5,000 reports', async () => {
+    const id = await issued();
+    await run(
+      `insert into ncrs select (jsonb_populate_record(r, jsonb_build_object(
+         'id', gen_random_uuid(), 'ref', 'LOAD-' || n, 'workflow_instance_id', null,
+         'created_at', r.created_at - n * interval '1 second'))).*
+       from ncrs r, generate_series(1, ${String(COPIES)}) n where r.id = $1`,
+      [id],
+    );
+    await run('analyze ncrs');
+    // Signed in before the clock starts.
+    await as(manager);
+
+    const timings: number[] = [];
+    for (let round = 0; round < 3; round += 1) {
+      const from = performance.now();
+      const page = await ok(get(manager, '/ncrs?limit=100'));
+      timings.push(Math.round(performance.now() - from));
+      expect(page.json<NcrList>().items).toHaveLength(100);
+    }
+    expect(Math.min(...timings), `milliseconds: ${timings.join(', ')}`).toBeLessThan(LIMIT_MS);
+  });
+});
