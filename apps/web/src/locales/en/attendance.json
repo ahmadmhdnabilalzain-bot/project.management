@@ -1,0 +1,54 @@
+{
+  "title": "Attendance today",
+  "errorTitle": "Attendance could not be read",
+  "loadMore": "Load more",
+  "incompleteList": "There are more swipes than one answer reads. People may be missing from this list.",
+  "names": {
+    "unnamed": "Worker of another company",
+    "otherCompany": "Another company",
+    "otherTrades": "Other trades",
+    "byHand": "Entered by hand",
+    "since": "Since {{time}}",
+    "arrived": "Arrived {{time}}"
+  },
+  "headcount": {
+    "title": "Headcount",
+    "caption": "People by company",
+    "company": "Company",
+    "others": "Other companies together",
+    "deployed": "On the project",
+    "onSite": "On site now",
+    "today": "Present today",
+    "hidden": "Not shown",
+    "own": "Your own people, live: {{onSite}} on site now, {{today}} present today.",
+    "asOf": "Other companies are counted at {{time}}.",
+    "smallHidden": "Small numbers are not shown, to protect people.",
+    "incomplete": "Some people are not in the total."
+  },
+  "onSite": {
+    "title": "On site now",
+    "empty": "Nobody is recorded on site."
+  },
+  "muster": {
+    "title": "Emergency list",
+    "asAt": "As recorded at {{time}}.",
+    "none": "Nobody.",
+    "accountedFor": "Accounted for",
+    "accountedForHint": "Recognised by a device at the gate. Only this list is counted.",
+    "lowAssurance": "To check",
+    "lowAssuranceHint": "A card, a code without an attendant, or an entry typed by hand.",
+    "unconfirmed": "Possibly on site",
+    "unconfirmedHint": "An arrival nobody has confirmed."
+  },
+  "day": {
+    "title": "Late and absent",
+    "choose": "Day",
+    "late": "Late",
+    "absent": "Absent",
+    "noneLate": "Nobody was late.",
+    "noneAbsent": "Nobody is absent.",
+    "notWorking": "This is not a working day of the project.",
+    "notYet": "Nobody counts as absent before {{time}}.",
+    "pending": "Arrival waits for confirmation"
+  }
+}

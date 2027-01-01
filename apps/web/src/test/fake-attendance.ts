@@ -1,0 +1,141 @@
+import {
+  absentRoute,
+  headcountRoute,
+  lateRoute,
+  musterRoute,
+  presenceRoute,
+  type Absent,
+  type Headcount,
+  type Late,
+  type Muster,
+  type Presence,
+  type Present,
+  type RouteContract,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../api/client';
+import { refusal } from './fake-api';
+import { OTHER_ORGANISATION_ID, TEST_ORGANISATION_ID } from './fake-ids';
+
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+
+export const attendanceHeadcount = (changes: Partial<Headcount> = {}): Headcount => ({
+  day: '2026-03-02',
+  companies: [
+    {
+      organisationId: TEST_ORGANISATION_ID,
+      nameEn: 'Gulf Build',
+      nameAr: 'الخليج للبناء',
+      deployed: 12,
+      onSiteNow: 9,
+      presentToday: 11,
+      trades: [
+        { tradeCode: 'mason', nameEn: 'Mason', nameAr: 'بنّاء', deployed: 8 },
+        { tradeCode: null, nameEn: null, nameAr: null, deployed: 4 },
+      ],
+    },
+    {
+      organisationId: OTHER_ORGANISATION_ID,
+      nameEn: 'Cool Air MEP',
+      nameAr: 'التكييف البارد',
+      deployed: 6,
+      onSiteNow: null,
+      presentToday: 5,
+      trades: [{ tradeCode: 'mason', nameEn: 'Mason', nameAr: 'بنّاء', deployed: 6 }],
+    },
+  ],
+  others: null,
+  total: { deployed: 18, onSiteNow: 9, presentToday: 16 },
+  incomplete: false,
+  asOf: '2026-03-02T05:15:00.000Z',
+  presenceIncomplete: true,
+  own: { onSiteNow: 9, presentToday: 11 },
+  ...changes,
+});
+
+export const present = (changes: Partial<Present> = {}): Present => ({
+  eventId: id('0e001'),
+  workerReference: 'W-1',
+  person: { workerId: id('0f001'), fullName: 'Synthetic Person One' },
+  employerOrganisationId: TEST_ORGANISATION_ID,
+  deviceId: id('0d001'),
+  deviceName: 'Main gate',
+  since: '2026-03-02T03:00:00.000Z',
+  assurance: 'device_verified',
+  ...changes,
+});
+
+const stranger = present({
+  eventId: id('0e002'),
+  person: null,
+  employerOrganisationId: OTHER_ORGANISATION_ID,
+  deviceId: null,
+  deviceName: null,
+});
+
+export interface FakeAttendance {
+  headcount?: Headcount;
+  presence?: Presence;
+  muster?: Muster;
+  late?: Late;
+  absent?: Absent;
+  /** Every route of the feature answers this instead. */
+  refuse?: number;
+}
+
+export function fakeAttendance(server: FakeAttendance = {}): {
+  client: ApiClient;
+  call: ReturnType<typeof vi.fn<(route: RouteContract, options?: CallOptions) => unknown>>;
+} {
+  const answers: Readonly<Record<string, unknown>> = {
+    [headcountRoute.operationId]: server.headcount ?? attendanceHeadcount(),
+    [presenceRoute.operationId]: server.presence ?? {
+      at: '2026-03-02T05:20:00.000Z',
+      data: [present(), stranger],
+      page: { limit: 50, nextCursor: null },
+      complete: true,
+    },
+    [musterRoute.operationId]: server.muster ?? {
+      at: '2026-03-02T05:20:00.000Z',
+      accountedFor: [present()],
+      lowAssurance: [],
+      unconfirmed: [{ ...stranger, reason: 'Card left at the gate' }],
+      complete: true,
+    },
+    [lateRoute.operationId]: server.late ?? {
+      day: '2026-03-02',
+      workingDay: true,
+      lateAfter: '2026-03-02T03:15:00.000Z',
+      data: [
+        {
+          person: { workerId: id('0f002'), fullName: 'Synthetic Person Two' },
+          employerOrganisationId: TEST_ORGANISATION_ID,
+          arrivedAt: '2026-03-02T04:00:00.000Z',
+        },
+      ],
+      complete: true,
+    },
+    [absentRoute.operationId]: server.absent ?? {
+      day: '2026-03-02',
+      workingDay: true,
+      absentAt: '2026-03-02T06:00:00.000Z',
+      due: true,
+      data: [
+        {
+          person: { workerId: id('0f003'), fullName: 'Synthetic Person Three' },
+          employerOrganisationId: TEST_ORGANISATION_ID,
+          tradeCode: 'mason',
+          pendingConfirmation: true,
+        },
+      ],
+      complete: true,
+    },
+  };
+  const call = vi.fn((route: RouteContract) => {
+    if (server.refuse !== undefined) {
+      return Promise.reject(refusal(server.refuse, 'forbidden', route.operationId));
+    }
+    return Promise.resolve({ status: 200, data: answers[route.operationId] });
+  });
+  return { client: { call } as unknown as ApiClient, call };
+}

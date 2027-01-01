@@ -1,0 +1,174 @@
+import {
+  absentSchema,
+  headcountSchema,
+  lateRoute,
+  lateSchema,
+  musterSchema,
+  presenceRoute,
+  presenceSchema,
+} from '@pm/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { seriousViolations } from '../../test/axe';
+import {
+  attendanceHeadcount,
+  fakeAttendance,
+  type FakeAttendance,
+} from '../../test/fake-attendance';
+import { TEST_PROJECT } from '../../test/fake-api';
+import { renderApp } from '../../test/render-app';
+
+const TODAY = `/projects/${TEST_PROJECT.projectId}/attendance`;
+const HOLDER = ['attendance_headcount:view', 'attendance_event:view'];
+const COUNTS_ONLY = ['attendance_headcount:view'];
+
+async function open(
+  path: string,
+  server: FakeAttendance = {},
+  {
+    permissions = HOLDER,
+    language = 'en',
+  }: { readonly permissions?: readonly string[]; readonly language?: 'en' | 'ar' } = {},
+) {
+  const fake = fakeAttendance(server);
+  const app = await renderApp({ path, permissions, language, apiClient: fake.client });
+  return { ...app, call: fake.call };
+}
+
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+
+describe('the fake server', () => {
+  it('answers_as_the_contracts_say', async () => {
+    const { client } = fakeAttendance();
+    const schemas = {
+      getProjectHeadcount: headcountSchema,
+      listAttendancePresence: presenceSchema,
+      getAttendanceMuster: musterSchema,
+      listLateWorkers: lateSchema,
+      listAbsentWorkers: absentSchema,
+    };
+    for (const [operationId, schema] of Object.entries(schemas)) {
+      const { data } = await client.call({ operationId } as never, {});
+      expect(() => schema.parse(data), operationId).not.toThrow();
+    }
+  });
+});
+
+describe('attendance today', () => {
+  it('shows_counts_by_company_and_says_a_hidden_number_is_hidden', async () => {
+    await open(TODAY, {}, { permissions: COUNTS_ONLY });
+
+    const table = await screen.findByRole('table', { name: 'People by company' });
+    const other = within(table).getByRole('row', { name: /Cool Air MEP/ });
+    expect(other).toHaveTextContent('Not shown');
+    expect(other).not.toHaveTextContent('0');
+    expect(within(table).getByRole('row', { name: /Gulf Build/ })).toHaveTextContent(
+      'Mason 8 · Other trades 4',
+    );
+    expect(screen.getByText(/Small numbers are not shown/)).toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('asks_for_no_name_and_offers_no_list_without_the_permission', async () => {
+    const { call } = await open(TODAY, {}, { permissions: COUNTS_ONLY });
+
+    await screen.findByRole('table', { name: 'People by company' });
+    expect(screen.queryByRole('heading', { name: 'On site now' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Emergency list' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Late and absent' })).toBeNull();
+    expect(call.mock.calls.map(([route]) => route.operationId)).not.toContain(
+      presenceRoute.operationId,
+    );
+  });
+
+  it('names_the_holder_s_people_and_nobody_else_s', async () => {
+    await open(TODAY);
+
+    const list = await screen.findByRole('list', { name: 'On site now' });
+    const [own, other] = within(list).getAllByRole('listitem');
+    expect(own).toHaveTextContent('Synthetic Person One');
+    expect(own).toHaveTextContent('Main gate');
+    expect(other).toHaveTextContent('Worker of another company');
+    expect(other).toHaveTextContent('Cool Air MEP');
+    expect(other).toHaveTextContent('Entered by hand');
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('warns_when_people_may_be_missing_from_the_list', async () => {
+    await open(TODAY, {
+      presence: {
+        at: '2026-03-02T05:20:00.000Z',
+        data: [],
+        page: { limit: 50, nextCursor: null },
+        complete: false,
+      },
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('People may be missing');
+  });
+
+  it('says_the_counts_could_not_be_read', async () => {
+    await open(TODAY, { refuse: 503 }, { permissions: COUNTS_ONLY });
+
+    expect(await screen.findByText('Attendance could not be read')).toBeInTheDocument();
+  });
+
+  it('is_arabic_from_right_to_left_with_arabic_company_names', async () => {
+    await open(TODAY, { headcount: attendanceHeadcount() }, { language: 'ar' });
+
+    expect(await heading('حضور اليوم')).toBeInTheDocument();
+    expect(await screen.findAllByText('التكييف البارد')).not.toHaveLength(0);
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('the emergency list', () => {
+  it('keeps_the_three_groups_apart_and_counts_each', async () => {
+    await open(`${TODAY}/muster`);
+
+    expect(await screen.findByRole('heading', { name: 'Accounted for (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'To check (0)' })).toBeInTheDocument();
+    const possible = screen.getByRole('list', { name: 'Possibly on site' });
+    expect(possible).toHaveTextContent('Card left at the gate');
+    expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('late and absent', () => {
+  it('lists_both_for_today_and_asks_again_for_the_chosen_day', async () => {
+    const { call } = await open(`${TODAY}/day`);
+
+    expect(await screen.findByRole('list', { name: 'Late' })).toHaveTextContent(
+      'Synthetic Person Two',
+    );
+    const absent = screen.getByRole('list', { name: 'Absent' });
+    expect(absent).toHaveTextContent('Mason');
+    expect(absent).toHaveTextContent('Arrival waits for confirmation');
+
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-03-01' } });
+
+    await waitFor(() => {
+      expect(call).toHaveBeenCalledWith(
+        lateRoute,
+        expect.objectContaining({ query: { day: '2026-03-01' } }),
+      );
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('calls_nobody_absent_before_the_hour', async () => {
+    await open(`${TODAY}/day`, {
+      absent: {
+        day: '2026-03-02',
+        workingDay: true,
+        absentAt: '2026-03-02T06:00:00.000Z',
+        due: false,
+        data: [],
+        complete: true,
+      },
+    });
+
+    expect(await screen.findByText(/Nobody counts as absent before/)).toHaveTextContent('10:00');
+  });
+});

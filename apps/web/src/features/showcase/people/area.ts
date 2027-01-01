@@ -60,13 +60,6 @@ export const area = defineArea({
       holdsWorkers,
     ),
     page(
-      'attendance',
-      'fingerprint',
-      { en: 'Attendance today', ar: 'حضور اليوم' },
-      () => import('./attendance-page').then((m) => m.AttendancePage),
-      holdsWorkers,
-    ),
-    page(
       'expiry',
       'expiry',
       { en: 'Expiry and renewals', ar: 'الانتهاء والتجديد' },

@@ -255,3 +255,14 @@ export function ExpandIcon({ className = small }: IconProps) {
     </Svg>
   );
 }
+
+/** A person passing a gate post, for attendance. */
+export function GateIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 3v18M20 3v18" />
+      <circle cx="12" cy="8" r="2.5" />
+      <path d="M8 20v-2a4 4 0 0 1 8 0v2" />
+    </Svg>
+  );
+}
