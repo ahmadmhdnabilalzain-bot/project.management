@@ -19,6 +19,8 @@ x-common: &common
   VALKEY_ALLOW_PLAINTEXT: "true"
   DATABASE_ALLOW_PLAINTEXT: "true"
   NODE_EXTRA_CA_CERTS: /tls/ca.pem
+  # Modules switched off, by id. Empty on a normal run.
+  MODULES_DISABLED: ${PROOF_MODULES_DISABLED:-}
   ATTACHMENT_SCANNER: clamav
   CLAMAV_HOST: 127.0.0.1
 
@@ -169,6 +171,9 @@ services:
 
   relay:
     image: pm-proof-api
+    # The image's health check asks the API's port; the relay serves none.
+    healthcheck:
+      disable: true
     network_mode: host
     command: ["node", "--import", "./dist/platform/telemetry/register-relay.js", "dist/relay.js"]
     environment:

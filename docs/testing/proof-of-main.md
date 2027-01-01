@@ -51,8 +51,8 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | L62-PAY-a | Through the routes: draft, amount, submit, accept, certify, client query, answer, certify again, approve, payment recorded. Refused: create by consultant, client and document controller; submit before an engineer is named. The amount is answered to the contractor quantity surveyor only; client, consultant and the contractor project manager get 403, and no list or record answer carries it. Names of people are told to their own company only. Left: return and revise, correct, due date change, reminders, late days | not proven | `6c61d5f` |
 | L61-PEOPLE | The contractor HR officer adds workers of the record-only subcontractor and reads the named list; every other party and role is answered not found. Headcount for the client and others carries no name and holds back counts under five. Left: change, end, headcount with five or more | not proven | `6c61d5f` |
 | L59-ONE | Not walked yet | not proven | - |
-| L59-SWITCH | Not walked yet | not proven | - |
-| L59-VERSION | Not walked yet | not proven | - |
+| L59-SWITCH | Blockers switched off and on again on the running installation: routes answer MODULE_DISABLED, the menu entry goes, the page says the part is not on, the records are there after switching back. A name that is no module, or a core one, stops the API with the list of those that can be off. Left: jobs of the module while off | not proven | `6c61d5f` |
+| L59-VERSION | Every log line carries client, version and commit; public health says nothing of them. Left: the details route as an administrator of the host | not proven | `6c61d5f` |
 | M02-1 | Not walked yet | not proven | - |
 | M02-2a | Two drawings uploaded, numbered and listed as not published for contractor, consultant and client (register open to the project, RULINGS). Left: send, publish, watermark, who may open the files | not proven | `6c61d5f` |
 | M02-3a | Not walked yet | not proven | - |
@@ -112,6 +112,7 @@ text, and no screen threw a script error. A screen reached by address without th
 | F-3 | A company member who may not raise a blocker opens the page and is told it "needs a signal once to get ready", as if offline; the server had answered not found. | recorded |
 | F-4 | A drawing whose file the virus check refuses stays in the register, numbered and with no file, for every party. | recorded |
 | F-5 | No screen gives a company role (HR officer, timekeeper); a project seat with the same role name does not open the staff records. Routes only. | recorded |
+| F-6 | `GET /api/health/details` refuses every real sign-in, the host administrator included: the route has no project and is not declared a company route. Its test passes with an injected principal. | corrected on `claude/p4-fix-health-details` |
 
 ## Seen once, not reproduced
 
