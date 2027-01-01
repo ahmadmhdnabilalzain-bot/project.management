@@ -2,6 +2,7 @@ import type {
   ContractProblemCode,
   PaymentClaimProblemCode,
   DocumentControlProblemCode,
+  HandoverProblemCode,
   ProblemCode,
   ProblemFieldError,
   ProblemParams,
@@ -16,6 +17,7 @@ export type DomainProblemCode =
   | DocumentControlProblemCode
   | QualityProblemCode
   | PaymentClaimProblemCode
+  | HandoverProblemCode
   | SecuritiesProblemCode;
 
 /**
