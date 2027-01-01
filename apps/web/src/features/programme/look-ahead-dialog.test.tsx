@@ -46,6 +46,18 @@ describe('the look-ahead of the programme', () => {
     );
   });
 
+  it('marks_in_red_the_activity_with_an_open_blocker_and_no_other', async () => {
+    const { dialog } = await open();
+
+    const held = (await dialog.findByText('A20')).closest('li');
+    const free = dialog.getByText('A10').closest('li');
+
+    expect(held).toHaveTextContent('Blocked');
+    expect(held).toHaveClass('border-critical');
+    expect(free).not.toHaveTextContent('Blocked');
+    expect(free).not.toHaveClass('border-critical');
+  });
+
   it('reads_again_for_another_number_of_weeks_and_closes_without_a_question', async () => {
     const { dialog, asked } = await open();
 

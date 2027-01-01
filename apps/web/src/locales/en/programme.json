@@ -215,6 +215,7 @@
       "FF": "{{activity}} has to finish before this can finish",
       "SF": "{{activity}} has to start before this can finish"
     },
-    "blocker": "{{ref}}: {{title}}"
+    "blocker": "{{ref}}: {{title}}",
+    "blocked": "Blocked"
   }
 }
