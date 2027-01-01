@@ -427,11 +427,16 @@ const conditionsOf = (who: Person, conditions: object) =>
   );
 
 /** Files a page of text for one file of a record, as the text job does. */
-async function page(recordType: string, revisionsOf: string, body: string): Promise<void> {
+async function page(
+  recordType: string,
+  revisionsOf: string,
+  body: string,
+  of: 'asc' | 'desc' = 'asc',
+): Promise<void> {
   const { rows } = await run<{ id: string }>(
     `with file as (
        select a.* from grt_attachments a join ${revisionsOf} = a.record_id
-       where a.record_type = $1 and a.status = 'clean' order by a.created_at, a.id limit 1),
+       where a.record_type = $1 and a.status = 'clean' order by a.created_at ${of}, a.id limit 1),
      job as (
        insert into grt_text_jobs (id, tenant_id, project_id, record_type, record_id, attachment_id,
          requested_org_id, source_sha256)
@@ -443,8 +448,9 @@ async function page(recordType: string, revisionsOf: string, body: string): Prom
   expect(rows).toHaveLength(1);
   await run(
     `insert into grt_document_pages (tenant_id, project_id, record_type, record_id,
-       attachment_id, requested_org_id, page_no, body)
-     select tenant_id, project_id, record_type, record_id, attachment_id, requested_org_id, 1, $2
+       attachment_id, requested_org_id, page_no, part_no, body)
+     select tenant_id, project_id, record_type, record_id, attachment_id, requested_org_id, 1, 1,
+       $2
      from grt_text_jobs where attachment_id = $1`,
     [rows[0]?.id, body],
   );
@@ -452,10 +458,6 @@ async function page(recordType: string, revisionsOf: string, body: string): Prom
 
 /** A clean PDF on the drawing's revision, as one uploaded and scanned. */
 async function fileOfDrawing(): Promise<void> {
-  const revised = await call('checker', 'POST', `${BASE}/drawings/${drawing}/revisions`, {
-    body: { reasonForIssue: 'Issue' },
-  });
-  expect(revised.statusCode, revised.body).toBe(201);
   const id = randomUUID();
   const key = `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`;
   await run(
@@ -496,6 +498,10 @@ describe('the words of a file', () => {
   });
 
   it('of a file not yet shared find the drawing only for the company that holds the file', async () => {
+    const revised = await call('checker', 'POST', `${BASE}/drawings/${drawing}/revisions`, {
+      body: { reasonForIssue: 'Issue' },
+    });
+    expect(revised.statusCode, revised.body).toBe(201);
     await fileOfDrawing();
     await page(
       'drawing_revision',
@@ -508,6 +514,20 @@ describe('the words of a file', () => {
     expect(await holders('bulkhead', 'drawing')).toEqual(['engineer']);
     // Words spread over the title and a page still find it, for those who read both.
     expect(await holders('reflected bulkhead', 'drawing')).toEqual(['engineer']);
+  });
+
+  // The register shows the newest file of a revision in progress; search says no more than that.
+  it('is not of a file that a newer one replaced', async () => {
+    await fileOfDrawing();
+    expect(await holders('bulkhead', 'drawing')).toEqual([]);
+
+    await page(
+      'drawing_revision',
+      `drawing_revisions r on r.drawing_id = '${drawing}' and r.id`,
+      'Revised soffit trim.',
+      'desc',
+    );
+    expect(await holders('soffit', 'drawing')).toEqual(['engineer']);
   });
 });
 

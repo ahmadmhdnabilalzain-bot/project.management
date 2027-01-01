@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { newestSeen, type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { fileText, fileTextWords } from '../../../platform/documents/jobs/file-text.js';
+import { locationNodes } from '../../../platform/database/schema/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import {
@@ -9,6 +10,7 @@ import {
   submittalRevisions,
   submittals,
 } from './submittal.schema.js';
+import { viewableRevisions } from './viewable-revisions.js';
 
 /**
  * Submittals in search. A record is found by what the register shows of it to this company: the
@@ -52,33 +54,34 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
       );
       if (seen.length === 0) return [];
       const revisions = await tx
-        .select({ id: submittalRevisions.id, submittalId: submittalRevisions.submittalId })
+        .select({
+          recordId: submittalRevisions.id,
+          parentId: submittalRevisions.submittalId,
+          state: submittalRevisions.state,
+          ownerOrgId: submittalRevisions.ownerOrgId,
+          disciplineCode: submittalRevisions.disciplineCode,
+          locationPath: locationNodes.path,
+          createdBy: submittalRevisions.createdBy,
+        })
         .from(submittalRevisions)
+        .leftJoin(locationNodes, eq(locationNodes.id, submittalRevisions.locationNodeId))
         .where(
           inArray(
             submittalRevisions.submittalId,
             seen.map((row) => row.id),
           ),
         );
-      const pages = await fileText(
-        tx,
-        SUBMITTAL_REVISION_RECORD_TYPE,
-        revisions.map((revision) => revision.id),
-        match,
-      );
+      const readable = viewableRevisions(revisions, access).map(({ recordId, parentId }) => ({
+        recordId,
+        parentId,
+      }));
+      const pages = await fileText(tx, SUBMITTAL_REVISION_RECORD_TYPE, readable, match);
       return seen.map((row) => ({
         id: row.id,
         reference: row.ref,
         titleEn: row.titleEn,
         titleAr: row.titleAr,
-        body: [
-          row.specSection,
-          row.drawingRef,
-          row.countryOfOrigin,
-          ...revisions
-            .filter((revision) => revision.submittalId === row.id)
-            .flatMap((revision) => pages.get(revision.id) ?? []),
-        ],
+        body: [row.specSection, row.drawingRef, row.countryOfOrigin, ...(pages.get(row.id) ?? [])],
         updatedAt: row.updatedAt,
       }));
     },

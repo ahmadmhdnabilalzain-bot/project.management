@@ -104,22 +104,27 @@ export const grtTextJobs = pgTable(
   ],
 ).enableRLS();
 
-/** The text of a file, page by page, for search (ADR-0016 section 4). */
+/** The text of a file, page by page in short parts, for search (ADR-0016 section 4). */
 export const grtDocumentPages = pgTable(
   'grt_document_pages',
   {
     ...parentColumns(),
     pageNo: integer('page_no').notNull(),
+    /** A long page is kept in parts, so that a search reads a bounded amount of it. */
+    partNo: integer('part_no').notNull(),
     body: text('body').notNull(),
   },
   (table) => [
-    primaryKey({ name: 'grt_document_pages_pk', columns: [table.attachmentId, table.pageNo] }),
+    primaryKey({
+      name: 'grt_document_pages_pk',
+      columns: [table.attachmentId, table.pageNo, table.partNo],
+    }),
     foreignKey({
       name: 'grt_document_pages_project_fk',
       columns: [table.tenantId, table.projectId],
       foreignColumns: [projects.tenantId, projects.id],
     }).onDelete('restrict'),
-    check('grt_document_pages_page_positive', sql`${table.pageNo} > 0`),
+    check('grt_document_pages_page_positive', sql`${table.pageNo} > 0 and ${table.partNo} > 0`),
     check(
       'grt_document_pages_record_type_format',
       sql`${table.recordType} ~ '^[a-z][a-z0-9_]{1,62}$'`,

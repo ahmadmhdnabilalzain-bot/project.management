@@ -246,9 +246,9 @@ describe('the text job', () => {
 
     const written = fixture.asParty(IDS.consultant, (tx) =>
       tx.execute(sql`insert into grt_document_pages (tenant_id, project_id, record_type, record_id,
-          attachment_id, requested_org_id, page_no, body)
+          attachment_id, requested_org_id, page_no, part_no, body)
         values (${IDS.tenantA}, ${IDS.projectA1}, ${SAMPLE_RECORD_TYPE}, ${job.recordId},
-          ${job.attachmentId}, ${IDS.consultant}, 1, 'planted words')`),
+          ${job.attachmentId}, ${IDS.consultant}, 1, 1, 'planted words')`),
     );
 
     expect(await sqlStateOf(written)).toBe('DT003');

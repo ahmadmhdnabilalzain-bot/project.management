@@ -9,9 +9,10 @@ CREATE TABLE "grt_document_pages" (
 	"attachment_id" uuid NOT NULL,
 	"requested_org_id" uuid NOT NULL,
 	"page_no" integer NOT NULL,
+	"part_no" integer NOT NULL,
 	"body" text NOT NULL,
-	CONSTRAINT "grt_document_pages_pk" PRIMARY KEY("attachment_id","page_no"),
-	CONSTRAINT "grt_document_pages_page_positive" CHECK ("grt_document_pages"."page_no" > 0),
+	CONSTRAINT "grt_document_pages_pk" PRIMARY KEY("attachment_id","page_no","part_no"),
+	CONSTRAINT "grt_document_pages_page_positive" CHECK ("grt_document_pages"."page_no" > 0 and "grt_document_pages"."part_no" > 0),
 	CONSTRAINT "grt_document_pages_record_type_format" CHECK ("grt_document_pages"."record_type" ~ '^[a-z][a-z0-9_]{1,62}$')
 );
 --> statement-breakpoint

@@ -12,6 +12,7 @@ import {
 import type { ObjectStorage } from '../../storage/index.js';
 import {
   type DocumentText,
+  piecesOf,
   TextReadError,
   type TextReader,
   type TextReadErrorCode,
@@ -28,7 +29,7 @@ const LEASE_MS = 180_000;
 /** Refusals that another try may not meet: the file is not the reason. */
 const RETRYABLE: ReadonlySet<TextReadErrorCode> = new Set(['INTERRUPTED', 'FAILED']);
 /** Rows of one insert: a statement takes 65,535 parameters. */
-const PAGES_PER_INSERT = 500;
+const ROWS_PER_INSERT = 500;
 
 export interface DocumentTextDependencies {
   readonly reader: TextReader;
@@ -76,14 +77,11 @@ async function filePages(tx: TenantTransaction, jobId: string, text: DocumentTex
   const { job } = await readJob(tx, jobId, { holdFile: true });
   const { tenantId, projectId, recordType, recordId, attachmentId, requestedOrgId } = job;
   const parent = { tenantId, projectId, recordType, recordId, attachmentId, requestedOrgId };
-  for (let from = 0; from < text.pages.length; from += PAGES_PER_INSERT) {
-    await tx
-      .insert(grtDocumentPages)
-      .values(
-        text.pages
-          .slice(from, from + PAGES_PER_INSERT)
-          .map(({ pageNo, text: body }) => ({ ...parent, pageNo, body })),
-      );
+  const rows = text.pages.flatMap(({ pageNo, text: page }) =>
+    piecesOf(page).map((body, index) => ({ ...parent, pageNo, partNo: index + 1, body })),
+  );
+  for (let from = 0; from < rows.length; from += ROWS_PER_INSERT) {
+    await tx.insert(grtDocumentPages).values(rows.slice(from, from + ROWS_PER_INSERT));
   }
   await tx
     .update(grtTextJobs)
