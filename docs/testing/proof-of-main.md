@@ -96,8 +96,8 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M23-4b | Not walked: needs a submittal with required documents and dates | not proven | `6c61d5f` |
 | M23-6b | Partly: contact routes walked. The send button shows only on an answered submittal of a subcontractor, which the walk has not made. Left: send and contact screens | not proven | `6c61d5f` |
 | M14-1a | Through the routes (no screen): the consultant's tender runner drafts the owner's main-contract tender with an Arabic and an English title; the runner and the employer's representative see it. Contractor roles, consultant administrator without the role and representative are refused a draft; others are answered 403 or 404. A price in a title is refused | passed | `e616fd82`, 1 January 2027 19:16 UTC |
-| Discipline key (#559) | An engineer limited to MEP raises a request typed `mep`: stored `MEP` and listed. `STR` and `str` are refused. The dialog offers MEP alone, English and Arabic | passed | `e616fd82`, 1 January 2027 19:16 UTC |
-| M06-3a, M06-4a | Through the routes: meeting held, minutes written, issued; read by the invited companies alone; money in the text refused; Arabic item text stored. Held until the follow-up (W3) is merged | not proven | `e616fd82`, 1 January 2027 19:16 UTC |
+| Discipline key (#559) | An engineer limited to MEP raises a request typed `mep`: stored `MEP` and listed. `STR` and `str` are refused. The dialog offers MEP alone (seen in Arabic; the English dialog was not opened) | passed | `e616fd82`, 1 January 2027 19:16 UTC |
+| M06-3a, M06-4a | Through the routes: meeting held, minutes written, issued; read by the invited companies alone; money in the text refused. Arabic item text was sent but not read back. Held until the follow-up (W3) is merged | not proven | `e616fd82`, 1 January 2027 19:16 UTC |
 | Set-up screens (#559) | From an empty database: companies, project, appointments, invitations, people; contractor sees its own company and is refused more; Arabic 390 on lists, project, participant and dialogs. Held until the follow-up (W1) is merged | not proven | `e616fd82`, 1 January 2027 19:16 UTC |
 
 ## Screen sweep
