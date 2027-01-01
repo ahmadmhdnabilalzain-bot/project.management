@@ -19,5 +19,8 @@ export const currentPartyOrgId = sql`nullif(current_setting('app.party_org_id', 
 /** The participant the caller acts as (`app.participant_id`). */
 export const currentParticipantId = sql`nullif(current_setting('app.participant_id', true), '')::uuid`;
 
+/** The signed-in user (`app.user_id`). */
+export const currentUserId = sql`nullif(current_setting('app.user_id', true), '')::uuid`;
+
 /** The caller's principal keys as a text array (`app.principal_keys`, comma-separated); NULL when unset. */
 export const currentPrincipalKeys = sql`string_to_array(nullif(current_setting('app.principal_keys', true), ''), ',')`;

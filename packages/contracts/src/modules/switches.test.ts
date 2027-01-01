@@ -109,6 +109,7 @@ describe('module switches', () => {
       'project-structure',
       'responsibility',
       'roster',
+      'search',
       'signatures',
       'tenancy',
       'workflow',
