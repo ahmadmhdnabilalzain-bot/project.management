@@ -29,7 +29,8 @@ beforeAll(async () => {
   sub = await f.company('enabling_contractor');
   stranger = await f.company('commissioning_agent');
   app = await startBlockerApp(f, () => caller);
-  off = await startBlockerApp(f, () => caller, 'blockers');
+  // The programme requires the register (module catalogue), so it is off with it.
+  off = await startBlockerApp(f, () => caller, 'blockers,programme');
 });
 
 afterAll(async () => {

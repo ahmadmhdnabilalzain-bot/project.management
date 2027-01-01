@@ -4,6 +4,8 @@ import { notInDisciplines, sameDiscipline } from '../../platform/database/discip
 import { blockers, locationNodes } from '../../platform/database/schema/index.js';
 import type { BlockerFilter, SourceKey } from './blocker.repository.js';
 import type { BlockerVisibility, VisiblePlaces } from './blocker.visibility.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { OpenBlocker } from './blocker.model.js';
 
 /** The organisation half of the visibility contract (design section 3). */
 export function partyReach(orgId: string, oversees: boolean): SQL | undefined {
@@ -102,5 +104,36 @@ export function openSource(key: SourceKey): SQL | undefined {
     key.blockingOrgId === undefined ? undefined : eq(blockers.blockingOrgId, key.blockingOrgId),
     inArray(blockers.status, ['open', 'resolved']),
     isNull(blockers.deletedAt),
+  );
+}
+
+/** The visible open blockers on the nodes, by reference. */
+export async function openBlockersOn(
+  tx: TenantTransaction,
+  projectId: string,
+  visibility: BlockerVisibility,
+  wbsNodeIds: readonly string[],
+): Promise<readonly OpenBlocker[]> {
+  if (wbsNodeIds.length === 0) return [];
+  const rows = await tx
+    .select({
+      id: blockers.id,
+      ref: blockers.ref,
+      wbsNodeId: blockers.wbsNodeId,
+      titleEn: blockers.titleEn,
+      titleAr: blockers.titleAr,
+    })
+    .from(blockers)
+    .where(
+      and(
+        visible(projectId, visibility),
+        eq(blockers.status, 'open'),
+        isNull(blockers.deletedAt),
+        inArray(blockers.wbsNodeId, [...wbsNodeIds]),
+      ),
+    )
+    .orderBy(blockers.ref);
+  return rows.flatMap((row) =>
+    row.wbsNodeId === null ? [] : [{ ...row, wbsNodeId: row.wbsNodeId }],
   );
 }

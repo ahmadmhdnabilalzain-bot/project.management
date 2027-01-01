@@ -246,7 +246,9 @@ reads the tables directly in that scope.
 - **Look-ahead:** window of 2, 4 or 6 weeks from the data date (today in Dubai
   without one). It lists activities that overlap the window or should have
   finished. Each shows its constraints: predecessor not finished, and an open
-  site blocker on its WBS node (U-54 check 2). In a contractor's own-company
+  site blocker on its WBS node (U-54 check 2). A
+  link from a finish (FS, FF) holds until the predecessor finishes, one from a
+  start (SS, SF) until it starts. In a contractor's own-company
   view, the progress of another company's predecessor and a blocker the caller
   may not read are left out: it says only that something before it is open.
   Other providers (drawing,

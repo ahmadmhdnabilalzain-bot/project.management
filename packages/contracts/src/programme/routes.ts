@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { getLookAheadRoute } from './look-ahead.js';
 import {
   compareProgrammeVersionRoute,
   listProgrammeVersionsRoute,
@@ -148,6 +149,7 @@ export const changeProgrammeOwnerAsHostRoute = defineRoute({
 });
 
 export const PROGRAMME_ROUTES = [
+  getLookAheadRoute,
   saveProgrammeVersionRoute,
   listProgrammeVersionsRoute,
   compareProgrammeVersionRoute,

@@ -145,8 +145,9 @@ export const PRODUCT_MODULES = {
         module: 'progress',
         because: 'it uses the schedule rights and feeds the baseline kept there (design programme)',
       },
+      { module: 'blockers', because: 'the look-ahead shows what blocks each activity' },
     ],
-    resources: [],
+    resources: ['look_ahead'],
     recordTypes: ['programme', 'programme_import'],
   },
   progress: {

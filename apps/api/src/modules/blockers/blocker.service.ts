@@ -9,6 +9,7 @@ import type { Outbox } from '../../platform/events/outbox.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { BlockerAccess } from './blocker.access.js';
+import { openBlockersOn } from './blocker.queries.js';
 import {
   blockerForbidden,
   blockerNotFound,
@@ -111,15 +112,22 @@ export class BlockerService extends Blockers {
     return standing;
   }
 
+  async openOnWork(
+    ...[tx, viewer, wbsNodeIds]: Parameters<Blockers['openOnWork']>
+  ): ReturnType<Blockers['openOnWork']> {
+    const visibility = await this.access.reachOf(tx, viewer);
+    return visibility === null ? [] : openBlockersOn(tx, viewer.projectId, visibility, wbsNodeIds);
+  }
+
   async canView(
     tx: TenantTransaction,
     viewer: BlockerViewer,
     blockerIds: readonly string[],
   ): Promise<readonly string[]> {
-    const standing = await this.access.standing(tx, viewer);
-    if (standing === null) return [];
-    const visibility = await this.access.visibilityFor(tx, viewer, standing);
-    return this.deps.repository.visibleIds(tx, viewer.projectId, visibility, blockerIds);
+    const visibility = await this.access.reachOf(tx, viewer);
+    return visibility === null
+      ? []
+      : this.deps.repository.visibleIds(tx, viewer.projectId, visibility, blockerIds);
   }
 
   async list(

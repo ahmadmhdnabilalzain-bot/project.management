@@ -25,6 +25,15 @@ export interface BlockerSource {
   readonly refId?: string | undefined;
 }
 
+/** What another module is told of an open blocker on a piece of work. */
+export interface OpenBlocker {
+  readonly id: string;
+  readonly ref: string;
+  readonly wbsNodeId: string;
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
+}
+
 export interface RaiseBlocker {
   readonly blockedOrgId: string;
   /** Absent: the responsibility matrix suggests it from `tradeId` or the activity. */
