@@ -45,7 +45,7 @@ reaches that it does not list.
 | `403` on create                                         | No `tender_package:create`, or the company's party type does not run this kind.     |
 | `422 REFERENCE_INVALID` on `employerParticipantId`      | The company named is not an active developer of the project.                        |
 | `422 REFERENCE_INVALID`                                 | `parentContractId` is not a `main` contract on which the caller is the contractor.  |
-| `404` for a company that expects its tender             | Draft or subcontract tender, closed invitation, or another company is chosen. |
+| `404` for a company that expects its tender             | Draft or subcontract tender, closed invitation, or another company is chosen.       |
 | `permission denied` in a bidder's read                  | A column or table `pm_bidder` is not granted; name columns, never `select *`.       |
 | `422 STAGE_GATE_CLOSED`                                 | The stage keeps this kind closed (table above).                                     |
 | `role "pm_tender_party" does not exist` while migrating | Create the role first (`infra/neon/01-app-roles.sql`, or the local `01-roles.sql`). |
