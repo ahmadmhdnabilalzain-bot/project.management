@@ -30,7 +30,8 @@ for (const person of ['story.controller', 'story.engineer']) {
     await expect(page.getByRole('region', { name: 'Signatures' }).getByText('Valid')).toHaveCount(
       2,
     );
-    await page.getByRole('button', { name: 'Open stamped document' }).click();
+    // Exact: the answer to an earlier revision offers its own, named with that revision.
+    await page.getByRole('button', { name: 'Open stamped document', exact: true }).click();
     await expect(page.getByRole('img', { name: /\.pdf/ })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('main .animate-pulse')).toHaveCount(0, { timeout: 60_000 });
     await page.context().close();
