@@ -1,0 +1,266 @@
+import { WorkingCalendar, civilDate, dubaiDateOf } from '../../platform/calendar/index.js';
+import { readCalendar } from '../../platform/calendar/calendar-admin.js';
+import type { Database } from '../../platform/database/database.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../platform/events/clock.js';
+import type { CursorList, CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import {
+  type EffectiveSwipe,
+  readEffectiveSwipes,
+  type Swipes,
+} from '../attendance-events/index.js';
+import { type ExpectedWorker, expectedWorkers } from '../roster/index.js';
+import {
+  absentWorkers,
+  dayWindow,
+  type DayWindow,
+  lateArrivals,
+  LOOKBACK_MILLISECONDS,
+  musterOf,
+} from './day-rules.js';
+import { z } from 'zod';
+import type {
+  Absent,
+  Late,
+  Manpower,
+  Muster,
+  Presence,
+  PresenceQuery,
+  Present,
+} from './presence.contract.js';
+
+/** More swipes than one company makes in a shift and a day; beyond it an answer says so. */
+export const SWIPE_LIMIT = 50_000;
+
+export interface PresenceReader {
+  readonly tenantId: string;
+  readonly orgId: string;
+  readonly userId: string;
+}
+
+export interface PresenceDependencies {
+  readonly database: Pick<Database, 'withScope'>;
+  readonly cursors: Pick<CursorSigner, 'encode' | 'decode'>;
+  readonly clock: Clock;
+  /** Called when an answer was cut at `SWIPE_LIMIT`. */
+  readonly onTruncated: (projectId: string, orgId: string) => void;
+  readonly swipeLimit?: number;
+}
+
+const PRESENCE_CURSOR: CursorList<{ readonly since: string; readonly eventId: string }> = {
+  name: 'attendance.presence',
+  sort: '-since,-eventId',
+  position: z.strictObject({ since: z.iso.datetime(), eventId: z.uuid() }),
+};
+
+const toPresent = (swipe: EffectiveSwipe): Present => ({
+  eventId: swipe.eventId,
+  workerReference: swipe.workerReference,
+  person:
+    swipe.workerId === null || swipe.fullName === null
+      ? null
+      : { workerId: swipe.workerId, fullName: swipe.fullName },
+  employerOrganisationId: swipe.employerOrgId,
+  deviceId: swipe.deviceId,
+  deviceName: swipe.deviceName,
+  since: swipe.time.toISOString(),
+  assurance: swipe.assurance,
+});
+
+/** Newest arrival first; the id settles two of one instant. */
+const newestFirst = (a: Present, b: Present) =>
+  b.since.localeCompare(a.since) || b.eventId.localeCompare(a.eventId);
+
+/**
+ * The reads of presence. Every one runs as the caller's organisation, so row security gives it only
+ * the events it is granted and only the names of the workers it holds.
+ */
+export class PresenceReads {
+  constructor(private readonly deps: PresenceDependencies) {}
+
+  async presence(
+    reader: PresenceReader,
+    projectId: string,
+    { limit, cursor }: PresenceQuery,
+  ): Promise<Presence> {
+    const scope = {
+      tenantId: reader.tenantId,
+      filters: { projectId, orgId: reader.orgId, userId: reader.userId },
+    };
+    const after =
+      cursor === undefined ? undefined : this.deps.cursors.decode(PRESENCE_CURSOR, scope, cursor);
+    const muster = await this.muster(reader, projectId);
+    const onSite = [...muster.accountedFor, ...muster.lowAssurance]
+      .sort(newestFirst)
+      // The cursor is the last entry shown; the page goes on with what sorts behind it.
+      .filter((entry) => after === undefined || newestFirst({ ...entry, ...after }, entry) < 0);
+    const data = onSite.slice(0, limit);
+    const last = data.at(-1);
+    return {
+      at: muster.at,
+      data,
+      page: {
+        limit,
+        nextCursor:
+          onSite.length > limit && last !== undefined
+            ? this.deps.cursors.encode(PRESENCE_CURSOR, scope, {
+                since: last.since,
+                eventId: last.eventId,
+              })
+            : null,
+      },
+      complete: muster.complete,
+    };
+  }
+
+  async muster(reader: PresenceReader, projectId: string): Promise<Muster> {
+    const now = this.deps.clock.now();
+    const { swipes, complete } = await this.inScope(reader, projectId, (tx) =>
+      this.swipes(tx, reader, projectId, new Date(now.getTime() - LOOKBACK_MILLISECONDS)),
+    );
+    const lists = musterOf(swipes, now);
+    return {
+      at: now.toISOString(),
+      accountedFor: lists.accountedFor.map(toPresent).sort(newestFirst),
+      lowAssurance: lists.lowAssurance.map(toPresent).sort(newestFirst),
+      unconfirmed: lists.unconfirmed
+        .map((swipe) => ({ ...toPresent(swipe), reason: swipe.unverifiedReason }))
+        .sort(newestFirst),
+      complete,
+    };
+  }
+
+  async late(reader: PresenceReader, projectId: string, day?: string): Promise<Late> {
+    const { window, workingDay, swipes, workers, complete } = await this.day(
+      reader,
+      projectId,
+      day,
+    );
+    const own = new Map(workers.map((worker) => [worker.workerId, worker]));
+    const late = workingDay ? lateArrivals(swipes, window) : [];
+    return {
+      day: window.day,
+      workingDay,
+      lateAfter: window.lateAfter.toISOString(),
+      data: late.flatMap((swipe) => {
+        const worker = own.get(swipe.personKey);
+        return worker === undefined
+          ? []
+          : [{ ...named(worker), arrivedAt: swipe.time.toISOString() }];
+      }),
+      complete,
+    };
+  }
+
+  async absent(reader: PresenceReader, projectId: string, day?: string): Promise<Absent> {
+    const { window, workingDay, swipes, workers, complete } = await this.day(
+      reader,
+      projectId,
+      day,
+    );
+    const due = this.deps.clock.now() >= window.absentAt;
+    const byId = new Map(workers.map((worker) => [worker.workerId, worker]));
+    const absences = workingDay && due ? absentWorkers([...byId.keys()], swipes, window) : [];
+    return {
+      day: window.day,
+      workingDay,
+      absentAt: window.absentAt.toISOString(),
+      due,
+      data: absences.flatMap(({ personKey, pendingConfirmation }) => {
+        const worker = byId.get(personKey);
+        return worker === undefined
+          ? []
+          : [{ ...named(worker), tradeCode: worker.tradeCode, pendingConfirmation }];
+      }),
+      complete,
+    };
+  }
+
+  /** `AttendanceManpower.get` (design section 9.5), for the caller's own organisation. */
+  async manpower(reader: PresenceReader, projectId: string, day?: string): Promise<Manpower> {
+    const { window, swipes, workers, complete } = await this.day(reader, projectId, day);
+    const trades = new Map(workers.map((worker) => [worker.workerId, worker.tradeCode]));
+    const arrived = new Map<string, EffectiveSwipe>();
+    for (const swipe of swipes) {
+      const onTheDay = swipe.time >= window.start && swipe.time < window.end;
+      if (onTheDay && swipe.direction === 'in' && swipe.state === 'verified') {
+        arrived.set(swipe.personKey, swipe);
+      }
+    }
+    const lines = new Map<string, Manpower['lines'][number]>();
+    for (const { personKey, holderOrgId, employerOrgId } of arrived.values()) {
+      if (holderOrgId !== reader.orgId || employerOrgId === null) continue;
+      const tradeCode = trades.get(personKey) ?? null;
+      const key = `${employerOrgId}:${tradeCode ?? ''}`;
+      const line = lines.get(key) ?? {
+        employerOrganisationId: employerOrgId,
+        tradeCode,
+        people: 0,
+      };
+      lines.set(key, { ...line, people: line.people + 1 });
+    }
+    const sorted = [...lines.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, l]) => l);
+    return {
+      day: window.day,
+      lines: sorted,
+      total: sorted.reduce((sum, line) => sum + line.people, 0),
+      complete,
+    };
+  }
+
+  /** What late, absent and manpower read: the day, its swipes and the caller's own workers. */
+  private day(reader: PresenceReader, projectId: string, day: string | undefined) {
+    const window: DayWindow = dayWindow(
+      day === undefined ? dubaiDateOf(this.deps.clock.now()) : civilDate(day),
+    );
+    return this.inScope(reader, projectId, async (tx) => {
+      const entries = await readCalendar(tx);
+      const calendar = new WorkingCalendar({
+        weekendDays: entries.weekendDays as ConstructorParameters<
+          typeof WorkingCalendar
+        >[0]['weekendDays'],
+        holidays: entries.holidays.map((holiday) => holiday.date),
+      });
+      const from = new Date(window.start.getTime() - LOOKBACK_MILLISECONDS);
+      const read = await this.swipes(tx, reader, projectId, from, window.end);
+      return {
+        ...read,
+        window,
+        workingDay: calendar.isWorkingDay(window.day),
+        workers: await expectedWorkers(tx, projectId, window.day),
+      };
+    });
+  }
+
+  private async swipes(
+    tx: TenantTransaction,
+    { tenantId, orgId }: PresenceReader,
+    projectId: string,
+    from: Date,
+    to?: Date,
+  ): Promise<Swipes> {
+    const read = await readEffectiveSwipes(tx, {
+      tenantId,
+      projectId,
+      orgId,
+      from,
+      ...(to === undefined ? {} : { to }),
+      limit: this.deps.swipeLimit ?? SWIPE_LIMIT,
+    });
+    if (!read.complete) this.deps.onTruncated(projectId, orgId);
+    return read;
+  }
+
+  private inScope<T>(
+    { tenantId, orgId }: PresenceReader,
+    projectId: string,
+    work: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return this.deps.database.withScope({ tenantId, projectId, partyOrgId: orgId }, work);
+  }
+}
+
+const named = (worker: ExpectedWorker) => ({
+  person: { workerId: worker.workerId, fullName: worker.fullName },
+  employerOrganisationId: worker.employerOrgId,
+});

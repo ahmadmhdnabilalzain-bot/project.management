@@ -16,7 +16,7 @@ export interface EventFilter {
 const DAY_MILLISECONDS = 86_400_000;
 
 /** The lowest id an event of that instant can have: ids start with the device time. */
-const lowestIdAt = (milliseconds: number): string => {
+export const lowestIdAt = (milliseconds: number): string => {
   const hex = milliseconds.toString(16).padStart(12, '0');
   return `${hex.slice(0, 8)}-${hex.slice(8)}-0000-0000-000000000000`;
 };
