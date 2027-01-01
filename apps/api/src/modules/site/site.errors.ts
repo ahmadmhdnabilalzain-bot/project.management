@@ -26,9 +26,9 @@ export class ReporterListForbiddenError extends DomainError {
 export class ProjectWideForbiddenError extends DomainError {
   constructor() {
     super(
-      PROBLEM_CODES.forbidden,
+      PROBLEM_CODES.siteSettingsReserved,
       403,
-      'On a project with more than one main contractor, the client side sets this.',
+      'On this project the client or the host company sets this.',
     );
   }
 }

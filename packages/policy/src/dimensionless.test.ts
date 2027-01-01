@@ -50,7 +50,7 @@ describe('the list of record types without dimensions', () => {
     ],
     project_position: ['position:create', 'position:edit', 'position:remove'],
     weather_entry: ['dsr:edit'],
-    site_settings: ['project:edit'],
+    site_settings: ['project:edit_site_settings'],
     responsibility_row: ['responsibility:edit'],
     tender: ['tender_package:create', 'tender_package:edit'],
   };

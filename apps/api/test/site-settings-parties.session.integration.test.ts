@@ -1,8 +1,8 @@
-// Who may change what holds for the whole project, asked through real sessions: with one main
-// contractor it changes the settings; with two, no contractor does.
+// Who may change what holds for the whole project, asked through real sessions: the host company
+// and the client always, a contractor only while the project has one main contractor.
 import { randomUUID } from 'node:crypto';
-import { siteSettingsSchema } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hasSeveralMainContractors } from '../src/modules/site/site-access.js';
 import {
   Browser,
   closeAuthApps,
@@ -16,12 +16,16 @@ import { type Person, seatsOn } from './support/seats.js';
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
 const BASE = `/api/v1/projects/${PROJECT}`;
+/** Another project of the same installation, with a main contractor of its own. */
+const OTHER_PROJECT = randomUUID();
 
 let fixture: MigratedPostgres;
 let app: StartedAuthApp;
 let people: ReturnType<typeof seatsOn>;
 const browsers: Record<string, Browser> = {};
+const seated: Record<string, Person> = {};
 let second: Person;
+let database: ReturnType<MigratedPostgres['createAppDatabase']>;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
@@ -41,13 +45,22 @@ const part = (person: Person, partyType: string, role: string | null) =>
         ),
   ]);
 
-/** The host company's administrator: the role is held in the company, with none on the project. */
-async function makeHostAdministrator(person: Person): Promise<void> {
-  await part(person, 'developer', null);
+/** The company that owns the installation: one at a time, or none. */
+async function hostIs(person: Person | null): Promise<void> {
   const trigger = 'trigger organisations_tenant_owned_stays';
   await run(`alter table organisations disable ${trigger}`);
-  await run(`update organisations set tenant_owned = true where id = $1`, [person.organisationId]);
+  await run(`update organisations set tenant_owned = false where tenant_id = $1`, [TENANT]);
+  if (person !== null) {
+    await run(`update organisations set tenant_owned = true where id = $1`, [
+      person.organisationId,
+    ]);
+  }
   await run(`alter table organisations enable ${trigger}`);
+}
+
+/** A company role, with none on the project. */
+async function makeAdministrator(person: Person): Promise<void> {
+  await part(person, 'developer', null);
   await run(
     `insert into organisation_member_roles (tenant_id, membership_id, role_key)
      select tenant_id, id, 'tenant_admin' from memberships where user_id = $1`,
@@ -98,7 +111,7 @@ const change = async (who: string, payload: object): Promise<number> => {
 const mayChange = async (who: string) => {
   const response = await read(who);
   return response.statusCode === 200
-    ? siteSettingsSchema.parse(response.json()).mayChange
+    ? response.json<{ mayChange: boolean }>().mayChange
     : response.statusCode;
 };
 
@@ -109,22 +122,36 @@ beforeAll(async () => {
     PROJECT,
     TENANT,
   ]);
+  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Villas', 'VIL')`, [
+    OTHER_PROJECT,
+    TENANT,
+  ]);
   people = seatsOn(run, TENANT);
-  app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
+  database = fixture.createAppDatabase(4);
+  app = await startAuthApp({}, undefined, database);
+  await part(await people.seat(OTHER_PROJECT), 'main_contractor', 'project_manager');
   const main = await people.seat(PROJECT);
   second = await people.seat(PROJECT);
-  const consultant = await people.seat(PROJECT);
-  const client = await people.seat(PROJECT);
-  const administrator = await people.seat(PROJECT);
+  seated['main'] = main;
+  const parties: Record<string, [string, string]> = {
+    consultant: ['supervision_consultant', 'resident_engineer'],
+    client: ['developer', 'developer_representative'],
+    pmc: ['pmc', 'developer_representative'],
+    costs: ['cost_consultant', 'developer_representative'],
+  };
   await part(second, 'main_contractor', 'project_manager');
-  await part(consultant, 'supervision_consultant', 'resident_engineer');
-  await part(client, 'developer', 'developer_representative');
-  await makeHostAdministrator(administrator);
+  for (const [who, [partyType, role]] of Object.entries(parties)) {
+    const person = await people.seat(PROJECT);
+    seated[who] = person;
+    await part(person, partyType, role);
+  }
+  seated['administrator'] = await people.seat(PROJECT);
+  // The role can be given only while the company is the host.
+  await hostIs(seated['administrator']);
+  await makeAdministrator(seated['administrator']);
+  await hostIs(null);
   await run(`update participants set status = 'removed' where id = $1`, [second.participantId]);
-  await signIn('main', main);
-  await signIn('consultant', consultant);
-  await signIn('client', client);
-  await signIn('administrator', administrator);
+  for (const [who, person] of Object.entries(seated)) await signIn(who, person);
 }, 300_000);
 
 afterAll(async () => {
@@ -142,8 +169,11 @@ describe('a project with one main contractor', () => {
     expect(await mayChange('main')).toBe(true);
   });
 
-  it('lets no consultant change them: it holds no right to edit the project', async () => {
-    expect(await change('consultant', { geofenceBufferM: 41 })).toBe(404);
+  it('lets no consultant, project manager or cost consultant change them', async () => {
+    for (const who of ['consultant', 'pmc', 'costs']) {
+      expect(await mayChange(who), who).not.toBe(true);
+      expect(await change(who, { geofenceBufferM: 41 }), who).toBeGreaterThanOrEqual(403);
+    }
   });
 });
 
@@ -166,9 +196,52 @@ describe('a project with two main contractors', () => {
     expect(await change('client', { requiredReporterOrgIds: [second.organisationId] })).toBe(200);
   });
 
-  it('lets no consultant change them, nor a company role with no role on the project', async () => {
-    expect(await change('consultant', { geofenceBufferM: 51 })).toBe(404);
+  it.each(['consultant', 'pmc', 'costs'])('lets %s change none', async (who) => {
+    expect(await change(who, { geofenceBufferM: 51 })).toBe(403);
+    expect(await change(who, { requiredReporterOrgIds: [] })).toBe(403);
+  });
+
+  it('lets nobody change them by a company role with no role on the project', async () => {
+    await hostIs(seated['administrator'] ?? null);
+
     expect(await change('administrator', { geofenceBufferM: 52 })).toBe(404);
+    await hostIs(null);
+  });
+
+  it.each([
+    ['developer', 'client'],
+    ['consultant', 'consultant'],
+    ['project manager of the client', 'pmc'],
+  ])('lets the people who lead the project for a %s host change them', async (_kind, who) => {
+    await hostIs(seated[who] ?? null);
+
+    expect(await mayChange(who)).toBe(true);
+    expect(await change(who, { geofenceBufferM: 53 })).toBe(200);
+    expect(await change(who, { requiredReporterOrgIds: [] })).toBe(200);
+    expect(await change('main', { geofenceBufferM: 54 })).toBe(403);
+    await hostIs(null);
+    // No longer the host, only the client itself keeps the right.
+    expect(await change(who, { geofenceBufferM: 55 })).toBe(who === 'client' ? 200 : 403);
+  });
+
+  it('keeps every appointment as it is while a change is counted and written', async () => {
+    const attempt = database.withScope({ tenantId: TENANT, projectId: PROJECT }, async (tx) => {
+      await hasSeveralMainContractors(tx, PROJECT, { hold: true });
+      const other = await fixture.adminPool.connect();
+      try {
+        await other.query(`set lock_timeout = '300ms'`);
+        await expect(
+          other.query(`update participants set status = 'suspended' where id = $1`, [
+            second.participantId,
+          ]),
+        ).rejects.toThrow(/lock timeout/);
+      } finally {
+        await other.query('reset lock_timeout');
+        other.release();
+      }
+    });
+
+    await attempt;
   });
 
   it('counts a suspended contractor no longer, and lets it change nothing', async () => {

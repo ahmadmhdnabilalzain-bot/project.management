@@ -10,7 +10,7 @@ import {
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 /** What is stored. Whether the caller may change it is worked out per request. */
-export type SiteSettings = Omit<SiteSettingsResponse, 'mayChange'>;
+export type SiteSettings = Omit<SiteSettingsResponse, 'mayChange' | 'severalMainContractors'>;
 export type SiteCompany = SiteCompanyListResponse['items'][number];
 export type SiteSettingsValues = Omit<SiteSettings, 'projectId' | 'rowVersion' | 'timeZone'>;
 

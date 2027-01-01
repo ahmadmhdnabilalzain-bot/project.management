@@ -12,6 +12,8 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import arabic from '../../locales/ar/site.json';
+import english from '../../locales/en/site.json';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { COMPANIES, entry, fakeSite, reading, settings, type FakeSite } from '../../test/fake-site';
 import { renderApp } from '../../test/render-app';
@@ -19,7 +21,7 @@ import { dayRows, periodOf, reached } from './days';
 
 const BASE = `/projects/${TEST_PROJECT.projectId}/site`;
 const WEATHER = `${BASE}/weather?month=2026-07`;
-const PERMISSIONS = ['dsr:view', 'dsr:edit', 'project:edit'];
+const PERMISSIONS = ['dsr:view', 'dsr:edit', 'project:edit_site_settings'];
 
 async function open(
   path: string,
@@ -212,6 +214,21 @@ describe('the settings screen', () => {
 
     expect(await screen.findByText('18:00')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change the settings' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', english.settings.severalContractors],
+    ['ar', arabic.settings.severalContractors],
+  ] as const)('says_why_a_contractor_may_not_change_them_in_%s', async (language, words) => {
+    await open(
+      `${BASE}/settings`,
+      {
+        settings: settings({ mayChange: false, severalMainContractors: true }),
+      },
+      { language },
+    );
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
   });
 
   it('sends_only_what_was_changed_on_the_version_read', async () => {
