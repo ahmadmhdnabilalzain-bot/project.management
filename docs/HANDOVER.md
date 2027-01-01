@@ -2,7 +2,7 @@
 
 **Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and 36 workers were opened between 15:29 and 15:41, of which 29 started. The demo on Render is deleted (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-106), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
@@ -60,6 +60,7 @@ brought up to date every 30 minutes (L-067).
 - Designs must never look machine-made, and quality is well above "it works".
 - A worker counts as running only after its log shows a real start. The owner was once told a wrong number.
 - The leader decides every technical question and merges green, reviewed PRs without asking (L-001, L-005, L-007).
+- Nothing is called built before it is tested, proven in the running app, and merged green on `main` (L-107, playbook §11). Never assume; write "not proven".
 - Plain language when talking to the owner.
 
 ### Phases (`docs/ROADMAP.md`)

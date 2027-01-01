@@ -280,3 +280,17 @@ Every cloud worker follows this section. Its own brief names only the lane, the 
 - `pnpm install --frozen-lockfile`, then `pnpm -r --filter './packages/*' run build`. `turbo` cannot spawn here: run packages one at a time.
 - `platform/documents/overlay` needs `qpdf` and Node 26 (see "Environment quirks" in the handover).
 - A shallow clone without a merge base: `git fetch --unshallow`.
+
+## 11. When a slice is built (L-107)
+
+A slice is **built** when all five are true. Before that it is "not built" in every list and every report to the owner.
+
+1. **Tested.** Unit, integration and browser tests pass, and each guard was removed once to see a test fail.
+2. **Proven in the running app.** The worker starts the real parts (API, worker, database, sign-in, files) and walks the story in a browser as every party that has a role in it, also as the party that must be refused, in English and Arabic, at 390 and 1440 px. No fake, no example page, no injected person. The pull request names each step with what was seen. A server-only slice is walked through its routes with real sessions, and counts as built for the server only.
+3. **Reviewed.** An independent reviewer reads the evidence, repeats at least one step of it, and says `VERDICT: MERGE`.
+4. **Merged green.** All required checks and the browser story pass on the head that is merged.
+5. **Still right on `main`.** The tester of `main` walks it again together with everything else.
+
+What was not run is written as **not proven**, with the reason. "Should work" is not a result.
+
+**The tester of `main`** is one worker with no other task. After every group of merges it starts the whole product from an empty database, sets it up as a client would, and walks every built story as the client, the consultant and the main contractor. It keeps the list of stories in `docs/testing/proof-of-main.md`: story, parties, the head it last passed on, and what is not proven. Each fault becomes a test that fails, then a correction. Faults on `main` come before new slices.

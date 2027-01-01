@@ -2,6 +2,8 @@
 
 What is still to be built, as of 23 December 2026. This is the full list behind the short one in `docs/HANDOVER.md`. The leader sorted every slice of `docs/product/r1-build-plan.md` by looking at the code, the migrations and the open pull requests. It is a careful reading, not a test: check a slice in the code before you start it.
 
+**What "built" means (L-107):** tested, proven in the running app, reviewed, and merged green on `main`. "On main" below says that the code is merged. Whether it is proven stands in `docs/testing/proof-of-main.md`, which the tester of `main` fills; until a slice stands there, it is not proven.
+
 **Release 1:** 174 slices. 52 are on `main`, 21 are built in part, 5 sit in an open pull request, 4 were replaced by something else, and 92 are not started (corrected against the code on 1 January 2027). Slices differ a lot in size, so this is not a percentage of the work.
 
 The demo shows areas that are not built as **example pages**: quality, safety, permits, authority approvals, materials, tender, claims, variations, decisions, handover, chat and more. They have no database and no routes. Anything sold on the strength of those pages, or of the two brochures (L-094, L-096), has to be built first.

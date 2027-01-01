@@ -1275,3 +1275,18 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** replaces the five minutes of L-004 and L-093. What happens at each check stays: an idle session gets its answer or its next task at once.
 - **Enforced in:** a ten-minute job in the session of the leader, `CLAUDE.md`, `docs/AGENT_PLAYBOOK.md`.
 - **Status:** active
+
+### L-107 — 2027-01-01 — Built means tested, proven, and merged green on main
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:45 UTC.
+- **Verbatim:**
+
+  > So for you to consider you're doing your job correctly, once everything is built, it has to be tested, proven, and then merged in green on main. Otherwise, it's not built. So it has to be tested and proven, everything. We cannot keep on assuming stuff and then just once we wanna deploy a demo later when everything is done, we end up with many bugs. So it has to be that way.
+
+- **Interpretation:**
+  - A slice counts as built only when its tests pass, its story was walked in the running app on a real server with a real database, an independent reviewer approved that evidence, and it is merged with green checks. Until then every report calls it "not built".
+  - Nothing is assumed: what was not run is written down as not proven.
+  - Faults between modules are found while building, not at the end: one worker does nothing else than walk `main` as each party, again after every group of merges. A fault it finds comes before new slices.
+  - The slices that were counted as finished before this rule are proven again in the same way.
+- **Enforced in:** `CLAUDE.md` rule 4, `docs/AGENT_PLAYBOOK.md` §11, `docs/product/pending-builds.md`.
+- **Status:** active
