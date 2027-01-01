@@ -162,6 +162,10 @@ BEGIN
       OLD.early_warning_served_on, OLD.early_warning_served_to) THEN
     RAISE EXCEPTION 'a submitted variation keeps what was fixed' USING ERRCODE = 'check_violation';
   END IF;
+  -- The employer reads the working quotation from the moment this date exists.
+  IF NEW.submitted_at IS DISTINCT FROM OLD.submitted_at AND NEW.status <> 'proposal_submitted' THEN
+    RAISE EXCEPTION 'only a submission dates a variation' USING ERRCODE = 'check_violation';
+  END IF;
   IF OLD.shared_at IS NOT NULL AND NEW.shared_at IS DISTINCT FROM OLD.shared_at THEN
     RAISE EXCEPTION 'a shared variation stays shared' USING ERRCODE = 'check_violation';
   END IF;
@@ -194,7 +198,7 @@ CREATE TRIGGER "variations_keep_history" BEFORE UPDATE ON "variations"
 CREATE FUNCTION "public"."variations_start_as_draft"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF NEW.status <> 'draft' OR NEW.has_cost THEN
+  IF NEW.status <> 'draft' OR NEW.has_cost OR NEW.submitted_at IS NOT NULL THEN
     RAISE EXCEPTION 'a variation starts as a draft without a price' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
