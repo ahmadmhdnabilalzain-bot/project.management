@@ -24,6 +24,7 @@ export {
   AlertIcon,
   BellIcon,
   BuildingIcon,
+  HintIcon,
   CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
