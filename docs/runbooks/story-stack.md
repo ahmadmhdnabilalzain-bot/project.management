@@ -31,6 +31,12 @@ The story takes about ten minutes, five of which are a deliberate wait: a signat
 sign-in less than five minutes old, and the story lets the consultant's grow old to walk the
 "Confirm it's you" step.
 
+`python3 scripts/story/run.py set-up-test` starts the stack with the migrations only, makes the first
+administrator with the operator's command, and walks the set-up of an installation on the screens
+(`apps/web/story/set-up-story.spec.ts`): companies, a project, appointments, invitations and seats,
+as the host, the consultant, the main contractor and an ordinary person who is refused. Nothing is
+seeded.
+
 ## What runs
 
 | Service | What it is |

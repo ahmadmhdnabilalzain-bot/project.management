@@ -17,6 +17,7 @@ import {
   removeContractPartyRoute,
   updateContractRoute,
   ALL_ROUTES,
+  healthDetailsRoute,
   INSPECTION_ROUTES,
   getSiteSettingsRoute,
   getEditableSiteSettingsRoute,
@@ -33,6 +34,12 @@ import {
   meetingInvitationRoute,
   meetingChoicesRoute,
   myMeetingsRoute,
+  startMinutesRoute,
+  putMinutesDraftRoute,
+  issueMinutesRoute,
+  getMinutesRoute,
+  giveMinutesCopyRoute,
+  getMeetingMinutesRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,
@@ -220,8 +227,8 @@ import {
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
-import { COMPANY_PEOPLE_ROUTES } from './modules/tenancy/company.contract.js';
-import { PROJECT_SETUP_ROUTES } from './modules/tenancy/project-setup.contract.js';
+import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
+import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
 import {
   getStageRoute,
   markEarlyWorksRoute,
@@ -264,6 +271,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   removeRoleRoute,
   // The AI switches are the host administrator's, also the one of a project.
   ...ASSISTANT_ROUTES,
+  healthDetailsRoute,
 ];
 
 /**
@@ -324,6 +332,12 @@ export const API_ROUTES: readonly RouteContract[] = [
   meetingInvitationRoute,
   meetingChoicesRoute,
   myMeetingsRoute,
+  startMinutesRoute,
+  putMinutesDraftRoute,
+  issueMinutesRoute,
+  getMinutesRoute,
+  giveMinutesCopyRoute,
+  getMeetingMinutesRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,

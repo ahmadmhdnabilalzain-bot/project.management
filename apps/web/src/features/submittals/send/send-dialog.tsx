@@ -50,7 +50,9 @@ export function SendDialog({
   const back = () => {
     setStep(undefined);
   };
-  const forms = { projectId, subcontractorId, onBack: back };
+  // One flag for the whole flow: a step that has no such field still holds what was entered.
+  const hasEntries = draft.contactId !== '' || draft.unticked.size > 0 || draft.note !== '';
+  const forms = { projectId, subcontractorId, hasEntries, onBack: back };
 
   if (step?.type === 'add') {
     return (
@@ -78,6 +80,7 @@ export function SendDialog({
         to={to}
         files={chosen}
         note={draft.note.trim()}
+        hasEntries={hasEntries}
         onBack={back}
         onClose={onClose}
         onSent={() => {
@@ -92,6 +95,7 @@ export function SendDialog({
       isOpen
       title={t('submittals.send.open')}
       onClose={onClose}
+      hasEntries={hasEntries}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
