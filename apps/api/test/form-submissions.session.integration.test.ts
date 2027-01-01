@@ -36,6 +36,13 @@ import {
   PROJECT,
   TENANT,
 } from './support/form-filling-world.js';
+import type { SubmissionContent } from '../src/modules/forms/submissions/submission.content.js';
+import { SubmissionRepository } from '../src/modules/forms/submissions/submission.repository.js';
+import {
+  projectOfSubmission,
+  submissionSigningPort,
+} from '../src/modules/forms/submissions/submission.signable.js';
+import { systemClock } from '../src/platform/events/clock.js';
 import { formSubmissionFiles } from '../src/modules/forms/submissions/submission.attachments.js';
 
 beforeAll(startFormWorld);
@@ -244,6 +251,33 @@ describe('filling in a form', () => {
       );
     expect(await admit(done.id)).toMatchObject({ open: false });
     expect(await admit(made.id)).toMatchObject({ open: true });
+  });
+
+  it('gives_the_verification_the_stored_hash_of_every_file_a_revision_names', async () => {
+    const made = await draft(answers());
+    const shown = await attach(filler, made.id);
+    await attach(filler, made.id);
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${made.id}/values`,
+      { values: answers({ walkways_clear: { value: 'yes', photos: [shown] } }) },
+      made.rowVersion,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    await submit(made.id);
+    const port = submissionSigningPort(
+      new SubmissionRepository(),
+      {} as SubmissionContent,
+      projectOfSubmission,
+      systemClock,
+    );
+    const stored = await database.withScope(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: filler.organisationId },
+      async (tx) => port.storedFiles?.(tx, { recordId: made.id, stepId: '' }),
+    );
+    expect(stored?.currentDocumentVersionIds).toEqual([shown]);
+    expect(stored?.blobSha256[shown]).toBe('a'.repeat(64));
   });
 
   it('does_not_take_the_signature_asked_for_another_form', async () => {

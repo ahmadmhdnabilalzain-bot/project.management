@@ -264,8 +264,13 @@ export class AttachmentService {
       record,
       ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
     );
-    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
-    const last = rows[items.length - 1];
+    const read = rows.slice(0, page.limit);
+    const last = read.at(-1);
+    const items: AttachmentRecord[] = [];
+    // The list names only what may be opened. In turn: each question reads the database.
+    for (const { cursorAt: _, ...file } of read) {
+      if (await this.policy.mayReadFile(caller, file)) items.push(file);
+    }
     return {
       items,
       next:

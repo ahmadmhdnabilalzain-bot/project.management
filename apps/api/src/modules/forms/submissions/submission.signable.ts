@@ -1,11 +1,12 @@
 import type { FormDefinition } from '@pm/forms';
 import { canonicalBytes } from '@pm/signature-core';
-import { eq } from 'drizzle-orm';
-import { formSubmissions } from '../../../platform/database/schema/index.js';
+import { and, eq } from 'drizzle-orm';
+import { formSubmissions, grtAttachments } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
+import { answerFileIds } from './submission.answers.js';
 import type { SubmissionContent } from './submission.content.js';
 import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
 
@@ -66,7 +67,7 @@ export async function projectOfSubmission(
 
 /** How the signing service reads a form, for the challenge and again under lock at the commit. */
 export function submissionSigningPort(
-  repository: Pick<SubmissionRepository, 'find'>,
+  repository: Pick<SubmissionRepository, 'find' | 'revisions'>,
   content: SubmissionContent,
   projectOf: typeof projectOfSubmission,
   clock: Clock,
@@ -78,6 +79,36 @@ export function submissionSigningPort(
       if (projectId === undefined) return undefined;
       const row = await repository.find(tx, projectId, recordId, { lock: forUpdate });
       return row === undefined ? undefined : signableSubmission(tx, content, row, clock.now());
+    },
+    // A signature of a form is of no workflow step, so the step it is asked with says nothing.
+    // The files of every revision stay on record: a later correction adds to them and drops none.
+    storedFiles: async (tx, { recordId }) => {
+      const projectId = await projectOf(tx, recordId);
+      const row = projectId && (await repository.find(tx, projectId, recordId));
+      if (!row) return undefined;
+      // A file that no revision names was never part of the record: it is not "added after".
+      const named = new Set(
+        (await repository.revisions(tx, recordId)).flatMap(({ values }) =>
+          answerFileIds(row.document as FormDefinition, values),
+        ),
+      );
+      const files = await tx
+        .select({ id: grtAttachments.id, sha256: grtAttachments.sha256 })
+        .from(grtAttachments)
+        .where(
+          and(
+            eq(grtAttachments.recordType, FORM_SUBMISSION_RECORD_TYPE),
+            eq(grtAttachments.recordId, recordId),
+            eq(grtAttachments.status, 'clean'),
+          ),
+        );
+      const stored = files.flatMap(({ id, sha256 }) =>
+        sha256 === null ? [] : [[id, sha256] as const],
+      );
+      return {
+        blobSha256: Object.fromEntries(stored),
+        currentDocumentVersionIds: stored.map(([id]) => id).filter((id) => named.has(id)),
+      };
     },
   };
 }

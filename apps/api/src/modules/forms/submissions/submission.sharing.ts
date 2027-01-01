@@ -51,32 +51,51 @@ export async function shareSubmitted(
   }
 }
 
+/** A form as one company reads it. */
+export interface SeenSubmission {
+  readonly row: SubmissionListRow;
+  /**
+   * For another company: every place any submitted revision answers. It reads all of them, so a
+   * person limited to places must be allowed each one.
+   */
+  readonly placePaths: readonly string[];
+}
+
 /**
- * The form as this company reads it: its own as stored, another company's as last submitted.
- * `undefined` for another company's form that was never submitted.
+ * Its own form as stored, another company's as last submitted. `undefined` for another company's
+ * form that was never submitted or is of a kind that is not shared.
  */
 export async function asSeenBy(
   tx: TenantTransaction,
   repository: Pick<SubmissionRepository, 'revisions' | 'locationPaths'>,
-  principal: Principal,
+  orgId: string,
   row: SubmissionListRow,
-): Promise<SubmissionListRow | undefined> {
-  if (row.ownerOrgId === principal.orgId) return row;
+): Promise<SeenSubmission | undefined> {
+  if (row.ownerOrgId === orgId) return { row, placePaths: [] };
   if (!SHARED_FORM_KINDS.has(row.formKind)) return undefined;
-  const latest = (await repository.revisions(tx, row.id)).at(-1);
+  const revisions = await repository.revisions(tx, row.id);
+  const latest = revisions.at(-1);
   if (latest === undefined) return undefined;
+  const definition = row.document as FormDefinition;
+  const answered = revisions.flatMap(({ values }) => answerLocations(definition, values));
+  const paths = await repository.locationPaths(
+    tx,
+    row.projectId,
+    answered.map((one) => one.lbsNodeId),
+  );
   const place =
-    answerLocations(row.document as FormDefinition, latest.values).find((one) => one.primary)
-      ?.lbsNodeId ?? null;
-  const paths = await repository.locationPaths(tx, row.projectId, place === null ? [] : [place]);
+    answerLocations(definition, latest.values).find((one) => one.primary)?.lbsNodeId ?? null;
   return {
-    ...row,
-    status: 'submitted',
-    revisionNo: latest.revisionNo,
-    draftValues: null,
-    correctionReason: null,
-    locationNodeId: place,
-    locationPath: place === null ? null : (paths.get(place) ?? null),
-    submittedAt: latest.submittedAt,
+    row: {
+      ...row,
+      status: 'submitted',
+      revisionNo: latest.revisionNo,
+      draftValues: null,
+      correctionReason: null,
+      locationNodeId: place,
+      locationPath: place === null ? null : (paths.get(place) ?? null),
+      submittedAt: latest.submittedAt,
+    },
+    placePaths: [...new Set(paths.values())],
   };
 }

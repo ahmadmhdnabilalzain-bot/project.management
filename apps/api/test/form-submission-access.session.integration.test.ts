@@ -2,7 +2,11 @@
  * Who may fill in and read a form (M18-3a, L-061), with real sessions: a person limited to a trade
  * or to part of the site, and the consultant and the client side after it is submitted.
  */
-import { formSubmissionDetailSchema, formSubmissionListSchema } from '@pm/contracts';
+import {
+  attachmentListSchema,
+  formSubmissionDetailSchema,
+  formSubmissionListSchema,
+} from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { formSubmissionFiles } from '../src/modules/forms/submissions/submission.attachments.js';
@@ -31,14 +35,24 @@ import type { Person } from './support/seats.js';
 beforeAll(startFormWorld);
 afterAll(stopFormWorld);
 
-/** Narrows the filler's seat, as the company's administrator does for a trade or an area. */
-const limitFiller = (disciplines: unknown, locations: unknown) =>
+/** Narrows a seat, as the company's administrator does for a trade or an area. */
+const limit = (person: Person, disciplines: unknown, locations: unknown) =>
   run(
     `update project_member_roles set abac_conditions =
        jsonb_build_object('disciplines', $2::jsonb, 'locations', $3::jsonb) where project_member_id in
        (select id from project_members where user_id = $1)`,
-    [filler.userId, JSON.stringify(disciplines), JSON.stringify(locations)],
+    [person.userId, JSON.stringify(disciplines), JSON.stringify(locations)],
   );
+const limitFiller = (disciplines: unknown, locations: unknown) =>
+  limit(filler, disciplines, locations);
+
+const filesOf = (person: Person, id: string) =>
+  get(person, `/attachments?recordType=form_submission&recordId=${id}&limit=50`);
+const fileIds = async (person: Person, id: string) => {
+  const response = await filesOf(person, id);
+  expect(response.statusCode, response.body).toBe(200);
+  return attachmentListSchema.parse(response.json()).items.map((item) => item.id);
+};
 
 /** Another building, made once. */
 let third: Promise<string> | undefined;
@@ -172,6 +186,8 @@ describe('who reads a filled-in form', () => {
         expect([403, 404], refused.body).toContain(refused.statusCode);
       }
     }
+    expect(await fileIds(consultant, first.id)).toEqual([shown]);
+    expect((await fileIds(filler, first.id)).sort()).toEqual([shown, unused].sort());
     const files = formSubmissionFiles(database);
     const ask = (person: Person, fileId: string) =>
       files.mayReadFile?.(
@@ -184,5 +200,48 @@ describe('who reads a filled-in form', () => {
     expect(await ask(rival, shown)).toBe(false);
     const other = await get(rival, `/form-submissions/${first.id}`);
     expect(other.statusCode, other.body).toBe(404);
+  });
+
+  it('judges_a_viewer_limited_to_a_place_by_what_was_submitted_in_every_revision', async () => {
+    const elsewhere = await blockThree();
+    const first = await submit((await draft(answers())).id);
+    const photo = await attach(filler, first.id);
+    const opened = await send(
+      filler,
+      'POST',
+      `/form-submissions/${first.id}/correct`,
+      { reason: 'Other block.' },
+      first.rowVersion,
+    );
+    const moved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${first.id}/values`,
+      {
+        values: answers({
+          area: { lbsNodeId: elsewhere },
+          walkways_clear: { value: 'yes', photos: [photo] },
+        }),
+      },
+      formSubmissionDetailSchema.parse(opened.json()).rowVersion,
+    );
+    expect(moved.statusCode, moved.body).toBe(200);
+
+    // The open draft stands elsewhere: what the viewer reads is still what was submitted.
+    await limit(consultant, 'all', [place]);
+    expect((await get(consultant, `/form-submissions/${first.id}`)).statusCode).toBe(200);
+    expect((await filesOf(consultant, first.id)).statusCode).toBe(200);
+
+    await submit(first.id);
+    for (const places of [[place], [elsewhere]]) {
+      await limit(consultant, 'all', places);
+      const record = await get(consultant, `/form-submissions/${first.id}`);
+      expect(record.statusCode, record.body).toBe(404);
+      expect((await filesOf(consultant, first.id)).statusCode).toBe(404);
+    }
+    await limit(consultant, 'all', [place, elsewhere]);
+    expect((await read(consultant, first.id)).revisions).toHaveLength(2);
+    expect(await fileIds(consultant, first.id)).toEqual([photo]);
+    await limit(consultant, 'all', 'all');
   });
 });

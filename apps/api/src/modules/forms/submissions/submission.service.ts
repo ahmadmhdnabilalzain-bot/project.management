@@ -173,9 +173,12 @@ export class SubmissionService {
         const page = await repository.page(tx, projectId, { after, limit: BATCH });
         // In turn: one connection. The status is the one this company sees, so it is filtered here.
         for (const stored of page) {
-          const row = await asSeenBy(tx, repository, principal, stored);
-          if (row === undefined || (status !== undefined && row.status !== status)) continue;
-          if (may(principal, 'form_submission:view', projectId, row)) visible.push(row);
+          const seen = await asSeenBy(tx, repository, principal.orgId, stored);
+          if (seen === undefined || (status !== undefined && seen.row.status !== status)) continue;
+          const { row, placePaths } = seen;
+          if (mayAt(principal, 'form_submission:view', projectId, row, placePaths)) {
+            visible.push(row);
+          }
         }
         const end = page.at(-1);
         after = end && { at: end.cursorAt, id: end.id };
@@ -294,10 +297,14 @@ export class SubmissionService {
   ): Promise<SubmissionListRow> {
     const { repository } = this.dependencies;
     const stored = await repository.find(tx, projectId, id, options);
-    const row = stored && (await asSeenBy(tx, repository, principal, stored));
-    if (row === undefined || !may(principal, 'form_submission:view', projectId, row)) {
+    const seen = stored && (await asSeenBy(tx, repository, principal.orgId, stored));
+    if (
+      seen === undefined ||
+      !mayAt(principal, 'form_submission:view', projectId, seen.row, seen.placePaths)
+    ) {
       throw submissionNotFound();
     }
+    const { row } = seen;
     return row;
   }
 
