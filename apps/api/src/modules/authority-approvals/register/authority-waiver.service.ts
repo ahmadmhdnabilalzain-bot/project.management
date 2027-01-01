@@ -93,8 +93,10 @@ export class AuthorityWaiverService {
    * A request is about the item as it stood: a new file, another obtainer or a new answer makes it
    * lapse, so the developer never decides on something that is gone.
    */
-  async lapse(tx: TenantTransaction, row: RequirementRow, actorId: string): Promise<void> {
-    if (!isWaiverPending(row) || row.waiverInstanceId === null) return;
+  async lapse(tx: TenantTransaction, row: RequirementRow, actorId: string | null): Promise<void> {
+    // A decided waiver is the developer's answer and stays. A withdrawn row still has a request.
+    const pending = row.decision !== 'waived' && row.waiverRequestedBy !== null;
+    if (!pending || row.waiverInstanceId === null) return;
     await this.closeReturned(tx, row.waiverInstanceId);
     await this.deps.repository.update(
       tx,
@@ -103,13 +105,28 @@ export class AuthorityWaiverService {
       actorId,
     );
     await this.deps.audit.record(tx, {
-      actorType: 'user',
-      actorId,
+      ...(actorId === null
+        ? { actorType: 'system' as const }
+        : { actorType: 'user' as const, actorId }),
       action: 'authority_requirement.waiver_lapsed',
       recordType: AUTHORITY_REQUIREMENT_RECORD_TYPE,
       recordId: row.id,
       after: { instanceId: row.waiverInstanceId },
     });
+  }
+
+  /** The same for the rows a rerun of the rules changed, whoever or whatever made it run. */
+  async lapseMoved(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+    actorId: string | null,
+  ): Promise<void> {
+    // In turn: the transaction holds one connection.
+    for (const id of ids) {
+      const row = await this.deps.repository.find(tx, projectId, id, { lock: true });
+      if (row !== null) await this.lapse(tx, row, actorId);
+    }
   }
 
   /**

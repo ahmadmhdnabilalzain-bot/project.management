@@ -798,6 +798,60 @@ describe('a waiver', () => {
     expect(rows).toEqual([{ status: 'closed' }]);
   });
 
+  it.each([
+    [
+      'the project facts drop the item',
+      async () => {
+        const { rowVersion } = (await get(host, '/authority-profile')).json<{
+          rowVersion: number;
+        }>();
+        const lower = {
+          ...PROFILE,
+          attributes: { ...PROFILE.attributes, storeysAboveGround: 2 },
+          reason: 'Two floors now.',
+        };
+        return send(host, 'PUT', '/authority-profile', lower, rowVersion);
+      },
+    ],
+    [
+      'a rerun names another obtainer',
+      async () => {
+        await run(
+          `update authority_requirements set obtained_by_reason = null
+             where project_id = $1 and requirement_key = 'demo_civil_protection_design_approval'`,
+          [PROJECT],
+        );
+        return send(host, 'POST', '/authority-requirements/refresh');
+      },
+    ],
+  ])('lapses when %s', async (_cause, change) => {
+    const slug = 'demo_civil_protection_design_approval';
+    await run(
+      `update authority_requirements set obtained_by_org_id = $3, obtained_by_reason = 'Set.',
+           applicability = 'applies'
+         where project_id = $1 and requirement_key = $2`,
+      [PROJECT, slug, contractor.organisationId],
+    );
+    await run(
+      `delete from authority_documents where requirement_id in (select id from
+         authority_requirements where project_id = $1 and requirement_key = $2)`,
+      [PROJECT, slug],
+    );
+    await ok(ask(contractor, slug, 'Not needed.'));
+    await ok(change());
+    const after = await item(host, slug);
+    expect(after).toMatchObject({ waiverPending: false, waiverStep: null });
+    const { rows } = await run(
+      `select i.status from authority_requirements r
+         join workflow_instance i on i.id = r.waiver_instance_id where r.id = $1`,
+      [after.id],
+    );
+    expect(rows).toEqual([{ status: 'closed' }]);
+    // The facts go back, so the next case starts from the same item.
+    const { rowVersion } = (await get(host, '/authority-profile')).json<{ rowVersion: number }>();
+    await ok(send(host, 'PUT', '/authority-profile', PROFILE, rowVersion));
+  });
+
   it('is listed in the register and counted by the gates', async () => {
     const response = await get(consultant, '/stage-gates');
     const gates = authorityGateListSchema.parse(response.json()).items;

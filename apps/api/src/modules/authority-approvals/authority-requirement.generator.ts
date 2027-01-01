@@ -44,6 +44,9 @@ export interface RefreshRequirementsResult {
   readonly withdrawalSkipped: boolean;
 }
 
+/** Told, in the run's transaction, which rows changed applicability, obtainer or decision. */
+export type OnRequirementsMoved = (ids: readonly string[]) => Promise<void>;
+
 /**
  * Derives a project's authority requirements from the rule pack and writes them (authority design
  * §2.4, "The generator"). Deterministic, additive and idempotent: running it twice changes nothing
@@ -106,6 +109,7 @@ export class AuthorityRequirementGenerator {
   async refresh(
     tx: TenantTransaction,
     input: RefreshRequirementsInput,
+    onMoved?: OnRequirementsMoved,
   ): Promise<RefreshRequirementsResult> {
     const { tenantId, projectId } = input;
     const today = toUaeCalendarDate(this.clock());
@@ -223,6 +227,15 @@ export class AuthorityRequirementGenerator {
       { tenantId, projectId, ...result, requirementIds },
       'Authority requirements refreshed',
     );
+    const movedIds = [...audited].flatMap(([id, { before, after }]) =>
+      before !== undefined &&
+      (before.applicability !== after.applicability ||
+        before.obtainedByOrgId !== after.obtainedByOrgId ||
+        before.decision !== after.decision)
+        ? [id]
+        : [],
+    );
+    await onMoved?.(movedIds);
     return result;
   }
 }

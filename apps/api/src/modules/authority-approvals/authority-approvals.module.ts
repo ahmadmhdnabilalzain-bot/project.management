@@ -92,9 +92,12 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
     },
     {
       provide: RefreshAuthorityRequirementsJob,
-      inject: [Database, AuthorityRequirementGenerator],
-      useFactory: (database: Database, generator: AuthorityRequirementGenerator) =>
-        new RefreshAuthorityRequirementsJob(database, generator),
+      inject: [Database, AuthorityRequirementGenerator, AuthorityWaiverService],
+      useFactory: (
+        database: Database,
+        generator: AuthorityRequirementGenerator,
+        waivers: AuthorityWaiverService,
+      ) => new RefreshAuthorityRequirementsJob(database, generator, waivers),
     },
     { provide: AuthorityRegisterRepository, useFactory: () => new AuthorityRegisterRepository() },
     {

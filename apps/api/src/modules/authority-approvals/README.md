@@ -53,8 +53,8 @@ and after) and one for the run (`project`).
 - **Facts that drop a required item off a gate** need a `reason` on the profile save
   (`AUTHORITY_REASON_REQUIRED` names the items). It stays on the item, in the audit log, and the
   developer's approvers are told. The refresh route asks no reason: it applies facts already saved.
-- **A pending waiver lapses** when a file is filed, the obtainer changes or the answer changes. A rerun
-  that re-resolves the obtainer does not lapse it.
+- **A pending waiver lapses** when a file is filed, the obtainer changes or the answer changes. So does
+  one whose item a rerun drops, withdraws or gives to another company, in the rerun's transaction.
 - **Acceptance** needs a scanned file, and an accepter who neither filed the certificate nor attached
   its file. Two people of one company may do it.
 - **An expired certificate** does not replace one that is still valid.

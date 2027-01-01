@@ -213,7 +213,7 @@ export class AuthorityProfileService {
       if (stored === null) throw profileMissing();
       return this.factsInput(tx, caller, parseProfile(toProfile(stored)));
     });
-    return job.run(input);
+    return job.run(input, { userId: caller.principal.userId, scope });
   }
 
   private assertHost(caller: Caller): void {
