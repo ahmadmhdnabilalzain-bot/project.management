@@ -131,6 +131,7 @@ All corrected in `docs/runbooks/first-administrator.md` on this branch.
 ## Walk of the package `572b9ebf`
 
 Walked on 1 January 2027, before its merge: production images built from `claude/nifty-galileo-ulmd49`.
+`main` at `e616fd82` (#559) has the same content.
 
 | Walk | Result |
 | --- | --- |
