@@ -175,3 +175,83 @@ describe('a known device without an active credential, against the real database
     expect(rows).toEqual([{ n: '1' }]);
   });
 });
+
+const signed = (
+  device: Awaited<ReturnType<typeof activeDevice>>,
+  body: unknown,
+  timestamp = Math.floor(Date.now() / 1_000),
+) => {
+  const nonce = randomBytes(18).toString('base64url');
+  const signature = computeSignature(
+    device.secret,
+    signingString({ keyId: device.keyId, timestamp, nonce, body }),
+  ).toString('base64url');
+  return {
+    sourceAddress: '203.0.113.7',
+    rawBody: Buffer.from(JSON.stringify(body), 'utf8'),
+    headers: {
+      [DEVICE_HEADERS.keyId]: device.keyId,
+      [DEVICE_HEADERS.timestamp]: String(timestamp),
+      [DEVICE_HEADERS.nonce]: nonce,
+      [DEVICE_HEADERS.signature]: signature,
+    },
+  };
+};
+
+const beatBody = (pendingEvents = 0) => ({
+  sentAtDeviceTime: new Date().toISOString(),
+  pendingEvents,
+});
+
+const heardFrom = async (deviceId: string): Promise<Date | null> => {
+  const { rows } = await fixture.postgres.adminPool.query<{ at: Date | null }>(
+    'select last_received_at as at from attendance_devices where id = $1',
+    [deviceId],
+  );
+  return rows[0]?.at ?? null;
+};
+
+describe('a gate nobody passes', () => {
+  it('is heard from once it says it holds nothing, and learns its last sequence', async () => {
+    const device = await activeDevice();
+    await post(device, [event(7, new Date().toISOString())]);
+    const before = await heardFrom(device.id);
+
+    const answer = await ingest.heartbeat(signed(device, beatBody()));
+
+    expect(answer).toMatchObject({ lastSeq: 7, upToDate: true });
+    expect((await heardFrom(device.id))?.getTime()).toBeGreaterThan(before?.getTime() ?? 0);
+  });
+
+  it('stays unheard while it still holds swipes the server has not got', async () => {
+    const device = await activeDevice();
+
+    const answer = await ingest.heartbeat(signed(device, beatBody(3)));
+
+    expect(answer.upToDate).toBe(false);
+    expect(await heardFrom(device.id)).toBeNull();
+  });
+
+  it('is not revived by a captured heartbeat played again later', async () => {
+    const device = await activeDevice();
+    const anHourAgo = Math.floor(Date.now() / 1_000) - 3_600;
+
+    await expect(ingest.heartbeat(signed(device, beatBody(), anHourAgo))).rejects.toThrow(
+      DeviceAuthenticationError,
+    );
+    expect(await heardFrom(device.id)).toBeNull();
+  });
+
+  it('refuses a wrong signature, a batch sent as a heartbeat and a revoked gate', async () => {
+    const device = await activeDevice();
+    const forged = signed({ ...device, secret: randomBytes(32) }, beatBody());
+
+    await expect(ingest.heartbeat(forged)).rejects.toThrow(DeviceAuthenticationError);
+    await expect(ingest.heartbeat(signed(device, { batchId: id(), events: [] }))).rejects.toThrow(
+      'heartbeat schema',
+    );
+    await devices.revoke(APPROVER_CALLER, PROJECT_A1, device.id, 2, 'decommissioned');
+    await expect(ingest.heartbeat(signed(device, beatBody()))).rejects.toThrow();
+    expect(await heardFrom(device.id)).toBeNull();
+  });
+});

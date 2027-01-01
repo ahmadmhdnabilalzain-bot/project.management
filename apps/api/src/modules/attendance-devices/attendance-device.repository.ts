@@ -81,6 +81,7 @@ export interface AuthRecord {
   readonly credentialClass: CredentialClass;
   /** The owning organisation has an active participation on the project. */
   readonly ownerActive: boolean;
+  readonly lastSeq: number;
   /** Null for a registered device with no active credential (never issued one, or retired). */
   readonly credential: {
     readonly id: string;
@@ -198,6 +199,9 @@ export abstract class AttendanceDeviceRepository {
     batch: { readonly lastSeq: number; readonly receivedAt: Date },
   ): Promise<void>;
   /** True when the event was stored, false when (device, seq) already existed. */
+  /** The server holds everything this device had at `receivedAt`. Never moves the time back. */
+  abstract markUpToDate(tx: TenantTransaction, deviceId: string, receivedAt: Date): Promise<void>;
+
   abstract insertIngestEvent(tx: TenantTransaction, event: NewIngestEvent): Promise<boolean>;
   /**
    * Makes the attendance event of a stored inbox row, with its grants, in this transaction. False
@@ -432,6 +436,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         status: attendanceDevices.status,
         credentialClass: attendanceDevices.credentialClass,
         ownerActive: OWNER_ACTIVE,
+        lastSeq: attendanceDevices.lastSeq,
         credentialId: attendanceDeviceCredentials.id,
         sealedSecret: attendanceDeviceCredentials.sealedSecret,
         sealingKeyId: attendanceDeviceCredentials.sealingKeyId,
@@ -523,6 +528,16 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     await tx
       .update(attendanceDevices)
       .set({ lastSeq, lastReceivedAt: receivedAt })
+      .where(eq(attendanceDevices.id, deviceId));
+  }
+
+  /** The server holds everything this device had at `receivedAt`. Never moves the time back. */
+  async markUpToDate(tx: TenantTransaction, deviceId: string, receivedAt: Date): Promise<void> {
+    await tx
+      .update(attendanceDevices)
+      .set({
+        lastReceivedAt: sql`greatest(${attendanceDevices.lastReceivedAt}, ${receivedAt.toISOString()}::timestamptz)`,
+      })
       .where(eq(attendanceDevices.id, deviceId));
   }
 

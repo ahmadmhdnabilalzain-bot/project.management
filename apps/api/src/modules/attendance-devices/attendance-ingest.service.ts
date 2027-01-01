@@ -33,6 +33,11 @@ import { FAILED_SIGNATURES_PER_MINUTE } from './ingest-limits.js';
 import { openDeviceSecret } from './open-device-secret.js';
 import { tryParse, verifyNothing, verifyRequest } from './ingest-verifier.js';
 import { addressBucket } from './address-bucket.js';
+import {
+  type HeartbeatResponse,
+  heartbeatBodySchema,
+  isFreshHeartbeat,
+} from './device-heartbeat.js';
 import { type AppliedBatch, IngestBatchApplier, type IngestRoute } from './ingest-batch.js';
 import { INGEST_REJECTION_CODES, type IngestResponse, type IngestResult } from './ingest.schema.js';
 import { type FirstClaim, FixedWindowRateLimiter, ReplayCache } from './replay-guards.js';
@@ -57,12 +62,21 @@ interface RememberedAnswer {
   readonly codes: Uint8Array;
 }
 
+/** A device whose signature has been verified and whose state allows the route. */
+interface Proven {
+  readonly record: AuthRecord;
+  readonly secret: Buffer;
+  /** Set only when verifying needed the parse: the body is never parsed twice. */
+  readonly parsed: { readonly body: unknown } | undefined;
+}
+
+type Refused = { readonly kind: 'unknown' } | { readonly kind: 'rejected'; readonly error: Error };
+
 /** What the transaction decided. A refusal is thrown only after its audit row is committed. */
 type Outcome =
-  | { readonly kind: 'unknown' }
+  | Refused
   | ({ readonly kind: 'accepted' } & AppliedBatch)
-  | { readonly kind: 'replay'; readonly answer: Promise<RememberedAnswer> }
-  | { readonly kind: 'rejected'; readonly error: Error };
+  | { readonly kind: 'replay'; readonly answer: Promise<RememberedAnswer> };
 
 /** Carries the claim of a first-time request out of the transaction, to be ended after commit. */
 interface Attempt {
@@ -118,6 +132,7 @@ export class AttendanceIngestService {
   private readonly trail: IngestAuditTrail;
   private readonly batches: IngestBatchApplier;
   private readonly failedSignatures: FixedWindowRateLimiter;
+  private readonly skewLimitSeconds: number;
   private readonly replays: ReplayCache<RememberedAnswer>;
 
   constructor(
@@ -141,6 +156,7 @@ export class AttendanceIngestService {
     this.trail = new IngestAuditTrail(database, audit, clock, guards.auditThrottle, logger);
     this.batches = new IngestBatchApplier(repository, config, this.trail, logger);
     this.failedSignatures = new FixedWindowRateLimiter(clock, FAILED_SIGNATURES_PER_MINUTE);
+    this.skewLimitSeconds = config.skewLimitSeconds;
     this.replays = new ReplayCache(clock, REPLAY_TTL_MS, REPLAY_MAX_ENTRIES);
   }
 
@@ -149,14 +165,27 @@ export class AttendanceIngestService {
     return this.trail.reportSuppressed();
   }
 
-  async ingest(request: IngestRequest): Promise<IngestResponse> {
-    const headers = parseSignatureHeaders(request.headers);
-    const keyId = headers === null ? null : parseDeviceKeyId(headers.keyId);
-    if (headers === null || keyId === null) {
-      throw new DeviceAuthenticationError('headers');
+  /** A heartbeat of a device with an active credential. Refusals are those of `ingest`. */
+  async heartbeat(request: Omit<IngestRequest, 'route'>): Promise<HeartbeatResponse> {
+    const full: IngestRequest = { ...request, route: 'ingest' };
+    const { headers, keyId, receivedAt } = this.open(full);
+    const outcome = await this.database.withScope(
+      { tenantId: keyId.tenantId, projectId: keyId.projectId },
+      (tx) =>
+        this.withProvenDevice(tx, full, headers, keyId, (device) =>
+          this.beat(tx, full, headers, device, receivedAt),
+        ),
+    );
+    if (outcome.kind === 'beat') {
+      return outcome.response;
     }
-    this.limitBeforeAuth(request.sourceAddress, keyId.deviceId);
-    const receivedAt = this.clock.now();
+    throw outcome.kind === 'unknown'
+      ? new DeviceAuthenticationError('unknown_device')
+      : outcome.error;
+  }
+
+  async ingest(request: IngestRequest): Promise<IngestResponse> {
+    const { headers, keyId, receivedAt } = this.open(request);
     const attempt: Attempt = {};
     let outcome: Outcome;
     try {
@@ -207,14 +236,29 @@ export class AttendanceIngestService {
     }
   }
 
-  private async authenticateAndApply(
+  /** Header shape and address limits, before any database work. */
+  private open(request: IngestRequest): {
+    readonly headers: SignatureHeaders;
+    readonly keyId: ParsedDeviceKeyId;
+    readonly receivedAt: Date;
+  } {
+    const headers = parseSignatureHeaders(request.headers);
+    const keyId = headers === null ? null : parseDeviceKeyId(headers.keyId);
+    if (headers === null || keyId === null) {
+      throw new DeviceAuthenticationError('headers');
+    }
+    this.limitBeforeAuth(request.sourceAddress, keyId.deviceId);
+    return { headers, keyId, receivedAt: this.clock.now() };
+  }
+
+  /** The device record, its signature and its state, then `use`. The secret never outlives it. */
+  private async withProvenDevice<T>(
     tx: TenantTransaction,
     request: IngestRequest,
     headers: SignatureHeaders,
     keyId: ParsedDeviceKeyId,
-    receivedAt: Date,
-    attempt: Attempt,
-  ): Promise<Outcome> {
+    use: (device: Proven) => Promise<T>,
+  ): Promise<T | Refused> {
     const record = await this.repository.findAuthRecord(tx, keyId.deviceId);
     const known = record?.tenantId === keyId.tenantId ? record : null;
     if (!known?.credential || !HMAC_CREDENTIAL_CLASSES.includes(known.credentialClass)) {
@@ -246,55 +290,111 @@ export class AttendanceIngestService {
       if (refusal !== null) {
         return await this.reject(tx, known, refusal.reason, refusal.error);
       }
-      const claim = this.replays.claim(
-        [known.deviceId, request.route, headers.nonce, headers.signature.toString('base64')].join(
-          '|',
-        ),
-      );
-      if (claim.kind === 'replay') {
-        this.logger.info(
-          { deviceId: known.deviceId, route: request.route },
-          'replayed attendance request answered from memory',
-        );
-        return { kind: 'replay', answer: claim.answer };
-      }
-      attempt.claim = claim;
-      const decision = this.guards.perDevice.hit(known.deviceId);
-      if (!decision.allowed) {
-        return await this.reject(
-          tx,
-          known,
-          INGEST_REJECTION_REASONS.rateLimited,
-          new IngestRateLimitedError(decision.retryAfterSeconds),
-        );
-      }
-      const parsed = verification.parsed ?? tryParse(request.rawBody);
-      if (parsed === null) {
-        // Reached only with a proven signature over the raw bytes.
-        return await this.reject(
-          tx,
-          known,
-          INGEST_REJECTION_REASONS.bodyUnreadable,
-          new DeviceAuthenticationError('body'),
-        );
-      }
-      const applied = await this.batches.apply(
-        tx,
-        known,
-        secret,
-        request.route,
-        parsed.body,
-        receivedAt,
-        (status) => this.stateRefusal(request.route, { ...known, status }),
-      );
-      if ('refusal' in applied) {
-        const { reason, error } = applied.refusal;
-        return await this.reject(tx, { ...known, status: applied.status }, reason, error);
-      }
-      return { kind: 'accepted', ...applied };
+      return await use({ record: known, secret, parsed: verification.parsed });
     } finally {
       secret.fill(0);
     }
+  }
+
+  private async beat(
+    tx: TenantTransaction,
+    request: IngestRequest,
+    headers: SignatureHeaders,
+    { record, parsed }: Proven,
+    receivedAt: Date,
+  ): Promise<Refused | { readonly kind: 'beat'; readonly response: HeartbeatResponse }> {
+    const limited = this.deviceLimit(record);
+    if (limited !== null) {
+      return this.reject(tx, record, INGEST_REJECTION_REASONS.rateLimited, limited);
+    }
+    if (!isFreshHeartbeat(headers.timestamp, receivedAt, this.skewLimitSeconds)) {
+      const reason = INGEST_REJECTION_REASONS.staleHeartbeat;
+      return this.reject(tx, record, reason, new DeviceAuthenticationError(reason));
+    }
+    const body = heartbeatBodySchema.safeParse((parsed ?? tryParse(request.rawBody))?.body);
+    if (!body.success) {
+      throw new AttendanceDeviceError(
+        DEVICE_ERROR_REASONS.batchInvalid,
+        'The body does not match the heartbeat schema.',
+      );
+    }
+    const upToDate = body.data.pendingEvents === 0;
+    if (upToDate) {
+      await this.repository.markUpToDate(tx, record.deviceId, receivedAt);
+    }
+    return {
+      kind: 'beat',
+      response: { serverTime: receivedAt.toISOString(), lastSeq: record.lastSeq, upToDate },
+    };
+  }
+
+  private deviceLimit(record: AuthRecord): IngestRateLimitedError | null {
+    const decision = this.guards.perDevice.hit(record.deviceId);
+    return decision.allowed ? null : new IngestRateLimitedError(decision.retryAfterSeconds);
+  }
+
+  private async authenticateAndApply(
+    tx: TenantTransaction,
+    request: IngestRequest,
+    headers: SignatureHeaders,
+    keyId: ParsedDeviceKeyId,
+    receivedAt: Date,
+    attempt: Attempt,
+  ): Promise<Outcome> {
+    return this.withProvenDevice(tx, request, headers, keyId, (device) =>
+      this.applyOnce(tx, request, headers, device, receivedAt, attempt),
+    );
+  }
+
+  private async applyOnce(
+    tx: TenantTransaction,
+    request: IngestRequest,
+    headers: SignatureHeaders,
+    { record: known, secret, parsed: verified }: Proven,
+    receivedAt: Date,
+    attempt: Attempt,
+  ): Promise<Outcome> {
+    const claim = this.replays.claim(
+      [known.deviceId, request.route, headers.nonce, headers.signature.toString('base64')].join(
+        '|',
+      ),
+    );
+    if (claim.kind === 'replay') {
+      this.logger.info(
+        { deviceId: known.deviceId, route: request.route },
+        'replayed attendance request answered from memory',
+      );
+      return { kind: 'replay', answer: claim.answer };
+    }
+    attempt.claim = claim;
+    const limited = this.deviceLimit(known);
+    if (limited !== null) {
+      return this.reject(tx, known, INGEST_REJECTION_REASONS.rateLimited, limited);
+    }
+    const parsed = verified ?? tryParse(request.rawBody);
+    if (parsed === null) {
+      // Reached only with a proven signature over the raw bytes.
+      return this.reject(
+        tx,
+        known,
+        INGEST_REJECTION_REASONS.bodyUnreadable,
+        new DeviceAuthenticationError('body'),
+      );
+    }
+    const applied = await this.batches.apply(
+      tx,
+      known,
+      secret,
+      request.route,
+      parsed.body,
+      receivedAt,
+      (status) => this.stateRefusal(request.route, { ...known, status }),
+    );
+    if ('refusal' in applied) {
+      const { reason, error } = applied.refusal;
+      return this.reject(tx, { ...known, status: applied.status }, reason, error);
+    }
+    return { kind: 'accepted', ...applied };
   }
 
   private limitBeforeAuth(sourceAddress: string, deviceId: string): void {
@@ -343,7 +443,7 @@ export class AttendanceIngestService {
     record: AuthRecord,
     reason: RejectionReason,
     error: Error,
-  ): Promise<Outcome> {
+  ): Promise<Refused> {
     await this.trail.rejected(tx, record, reason);
     return { kind: 'rejected', error };
   }

@@ -16,7 +16,11 @@ import { createFastifyOtel } from '../platform/telemetry/instrumentations.js';
 const BODY_LIMIT_BYTES = 1_048_576;
 const REQUEST_TIMEOUT_MS = 30_000;
 /** Routes that take a signed JSON body as raw bytes. Keep in step with the device attendance contract. */
-const DEVICE_INGEST_PATHS = ['/v1/attendance-ingest', '/v1/attendance-quarantine-ingest'] as const;
+const DEVICE_INGEST_PATHS = [
+  '/v1/attendance-ingest',
+  '/v1/attendance-quarantine-ingest',
+  '/v1/attendance-heartbeat',
+] as const;
 
 /**
  * `false` ignores X-Forwarded-For entirely. Otherwise trust exactly `hops`

@@ -16,6 +16,7 @@ export const INGEST_REJECTION_REASONS = {
   noActiveCredential: 'no_active_credential',
   rateLimited: 'rate_limited',
   sequenceReused: 'sequence_reused',
+  staleHeartbeat: 'stale_heartbeat',
 } as const;
 
 export type RejectionReason =
@@ -29,6 +30,7 @@ const SECURITY_EVENTS: Readonly<Record<RejectionReason, SecurityEventName>> = {
   device_revoked: 'policy.denied',
   rate_limited: 'rate_limit.rejected',
   sequence_reused: 'policy.denied',
+  stale_heartbeat: 'policy.denied',
 };
 
 /** Accepted and stored, but worth a trail of its own: the device's employer is not active. */

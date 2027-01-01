@@ -507,6 +507,18 @@ These decisions replace the text above where they differ.
 | Headcount (9.4) | Computed on read, not from a projection table. Numbers of other companies are `null` when they may not be shown. The caller's own counts are live. | RULINGS §27. |
 | Muster export | Not built; it waits for P-DOC2. | |
 
+### 9.8 Heartbeat, as built in M10-7a (first part)
+
+`POST /v1/attendance-heartbeat`, signed like a batch, with `{ sentAtDeviceTime, pendingEvents }`.
+It answers `{ serverTime, lastSeq, upToDate }`. These decisions replace section 7.2 where they differ.
+
+| Subject | Decision | Reason |
+| --- | --- | --- |
+| Silence | A heartbeat moves `last_received_at` only when the device holds no unsent event. | Queued swipes mean the muster may miss people, however alive the device is. |
+| Freshness | The signed timestamp must be within the skew limit of the server's clock; otherwise the generic 401. | A heartbeat is never buffered, so an old one is a replayed capture that would make a dead gate look alive. A gate with a wrong clock stays silent until it is set right. |
+| Path | Beside the two ingest routes, outside the project base path. | The key id names the tenant and project. |
+| Credential | The HMAC tier only. | The kiosk's key, its enrolment, its list and its screens are not built: there are no gate cards to read yet. |
+
 ## 10. Audit, metrics, notifications and logs
 
 ### 10.1 Audit events
