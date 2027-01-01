@@ -30,6 +30,8 @@ import { makeCopy } from '../support/made-copies.js';
 /** A second contractor on the project, which holds nothing of the first. */
 const OTHER_CONTRACTOR = 'c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6';
 
+export const TOWER_ONE = 'd1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1';
+
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
@@ -42,6 +44,8 @@ const PEOPLE = {
   structural: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['STR'] },
   outsider: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
   hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
+  // Answers only for the first tower: the session that joins them makes that location.
+  towerResident: { org: IDS.consultant, role: 'resident_engineer', locations: [TOWER_ONE] },
   // A second consultant: the test that joins them adds the company to the project first.
   mepResident: { org: 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7', role: 'resident_engineer' },
 } as const;
@@ -69,9 +73,17 @@ export const run = (text: string, values: unknown[]) =>
 export const userOf = (who: Person): string => users.get(who) ?? '';
 
 async function seat(name: Person): Promise<void> {
-  const person: { org: string; role: string; disciplines?: readonly string[] } = PEOPLE[name];
+  const person: {
+    org: string;
+    role: string;
+    disciplines?: readonly string[];
+    locations?: readonly string[];
+  } = PEOPLE[name];
   const { org, role } = person;
-  const conditions = { disciplines: person.disciplines ?? 'all', locations: 'all' };
+  const conditions = {
+    disciplines: person.disciplines ?? 'all',
+    locations: person.locations ?? 'all',
+  };
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
   users.set(name, userId);
   await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [

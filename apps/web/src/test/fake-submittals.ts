@@ -19,7 +19,9 @@ import {
   listReviewCommentsRoute,
   listSubmittalSignaturesRoute,
   listSubmittalsRoute,
+  listProjectLocationsRoute,
   listSubmittalWorkPackagesRoute,
+  type LocationChoice,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   submitSubmittalRoute,
@@ -86,6 +88,7 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     wbsNodeId: null,
     workPackage: null,
     locationNodeId: null,
+    location: null,
     subcontractorOrganisationId: null,
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: 'Gulf Build',
@@ -202,6 +205,8 @@ export interface FakeSubmittals {
   pageSize?: number;
   /** Errors answered once each, in order, by the named operation; after them it works. */
   failOnce?: Record<string, Error[]>;
+  /** The locations of the project, in tree order; none unless given. */
+  locations?: readonly LocationChoice[];
   /** The work packages a submittal may name, by project id. */
   packages?: Record<string, readonly SubmittalWorkPackage[]>;
   /** How many packages one page holds; the next page is asked for with the cursor. */
@@ -239,6 +244,8 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const nextCursor = from + size < all.length ? String(from + size) : null;
         return ok({ data: all.slice(from, from + size), page: { limit: size, nextCursor } });
       }
+      case listProjectLocationsRoute.operationId:
+        return ok({ data: server.locations ?? [], page: { limit: 500, nextCursor: null } });
       case downloadAttachmentRoute.operationId:
         return ok({
           filename: 'tile-data-sheet.pdf',

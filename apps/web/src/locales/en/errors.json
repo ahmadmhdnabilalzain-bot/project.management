@@ -51,6 +51,7 @@
     "ATTACHMENTS_TOO_LARGE": "These files are too large for one email. Choose fewer.",
     "SENDING_NOT_SET_UP": "Sending email is not set up on this installation.",
     "SUBMITTAL_NO_REVIEWER": "Nobody can review this yet. Ask your project administrator to add a reviewer.",
+    "SUBMITTAL_NO_REVIEWER_FOR_LOCATION": "Nobody who may review this covers its location. Choose another location, or ask your project administrator to add a reviewer for it.",
     "SUBMITTAL_INCOMPLETE": "Some required details or files are missing. Complete them and submit again.",
     "DEVICE_STATE_INVALID": "The device is not in a state that allows this.",
     "MEETING_STATE_INVALID": "The meeting is not at a stage that allows this.",

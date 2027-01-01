@@ -13,6 +13,7 @@ import {
 import { useFormatters } from '../../i18n/use-formatters';
 import { RECORD_PATH } from './register-queue';
 import { SubmittalStateBadge, useHolder, useSubmittalTitle } from './submittal-text';
+import { useWorkPackageName } from './work-packages';
 import { DaysLeft } from './review-due';
 import { isInOwnCheck, resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
 
@@ -26,11 +27,19 @@ interface ResultsProps {
 
 /** A table from tablet width up; on a phone a list with reference, state, title and holder. */
 export function RegisterTable({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
-  const { t } = useTranslation('document-control');
+  const { t, i18n } = useTranslation('document-control');
   const isPhone = useMediaQuery(PHONE_QUERY);
   const format = useFormatters();
   const title = useSubmittalTitle();
   const heldBy = useHolder();
+  const placeName = useWorkPackageName();
+  const place = (row: SubmittalResponse) =>
+    row.location && (
+      <span className="block text-xs leading-tight text-text-muted">
+        {/* A path of codes and names reads in the reader's direction. */}
+        <bdi dir={i18n.dir()}>{placeName(row.location)}</bdi>
+      </span>
+    );
   const now = new Date();
   const due = (row: SubmittalResponse) => {
     if (isInOwnCheck(row)) return <span>{t('submittals.review.ownCheck')}</span>;
@@ -113,6 +122,7 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
               <p className="text-sm text-text-muted">
                 <bdi>{heldBy(row)}</bdi>
               </p>
+              {place(row)}
               {since(row)}
               {due(row)}
             </li>
@@ -138,6 +148,7 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
           >
             {title(row)}
           </bdi>
+          {place(row)}
           {/* Where the columns for these give way, they stand here. */}
           <span className="block text-xs leading-tight text-text-muted min-[1440px]:hidden">
             {t(`submittals.kind.${row.kind}`)}

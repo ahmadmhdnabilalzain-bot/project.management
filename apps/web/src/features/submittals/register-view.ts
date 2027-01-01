@@ -8,6 +8,8 @@ const isState = (value: string) => (SUBMITTAL_STATES as readonly string[]).inclu
 const viewSchema = z.object({
   /** `late`: everything whose review is past its date. */
   view: z.enum(['all', 'late']).optional().catch(undefined),
+  /** A location: its records and those of everything under it. */
+  location: z.uuid().optional().catch(undefined),
   q: z.string().trim().min(1).max(MAX_SEARCH_LENGTH).optional().catch(undefined),
   /** One state or several, comma separated; only the list of everything takes it. */
   state: z

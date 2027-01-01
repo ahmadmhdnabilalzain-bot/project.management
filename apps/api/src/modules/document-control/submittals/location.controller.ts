@@ -20,9 +20,9 @@ import { submittalRouteResource } from './submittal.resource.js';
 export class LocationController {
   constructor(@Inject(LocationList) private readonly locations: LocationList) {}
 
-  // The action the work package choices ask for: a person who may prepare records.
+  // Whoever reads submittals narrows the register by location, so reading is enough.
   @Route(listProjectLocationsRoute)
-  @RequirePermission('submittal:create', submittalRouteResource('submittal:create'))
+  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
   async list(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

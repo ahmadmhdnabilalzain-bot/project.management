@@ -15,6 +15,7 @@ export const SUBMITTAL_ERROR_REASONS = {
   referenceInvalid: 'SUBMITTAL_REFERENCE_INVALID',
   filesNotReady: 'SUBMITTAL_FILES_NOT_READY',
   noReviewer: 'SUBMITTAL_NO_REVIEWER',
+  noReviewerForLocation: 'SUBMITTAL_NO_REVIEWER_FOR_LOCATION',
   routeUnresolved: 'SUBMITTAL_ROUTE_UNRESOLVED',
 } as const;
 export type SubmittalErrorReason =
@@ -35,6 +36,10 @@ const PROBLEMS: Readonly<
   },
   [SUBMITTAL_ERROR_REASONS.noReviewer]: {
     code: DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer,
+    status: 422,
+  },
+  [SUBMITTAL_ERROR_REASONS.noReviewerForLocation]: {
+    code: DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewerForLocation,
     status: 422,
   },
   [SUBMITTAL_ERROR_REASONS.routeUnresolved]: {
@@ -83,6 +88,15 @@ export const noReviewer = (who: string, rights: readonly string[]) =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.noReviewer,
     `${who} has nobody who may do ${rights.map((right) => `"${right}"`).join(' or ')} on this project except whoever prepared, edited or sends this.`,
+  );
+
+/** Whoever could take a step is limited to locations, and the submittal's is not one of theirs. */
+export const noReviewerForLocation = (who: string, names: boolean) =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.noReviewerForLocation,
+    names
+      ? `Everyone at ${who} who could review this is limited to other locations.`
+      : `This names no location, and everyone at ${who} who could review it is limited to certain locations.`,
   );
 
 export const routeUnresolved = (disciplineCode: string) =>

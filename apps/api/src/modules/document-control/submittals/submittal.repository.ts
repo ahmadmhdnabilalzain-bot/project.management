@@ -37,7 +37,7 @@ import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 import { literally, namableNodes, namableWorkPackages } from './work-package-rule.js';
-import { parentsOf } from './work-package-parents.js';
+import { locationParentsOf, parentsOf } from './work-package-parents.js';
 import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
@@ -80,6 +80,8 @@ export interface RegisterCriteria {
   readonly disciplineCodes?: readonly string[] | undefined;
   /** Sections of the specification index. */
   readonly specSectionIds?: readonly string[] | undefined;
+  /** A location: records of it and of everything under it. */
+  readonly locationNodeId?: string | undefined;
   /** Part of the reference or of either title. */
   readonly search?: string | undefined;
   /** A company with an open review step. */
@@ -125,6 +127,12 @@ export interface RegisterPage {
   /** Whether the register holds more rows after these. */
   readonly more: boolean;
 }
+
+/** Whether the location is the given one or part of it. By path, with the `/` so T10 is not in T1. */
+const atOrUnder = (location: AnyColumn, topId: string): SQL => sql`exists (
+  select 1 from location_nodes here join location_nodes top on top.project_id = here.project_id
+   where here.id = ${location} and top.id = ${topId}
+     and (here.path = top.path or starts_with(here.path, top.path || '/')))`;
 
 /**
  * Reads and writes of the submittal tables. Every call runs inside `withScope`: row security keeps
@@ -311,6 +319,7 @@ export class SubmittalRepository {
       .as('latest');
     const { kinds, states, disciplineCodes, specSectionIds, search, waitingOn, reviewLateOn } =
       criteria;
+    const { locationNodeId } = criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
     const state =
@@ -342,6 +351,11 @@ export class SubmittalRepository {
           resubmissionDueOn: latest.resubmissionDueOn,
         },
         locationPath: locationNodes.path,
+        location: {
+          code: locationNodes.code,
+          nameEn: locationNodes.nameEn,
+          nameAr: locationNodes.nameAr,
+        },
         ownerOrgName: organisations.legalNameEn,
         workPackage: {
           code: wbsNodes.code,
@@ -362,6 +376,9 @@ export class SubmittalRepository {
           states && inArray(state, [...states]),
           disciplineCodes && inDisciplines(latest.disciplineCode, disciplineCodes),
           specSectionIds && inArray(latest.specSectionId, [...specSectionIds]),
+          locationNodeId === undefined
+            ? undefined
+            : atOrUnder(latest.locationNodeId, locationNodeId),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
           reviewLateOn === undefined
             ? undefined
@@ -406,17 +423,28 @@ export class SubmittalRepository {
       tx,
       rows.flatMap((row) => (row.revision.wbsNodeId === null ? [] : [row.revision.wbsNodeId])),
     );
+    const places = await locationParentsOf(
+      tx,
+      rows.flatMap((row) =>
+        row.revision.locationNodeId === null ? [] : [row.revision.locationNodeId],
+      ),
+    );
     return rows.map(
       ({
         record,
         cursorAt,
         revision: { id: revisionId, state: stored, ...revision },
         locationPath,
+        location,
         ownerOrgName,
         workPackage,
       }) => ({
         ...revision,
         ownerOrgName,
+        location: location && {
+          ...location,
+          parents: [...(places.get(revision.locationNodeId ?? '') ?? [])],
+        },
         workPackage: workPackage && {
           ...workPackage,
           parents: [...(parents.get(revision.wbsNodeId ?? '') ?? [])],

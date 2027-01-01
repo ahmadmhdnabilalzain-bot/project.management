@@ -101,6 +101,11 @@ function Submittal({
       t('submittals.field.disciplineCode'),
       submittal.disciplineCode === null ? null : discipline(submittal.disciplineCode),
     ],
+    [
+      t('submittals.field.locationNodeId'),
+      submittal.location && packageName(submittal.location),
+      i18n.dir(),
+    ],
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.sampleDescription'), submittal.sampleDescription],

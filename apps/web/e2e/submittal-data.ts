@@ -52,6 +52,26 @@ export const FILES: readonly AttachmentResponse[] = [
   file('0a003', 'supplier-leaflet.pdf', 'infected'),
 ];
 
+export const TOWER_LOCATION_ID = '0190c7a1-0000-7000-8000-00000000c002';
+export const LOCATIONS = [
+  {
+    id: '0190c7a1-0000-7000-8000-00000000c001',
+    code: 'P7',
+    nameEn: 'Plot 7',
+    nameAr: 'القطعة ٧',
+    parentId: null,
+    level: 1,
+  },
+  {
+    id: TOWER_LOCATION_ID,
+    code: 'T1',
+    nameEn: 'Residential tower one',
+    nameAr: 'البرج السكني الأول',
+    parentId: '0190c7a1-0000-7000-8000-00000000c001',
+    level: 2,
+  },
+];
+
 export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
   const company = language === 'ar' ? 'الخليج للتصميم' : 'Gulf Design';
   const contractor = language === 'ar' ? 'الخليج للبناء' : 'Gulf Build';
@@ -80,7 +100,13 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
       nameAr: 'تشطيبات الطابق الخامس',
       parents: [{ code: 'AR', nameEn: 'Architecture', nameAr: 'الأعمال المعمارية' }],
     },
-    locationNodeId: null,
+    locationNodeId: TOWER_LOCATION_ID,
+    location: {
+      code: 'T1',
+      nameEn: 'Residential tower one',
+      nameAr: 'البرج السكني الأول',
+      parents: [{ code: 'P7', nameEn: 'Plot 7', nameAr: 'القطعة ٧' }],
+    },
     subcontractorOrganisationId: null,
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: contractor,

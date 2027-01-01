@@ -11,6 +11,7 @@ import { STICKY_TOOLS } from '../../components/ui/sticky-tools';
 import { useSignedInUser } from '../auth/session-context';
 import { SearchField } from '../document-control/search-field';
 import { DraftDialog } from './draft-dialog';
+import { LocationPicker } from './location-picker';
 import { SUBMITTAL_PERMISSIONS } from './permissions';
 import { RECORD_PATH, WaitingQueue } from './register-queue';
 import { RegisterTable } from './register-table';
@@ -60,32 +61,33 @@ export function RegisterPage() {
     void navigate({ to: '.', search: readView(next), replace: true });
   };
 
-  const empty = view.q ? (
-    <EmptyState headingLevel={2} title={t('register.noMatchTitle')} />
-  ) : view.view === 'late' ? (
-    <EmptyState headingLevel={2} title={t('submittals.review.noneLate')} />
-  ) : view.view === 'all' ? (
-    <EmptyState
-      headingLevel={2}
-      title={t('submittals.emptyTitle')}
-      description={t('submittals.emptyBody')}
-    />
-  ) : (
-    <EmptyState
-      headingLevel={2}
-      title={t('submittals.nothingWaitingTitle')}
-      action={
-        <Button
-          variant="secondary"
-          onClick={() => {
-            apply({ view: 'all' });
-          }}
-        >
-          {t('submittals.showAll')}
-        </Button>
-      }
-    />
-  );
+  const empty =
+    view.q || view.location ? (
+      <EmptyState headingLevel={2} title={t('register.noMatchTitle')} />
+    ) : view.view === 'late' ? (
+      <EmptyState headingLevel={2} title={t('submittals.review.noneLate')} />
+    ) : view.view === 'all' ? (
+      <EmptyState
+        headingLevel={2}
+        title={t('submittals.emptyTitle')}
+        description={t('submittals.emptyBody')}
+      />
+    ) : (
+      <EmptyState
+        headingLevel={2}
+        title={t('submittals.nothingWaitingTitle')}
+        action={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              apply({ view: 'all' });
+            }}
+          >
+            {t('submittals.showAll')}
+          </Button>
+        }
+      />
+    );
 
   return (
     <>
@@ -112,6 +114,18 @@ export function RegisterPage() {
             apply({ ...view, q });
           }}
         />
+        <div className="w-full sm:w-72">
+          <LocationPicker
+            projectId={projectId}
+            label={t('submittals.field.locationNodeId')}
+            isLabelHidden
+            noneText={t('submittals.location.all')}
+            value={view.location ?? ''}
+            onChange={(location) => {
+              apply({ ...view, location: location === '' ? undefined : location });
+            }}
+          />
+        </div>
       </div>
       {!isQueue && view.state !== undefined && <StateFilter view={view} state={view.state} />}
       {register.error && (
@@ -180,6 +194,12 @@ export function RegisterPage() {
   );
 }
 
+/** What stays when the reader moves between the views of the register. */
+const narrowedBy = ({ q, location }: RegisterView): RegisterView => ({
+  ...(q === undefined ? {} : { q }),
+  ...(location === undefined ? {} : { location }),
+});
+
 /** Says which states the list is narrowed to, and gives the way back to all of them. */
 function StateFilter({ view, state }: { readonly view: RegisterView; readonly state: string }) {
   const { t } = useTranslation('document-control');
@@ -193,7 +213,7 @@ function StateFilter({ view, state }: { readonly view: RegisterView; readonly st
       <span>{t('submittals.onlyState', { states: list(names) })}</span>
       <Link
         to="."
-        search={{ view: 'all', ...(view.q === undefined ? {} : { q: view.q }) }}
+        search={{ view: 'all', ...narrowedBy(view) }}
         replace
         className="inline-flex min-h-11 items-center font-medium text-accent-text underline underline-offset-4"
       >
@@ -219,7 +239,7 @@ function ViewTabs({ view }: { readonly view: RegisterView }) {
       {label}
     </Link>
   );
-  const q = view.q === undefined ? {} : { q: view.q };
+  const q = narrowedBy(view);
   return (
     <nav aria-label={t('submittals.views')} className="flex gap-1">
       {tab(t('submittals.waiting'), q, view.view === undefined)}

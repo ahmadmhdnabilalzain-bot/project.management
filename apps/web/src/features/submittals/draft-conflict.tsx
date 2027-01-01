@@ -31,6 +31,7 @@ export function DraftConflict({
     if (value === '') return t('submittals.conflict.empty');
     if (field === 'disciplineCode') return discipline(value);
     if (field === 'wbsNodeId') return t('submittals.conflict.otherPackage');
+    if (field === 'locationNodeId') return t('submittals.conflict.otherLocation');
     return value;
   };
   const isUndecided = changes.some((change) => change.isClash && !choices[change.field]);

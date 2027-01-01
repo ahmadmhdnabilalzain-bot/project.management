@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ISSUED, sheetPdf } from './drawing-data';
 import type { PrecheckReport, SubmittalDetail } from '@pm/contracts';
-import { FILES, submittals } from './submittal-data';
+import { FILES, LOCATIONS, submittals, TOWER_LOCATION_ID } from './submittal-data';
 import {
   fakeServer,
   outsideTheViewport,
@@ -40,6 +40,10 @@ async function serveSubmittals(page: Page, language: 'en' | 'ar', records = subm
   await page.route(
     (url) => url.pathname.endsWith('/submittal-work-packages'),
     (route) => route.fulfill({ json: { data: PACKAGES, page: { limit: 200, nextCursor: null } } }),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${PROJECT.projectId}/locations`,
+    (route) => route.fulfill({ json: { data: LOCATIONS, page: { limit: 500, nextCursor: null } } }),
   );
   await page.route(
     (url) => url.pathname === SHEET_URL,
@@ -430,3 +434,17 @@ for (const language of ['en', 'ar'] as const) {
     });
   }
 }
+
+test('the register is narrowed to a location, and keeps it from view to view', async ({ page }) => {
+  await serveSubmittals(page, 'en');
+  await page.goto(`${register}?view=all`);
+
+  const asked = page.waitForRequest((request) =>
+    decodeURIComponent(request.url()).includes(`filter[locationNodeId]=${TOWER_LOCATION_ID}`),
+  );
+  await page.getByLabel('Location').selectOption(TOWER_LOCATION_ID);
+  await asked;
+  await expect(page).toHaveURL(new RegExp(`location=${TOWER_LOCATION_ID}`));
+  await page.getByRole('link', { name: 'Late', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`view=late.*location=|location=.*view=late`));
+});
