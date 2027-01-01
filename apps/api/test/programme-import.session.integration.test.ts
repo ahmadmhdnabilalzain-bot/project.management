@@ -97,7 +97,7 @@ async function open(browser: Browser, format: 'xer' | 'xml'): Promise<ProgrammeI
 /** The row a finished upload and scan leave behind. */
 async function attach(importId: string, bytes: Uint8Array, status = 'clean'): Promise<string> {
   const id = randomUUID();
-  const storageKey = `${TENANT}/${id}`;
+  const storageKey = `t/${TENANT}/${PROJECT}/stored/${id}`;
   stored.set(storageKey, bytes);
   await run(
     `insert into attachments
@@ -257,6 +257,26 @@ describe('a programme file through a real session', () => {
     expect(codeOf(foreign)).toBe('REFERENCE_INVALID');
     expect((await apply(main, opened.id, clean)).statusCode).toBe(200);
     expect(codeOf(await apply(main, opened.id, clean))).toBe('PROGRAMME_FILE_UNUSABLE');
+  });
+
+  // The attachment routes are the way a file gets in: completing an upload first asks whether the
+  // caller may see the file, so a file its own uploader cannot see never finishes.
+  it('shows the uploader its own file on the attachment routes, and nobody else', async () => {
+    const main = await signedIn('main');
+    const opened = await open(main, 'xer');
+    const fileId = await attach(opened.id, fileOf('xer'), 'pending_upload');
+    const one = (browser: Browser) =>
+      browser.request('GET', `/api/v1/projects/${PROJECT}/attachments/${fileId}`);
+    const own = await one(main);
+    expect(own.statusCode, own.body).toBe(200);
+    const listed = await main.request(
+      'GET',
+      `/api/v1/projects/${PROJECT}/attachments?recordType=programme_import&recordId=${opened.id}`,
+    );
+    expect(listed.json<{ items: { id: string }[] }>().items.map((f) => f.id)).toEqual([fileId]);
+    for (const party of ['secondMain', 'consultant', 'developer', 'otherContractor'] as const) {
+      expect((await one(await signedIn(party))).statusCode, party).toBe(404);
+    }
   });
 
   it('keeps an import, and its file, from a second main contractor', async () => {

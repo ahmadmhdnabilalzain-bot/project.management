@@ -18,11 +18,11 @@ export function programmeImportAttachments(
   return {
     recordType: IMPORT_RECORD_TYPE,
     // The files are rows of the WSH table; who reaches them is decided by this record, which is
-    // private to its company (PRV).
+    // private to its company (PRV). Not `generalDownload: 'refused'`: that shows a file to the
+    // uploading company only, and this table records none, so nobody would see it.
     recordClass: 'WSH',
     parentViewPermission: 'schedule:import',
     parentWritePermission: 'schedule:import',
-    generalDownload: 'refused',
     resolve: ({ tenantId, projectId, principal }, id) => {
       if (principal === undefined) return undefined;
       return database.withScope(
