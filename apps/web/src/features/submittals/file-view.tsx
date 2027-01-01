@@ -1,4 +1,4 @@
-import type { AttachmentResponse } from '@pm/contracts';
+import { mediaKindOf, type AttachmentResponse } from '@pm/contracts';
 import { lazy, Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState, Heading, Skeleton } from '../../components/ui';
@@ -6,6 +6,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { isRefusal, saveFile } from '../document-control/file-access';
 import { SheetRefusedError } from '../document-control/sheet-source';
 import { Statement } from '../document-control/sheet-statement';
+import { MediaPlayer } from '../media/media-player';
 import { useFileLink } from './file-queries';
 import { useMarkup } from './markup/provider';
 import { useMarkupLayer } from './markup/use-markup-layer';
@@ -32,6 +33,7 @@ export function FileView({
   const drawn = useFileLink(user, projectId, canvasId);
   const aspect = useRef(1);
   const layer = useMarkupLayer(file.id, () => aspect.current);
+  const media = mediaKindOf(file.contentType);
   const renewUrl = async (): Promise<string> => {
     const next = await drawn.refetch();
     if (next.error && isRefusal(next.error)) throw new SheetRefusedError('The link was refused.');
@@ -71,6 +73,14 @@ export function FileView({
         />
       ) : !drawn.data || marks?.isPending ? (
         <Skeleton />
+      ) : media !== undefined ? (
+        <MediaPlayer
+          url={drawn.data.download.url}
+          kind={media}
+          contentType={file.contentType}
+          name={file.filename}
+          onRetry={() => void drawn.refetch()}
+        />
       ) : file.contentType !== 'application/pdf' ? (
         <Statement>{t('viewer.notPdf', { name: file.filename })}</Statement>
       ) : (
