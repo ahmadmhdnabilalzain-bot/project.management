@@ -15,6 +15,7 @@ import { recordingLogger } from './events/support.js';
 import {
   type AuthorityAction,
   authorityActionSchema,
+  authorityChoicesSchema,
   authorityRequirementListSchema,
   type AuthorityVisitDetail,
   authorityVisitDetailSchema,
@@ -815,5 +816,30 @@ describe('a visit booked for a period (AC-AA-44 and 45, L-061)', () => {
     );
     expect(done.reportOverdue).toBe(false);
     expect(await overdue()).not.toContain(visit.id);
+  });
+});
+
+describe('the names for the screens', () => {
+  const choices = async (person: Person) =>
+    authorityChoicesSchema.strict().parse(JSON.parse(await ok(get(person, '/authority-choices'))));
+
+  it('names the companies, places and authorities to every party', async () => {
+    for (const person of [liaison, host, rival, sub]) {
+      const got = await choices(person);
+      expect(got.companies.map((one) => one.id)).toContain(liaison.organisationId);
+      expect(got.locations.map((one) => one.id)).toContain(PLACE);
+      expect(got.authorityKeys).toContain(REQUEST.authorityKey);
+    }
+  });
+
+  it('offers a visit request to the main contractor alone', async () => {
+    const offered = await Promise.all(
+      [liaison, host, sub].map(async (person) => (await choices(person)).mayRequestVisit),
+    );
+    expect(offered).toEqual([true, false, false]);
+  });
+
+  it('answers nothing to somebody of another project', async () => {
+    expect(await code(get(stranger, '/authority-choices'))).toEqual([404, 'NOT_FOUND']);
   });
 });

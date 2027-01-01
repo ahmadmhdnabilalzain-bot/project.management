@@ -1,5 +1,7 @@
 import {
   acceptAuthorityDocumentRoute,
+  type AuthorityChoices,
+  getAuthorityChoicesRoute,
   type AuthorityDocument,
   type AuthorityDocumentRequest,
   authorityDocumentRequestSchema,
@@ -46,6 +48,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { type Caller, isHostOfficer, may, registerRoute } from './authority.access.js';
 import { forbidden, requirementNotFound } from './authority.errors.js';
+import { AuthorityChoiceReads } from './authority-choices.read.js';
 import { AuthorityProfileService } from './authority-profile.service.js';
 import { AuthorityRegisterCommands, type Answered } from './authority-register.commands.js';
 import { AuthorityRegisterReads } from './authority-register.read.js';
@@ -73,7 +76,18 @@ export class AuthorityController {
     @Inject(AuthorityWaiverService) private readonly waivers: AuthorityWaiverService,
     @Inject(AuthorityRegisterCommands) private readonly commands: AuthorityRegisterCommands,
     @Inject(Database) private readonly database: Database,
+    @Inject(AuthorityChoiceReads) private readonly choiceReads: AuthorityChoiceReads,
   ) {}
+
+  @Route(getAuthorityChoicesRoute)
+  @RequirePermission('noc:view', registerRoute)
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<AuthorityChoices> {
+    const { caller, scope } = this.callerOf(request, projectId);
+    return this.database.withScope(scope, (tx) => this.choiceReads.choices(tx, caller));
+  }
 
   @Route(getAuthorityProfileRoute)
   @RequirePermission('noc:view', registerRoute)
