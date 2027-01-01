@@ -4,231 +4,49 @@
  * keeps what was submitted.
  */
 import {
-  type FormSubmissionDetail,
   formChoiceListSchema,
   formSignatureChallengeResponseSchema,
   formSubmissionDetailSchema,
   formSubmissionListSchema,
 } from '@pm/contracts';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SystemFormSeeder } from '../src/modules/forms/seed/system-form-seeder.js';
-import type { Database } from '../src/platform/database/database.js';
 import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
-import { type Person, seatsOn } from './support/seats.js';
+  answers,
+  attach,
+  database,
+  challenge,
+  FORM,
+  client,
+  code,
+  consultant,
+  draft,
+  filler,
+  get,
+  place,
+  read,
+  rival,
+  run,
+  send,
+  signature,
+  stepUp,
+  submit,
+  startFormWorld,
+  stopFormWorld,
+  PROJECT,
+  TENANT,
+} from './support/form-filling-world.js';
+import type { SubmissionContent } from '../src/modules/forms/submissions/submission.content.js';
+import { SubmissionRepository } from '../src/modules/forms/submissions/submission.repository.js';
+import {
+  projectOfSubmission,
+  submissionSigningPort,
+} from '../src/modules/forms/submissions/submission.signable.js';
+import { systemClock } from '../src/platform/events/clock.js';
+import { formSubmissionFiles } from '../src/modules/forms/submissions/submission.attachments.js';
 
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const BASE = `/api/v1/projects/${PROJECT}`;
-const FORM = 'hse.housekeeping_weekly';
-
-let fixture: MigratedPostgres;
-let database: Database;
-let app: StartedAuthApp;
-let filler: Person;
-let rival: Person;
-let consultant: Person;
-let client: Person;
-let place: string;
-const browsers = new Map<Person, Browser>();
-
-const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
-
-async function as(person: Person): Promise<Browser> {
-  const held = browsers.get(person);
-  if (held !== undefined) return held;
-  const browser = new Browser(app);
-  // Signed in an hour ago: signing asks to sign in again.
-  await browser.signIn(person.subject, '/', Math.floor(Date.now() / 1000) - 3_600);
-  browsers.set(person, browser);
-  return browser;
-}
-
-async function stepUp(person: Person): Promise<void> {
-  const browser = await as(person);
-  const start = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/forms');
-  expect(start.statusCode, start.body).toBe(302);
-  const target = new URL(String(start.headers.location));
-  const code = app.idp.issueCode({
-    sub: person.subject,
-    nonce: target.searchParams.get('nonce') ?? '',
-    challenge: target.searchParams.get('code_challenge') ?? '',
-    acr: 'pm-mfa',
-  });
-  const back = await browser.request(
-    'GET',
-    `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,
-  );
-  expect(back.statusCode, back.body).toBe(302);
-}
-
-async function company(partyType: string, role: string): Promise<Person> {
-  const person = await seatsOn(run, TENANT).seat(PROJECT);
-  await run(`update organisations set party_types = array[$2]::text[] where id = $1`, [
-    person.organisationId,
-    partyType,
-  ]);
-  await run(`update participants set party_type = $2 where id = $1`, [
-    person.participantId,
-    partyType,
-  ]);
-  await run(
-    `update project_member_roles set role_key = $2,
-       abac_conditions = '{"disciplines":"all","locations":"all"}' where project_member_id in
-       (select id from project_members where user_id = $1)`,
-    [person.userId, role],
-  );
-  return person;
-}
-
-async function send(
-  person: Person,
-  method: 'POST' | 'PUT',
-  url: string,
-  body: object,
-  version?: number,
-  key: string = randomUUID(),
-) {
-  const browser = await as(person);
-  return browser.request(
-    method,
-    `${BASE}${url}`,
-    {
-      'x-pm-csrf': '1',
-      origin: ORIGIN,
-      'idempotency-key': `"${key}"`,
-      ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
-    },
-    undefined,
-    body,
-  );
-}
-
-const get = async (person: Person, url: string) =>
-  (await as(person)).request('GET', `${BASE}${url}`);
-
-const read = async (person: Person, id: string): Promise<FormSubmissionDetail> => {
-  const response = await get(person, `/form-submissions/${id}`);
-  expect(response.statusCode, response.body).toBe(200);
-  return formSubmissionDetailSchema.strict().parse(response.json());
-};
-
-const code = (response: { json: () => unknown }): unknown =>
-  (response.json() as { code?: unknown }).code;
-
-async function versionId(person: Person, key = FORM): Promise<string> {
-  const response = await get(person, '/form-choices');
-  expect(response.statusCode, response.body).toBe(200);
-  const found = formChoiceListSchema.parse(response.json()).items.find((item) => item.key === key);
-  if (found === undefined) throw new Error(`No ${key} among the choices.`);
-  return found.versionId;
-}
-
-const answers = (over: Record<string, unknown> = {}) => ({
-  area: { lbsNodeId: place },
-  inspected_on: '2026-01-05',
-  walkways_clear: { value: 'yes' },
-  exits_fire_points_clear: { value: 'yes' },
-  extinguishers_reachable: { value: 'no', note: 'One is blocked by blocks.' },
-  waste_removed: { value: 'yes' },
-  flammables_stored: { value: 'yes' },
-  materials_stacked: { value: 'yes' },
-  cables_routed: { value: 'yes' },
-  nails_removed: { value: 'yes' },
-  lighting_adequate: { value: 'yes' },
-  welfare_clean: { value: 'yes' },
-  shade_water: { value: 'na', note: 'Winter.' },
-  ...over,
-});
-
-async function draft(values: object = {}): Promise<FormSubmissionDetail> {
-  const response = await send(filler, 'POST', '/form-submissions', {
-    versionId: await versionId(filler),
-    values,
-  });
-  expect(response.statusCode, response.body).toBe(201);
-  return formSubmissionDetailSchema.parse(response.json());
-}
-
-const signature = (challengeId: string) => ({
-  challengeId,
-  localeShown: 'en',
-  mark: { kind: 'none', sha256: null },
-  client: {
-    appVersion: '1.0.0',
-    platformClass: 'phone',
-    browserFamily: 'chromium',
-    osFamily: 'android',
-    installId: 'install-1',
-    deviceTime: new Date().toISOString(),
-  },
-});
-
-async function challenge(id: string, version: number) {
-  return send(filler, 'POST', `/form-submissions/${id}/signature-challenges`, {}, version);
-}
-
-/** Signs in again, is shown what is signed, and submits it. */
-async function submit(id: string): Promise<FormSubmissionDetail> {
-  await stepUp(filler);
-  const { rowVersion } = await read(filler, id);
-  const shown = await challenge(id, rowVersion);
-  expect(shown.statusCode, shown.body).toBe(201);
-  const { challengeId } = formSignatureChallengeResponseSchema.parse(shown.json());
-  const response = await send(
-    filler,
-    'POST',
-    `/form-submissions/${id}/submit`,
-    { signature: signature(challengeId) },
-    rowVersion,
-  );
-  expect(response.statusCode, response.body).toBe(200);
-  return formSubmissionDetailSchema.parse(response.json());
-}
-
-beforeAll(async () => {
-  fixture = await startMigratedPostgres();
-  database = fixture.createAppDatabase(4);
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR')`, [
-    PROJECT,
-    TENANT,
-  ]);
-  filler = await company('main_contractor', 'project_manager');
-  rival = await company('enabling_contractor', 'project_manager');
-  consultant = await company('lead_consultant', 'resident_engineer');
-  client = await company('developer', 'developer_representative');
-  app = await startAuthApp(
-    {
-      CRYPTO_KEY_PROVIDER: 'development',
-      CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
-    },
-    undefined,
-    database,
-  );
-  // The developer hosts the installation, so its forms serve every project.
-  await run(`update organisations set tenant_owned = true where id = $1`, [client.organisationId]);
-  await app.app.get(SystemFormSeeder).seed({ tenantId: TENANT, hostOrgId: client.organisationId });
-  const { rows } = await run(
-    `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
-       created_by, updated_by)
-     values ($1, $2, 'building', 'B1', 'Block 1', '/B1', 0, $3, $3) returning id`,
-    [TENANT, PROJECT, filler.userId],
-  );
-  place = (rows[0] as { id: string }).id;
-});
-
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
+beforeAll(startFormWorld);
+afterAll(stopFormWorld);
 
 describe('filling in a form', () => {
   it('offers_the_current_version_only_to_the_kinds_of_company_the_form_names', async () => {
@@ -334,6 +152,152 @@ describe('filling in a form', () => {
     await expect(
       run(`update form_submissions set ref = 'X' where id = $1`, [made.id]),
     ).rejects.toThrow(/never change/);
+    for (const change of ['location_node_id = null', "submitted_at = now() - interval '1 day'"]) {
+      await expect(
+        run(`update form_submissions set ${change} where id = $1`, [made.id]),
+      ).rejects.toThrow(/of a submitted form never changes/);
+    }
+  });
+
+  it('drops_a_correction_and_leaves_what_was_signed', async () => {
+    const first = await submit((await draft(answers())).id);
+    const act = (verb: string, body: object, version: number) =>
+      send(filler, 'POST', `/form-submissions/${first.id}/${verb}`, body, version);
+    const nothing = await act('drop-correction', {}, first.rowVersion);
+    expect(nothing.statusCode, nothing.body).toBe(422);
+    const opened = await act('correct', { reason: 'Wrong block.' }, first.rowVersion);
+    const reopened = formSubmissionDetailSchema.parse(opened.json());
+    const { area: _area, ...unplaced } = answers({ walkways_clear: { value: 'no', note: 'x' } });
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${first.id}/values`,
+      { values: unplaced },
+      reopened.rowVersion,
+    );
+    const dropped = await act(
+      'drop-correction',
+      {},
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(dropped.statusCode, dropped.body).toBe(200);
+    const after = formSubmissionDetailSchema.parse(dropped.json());
+    expect(after).toMatchObject({
+      status: 'submitted',
+      revisionNo: 1,
+      values: answers(),
+      locationNodeId: place,
+      submittedAt: first.submittedAt,
+    });
+    expect(after.revisions).toEqual(first.revisions);
+  });
+
+  it('opens_no_correction_on_a_version_retired_too_long_ago', async () => {
+    const first = await submit((await draft(answers())).id);
+    // The database retires a version once and stamps it now; the test moves the clock of that stamp.
+    const versions = async (sql: string, values: unknown[]) => {
+      await run('alter table form_version disable trigger user');
+      await run(sql, values);
+      await run('alter table form_version enable trigger user');
+    };
+    const retired = (days: number) =>
+      versions(
+        `update form_version set status = 'retired', retired_at = now() - make_interval(days => $2),
+           retired_by = $3, status_reason = 'Old' where id = $1`,
+        [first.versionId, days, client.userId],
+      );
+    const open = (version: number) =>
+      send(filler, 'POST', `/form-submissions/${first.id}/correct`, { reason: 'Late.' }, version);
+    try {
+      await retired(31);
+      const refused = await open(first.rowVersion);
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(code(refused)).toBe('FORM_VERSION_RETIRED');
+      await retired(29);
+      const opened = await open(first.rowVersion);
+      expect(opened.statusCode, opened.body).toBe(200);
+    } finally {
+      await versions(
+        `update form_version set status = 'published', retired_at = null, retired_by = null,
+           status_reason = null where id = $1`,
+        [first.versionId],
+      );
+    }
+  });
+
+  it('signs_no_unchecked_file_and_takes_no_upload_once_submitted', async () => {
+    const made = await draft(answers());
+    const photo = await attach(filler, made.id, 'quarantined');
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${made.id}/values`,
+      { values: answers({ walkways_clear: { value: 'yes', photos: [photo] } }) },
+      made.rowVersion,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    await stepUp(filler);
+    const refused = await challenge(
+      made.id,
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(code(refused)).toBe('REFERENCE_INVALID');
+
+    const done = await submit((await draft(answers())).id);
+    const files = formSubmissionFiles(database);
+    const scope = { tenantId: TENANT, projectId: PROJECT, partyOrgId: filler.organisationId };
+    const admit = (recordId: string) =>
+      database.withScope(scope, async (tx) =>
+        files.admitFile?.(tx, { ...scope, recordId, userId: filler.userId }),
+      );
+    expect(await admit(done.id)).toMatchObject({ open: false });
+    expect(await admit(made.id)).toMatchObject({ open: true });
+  });
+
+  it('gives_the_verification_the_stored_hash_of_every_file_a_revision_names', async () => {
+    const made = await draft(answers());
+    const shown = await attach(filler, made.id);
+    await attach(filler, made.id);
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${made.id}/values`,
+      { values: answers({ walkways_clear: { value: 'yes', photos: [shown] } }) },
+      made.rowVersion,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    await submit(made.id);
+    const port = submissionSigningPort(
+      new SubmissionRepository(),
+      undefined as unknown as SubmissionContent, // reading stored files asks it nothing
+      projectOfSubmission,
+      systemClock,
+    );
+    const stored = await database.withScope(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: filler.organisationId },
+      async (tx) => port.storedFiles?.(tx, { recordId: made.id, stepId: '' }),
+    );
+    expect(stored?.currentDocumentVersionIds).toEqual([shown]);
+    expect(stored?.blobSha256[shown]).toBe('a'.repeat(64));
+  });
+
+  // The identity provider offers no second factor (RULINGS §32): asking one would mean no form
+  // is ever signed.
+  it('is_signed_after_confirming_with_the_password', async () => {
+    const made = await draft(answers());
+    await stepUp(filler, 'pm-password');
+    const shown = await challenge(made.id, made.rowVersion);
+    expect(shown.statusCode, shown.body).toBe(201);
+    const { challengeId } = formSignatureChallengeResponseSchema.parse(shown.json());
+    const done = await send(
+      filler,
+      'POST',
+      `/form-submissions/${made.id}/submit`,
+      { signature: signature(challengeId) },
+      made.rowVersion,
+    );
+    expect(done.statusCode, done.body).toBe(200);
   });
 
   it('does_not_take_the_signature_asked_for_another_form', async () => {
@@ -394,9 +358,9 @@ describe('filling in a form', () => {
     expect(second.revisions[1]?.values).toEqual(better);
   });
 
-  it('shows_another_company_nothing', async () => {
+  it('shows_another_company_nothing_of_a_draft_and_another_contractor_nothing_at_all', async () => {
     const made = await submit((await draft(answers())).id);
-    for (const other of [rival, consultant, client]) {
+    for (const other of [rival]) {
       const one = await get(other, `/form-submissions/${made.id}`);
       expect([403, 404], one.body).toContain(one.statusCode);
       const log = await get(other, '/form-submissions');
@@ -412,6 +376,12 @@ describe('filling in a form', () => {
 
   it('keeps_the_version_it_was_started_on_and_refuses_a_revoked_one', async () => {
     const made = await draft(answers());
+    // One signed by an earlier test: signing once more here would meet the rate limit.
+    const log = formSubmissionListSchema.parse(
+      (await get(filler, '/form-submissions?status=submitted&limit=100')).json(),
+    );
+    const [earlier] = log.items.filter((item) => item.definitionId === made.definitionId);
+    const signed = await read(filler, earlier?.id ?? '');
     await run(
       `update form_version set status = 'revoked', revoked_at = now(), revoked_by = $2,
          status_reason = 'Wrong' where id = $1`,
@@ -426,5 +396,14 @@ describe('filling in a form', () => {
     );
     expect(refused.statusCode, refused.body).toBe(422);
     expect(code(refused)).toBe('FORM_VERSION_REVOKED');
+    const correction = await send(
+      filler,
+      'POST',
+      `/form-submissions/${signed.id}/correct`,
+      { reason: 'Too late.' },
+      signed.rowVersion,
+    );
+    expect(correction.statusCode, correction.body).toBe(422);
+    expect(code(correction)).toBe('FORM_VERSION_REVOKED');
   });
 });

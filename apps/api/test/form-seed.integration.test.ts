@@ -182,7 +182,9 @@ describe('seeding the shipped checklists', () => {
     );
     const document = { ...first, sections: [{ ...details, fields: retyped }, ...rest] };
 
-    await expect(seed([{ seedVersion: 2, document }])).rejects.toThrow('FORM_LINEAGE_TYPE_CHANGED');
+    await expect(seed([{ seedVersion: 3, document } as ShippedForm])).rejects.toThrow(
+      'FORM_LINEAGE_TYPE_CHANGED',
+    );
   });
 
   it.each(['retire', 'revoke'])(

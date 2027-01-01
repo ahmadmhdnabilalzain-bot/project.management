@@ -21,16 +21,11 @@ import type { NumberingService } from '../../../platform/numbering/numbering.ser
 import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { may } from './submission.access.js';
+import { may, mayAt } from './submission.access.js';
+import { asSeenBy } from './submission.sharing.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
-import {
-  badReference,
-  locked,
-  notAllowed,
-  notSubmitted,
-  submissionNotFound,
-} from './submission.errors.js';
+import { badReference, locked, notAllowed, submissionNotFound } from './submission.errors.js';
 import { toDetail, toSummary } from './submission.mapper.js';
 import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
 
@@ -65,7 +60,7 @@ export const auditSnapshot = (row: SubmissionListRow) => ({
   rowVersion: row.rowVersion,
 });
 
-/** Filling in a form: offered, started, saved, read and reopened for a correction. */
+/** Filling in a form: offered, started, saved and read. Corrections stand in their own service. */
 export class SubmissionService {
   constructor(private readonly dependencies: SubmissionDependencies) {}
 
@@ -97,7 +92,9 @@ export class SubmissionService {
     };
     const checked = await content.check(tx, source, input.values, 'draft', at);
     const attributes = { ownerOrgId: principal.orgId, locationPath: checked.locationPath };
-    if (!may(principal, 'form_submission:create', projectId, attributes)) throw notAllowed();
+    if (!mayAt(principal, 'form_submission:create', projectId, attributes, checked.placePaths)) {
+      throw notAllowed();
+    }
     const allocated = await numbering.allocateNumber(tx, { projectId, series: FORM_SERIES });
     // No `RETURNING`: the row is hidden even from its inserter until the originator grant exists.
     await tx.insert(formSubmissions).values({
@@ -163,10 +160,16 @@ export class SubmissionService {
       const visible: SubmissionListRow[] = [];
       let after = from;
       for (;;) {
-        const page = await repository.page(tx, projectId, { status, after, limit: BATCH });
-        visible.push(
-          ...page.filter((row) => may(principal, 'form_submission:view', projectId, row)),
-        );
+        const page = await repository.page(tx, projectId, { after, limit: BATCH });
+        // In turn: one connection. The status is the one this company sees, so it is filtered here.
+        for (const stored of page) {
+          const seen = await asSeenBy(tx, repository, principal.orgId, stored);
+          if (seen === undefined || (status !== undefined && seen.row.status !== status)) continue;
+          const { row, placePaths } = seen;
+          if (mayAt(principal, 'form_submission:view', projectId, row, placePaths)) {
+            visible.push(row);
+          }
+        }
         const end = page.at(-1);
         after = end && { at: end.cursorAt, id: end.id };
         if (visible.length > limit || page.length < BATCH) break;
@@ -194,7 +197,9 @@ export class SubmissionService {
       if (before.status !== 'draft') throw locked();
       const checked = await content.check(tx, before, values, 'draft', clock.now());
       const moved = { ...before, locationPath: checked.locationPath };
-      if (!may(principal, 'form_submission:edit', projectId, moved)) throw notAllowed();
+      if (!mayAt(principal, 'form_submission:edit', projectId, moved, checked.placePaths)) {
+        throw notAllowed();
+      }
       await this.write(tx, principal, id, {
         draftValues: checked.values,
         locationNodeId: checked.locationNodeId,
@@ -205,32 +210,6 @@ export class SubmissionService {
     });
   }
 
-  /** A submitted form opens again as a draft of its next revision; what was submitted stays. */
-  async correctIn(
-    tx: TenantTransaction,
-    context: SubmissionContext,
-    id: string,
-    expectedRowVersion: number,
-    reason: string,
-  ): Promise<FormSubmissionDetail> {
-    const { repository, content, logger } = this.dependencies;
-    const { principal, projectId } = context;
-    const before = await this.locked(tx, context, id, 'form_submission:edit', expectedRowVersion);
-    if (before.status !== 'submitted') throw notSubmitted();
-    content.checkReason(reason);
-    const latest = (await repository.revisions(tx, id)).at(-1);
-    if (latest === undefined) throw new Error(`Submitted form ${id} has no revision.`);
-    await this.write(tx, principal, id, {
-      status: 'draft',
-      draftValues: latest.values,
-      correctionReason: reason,
-    });
-    const after = await this.visible(tx, context, id);
-    await this.record(tx, principal, 'form_submission.correct', before, after);
-    logger.info({ projectId, submissionId: id }, 'Submitted form opened for correction');
-    return this.detail(tx, principal, after);
-  }
-
   /** Read and allowed to view; otherwise the same answer as for a form that does not exist. */
   async visible(
     tx: TenantTransaction,
@@ -238,10 +217,16 @@ export class SubmissionService {
     id: string,
     options?: { readonly lock?: boolean },
   ): Promise<SubmissionListRow> {
-    const row = await this.dependencies.repository.find(tx, projectId, id, options);
-    if (row === undefined || !may(principal, 'form_submission:view', projectId, row)) {
+    const { repository } = this.dependencies;
+    const stored = await repository.find(tx, projectId, id, options);
+    const seen = stored && (await asSeenBy(tx, repository, principal.orgId, stored));
+    if (
+      seen === undefined ||
+      !mayAt(principal, 'form_submission:view', projectId, seen.row, seen.placePaths)
+    ) {
       throw submissionNotFound();
     }
+    const { row } = seen;
     return row;
   }
 

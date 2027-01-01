@@ -48,6 +48,12 @@ export const signatureFields = (definition: FormDefinition): FormFieldOf<'signat
     .flatMap((section) => section.fields)
     .filter((field): field is FormFieldOf<'signature'> => field.type === 'signature');
 
+/** Whether the form asks what place it is about. */
+export const asksForPlace = (definition: FormDefinition): boolean =>
+  definition.sections
+    .flatMap((section) => section.fields)
+    .some((field) => field.type === 'location' && field.primaryLocation === true);
+
 export interface CheckedAnswers {
   /** Canonical, with the calculated fields, without hidden or refused ones and signatures. */
   readonly values: Record<string, unknown>;

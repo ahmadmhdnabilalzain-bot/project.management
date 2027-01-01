@@ -6,6 +6,9 @@ import type { Permission } from './generated/catalogue.js';
  * (A4) conditions do not apply. Every other condition and limit does: scope, party role and
  * ceiling, organisation, confidentiality, separation of duties and explicit denies.
  *
+ * A resolver declares `'none'` for a record with neither, or `'no_discipline'` for one that has a
+ * location and no discipline by nature: then only A3 does not apply.
+ *
  * A resolver that declares one must also give `ownerOrgId` (for a record of the whole project, the
  * caller's organisation): without it every own-organisation role (site engineer, foreman, quantity
  * surveyor) is refused with `ORG_MISMATCH`.
@@ -49,6 +52,18 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['form_template:view'],
     reason: 'A form template is a company library document: it belongs to no trade and no area.',
   },
+  form_submission: {
+    permissions: [
+      'form_submission:view',
+      'form_submission:create',
+      'form_submission:edit',
+      'form_submission:submit',
+      'attachment:view',
+      'attachment:add',
+    ],
+    reason:
+      'A filled-in form belongs to no trade. It has a place once one is chosen, and only its own company and the viewers named on it read it.',
+  },
   responsibility_row: {
     permissions: ['responsibility:view', 'responsibility:edit'],
     reason: 'The matrix is one table for the whole project, kept across every trade and area.',
@@ -79,25 +94,35 @@ export const TYPES_WITHOUT_DIMENSIONS = {
 
 export type DimensionlessType = keyof typeof TYPES_WITHOUT_DIMENSIONS;
 
+/** Which of the two conditions (A3 discipline, A4 location) do not apply to this record. */
+export interface WaivedDimensions {
+  readonly discipline: boolean;
+  readonly location: boolean;
+}
+
+export const NOTHING_WAIVED: WaivedDimensions = { discipline: false, location: false };
+
 /**
- * True when the resource declares `dimensions: 'none'`, its type is on the list, the permission is
- * one of that type's, and the record carries neither a discipline nor a location. Anything else, an
- * unknown type included, is judged by the conditions as usual.
+ * What a resource declares is honoured only when its type is on the list, the permission is one of
+ * that type's, and the record carries no value for what is waived. Anything else, an unknown type
+ * included, is judged by the conditions as usual.
  */
-export function hasNoDimensions(
+export function waivedDimensions(
   resource: {
-    readonly dimensions?: 'none';
+    readonly dimensions?: 'none' | 'no_discipline';
     readonly resourceType?: string;
     readonly discipline?: string;
     readonly locationPath?: string;
   },
   permission: string,
-): boolean {
+): WaivedDimensions {
   const { dimensions, resourceType, discipline, locationPath } = resource;
-  if (dimensions !== 'none' || discipline !== undefined || locationPath !== undefined) return false;
+  if (dimensions === undefined || discipline !== undefined) return NOTHING_WAIVED;
+  if (dimensions === 'none' && locationPath !== undefined) return NOTHING_WAIVED;
   if (resourceType === undefined || !Object.hasOwn(TYPES_WITHOUT_DIMENSIONS, resourceType)) {
-    return false;
+    return NOTHING_WAIVED;
   }
   const declared = TYPES_WITHOUT_DIMENSIONS[resourceType as DimensionlessType];
-  return (declared.permissions as readonly string[]).includes(permission);
+  if (!(declared.permissions as readonly string[]).includes(permission)) return NOTHING_WAIVED;
+  return { discipline: true, location: dimensions === 'none' };
 }
