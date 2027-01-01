@@ -10,6 +10,7 @@ const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const OK = 200;
 const CREATED = 201;
 const NOT_FOUND = 404;
+const UNPROCESSABLE = 422;
 
 type Login =
   | 'contracts.main'
@@ -150,6 +151,12 @@ test('each party finds what it may open, and no more', async ({ browser }) => {
     const found = await search(page, who, 'membrane');
     expect(found.includes('rfi: Podium membrane'), who).toBe(listed);
   }, Promise.resolve());
+
+  // A query that only leaves words out finds nothing, and a NUL is refused.
+  expect(await search(main, 'contracts.main', '-zz')).toEqual([]);
+  const nul = await main.request.get(`${BASE}/search?q=lo%00bby`);
+  process.stdout.write(`contracts.main NUL in the query -> ${String(nul.status())}\n`);
+  expect(nul.status()).toBe(UNPROCESSABLE);
 
   // A person of another project is not told that this one exists.
   const outsider = await signIn(browser, 'story.manager');
