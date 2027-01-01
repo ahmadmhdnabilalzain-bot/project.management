@@ -4,7 +4,7 @@ import type {
   SubmitFormRequest,
 } from '@pm/contracts';
 import type { FormDefinition } from '@pm/forms';
-import type { Permission, Principal } from '@pm/policy';
+import type { Permission } from '@pm/policy';
 import { sha256Hex, canonicalBytes } from '@pm/signature-core';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
@@ -24,7 +24,7 @@ import { CHALLENGES_PER_MINUTE } from '../../signatures/services/step-challenge.
 import { recentChallenges } from '../../signatures/signature-challenge.repository.js';
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { may, mayAt, maySign } from './submission.access.js';
+import { mayAt, maySign } from './submission.access.js';
 import { asksForPlace, signatureFields } from './submission.answers.js';
 import type { CheckedContent, SubmissionContent } from './submission.content.js';
 import { badReference, locked, notAllowed, signatureNeeded } from './submission.errors.js';
