@@ -42,6 +42,12 @@ async function open(
   return { ...app, call: fake.call };
 }
 
+/** The element a query by position found; a missing one fails the test with a reason. */
+function found(element: HTMLElement | undefined): HTMLElement {
+  if (!element) throw new Error('the element is not on the page');
+  return element;
+}
+
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
 describe('the fake server', () => {
@@ -428,8 +434,8 @@ describe('gate devices', () => {
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' East gate ' } });
     const [kind, place] = within(dialog).getAllByRole('combobox');
-    fireEvent.change(kind!, { target: { value: 'turnstile' } });
-    fireEvent.change(place!, {
+    fireEvent.change(found(kind), { target: { value: 'turnstile' } });
+    fireEvent.change(found(place), {
       target: {
         value: within(dialog).getByRole('option', { name: 'North (G1)' }).getAttribute('value'),
       },
@@ -441,7 +447,7 @@ describe('gate devices', () => {
       body: { name: 'East gate', kind: 'turnstile' },
     });
     fireEvent.click(
-      within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1)!,
+      found(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1)),
     );
     expect(screen.queryByText('synthetic-value')).toBeNull();
   });
