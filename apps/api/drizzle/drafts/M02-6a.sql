@@ -1,7 +1,8 @@
 -- M02-6a (design 02 §2.5.1, §2.5.1b): more kinds of submittal, and the index of specification sections.
 -- Restore: before the first row of a new kind or of `spec_sections`, in one transaction: drop the two
 -- new columns of `submittal_revisions`, restore `submittal_revision_is_evidence()` of 0058, drop
--- `spec_sections` and put back the two former CHECK lists.
+-- `spec_sections`, put back the two former CHECK lists and the `sealed_released` policies of 0082 and
+-- 0093.
 CREATE TABLE "spec_sections" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -85,3 +86,123 @@ BEGIN
 	RETURN NEW;
 END;
 $$;
+--> statement-breakpoint
+ALTER POLICY "sealed_released" ON "markup_annotations" USING (case when "markup_annotations"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
+      select 1 from "submittal_review_steps"
+        join "submittal_revisions"
+          on "submittal_revisions"."tenant_id" = "submittal_review_steps"."tenant_id"
+         and "submittal_revisions"."id" = "submittal_review_steps"."submittal_revision_id"
+      where "submittal_review_steps"."tenant_id" = "markup_annotations"."tenant_id"
+        and "submittal_review_steps"."workflow_step_id" = "markup_annotations"."workflow_step_id"
+        and "submittal_review_steps"."step_key" not in ('contractorCheck')
+        and case when (case when "submittal_revisions"."state" = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "back"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "back"."code_letter" in ('C', 'D')
+            and not exists (
+              select 1 from "submittal_review_steps" "beside"
+              where "beside"."tenant_id" = "back"."tenant_id"
+                and "beside"."submittal_revision_id" = "back"."submittal_revision_id"
+                and "beside"."stage_index" = "back"."stage_index"
+                and "beside"."code_letter" is null
+            )
+        ) else "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected') end) then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "later"."organisation_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+            and "later"."step_key" not in ('contractorCheck')
+            and "later"."stage_index" > "submittal_review_steps"."stage_index"
+        ) end
+    ) end);
+--> statement-breakpoint
+ALTER POLICY "sealed_released" ON "markup_layers" USING (case when "markup_layers"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
+      select 1 from "submittal_review_steps"
+        join "submittal_revisions"
+          on "submittal_revisions"."tenant_id" = "submittal_review_steps"."tenant_id"
+         and "submittal_revisions"."id" = "submittal_review_steps"."submittal_revision_id"
+      where "submittal_review_steps"."tenant_id" = "markup_layers"."tenant_id"
+        and "submittal_review_steps"."workflow_step_id" = "markup_layers"."workflow_step_id"
+        and "submittal_review_steps"."step_key" not in ('contractorCheck')
+        and case when (case when "submittal_revisions"."state" = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "back"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "back"."code_letter" in ('C', 'D')
+            and not exists (
+              select 1 from "submittal_review_steps" "beside"
+              where "beside"."tenant_id" = "back"."tenant_id"
+                and "beside"."submittal_revision_id" = "back"."submittal_revision_id"
+                and "beside"."stage_index" = "back"."stage_index"
+                and "beside"."code_letter" is null
+            )
+        ) else "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected') end) then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "later"."organisation_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+            and "later"."step_key" not in ('contractorCheck')
+            and "later"."stage_index" > "submittal_review_steps"."stage_index"
+        ) end
+    ) end);
+--> statement-breakpoint
+ALTER POLICY "sealed_released" ON "review_comments" USING (case when "review_comments"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
+      select 1 from "submittal_review_steps"
+        join "submittal_revisions"
+          on "submittal_revisions"."tenant_id" = "submittal_review_steps"."tenant_id"
+         and "submittal_revisions"."id" = "submittal_review_steps"."submittal_revision_id"
+      where "submittal_review_steps"."tenant_id" = "review_comments"."tenant_id"
+        and "submittal_review_steps"."workflow_step_id" = "review_comments"."workflow_step_id"
+        and "submittal_review_steps"."step_key" not in ('contractorCheck')
+        and case when (case when "submittal_revisions"."state" = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "back"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "back"."code_letter" in ('C', 'D')
+            and not exists (
+              select 1 from "submittal_review_steps" "beside"
+              where "beside"."tenant_id" = "back"."tenant_id"
+                and "beside"."submittal_revision_id" = "back"."submittal_revision_id"
+                and "beside"."stage_index" = "back"."stage_index"
+                and "beside"."code_letter" is null
+            )
+        ) else "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected') end) then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "later"."organisation_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+            and "later"."step_key" not in ('contractorCheck')
+            and "later"."stage_index" > "submittal_review_steps"."stage_index"
+        ) end
+    ) end);
+--> statement-breakpoint
+ALTER POLICY "sealed_released" ON "submittal_point_verdicts" USING (case when "submittal_point_verdicts"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
+      select 1 from "submittal_review_steps"
+        join "submittal_revisions"
+          on "submittal_revisions"."tenant_id" = "submittal_review_steps"."tenant_id"
+         and "submittal_revisions"."id" = "submittal_review_steps"."submittal_revision_id"
+      where "submittal_review_steps"."tenant_id" = "submittal_point_verdicts"."tenant_id"
+        and "submittal_review_steps"."workflow_step_id" = "submittal_point_verdicts"."workflow_step_id"
+        and "submittal_review_steps"."step_key" not in ('contractorCheck')
+        and case when (case when "submittal_revisions"."state" = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "back"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "back"."code_letter" in ('C', 'D')
+            and not exists (
+              select 1 from "submittal_review_steps" "beside"
+              where "beside"."tenant_id" = "back"."tenant_id"
+                and "beside"."submittal_revision_id" = "back"."submittal_revision_id"
+                and "beside"."stage_index" = "back"."stage_index"
+                and "beside"."code_letter" is null
+            )
+        ) else "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected') end) then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "later"."organisation_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+            and "later"."step_key" not in ('contractorCheck')
+            and "later"."stage_index" > "submittal_review_steps"."stage_index"
+        ) end
+    ) end);

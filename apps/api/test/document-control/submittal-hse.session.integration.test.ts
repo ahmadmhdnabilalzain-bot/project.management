@@ -3,18 +3,21 @@
  * (design 02 §2.4.6): both answer, and the worse code is the record's. Real application and
  * sessions.
  */
-import type { SubmittalDetail } from '@pm/contracts';
+import type { ReviewCommentsResponse, SubmittalDetail } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import { seedWorkPackage } from '../support/work-package.js';
 import {
   addFile,
+  call,
   command,
   commanded,
   create,
   DAY_MS,
   decide,
   decided,
+  fixture,
   join,
   type Person,
   read,
@@ -198,5 +201,40 @@ describe('one review sending it back while the other is not in', () => {
     const hse = withdrawn.reviewSteps.find((step) => step.stepKey === 'hseReview');
     expect(hse).toMatchObject({ outcome: null, comment: null });
     expect(withdrawn.reviewSheets).toEqual([]);
+  });
+});
+
+describe('a round withdrawn while one review had not answered', () => {
+  it('keeps what the other wrote on the file sealed, and asks no answer to it', async () => {
+    const id = await withBoth();
+    const comments = `/submittals/${id}/revisions/1/comments`;
+    const seen = async (who: Person) => {
+      const answer = await call(who, 'GET', comments);
+      expect(answer.statusCode, answer.body).toBe(200);
+      return answer.json<ReviewCommentsResponse>();
+    };
+    const written = await call('hse', 'POST', comments, {
+      body: { body: 'No rescue plan.', lang: 'en' },
+    });
+    expect(written.statusCode, written.body).toBe(201);
+    await answers('hse', id, {
+      ...sentBackWith('No fall protection.'),
+      reviewDrafts: (await seen('hse')).stepDrafts,
+    });
+
+    await commanded('manager', id, 'withdraw');
+
+    for (const who of ['engineer', 'manager', 'developer'] as const) {
+      expect((await seen(who)).data, who).toEqual([]);
+    }
+    expect((await seen('hse')).data).toHaveLength(1);
+    // The database holds the rule too, whatever a query forgets.
+    const stored = await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(sql`select id from review_comments`),
+    );
+    expect(stored.rows).toEqual([]);
+    const points = await call('resident', 'GET', `/submittals/${id}/revisions/1/points`);
+    expect(points.statusCode, points.body).toBe(200);
+    expect(points.json<{ data: unknown[] }>().data).toEqual([]);
   });
 });
