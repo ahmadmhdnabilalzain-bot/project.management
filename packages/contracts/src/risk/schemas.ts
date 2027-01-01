@@ -87,7 +87,10 @@ export const riskSchema = z.strictObject({
   category: z.enum(RISK_CATEGORIES),
   probability: level,
   impact: level,
-  score: z.int().min(1).max(RISK_SCALE_MAX * RISK_SCALE_MAX),
+  score: z
+    .int()
+    .min(1)
+    .max(RISK_SCALE_MAX * RISK_SCALE_MAX),
   status: z.enum(RISK_STATUSES),
   reviewOn: z.iso.date().nullable(),
   closedOn: z.iso.date().nullable(),
