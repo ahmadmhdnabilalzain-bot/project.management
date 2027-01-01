@@ -14,6 +14,7 @@ import {
   anywhereResource,
   type InspectionKind,
   may,
+  disciplinesAt,
   permissionOf,
   raisableDisciplines,
   reachOf,
@@ -171,24 +172,21 @@ export class InspectionReads {
     }
     const appointed = await this.repository.appointedDisciplines(tx, projectId);
     const nodes = await projectNodes(tx, projectId);
-    // Only places the caller's own trade and area reach; the write checks the trade again.
-    const mayRaiseAt = (path: string) => {
-      const at = anywhereResource(principal, projectId, create);
-      return (
-        decide({
-          principal,
-          permission: create,
-          resource: { ...at, locationPath: path },
-        }).effect === 'allow'
-      );
-    };
-    const namable = (list: typeof nodes.locations) =>
-      list.filter((one) => one.isNamable).slice(0, INSPECTION_LIMITS.choices);
+    const namable = (list: typeof nodes.locations) => list.filter((one) => one.isNamable);
+    const offered = raisableDisciplines(principal, projectId, appointed, kind);
+    // Only places the caller may raise at, each with the trades it takes where not every one does.
+    const locations = namable(nodes.locations).flatMap(({ node, path }) => {
+      const only = disciplinesAt(principal, projectId, path, offered.disciplines, kind);
+      if (only === undefined) return [node];
+      return only.length > 0 ? [{ ...node, only }] : [];
+    });
     return {
       canCreate,
-      ...raisableDisciplines(principal, projectId, appointed, kind),
-      locations: namable(nodes.locations.filter((one) => mayRaiseAt(one.path))).map((x) => x.node),
-      workPackages: namable(nodes.workPackages).map((one) => one.node),
+      ...offered,
+      locations: locations.slice(0, INSPECTION_LIMITS.choices),
+      workPackages: namable(nodes.workPackages)
+        .slice(0, INSPECTION_LIMITS.choices)
+        .map((one) => one.node),
     };
   }
 
