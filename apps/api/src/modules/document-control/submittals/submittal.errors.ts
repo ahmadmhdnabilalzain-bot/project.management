@@ -67,6 +67,12 @@ export const ownWork = () =>
     'You helped to prepare this, so someone else has to review it.',
   );
 
+export const noLongerTheReviewer = () =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.notAllowed,
+    'Your role on the project no longer answers this review.',
+  );
+
 /** A step of the review would have nobody to take it: names the company and the missing right. */
 export const noReviewer = (who: string, rights: readonly string[]) =>
   new SubmittalError(

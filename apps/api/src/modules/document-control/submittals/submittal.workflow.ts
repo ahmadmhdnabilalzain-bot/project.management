@@ -37,16 +37,16 @@ import {
   REVIEW_STEPS,
   takesStep,
 } from './domain/review-chain.js';
-import type { SubmittalState } from './domain/submittal-state.js';
 import type { ReviewStepKey } from './domain/review-chain.js';
-import type { SubmittalKind } from '@pm/contracts';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
+import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine, workMayProceed } from './domain/submittal-state.js';
 import { type MaterialSamples, noMaterialSamples } from './material-samples.port.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import { actsAsOriginator, readerCompanies, shareWithReaders } from './submittal-readers.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
 import type { ReviewSheetRequests } from './submittal-review-sheet.js';
-import { noReviewer, notFound, ownWork } from './submittal.errors.js';
+import { noReviewer, notFound, noLongerTheReviewer, ownWork } from './submittal.errors.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -61,7 +61,7 @@ const SAMPLE: SubmittalKind = 'material_sample';
 export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
     private readonly grants: Pick<RecordGrantService, 'grantToOpenStep' | 'grant'>,
-    private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible'>,
+    private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible' | 'mayStillTake'>,
     private readonly reviews: Pick<
       SubmittalReviewRepository,
       'stepOpened' | 'stepDecided' | 'companyOfStep'
@@ -234,8 +234,14 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     }
     if (context.cause.kind !== 'person') return;
     const [revision] = await tx
-      .select({ contributorIds: submittalRevisions.contributorIds })
+      .select({
+        contributorIds: submittalRevisions.contributorIds,
+        tenantId: submittalRevisions.tenantId,
+        projectId: submittalRevisions.projectId,
+        kind: submittals.kind,
+      })
       .from(submittalRevisions)
+      .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
       .where(
         and(
           eq(submittalRevisions.workflowInstanceId, context.instanceId),
@@ -244,7 +250,16 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       );
     // Fails closed: a decision with no revision under it is not recorded.
     if (revision === undefined) throw notFound();
-    if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
+    const { userId } = context.cause;
+    if (revision.contributorIds.includes(userId)) throw ownWork();
+    const { key } = context.step;
+    if (isConsultantStep(key) && isReviewStepKey(key)) {
+      const { tenantId, projectId, kind } = revision;
+      const seat = { tenantId, projectId, userId };
+      if (!(await this.reviewers.mayStillTake(tx, seat, kind as SubmittalKind, key))) {
+        throw noLongerTheReviewer();
+      }
+    }
     if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
     // In the decision's transaction: the sheet is asked for if and only if the decision stands.
     // Only the consultant's answer that sends the submittal back keeps a date (`recordTerms`).

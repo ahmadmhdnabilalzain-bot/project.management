@@ -38,6 +38,7 @@ import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 import { literally, namableNodes, namableWorkPackages } from './work-package-rule.js';
 import { parentsOf } from './work-package-parents.js';
+import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -51,6 +52,7 @@ export interface RevisionFields {
   readonly specSectionId?: string | null;
   readonly activityNodeId?: string | null;
   readonly countryOfOrigin?: string | null;
+  readonly sampleDescription?: string | null;
   readonly drawingRef?: string | null;
   readonly disciplineCode?: string | null;
   readonly wbsNodeId?: string | null;
@@ -326,6 +328,7 @@ export class SubmittalRepository {
           specSection: latest.specSection,
           specSectionId: latest.specSectionId,
           countryOfOrigin: latest.countryOfOrigin,
+          sampleDescription: latest.sampleDescription,
           activityNodeId: latest.activityNodeId,
           drawingRef: latest.drawingRef,
           disciplineCode: latest.disciplineCode,
@@ -357,7 +360,7 @@ export class SubmittalRepository {
           isNull(submittals.deletedAt),
           kinds && inArray(submittals.kind, [...kinds]),
           states && inArray(state, [...states]),
-          disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
+          disciplineCodes && inDisciplines(latest.disciplineCode, disciplineCodes),
           specSectionIds && inArray(latest.specSectionId, [...specSectionIds]),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
           reviewLateOn === undefined

@@ -111,7 +111,10 @@ export async function join(name: Person): Promise<void> {
   browsers.set(name, browser);
 }
 
-export async function startStory(): Promise<void> {
+export const startStory = (): Promise<void> => startStoryWith();
+
+/** The same story with providers of the session's own standing in. */
+export async function startStoryWith(override?: Parameters<typeof startAuthApp>[4]): Promise<void> {
   fixture = await startGrantsFixture({ poolMax: 6 });
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
@@ -152,6 +155,7 @@ export async function startStory(): Promise<void> {
     builder.overrideProvider(ObjectStorage).useValue(storage);
     // The same process production starts, from a build of its sources.
     builder.overrideProvider(SHEET_READER).useValue(createOverlayCompositor({ entry: reader }));
+    override?.(builder);
   });
   for (const name of CAST) await join(name);
 }

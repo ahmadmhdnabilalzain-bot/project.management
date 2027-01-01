@@ -103,6 +103,7 @@ function Submittal({
     ],
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
+    [t('submittals.field.sampleDescription'), submittal.sampleDescription],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
     // A path of codes and names reads in the reader's direction, not in that of its first code.
     [

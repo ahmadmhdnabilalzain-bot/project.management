@@ -1,3 +1,5 @@
+import { type ReviewStepKey, takesStep } from './domain/review-chain.js';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
   organisations,
@@ -32,7 +34,10 @@ export interface ReviewerSearch {
 /** Who on the project can take a review step. */
 export class SubmittalReviewersRepository {
   constructor(
-    private readonly participations: Pick<ParticipationRepository, 'loadParticipation'>,
+    private readonly participations: Pick<
+      ParticipationRepository,
+      'findSeat' | 'loadParticipation'
+    >,
   ) {}
 
   /** The active party of this type that signs in, or null. The first appointed when several. */
@@ -64,6 +69,25 @@ export class SubmittalReviewersRepository {
    * principal by the session's own rule, and the policy answers as it would on the request. So a
    * step never goes to somebody the request would refuse (RULINGS §26).
    */
+  /**
+   * Whether the user's seat is still offered the step. A step's candidates are fixed when it opens;
+   * the roles that chose them are asked for again when it is decided.
+   */
+  async mayStillTake(
+    tx: TenantTransaction,
+    seat: { readonly tenantId: string; readonly userId: string; readonly projectId: string },
+    kind: SubmittalKind,
+    stepKey: ReviewStepKey,
+  ): Promise<boolean> {
+    const found = await this.participations.findSeat(
+      tx,
+      seat.tenantId,
+      seat.userId,
+      seat.projectId,
+    );
+    return takesStep(kind, stepKey, found?.roles.map((role) => role.roleKey) ?? []);
+  }
+
   async eligible(tx: TenantTransaction, search: ReviewerSearch): Promise<string[]> {
     const { tenantId, projectId, organisationId, permissions, record } = search;
     const mayDecide = (principal: Principal) => {

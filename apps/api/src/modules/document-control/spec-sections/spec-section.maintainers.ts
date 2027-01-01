@@ -1,17 +1,13 @@
 /** Who may change the index: it is the whole project's, so managing one's own register is not it. */
-import { PROBLEM_CODES, type PartyType } from '@pm/contracts';
+import { PROBLEM_CODES } from '@pm/contracts';
 import type { RequestPrincipal } from '../../../platform/authz/index.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { INDEX_MAINTAINER_TYPES } from './index-maintainers.js';
 
-/** The lead consultant and the client side, which holds the project's administration. */
-const INDEX_MAINTAINERS: ReadonlySet<string> = new Set([
-  'developer',
-  'pmc',
-  'lead_consultant',
-] satisfies PartyType[]);
+const MAINTAINERS: ReadonlySet<string> = new Set(INDEX_MAINTAINER_TYPES);
 
 export function assertMayMaintainIndex(principal: RequestPrincipal | undefined): void {
-  if (principal?.partyTypeId !== undefined && INDEX_MAINTAINERS.has(principal.partyTypeId)) return;
+  if (principal?.partyTypeId !== undefined && MAINTAINERS.has(principal.partyTypeId)) return;
   throw new DomainError(
     PROBLEM_CODES.forbidden,
     403,

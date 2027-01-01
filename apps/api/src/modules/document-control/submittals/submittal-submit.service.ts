@@ -19,10 +19,18 @@ import type {
 } from '../../platform/workflow/index.js';
 import { specSectionIdOf } from '../spec-sections/spec-section.reference.js';
 import { seriesOf } from '../document-control.numbering.js';
-import { REVIEW_STEPS, type ReviewChain, reviewChainOf, takesStep } from './domain/review-chain.js';
+import {
+  type ReviewStepKey,
+  twoCanAnswer,
+  REVIEW_STEPS,
+  type ReviewChain,
+  reviewChainOf,
+  takesStep,
+} from './domain/review-chain.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
+  badReference,
   notAllowed,
   noReviewer,
   notFound,
@@ -56,7 +64,7 @@ export interface SubmitTarget {
 }
 
 export interface SubmitDependencies {
-  readonly repository: Pick<SubmittalRepository, 'find'>;
+  readonly repository: Pick<SubmittalRepository, 'find' | 'activityExists'>;
   readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'eligible'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
@@ -139,6 +147,14 @@ export class SubmittalSubmitService {
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
     target.checked.assertStands(draft);
+    // Chosen when it was written; the programme may have archived it since.
+    const { activityNodeId } = draft;
+    if (
+      activityNodeId &&
+      !(await this.dependencies.repository.activityExists(tx, projectId, activityNodeId))
+    ) {
+      throw badReference('activity');
+    }
     // Resolved again: the index may have gained or retired the section since the draft was saved.
     const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
@@ -281,6 +297,7 @@ export class SubmittalSubmitService {
     const { reviewers } = this.dependencies;
     const { projectId } = draft;
     const facts: Record<string, string> = { submittalId: draft.id };
+    const answerers = new Map<ReviewStepKey, readonly string[]>();
     for (const stepKey of reviewChainOf(draft.kind).stepKeys) {
       const step = REVIEW_STEPS[stepKey];
       const party =
@@ -303,7 +320,21 @@ export class SubmittalSubmitService {
         throw noReviewer(who, step.decidedWith);
       }
       facts[step.fact] = party.organisationId;
+      answerers.set(
+        stepKey,
+        holders.filter((userId) => !makers.includes(userId)),
+      );
     }
+    assertTwoReviewers(answerers);
     return facts;
   }
+}
+
+/** One person never answers both reviews, so a round that only one could answer is not started. */
+function assertTwoReviewers(answerers: ReadonlyMap<ReviewStepKey, readonly string[]>): void {
+  if (twoCanAnswer(answerers.get('consultantReview'), answerers.get('hseReview'))) return;
+  throw noReviewer(
+    'The consultant, beside its HSE adviser,',
+    REVIEW_STEPS.consultantReview.decidedWith,
+  );
 }
