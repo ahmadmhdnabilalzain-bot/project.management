@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { computeState, countsAsMet, type RequirementFacts } from './requirement-state.js';
+
+const TODAY = '2026-06-15';
+
+const facts = (over: Partial<RequirementFacts> = {}): RequirementFacts => ({
+  decision: 'open',
+  applicability: 'applies',
+  needsAcceptance: false,
+  reapprovalOpen: false,
+  document: null,
+  ...over,
+});
+
+const doc = (expiresOn: string | null = null, accepted = false) => ({ expiresOn, accepted });
+
+/** Every combination of the stored columns and the evidence, with the state it must give. */
+const TABLE: readonly (readonly [string, Partial<RequirementFacts>, string])[] = [
+  ['withdrawn beats everything', { decision: 'withdrawn', document: doc() }, 'withdrawn'],
+  ['withdrawn and unanswered', { decision: 'withdrawn', applicability: 'unanswered' }, 'withdrawn'],
+  ['not applicable', { applicability: 'not_applicable' }, 'not_applicable'],
+  [
+    'not applicable though expired',
+    { applicability: 'not_applicable', document: doc('2000-01-01') },
+    'not_applicable',
+  ],
+  ['unanswered', { applicability: 'unanswered' }, 'unanswered'],
+  [
+    'unanswered even with a file',
+    { applicability: 'unanswered', document: doc() },
+    'unanswered',
+  ],
+  ['unanswered though waived', { applicability: 'unanswered', decision: 'waived' }, 'unanswered'],
+  ['waived', { decision: 'waived' }, 'waived'],
+  ['waived with an expired file', { decision: 'waived', document: doc('2000-01-01') }, 'waived'],
+  ['waived and reapproval open', { decision: 'waived', reapprovalOpen: true }, 'waived'],
+  ['reapproval open with a file', { reapprovalOpen: true, document: doc() }, 'reapproval_needed'],
+  ['reapproval open with none', { reapprovalOpen: true }, 'reapproval_needed'],
+  ['nothing attached', {}, 'missing'],
+  ['nothing attached, needs acceptance', { needsAcceptance: true }, 'missing'],
+  ['a file', { document: doc() }, 'met'],
+  ['a file that ends today', { document: doc(TODAY) }, 'met'],
+  ['a file that ended yesterday', { document: doc('2026-06-14') }, 'expired'],
+  [
+    'awaiting acceptance',
+    { needsAcceptance: true, document: doc() },
+    'awaiting_acceptance',
+  ],
+  ['accepted', { needsAcceptance: true, document: doc(null, true) }, 'met'],
+  [
+    'accepted but expired',
+    { needsAcceptance: true, document: doc('2026-06-14', true) },
+    'expired',
+  ],
+  [
+    'expired before it was accepted',
+    { needsAcceptance: true, document: doc('2026-06-14') },
+    'expired',
+  ],
+];
+
+describe('computeState', () => {
+  it.each(TABLE)('%s', (_name, over, expected) => {
+    expect(computeState(facts(over), TODAY)).toBe(expected);
+  });
+});
+
+describe('countsAsMet', () => {
+  it.each([
+    ['met', true],
+    ['waived', true],
+    ['not_applicable', true],
+    ['withdrawn', true],
+    ['missing', false],
+    ['unanswered', false],
+    ['expired', false],
+    ['awaiting_acceptance', false],
+    ['reapproval_needed', false],
+    ['failed', false],
+    ['open_actions', false],
+    ['in_progress', false],
+  ] as const)('%s → %s', (state, expected) => {
+    expect(countsAsMet(state)).toBe(expected);
+  });
+});

@@ -14,6 +14,8 @@ export const PIN = {
 };
 export const TODAY = '2026-12-07';
 
+export const SOURCE = { title: 'A source', url: 'https://example.ae/rule', verified: false };
+
 export const testRule = (
   slug: string,
   overrides: Partial<RequirementEntryV1> = {},
@@ -21,6 +23,7 @@ export const testRule = (
   slug,
   entry: validEntry(overrides),
   pin: PIN,
+  source: SOURCE,
 });
 
 export const deriveInput = (overrides: Partial<DeriveInput> = {}): DeriveInput => ({

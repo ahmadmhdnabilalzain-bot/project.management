@@ -28,11 +28,20 @@ export interface PackPin {
 }
 
 /** One entry of the rule pack in force for the project's jurisdiction, parsed and validated. */
+export interface RuleSourceRef {
+  readonly title: string;
+  readonly url: string;
+  /** A person checked the source. Anything else is shown as not verified, never as a fact. */
+  readonly verified: boolean;
+}
+
 export interface RuleRequirement {
   /** The slug of `authority.requirement.<slug>`. It is the row's `requirement_key`. */
   readonly slug: string;
   readonly entry: RequirementEntry;
   readonly pin: PackPin;
+  /** The source the rule cites, copied to the row with the title. */
+  readonly source: RuleSourceRef;
 }
 
 /** The part of an existing row the plan needs. */
@@ -77,6 +86,7 @@ export interface NewRequirement {
   /** The one organisation of the default party type, or `null` when none or several (the host picks). */
   readonly obtainedByOrgId: string | null;
   readonly pin: PackPin;
+  readonly source: RuleSourceRef;
 }
 
 export type RequirementChange =
@@ -148,6 +158,7 @@ function toRow(rule: RuleRequirement, input: DeriveInput): NewRequirement {
     obtainedByPartyType: entry.obtainedBy.default,
     obtainedByOrgId: resolveObtainer(entry.obtainedBy.default, input.organisationsByPartyType),
     pin: rule.pin,
+    source: rule.source,
   };
 }
 

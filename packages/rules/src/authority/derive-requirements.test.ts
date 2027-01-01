@@ -9,6 +9,7 @@ import {
   applyChanges as apply,
   deriveInput as input,
   PIN,
+  SOURCE,
   storedRow,
   testRule as rule,
   TODAY,
@@ -34,6 +35,7 @@ describe('deriveRequirementChanges', () => {
         applicability: 'applies',
         obtainedByPartyType: 'lead_consultant',
         pin: PIN,
+        source: SOURCE,
       },
     });
   });

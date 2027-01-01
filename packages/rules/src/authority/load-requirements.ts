@@ -49,6 +49,11 @@ export function loadRuleRequirements(
         packVersion: rule.pack.version,
         packContentHash: rule.pack.content_hash,
       },
+      source: {
+        title: rule.source.title,
+        url: rule.source.url,
+        verified: rule.source.verified,
+      },
     };
   });
 }
