@@ -10,6 +10,7 @@ export {
   type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
+export * from './chat.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
