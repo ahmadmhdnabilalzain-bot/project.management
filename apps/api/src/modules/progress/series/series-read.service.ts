@@ -3,8 +3,8 @@ import type { Principal } from '@pm/policy';
 import {
   buildTree,
   type LeafPlan,
-  overrideCurvePpm,
-  plannedPpmByNode,
+  type CurvePoint,
+  plannedSeriesByNode,
   rollSeries,
   seriesDates,
   type SeriesLeaf,
@@ -69,25 +69,20 @@ export class SeriesReadService {
     const baseline = await this.deps.reads.baselinePlan(tx, projectId, ids);
     const stored = await this.deps.series.leaves(tx, projectId);
     const weekly = fromNothing(baseline?.weekly.get(scopeId) ?? []);
-    const span = spanOf(baseline, ids, stored, weekly.map((point) => point.date), dataDate);
-    const dates = leaves.length === 0 ? [] : seriesDates({ ...span, dataDate });
-    const planned = plannedByDate(baseline, ids, dates);
-    const points = rollSeries(
-      leaves.map(
-        ({ id, nano }): SeriesLeaf => ({
-          nano,
-          claimed: stored.get(id)?.claimed ?? [],
-          certified: stored.get(id)?.certified ?? [],
-          planned: (date) => planned.get(date)?.get(id) ?? null,
-        }),
-      ),
-      {
-        dates,
-        dataDate,
-        scopePlannedPpm:
-          weekly.length === 0 ? undefined : (date) => overrideCurvePpm(weekly, date),
-      },
+    const span = spanOf(
+      baseline,
+      ids,
+      stored,
+      weekly.map((point) => point.date),
+      dataDate,
     );
+    const dates = leaves.length === 0 ? [] : seriesDates({ ...span, dataDate });
+    const points = rollSeries(weightedLeaves(leaves, stored, plannedByLeaf(baseline, ids, dates)), {
+      dates,
+      dataDate,
+      scopePlanned:
+        baseline === null || weekly.length === 0 ? undefined : scopeCurve(weekly, baseline, dates),
+    });
     const computed = ids.flatMap((id) => stored.get(id)?.computedAt.getTime() ?? []);
     return {
       weightSetVersion: weights?.versionNo ?? null,
@@ -137,18 +132,46 @@ function datesOf(plan: LeafPlan | undefined): string[] {
   return first === undefined || last === undefined ? [] : [first.date, last.date];
 }
 
-function plannedByDate(
+/** Each leaf's planned values on the series' dates; a leaf the baseline does not plan is absent. */
+function plannedByLeaf(
   baseline: LockedBaseline | null,
   ids: readonly string[],
   dates: readonly string[],
-): ReadonlyMap<string, ReadonlyMap<string, number>> {
+): ReadonlyMap<string, readonly number[]> {
   if (baseline === null) return new Map();
-  const plans = new Map(ids.flatMap((id) => {
-    const plan = baseline.plans.get(id);
-    return plan === undefined ? [] : [[id, plan] as const];
+  const plans = new Map(
+    ids.flatMap((id) => {
+      const plan = baseline.plans.get(id);
+      return plan === undefined ? [] : [[id, plan] as const];
+    }),
+  );
+  return plannedSeriesByNode(plans, workCalendar(baseline.calendar), dates);
+}
+
+function weightedLeaves(
+  leaves: readonly { readonly id: string; readonly nano: number }[],
+  stored: ReadonlyMap<string, StoredLeafSeries>,
+  planned: ReadonlyMap<string, readonly number[]>,
+): SeriesLeaf[] {
+  return leaves.map(({ id, nano }) => ({
+    nano,
+    claimed: stored.get(id)?.claimed ?? [],
+    certified: stored.get(id)?.certified ?? [],
+    planned: planned.get(id) ?? null,
   }));
-  const calendar = workCalendar(baseline.calendar);
-  return new Map(dates.map((date) => [date, plannedPpmByNode(plans, calendar, date)]));
+}
+
+/** The scope's own weekly curve on the series' dates. */
+function scopeCurve(
+  points: readonly CurvePoint[],
+  baseline: LockedBaseline,
+  dates: readonly string[],
+): readonly number[] | undefined {
+  return plannedSeriesByNode(
+    new Map([['scope', { kind: 'override', points }]]),
+    workCalendar(baseline.calendar),
+    dates,
+  ).get('scope');
 }
 
 function notFound(): DomainError {

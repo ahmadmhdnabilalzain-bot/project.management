@@ -1,9 +1,9 @@
 import { countWorkingDays, type WorkCalendar } from './calendar.js';
-import { diffDays, type IsoDate, toEpochDay } from './dates.js';
+import { diffDays, fromEpochDay, type IsoDate, toEpochDay } from './dates.js';
 import { inputInvalid } from './errors.js';
 import { assertIntInRange, mulDivRound } from './int.js';
 import { PPM_FULL } from './leaf-methods.js';
-import { indexWorkingDays, type WorkingDayCount } from './working-day-index.js';
+import { indexWorkingDays, type WorkingDayCount, workingDaysUpTo } from './working-day-index.js';
 
 export interface CurvePoint {
   readonly date: IsoDate;
@@ -16,6 +16,32 @@ export type LeafPlan =
   | { readonly kind: 'override'; readonly points: readonly CurvePoint[] }
   | { readonly kind: 'linear'; readonly plannedStart: IsoDate; readonly plannedFinish: IsoDate };
 
+type DayOf = (date: IsoDate) => number;
+
+/** `toEpochDay` that checks and converts each date once: plans share many of their dates. */
+function rememberedDays(): DayOf {
+  const known = new Map<IsoDate, number>();
+  return (date) => {
+    let day = known.get(date);
+    if (day === undefined) known.set(date, (day = toEpochDay(date)));
+    return day;
+  };
+}
+
+/** The day number of each point of a curve that is well formed. */
+function pointDays(points: readonly CurvePoint[], dayOf: DayOf = toEpochDay): number[] {
+  if (points.length === 0) throw inputInvalid('points', 'must not be empty');
+  return points.map((point, i) => {
+    const day = dayOf(point.date);
+    assertIntInRange(point.ppm, `points[${i}].ppm`, 0, PPM_FULL);
+    const previous = points[i - 1];
+    if (previous === undefined) return day;
+    if (point.date <= previous.date) throw inputInvalid('points', 'dates must strictly increase');
+    if (point.ppm < previous.ppm) throw inputInvalid('points', 'ppm must not decrease');
+    return day;
+  });
+}
+
 /**
  * Planner-entered curve: cumulative ppm at dated points, linear in calendar days between them
  * (design §3.3 rule 1). Before the first point nothing has been planned (0). From the last point
@@ -23,15 +49,7 @@ export type LeafPlan =
  */
 export function overrideCurvePpm(points: readonly CurvePoint[], asOf: IsoDate): number {
   toEpochDay(asOf);
-  if (points.length === 0) throw inputInvalid('points', 'must not be empty');
-  points.forEach((point, i) => {
-    toEpochDay(point.date);
-    assertIntInRange(point.ppm, `points[${i}].ppm`, 0, PPM_FULL);
-    const previous = points[i - 1];
-    if (previous === undefined) return;
-    if (point.date <= previous.date) throw inputInvalid('points', 'dates must strictly increase');
-    if (point.ppm < previous.ppm) throw inputInvalid('points', 'ppm must not decrease');
-  });
+  pointDays(points);
   const next = points.findIndex((point) => point.date > asOf);
   if (next === 0) return 0;
   const before = points[(next === -1 ? points.length : next) - 1];
@@ -134,5 +152,89 @@ export function plannedPpmByNode(
       if (count === undefined) throw inputInvalid('plans', 'have no indexed range');
       return [id, linearPpm(count, plan.plannedStart, plan.plannedFinish, asOf)];
     }),
+  );
+}
+
+/** A plan's values on days given as day numbers in ascending order. */
+type OnDays = (days: readonly number[]) => number[];
+
+/** One forward walk over the curve, whatever the number of days asked. */
+function curveOnDays(points: readonly CurvePoint[], dayOf: DayOf): OnDays {
+  const at = pointDays(points, dayOf);
+  return (days) => {
+    let next = 0;
+    return days.map((day) => {
+      while ((at[next] ?? Infinity) <= day) next += 1;
+      const before = points[next - 1];
+      const after = points[next];
+      if (before === undefined) return 0;
+      if (after === undefined) return before.ppm;
+      const from = at[next - 1] ?? day;
+      const to = at[next] ?? day;
+      return before.ppm + mulDivRound(after.ppm - before.ppm, day - from, to - from);
+    });
+  };
+}
+
+type LinearPlan = Extract<LeafPlan, { kind: 'linear' }>;
+
+/** The working days of all linear plans, counted once for their whole range. */
+function linearOnDays(
+  plans: readonly LinearPlan[],
+  calendar: WorkCalendar,
+  dayOf: DayOf,
+): (plan: LinearPlan) => OnDays {
+  const span = (plan: LinearPlan): { start: number; finish: number } => {
+    const start = dayOf(plan.plannedStart);
+    const finish = dayOf(plan.plannedFinish);
+    if (finish < start) throw inputInvalid('plannedFinish', 'must not be before plannedStart');
+    return { start, finish };
+  };
+  const spans = plans.map(span);
+  const origin = spans.reduce((least, one) => Math.min(least, one.start), Infinity);
+  const end = spans.reduce((most, one) => Math.max(most, one.finish), -Infinity);
+  const upTo =
+    spans.length === 0 ? [] : workingDaysUpTo(calendar, fromEpochDay(origin), fromEpochDay(end));
+  /** Working days from the first day of the range to `day`, which lies inside it. */
+  const counted = (day: number): number => upTo[day - origin + 1] ?? 0;
+
+  return (plan) => {
+    const { start, finish } = span(plan);
+    const before = counted(start - 1);
+    const total = counted(finish) - before;
+    return (days) =>
+      days.map((day) => {
+        if (day < start) return 0;
+        if (day >= finish) return PPM_FULL;
+        return total === 0 ? 0 : mulDivRound(counted(day) - before, PPM_FULL, total);
+      });
+  };
+}
+
+/**
+ * `plannedPpmAt` for many nodes on many dates, for a series: each plan is checked once, the working
+ * days are counted once and each curve is walked once. The values of a node stand in the order of
+ * `dates`, which strictly increase.
+ */
+export function plannedSeriesByNode(
+  plans: ReadonlyMap<string, LeafPlan>,
+  calendar: WorkCalendar,
+  dates: readonly IsoDate[],
+): Map<string, readonly number[]> {
+  const dayOf = rememberedDays();
+  const days = dates.map(dayOf);
+  if (days.some((day, i) => day <= (days[i - 1] ?? -Infinity))) {
+    throw inputInvalid('dates', 'must strictly increase');
+  }
+  const linear = linearOnDays(
+    [...plans.values()].filter((plan) => plan.kind === 'linear'),
+    calendar,
+    dayOf,
+  );
+  return new Map(
+    [...plans].map(([id, plan]) => [
+      id,
+      (plan.kind === 'override' ? curveOnDays(plan.points, dayOf) : linear(plan))(days),
+    ]),
   );
 }

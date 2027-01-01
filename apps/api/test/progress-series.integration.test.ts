@@ -4,19 +4,17 @@
  */
 import { progressSeriesSchema, type ProgressSeries } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { progressSeriesConsumer } from '../src/modules/progress/series/series.consumer.js';
 import { seriesReconcileRun } from '../src/modules/progress/series/series-reconcile.js';
-import { weekEndingOf } from '@pm/progress';
-import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
-import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
-import { recordingLogger, signedEnvelopeFor } from './events/support.js';
+import { addDays, weekEndingOf } from '@pm/progress';
+import { recordingLogger } from './events/support.js';
 import {
   type DemoHarness,
   packageNode,
   startProgressDemo,
   TODAY,
 } from './support/progress-demo.js';
-import { PROJECT, TENANT } from './support/progress-scenario.js';
+import { deliverProgressEvents } from './support/series-delivery.js';
+import { ORG, PEOPLE, PROJECT, TENANT } from './support/progress-scenario.js';
 
 let harness: DemoHarness;
 
@@ -45,57 +43,18 @@ const overviewOn = async (date: string) =>
 const daysBefore = (days: number): string =>
   new Date(Date.parse(`${TODAY}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 
-/** Delivers the progress events of the outbox to the series consumer, as relay and worker would. */
-async function deliverEvents(): Promise<string[]> {
-  const consumer = progressSeriesConsumer();
-  const keys = new InMemoryEventKeys();
-  keys.rotateTo('k1');
-  const { rows } = await harness.postgres.adminPool.query<{
-    id: string;
-    event_type: string;
-    aggregate_type: string;
-    aggregate_id: string;
-    payload: Record<string, unknown>;
-    actor_id: string;
-  }>(
-    `select id, event_type, aggregate_type, aggregate_id, payload, actor_id
-       from outbox_event where event_type like 'progress.%' order by seq`,
-  );
-  const outcomes: string[] = [];
-  for (const event of rows) {
-    const envelope = await signedEnvelopeFor(consumer.name, keys, {
-      eventId: event.id,
-      eventType: event.event_type,
-      tenantId: TENANT,
-      projectId: PROJECT,
-      aggregateType: event.aggregate_type,
-      aggregateId: event.aggregate_id,
-      payload: event.payload,
-      actor: { type: 'user', id: event.actor_id },
-    });
-    outcomes.push(
-      await runConsumerDelivery(
-        {
-          database: harness.database,
-          keys: keys.verifyOnly(),
-          clock: { now: () => new Date() },
-          logger: recordingLogger(),
-        },
-        consumer,
-        envelope,
-      ),
-    );
-  }
-  return outcomes;
-}
+const deliverEvents = () =>
+  deliverProgressEvents({
+    adminPool: harness.postgres.adminPool,
+    database: harness.database,
+    tenantId: TENANT,
+    projectId: PROJECT,
+  });
 
 /** The scenario holds two tenants, and an installation one: the test names its own. */
 async function reconcile(
   logger = recordingLogger(),
-  {
-    findTenant = () => Promise.resolve<string | undefined>(TENANT),
-    now = () => new Date(),
-  } = {},
+  { findTenant = () => Promise.resolve<string | undefined>(TENANT), now = () => new Date() } = {},
 ) {
   const run = seriesReconcileRun(harness.database, logger, { findTenant, now });
   let cursor: string | undefined;
@@ -232,6 +191,33 @@ describe('the read model follows the ledger', () => {
 
     expect(before?.claimedBp).not.toBe(10_000);
     expect(after?.claimedBp).toBe(10_000);
+  });
+
+  it('certified on a past date counts only the decisions taken by the end of that day', async () => {
+    // A Friday some weeks back; the consultant decides at 01:00 on the Saturday, Dubai time.
+    const friday = weekEndingOf(daysBefore(49));
+    const saturday = addDays(friday, 1);
+    const entryId = await claimOn(addDays(friday, -2), 4500);
+    const certifiedOn = async (date: string) =>
+      (await harness.get('client', `overview?asOf=${date}`)).json<{ certifiedBp: number }>()
+        .certifiedBp;
+    const before = await certifiedOn(friday);
+    await harness.postgres.adminPool.query(
+      `insert into progress_verification
+         (id, tenant_id, project_id, entry_id, wbs_node_id, status, verified_ppm, verified_by,
+          verified_by_org_id, verified_at)
+       select gen_random_uuid(), tenant_id, project_id, id, wbs_node_id, 'accepted', 450000,
+              $2, $3, $4
+         from progress_entry where id = $1`,
+      [entryId, PEOPLE.resident.userId, ORG.consultant, `${friday}T21:00:00Z`],
+    );
+    await reconcile();
+
+    await expect(certifiedOn(friday)).resolves.toBe(before);
+    await expect(certifiedOn(saturday)).resolves.toBeGreaterThan(before);
+    expect((await pointOn(friday))?.certifiedBp).toBe(before);
+    const nextFriday = addDays(friday, 7);
+    expect((await pointOn(nextFriday))?.certifiedBp).toBe(await certifiedOn(nextFriday));
   });
 });
 
