@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { walkScreens } from './attendance-screens';
+import { walkQueue, walkScreens } from './attendance-screens';
 
 // Who is on site, against the real product (M10-3a, and the screens of M10-6b). Each party signs
 // in; a gate is enrolled and approved; it sends signed swipes; the lists and the counts
@@ -247,10 +247,10 @@ test('who is on site, for each party', async ({ browser }) => {
     reason: 'FORGOT_TO_SWIPE',
   });
   expect(typed.status, JSON.stringify(typed.body)).toBe(201);
-  const confirmed = await call(manager, `/attendance/events/${typed.body.id}/cosign`, {
-    decision: 'confirmed',
-  });
-  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+  for (const refused of [engineer, client]) {
+    expect((await call(refused, '/attendance/review-queue')).status).toBe(404);
+  }
+  await walkQueue(timekeeper, manager, NAMES[0]);
   const after = await call<Muster>(manager, '/attendance/muster');
   expect(names(after.body.accountedFor)).toEqual(NAMES.slice(1));
 

@@ -87,3 +87,47 @@ export async function walkScreens(
     window.localStorage.removeItem('pm.language');
   });
 }
+
+const QUEUE = {
+  en: {
+    title: 'Entries to confirm',
+    none: 'Nothing waits for you.',
+    open: 'Confirm the entry of',
+    send: 'Confirm',
+    own: 'nobody confirms what they typed',
+  },
+  ar: { title: 'قيود بانتظار التأكيد' },
+} as const;
+
+/** The typist is shown why they cannot confirm; another person confirms the same entry. */
+export async function walkQueue(typist: Page, second: Page, name: string): Promise<void> {
+  const path = `${PROJECT_PAGES}/review`;
+  for (const language of LANGUAGES) {
+    await second.evaluate((value) => {
+      window.localStorage.setItem('pm.language', value);
+    }, language);
+    for (const width of WIDTHS) {
+      await second.setViewportSize({ width, height: 900 });
+      const text = await opened(second, path, QUEUE[language].title);
+      expect(text).toContain(name);
+      await shot(second, `manager-${language}-${String(width)}-review`);
+    }
+  }
+  await second.evaluate(() => {
+    window.localStorage.removeItem('pm.language');
+  });
+
+  const words = QUEUE.en;
+  const confirm = async (page: Page) => {
+    await opened(page, path, words.title);
+    await page.getByRole('button', { name: `${words.open} ${name}` }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: words.send }).click();
+    return dialog;
+  };
+  const refused = await confirm(typist);
+  await expect(refused.getByRole('alert')).toContainText(words.own);
+  await shot(typist, 'timekeeper-en-review-refused');
+  await expect(await confirm(second)).toHaveCount(0);
+  await expect(second.getByText(words.none)).toBeVisible();
+}

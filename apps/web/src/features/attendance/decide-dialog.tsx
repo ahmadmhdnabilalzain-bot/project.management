@@ -34,8 +34,7 @@ export function DecideDialog({
   const form = useId();
   const [reason, setReason] = useState('');
   const [isTried, setTried] = useState(false);
-  const refusal =
-    command.error instanceof ApiError ? REFUSALS[command.error.code] : undefined;
+  const refusal = command.error instanceof ApiError ? REFUSALS[command.error.code] : undefined;
 
   const send = (event: SyntheticEvent) => {
     event.preventDefault();
