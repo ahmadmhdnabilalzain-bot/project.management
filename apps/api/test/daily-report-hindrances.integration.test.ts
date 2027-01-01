@@ -254,6 +254,14 @@ describe('a hindrance in a locked report', () => {
     expect(response.statusCode).toBeLessThan(500);
   });
 
+  it('cannot change itself, whoever writes the row', async () => {
+    const write = w.f.db.postgres.adminPool.query(
+      `update dsr_hindrances set crew_idle_count = 1 where deleted_at is null`,
+    );
+
+    await expect(write).rejects.toThrow(/the section is not open for writing/);
+  });
+
   it('is corrected only by the company whose it is', async () => {
     w.as(w.consultant);
     const response = await amend({ crewIdleCount: 1 });
