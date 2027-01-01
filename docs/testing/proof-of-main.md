@@ -131,7 +131,7 @@ All corrected in `docs/runbooks/first-administrator.md` on this branch.
 | F-6 | `GET /api/health/details` refused every real sign-in. | Corrected in #554, waiting for review. |
 | F-7 | A person who may not see a page is told it "could not be loaded" and to contact support, in place of "Page not found": an inspection request, the meetings page, the two set-up pages. The refusal itself is right. | Corrected in #578 at `d39dc27e`: seen on that build in English at 1440 and Arabic at 390, tab title included. Seen first on the package `572b9ebf`. |
 | F-8 | Recorded: English free text on an Arabic page shows its full stop on the left. | Withdrawn: not a fault. On the live page the text is isolated and reads left to right, full stop at its end. |
-| F-9 | On a drawing outside a person's discipline, "Add a pin" is offered; saving is then refused with "does not exist, or you cannot see it". The refusal is the role's limit. | Open. Small. Seen on the package `5e973734`. |
+| F-9 | On a drawing outside a person's discipline, "Add a pin" is offered; saving is then refused with "does not exist, or you cannot see it". The refusal is the role's limit. | Fix in #657, not yet walked again. Seen on the package `5e973734`, now `main` `2b20d87c`. |
 
 ## Walk of the package `572b9ebf`
 
@@ -157,6 +157,8 @@ set-up (W1) and minutes (W3) count as not proven until those follow-ups are merg
   first one. Three later tries, with the same steps, went through.
 
 ## Walk of the second package `5e973734` (#592)
+
+Merged to `main` as `2b20d87c`; its code under `apps`, `packages` and `infra` is the code walked.
 
 Walked on 1 January 2027 between 20:05 and 20:40 UTC. Nothing serious was found.
 
