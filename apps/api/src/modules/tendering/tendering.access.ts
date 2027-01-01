@@ -2,7 +2,8 @@ import { decide, type DecideOptions, type Permission, stageAllows } from '@pm/po
 import { StageGateClosedError } from '../../platform/authz/stage-gate-closed.error.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { tenderForbidden, tenderNotFound } from './tendering.errors.js';
-import type { TenderCaller } from './tendering.model.js';
+import { KIND_RULES } from './tendering.kind-rules.js';
+import type { TenderCaller, TenderKind } from './tendering.model.js';
 import type { TenderRepository } from './tendering.repository.js';
 
 export interface TenderAccessLogger {
@@ -52,15 +53,20 @@ export class TenderAccess {
     }
   }
 
-  /** `422 STAGE_GATE_CLOSED` while the project's stage keeps tender writes closed. */
+  /** `422 STAGE_GATE_CLOSED` while the project's stage keeps writes to this kind closed. */
   async requireStage(
     tx: TenantTransaction,
     { projectId }: TenderCaller,
     permission: Permission,
+    kind: TenderKind,
   ): Promise<void> {
     const state = await this.repository.stage(tx, projectId);
     if (state === null) throw tenderNotFound();
-    if (!stageAllows(permission, state.stage, state.earlyWorks)) {
+    const { stages } = KIND_RULES[kind];
+    if (
+      !stageAllows(permission, state.stage, state.earlyWorks) ||
+      (stages !== null && !stages.includes(state.stage))
+    ) {
       throw new StageGateClosedError('tender_package', state.stage);
     }
   }

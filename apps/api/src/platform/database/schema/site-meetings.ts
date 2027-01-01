@@ -42,11 +42,11 @@ const titleLimit = sql.raw(String(MAX_MEETING_TITLE_LENGTH));
  * chair, and after a hand-over the company the records were given to (RULINGS section 21).
  * `owner_org_id` stays the company that made the series, and keeps its numbers.
  */
-const runs = (tenantId: AnyPgColumn, recordType: SQL | AnyPgColumn, recordId: AnyPgColumn) =>
+export const runs = (tenantId: AnyPgColumn, recordType: SQL | AnyPgColumn, recordId: AnyPgColumn) =>
   sql`exists (select 1 from record_party_grant g where g.tenant_id = ${tenantId} and g.record_type = ${recordType} and g.record_id = ${recordId} and g.org_id = ${currentPartyOrgId} and g.grant_role = 'originator')`;
 
 /** Who writes a meeting record; the grant alone lets others read it. */
-const chairWrites = (table: string, inserts: SQL, updates: SQL) => [
+export const chairWrites = (table: string, inserts: SQL, updates: SQL) => [
   pgPolicy(`${table}_chair_inserter`, {
     as: 'restrictive',
     for: 'insert',
@@ -181,6 +181,7 @@ export const meetings = pgTable(
       ],
     }).onDelete('restrict'),
     unique('meetings_sequence_uq').on(table.tenantId, table.seriesId, table.sequenceNo),
+    unique('meetings_project_uq').on(table.tenantId, table.projectId, table.id),
     unique('meetings_ref_uq').on(table.tenantId, table.projectId, table.ref),
     index('meetings_list_idx').on(table.tenantId, table.projectId, table.scheduledAt, table.id),
     unique('meetings_owner_uq').on(table.tenantId, table.projectId, table.id, table.ownerOrgId),

@@ -13,7 +13,7 @@ import { TenderController } from './tendering.controller.js';
 import { TenderRepository } from './tendering.repository.js';
 import { TenderService } from './tendering.service.js';
 
-/** Tendering (design `docs/design/tender.md`): slice S-1, subcontract tender headers. */
+/** Tendering (design `docs/design/tender.md`): slice T-1, tender headers of the three kinds. */
 @Module({
   imports: [IdempotencyModule],
   controllers: [TenderController],
