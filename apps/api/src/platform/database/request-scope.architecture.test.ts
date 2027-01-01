@@ -131,6 +131,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/responsibility/responsibility.controller.ts',
   // Tenders: binds the scope the session built for the route's project, unchanged.
   'modules/tendering/tendering.controller.ts',
+  // Ending a delegation: binds the session's scope unchanged; the id is the only input.
+  'modules/platform/workflow/delegation.commands.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
