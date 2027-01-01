@@ -1,3 +1,4 @@
+import { DASHBOARD_TEMPLATES } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import type { RequestPrincipal } from '../../platform/authz/index.js';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
@@ -11,6 +12,7 @@ const principal: RequestPrincipal = {
   userId: '33333333-3333-4333-8333-333333333333',
   orgId: '44444444-4444-4444-8444-444444444444',
   partyType: 'developer',
+  partyTypeId: 'developer',
   assignments: [
     { roleId: 'developer_representative', scope: { level: 'project', projectId: PROJECT } },
   ],
@@ -62,5 +64,34 @@ describe('the dashboard query service', () => {
 
   it('refuses at start-up a source for a widget that is not in the catalogue', () => {
     expect(() => service([{ ...source('W01', {}), widgetId: 'W99' }])).toThrow('No widget W99');
+  });
+});
+
+describe('the landing rule', () => {
+  const ids = (caller: RequestPrincipal) =>
+    service([])
+      .dashboard(caller, PROJECT)
+      .widgets.map((widget) => widget.id);
+
+  it('is the template of the party, in its order, without what the caller may not open', () => {
+    const shown = ids(principal);
+    const template = DASHBOARD_TEMPLATES.developer ?? [];
+
+    expect(shown).toEqual(template.filter((id) => shown.includes(id)));
+    // W43 and W36 come before W02 in the template, though not by number.
+    expect(shown.indexOf('W36')).toBeLessThan(shown.indexOf('W02'));
+    // In the template for a later release, and so not there.
+    expect(template).toContain('W13');
+    expect(shown).not.toContain('W13');
+  });
+
+  it('leaves out a widget the caller may open when the party has no use for it', () => {
+    const consultant: RequestPrincipal = { ...principal, partyTypeId: 'cost_consultant' };
+
+    expect(ids(consultant)).not.toContain('W02');
+  });
+
+  it('is empty for a party with no template', () => {
+    expect(ids({ ...principal, partyTypeId: 'hotel_operator' })).toEqual([]);
   });
 });

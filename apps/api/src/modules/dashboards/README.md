@@ -25,3 +25,10 @@ Until step 4 the widget answers `not_built`. It never shows an example number.
 - The log line `Widget read` carries the widget, project, person and duration.
 
 There is no cache yet. Every answer is read live.
+
+## Which widgets a person sees
+
+`DASHBOARD_TEMPLATES` in `@pm/contracts` names and orders the widgets of each party type. The
+landing page is that list minus every widget the caller may not open (`widget-access.ts`). A
+party type without a template gets an empty page. Stored view preferences (hide, reorder,
+filters) are not built: they need the per-person row security that RULINGS §8 asks for.

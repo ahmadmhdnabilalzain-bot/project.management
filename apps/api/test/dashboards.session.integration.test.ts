@@ -4,7 +4,12 @@
  * contractor that must learn nothing.
  */
 import { randomUUID } from 'node:crypto';
-import type { DefaultDashboard, WidgetData, WorkListWidget } from '@pm/contracts';
+import {
+  DASHBOARD_TEMPLATES,
+  type DefaultDashboard,
+  type WidgetData,
+  type WorkListWidget,
+} from '@pm/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   BASE,
@@ -66,7 +71,7 @@ describe('which widgets a person is offered', () => {
 
     expect(status.get('W01')).toBe('ready');
     expect(status.get('W02')).toBe('ready');
-    expect(status.get('W06')).toBe('not_built');
+    expect(status.get('W22')).toBe('not_built');
     // Later releases are not offered at all.
     expect(status.has('W13')).toBe(false);
     expect(status.has('W29')).toBe(false);
@@ -98,6 +103,21 @@ describe('the money widgets', () => {
     expect(await offersVariations('resident')).toBe(false);
     expect(await offersVariations('rivalManager')).toBe(false);
     expect((await widget('resident', 'W15')).statusCode).toBe(404);
+  });
+});
+
+describe('the order and the choice of widgets', () => {
+  it.each([
+    ['developer', 'developer'],
+    ['resident', 'lead_consultant'],
+    ['manager', 'main_contractor'],
+    ['rivalManager', 'enabling_contractor'],
+  ] as const)('are for %s those of the %s template, in its order', async (who, partyType) => {
+    const shown = (await dashboard(who)).widgets.map((entry) => entry.id);
+    const template = DASHBOARD_TEMPLATES[partyType] ?? [];
+
+    expect(shown.length).toBeGreaterThan(2);
+    expect(shown).toEqual(template.filter((id) => shown.includes(id)));
   });
 });
 

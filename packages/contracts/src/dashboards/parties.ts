@@ -1,17 +1,17 @@
 import { z } from 'zod';
 
 /**
- * The ten party types that get a dashboard in R1 (dashboards design §2.4, L-044).
- * Record-only parties (labs, TPI, authorities, banks, insurer) have no dashboard.
- *
- * UNVERIFIED: `mep_consultant` (RULINGS §1) is not in the design §2.4 table, so it
- * has no template yet. Add it here when the design names its widgets.
+ * The party types the dashboard catalogue knows (dashboards design §2.4, L-044, and
+ * `mep_consultant` from PARTIES.md 2.2). The subcontractors are named so that the money rules can
+ * speak about them; since L-061 they have no login and so no template. Other record-only parties
+ * (labs, TPI, authorities, banks, insurer) are not here.
  */
 export const DASHBOARD_PARTY_TYPES = [
   'developer',
   'pmc',
   'cost_consultant',
   'lead_consultant',
+  'mep_consultant',
   'supervision_consultant',
   'design_subconsultant',
   'enabling_contractor',
