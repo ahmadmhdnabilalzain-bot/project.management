@@ -84,7 +84,7 @@ class NewClientTests(Copies):
         target = self.new_client("v1.0.0")
         before = self.refs(target)
         with self.assertRaisesRegex(ReleaseError, "not empty"):
-            self.new_client("v1.0.0", slug="other", target=target)
+            self.new_client("v1.0.0", target=target)
         self.assertEqual(self.refs(target), before)
 
     def test_the_master_is_never_the_target(self) -> None:

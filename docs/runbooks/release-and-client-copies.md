@@ -89,6 +89,10 @@ Release tags must never move or be deleted. The step is in the
 6. In the new repository, by hand: protect `main` with the eight required checks and **allow merge
    commits**; switch off the workflows a copy does not need (design §6).
 
+The repository bears the client's short name (`--slug`), and `clients.yaml` calls it the same:
+`new-client` and `upgrade` refuse otherwise, so that one client's release never reaches another's
+repository.
+
 "Trimmed" means modules are switched off. Their code stays, so that every release still merges.
 Labels, colours and the logo are added in `client/` as `client/README.md` describes. Put no names,
 addresses or keys of people there.
@@ -117,7 +121,7 @@ The exit status is 1 when any copy was not reached. Each line says why:
 | --- | --- |
 | pull request opened / would open | Review, wait for CI, merge with a merge commit |
 | already has it | Nothing |
-| upgrade branch already pushed | Merge its pull request. If there is none, open it by hand |
+| upgrade branch already pushed | Merge its pull request. A missing one is opened by the same run, which then says "pull request opened" |
 | needs a patch of its own line | The copy is newer than this release: cut the patch on its `release/x.y` and run again |
 | failed: shared files differ | Someone changed shared code in the copy. Move the change to the master, restore the files, run again |
 | failed: upgrade it to vX first | Run this command with vX, merge, then run it again |

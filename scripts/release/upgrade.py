@@ -8,6 +8,7 @@ from enum import Enum
 from pathlib import Path
 
 from release import github
+from release.client import MANIFEST, named_in
 from release.drift import CLIENT_FOLDER, base_release, require_no_drift
 from release.errors import ReleaseError
 from release.git import Repository, redact
@@ -81,6 +82,7 @@ def upgrade(
              "refs/heads/release/*:refs/remotes/master/release/*")  # fmt: skip
     record = read_record(copy, version)
     head = "refs/remotes/origin/main"
+    _require_the_listed_client(copy, head, client)
     target = f"refs/tags/{version}^{{commit}}"
 
     if copy.is_ancestor(target, head):
@@ -112,6 +114,18 @@ def upgrade(
     if publish.dry_run:
         return Result(client.name, Outcome.WOULD_OPEN, f"{base} -> {version}")
     return Result(client.name, Outcome.OPENED, f"{base} -> {version}: {url}")
+
+
+def _require_the_listed_client(copy: Repository, head: str, client: Client) -> None:
+    """The copy says whose it is. Where a list named it, the two agree."""
+    slug = named_in(copy.read(head, MANIFEST) or "")
+    if slug is None:
+        raise ReleaseError(f"{redact(client.repository)} is not a copy: its {MANIFEST} names no client")
+    if client.name != client.repository and client.name != slug:
+        raise ReleaseError(
+            f"the list calls this repository {client.name!r} and it is the copy of {slug!r}: "
+            "correct the list"
+        )
 
 
 def _require_our_branch(copy: Repository, branch: str, head: str, target: str, title: str) -> None:
