@@ -209,15 +209,21 @@ test('a_hot_works_permit_from_request_to_closing', async () => {
   await done('issuer', id, '/renew', renewal);
   seen('renewed by the issuer (the holder refused 403)');
 
-  for (const party of ['adviser', 'client'] as const) {
+  // A sent permit is a project-wide record (design 04, WSH): every company sees it, so that
+  // work beside it can be planned. Who is in the team stays with the parties of the permit.
+  for (const party of ['adviser', 'client', 'rival'] as const) {
     const permit = await read(party, id);
     expect(permit.team, `${party} is sent no team`).toBeNull();
-    seen(`${party} reads ${ref} (${permit.status}) without its team`);
+    expect(permit.openStep, `${party} is offered no step`).toBeNull();
+    seen(`${party} reads ${ref} (${permit.status}) without its team and with no step`);
   }
-  const rival = await of('rival').request.get(`${API}/permits`);
-  expect(await rival.text()).not.toContain(ref);
-  expect((await of('rival').request.get(`${API}/permits/${id}`)).status()).toBe(404);
-  seen('the other contractor is not sent it: not in the list, 404 by id');
+  await expectStatus(await act('rival', id, '/accept'), 403, 'rival takes over');
+  await expectStatus(
+    await act('rival', id, '/close', { handbackNote: 'Done.', siteLeftSafe: true }),
+    403,
+    'rival closes',
+  );
+  seen('the other contractor refused 403 when it tries to take over or close');
 
   await done('holder', id, '/close', { handbackNote: 'Area cleared.', siteLeftSafe: true });
   expect((await read('holder', id)).status).toBe('closed');

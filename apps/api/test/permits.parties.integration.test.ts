@@ -34,16 +34,12 @@ describe('what each party is refused', () => {
     await refused(get(rival, `/permits/${id}`), 404);
     await refused(get(developer, `/permits/${id}`), 404);
     await ok(submit(id));
-    for (const other of [adviser, developer]) {
+    for (const other of [adviser, developer, rival]) {
       const seen = await get(other, `/permits/${id}`);
-      if (seen.statusCode === 200) {
-        expect(permitDetailSchema.parse(seen.json())).toMatchObject({ team: null, openStep: null });
-        expect(seen.body).not.toContain(issuer.userId);
-      } else {
-        expect(seen.statusCode, seen.body).toBeGreaterThanOrEqual(403);
-      }
+      expect(seen.statusCode, seen.body).toBe(200);
+      expect(permitDetailSchema.parse(seen.json())).toMatchObject({ team: null, openStep: null });
+      expect(seen.body).not.toContain(issuer.userId);
     }
-    expect((await read(adviser, id)).team).toBeNull();
   });
 
   it('refuses every write of another company', async () => {
@@ -65,8 +61,10 @@ describe('what each party is refused', () => {
     for (const other of [adviser, developer]) {
       await refused(send(other, 'POST', '/permits', await requestBody({})), 403);
     }
-    await refused(get(rival, '/permits'), 200).catch(() => undefined);
-    expect((await get(rival, '/permits')).body).not.toContain(id);
+    // Still a draft: another company's list does not hold it.
+    const listed = await get(rival, '/permits');
+    expect(listed.statusCode, listed.body).toBe(200);
+    expect(listed.body).not.toContain(id);
   });
 
   it('lets only the main contractor, for the whole project, set the gas limits', async () => {
