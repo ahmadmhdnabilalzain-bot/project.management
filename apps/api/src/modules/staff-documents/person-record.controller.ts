@@ -1,4 +1,14 @@
-import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
@@ -22,6 +32,8 @@ import {
 } from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
 import { personRecordRoutes as routes } from '@pm/contracts';
+import { offboardPersonRoute, type OffboardPerson, offboardPersonSchema } from '@pm/contracts';
+import { PersonOffboardingService } from './person-offboarding.js';
 import { PersonRecordService } from './person-record.service.js';
 
 const organisation = new ZodValidationPipe(organisationParamSchema);
@@ -32,6 +44,7 @@ const record = new ZodValidationPipe(recordParamSchema);
 export class PersonRecordController {
   constructor(
     @Inject(PersonRecordService) private readonly service: PersonRecordService,
+    @Inject(PersonOffboardingService) private readonly offboarding: PersonOffboardingService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -80,6 +93,31 @@ export class PersonRecordController {
       { route: routes.create, pathParams: { organisationId }, body: fingerprinted, status: 201 },
       () => Promise.resolve(),
       (tx) => this.service.createIn(tx, actor, body),
+    );
+  }
+
+  @Route(offboardPersonRoute)
+  @HttpCode(200)
+  @CompanyRoute()
+  @RequirePermission('worker:offboard', companyPapers)
+  async offboard(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('organisationId', organisation) organisationId: string,
+    @Param('personId', record) personId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(offboardPersonSchema)) body: OffboardPerson,
+  ): Promise<PersonRecordResponse> {
+    const actor = companyActorOf(request);
+    const expected = parseIfMatch(ifMatch);
+    return runOnce(
+      this.idempotency,
+      actor,
+      request,
+      reply,
+      { route: offboardPersonRoute, pathParams: { organisationId, personId }, body, status: 200 },
+      (tx) => this.service.find(tx, personId),
+      (tx) => this.offboarding.offboardIn(tx, actor, personId, expected, body.endOfServiceAt),
     );
   }
 

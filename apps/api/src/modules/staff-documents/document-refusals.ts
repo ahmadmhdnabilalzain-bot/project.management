@@ -15,7 +15,7 @@ const superseded = rule(
   PROBLEM_CODES.documentAlreadySuperseded,
   'This document is not the current one, or its renewal is already open.',
 );
-const dates = rule(
+export const datesInvalid = rule(
   PROBLEM_CODES.documentDatesInvalid,
   'The dates do not fit this document: check the issue and expiry dates.',
 );
@@ -31,9 +31,9 @@ const REFUSALS: Readonly<Record<string, (cause: unknown) => DomainError>> = {
   company_document_state: stateInvalid,
   company_document_not_current: superseded,
   company_document_one_renewal: superseded,
-  company_document_expiry_required: dates,
-  company_document_dates_ordered: dates,
-  company_document_licence_has_no_date: dates,
+  company_document_expiry_required: datesInvalid,
+  company_document_dates_ordered: datesInvalid,
+  company_document_licence_has_no_date: datesInvalid,
   person_document_type: () => typeNotApplicable('This document type does not apply here.'),
   person_document_number_not_taken: () => typeNotApplicable('This type of document has no number.'),
   person_document_state: stateInvalid,
@@ -43,8 +43,8 @@ const REFUSALS: Readonly<Record<string, (cause: unknown) => DomainError>> = {
     PROBLEM_CODES.documentAlreadyCurrent,
     'This person already has a current document of this type. Renew that one.',
   ),
-  person_document_expiry_required: dates,
-  person_document_dates_ordered: dates,
+  person_document_expiry_required: datesInvalid,
+  person_document_dates_ordered: datesInvalid,
   person_document_number_required: rule(
     PROBLEM_CODES.documentNumberRequired,
     'This type of document needs its number before it is submitted.',

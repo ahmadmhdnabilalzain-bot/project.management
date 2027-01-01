@@ -127,6 +127,21 @@ export const revealDocumentNumberRoute = defineRoute({
   },
 });
 
+export const offboardPersonRoute = defineRoute({
+  operationId: 'offboardPerson',
+  method: 'post',
+  path: `${PERSON}/offboard`,
+  summary:
+    'Close the record of a person who left: current documents are archived, drafts removed ' +
+    '(If-Match and Idempotency-Key required)',
+  tags,
+  responses: {
+    200: { description: 'Offboarded.', schema: personRecordSchema },
+    422: rules,
+    ...versioned,
+  },
+});
+
 export const personRecordRoutes = {
   list: defineRoute({
     operationId: 'listPersonRecords',
@@ -189,6 +204,7 @@ export const DOCUMENT_ROUTES = [
   expiryWatchRoute,
   heldCompaniesRoute,
   revealDocumentNumberRoute,
+  offboardPersonRoute,
   ...Object.values(personRecordRoutes),
   ...Object.values(personDocumentRoutes),
   ...Object.values(companyDocumentRoutes),

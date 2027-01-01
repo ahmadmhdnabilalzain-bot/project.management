@@ -88,12 +88,7 @@ export class PersonRecordService {
     if (row === undefined) throw new Error('A new worker has no person record.');
     await this.record(tx, actor, 'person_record.created', row);
     // The stored answer of the key holds it, so the S3 regime stays out: a read returns it.
-    const {
-      residencyRegime: _regime,
-      papers: _papers,
-      ...created
-    } = await this.response(tx, actor, row);
-    return created;
+    return this.answerOf(tx, actor, row);
   }
 
   async update(
@@ -133,6 +128,20 @@ export class PersonRecordService {
     const [row] = await tx.select().from(personRecords).where(eq(personRecords.id, personId));
     if (row === undefined) throw notFound();
     return row;
+  }
+
+  /** What a command stores under its key: the S3 regime stays out, and a read returns it. */
+  async answerOf(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    row: PersonRow,
+  ): Promise<PersonRecordResponse> {
+    const {
+      residencyRegime: _regime,
+      papers: _papers,
+      ...answer
+    } = await this.response(tx, actor, row);
+    return answer;
   }
 
   private async response(

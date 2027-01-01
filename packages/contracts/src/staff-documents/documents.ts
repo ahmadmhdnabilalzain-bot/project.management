@@ -210,3 +210,7 @@ export type RevealReason = (typeof REVEAL_REASONS)[number];
 export const revealNumberSchema = z.strictObject({ reasonCode: z.enum(REVEAL_REASONS) });
 export type RevealNumber = z.infer<typeof revealNumberSchema>;
 export const revealedNumberSchema = z.object({ number: z.string() });
+
+/** The person's last day with the employer. The time a record is kept starts here. */
+export const offboardPersonSchema = z.strictObject({ endOfServiceAt: day });
+export type OffboardPerson = z.infer<typeof offboardPersonSchema>;

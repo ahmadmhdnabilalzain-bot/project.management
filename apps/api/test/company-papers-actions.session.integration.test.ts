@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import { REVEALS_PER_HOUR } from '../src/modules/staff-documents/person-document-reveal.js';
 import {
   type Company,
@@ -13,6 +14,9 @@ import { ORIGIN } from './support/auth-session-harness.js';
  * The actions on a company's papers, through real sessions: removing a draft. Only the holder's
  * people with a staff-paper job, and nobody else (RULINGS §29).
  */
+
+/** The UAE date: the last day of service may not be after it. */
+const today = () => dubaiDateOf(new Date());
 
 let world: CompanyPapers;
 let hr: Company;
@@ -228,5 +232,129 @@ describe('revealing the number of a document', () => {
     expect(refused).toHaveLength(2);
     expect(refused[0]?.headers['retry-after']).toBe('3600');
     expect(refused[0]?.text).not.toContain(NUMBER);
+  });
+});
+
+describe('offboarding a person', () => {
+  const offboard = (
+    who: Company,
+    personId: string,
+    version = 1,
+    body: object = { endOfServiceAt: today() },
+    organisationId = who.who.organisationId,
+    key: string = randomUUID(),
+  ) =>
+    who.call(
+      'POST',
+      who.path(`people/${personId}/offboard`, organisationId),
+      { 'idempotency-key': `"${key}"`, 'if-match': `"${String(version)}"` },
+      body,
+    );
+
+  /** A person with a current passport, a renewal of it in draft and an Emirates ID in draft. */
+  async function personWithPapers() {
+    const person = await world.newPerson(hr);
+    const base = `people/${person.id}/documents`;
+    const passport = await world.submitted(hr, base, {
+      documentTypeId: await world.typeId('P-PASSPORT'),
+      number: NUMBER,
+      expiryDate: '2030-01-01',
+    });
+    const renewal = await hr.post(`${base}/${passport}/renewals`, { number: NUMBER });
+    expect(renewal.status, renewal.text).toBe(201);
+    return { person, base, passport };
+  }
+
+  it('closes the record, archives the current documents and removes the drafts', async () => {
+    const { person, base, passport } = await personWithPapers();
+
+    const done = await offboard(hr, person.id);
+
+    expect([done.status, done.body.status]).toEqual([200, 'offboarded']);
+    expect(done.body.residencyRegime).toBeUndefined();
+    const papers = (await hr.get(base)).body.data;
+    expect(papers.map((paper) => [paper.id, paper.state])).toEqual([[passport, 'archived']]);
+    const stored = await world.run<{ ended: string; open: string }>(
+      `select end_of_service_at::text as ended,
+              (select count(*) from person_document d
+                where d.person_id = p.id and d.deleted_at is not null and d.number_enc is null) as open
+         from person_record p where p.id = $1`,
+      [person.id],
+    );
+    expect(stored.rows[0]).toEqual({ ended: today(), open: '1' });
+    const audited = await world.run<{ action: string }>(
+      `select action from audit_event where record_id in ($1, $2) order by seq desc limit 2`,
+      [person.id, passport],
+    );
+    expect(audited.rows.map((row) => row.action)).toEqual([
+      'person_record.offboarded',
+      'person_document.archived',
+    ]);
+  });
+
+  it('takes nothing new and no change afterwards', async () => {
+    const { person, base } = await personWithPapers();
+    expect((await offboard(hr, person.id)).status).toBe(200);
+
+    const added = await hr.post(base, {
+      documentTypeId: await world.typeId('P-EID'),
+      expiryDate: '2030-01-01',
+    });
+    const changed = await hr.patch(`people/${person.id}`, 2, { emirateProfile: 'abu_dhabi' });
+    const again = await offboard(hr, person.id, 2);
+
+    for (const refused of [added, changed, again]) {
+      expect([refused.status, refused.body.code]).toEqual([422, 'PERSON_OFFBOARDED']);
+    }
+  });
+
+  it('refuses a last day in the future, no last day and a stale version', async () => {
+    const person = await world.newPerson(hr);
+
+    const future = await offboard(hr, person.id, 1, { endOfServiceAt: '2090-01-01' });
+    const missing = await offboard(hr, person.id, 1, {});
+    const stale = await offboard(hr, person.id, 7);
+
+    expect([future.status, future.body.code]).toEqual([422, 'DOCUMENT_DATES_INVALID']);
+    expect(missing.status).toBe(400);
+    expect([stale.status, stale.body.code]).toEqual([409, 'STALE_VERSION']);
+    expect((await hr.get(`people/${person.id}`)).body).toMatchObject({ status: 'active' });
+  });
+
+  it.each([
+    ['another contractor’s HR officer', ['hr_officer'], 'main_contractor'],
+    ['a contractor with no staff-paper job', [], 'main_contractor'],
+    ['the client', [], 'developer'],
+    ['the consultant', [], 'lead_consultant'],
+  ])('is not there for %s', async (_who, roles, partyType) => {
+    const person = await world.newPerson(hr);
+    const stranger = await world.signedIn(roles, { partyType });
+
+    const refused = await offboard(
+      stranger,
+      person.id,
+      1,
+      { endOfServiceAt: today() },
+      hr.who.organisationId,
+    );
+
+    expect(refused.status).toBe(404);
+    expect((await hr.get(`people/${person.id}`)).body).toMatchObject({ status: 'active' });
+  });
+
+  it('is not for the timekeeper, who keeps records but does not end them', async () => {
+    const person = await world.newPerson(hr);
+    const colleague = await world.people.colleague(world.projectId, hr.who);
+    await world.run(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       select tenant_id, id, 'timekeeper_hr' from memberships where user_id = $1`,
+      [colleague.userId],
+    );
+    const timekeeper = await world.browserOf(colleague);
+
+    const refused = await offboard(timekeeper, person.id);
+
+    expect([403, 404]).toContain(refused.status);
+    expect((await hr.get(`people/${person.id}`)).body).toMatchObject({ status: 'active' });
   });
 });
