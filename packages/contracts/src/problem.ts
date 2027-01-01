@@ -78,6 +78,8 @@ export const PROBLEM_CODES = {
   blockerNotOpen: 'BLOCKER_NOT_OPEN',
   /** 422: the daily report, or the section, is sent or locked and takes no change. */
   dsrNotEditable: 'DSR_NOT_EDITABLE',
+  /** 422: only a locked report is corrected by an amendment; before that it is returned. */
+  dsrNotLocked: 'DSR_NOT_LOCKED',
   /** 422: the company already has a report for that day, above or below that place. */
   dsrDuplicate: 'DSR_DUPLICATE',
   /** 422: a day older than the backfill window needs the reason it is late. */

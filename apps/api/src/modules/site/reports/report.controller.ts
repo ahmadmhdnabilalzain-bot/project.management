@@ -4,6 +4,8 @@ import {
   addDsrEvidenceRoute,
   addDsrWorkLineRequestSchema,
   addDsrWorkLineRoute,
+  amendDsrRequestSchema,
+  amendDsrRoute,
   ensureDsrRequestSchema,
   ensureDsrRoute,
   getDsrRoute,
@@ -25,6 +27,7 @@ import {
   updateDsrWorkLineRoute,
   type AddDsrEvidenceRequest,
   type AddDsrWorkLineRequest,
+  type AmendDsrRequest,
   type Dsr,
   type DsrSummary,
   type EnsureDsrRequest,
@@ -43,6 +46,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { dailyReportResource } from '../site.resource.js';
 import { principalOf } from '../site-request.js';
+import { ReportAmendmentService } from './report-amendment.service.js';
 import { ReportSectionService, type SectionTarget } from './report-section.service.js';
 import { ReportSubmitService } from './report-submit.service.js';
 import { ReportService } from './report.service.js';
@@ -76,6 +80,7 @@ export class ReportController {
     @Inject(ReportService) private readonly reports: ReportService,
     @Inject(ReportSectionService) private readonly sections: ReportSectionService,
     @Inject(ReportSubmitService) private readonly sending: ReportSubmitService,
+    @Inject(ReportAmendmentService) private readonly amendments: ReportAmendmentService,
   ) {}
 
   @Route(submitDsrRoute)
@@ -194,6 +199,19 @@ export class ReportController {
   ): Promise<Dsr> {
     const target = sectionOf(request, projectId, sectionId);
     return answer(request, reply, await this.sections.submit(target, parseIfMatch(ifMatch)));
+  }
+
+  @Route(amendDsrRoute)
+  @RequirePermission('dsr:edit', dailyReportResource)
+  async amend(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', id) projectId: string,
+    @Param('reportId', id) reportId: string,
+    @Body(new ZodValidationPipe(amendDsrRequestSchema)) body: AmendDsrRequest,
+  ): Promise<Dsr> {
+    const target = { principal: principalOf(request), projectId, reportId };
+    return answer(request, reply, await this.amendments.amend(target, body), true);
   }
 
   @Route(returnDsrSectionRoute)

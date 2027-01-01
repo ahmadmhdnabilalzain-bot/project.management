@@ -28,7 +28,7 @@ export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
  * that company only: once sent, the numbers that count are in `manpower`, whoever reads.
  */
 export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
-  const { report, weather, sections, workLines, evidence, manpower } = family;
+  const { report, weather, sections, workLines, evidence, manpower, amendments } = family;
   return {
     ...toSummary(report),
     stopReason: report.stopReason,
@@ -41,6 +41,15 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
     lockedAt: iso(report.lockedAt),
     lockedHash: report.lockedHash,
     openStep: null,
+    amendments: amendments.map((one) => ({
+      id: one.id,
+      number: one.number,
+      sectionId: one.sectionId,
+      reason: one.reason,
+      lang: one.lang as 'en',
+      changes: one.changes,
+      amendedAt: one.createdAt.toISOString(),
+    })),
     weather:
       weather === null
         ? null

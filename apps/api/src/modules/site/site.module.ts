@@ -14,6 +14,7 @@ import {
 import { reportSectionAttachments } from './reports/report.attachments.js';
 import { ReportSubmitService } from './reports/report-submit.service.js';
 import { reportRegistration, ReportWorkflow } from './reports/report.workflow.js';
+import { ReportAmendmentService } from './reports/report-amendment.service.js';
 import { ReportSectionService } from './reports/report-section.service.js';
 import { ReportController } from './reports/report.controller.js';
 import { ReportRepository } from './reports/report.repository.js';
@@ -140,6 +141,16 @@ import { WeatherService } from './weather/weather.service.js';
           instances,
           switches,
         }),
+    },
+    {
+      provide: ReportAmendmentService,
+      inject: [Database, ReportRepository, SiteSettingsRepository, AuditWriter],
+      useFactory: (
+        database: Database,
+        reports: ReportRepository,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+      ): ReportAmendmentService => new ReportAmendmentService(database, reports, settings, audit),
     },
     {
       provide: ReportSectionService,

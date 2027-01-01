@@ -86,6 +86,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.blockerHolderAmbiguous]: 'Blocker Holder Ambiguous',
   [PROBLEM_CODES.blockerNotOpen]: 'Blocker Not Open',
   [PROBLEM_CODES.dsrNotEditable]: 'Report Not Editable',
+  [PROBLEM_CODES.dsrNotLocked]: 'Report Not Locked',
   [PROBLEM_CODES.dsrDuplicate]: 'Report Already Exists',
   [PROBLEM_CODES.dsrLateReasonRequired]: 'Late Reason Required',
   [PROBLEM_CODES.dsrWeatherMissing]: 'Weather Missing',

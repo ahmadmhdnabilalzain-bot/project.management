@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import {
   dailySiteReports,
+  dsrAmendments,
   dsrEvidence,
   dsrManpowerLines,
   dsrSections,
@@ -29,12 +30,15 @@ export interface ListedReport {
   readonly ownSection: boolean;
 }
 
+export type AmendmentRow = typeof dsrAmendments.$inferSelect;
+
 export interface ReportFamily extends ListedReport {
   readonly weather: WeatherSummaryRow | null;
   readonly sections: readonly SectionRow[];
   readonly workLines: readonly WorkLineRow[];
   readonly evidence: readonly EvidenceRow[];
   readonly manpower: readonly ManpowerRow[];
+  readonly amendments: readonly AmendmentRow[];
 }
 
 /**
@@ -207,7 +211,20 @@ export class ReportRepository {
         and(eq(dsrManpowerLines.reportId, id), eq(dsrManpowerLines.submissionNo, submissionNo)),
       )
       .orderBy(asc(dsrManpowerLines.organisationId), asc(dsrManpowerLines.tradeCode));
-    return { ...found, weather: weather ?? null, sections, workLines, evidence, manpower };
+    const amendments = await tx
+      .select()
+      .from(dsrAmendments)
+      .where(eq(dsrAmendments.reportId, id))
+      .orderBy(asc(dsrAmendments.number));
+    const parts = { sections, workLines, evidence, manpower, amendments };
+    return { ...found, weather: weather ?? null, ...parts };
+  }
+
+  async insertAmendment(
+    tx: TenantTransaction,
+    values: typeof dsrAmendments.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(dsrAmendments).values(values);
   }
 
   /** Serialises the reports one company opens for one day, so none covers another's place. */

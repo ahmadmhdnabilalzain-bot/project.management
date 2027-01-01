@@ -1,0 +1,94 @@
+import type { AmendDsrRequest } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { SiteSettingsRepository } from '../site-settings.repository.js';
+import { ProjectReadOnlyError } from '../site.errors.js';
+import { amendmentChanges } from './report-amendment.changes.js';
+import { mayOnLine } from './report.access.js';
+import { ReportCommandBase, type ReportTarget } from './report.base.js';
+import {
+  ReportForbiddenError,
+  ReportNotFoundError,
+  ReportNotLockedError,
+} from './report.errors.js';
+import type { ReportFamily, ReportRepository } from './report.repository.js';
+
+/** The one way a locked report is corrected (design 03 section 3.2.2, R-4). */
+export class ReportAmendmentService extends ReportCommandBase {
+  constructor(
+    database: Pick<Database, 'withScope'>,
+    reports: ReportRepository,
+    settings: SiteSettingsRepository,
+    private readonly audit: AuditWriter,
+  ) {
+    super(database, reports, settings);
+  }
+
+  amend(target: ReportTarget, body: AmendDsrRequest): Promise<ReportFamily> {
+    const { principal, projectId, reportId } = target;
+    return this.inScope(principal, projectId, async (tx) => {
+      // The row lock makes the amendments of one report take their numbers in turn.
+      const found = await this.readable(tx, target, { lock: true });
+      if (!found.active) throw new ProjectReadOnlyError();
+      const family = await this.reports.family(tx, found);
+      const section = family.sections.find((one) => one.id === body.sectionId);
+      if (section === undefined) throw new ReportNotFoundError();
+      if (
+        section.ownerOrgId !== principal.orgId ||
+        (body.header !== undefined && !section.isCompilerSection) ||
+        !this.may(principal, 'dsr:edit', projectId, found, principal.orgId)
+      ) {
+        throw new ReportForbiddenError();
+      }
+      if (found.report.status !== 'locked') throw new ReportNotLockedError();
+      const changes = amendmentChanges(family, section, body);
+      await this.assertMayCorrect(tx, principal, projectId, family, changes);
+      await this.reports.insertAmendment(tx, {
+        tenantId: found.report.tenantId,
+        projectId,
+        reportId,
+        sectionId: section.id,
+        ownerOrgId: principal.orgId,
+        number: family.amendments.length + 1,
+        reason: body.reason,
+        lang: body.lang,
+        changes,
+        createdBy: principal.userId,
+      });
+      await this.audit.record(tx, {
+        actorType: 'user',
+        actorId: principal.userId,
+        action: 'daily_report.amend',
+        recordType: 'daily_site_report',
+        recordId: reportId,
+      });
+      return this.familyOf(tx, projectId, principal, reportId);
+    });
+  }
+
+  /** A line is corrected by a person who could have written it: by discipline and by place. */
+  private async assertMayCorrect(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
+    family: ReportFamily,
+    changes: ReturnType<typeof amendmentChanges>,
+  ): Promise<void> {
+    const corrected = new Set(
+      changes.filter((one) => one.target === 'work_line').map((one) => one.id),
+    );
+    for (const line of family.workLines.filter((one) => corrected.has(one.id))) {
+      const place = await this.reports.location(tx, projectId, line.locationId);
+      const allowed =
+        place !== undefined &&
+        mayOnLine(principal, projectId, {
+          ownerOrgId: principal.orgId,
+          locationPath: place.path,
+          disciplineCode: line.disciplineCode,
+        });
+      if (!allowed) throw new ReportForbiddenError();
+    }
+  }
+}

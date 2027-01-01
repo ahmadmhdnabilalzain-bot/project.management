@@ -1,3 +1,4 @@
+import type { DsrAmendmentChange } from '@pm/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -34,6 +35,7 @@ import { currentTenantId } from './current-tenant.js';
 import { organisations } from './organisations.js';
 import { locationNodes, wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
+import { users } from './users.js';
 
 const WHOLE_SITE = `'00000000-0000-0000-0000-000000000000'::uuid`;
 
@@ -473,6 +475,60 @@ export const dsrEvidence = pgTable(
     index('dsr_evidence_section_idx').on(table.tenantId, table.sectionId),
     tenantProjectScope(table.tenantId, table.projectId),
     pgPolicy('dsr_evidence_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * A correction of a locked report, beside the values it corrects. Written once: the application may
+ * only add one, and a trigger refuses a change or a removal by anyone.
+ */
+export const dsrAmendments = pgTable(
+  'dsr_amendments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    reportId: uuid('report_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    number: integer('amendment_no').notNull(),
+    reason: text('reason').notNull(),
+    lang: text('lang').notNull().default('en'),
+    changes: jsonb('field_changes').$type<DsrAmendmentChange[]>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_amendments_report_fk',
+      columns: [table.tenantId, table.projectId, table.reportId],
+      foreignColumns: [dailySiteReports.tenantId, dailySiteReports.projectId, dailySiteReports.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_amendments_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_amendments_created_by_fk',
+      columns: [table.tenantId, table.createdBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    unique('dsr_amendments_number_uq').on(table.tenantId, table.reportId, table.number),
+    check('dsr_amendments_reason_text', textWithin(table.reason)),
+    check('dsr_amendments_lang_valid', sql`${table.lang} in ('en', 'ar')`),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_amendments_own_insert', {
       as: 'restrictive',
       for: 'insert',
       to: 'pm_app',

@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import { moneyFreeText } from '../money-guard/zod.js';
+import { DSR_SITE_STATUSES, MAX_DSR_TEXT_LENGTH } from './report-values.js';
+
+const words = moneyFreeText(z.string().trim().min(1).max(MAX_DSR_TEXT_LENGTH));
+const some = (fields: object): boolean => Object.values(fields).some((one) => one !== undefined);
+
+/**
+ * A correction of a locked report. The locked rows never change: the amendment records, for each
+ * value it corrects, what stood before and what stands now. The header is the compiler's; a company
+ * amends its own section and the lines of it.
+ */
+export const amendDsrRequestSchema = z
+  .strictObject({
+    sectionId: z.uuid(),
+    reason: words,
+    lang: z.enum(['en', 'ar']).default('en'),
+    header: z
+      .strictObject({
+        siteStatus: z.enum(DSR_SITE_STATUSES),
+        stopReason: words.nullable(),
+        summaryText: words.nullable(),
+      })
+      .partial()
+      .optional(),
+    section: z.strictObject({ summaryText: words.nullable() }).optional(),
+    workLines: z
+      .array(
+        z
+          .strictObject({
+            lineId: z.uuid(),
+            description: words.optional(),
+            workTypeText: moneyFreeText(z.string().trim().min(1).max(200)).optional(),
+            quantityDone: z.number().min(0).max(99_999_999_999).optional(),
+            uom: moneyFreeText(z.string().trim().min(1).max(20)).optional(),
+          })
+          .refine(({ lineId: _line, ...fields }) => some(fields), { error: 'Correct something.' }),
+      )
+      .max(200)
+      .refine((lines) => new Set(lines.map((line) => line.lineId)).size === lines.length, {
+        error: 'Name each line once.',
+      })
+      .optional(),
+  })
+  .refine(
+    ({ header, section, workLines }) =>
+      some(header ?? {}) || section !== undefined || (workLines?.length ?? 0) > 0,
+    { error: 'Correct something.' },
+  );
+export type AmendDsrRequest = z.infer<typeof amendDsrRequestSchema>;
+
+const amendedValue = z.union([z.string(), z.number(), z.null()]);
+
+export const dsrAmendmentChangeSchema = z.object({
+  target: z.enum(['report', 'section', 'work_line']),
+  id: z.uuid(),
+  field: z.string(),
+  before: amendedValue,
+  after: amendedValue,
+});
+export type DsrAmendmentChange = z.infer<typeof dsrAmendmentChangeSchema>;
+
+export const dsrAmendmentSchema = z.object({
+  id: z.uuid(),
+  number: z.number().int(),
+  sectionId: z.uuid(),
+  reason: z.string(),
+  lang: z.enum(['en', 'ar']),
+  changes: z.array(dsrAmendmentChangeSchema),
+  amendedAt: z.iso.datetime(),
+});

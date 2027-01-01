@@ -5,6 +5,7 @@ import { moneyFreeText } from '../money-guard/zod.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../routes.js';
 import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
+import { dsrAmendmentSchema } from './report-amendments.js';
 import {
   DSR_MANPOWER_SOURCES,
   DSR_SECTION_STATUSES,
@@ -104,6 +105,7 @@ export const dsrSchema = dsrSummarySchema.extend({
   lockDueAt: stamp.nullable(),
   lockedAt: stamp.nullable(),
   lockedHash: z.string().nullable(),
+  amendments: z.array(dsrAmendmentSchema),
   /**
    * The step that waits for the caller, decided by `POST workflow/steps/{stepId}/decisions` with its
    * row version. Set by the read of one report; `null` in the answer to a change.
@@ -321,6 +323,15 @@ export const submitDsrSectionRoute = defineRoute({
   responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
 });
 
+export const amendDsrRoute = defineRoute({
+  operationId: 'amendDailyReport',
+  method: 'post',
+  path: `${REPORTS}/{reportId}/amendments`,
+  summary: 'Correct a locked report; the locked values stay and the correction stands beside them',
+  tags,
+  responses: { 201: report('The report, with the amendment.') },
+});
+
 export const returnDsrSectionRoute = defineRoute({
   operationId: 'returnDailyReportSection',
   method: 'post',
@@ -385,6 +396,7 @@ export const DSR_ROUTES = [
   updateDsrSectionRoute,
   submitDsrSectionRoute,
   returnDsrSectionRoute,
+  amendDsrRoute,
   addDsrWorkLineRoute,
   updateDsrWorkLineRoute,
   removeDsrWorkLineRoute,

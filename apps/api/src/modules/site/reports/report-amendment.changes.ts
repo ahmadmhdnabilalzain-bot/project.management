@@ -1,0 +1,107 @@
+import type { AmendDsrRequest, DsrAmendmentChange } from '@pm/contracts';
+import { scanForMoney } from '@pm/contracts';
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import type { ReportFamily, SectionRow, WorkLineRow } from './report.repository.js';
+import { ReportNotFoundError } from './report.errors.js';
+
+type Value = DsrAmendmentChange['after'];
+type Target = DsrAmendmentChange['target'];
+
+const refuse = (path: string, message: string): never => {
+  throw new RequestValidationError([{ path: `body.${path}`, message }]);
+};
+
+/** What a value says today: the last correction of it, else what was locked. */
+function current(
+  family: ReportFamily,
+  target: Target,
+  id: string,
+  field: string,
+  locked: Value,
+): Value {
+  const earlier = family.amendments
+    .flatMap((amendment) => amendment.changes)
+    .findLast((one) => one.target === target && one.id === id && one.field === field);
+  return earlier === undefined ? locked : earlier.after;
+}
+
+/** The fields given that differ from what stands, for one record. */
+function differing(
+  family: ReportFamily,
+  target: Target,
+  record: Readonly<Record<string, unknown>> & { readonly id: string },
+  given: Readonly<Record<string, Value | undefined>>,
+): DsrAmendmentChange[] {
+  return Object.entries(given).flatMap(([field, after]) => {
+    if (after === undefined) return [];
+    const locked = (record[field] ?? null) as Value;
+    const before = current(family, target, record.id, field, locked);
+    return before === after ? [] : [{ target, id: record.id, field, before, after }];
+  });
+}
+
+/** The record as it reads once the changes are applied, to hold it to the rules of a new one. */
+const standing =
+  <R extends { readonly id: string }>(
+    family: ReportFamily,
+    target: Target,
+    record: R,
+    changes: readonly DsrAmendmentChange[],
+  ) =>
+  (field: keyof R & string): Value => {
+    const next = changes.find(
+      (one) => one.target === target && one.id === record.id && one.field === field,
+    );
+    return next === undefined
+      ? current(family, target, record.id, field, (record[field] ?? null) as Value)
+      : next.after;
+  };
+
+function headerChanges(family: ReportFamily, header: NonNullable<AmendDsrRequest['header']>) {
+  const report = family.report;
+  const changes = differing(family, 'report', report, header);
+  const now = standing(family, 'report', report, changes);
+  if (now('siteStatus') !== 'working' && now('stopReason') === null) {
+    refuse('header.stopReason', 'a site that did not work fully has a reason');
+  }
+  return changes;
+}
+
+function lineChanges(
+  family: ReportFamily,
+  line: WorkLineRow,
+  { lineId: _line, ...given }: NonNullable<AmendDsrRequest['workLines']>[number],
+) {
+  const changes = differing(family, 'work_line', line, given);
+  const now = standing(family, 'work_line', line, changes);
+  const [quantity, uom] = [now('quantityDone'), now('uom')];
+  if ((quantity === null) !== (uom === null)) refuse('workLines', 'a quantity has a unit');
+  if (uom !== null && !scanForMoney(`${String(quantity)} ${String(uom)}`).clean) {
+    refuse('workLines', 'a unit of work, not of money');
+  }
+  return changes;
+}
+
+/**
+ * What an amendment would record, against what stands now. The section is the caller's own; only
+ * the compiling company's section speaks for the header.
+ */
+export function amendmentChanges(
+  family: ReportFamily,
+  section: SectionRow,
+  { header, section: ofSection, workLines = [] }: AmendDsrRequest,
+): DsrAmendmentChange[] {
+  const changes = [
+    ...(header === undefined ? [] : headerChanges(family, header)),
+    ...(ofSection === undefined ? [] : differing(family, 'section', section, ofSection)),
+    ...workLines.flatMap((given) => {
+      const line = family.workLines.find(
+        (one) => one.id === given.lineId && one.sectionId === section.id,
+      );
+      if (line === undefined) throw new ReportNotFoundError();
+      return lineChanges(family, line, given);
+    }),
+  ];
+  if (changes.length === 0) refuse('', 'nothing differs from what stands');
+  return changes;
+}
