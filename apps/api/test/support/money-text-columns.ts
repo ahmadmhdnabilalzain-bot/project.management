@@ -14,6 +14,36 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'ai_project_feature_settings.feature': { notFreeText: 'CHECK list' },
+  'closeout_item.category': { notFreeText: 'CHECK list' },
+  'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
+  'closeout_item.not_applicable_reason': {
+    guardedBy: 'CloseoutItemService.setApplicability: MoneyGuard.checkAll',
+  },
+  'closeout_item.ref': { notFreeText: 'issued by NumberingService' },
+  'closeout_item.standard_key': { notFreeText: 'a key of the standard list in code' },
+  'closeout_item.status': { notFreeText: 'CHECK list' },
+  'closeout_item.system_label': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_ar': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_en': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.manifest_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'closeout_item_round.note': {
+    guardedBy: 'CloseoutSubmissionService.submit: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.outcome': { notFreeText: 'CHECK list' },
+  'closeout_item_round_file.name': {
+    notFreeText: 'copied from a guarded file name, or a drawing number and revision',
+  },
+  'handover_attestation.kind': { notFreeText: 'CHECK list' },
+  'handover_attestation.reason': {
+    guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
+  },
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
@@ -91,6 +121,19 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_document_jobs.result_sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'grt_document_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'grt_document_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
+  'grt_document_pages.body': {
+    notFreeText:
+      'read by the server from a file; only who opens that file reads it (search sources)',
+  },
+  'grt_document_pages.record_type': { notFreeText: 'a registered record type key' },
+  'grt_ocr_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
+  'grt_ocr_jobs.record_type': { notFreeText: 'a registered record type key' },
+  'grt_ocr_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'grt_ocr_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
+  'grt_text_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
+  'grt_text_jobs.record_type': { notFreeText: 'a registered record type key' },
+  'grt_text_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'grt_text_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
   'grt_document_render_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
   'grt_document_render_jobs.failure_detail': {
     notFreeText: 'kinds, field paths, code points and font names of a content error, never text',

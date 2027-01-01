@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { attachments, grtAttachments } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttachmentStatus } from './attachment-status.js';
@@ -26,8 +26,20 @@ export async function findRecordFiles(
   recordType: string,
   recordId: string,
 ): Promise<RecordFile[]> {
-  return tx
+  return (await findFilesOfRecords(tx, recordType, [recordId])).get(recordId) ?? [];
+}
+
+/** The same for many records at once, by record. */
+export async function findFilesOfRecords(
+  tx: TenantTransaction,
+  recordType: string,
+  recordIds: readonly string[],
+): Promise<ReadonlyMap<string, RecordFile[]>> {
+  const files = new Map<string, RecordFile[]>();
+  if (recordIds.length === 0) return files;
+  const rows = await tx
     .select({
+      recordId: grtAttachments.recordId,
       id: grtAttachments.id,
       status: grtAttachments.status,
       sha256: grtAttachments.sha256,
@@ -37,11 +49,17 @@ export async function findRecordFiles(
     .where(
       and(
         eq(grtAttachments.recordType, recordType),
-        eq(grtAttachments.recordId, recordId),
+        inArray(grtAttachments.recordId, [...recordIds]),
         addedByPeople,
       ),
     )
     .orderBy(desc(grtAttachments.createdAt), desc(grtAttachments.id));
+  for (const { recordId, ...file } of rows) {
+    const held = files.get(recordId);
+    if (held) held.push(file);
+    else files.set(recordId, [file]);
+  }
+  return files;
 }
 
 /** Who added each file of a shared (`WSH`) record, for a module that names the company. */
@@ -84,4 +102,29 @@ export async function findStoredFile(
       ),
     );
   return found;
+}
+
+/** The files of a shared (`WSH`) record, with what a module needs to accept one as evidence. */
+export async function findSharedRecordFiles(
+  tx: TenantTransaction,
+  recordType: string,
+  recordId: string,
+): Promise<
+  {
+    readonly id: string;
+    readonly status: AttachmentStatus;
+    readonly name: string;
+    readonly sizeBytes: number;
+  }[]
+> {
+  return tx
+    .select({
+      id: attachments.id,
+      status: attachments.status,
+      name: attachments.originalFilename,
+      sizeBytes: attachments.sizeBytes,
+    })
+    .from(attachments)
+    .where(and(eq(attachments.recordType, recordType), eq(attachments.recordId, recordId)))
+    .orderBy(attachments.createdAt, attachments.id);
 }

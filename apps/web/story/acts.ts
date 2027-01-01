@@ -25,11 +25,30 @@ export async function pdf(browser: Browser, words: string): Promise<Buffer> {
   return bytes;
 }
 
-export async function upload(page: Page, role: string, name: string, bytes: Buffer) {
+/** A PDF whose page is a picture of the words, as a scanner makes: it holds no text. */
+export async function scannedPdf(browser: Browser, words: readonly string[]): Promise<Buffer> {
+  const page = await browser.newPage({ viewport: { width: 794, height: 1123 } });
+  await page.setContent(
+    `<body style="font:32px sans-serif">${words.map((line) => `<p dir="auto">${line}</p>`).join('')}</body>`,
+  );
+  const picture = (await page.screenshot()).toString('base64');
+  await page.setContent(
+    `<body style="margin:0"><img style="width:100%" src="data:image/png;base64,${picture}"></body>`,
+  );
+  const bytes = await page.pdf({ format: 'A4' });
+  await page.close();
+  return bytes;
+}
+
+export async function upload(
+  page: Page,
+  role: string,
+  name: string,
+  bytes: Buffer,
+  mimeType = 'application/pdf',
+) {
   await page.getByRole('combobox', { name: 'What the file is' }).selectOption({ label: role });
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer: bytes });
   await page.getByRole('button', { name: 'Upload' }).click();
   // Scanned, and its copy for review made.
   await expect(page.getByRole('listitem').filter({ hasText: name })).toContainText('Ready', {
@@ -55,16 +74,16 @@ export async function submit(page: Page) {
   }).toPass({ timeout: 90_000, intervals: [2_000, 5_000] });
 }
 
-export async function openFromRegister(page: Page) {
+export async function openFromRegister(page: Page, title = TITLE) {
   await page.goto(REGISTER);
   // What waits for the company is a list of cards, each named by its title.
-  await page.getByRole('link', { name: TITLE }).click();
-  await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+  await page.getByRole('link', { name: title }).click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }
 
 /** The contractor's own check, which asks no signature. */
-export async function passTheCheck(page: Page) {
-  await openFromRegister(page);
+export async function passTheCheck(page: Page, title = TITLE) {
+  await openFromRegister(page, title);
   await page.getByRole('radio', { name: 'A · Approved' }).check();
   await page.getByRole('button', { name: 'Record decision' }).click();
   await page
@@ -137,8 +156,8 @@ export async function signTheAnswer(
 }
 
 /** The contractor's company may have nothing waiting: the whole register, then the record. */
-export async function openFromRegisterAll(page: Page) {
+export async function openFromRegisterAll(page: Page, title = TITLE) {
   await page.goto(`${REGISTER}?view=all`);
-  await page.getByRole('row').filter({ hasText: TITLE }).getByRole('link').click();
-  await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+  await page.getByRole('row').filter({ hasText: title }).getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }

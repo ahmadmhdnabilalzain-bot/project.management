@@ -1,4 +1,11 @@
 export {
+  AI_RESERVATION_STATES,
+  aiBudgetPeriods,
+  aiBudgetReservations,
+  aiFeatureSettings,
+  aiProjectFeatureSettings,
+} from './assistant.js';
+export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,
   ATTACHMENT_STATUSES,
@@ -11,6 +18,7 @@ export {
 } from './attachments.js';
 export { prvAttachments } from './prv-attachments.js';
 export { auditEvents } from './audit-events.js';
+export * from './chat.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
@@ -49,6 +57,7 @@ export {
 } from './progress-ledger.js';
 export * from './progress-import.js';
 export * from './progress-plan.js';
+export * from './progress-series.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -96,6 +105,8 @@ export { prvSignatureDetail } from '../../../modules/signatures/signature-detail
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
+export { grtDocumentPages, grtTextJobs } from '../../documents/jobs/text-job.schema.js';
+export { grtOcrJobs } from '../../documents/jobs/ocr-job.schema.js';
 export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {
   grtDocumentRenderJobs,
@@ -204,3 +215,11 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export {
+  closeoutItem,
+  closeoutItemDueChange,
+  closeoutItemRound,
+  closeoutItemRoundFile,
+  handoverAttestation,
+  handoverSettings,
+} from '../../../modules/handover/persistence/schema.js';

@@ -268,6 +268,23 @@ asks for it:
   corrected DXF. Audit action of the uploader's check: `drawing.conversion_confirmed`.
 - Switching it off again keeps the PDFs already made. A job still queued stays queued.
 
+## The words of scanned pages
+
+Search reads the text a file holds (consumer `documents.text`). A page that is only a picture is
+read by `documents.ocr`, which is **off** unless the installation asks for it:
+
+- Set `DOCUMENT_OCR_ENABLED=true` on the worker. The API image holds Tesseract (Apache-2.0) with its
+  English and Arabic data; elsewhere `TESSERACT_PATH` names the program. The worker refuses to
+  start when the program or a language is missing. Nothing is sent off the server.
+- **Give the worker 2 GiB of memory** (Helm: `worker.resources.limits.memory: 2Gi`).
+- One page at a time per worker, in confined processes: 30 seconds and 768 MiB to draw it, 60
+  seconds and 1 GiB of address space to read it. A page that passes a limit is left out and listed
+  in `grt_ocr_jobs.unread_pages`; the other pages are kept.
+- At most 200 pages of a file are read from pictures; `grt_text_jobs.truncated` says when more were
+  left. Pages are read in batches of five, one job and one row each.
+- Switched on, it applies to files uploaded from then on. A file whose text was read before keeps
+  what it has.
+
 ## The canonical copy of an uploaded PDF
 
 The worker makes it (consumer `documents.canonical-copy`) while the `document-control` module is on.
