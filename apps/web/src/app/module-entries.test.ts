@@ -1,4 +1,4 @@
-import { PRODUCT_MODULES, type ProductModule } from '@pm/contracts';
+import { PRODUCT_MODULES, type ProductModule, type ProductModuleId } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { createAppNavRegistry } from './navigation';
 import { discoverRouteEntries } from './route-entries';
@@ -29,7 +29,9 @@ describe('module of each page', () => {
       if (requiredPermission === undefined) continue;
       const own: ProductModule = PRODUCT_MODULES[moduleId];
       const required = own.kind === 'switchable' ? own.requires.map((needed) => needed.module) : [];
-      const owned = [moduleId, ...required].flatMap<string>((on) => PRODUCT_MODULES[on].resources);
+      const owned = [moduleId, ...required].flatMap<string>(
+        (on) => PRODUCT_MODULES[on as ProductModuleId].resources,
+      );
       for (const permission of [requiredPermission].flat()) {
         expect(owned, id).toContain(permission.split(':')[0]);
       }

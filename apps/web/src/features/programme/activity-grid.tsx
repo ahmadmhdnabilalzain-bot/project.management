@@ -134,7 +134,7 @@ function Bars({
   const format = useFormatters();
   const span = spanOf(programme);
   return (
-    <div aria-hidden="true" className="min-w-[32rem] flex-1 border-s border-divider-strong">
+    <div aria-hidden="true" className="min-w-80 flex-1 border-s border-divider-strong">
       <div className="relative h-11 border-b border-divider-strong text-xs text-text-muted">
         {monthTicks(span).map((tick) => (
           <span
