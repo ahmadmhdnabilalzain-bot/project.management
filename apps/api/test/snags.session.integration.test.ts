@@ -373,6 +373,27 @@ describe('who may do what with a snag', () => {
     await ok(slot(siteEngineer), 201);
   });
 
+  it('lets a role limited to an area start a list there only', async () => {
+    const { rows } = await run(
+      `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+         created_by, updated_by)
+       values ($1, $2, 'building', 'B2', 'B2', '/B2', 0, $3, $3) returning id`,
+      [TENANT, PROJECT, manager.userId],
+    );
+    const other = (rows[0] as { id: string }).id;
+    const narrowed = await colleague(manager, 'site_engineer');
+    await run(
+      `update project_member_roles set
+         abac_conditions = '{"disciplines":["CIVIL"],"locations":["/B1"]}' where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [narrowed.userId],
+    );
+    const start = (scopeLocationNodeId: string) =>
+      send(narrowed, 'POST', '/snag-lists', { nameEn: 'Handover', scopeLocationNodeId });
+    await ok(start(place), 201);
+    await refused(start(other), 403);
+  });
+
   it('leaves assigning to the contractor, once', async () => {
     const id = await log();
     await refused(assign(resident, id, manager.organisationId), 403);

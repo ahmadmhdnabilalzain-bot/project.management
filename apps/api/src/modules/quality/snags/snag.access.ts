@@ -30,6 +30,21 @@ export const seesSnag = (principal: Principal, projectId: string, snag: SnagAttr
 /** A code no role can hold: it stands for "a trade the caller has no limit to". */
 const ANOTHER_DISCIPLINE = 'another discipline';
 
+const namedDisciplines = (principal: Principal): ReadonlySet<string> =>
+  new Set(
+    principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
+  );
+
+/** Whether the caller may log a snag of some trade at this place: what a list of it asks. */
+export const mayLogAt = (principal: Principal, projectId: string, locationPath: string): boolean =>
+  [...namedDisciplines(principal), ANOTHER_DISCIPLINE].some((disciplineCode) =>
+    mayOnSnag(principal, projectId, 'snag:create', {
+      ownerOrgId: principal.orgId,
+      disciplineCode,
+      locationPath,
+    }),
+  );
+
 /** `seesSnag` in the terms a query can filter on. */
 export interface SnagReach {
   /** Per trade the caller's roles name, the places they reach. */
@@ -53,9 +68,7 @@ export function snagReachOf(
         }),
       )
       .map((place) => place.id);
-  const codes = new Set(
-    principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
-  );
+  const codes = namedDisciplines(principal);
   return {
     own: new Map([...codes].map((code) => [code, at(code)])),
     other: at(ANOTHER_DISCIPLINE),

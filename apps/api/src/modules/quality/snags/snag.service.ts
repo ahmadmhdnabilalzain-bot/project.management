@@ -28,7 +28,7 @@ import type { Caller } from '../inspections/inspection.read.js';
 import type { InspectionRepository } from '../inspections/inspection.repository.js';
 import type { NcrRepository } from '../ncr/ncr.repository.js';
 import type { QualityNumbering } from '../quality.numbering.js';
-import { mayOnSnag } from './snag.access.js';
+import { mayLogAt, mayOnSnag } from './snag.access.js';
 import { ensureSnagChain, SNAG_TEMPLATE_KEY } from './snag-chain.js';
 import {
   snagForbidden,
@@ -92,9 +92,9 @@ export class SnagService {
     input: CreateSnagListRequest,
   ): Promise<SnagListRecord> {
     const { places, moneyGuard, repository } = this.deps;
-    if ((await places.locationPath(tx, projectId, input.scopeLocationNodeId)) === null) {
-      throw snagReferenceInvalid('scopeLocationNodeId');
-    }
+    const path = await places.locationPath(tx, projectId, input.scopeLocationNodeId);
+    if (path === null) throw snagReferenceInvalid('scopeLocationNodeId');
+    if (!mayLogAt(principal, projectId, path)) throw snagForbidden();
     moneyGuard.checkAll({ nameEn: input.nameEn, nameAr: input.nameAr });
     const row = {
       id: randomUUID(),
