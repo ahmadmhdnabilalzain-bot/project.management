@@ -1,8 +1,9 @@
-import type {
-  AddDsrEvidenceRequest,
-  AddDsrWorkLineRequest,
-  UpdateDsrSectionRequest,
-  UpdateDsrWorkLineRequest,
+import {
+  type AddDsrEvidenceRequest,
+  type AddDsrWorkLineRequest,
+  DSR_LIMITS,
+  type UpdateDsrSectionRequest,
+  type UpdateDsrWorkLineRequest,
 } from '@pm/contracts';
 import type { Permission, Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -43,6 +44,15 @@ interface Found {
 }
 
 export const isOpen = (status: string): boolean => status === 'draft' || status === 'returned';
+
+/** A report is read and hashed as a whole, so what it takes has an end. */
+function assertRoom(path: string, held: number, most: number, what: string): void {
+  if (held >= most) {
+    throw new RequestValidationError([
+      { path, message: `the report already holds ${String(most)} ${what}` },
+    ]);
+  }
+}
 
 /** A company's part of a report: its narrative, work lines and evidence (design 03 section 3.1). */
 export class ReportSectionService extends ReportCommandBase {
@@ -158,7 +168,8 @@ export class ReportSectionService extends ReportCommandBase {
     line: AddDsrWorkLineRequest,
   ): Promise<{ created: boolean; family: ReportFamily }> {
     let created = true;
-    const family = await this.ownOpenSection(target, 'dsr:edit', async (tx, { section }) => {
+    const family = await this.ownOpenSection(target, 'dsr:edit', async (tx, found) => {
+      const { section } = found;
       if (line.clientId !== undefined) {
         const before = await this.reports.workLineByClientId(tx, section.id, line.clientId);
         if (before !== undefined) {
@@ -166,6 +177,7 @@ export class ReportSectionService extends ReportCommandBase {
           return undefined;
         }
       }
+      assertRoom('body', found.family.workLines.length, DSR_LIMITS.workLines, 'lines');
       await this.assertPlaces(tx, target.projectId, line);
       await this.assertMayWrite(tx, target, line);
       const { tenantId, projectId, ownerOrgId, id: sectionId } = section;
@@ -236,6 +248,9 @@ export class ReportSectionService extends ReportCommandBase {
           { path: 'body.attachmentId', message: 'not a file of this section' },
         ]);
       }
+      if (!found.family.evidence.some((one) => one.attachmentId === body.attachmentId)) {
+        assertRoom('body', found.family.evidence.length, DSR_LIMITS.files, 'files');
+      }
       const workLineId = body.workLineId ?? null;
       if (workLineId !== null) {
         const line = found.family.workLines.find(
@@ -292,7 +307,7 @@ export class ReportSectionService extends ReportCommandBase {
       if (!open.active) throw new ProjectReadOnlyError();
       if (
         section.ownerOrgId !== principal.orgId ||
-        !this.may(principal, permission, projectId, open, principal.orgId)
+        !this.mayOnSection(principal, permission, projectId, open, principal.orgId)
       ) {
         throw new ReportForbiddenError();
       }

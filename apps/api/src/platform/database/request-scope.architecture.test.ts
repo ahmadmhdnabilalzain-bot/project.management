@@ -157,6 +157,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
+  'modules/site/minutes/minutes.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   // Daily reports: tenant and project of the route with the principal's organisation; sending
   // adds its seat, which the engine's timers belong to. The lock job binds the compiling company
@@ -306,6 +307,7 @@ const PARTY_BINDING_FILES = [
   // from the request.
   'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
+  'modules/site/minutes/minutes.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
   // actor. It binds that scope unchanged: nothing from headers or body.

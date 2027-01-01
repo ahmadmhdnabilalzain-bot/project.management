@@ -49,7 +49,7 @@ describe('the list of record types without dimensions', () => {
       'dsr:approve',
       'attachment:add',
     ],
-    meeting: ['meeting:create', 'meeting:edit'],
+    meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
     progress_plan: [
       'wbs:edit',
       'schedule:import',

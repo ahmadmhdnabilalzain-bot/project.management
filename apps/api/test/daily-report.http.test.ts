@@ -145,7 +145,7 @@ describe('opening the day', () => {
     const other = await get(`/daily-reports/${report.id}`);
 
     expect(read.statusCode).toBe(404);
-    expect(listed.json()).toEqual({ items: [] });
+    expect(listed.json()).toEqual({ items: [], nextCursor: null });
     expect(other.statusCode).toBe(404);
   });
 });

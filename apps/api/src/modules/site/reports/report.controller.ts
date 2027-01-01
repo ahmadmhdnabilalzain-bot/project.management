@@ -41,6 +41,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RequirePermission } from '../../../platform/authz/index.js';
+import { nextLink } from '../../../platform/http/next-link.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
@@ -100,10 +101,17 @@ export class ReportController {
   @RequirePermission('dsr:view', dailyReportResource)
   async list(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', id) projectId: string,
     @Query(new ZodValidationPipe(listDsrQuerySchema)) query: ListDsrQuery,
-  ): Promise<{ items: DsrSummary[] }> {
-    return { items: toSummaries(await this.reports.list(principalOf(request), projectId, query)) };
+  ): Promise<{ items: DsrSummary[]; nextCursor: string | null }> {
+    const { rows, nextCursor } = await this.reports.list(principalOf(request), projectId, query);
+    if (nextCursor !== null) {
+      const path = `/v1/projects/${projectId}/daily-reports`;
+      const { from, to, limit } = query;
+      reply.header('link', nextLink(path, { from, to, limit, cursor: nextCursor }));
+    }
+    return { items: toSummaries(rows), nextCursor };
   }
 
   @Route(getDsrRoute)

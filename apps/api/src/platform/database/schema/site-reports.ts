@@ -53,6 +53,10 @@ const tenantProjectScope = (tenantId: unknown, projectId: unknown) => {
 const boundPartyIs = (statuses: string) =>
   sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.status in (${sql.raw(statuses)}) and p.access_mode = 'user' and p.deleted_at is null)`;
 
+/** The bound organisation is active and compiles this report. */
+const compilesReport = (reportId: AnyPgColumn) =>
+  sql`${boundPartyIs(`'active'`)} and exists (select 1 from daily_site_reports r where r.tenant_id = ${currentTenantId} and r.id = ${reportId} and r.owner_org_id = ${currentPartyOrgId})`;
+
 const textWithin = (column: AnyPgColumn): SQL =>
   sql`${column} is null or (length(${column}) between 1 and ${sql.raw(String(MAX_DSR_TEXT_LENGTH))} and ${column} ~ '[^[:space:]]')`;
 
@@ -196,13 +200,14 @@ export const dailySiteReports = pgTable(
       to: 'pm_app',
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
-    // Who else may update, and which columns, is the trigger `daily_site_reports_guard`.
+    // Who else may update, and which columns, is the trigger `daily_site_reports_guard`. A removed
+    // company is here so that its report is still locked when its time is up, and for nothing else.
     pgPolicy('daily_site_reports_writer_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',
-      using: boundPartyIs(`'active', 'suspended'`),
-      withCheck: boundPartyIs(`'active', 'suspended'`),
+      using: boundPartyIs(`'active', 'suspended', 'removed'`),
+      withCheck: boundPartyIs(`'active', 'suspended', 'removed'`),
     }),
   ],
 ).enableRLS();
@@ -395,13 +400,13 @@ export const dsrWeatherSummaries = pgTable(
       as: 'restrictive',
       for: 'insert',
       to: 'pm_app',
-      withCheck: boundPartyIs(`'active'`),
+      withCheck: compilesReport(table.reportId),
     }),
     pgPolicy('dsr_weather_summaries_compiler_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',
-      using: boundPartyIs(`'active'`),
+      using: compilesReport(table.reportId),
     }),
   ],
 ).enableRLS();
@@ -436,7 +441,7 @@ export const dsrManpowerLines = pgTable(
       as: 'restrictive',
       for: 'insert',
       to: 'pm_app',
-      withCheck: boundPartyIs(`'active'`),
+      withCheck: compilesReport(table.reportId),
     }),
   ],
 ).enableRLS();
