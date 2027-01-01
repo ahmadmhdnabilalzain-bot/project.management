@@ -64,3 +64,22 @@ the approval engine.
 A widget that shows more than its register is a fault. To check one, compare its figures with the
 list route of the register as the same person; `dashboards.registers.session.integration.test.ts`
 does this for each party.
+
+## Short lists: meetings and actions (W22), blocking issues (W35), claim status (W14)
+
+Each shows at most five records and says when there are more. The module that owns the records
+reads them with the caller's own seat: W22 the meetings whose attendee rows name the reader and the
+actions row security gives their company, W35 the blocker register's own visibility and query, W14
+the unpaid claims, the one due longest ago first. W14 carries no amount, because its strict result
+shape has no place for one.
+
+## A source whose register decides more than the permission
+
+Holding a permission is not always enough for the list behind it. The payment claim register
+decides on the project as a whole, so a seat limited to a discipline or a place is refused there
+although it holds `ipc:view`. Such a source states the register's decision as `admits`, and a
+caller it refuses is not offered the widget at all. Check this for every new source: compare the
+widget with the register's route for a limited seat.
+
+To add or check a source that reads tables, go through `scopedWidget` (`scoped-widget.ts`): it is
+the one place that binds the request scope for widgets.
