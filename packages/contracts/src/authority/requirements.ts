@@ -99,6 +99,10 @@ export const authorityDocumentSchema = z.object({
   uploadedByOrgId: z.uuid(),
   attachmentId: z.uuid(),
   status: z.enum(['current', 'superseded']),
+  /** The scan of its file. A `refused` file is infected or rejected and proves nothing. */
+  fileState: z.enum(['checking', 'clean', 'refused']),
+  supersedesDocumentId: z.uuid().nullable(),
+  correctionReason: z.string().nullable(),
   acceptedAt: instant.nullable(),
   createdAt: instant,
 });
@@ -132,7 +136,10 @@ export const authorityRequirementSchema = z.object({
   dependsOn: z.array(z.string()),
   /** The source the rule cites. `verified: false` is shown as not verified, never as a fact. */
   source: z.object({ title: z.string(), link: z.string(), verified: z.boolean() }).nullable(),
+  /** The one filed last: what is accepted, and what a correction corrects. */
   currentDocument: authorityDocumentSchema.nullable(),
+  /** The one that counts: an earlier one stays until the newest is scanned and accepted. */
+  documentInForce: authorityDocumentSchema.nullable(),
   /** What the caller may do on this row, so the screen offers nothing it would refuse. */
   may: z.object({
     upload: z.boolean(),
@@ -181,6 +188,8 @@ export const authorityDocumentRequestSchema = z
     issueDate: day,
     expiryDate: day.optional(),
     noExpiryReason: words.optional(),
+    /** Needed to file a reference this item already carries. */
+    correctionReason: words.optional(),
     attachmentId: z.uuid(),
   })
   .refine((body) => (body.expiryDate === undefined) !== (body.noExpiryReason === undefined), {

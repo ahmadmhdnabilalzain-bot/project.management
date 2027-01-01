@@ -22,6 +22,7 @@ describe('the list of record types without dimensions', () => {
   it('holds exactly these, so that adding one is a reviewed change', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
       'attendance_headcount',
+      'authority_requirement',
       'drawing_options',
       'drawing_register',
       'form_template',
@@ -38,9 +39,11 @@ describe('the list of record types without dimensions', () => {
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
+    // One register for the whole project: filing, answering, waiving and accepting.
+    authority_requirement: ['noc:create', 'noc:edit', 'noc:approve', 'noc:accept'],
     // The form's choices only; nothing is written through it.
     drawing_options: ['drawing:create'],
-    meeting: ['meeting:create', 'meeting:edit'],
+    meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
     progress_plan: [
       'wbs:edit',
       'schedule:import',

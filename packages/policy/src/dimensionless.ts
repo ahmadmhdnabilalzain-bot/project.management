@@ -23,7 +23,14 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: 'A seat on the organisation chart belongs to a company: no trade and no area.',
   },
   meeting: {
-    permissions: ['meeting:view', 'meeting:create', 'meeting:edit'],
+    permissions: [
+      'meeting:view',
+      'meeting:create',
+      'meeting:edit',
+      'minutes:view',
+      'minutes:create',
+      'minutes:issue',
+    ],
     reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',
   },
   weather_entry: {
@@ -44,6 +51,11 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['drawing:create'],
     reason:
       'The choices of the add-drawing form name no drawing; the trade and area chosen are judged when it is created.',
+  },
+  authority_requirement: {
+    permissions: ['noc:view', 'noc:create', 'noc:edit', 'noc:approve', 'noc:accept'],
+    reason:
+      'A gate concerns the whole project: a register narrowed to a trade or a place would hide why.',
   },
   form_template: {
     permissions: ['form_template:view'],
