@@ -69,6 +69,11 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     ],
     reason: 'The weights and the baseline programme are of the whole project, across every trade.',
   },
+  dashboard: {
+    permissions: ['dashboard:view'],
+    reason:
+      "A person's own view of the project. Each widget asks its own permission and its source limits the records.",
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',

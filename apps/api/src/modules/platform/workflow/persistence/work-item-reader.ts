@@ -26,14 +26,21 @@ export interface OpenWorkItemQuery {
 }
 
 const INSTANT = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
-const instant = (column: string) => sql.raw(`to_char(${column} at time zone 'UTC', ${INSTANT})`);
-
 function afterPosition({ dueAt, id }: WorkItemPosition) {
   return dueAt === null
     ? sql`and due_at is null and id > ${id}::uuid`
     : sql`and (due_at > ${dueAt}::timestamptz or due_at is null
                or (due_at = ${dueAt}::timestamptz and id > ${id}::uuid))`;
 }
+
+const COLUMNS = sql.raw(`id, project_id as "projectId", step_key as "stepKey",
+  record_type as "recordType", record_id as "recordId",
+  to_char(due_at at time zone 'UTC', ${INSTANT}) as "dueAt",
+  to_char(created_at at time zone 'UTC', ${INSTANT}) as "createdAt"`);
+
+const within = (query: Omit<OpenWorkItemQuery, 'userId'>) => sql`
+  ${query.dueBy === undefined ? sql`` : sql`and due_at <= ${query.dueBy}::timestamptz`}
+  ${query.after === undefined ? sql`` : afterPosition(query.after)}`;
 
 /**
  * A person's open items on the project the transaction is bound to. Row security keeps them to the
@@ -46,14 +53,31 @@ export async function openWorkItems(
 ): Promise<readonly OpenWorkItem[]> {
   if (query.recordTypes.length === 0) return [];
   const result = await tx.execute<OpenWorkItem & Record<string, unknown>>(sql`
-    select id, project_id as "projectId", step_key as "stepKey", record_type as "recordType",
-           record_id as "recordId", ${instant('due_at')} as "dueAt",
-           ${instant('created_at')} as "createdAt"
+    select ${COLUMNS}
       from work_item_all
      where owner_user_id = ${query.userId}::uuid and status = 'open'
-       and record_type in ${query.recordTypes}
-       ${query.dueBy === undefined ? sql`` : sql`and due_at <= ${query.dueBy}::timestamptz`}
-       ${query.after === undefined ? sql`` : afterPosition(query.after)}
+       and record_type in ${query.recordTypes} ${within(query)}
+     order by due_at asc nulls last, id asc
+     limit ${query.limit}`);
+  return result.rows;
+}
+
+/**
+ * The open steps of the company the transaction acts for, whoever in it holds them: one row for
+ * each step of a record. Row security keeps the items to that company, as above.
+ */
+export async function openCompanyWorkItems(
+  tx: TenantTransaction,
+  query: Omit<OpenWorkItemQuery, 'userId'>,
+): Promise<readonly OpenWorkItem[]> {
+  if (query.recordTypes.length === 0) return [];
+  const result = await tx.execute<OpenWorkItem & Record<string, unknown>>(sql`
+    select ${COLUMNS}
+      from (select distinct on (record_type, record_id, step_key) *
+              from work_item_all
+             where status = 'open' and record_type in ${query.recordTypes}
+             order by record_type, record_id, step_key, due_at asc nulls last, id asc) as steps
+     where true ${within(query)}
      order by due_at asc nulls last, id asc
      limit ${query.limit}`);
   return result.rows;

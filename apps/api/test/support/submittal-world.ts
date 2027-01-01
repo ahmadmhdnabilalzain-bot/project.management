@@ -39,8 +39,14 @@ export const PEOPLE = {
   // Seated on request with `join`: a project manager could also take the contractor's check.
   manager: { org: IDS.contractor, role: 'project_manager', disciplines: 'all' },
   controller: { org: IDS.consultant, role: 'consultant_document_controller', disciplines: 'all' },
+  designManager: {
+    org: IDS.consultant,
+    role: 'lead_consultant_design_manager',
+    disciplines: 'all',
+  },
   successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
+  rivalManager: { org: SECOND_CONTRACTOR, role: 'project_manager', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
   supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
   designer: { org: DESIGNER, role: 'resident_engineer', disciplines: 'all' },
@@ -121,7 +127,9 @@ async function addSecondContractor(): Promise<void> {
 /** Seated by the test that needs them: their roles would change who holds a step elsewhere. */
 const JOIN_LATER: ReadonlySet<Person> = new Set([
   'manager',
+  'rivalManager',
   'controller',
+  'designManager',
   'successor',
   'supervisor',
   'designer',

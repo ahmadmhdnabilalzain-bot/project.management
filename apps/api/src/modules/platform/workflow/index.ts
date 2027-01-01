@@ -4,6 +4,7 @@ export { TemplateRepository, type StoredTemplate } from './persistence/template-
 export { WorkItemGateway } from './persistence/work-item-gateway.js';
 export { conWorkItem, workItem } from './persistence/schema/work-item-tables.js';
 export {
+  openCompanyWorkItems,
   openWorkItems,
   type OpenWorkItem,
   type WorkItemPosition,

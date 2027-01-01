@@ -5,7 +5,12 @@ import {
   type SeatPrincipal,
 } from '../../../auth-session/index.js';
 import type { Database } from '../../../../platform/database/database.js';
-import { openWorkItems, type OpenWorkItem, type WorkItemPosition } from '../../workflow/index.js';
+import {
+  openCompanyWorkItems,
+  openWorkItems,
+  type OpenWorkItem,
+  type WorkItemPosition,
+} from '../../workflow/index.js';
 import { presentationOf, type PresentDependencies, visibleRecords } from '../feed/present.js';
 import type {
   NotificationViewer,
@@ -100,6 +105,26 @@ export class MyWork {
     };
   }
 
+  /**
+   * What waits for anybody of the viewer's company on one project (the ball is with the company),
+   * each record once, and only those the viewer may open themselves.
+   */
+  async companyCourt(
+    viewer: NotificationViewer,
+    projectId: string,
+    limit: number,
+  ): Promise<readonly MyWorkItem[]> {
+    const now = this.deps.clock.now();
+    const filters = { project: projectId };
+    const found = await this.candidates(viewer, filters, now, limit, undefined, 'company');
+    const once = new Map(
+      found.map((item) => [`${item.recordType}:${item.recordId}:${item.kind}`, item]),
+    );
+    // A step that is a colleague's to take still waits for the company.
+    const waiting = [...once.values()].map((item) => ({ ...item, actionable: true }));
+    return this.visible(viewer, waiting, now);
+  }
+
   /** Counts exactly what the list could show, so a number never reveals a hidden record. */
   async counts(viewer: NotificationViewer): Promise<{ open: Badge; overdue: Badge }> {
     const now = this.deps.clock.now();
@@ -117,6 +142,7 @@ export class MyWork {
     now: Date,
     limit: number,
     after?: WorkItemPosition,
+    holder: 'person' | 'company' = 'person',
   ): Promise<readonly WorkCandidate[]> {
     const recordTypes = [...this.deps.describers.keys()].filter(
       (type) =>
@@ -132,8 +158,12 @@ export class MyWork {
     const found: WorkCandidate[] = [];
     for (const seat of await this.seats(viewer, filters.project)) {
       await this.deps.database.withScope(seat.scope, async (tx) => {
-        const query = { userId: viewer.userId, recordTypes, after, dueBy, limit };
-        found.push(...(await openWorkItems(tx, query)).map(asCandidate));
+        const query = { recordTypes, after, dueBy, limit };
+        const steps =
+          holder === 'person'
+            ? await openWorkItems(tx, { ...query, userId: viewer.userId })
+            : await openCompanyWorkItems(tx, query);
+        found.push(...steps.map(asCandidate));
         for (const source of sources) {
           found.push(...(await source.waiting(tx, seat, { after, dueBy, limit })));
         }

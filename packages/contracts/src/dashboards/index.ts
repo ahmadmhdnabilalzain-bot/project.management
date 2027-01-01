@@ -4,5 +4,7 @@ export * from './lint.js';
 export * from './parties.js';
 export * from './registry.js';
 export * from './result-shapes.js';
+export * from './routes.js';
 export * from './sensitivity.js';
 export * from './widget-definition.js';
+export * from './work-widgets.js';

@@ -1,5 +1,8 @@
 import { widget } from './catalogue-builder.js';
 import type { WidgetDefinition } from './widget-definition.js';
+import { workListWidgetSchema } from './work-widgets.js';
+
+const WORK_LIST = { version: 2, schema: workListWidgetSchema };
 
 /** W01 to W12: the user's own work, progress, RFIs, inspections, HSE, permits and NOCs (WSH and USER). See `catalogue.ts` for the reading rules. */
 export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
@@ -13,6 +16,7 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['my_work:read'] },
     { module: 'platform', port: 'MyWork' },
     { en: 'My Work', ar: 'مهامي' },
+    WORK_LIST,
   ),
   widget(
     'W02',
@@ -24,6 +28,7 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['ball_in_court:read'] },
     { module: 'platform', port: 'BallInCourt' },
     { en: 'Ball in court', ar: 'الطرف المسؤول عن الإجراء التالي' },
+    WORK_LIST,
   ),
   widget(
     'W03',
