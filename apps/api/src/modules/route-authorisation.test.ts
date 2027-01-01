@@ -352,6 +352,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // weather, so it is gated with the report.
   'ReportController.addEvidence',
   'ReportController.addLine',
+  'ReportController.amend',
   'ReportController.ensure',
   'ReportController.openSection',
   'ReportController.putWeather',
