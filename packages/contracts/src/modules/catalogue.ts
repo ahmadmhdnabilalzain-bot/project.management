@@ -147,7 +147,7 @@ export const PRODUCT_MODULES = {
       },
     ],
     resources: [],
-    recordTypes: [],
+    recordTypes: ['programme'],
   },
   progress: {
     kind: 'switchable',

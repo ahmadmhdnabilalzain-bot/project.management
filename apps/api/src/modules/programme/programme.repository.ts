@@ -1,17 +1,11 @@
 /** All SQL of the programme. Every method runs inside the caller's project-scoped transaction. */
-import type {
-  ProgrammeActivity,
-  ProgrammeCalendar,
-  ProgrammeLink,
-  ProgrammeReceipt,
-} from '@pm/contracts';
+import type { ProgrammeActivity, ProgrammeLink, ProgrammeReceipt } from '@pm/contracts';
 import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   participants,
   programme,
   programmeActivity,
-  programmeCalendar,
   programmeLink,
   wbsNodes,
 } from '../../platform/database/schema/index.js';
@@ -93,29 +87,15 @@ export class ProgrammeRepository {
       .where(eq(programme.projectId, receipt.projectId));
   }
 
-  async calendars(tx: TenantTransaction, projectId: string): Promise<ProgrammeCalendar[]> {
-    const rows = await tx
-      .select()
-      .from(programmeCalendar)
-      .where(eq(programmeCalendar.projectId, projectId))
-      .orderBy(asc(programmeCalendar.name), asc(programmeCalendar.id));
-    return rows.map(({ id, name, weekdaysOff, holidays, extraWorkingDays }) => ({
-      id,
-      name,
-      weekdaysOff,
-      holidays,
-      extraWorkingDays,
-    }));
-  }
-
   async activities(tx: TenantTransaction, projectId: string): Promise<ProgrammeActivity[]> {
     const rows = await tx
       .select()
       .from(programmeActivity)
       .where(eq(programmeActivity.projectId, projectId))
       .orderBy(asc(programmeActivity.earlyStart), asc(programmeActivity.code));
-    return rows.map(({ tenantId: _tenant, projectId: _project, ...row }) => ({
+    return rows.map(({ tenantId: _tenant, projectId: _project, calendarRef, ...row }) => ({
       ...row,
+      calendarId: calendarRef,
       kind: row.kind as ProgrammeActivity['kind'],
       status: row.status as ProgrammeActivity['status'],
     }));
@@ -167,44 +147,6 @@ export class ProgrammeRepository {
     return new Set(rows.map((row) => row.id));
   }
 
-  async upsertCalendars(
-    tx: TenantTransaction,
-    scope: Scope,
-    calendars: readonly ProgrammeCalendar[],
-  ): Promise<void> {
-    for (const batch of batches(calendars)) {
-      await tx
-        .insert(programmeCalendar)
-        .values(
-          batch.map((calendar) => ({
-            ...scope,
-            ...calendar,
-            weekdaysOff: [...calendar.weekdaysOff],
-            holidays: [...calendar.holidays],
-            extraWorkingDays: [...calendar.extraWorkingDays],
-          })),
-        )
-        .onConflictDoUpdate({
-          target: [programmeCalendar.tenantId, programmeCalendar.projectId, programmeCalendar.id],
-          set: replaceAll(programmeCalendar, ['tenantId', 'projectId', 'id']),
-        });
-    }
-  }
-
-  async removeCalendars(
-    tx: TenantTransaction,
-    projectId: string,
-    ids: readonly string[],
-  ): Promise<void> {
-    for (const batch of batches(ids)) {
-      await tx
-        .delete(programmeCalendar)
-        .where(
-          and(eq(programmeCalendar.projectId, projectId), inArray(programmeCalendar.id, batch)),
-        );
-    }
-  }
-
   async upsertActivities(
     tx: TenantTransaction,
     scope: Scope,
@@ -213,7 +155,13 @@ export class ProgrammeRepository {
     for (const batch of batches(activities)) {
       await tx
         .insert(programmeActivity)
-        .values(batch.map((activity) => ({ ...scope, ...activity })))
+        .values(
+          batch.map(({ calendarId, ...activity }) => ({
+            ...scope,
+            ...activity,
+            calendarRef: calendarId,
+          })),
+        )
         .onConflictDoUpdate({
           target: [programmeActivity.tenantId, programmeActivity.projectId, programmeActivity.id],
           set: replaceAll(programmeActivity, ['tenantId', 'projectId', 'id']),

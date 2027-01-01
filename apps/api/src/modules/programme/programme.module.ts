@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { ProjectCalendarRepository } from '../../platform/calendar/index.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { ProgressRepository } from '../progress/progress.repository.js';
 import { ProgrammeController } from './programme.controller.js';
@@ -17,6 +18,7 @@ import { ProgrammeService } from './programme.service.js';
       useFactory: (audit: AuditWriter) =>
         new ProgrammeService({
           repository: new ProgrammeRepository(),
+          calendars: new ProjectCalendarRepository(),
           participants: new ProgressRepository(),
           audit,
         }),

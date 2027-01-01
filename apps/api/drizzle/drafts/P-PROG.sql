@@ -1,5 +1,23 @@
 -- The programme written in the app (design docs/design/programme.md §4). All tables class WSH.
--- Forward only. Rollback: DROP TABLE programme_link, programme_activity, programme_calendar, programme;
+-- Forward only. Rollback: DROP TABLE programme_link, programme_activity, programme, calendar;
+-- `calendar` is the table of spec 01 section 6.6; this slice writes its project rows of kind `schedule`.
+CREATE TABLE "calendar" (
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"id" uuid NOT NULL,
+	"kind" text NOT NULL,
+	"name" text NOT NULL,
+	"weekdays_off" smallint[] NOT NULL,
+	"holidays" date[] NOT NULL,
+	"extra_working_days" date[] NOT NULL,
+	"hours_per_day" numeric(4, 2) NOT NULL,
+	CONSTRAINT "calendar_pk" PRIMARY KEY("tenant_id","project_id","id"),
+	CONSTRAINT "calendar_kind" CHECK ("calendar"."kind" in ('project', 'schedule', 'banking', 'booking')),
+	CONSTRAINT "calendar_week" CHECK ("calendar"."weekdays_off" <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[] and cardinality("calendar"."weekdays_off") <= 6),
+	CONSTRAINT "calendar_hours" CHECK ("calendar"."hours_per_day" > 0 and "calendar"."hours_per_day" <= 24)
+);
+--> statement-breakpoint
+ALTER TABLE "calendar" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "programme" (
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
@@ -27,7 +45,7 @@ CREATE TABLE "programme_activity" (
 	"name_ar" text,
 	"kind" text NOT NULL,
 	"duration_days" integer NOT NULL,
-	"calendar_id" uuid NOT NULL,
+	"calendar_ref" uuid NOT NULL,
 	"start_no_earlier_than" date,
 	"start_no_later_than" date,
 	"finish_no_earlier_than" date,
@@ -52,19 +70,6 @@ CREATE TABLE "programme_activity" (
 );
 --> statement-breakpoint
 ALTER TABLE "programme_activity" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "programme_calendar" (
-	"tenant_id" uuid NOT NULL,
-	"project_id" uuid NOT NULL,
-	"id" uuid NOT NULL,
-	"name" text NOT NULL,
-	"weekdays_off" smallint[] NOT NULL,
-	"holidays" date[] NOT NULL,
-	"extra_working_days" date[] NOT NULL,
-	CONSTRAINT "programme_calendar_pk" PRIMARY KEY("tenant_id","project_id","id"),
-	CONSTRAINT "programme_calendar_week" CHECK ("programme_calendar"."weekdays_off" <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[] and cardinality("programme_calendar"."weekdays_off") <= 6)
-);
---> statement-breakpoint
-ALTER TABLE "programme_calendar" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "programme_link" (
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
@@ -78,24 +83,24 @@ CREATE TABLE "programme_link" (
 );
 --> statement-breakpoint
 ALTER TABLE "programme_link" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "calendar" ADD CONSTRAINT "calendar_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme" ADD CONSTRAINT "programme_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme" ADD CONSTRAINT "programme_author_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_programme_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."programme"("tenant_id","project_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_node_fk" FOREIGN KEY ("tenant_id","project_id","wbs_node_id") REFERENCES "public"."wbs_nodes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_calendar_fk" FOREIGN KEY ("tenant_id","project_id","calendar_id") REFERENCES "public"."programme_calendar"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "programme_calendar" ADD CONSTRAINT "programme_calendar_programme_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."programme"("tenant_id","project_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_calendar_fk" FOREIGN KEY ("tenant_id","project_id","calendar_ref") REFERENCES "public"."calendar"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_link" ADD CONSTRAINT "programme_link_predecessor_fk" FOREIGN KEY ("tenant_id","project_id","predecessor_id") REFERENCES "public"."programme_activity"("tenant_id","project_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_link" ADD CONSTRAINT "programme_link_successor_fk" FOREIGN KEY ("tenant_id","project_id","successor_id") REFERENCES "public"."programme_activity"("tenant_id","project_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "programme_activity_node_idx" ON "programme_activity" USING btree ("tenant_id","project_id","wbs_node_id");--> statement-breakpoint
 CREATE INDEX "programme_link_successor_idx" ON "programme_link" USING btree ("tenant_id","project_id","successor_id");--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "calendar" AS PERMISSIVE FOR ALL TO "pm_app" USING ("calendar"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "calendar"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("calendar"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "calendar"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "programme" AS PERMISSIVE FOR ALL TO "pm_app" USING ("programme"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("programme"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "programme_activity" AS PERMISSIVE FOR ALL TO "pm_app" USING ("programme_activity"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme_activity"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("programme_activity"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme_activity"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "tenant_project_scope" ON "programme_calendar" AS PERMISSIVE FOR ALL TO "pm_app" USING ("programme_calendar"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme_calendar"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("programme_calendar"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme_calendar"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "programme_link" AS PERMISSIVE FOR ALL TO "pm_app" USING ("programme_link"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme_link"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("programme_link"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme_link"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 ALTER TABLE "programme" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
-ALTER TABLE "programme_calendar" FORCE ROW LEVEL SECURITY;
+ALTER TABLE "calendar" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "programme_activity" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
@@ -108,4 +113,4 @@ ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_code_uq" UNI
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "programme" TO "pm_app";
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "programme_calendar", "programme_activity", "programme_link" TO "pm_app";
+GRANT SELECT, INSERT, UPDATE, DELETE ON "calendar", "programme_activity", "programme_link" TO "pm_app";
