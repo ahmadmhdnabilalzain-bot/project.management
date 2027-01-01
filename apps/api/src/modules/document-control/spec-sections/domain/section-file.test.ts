@@ -34,6 +34,15 @@ describe('readSectionFile', () => {
     ]);
   });
 
+  it('takes two spellings of one number for the same number', () => {
+    expect(
+      refusedAt('section_no,title_en\n09 30 13,Tiles\n09.30.13,Again\n093013,And again\n'),
+    ).toEqual(['csv.line.3.sectionNo', 'csv.line.4.sectionNo']);
+    expect(refusedAt('section_no,title_en\n. .,Only separators\n')).toEqual([
+      'csv.line.2.sectionNo',
+    ]);
+  });
+
   it('refuses a file without the columns it needs, and an unreadable one', () => {
     expect(refusedAt('section_no\n01\n')).toEqual(['csv.line.1']);
     expect(refusedAt('section_no,title_en\n')).toEqual(['csv']);

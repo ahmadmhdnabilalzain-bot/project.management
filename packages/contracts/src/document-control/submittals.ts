@@ -85,6 +85,8 @@ const editableFields = {
   specSection: typedLine(60),
   countryOfOrigin: z.string().regex(/^[A-Z]{2}$/),
   drawingRef: typedLine(100),
+  /** What a material sample is: finish, size, colour (design 02 §2.5.1). */
+  sampleDescription: typedLine(500),
   subcontractorOrganisationId: z.uuid(),
 };
 
@@ -199,6 +201,7 @@ export const submittalSchema = z.object({
   titleAr: z.string().nullable(),
   specSection: z.string().nullable(),
   countryOfOrigin: z.string().nullable(),
+  sampleDescription: z.string().nullable(),
   drawingRef: z.string().nullable(),
   disciplineCode: z.string().nullable(),
   wbsNodeId: z.uuid().nullable(),
@@ -320,6 +323,7 @@ export const submittalRevisionDetailSchema = submittalRevisionSchema.extend({
   titleAr: z.string().nullable(),
   specSection: z.string().nullable(),
   countryOfOrigin: z.string().nullable(),
+  sampleDescription: z.string().nullable(),
   drawingRef: z.string().nullable(),
   disciplineCode: z.string().nullable(),
   wbsNodeId: z.uuid().nullable(),

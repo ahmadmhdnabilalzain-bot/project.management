@@ -9,6 +9,7 @@ const complete: SubmittalContent = {
   specSection: '09 30 13',
   countryOfOrigin: 'AE',
   drawingRef: 'A-101',
+  sampleDescription: 'Honed, warm grey',
   activityNodeId: '9f1c2c39-6a1f-4f0e-9d1e-2f6f9c0b7a12',
   fileRoles: ['primary', 'datasheet', 'compliance_statement', 'hazard_summary', 'sample_submitted'],
 };
@@ -63,8 +64,11 @@ describe('missingFields', () => {
   });
 
   it('needs the submitted sample and the section of a material sample', () => {
-    expect(without('material_sample', { fileRoles: [], specSection: null })).toEqual([
+    const missing = { fileRoles: [], specSection: null, sampleDescription: ' ' };
+
+    expect(without('material_sample', missing)).toEqual([
       'specSection',
+      'sampleDescription',
       'files.sample_submitted',
     ]);
   });

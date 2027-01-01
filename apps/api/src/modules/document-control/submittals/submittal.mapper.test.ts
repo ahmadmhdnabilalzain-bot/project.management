@@ -25,6 +25,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   activityNodeId: null,
   countryOfOrigin: null,
   drawingRef: null,
+  sampleDescription: null,
   disciplineCode: null,
   wbsNodeId: null,
   locationNodeId: null,

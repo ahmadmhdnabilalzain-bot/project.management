@@ -32,6 +32,7 @@ export const creation = (sample: MaterialSampleFieldsInput) => ({
   submittal: {
     kind: 'material_sample',
     titleEn: 'Lobby tile sample',
+    sampleDescription: 'Porcelain, matt, 600 by 600.',
     disciplineCode: 'ARC',
     specSection: '09 30 00',
   },

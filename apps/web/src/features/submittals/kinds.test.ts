@@ -8,7 +8,7 @@ describe('what each kind of submittal asks for', () => {
     const own = SUBMITTAL_KINDS.map((kind) => [
       kind,
       fieldsOf(kind).filter((field) =>
-        ['activityNodeId', 'countryOfOrigin', 'drawingRef'].includes(field),
+        ['activityNodeId', 'countryOfOrigin', 'drawingRef', 'sampleDescription'].includes(field),
       ),
     ]);
     expect(Object.fromEntries(own)).toEqual({
@@ -18,7 +18,7 @@ describe('what each kind of submittal asks for', () => {
       rams: ['activityNodeId'],
       drawing: ['drawingRef'],
       specification: [],
-      material_sample: [],
+      material_sample: ['sampleDescription'],
     });
     for (const kind of SUBMITTAL_KINDS) {
       expect(fieldsOf(kind)).toEqual(

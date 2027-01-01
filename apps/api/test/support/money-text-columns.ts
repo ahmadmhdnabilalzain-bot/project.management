@@ -241,6 +241,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'A short code of capitals and digits (CHECK constraint).',
   },
   'submittal_revisions.drawing_ref': { guardedBy: 'createSubmittalRequestSchema.drawingRef' },
+  'submittal_revisions.sample_description': {
+    guardedBy: 'createSubmittalRequestSchema.sampleDescription',
+  },
   'submittal_revisions.spec_section': { guardedBy: 'createSubmittalRequestSchema.specSection' },
   'submittal_revisions.state': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_revisions.title_ar': { guardedBy: 'createSubmittalRequestSchema.titleAr' },

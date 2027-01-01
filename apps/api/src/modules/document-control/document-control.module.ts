@@ -62,7 +62,6 @@ import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-appro
 import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
-import { MaterialSamplesRegistry } from './submittals/material-samples.port.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { submittalDays } from './submittals/submittal-days.js';
 import { signableSubmittalWith } from './submittals/submittal-signable.js';
@@ -85,6 +84,11 @@ import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
+import {
+  MATERIAL_SAMPLES,
+  type MaterialSamples,
+  MaterialSamplesRegistry,
+} from './submittals/material-samples.port.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
@@ -333,21 +337,17 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       provide: SubmittalReviewersRepository,
       useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
     },
+    // The samples module registers itself; with it switched off nothing is published.
+    { provide: MATERIAL_SAMPLES, useExisting: MaterialSamplesRegistry },
     {
       provide: SubmittalWorkflow,
-      inject: [
-        RecordGrantService,
-        SubmittalReviewersRepository,
-        Outbox,
-        CLOCK,
-        MaterialSamplesRegistry,
-      ],
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, MATERIAL_SAMPLES],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
-        samples: MaterialSamplesRegistry,
+        samples: MaterialSamples,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(

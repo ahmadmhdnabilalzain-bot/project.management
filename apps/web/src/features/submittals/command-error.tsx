@@ -23,6 +23,7 @@ const FIELDS = [
   'wbsNodeId',
   'specSection',
   'countryOfOrigin',
+  'sampleDescription',
   'drawingRef',
   // What a material sample is asked for besides.
   'sample',

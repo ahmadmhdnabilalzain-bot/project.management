@@ -67,10 +67,10 @@ export const ownWork = () =>
     'You helped to prepare this, so someone else has to review it.',
   );
 
-export const notTheAdviser = () =>
+export const noLongerTheReviewer = () =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.notAllowed,
-    'The HSE review is answered by the consultant’s HSE adviser.',
+    'Your role on the project no longer answers this review.',
   );
 
 /** A step of the review would have nobody to take it: names the company and the missing right. */

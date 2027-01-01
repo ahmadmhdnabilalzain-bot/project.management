@@ -185,7 +185,11 @@ describe('sending a sample', () => {
   });
 
   it('asks a draft made without details for them', async () => {
-    const id = await create({ kind: 'material_sample', countryOfOrigin: undefined });
+    const id = await create({
+      kind: 'material_sample',
+      countryOfOrigin: undefined,
+      sampleDescription: 'Porcelain, matt.',
+    });
     await addFile(id, 'sample_submitted');
 
     const early = await command('engineer', id, 'submit');

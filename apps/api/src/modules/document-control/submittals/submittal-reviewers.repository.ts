@@ -1,4 +1,5 @@
-import { takesStep } from './domain/review-chain.js';
+import { type ReviewStepKey, takesStep } from './domain/review-chain.js';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
   organisations,
@@ -68,16 +69,23 @@ export class SubmittalReviewersRepository {
    * principal by the session's own rule, and the policy answers as it would on the request. So a
    * step never goes to somebody the request would refuse (RULINGS §26).
    */
-  /** Whether the user's seat still holds the HSE adviser's role. */
-  async mayStillAdvise(
+  /**
+   * Whether the user's seat is still offered the step. A step's candidates are fixed when it opens;
+   * the roles that chose them are asked for again when it is decided.
+   */
+  async mayStillTake(
     tx: TenantTransaction,
-    tenantId: string,
-    userId: string,
-    projectId: string,
+    seat: { readonly tenantId: string; readonly userId: string; readonly projectId: string },
+    kind: SubmittalKind,
+    stepKey: ReviewStepKey,
   ): Promise<boolean> {
-    const seat = await this.participations.findSeat(tx, tenantId, userId, projectId);
-    const roles = seat?.roles.map((role) => role.roleKey) ?? [];
-    return takesStep('method_statement', 'hseReview', roles);
+    const found = await this.participations.findSeat(
+      tx,
+      seat.tenantId,
+      seat.userId,
+      seat.projectId,
+    );
+    return takesStep(kind, stepKey, found?.roles.map((role) => role.roleKey) ?? []);
   }
 
   async eligible(tx: TenantTransaction, search: ReviewerSearch): Promise<string[]> {

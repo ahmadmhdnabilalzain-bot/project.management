@@ -30,6 +30,7 @@ import {
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
+  badReference,
   notAllowed,
   noReviewer,
   notFound,
@@ -72,7 +73,7 @@ export interface SubmitTarget {
 }
 
 export interface SubmitDependencies {
-  readonly repository: Pick<SubmittalRepository, 'find'>;
+  readonly repository: Pick<SubmittalRepository, 'find' | 'activityExists'>;
   readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'eligible'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
@@ -155,6 +156,14 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
+    // Chosen when it was written; the programme may have archived it since.
+    const { activityNodeId } = draft;
+    if (
+      activityNodeId &&
+      !(await this.dependencies.repository.activityExists(tx, projectId, activityNodeId))
+    ) {
+      throw badReference('activity');
+    }
     // Resolved again: the index may have gained or retired the section since the draft was saved.
     const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
