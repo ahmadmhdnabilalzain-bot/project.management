@@ -2,6 +2,7 @@ import type { Company, Member, OpenInvitation } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -21,6 +22,7 @@ import { useCompanyName } from './company-name';
 import { ConfirmDialog } from './confirm-dialog';
 import { InvitationDialog, type InvitationAsk, type InviteAs } from './invitation-dialog';
 import { useCompanies, useInvitations, useMembers, useTakeAway } from './queries';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export function CompanyPage() {
   const { t } = useTranslation('setup');
@@ -33,6 +35,7 @@ export function CompanyPage() {
 
   const breadcrumbs = [{ label: t('company.back'), to: '/set-up/companies' }, { label: title }];
   if (companies.isPending) return <Skeleton />;
+  if (isRefusal(companies.error)) return <NotFoundPage />;
   if (companies.error && companies.data === undefined) {
     return <ErrorState error={companies.error} onRetry={() => void companies.refetch()} />;
   }

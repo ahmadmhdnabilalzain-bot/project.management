@@ -255,3 +255,27 @@ describe('the review points of the screens', () => {
     });
   });
 });
+
+describe('a person the server refuses', () => {
+  const refused = (status: number) => {
+    const error = new ApiError({
+      code: status === 404 ? 'NOT_FOUND' : 'FORBIDDEN',
+      message: 'refused',
+      operation: 'getInspectionRequest',
+      status,
+    });
+    return { call: vi.fn(() => Promise.reject(error)) } as unknown as ApiClient;
+  };
+
+  it.each([
+    ['the register', 404, LIST],
+    ['the register', 403, LIST],
+    ['a record', 404, `${LIST}/019b0000-0000-7000-8000-000000000001`],
+    ['a record', 403, `${LIST}/019b0000-0000-7000-8000-000000000001`],
+  ])('is_told_%s_is_not_found_on_%d', async (_page, status, path) => {
+    await renderApp({ path, apiClient: refused(status) });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

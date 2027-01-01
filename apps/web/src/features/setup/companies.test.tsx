@@ -205,3 +205,22 @@ describe('one company', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 });
+
+describe('a set-up page the server refuses', () => {
+  it.each([
+    ['the register', '/set-up/companies'],
+    ['a company', guestPage],
+  ])('is_not_found_on_%s', async (_page, path) => {
+    await open(path, fakeSetup({ readRefusal: refusal(404, 'NOT_FOUND', 'listCompanies') }));
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('offers_to_try_again_on_any_other_failure', async () => {
+    const failure = refusal(409, 'CONFLICT', 'listCompanies');
+    await open('/set-up/companies', fakeSetup({ readRefusal: failure }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});

@@ -3,13 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useApiClient } from '../../api/api-client-context';
 import { unexpectedAnswer } from '../../api/answers';
-import { ApiError } from '../../api/errors';
+import { isRefusal } from '../../api/errors';
 import { onDraftsChanged, openOutbox } from './offline/session';
 
 /** A refusal is an answer, unlike a lost signal. Hidden and missing look the same. */
-const isRefusal = (error: unknown) =>
-  error instanceof ApiError && (error.status === 404 || error.status === 403);
-
 /**
  * What the form offers, or `null` when the server refuses it to this person. Kept in memory for as
  * long as the page lives, so a lost signal keeps whichever of the two was last answered.

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { testUser } from '../../test/fake-api';
+import { refusal, testUser } from '../../test/fake-api';
 import {
   company,
   fakeSetup,
@@ -177,5 +177,19 @@ describe('projects', () => {
     expect(await screen.findByText('Gulf Build', { selector: 'bdi' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Appoint|Activate/ })).not.toBeInTheDocument();
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('a projects page the server refuses', () => {
+  it.each([
+    ['the list', '/set-up/projects'],
+    ['a project', projectPage],
+    ['a participant', `${projectPage}/companies/0190c7a1-0000-7000-8000-00000000dead`],
+  ])('is_not_found_on_%s', async (_page, path) => {
+    const failure = refusal(404, 'NOT_FOUND', 'listProjects');
+    await open(path, fakeSetup({ readRefusal: failure }));
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

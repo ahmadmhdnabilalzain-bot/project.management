@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -18,6 +19,7 @@ import { CompanyDialog } from './company-dialog';
 import { useCompanyName } from './company-name';
 import { useCompanies } from './queries';
 import { SetupTabs } from './setup-tabs';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export function CompaniesPage() {
   const { t } = useTranslation(['setup', 'shell']);
@@ -62,6 +64,8 @@ export function CompaniesPage() {
       cell: (company) => t(company.canSignIn ? 'companies.canSignIn' : 'companies.recordOnly'),
     },
   ];
+
+  if (isRefusal(companies.error)) return <NotFoundPage />;
 
   return (
     <>

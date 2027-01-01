@@ -77,6 +77,13 @@ describe('the meeting schedule', () => {
     ).toBeDefined();
   });
 
+  it('is not found for a person who may not see the project’s meetings at all', async () => {
+    await open(LIST, { list: refusal(404, 'NOT_FOUND', 'listMeetings') });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('offers to try again when the list cannot be read', async () => {
     await open(LIST, { list: refusal(500, 'INTERNAL_ERROR', 'listMeetings') });
 

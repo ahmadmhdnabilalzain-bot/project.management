@@ -2,6 +2,7 @@ import type { ListedSeat, Participation } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Button,
   DataTable,
@@ -25,6 +26,7 @@ import {
 } from './queries';
 import { useRoleName } from './role-name';
 import { SeatDialog } from './seat-dialog';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export function ParticipantPage() {
   const { t } = useTranslation('setup');
@@ -45,6 +47,7 @@ export function ParticipantPage() {
   ];
 
   if (participations.isPending || projects.isPending) return <Skeleton />;
+  if (isRefusal(participations.error) || isRefusal(projects.error)) return <NotFoundPage />;
   if (participations.error && participations.data === undefined) {
     return (
       <ErrorState error={participations.error} onRetry={() => void participations.refetch()} />

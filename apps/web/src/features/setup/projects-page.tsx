@@ -2,6 +2,7 @@ import type { Project } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Button,
   DataTable,
@@ -16,6 +17,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { ProjectDialog } from './project-dialog';
 import { useCompanies, useRegisteredProjects } from './queries';
 import { SetupTabs } from './setup-tabs';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export function ProjectsPage() {
   const { t } = useTranslation('setup');
@@ -43,6 +45,8 @@ export function ProjectsPage() {
       cell: (project) => <bdi dir="ltr">{project.code}</bdi>,
     },
   ];
+
+  if (isRefusal(projects.error)) return <NotFoundPage />;
 
   return (
     <>

@@ -2,6 +2,7 @@ import type { Participation } from '@pm/contracts';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -19,6 +20,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { AppointDialog } from './appoint-dialog';
 import { useParticipantName } from './company-name';
 import { useAppointment, useCompanies, useParticipations, useRegisteredProjects } from './queries';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 const STATUS = {
   invited: { label: 'project.statusInvited', tone: 'warning' },
@@ -38,6 +40,7 @@ export function ProjectPage() {
   const breadcrumbs = [{ label: t('projects.title'), to: '/set-up/projects' }, { label: title }];
 
   if (projects.isPending) return <Skeleton />;
+  if (isRefusal(projects.error)) return <NotFoundPage />;
   if (projects.error && projects.data === undefined) {
     return <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />;
   }

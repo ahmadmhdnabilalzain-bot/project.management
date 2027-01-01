@@ -2,6 +2,7 @@ import { INSPECTION_STATUSES, type InspectionStatus } from '@pm/contracts';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -19,6 +20,7 @@ import { NodePath } from './node-path';
 import { useCreateInspection, useInspectionChoices, useInspectionList } from './queries';
 import { RequestDialog } from './request-dialog';
 import { useSlotTime } from './slot-time';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export const INSPECTION_PATH = '/projects/$projectId/quality/inspections/$inspectionId';
 
@@ -40,6 +42,8 @@ export function InspectionsPage() {
 
   const openRecord = (inspectionId: string) =>
     navigate({ to: INSPECTION_PATH, params: { projectId, inspectionId } });
+
+  if (isRefusal(list.error)) return <NotFoundPage />;
 
   return (
     <>
