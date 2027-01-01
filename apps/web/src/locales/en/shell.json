@@ -14,6 +14,7 @@
     "theme": "Theme"
   },
   "nav": {
+    "snags": "Snags",
     "label": "Main navigation",
     "status": "System status",
     "home": "Home",
@@ -56,6 +57,7 @@
     "partMissing": "This part could not be loaded. Load the page again once you have a signal."
   },
   "section": {
+    "snags": "Defects on site, until they are accepted.",
     "documentControl": "Drawings and their revisions.",
     "quality": "Inspection requests and their results.",
     "submittals": "Materials and shop drawings sent for review.",

@@ -62,6 +62,15 @@ export function ClipboardCheckIcon({ className = small }: IconProps) {
   );
 }
 
+/** A flag on a pin: a defect marked where it is. */
+export function SnagIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M6 21V4h11l-2.5 4L17 12H6" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (

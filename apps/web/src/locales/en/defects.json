@@ -1,0 +1,133 @@
+{
+  "snags": {
+    "title": "Snags",
+    "description": "Log a defect, give it out, and follow it until it is accepted.",
+    "emptyTitle": "No snags",
+    "emptyBody": "A snag shows here once someone logs it.",
+    "noMatch": "No snag matches the filters",
+    "more": "Show more",
+    "loadFailed": "The snags could not be loaded",
+    "allRounds": "All rounds",
+    "allStatuses": "All statuses"
+  },
+  "snag": {
+    "new": "Log a snag",
+    "newTitle": "New snag",
+    "edit": "Change",
+    "editTitle": "Change the snag",
+    "save": "Save snag",
+    "round": "Round",
+    "status": "Status",
+    "what": "What is wrong",
+    "details": "Details",
+    "discipline": "Discipline",
+    "place": "Place",
+    "priority": "Priority",
+    "priorityValue": "Priority {{value}}",
+    "priorityOption": "Priority {{value}} (days to repair: {{days}})",
+    "criticality": "Criticality",
+    "criticalityOption": {
+      "normal": "Normal",
+      "critical": "Critical"
+    },
+    "criticalMark": "Critical",
+    "loggedBy": "Logged by",
+    "assignedTo": "Assigned to",
+    "repairedBy": "Repaired by",
+    "unassigned": "Not assigned",
+    "due": "Due",
+    "dueOn": "Due {{date}}",
+    "noDue": "Set when assigned",
+    "state": {
+      "open": "Open",
+      "assigned": "Assigned",
+      "rectified": "Repaired",
+      "verified": "Checked",
+      "accepted": "Accepted"
+    }
+  },
+  "round": {
+    "new": "New round",
+    "title": "New round of snagging",
+    "nameEn": "Name in English",
+    "nameAr": "Name in Arabic (optional)",
+    "place": "Building, floor or zone",
+    "save": "Open round"
+  },
+  "assign": {
+    "open": "Assign",
+    "title": "Who puts it right?",
+    "company": "Company whose work it is",
+    "fixer": "Main contractor that repairs it",
+    "fixerHint": "That company has no sign-in, so a main contractor answers for it.",
+    "save": "Assign"
+  },
+  "decision": {
+    "comment": "Comment",
+    "commentHint": "Needed when the repair is sent back.",
+    "return": "Send back",
+    "assigned": {
+      "title": "Report the repair",
+      "body": "Add a photo of the repair first, then report it.",
+      "pass": "Report repaired"
+    },
+    "rectified": {
+      "title": "Check the repair",
+      "body": "Look at the place and the photos.",
+      "pass": "Repair is good"
+    },
+    "verified": {
+      "title": "Accept the repair",
+      "body": "Accepting closes the snag.",
+      "pass": "Accept"
+    }
+  },
+  "files": {
+    "title": "Photos",
+    "none": "No photos yet",
+    "add": "Add a photo",
+    "loadFailed": "The photos could not be loaded",
+    "download": "Download",
+    "downloadName": "Download {{name}}",
+    "downloadFailed": "The photo could not be downloaded",
+    "sending": "Sending: {{percent}}%",
+    "confirming": "Confirming…",
+    "progress": "Upload progress",
+    "failed": "The photo was not added",
+    "failedBody": "Check the signal and add it again.",
+    "status": {
+      "pending_upload": "Not sent",
+      "quarantined": "Being checked",
+      "clean": "Checked",
+      "infected": "Unsafe",
+      "scan_failed": "Check failed",
+      "rejected": "Refused",
+      "deleted": "Removed"
+    }
+  },
+  "burndown": {
+    "title": "Open snags by day",
+    "day": "Day",
+    "open": "Open",
+    "none": "Nothing logged in this round yet",
+    "loadFailed": "The figures could not be loaded"
+  },
+  "history": {
+    "title": "History"
+  },
+  "form": {
+    "close": "Close",
+    "choose": "Choose",
+    "required": "This is needed"
+  },
+  "problem": {
+    "title": "That was not done",
+    "stale": "Someone changed it meanwhile. Read it again, then retry.",
+    "other": "Read the reason below, put it right and try again.",
+    "SNAG_NOT_EDITABLE": "The repair is reported, so the snag is no longer changed.",
+    "SNAG_NOT_OPEN": "Only an open snag is assigned.",
+    "SNAG_NO_CHECKER": "Nobody else on this project can take the next step. Ask for a person with that role to be added.",
+    "SNAG_RECTIFICATION_PHOTO_REQUIRED": "Add a photo of the repair, taken after the snag was assigned.",
+    "REFERENCE_INVALID": "A choice is no longer valid. Close this and choose again."
+  }
+}

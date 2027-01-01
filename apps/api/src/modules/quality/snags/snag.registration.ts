@@ -60,7 +60,7 @@ export function describeSnags(
             title: row.title,
             status: row.status,
             dueDate: row.dueOn,
-            deepLink: `/projects/${projectId}/quality/snags/${row.id}`,
+            deepLink: `/projects/${projectId}/snags/${row.id}`,
           };
           return [row.id, presentation] as const;
         });

@@ -44,6 +44,7 @@ export {
   RfiIcon,
   SubmittalIcon,
   SlidersIcon,
+  SnagIcon,
   WeatherIcon,
   type IconComponent,
   type IconProps,
