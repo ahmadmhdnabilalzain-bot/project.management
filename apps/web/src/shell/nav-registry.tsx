@@ -80,6 +80,8 @@ export type NavEntry = NavEntryBase &
         readonly scope: 'project';
         /** One line saying what the section is for. */
         readonly descriptionKey?: ParseKeys<'shell'>;
+        /** A tool over the other sections, not one of its own: shown only when one of them is. */
+        readonly needsSection?: boolean;
       }
   );
 

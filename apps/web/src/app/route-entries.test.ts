@@ -106,6 +106,7 @@ describe('route entries', () => {
       'quality',
       'rfi',
       'rfis',
+      'search',
       'set-up',
       'set-up-companies',
       'set-up-company',

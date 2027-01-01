@@ -48,5 +48,8 @@ export function useVisibleEntries(): readonly VisibleEntry[] {
       return inProject ? linked(entry.to, projectId) : [];
     });
   const replaced = new Set(visible.map(({ entry }) => entry.replaces));
-  return visible.filter(({ entry }) => !replaced.has(entry.id));
+  const shown = visible.filter(({ entry }) => !replaced.has(entry.id));
+  const isTool = ({ entry }: VisibleEntry) => entry.scope === 'project' && entry.needsSection;
+  const hasSection = shown.some((one) => one.entry.scope === 'project' && !isTool(one));
+  return hasSection ? shown : shown.filter((one) => !isTool(one));
 }
