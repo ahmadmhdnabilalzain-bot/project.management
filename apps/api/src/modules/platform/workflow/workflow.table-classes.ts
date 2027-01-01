@@ -18,5 +18,6 @@ export const tableClasses: AreaTableClasses = {
   con_workflow_decision: 'CON',
   con_workflow_timer: 'CON',
   work_item: 'PRV',
+  workflow_delegation: 'PRV',
   con_work_item: 'CON',
 };

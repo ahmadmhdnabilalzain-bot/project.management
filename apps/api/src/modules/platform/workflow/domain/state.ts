@@ -61,6 +61,8 @@ export interface DecisionState {
   readonly stepKey: string;
   readonly cycle: number;
   readonly actorId: string | null;
+  /** Whose step the actor took as their delegate; null when they acted in their own name. */
+  readonly actingForId: string | null;
   /** The organisation the actor decided for; null with a null actor. */
   readonly actorOrganisationId: string | null;
   readonly outcome: WorkflowStepOutcome;

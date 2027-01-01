@@ -19,6 +19,13 @@ import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
+import { DelegationCommands } from './delegation.commands.js';
+import { DelegationController } from './delegation.controller.js';
+import { DelegationService } from './delegation.service.js';
+import { DelegationRepository } from './persistence/delegation-repository.js';
+import { WorkItemGateway } from './persistence/work-item-gateway.js';
+import { Database } from '../../../platform/database/database.js';
+import { systemClock } from '../../../platform/events/clock.js';
 import { StepReassignCommands } from './step-reassign.commands.js';
 import { StepReassignService } from './step-reassign.service.js';
 import { ProjectTemplates } from './project-templates.js';
@@ -41,7 +48,7 @@ const LOG_CONTEXT = 'Workflow';
  */
 @Module({
   imports: [IdempotencyModule, SigningModule],
-  controllers: [WorkflowDecisionController],
+  controllers: [WorkflowDecisionController, DelegationController],
   providers: [
     // A factory, so that each application has its own registry: it is sealed at its start.
     { provide: WORKFLOW_RECORD_TYPES, useValue: WORKFLOW_ENGINE_RECORD_TYPES },
@@ -135,6 +142,34 @@ const LOG_CONTEXT = 'Workflow';
         logger: PinoLogger,
       ): StepDecisionCommands =>
         new StepDecisionCommands({ decisions, engine, signing, idempotency, logger }),
+    },
+    {
+      provide: DelegationCommands,
+      inject: [
+        WorkflowEngineService,
+        IdempotencyService,
+        Database,
+        AuditWriter,
+        getLoggerToken(LOG_CONTEXT),
+      ],
+      useFactory: (
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        database: Database,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): DelegationCommands => {
+        const delegations = new DelegationService({
+          engine,
+          delegations: new DelegationRepository(),
+          templates: new TemplateRepository(),
+          workItems: new WorkItemGateway(),
+          audit,
+          logger,
+          clock: systemClock,
+        });
+        return new DelegationCommands(delegations, idempotency, database);
+      },
     },
     {
       provide: StepReassignCommands,

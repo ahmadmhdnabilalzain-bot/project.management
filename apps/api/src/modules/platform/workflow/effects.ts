@@ -10,12 +10,19 @@ import {
 } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { EventActor, Outbox } from '../../../platform/events/outbox.js';
+import { dubaiDateOf } from '../../../platform/calendar/index.js';
+import type { Clock } from '../../../platform/events/clock.js';
 import {
+  type Candidate,
+  delegatesOf,
   eligibleCandidates,
   type WorkflowDefinition,
   type WorkflowEffect,
   type WorkflowState,
 } from './domain/index.js';
+import { flattenSteps } from './domain/definition.js';
+import { eligibleOf } from './domain/rules.js';
+import type { DelegationRepository } from './persistence/delegation-repository.js';
 import type { WorkItemGateway } from './persistence/work-item-gateway.js';
 import type { ClassKey } from './persistence/tables.js';
 
@@ -47,6 +54,8 @@ export class EffectApplier {
   constructor(
     private readonly outbox: Outbox,
     private readonly workItems: WorkItemGateway,
+    private readonly delegations: DelegationRepository,
+    private readonly clock: Clock,
   ) {}
 
   async apply(tx: TenantTransaction, context: EffectContext): Promise<void> {
@@ -157,7 +166,7 @@ export class EffectApplier {
     const step = stepOf(after, stepId);
     const owners =
       step.awaitingSince === null
-        ? eligibleCandidates(after, context.definition, stepId)
+        ? await this.withDelegates(tx, context, stepId)
         : [{ userId: after.submitterId, organisationId: after.submitterOrganisationId }];
     for (const owner of new Map(owners.map((c) => [c.userId, c])).values()) {
       await this.workItems.open(tx, {
@@ -173,6 +182,30 @@ export class EffectApplier {
       });
     }
     return step;
+  }
+
+  /** The step's people, and whoever of theirs stands in for them today. */
+  private async withDelegates(
+    tx: TenantTransaction,
+    context: EffectContext,
+    stepId: string,
+  ): Promise<readonly Candidate[]> {
+    const { after, definition } = context;
+    const owners = eligibleCandidates(after, definition, stepId);
+    const step = stepOf(after, stepId);
+    const entry = flattenSteps(definition).find((found) => found.step.key === step.key);
+    const today = dubaiDateOf(this.clock.now());
+    const standIns: Candidate[] = [];
+    for (const organisationId of new Set(step.candidates.map((c) => c.organisationId))) {
+      const links = await this.delegations.inForce(tx, organisationId, today, after.templateKey);
+      for (const candidate of step.candidates) {
+        if (candidate.organisationId !== organisationId) continue;
+        for (const userId of delegatesOf(links, candidate.userId)) {
+          standIns.push({ userId, organisationId });
+        }
+      }
+    }
+    return entry === undefined ? owners : [...owners, ...eligibleOf(after, entry, standIns)];
   }
 
   private async emitStep(

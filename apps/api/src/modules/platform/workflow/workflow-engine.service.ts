@@ -18,7 +18,11 @@ import {
   withdrawBySystem,
   withdrawReturned,
 } from './domain/index.js';
-import type { DeemedWithheldReason } from './domain/state.js';
+import { actingForOf } from './domain/delegation.js';
+import type { DeemedWithheldReason, StepState } from './domain/state.js';
+import type { ActorContext } from './ports.js';
+import { dubaiDateOf } from '../../../platform/calendar/index.js';
+import { DelegationRepository } from './persistence/delegation-repository.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
 import type {
   DecideCommand,
@@ -88,15 +92,16 @@ export type {
 export class WorkflowEngineService {
   private readonly finisher: TransitionFinisher;
   private readonly clock: Clock;
+  private readonly delegations = new DelegationRepository();
   private readonly newId: () => string;
 
   constructor(private readonly options: WorkflowEngineOptions) {
+    this.clock = options.clock ?? systemClock;
     this.finisher = new TransitionFinisher(
-      new EffectApplier(options.outbox, options.workItems),
+      new EffectApplier(options.outbox, options.workItems, this.delegations, this.clock),
       options.audit,
       options.logger,
     );
-    this.clock = options.clock ?? systemClock;
     this.newId = options.newId ?? randomUUID;
   }
 
@@ -197,6 +202,12 @@ export class WorkflowEngineService {
       {
         stepId: command.stepId,
         actorId: command.actor.userId,
+        actingForId: await this.actingFor(
+          tx,
+          state.templateKey,
+          state.steps.find((step) => step.id === command.stepId),
+          command.actor,
+        ),
         actorOrganisationId: command.actor.organisationId,
         outcome: command.outcome,
         comment,
@@ -206,15 +217,44 @@ export class WorkflowEngineService {
     );
   }
 
+  /**
+   * Whose step this person takes as their delegate today, or null when they are a candidate
+   * themselves or nobody's delegate.
+   */
+  async actingFor(
+    tx: TenantTransaction,
+    templateKey: string,
+    step: Pick<StepState, 'candidates'> | undefined,
+    actor: Pick<ActorContext, 'userId' | 'organisationId'>,
+  ): Promise<string | null> {
+    const candidateIds = (step?.candidates ?? [])
+      .filter((candidate) => candidate.organisationId === actor.organisationId)
+      .map((candidate) => candidate.userId);
+    if (candidateIds.length === 0 || candidateIds.includes(actor.userId)) {
+      return null;
+    }
+    const today = dubaiDateOf(this.clock.now());
+    const links = await this.delegations.inForce(tx, actor.organisationId, today, templateKey);
+    return actingForOf(links, candidateIds, actor.userId);
+  }
+
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
     const comment = this.checkedComment(command.comment);
-    return this.mutate(tx, command, 'workflow.decide', (loaded, template, deps) =>
-      decideStep(
+    let detail: AuditDetail | undefined;
+    const run = async (loaded: LoadedInstance, template: StoredTemplate, deps: EngineDeps) => {
+      const step = loaded.state.steps.find((candidate) => candidate.id === command.stepId);
+      const actingForId = await this.actingFor(tx, loaded.state.templateKey, step, command.actor);
+      detail =
+        actingForId === null
+          ? undefined
+          : { before: {}, after: { stepId: command.stepId, actingFor: actingForId } };
+      return decideStep(
         loaded.state,
         template.definition,
         {
           stepId: command.stepId,
           actorId: command.actor.userId,
+          actingForId,
           actorOrganisationId: command.actor.organisationId,
           outcome: command.outcome,
           signatureEventId: command.signatureEventId,
@@ -222,8 +262,9 @@ export class WorkflowEngineService {
           comment,
         },
         deps,
-      ),
-    );
+      );
+    };
+    return this.mutate(tx, command, 'workflow.decide', run, 'pinned', () => detail);
   }
 
   /**
@@ -235,28 +276,32 @@ export class WorkflowEngineService {
     command: ClarificationRequestCommand,
   ): Promise<WorkflowSnapshot> {
     const question = this.checkedText('comment', command.comment);
-    return this.mutate(
-      tx,
-      command,
-      'workflow.clarification_requested',
-      (loaded, template, deps) =>
-        Promise.resolve(
-          requestClarification(
-            loaded.state,
-            template.definition,
-            {
-              stepId: command.stepId,
-              actorId: command.actor.userId,
-              actorOrganisationId: command.actor.organisationId,
-              expectedStepRowVersion: command.expectedStepRowVersion,
-              comment: question.text,
-            },
-            deps,
-          ),
-        ),
-      'pinned',
-      () => ({ before: {}, after: { stepId: command.stepId, questionSha256: question.sha256 } }),
-    );
+    let actingForId: string | null = null;
+    const ask = async (loaded: LoadedInstance, template: StoredTemplate, deps: EngineDeps) => {
+      const step = loaded.state.steps.find((candidate) => candidate.id === command.stepId);
+      actingForId = await this.actingFor(tx, loaded.state.templateKey, step, command.actor);
+      return requestClarification(
+        loaded.state,
+        template.definition,
+        {
+          stepId: command.stepId,
+          actorId: command.actor.userId,
+          actingForId,
+          actorOrganisationId: command.actor.organisationId,
+          expectedStepRowVersion: command.expectedStepRowVersion,
+          comment: question.text,
+        },
+        deps,
+      );
+    };
+    return this.mutate(tx, command, 'workflow.clarification_requested', ask, 'pinned', () => ({
+      before: {},
+      after: {
+        stepId: command.stepId,
+        questionSha256: question.sha256,
+        ...(actingForId === null ? {} : { actingFor: actingForId }),
+      },
+    }));
   }
 
   /** The module calls this when the submitter answers: the same step and cycle go on. */

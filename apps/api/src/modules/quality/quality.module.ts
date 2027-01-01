@@ -44,14 +44,19 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
       useFactory: (repository: InspectionRepository, engine: WorkflowEngineService) =>
         new InspectionReads(repository, async (tx, instanceId, organisationId, userId) => {
           const { state } = await engine.get(tx, instanceId);
-          const step = state.steps.find(
-            (one) =>
-              one.status === 'open' &&
-              one.candidates.some(
-                (candidate) =>
-                  candidate.userId === userId && candidate.organisationId === organisationId,
-              ),
-          );
+          const actor = { userId, organisationId };
+          let step;
+          for (const one of state.steps.filter((candidate) => candidate.status === 'open')) {
+            const own = one.candidates.some(
+              (candidate) =>
+                candidate.userId === userId && candidate.organisationId === organisationId,
+            );
+            // A delegate sees the step they stand in for as theirs to decide.
+            if (own || (await engine.actingFor(tx, state.templateKey, one, actor)) !== null) {
+              step = one;
+              break;
+            }
+          }
           return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
         }),
     },

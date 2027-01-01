@@ -3,6 +3,7 @@ export * from './clarification.js';
 export * from './conditions.js';
 export * from './decide.js';
 export * from './definition.js';
+export * from './delegation.js';
 export * from './errors.js';
 export * from './reassign.js';
 export * from './recall.js';

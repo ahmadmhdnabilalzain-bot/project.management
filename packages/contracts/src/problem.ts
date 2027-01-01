@@ -184,6 +184,8 @@ export const PROBLEM_CODES = {
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: the decision would leave another step of the group with nobody who may take it. */
   decisionWouldStrandStep: 'DECISION_WOULD_STRAND_STEP',
+  /** 422: the delegate is the caller, of another company, or the dates are over. */
+  delegationNotEligible: 'DELEGATION_NOT_ELIGIBLE',
   /** 422: the step has used every question to the submitter that its template allows. */
   clarificationLimitReached: 'CLARIFICATION_LIMIT_REACHED',
   /** 422: a step cannot be reassigned, because nobody who holds its role may take it. */

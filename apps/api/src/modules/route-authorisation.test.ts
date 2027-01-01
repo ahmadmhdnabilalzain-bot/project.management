@@ -67,6 +67,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'DelegationController.create':
+    "DelegationService.assertMayDelegate: approval_step:delegate, and only one's own steps.",
+  'DelegationController.revoke':
+    "DelegationService.assertMayDelegate, then 404 unless the delegation is the caller's own.",
   'SignatureChallengeController.create':
     'StepDecisionService.assertMaySign: the decision permission of the step, then signature:create.',
   'WorkflowDecisionController.reassign':

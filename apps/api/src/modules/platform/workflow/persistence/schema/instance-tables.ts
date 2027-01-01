@@ -405,6 +405,7 @@ const decisionColumns = () => ({
   cycle: integer('cycle').notNull(),
   /** Null only for the system's `deemed_accepted`. */
   actorId: uuid('actor_id'),
+  actingForUserId: uuid('acting_for_user_id'),
   /** The organisation the actor decided for; null with a null actor. */
   actorOrganisationId: uuid('actor_organisation_id'),
   outcome: text('outcome').notNull(),

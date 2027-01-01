@@ -16,6 +16,8 @@ import { pauseClock, resumeClock } from './timers.js';
 export interface ClarificationRequestInput {
   readonly stepId: string;
   readonly actorId: string;
+  /** Whose step the actor takes as their delegate. */
+  readonly actingForId?: string | null | undefined;
   readonly actorOrganisationId: string;
   readonly expectedStepRowVersion?: number | undefined;
   /** The question. */
@@ -61,7 +63,9 @@ export function requestClarification(
       { limit },
     );
   }
-  const rule = violatedRule(current, entry, input.actorId);
+  const rule =
+    violatedRule(current, entry, input.actorId) ??
+    (input.actingForId ? violatedRule(current, entry, input.actingForId) : null);
   if (rule !== null) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.segregationOfDuties,

@@ -206,6 +206,12 @@ export class StepDecisionService {
     // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
     const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
       definition.permission) as Permission;
+    const actingFor = await this.dependencies.engine.actingFor(
+      tx,
+      state.templateKey,
+      step,
+      request.actor,
+    );
     const resource: ResourceContext = {
       ...(await module.policyResource(tx, record)),
       tenantId: state.tenantId,
@@ -217,7 +223,9 @@ export class StepDecisionService {
           // A person is assigned for one company, and may hold seats in others.
           assigneeUserIds: step.candidates
             .filter((candidate) => candidate.organisationId === request.actor.organisationId)
-            .map((candidate) => candidate.userId),
+            .map((candidate) => candidate.userId)
+            // A delegate is assigned for as long as the delegation runs; their own permissions decide.
+            .concat(actingFor === null ? [] : [request.actor.userId]),
           assigneeRoleIds: [],
         },
       },

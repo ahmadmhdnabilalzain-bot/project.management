@@ -111,6 +111,7 @@ export async function fireTimer(
         stepKey: step.key,
         cycle: state.cycle,
         actorId: null,
+        actingForId: null,
         actorOrganisationId: null,
         outcome: 'deemed_accepted',
         signatureEventId: null,

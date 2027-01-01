@@ -285,3 +285,20 @@ step stays open in the same cycle and its work item moves to the submitter. Wher
 `sla.pauseOn` names `request_clarification`, the clock stops: timers wait as `paused` and go on
 with the business time that was left. The questions and answers are kept on the step,
 append-only in the database. An assignee may decide without waiting.
+
+## Delegation
+
+A person hands their steps to a colleague of the same company, with an end date (ADR-0014 D2):
+`POST` and `DELETE /v1/projects/{projectId}/workflow/delegations`.
+
+- Only one's own steps, and only to an active member of the project from the same company.
+- Eligibility is judged when the delegate acts, with the delegate's own permissions. The decision
+  keeps both people: `actor_id` and `acting_for_user_id`. Maker-checker is applied to both.
+- A chain is followed for at most three hops (`domain/delegation.ts`).
+- `workflow_delegation` is PRV. Another company's transaction, such as a submission that opens a
+  reviewer's step, reads only the delegations in force through `workflow_delegations_in_force`.
+- The delegate gets a work item for each step that waits or opens while the delegation runs.
+
+Troubleshooting: "the delegate cannot decide" is answered by the audit rows `workflow.delegated`
+and `workflow.delegation_revoked` on the project, then by the dates (days in the UAE), the template
+key, and the delegate's own role.

@@ -19,6 +19,8 @@ export interface DecideInput {
   readonly actorId: string;
   /** The organisation the actor acts for, from the verified session. */
   readonly actorOrganisationId: string;
+  /** Whose step the actor takes as their delegate; absent when they act in their own name. */
+  readonly actingForId?: string | null | undefined;
   readonly outcome: WorkflowDecisionOutcome;
   readonly signatureEventId?: string | null | undefined;
   /** The step's `row_version` the caller last saw. A mismatch is `STALE_VERSION`. */
@@ -31,7 +33,10 @@ export interface DecideInput {
 export function assertMayActOnStep(
   current: WorkflowState,
   definition: WorkflowDefinition,
-  input: Pick<DecideInput, 'stepId' | 'actorId' | 'actorOrganisationId' | 'expectedStepRowVersion'>,
+  input: Pick<
+    DecideInput,
+    'stepId' | 'actorId' | 'actingForId' | 'actorOrganisationId' | 'expectedStepRowVersion'
+  >,
   deps: EngineDeps,
 ): { readonly existing: StepState; readonly entry: ReturnType<typeof entryFor> } {
   const existing = current.steps.find((step) => step.id === input.stepId);
@@ -47,7 +52,8 @@ export function assertMayActOnStep(
   }
   const assigned = existing.candidates.some(
     (candidate) =>
-      candidate.userId === input.actorId && candidate.organisationId === input.actorOrganisationId,
+      candidate.userId === (input.actingForId ?? input.actorId) &&
+      candidate.organisationId === input.actorOrganisationId,
   );
   if (!assigned) {
     throw new WorkflowRuleError(
@@ -106,7 +112,10 @@ export function assertDecisionAllowed(
   if (entry.step.signatureRequired && !input.signed) {
     throw new WorkflowRuleError(WORKFLOW_RULES.signatureRequired, 'This step needs a signature.');
   }
-  const rule = violatedRule(current, entry, input.actorId);
+  // Delegation cannot launder a maker into a checker: both people are judged.
+  const rule =
+    violatedRule(current, entry, input.actorId) ??
+    (input.actingForId ? violatedRule(current, entry, input.actingForId) : null);
   if (rule !== null) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.segregationOfDuties,
@@ -167,6 +176,7 @@ export async function decideStep(
     stepKey: step.key,
     cycle: state.cycle,
     actorId: input.actorId,
+    actingForId: input.actingForId ?? null,
     actorOrganisationId: input.actorOrganisationId,
     outcome: input.outcome,
     signatureEventId: input.signatureEventId ?? null,

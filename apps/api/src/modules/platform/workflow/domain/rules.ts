@@ -115,7 +115,11 @@ export function resolveActorRef(state: WorkflowState, ref: string): readonly str
       (prior) => prior.stepKey === key || (preparing && prior.stepKey === null),
     ),
     ...state.decisions.filter((decision) => decision.stepKey === key),
-  ].flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId]));
+  ].flatMap((entry) =>
+    [entry.actorId, 'actingForId' in entry ? entry.actingForId : null].filter(
+      (id): id is string => id !== null,
+    ),
+  );
   return [...submittedBefore, ...named];
 }
 
@@ -142,7 +146,11 @@ export function violatedRule(
     const sameStage = state.steps.filter(
       (other) => other.stageIndex === entry.stageIndex && other.status === 'decided',
     );
-    if (sameStage.some((other) => other.decidedBy === actorId)) {
+    const actedFor = state.decisions.some(
+      (decision) =>
+        decision.actingForId === actorId && sameStage.some((other) => other.id === decision.stepId),
+    );
+    if (actedFor || sameStage.some((other) => other.decidedBy === actorId)) {
       return 'distinct_actors';
     }
   }
