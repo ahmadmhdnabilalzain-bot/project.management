@@ -26,6 +26,18 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [HANDOVER_PROBLEM_CODES.holdPointsUnreleased]: 'Hold Points Not Released',
+  [HANDOVER_PROBLEM_CODES.criticalSnagsOpen]: 'Critical Snags Open',
+  [HANDOVER_PROBLEM_CODES.qualityRecordsUnattested]: 'Quality Records Not Attested',
+  [HANDOVER_PROBLEM_CODES.closeoutChecklistEmpty]: 'No Handover Items',
+  [HANDOVER_PROBLEM_CODES.closeoutItemsOpen]: 'Handover Items Open',
+  [HANDOVER_PROBLEM_CODES.mandatoryApprovalMissing]: 'Authority Approval Missing',
+  [HANDOVER_PROBLEM_CODES.authorityOutputsUnverified]: 'Authority Outputs Not Verified',
+  [HANDOVER_PROBLEM_CODES.tocIssuerNotResolved]: 'No Engineer To Certify',
+  [HANDOVER_PROBLEM_CODES.tocScopeOverlap]: 'Certificate Already Open',
+  [HANDOVER_PROBLEM_CODES.tocNotEditable]: 'Certificate Cannot Be Changed',
+  [HANDOVER_PROBLEM_CODES.tocNotWithdrawable]: 'Certificate Cannot Be Withdrawn',
+  [HANDOVER_PROBLEM_CODES.tocCompletionDateInvalid]: 'Completion Date Not Accepted',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
   [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
   [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',

@@ -64,7 +64,7 @@ describe('what refuses the taking over (design 5.4)', () => {
       gate({ package: { met: 0, total: 25, waived: 0 }, openItems: open }),
     );
     expect(refusal).toMatchObject({ code: 'CLOSEOUT_ITEMS_OPEN', params: { openCount: 25 } });
-    expect(refusal?.params.items).toHaveLength(20);
+    expect(refusal?.params['items']).toHaveLength(20);
   });
 
   it('asks for the authority outputs, then for their verification or an attestation', () => {
