@@ -385,6 +385,17 @@ describe('the report once locked', () => {
     });
   });
 
+  it("finds no section of another report, and no line of another company's section", async () => {
+    const { own, theirs } = ids();
+    const other = report.sections.find((one) => one.id === theirs)?.workLines[0];
+    const nowhere = await amend('engineer', randomUUID(), { section: { summaryText: 'Lost' } });
+    const foreign = await amend('engineer', own, {
+      workLines: [{ lineId: other?.id, description: 'Not mine' }],
+    });
+
+    expect([nowhere.statusCode, foreign.statusCode]).toEqual([404, 404]);
+  });
+
   it('shows the amendments to every party that reads the report, and to no other', async () => {
     const read = async (who: Party) => {
       const response = await w.call(who, 'GET', `daily-reports/${report.id}`);
