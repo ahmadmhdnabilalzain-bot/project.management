@@ -38,6 +38,7 @@ import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 import { literally, namableWorkPackages } from './work-package-rule.js';
 import { parentsOf } from './work-package-parents.js';
+import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -70,6 +71,8 @@ export interface NewSubmittal {
 
 /** What a register page is narrowed to. Each list means any of its values. */
 export interface RegisterCriteria {
+  /** Only these records. */
+  readonly ids?: readonly string[] | undefined;
   readonly kinds?: readonly SubmittalKind[] | undefined;
   readonly states?: readonly SubmittalState[] | undefined;
   readonly disciplineCodes?: readonly string[] | undefined;
@@ -291,7 +294,7 @@ export class SubmittalRepository {
       )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
-    const { kinds, states, disciplineCodes, search, waitingOn, reviewLateOn } = criteria;
+    const { ids, kinds, states, disciplineCodes, search, waitingOn, reviewLateOn } = criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
     const state =
@@ -337,8 +340,9 @@ export class SubmittalRepository {
         and(
           isNull(submittals.deletedAt),
           kinds && inArray(submittals.kind, [...kinds]),
+          ids && inArray(submittals.id, [...ids]),
           states && inArray(state, [...states]),
-          disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
+          disciplineCodes && inDisciplines(latest.disciplineCode, disciplineCodes),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
           reviewLateOn === undefined
             ? undefined
