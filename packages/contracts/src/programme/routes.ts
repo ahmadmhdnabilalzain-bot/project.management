@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import {
+  compareProgrammeVersionRoute,
+  listProgrammeVersionsRoute,
+  saveProgrammeVersionRoute,
+} from './versions.js';
 import { programmeNodesSchema, programmeReceiptSchema, programmeSchema } from './schemas.js';
 
 const problem = (description: string) => ({
@@ -143,6 +148,9 @@ export const changeProgrammeOwnerAsHostRoute = defineRoute({
 });
 
 export const PROGRAMME_ROUTES = [
+  saveProgrammeVersionRoute,
+  listProgrammeVersionsRoute,
+  compareProgrammeVersionRoute,
   listProgrammeNodesRoute,
   exportProgrammeXerRoute,
   exportProgrammeMspRoute,

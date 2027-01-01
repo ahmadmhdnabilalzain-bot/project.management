@@ -245,6 +245,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.programmeFileCannotHold]: 'Programme File Cannot Hold',
   [PROBLEM_CODES.programmeFileUnusable]: 'Programme File Unusable',
   [PROBLEM_CODES.programmeOwnerStands]: 'Programme Owner Still Stands',
+  [PROBLEM_CODES.programmeVersionsFull]: 'Programme Versions Full',
   [PROBLEM_CODES.programmeBaselineEmpty]: 'Programme Has No Activities',
   [PROBLEM_CODES.programmeBaselineNotLeaf]: 'Activities Above The Lowest Level',
   [PROBLEM_CODES.programmeBaselineTwoCompanies]: 'Two Companies On One Node',

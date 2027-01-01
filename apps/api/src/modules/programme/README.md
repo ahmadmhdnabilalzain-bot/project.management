@@ -10,6 +10,8 @@ and critical path. Design: `docs/design/programme.md`.
 | `programme.state.ts`      | A change applied to a programme, and its calculation. Pure |
 | `programme.repository.ts` | All SQL                                                    |
 | `programme-owner.*.ts`    | Naming another owner once the owner is no main contractor  |
+| `programme.access.ts`     | Which company reads a programme and which writes it        |
+| `version.*.ts`            | Saved versions and what has moved since one                |
 | `programme.errors.ts`     | The refusals, and those of the calculation mapped to them  |
 | `programme.writer.ts`     | Calendars and the rows that differ                         |
 | `import.*.ts`             | Import of a programme file and writing it back             |

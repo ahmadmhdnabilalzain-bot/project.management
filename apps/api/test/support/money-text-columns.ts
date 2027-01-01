@@ -56,6 +56,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'programme_activity.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
   'programme_activity.status': { notFreeText: 'CHECK list' },
   'programme_link.type': { notFreeText: 'CHECK list' },
+  'programme_version.name': { guardedBy: 'saveProgrammeVersionSchema.name' },
+  // Copies of programme_activity; only the service writes them, from the guarded columns.
+  'programme_version_activity.code': { guardedBy: 'programmeActivityInputSchema.code' },
+  'programme_version_activity.name_ar': { guardedBy: 'programmeActivityInputSchema.nameAr' },
+  'programme_version_activity.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
   'progress_entry.correction_reason': {
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },

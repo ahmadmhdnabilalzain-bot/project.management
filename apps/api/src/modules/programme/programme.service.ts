@@ -20,6 +20,7 @@ import { readCalendar } from '../../platform/calendar/calendar-admin.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ProgressRepository } from '../progress/progress.repository.js';
+import { assertNotAnotherContractor, assertOwner } from './programme.access.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeRepository, ProgrammeRow } from './programme.repository.js';
 import {
@@ -44,13 +45,6 @@ export interface ProgrammeDeps {
   readonly audit: Pick<AuditWriter, 'record'>;
 }
 
-/** Only the company that started the programme writes it; to another it is not there. */
-function assertOwner(caller: ProgrammeCaller, ownerOrgId: string): void {
-  if (caller.orgId !== ownerOrgId) {
-    throw new ProgrammeError('notFound', 'The project has no programme.');
-  }
-}
-
 interface Loaded {
   readonly state: ProgrammeState;
   readonly stored: ReadonlyMap<string, ProgrammeActivity>;
@@ -68,7 +62,7 @@ export class ProgrammeService {
 
   async get(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string): Promise<Programme> {
     const { ownerOrgId, ...row } = await this.require(tx, projectId, 'share');
-    await this.assertNotAnotherContractor(tx, caller, projectId, ownerOrgId);
+    await assertNotAnotherContractor(this.deps.participants, tx, caller, projectId, ownerOrgId);
     const { repository } = this.deps;
     return {
       projectId,
@@ -187,6 +181,26 @@ export class ProgrammeService {
     return this.store(tx, caller, projectId, row, loaded, next);
   }
 
+  /** Refuses whoever may not see the programme, without loading it. */
+  async assertReads(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+  ): Promise<void> {
+    const row = await this.require(tx, projectId, 'share');
+    await assertNotAnotherContractor(this.deps.participants, tx, caller, projectId, row.ownerOrgId);
+  }
+
+  /** The owner's alone, and no change to the programme lands until the command commits. */
+  async holdOwned(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+  ): Promise<void> {
+    const row = await this.require(tx, projectId, 'update');
+    assertOwner(caller, row.ownerOrgId);
+  }
+
   /** Refused as "not found" to every company but the one that owns the programme. */
   async assertOwns(
     tx: TenantTransaction,
@@ -286,18 +300,6 @@ export class ProgrammeService {
     const row = await this.deps.repository.find(tx, projectId, lock);
     if (row === null) throw new ProgrammeError('notFound', 'The project has no programme.');
     return row;
-  }
-
-  /** A consultant or the developer reads it; a main contractor that does not own it may not. */
-  private async assertNotAnotherContractor(
-    tx: TenantTransaction,
-    caller: ProgrammeCaller,
-    projectId: string,
-    ownerOrgId: string,
-  ): Promise<void> {
-    if (caller.orgId === ownerOrgId) return;
-    const contractors = await this.deps.participants.mainContractors(tx, projectId);
-    if (contractors.includes(caller.orgId)) assertOwner(caller, ownerOrgId);
   }
 
   /** RULINGS §15: a suspended party reads and does not write. */

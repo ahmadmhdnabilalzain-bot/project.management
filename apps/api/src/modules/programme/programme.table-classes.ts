@@ -9,4 +9,6 @@ export const tableClasses: AreaTableClasses = {
   programme_activity: 'WSH',
   programme_import: 'PRV',
   programme_link: 'WSH',
+  programme_version: 'WSH',
+  programme_version_activity: 'WSH',
 };

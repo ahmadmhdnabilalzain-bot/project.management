@@ -16,6 +16,9 @@ import { ProgrammeOwnerService } from './programme-owner.service.js';
 import { ProgrammeController } from './programme.controller.js';
 import { ProgrammeRepository } from './programme.repository.js';
 import { ProgrammeService } from './programme.service.js';
+import { ProgrammeVersionController } from './version.controller.js';
+import { ProgrammeVersionRepository } from './version.repository.js';
+import { ProgrammeVersionService } from './version.service.js';
 
 /** The programme written in the app (design programme.md). */
 @Module({
@@ -25,8 +28,19 @@ import { ProgrammeService } from './programme.service.js';
     ProgrammeExportController,
     ProgrammeImportController,
     ProgrammeOwnerController,
+    ProgrammeVersionController,
   ],
   providers: [
+    {
+      provide: ProgrammeVersionService,
+      inject: [ProgrammeService, AuditWriter],
+      useFactory: (programmes: ProgrammeService, audit: AuditWriter) =>
+        new ProgrammeVersionService({
+          programmes,
+          versions: new ProgrammeVersionRepository(),
+          audit,
+        }),
+    },
     ProgrammeImportRepository,
     {
       provide: ProgrammeImportService,
