@@ -1,0 +1,218 @@
+import { ASSISTANT_LIMITS, ASSISTANT_STATEMENT_VERSION } from '@pm/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import {
+  AiGovernmentApprovalRequiredError,
+  AiStatementNotAcceptedError,
+  AssistantBudgetExhaustedError,
+  AssistantNotEnabledError,
+} from '../../../src/modules/assistant/assistant.errors.js';
+import { FakeModelAdapter } from '../../../src/modules/assistant/model/fake-model.adapter.js';
+import {
+  type AssistantModelPort,
+  type ModelReply,
+  type ModelRequest,
+  ModelUnavailableError,
+} from '../../../src/modules/assistant/model/model.port.js';
+import { runTurn, type TurnDependencies } from '../../../src/modules/assistant/turn/turn-runner.js';
+import { AS_OF, context, reading, record, tool } from './support.js';
+
+const TURN = { tenantId: context().tenantId, turnId: 'turn-1', userId: context().userId };
+const PRICING = { input: 1_000_000, output: 1_000_000 };
+
+function deps(model: AssistantModelPort, over: Partial<TurnDependencies> = {}) {
+  const budget = {
+    reserve: vi.fn(async () => {}),
+    settle: vi.fn(async () => {}),
+    release: vi.fn(async () => true),
+  };
+  const onModelError = vi.fn();
+  const read = vi.fn(async () => reading([record('1')]));
+  const dependencies: TurnDependencies = {
+    model,
+    budget,
+    gate: {
+      sector: 'commercial',
+      tenant: { enabled: true, statementVersion: ASSISTANT_STATEMENT_VERSION },
+      project: undefined,
+    },
+    tools: [tool(read)],
+    context: context(),
+    onFailure: vi.fn(),
+    onModelError,
+    now: () => AS_OF,
+    ...over,
+  };
+  return { dependencies, budget, onModelError, read };
+}
+
+const reply = (over: Partial<ModelReply> = {}): ModelReply => ({
+  text: '',
+  toolCalls: [],
+  usage: { inputTokens: 100, outputTokens: 10 },
+  stop: 'end',
+  ...over,
+});
+const scripted = (complete: (request: ModelRequest) => Promise<ModelReply>) => ({
+  modelId: 'scripted',
+  pricing: PRICING,
+  complete,
+});
+const toolCall = { id: 'c', name: 'list_rfis', args: {} };
+
+describe('one turn', () => {
+  it('reads, cites, and books what the model cost', async () => {
+    const model = new FakeModelAdapter(
+      [{ match: /rfi/i, calls: [{ name: 'list_rfis' }] }],
+      PRICING,
+    );
+    const { dependencies, budget } = deps(model);
+
+    const result = await runTurn(dependencies, TURN, 'Which RFIs are open?');
+
+    expect(result).toMatchObject({ status: 'done', costMicroUsd: 0 });
+    expect(JSON.stringify(result)).toContain('RFI-TWR-1');
+    expect(budget.release).toHaveBeenCalledWith(TURN);
+    expect(budget.settle).not.toHaveBeenCalled();
+  });
+
+  it('settles the cost of every call', async () => {
+    const replies = [reply({ toolCalls: [toolCall], stop: 'tool_use' }), reply()];
+    const { dependencies, budget } = deps(scripted(async () => replies.shift()!));
+
+    const result = await runTurn(dependencies, TURN, 'q');
+
+    expect(result.costMicroUsd).toBe(220);
+    expect(result.usage).toEqual({ inputTokens: 200, outputTokens: 20 });
+    expect(budget.settle).toHaveBeenCalledWith(TURN, 220);
+    expect(budget.release).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a government client', { sector: 'government' }, AiGovernmentApprovalRequiredError],
+    ['a switched-off project', { project: { enabled: false } }, AssistantNotEnabledError],
+    [
+      'an unaccepted statement',
+      { tenant: { enabled: true, statementVersion: null } },
+      AiStatementNotAcceptedError,
+    ],
+  ] as const)('neither reserves nor calls a model for %s', async (_name, change, error) => {
+    const complete = vi.fn(async () => reply());
+    const { dependencies, budget } = deps(scripted(complete));
+    const gate = { ...dependencies.gate, ...change } as TurnDependencies['gate'];
+
+    await expect(runTurn({ ...dependencies, gate }, TURN, 'q')).rejects.toThrow(error);
+
+    expect(budget.reserve).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('calls no model when nothing can be reserved', async () => {
+    const complete = vi.fn(async () => reply());
+    const { dependencies, budget } = deps(scripted(complete));
+    budget.reserve.mockRejectedValue(new AssistantBudgetExhaustedError());
+
+    await expect(runTurn(dependencies, TURN, 'q')).rejects.toThrow(AssistantBudgetExhaustedError);
+    expect(complete).not.toHaveBeenCalled();
+    expect(budget.settle).not.toHaveBeenCalled();
+    expect(budget.release).not.toHaveBeenCalled();
+  });
+
+  it('stops a turn that costs more than was reserved, and books the cost', async () => {
+    const usage = { inputTokens: ASSISTANT_LIMITS.reservationMicroUsd + 1, outputTokens: 0 };
+    const complete = vi.fn(async () => reply({ usage, toolCalls: [toolCall], stop: 'tool_use' }));
+    const { dependencies, budget, read } = deps(scripted(complete));
+
+    const result = await runTurn(dependencies, TURN, 'q');
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'budget' });
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    expect(budget.settle).toHaveBeenCalledWith(TURN, usage.inputTokens);
+  });
+
+  it('gives up on a model that never stops calling tools', async () => {
+    const complete = vi.fn(async () => reply({ toolCalls: [toolCall], stop: 'tool_use' }));
+    const { dependencies, read } = deps(scripted(complete));
+
+    const result = await runTurn(dependencies, TURN, 'q');
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'invalid_output' });
+    expect(complete).toHaveBeenCalledTimes(ASSISTANT_LIMITS.toolCallsPerTurn + 1);
+    expect(complete).toHaveBeenLastCalledWith(expect.objectContaining({ toolChoice: 'none' }));
+    expect(read).toHaveBeenCalledTimes(ASSISTANT_LIMITS.toolCallsPerTurn);
+  });
+
+  it('shows nothing of a refusal', async () => {
+    const model = scripted(async () => reply({ text: 'half an answer', stop: 'refusal' }));
+    const result = await runTurn(deps(model).dependencies, TURN, 'q');
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'refusal' });
+    expect(JSON.stringify(result)).not.toContain('half an answer');
+  });
+
+  it.each([
+    ['one call', { modelCallTimeoutMs: 20 }],
+    ['the whole turn', { turnTimeoutMs: 20 }],
+  ])('times out %s, even of an adapter that ignores the signal', async (_name, limits) => {
+    const model = scripted(() => new Promise<ModelReply>(() => {}));
+    const { dependencies, budget, onModelError } = deps(model, limits);
+
+    const result = await runTurn(dependencies, TURN, 'q');
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'timeout' });
+    expect(onModelError).toHaveBeenCalledTimes(1);
+    // The provider may bill a call it never answered: an estimate is booked.
+    expect(result.costMicroUsd).toBeGreaterThan(ASSISTANT_LIMITS.outputTokens);
+    expect(budget.settle).toHaveBeenCalledWith(TURN, result.costMicroUsd);
+    expect(budget.release).not.toHaveBeenCalled();
+  });
+
+  it('reports a provider failure', async () => {
+    const failure = new ModelUnavailableError('provider_error');
+    const model = scripted(async () => {
+      throw failure;
+    });
+    const { dependencies, onModelError } = deps(model);
+
+    const result = await runTurn(dependencies, TURN, 'q');
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'provider_error' });
+    expect(onModelError).toHaveBeenCalledWith(failure);
+  });
+
+  it('books the call that was under way when something else breaks', async () => {
+    const model = scripted(async () => {
+      throw new TypeError('bug');
+    });
+    const { dependencies, budget } = deps(model);
+
+    await expect(runTurn(dependencies, TURN, 'q')).rejects.toThrow('bug');
+    expect(budget.settle).toHaveBeenCalledWith(TURN, expect.any(Number));
+  });
+
+  it('gives the reservation back when it breaks before any model call', async () => {
+    const complete = vi.fn(async () => reply());
+    const broken = tool(async () => reading([]), { argsSchema: z.custom<object>() });
+    const { dependencies, budget } = deps(scripted(complete), { tools: [broken] });
+
+    await expect(runTurn(dependencies, TURN, 'q')).rejects.toThrow();
+    expect(complete).not.toHaveBeenCalled();
+    expect(budget.release).toHaveBeenCalledWith(TURN);
+  });
+
+  it('never puts the text of a record into the instructions', async () => {
+    const requests: ModelRequest[] = [];
+    const replies = [reply({ toolCalls: [toolCall], stop: 'tool_use' }), reply()];
+    const model = scripted(async (request) => {
+      requests.push(request);
+      return replies.shift()!;
+    });
+
+    await runTurn(deps(model).dependencies, TURN, 'q');
+
+    expect(requests[1]?.system).toBe(requests[0]?.system);
+    expect(requests[1]?.system).not.toContain('Question 1');
+    expect(JSON.stringify(requests[1]?.messages.at(-1))).toContain('Question 1');
+    expect(requests[1]?.messages.at(-1)?.role).toBe('tool');
+  });
+});

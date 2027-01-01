@@ -28,6 +28,7 @@ export class AiBudgetService {
   async reserve(turn: BudgetTurn, amount = ASSISTANT_LIMITS.reservationMicroUsd): Promise<void> {
     const { database, repository } = this.deps;
     await database.withTenant(turn.tenantId, async (tx) => {
+      if (!(await repository.isOpen(tx))) throw new AssistantNotEnabledError();
       const periodStart = periodStartOf(this.now());
       await repository.ensurePeriod(tx, periodStart);
       const periodId = await repository.periodId(tx, periodStart);

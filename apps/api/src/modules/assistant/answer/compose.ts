@@ -91,7 +91,8 @@ export function composeAnswer(draft: string, source: AnswerSource, asOf: Date): 
   ];
   // Rows that were read but not chosen are not an absence: then the answer is that we do not know.
   const answered = records.length > 0 || decline !== undefined;
-  const explained = limits.some((part) => part.kind === 'nothing_recorded') &&
+  const explained =
+    limits.some((part) => part.kind === 'nothing_recorded') &&
     source.readings.every((reading) => reading.total === 0);
   if (!answered && !explained) parts.unshift(notice('dont_know'));
   return { parts, asOf: asOf.toISOString(), ungrounded };

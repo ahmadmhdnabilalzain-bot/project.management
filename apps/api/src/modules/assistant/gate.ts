@@ -12,8 +12,7 @@ export type GateResult = 'ok' | 'government_locked' | 'not_enabled' | 'statement
 export interface GateInput {
   readonly sector: ClientSector;
   readonly tenant:
-    | { readonly enabled: boolean; readonly statementVersion: string | null }
-    | undefined;
+    { readonly enabled: boolean; readonly statementVersion: string | null } | undefined;
   /** No row means nobody switched the project off. */
   readonly project: { readonly enabled: boolean } | undefined;
 }

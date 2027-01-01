@@ -14,12 +14,16 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { getRequestPrincipal, RequirePermission } from '../../../platform/authz/index.js';
+import {
+  CompanyRoute,
+  getRequestPrincipal,
+  RequirePermission,
+} from '../../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
-import { installationAiSettings, projectAiSettings } from '../assistant.resources.js';
+import { installationAiSettings } from '../assistant.resources.js';
 import { AssistantSettingsService, type SettingsCaller } from './settings.service.js';
 
 const projectPipe = new ZodValidationPipe(z.uuid());
@@ -38,7 +42,10 @@ function tagged<T extends { rowVersion: number }>(reply: FastifyReply, body: T):
   return body;
 }
 
-/** HTTP transport of the AI switches (design §6.2). */
+/**
+ * HTTP transport of the AI switches (design §6.2). The switches are the host administrator's, a
+ * role of the company and not of a seat, so all four are company routes.
+ */
 @Controller()
 export class AssistantSettingsController {
   constructor(
@@ -46,6 +53,7 @@ export class AssistantSettingsController {
   ) {}
 
   @Route(getAssistantSettingsRoute)
+  @CompanyRoute()
   @RequirePermission('ai_settings:view', installationAiSettings)
   async get(
     @Req() request: FastifyRequest,
@@ -55,6 +63,7 @@ export class AssistantSettingsController {
   }
 
   @Route(putAssistantSettingsRoute)
+  @CompanyRoute()
   @RequirePermission('ai_settings:edit', installationAiSettings)
   async put(
     @Req() request: FastifyRequest,
@@ -68,7 +77,8 @@ export class AssistantSettingsController {
   }
 
   @Route(getAssistantProjectSettingsRoute)
-  @RequirePermission('ai_settings:view', projectAiSettings)
+  @CompanyRoute()
+  @RequirePermission('ai_settings:view', installationAiSettings)
   async getProject(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -78,7 +88,8 @@ export class AssistantSettingsController {
   }
 
   @Route(putAssistantProjectSettingsRoute)
-  @RequirePermission('ai_settings:edit', projectAiSettings)
+  @CompanyRoute()
+  @RequirePermission('ai_settings:edit', installationAiSettings)
   async putProject(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

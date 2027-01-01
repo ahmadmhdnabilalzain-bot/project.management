@@ -58,9 +58,7 @@ export interface AssistantModelPort {
 }
 
 export const costOf = (pricing: ModelPricing, usage: ModelUsage): number =>
-  Math.ceil(
-    (usage.inputTokens * pricing.input + usage.outputTokens * pricing.output) / 1_000_000,
-  );
+  Math.ceil((usage.inputTokens * pricing.input + usage.outputTokens * pricing.output) / 1_000_000);
 
 /** What an adapter throws for a failure of the provider. */
 export class ModelUnavailableError extends Error {

@@ -3,7 +3,7 @@
  * reservation row changes state once: it decides, and the period follows only when it changed.
  */
 import { and, eq, lt, sql } from 'drizzle-orm';
-import { ASSISTANT_FEATURE } from '@pm/contracts';
+import { ASSISTANT_FEATURE, ASSISTANT_STATEMENT_VERSION } from '@pm/contracts';
 import {
   aiBudgetPeriods,
   aiBudgetReservations,
@@ -22,6 +22,25 @@ export interface ClosedReservation {
 const ofTurn = (turnId: string) => eq(aiBudgetReservations.turnId, turnId);
 
 export class AiBudgetRepository {
+  /**
+   * Whether money may be spent now. The month's row outlives a switch-off, so it is the setting
+   * that decides; the share lock makes a switch-off wait for this reservation.
+   */
+  async isOpen(tx: TenantTransaction): Promise<boolean> {
+    const rows = await tx
+      .select({ feature: aiFeatureSettings.feature })
+      .from(aiFeatureSettings)
+      .where(
+        and(
+          eq(aiFeatureSettings.feature, ASSISTANT_FEATURE),
+          eq(aiFeatureSettings.enabled, true),
+          eq(aiFeatureSettings.statementVersion, ASSISTANT_STATEMENT_VERSION),
+        ),
+      )
+      .for('share');
+    return rows.length > 0;
+  }
+
   /** Creates the month's row from the tenant's setting; nothing for a tenant that is not enabled. */
   async ensurePeriod(tx: TenantTransaction, periodStart: string): Promise<void> {
     await tx.execute(sql`
