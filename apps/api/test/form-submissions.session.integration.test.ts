@@ -235,6 +235,8 @@ describe('filling in a form', () => {
     const offered = formChoiceListSchema.parse((await get(filler, '/form-choices')).json());
     expect(offered.items.map((item) => item.key)).toContain(FORM);
     expect(offered.items.every((item) => item.needsSignature)).toBe(true);
+    // An inspection's list is filled in inside its request, never on its own.
+    expect(offered.items.map((item) => item.key)).not.toContain('quality.wir.general');
     for (const other of [consultant, client]) {
       const response = await get(other, '/form-choices');
       if (response.statusCode === 200) expect(response.json()).toEqual({ items: [] });

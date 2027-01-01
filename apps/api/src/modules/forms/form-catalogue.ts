@@ -4,8 +4,8 @@ import { PERMISSIONS } from '@pm/policy';
 
 /**
  * What the publish checks compare a definition with (design forms-builder §2.6). A list that is
- * empty here has no owner yet, so a definition that needs it cannot be published: host record
- * types arrive with `registerFormHost` (M18-5a) and workflow templates with submissions.
+ * empty here has no owner yet, so a definition that needs it cannot be published: workflow
+ * templates arrive with routed submissions. The one host record so far is the work inspection.
  * Computed fields stay off until the leader answers FQ-1 (design §1.2).
  */
 export const FORM_LINT_OPTIONS: LintOptions = {
@@ -14,7 +14,7 @@ export const FORM_LINT_OPTIONS: LintOptions = {
     moneyUnits: new Set(['aed']),
     permissions: new Set(PERMISSIONS),
     workflowTemplateKeys: new Set(),
-    hostTypes: new Set(),
+    hostTypes: new Set(['wir']),
     partyTypes: new Set(PARTY_CLASSES),
   },
   computedFieldsEnabled: false,

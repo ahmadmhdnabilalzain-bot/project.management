@@ -5,7 +5,7 @@ import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { authTestEnvironment } from '../src/config/auth-test-environment.js';
 import { fillInstallationLists } from '../src/installation-setup/installation-lists.js';
-import { SYSTEM_CHECKLISTS } from '../src/modules/forms/seed/system-checklists.js';
+import { SHIPPED_FORMS } from '../src/modules/forms/seed/shipped-forms.js';
 import { SEED_TRADES } from '../src/modules/roster/index.js';
 import { SEED_CATALOGUE } from '../src/modules/staff-documents/index.js';
 import { inviteFirstAdministrator } from '../src/modules/tenancy/provisioning/first-administrator.js';
@@ -90,7 +90,7 @@ const filled = {
   types: 49,
   roles: SEED_CATALOGUE.staffRoles.length,
   requirements: SEED_CATALOGUE.requirements.length,
-  checklists: SYSTEM_CHECKLISTS.length,
+  checklists: SHIPPED_FORMS.length,
   positions: 5,
 };
 

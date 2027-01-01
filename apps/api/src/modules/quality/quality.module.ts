@@ -11,7 +11,8 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
-import { BuiltInChecklists, InspectionChecklists } from './inspections/checklist.port.js';
+import { InspectionFormChecklists } from '../forms/inspection-form-checklists.js';
+import { InspectionChecklists } from './inspections/checklist.port.js';
 import { InspectionBookingService } from './inspections/inspection-booking.service.js';
 import { InspectionCommands } from './inspections/inspection.commands.js';
 import { InspectionController } from './inspections/inspection.controller.js';
@@ -33,7 +34,10 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
   controllers: [InspectionController],
   providers: [
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
-    { provide: InspectionChecklists, useFactory: () => new BuiltInChecklists() },
+    {
+      provide: InspectionChecklists,
+      useFactory: (): Pick<InspectionChecklists, 'genericFor'> => new InspectionFormChecklists(),
+    },
     {
       provide: InspectionReviewers,
       useFactory: () => new InspectionReviewers(new ParticipationRepository()),

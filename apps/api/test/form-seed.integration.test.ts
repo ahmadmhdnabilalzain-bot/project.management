@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  SYSTEM_CHECKLISTS,
-  type ShippedForm,
-} from '../src/modules/forms/seed/system-checklists.js';
+import { SHIPPED_FORMS, type ShippedForm } from '../src/modules/forms/seed/shipped-forms.js';
+import { SYSTEM_CHECKLISTS } from '../src/modules/forms/seed/system-checklists.js';
 import { SystemFormSeeder } from '../src/modules/forms/seed/system-form-seeder.js';
 import {
   body,
@@ -32,7 +30,7 @@ interface Definition {
   versions: { id: string; number: number; status: string }[];
 }
 
-const KEYS = SYSTEM_CHECKLISTS.map(({ document }) => document.key).sort();
+const KEYS = SHIPPED_FORMS.map(({ document }) => document.key).sort();
 const [shipped] = SYSTEM_CHECKLISTS;
 if (shipped === undefined) throw new Error('No checklist ships.');
 const first = shipped.document;
@@ -184,9 +182,7 @@ describe('seeding the shipped checklists', () => {
     );
     const document = { ...first, sections: [{ ...details, fields: retyped }, ...rest] };
 
-    await expect(seed([{ seedVersion: 2, document } as ShippedForm])).rejects.toThrow(
-      'FORM_LINEAGE_TYPE_CHANGED',
-    );
+    await expect(seed([{ seedVersion: 2, document }])).rejects.toThrow('FORM_LINEAGE_TYPE_CHANGED');
   });
 
   it.each(['retire', 'revoke'])(
