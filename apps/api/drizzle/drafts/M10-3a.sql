@@ -21,6 +21,11 @@
 -- timestamptz), "attendance_superseded"(uuid[]); DROP POLICY "roster_definer_read" ON
 -- "attendance_event", "attendance_event_decision" and "record_party_grant"; REVOKE ALL ON those
 -- tables FROM "pm_roster_definer".
+-- Nothing changes with these three lines: they name the tables whose policies this draft changes,
+-- which the schema check asks of a draft.
+ALTER TABLE "attendance_event" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "attendance_event_decision" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "record_party_grant" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "roster_definer_read" ON "attendance_event" AS PERMISSIVE FOR SELECT TO "pm_roster_definer" USING ("attendance_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "roster_definer_read" ON "attendance_event_decision" AS PERMISSIVE FOR SELECT TO "pm_roster_definer" USING ("attendance_event_decision"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event_decision"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "roster_definer_read" ON "record_party_grant" AS PERMISSIVE FOR SELECT TO "pm_roster_definer" USING ("record_party_grant"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "record_party_grant"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
