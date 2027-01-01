@@ -1,9 +1,9 @@
 /** Who of a company sits on the project, as the policy would see each on their next request. */
 import type { Principal } from '@pm/policy';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
-import { participants, projectMembers, users } from '../../../platform/database/schema/index.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { ParticipationRepository, principalFor } from '../../auth-session/index.js';
+import { participants, projectMembers, users } from '../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { ParticipationRepository, principalFor } from '../auth-session/index.js';
 
 const participations = new ParticipationRepository();
 

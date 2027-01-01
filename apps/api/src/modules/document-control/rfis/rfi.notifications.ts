@@ -8,7 +8,7 @@ import { defineNotificationType } from '../../platform/notifications/domain/noti
 import type { RecipientResolver } from '../../platform/notifications/ports.js';
 import { rfiAccess } from './rfi.access.js';
 import type { RfiAccess, RfiAttributes } from './rfi.model.js';
-import { peopleOfCompany } from './rfi.people.js';
+import { peopleOfCompany } from '../people-of-company.js';
 import { RfiRepository } from './rfi.repository.js';
 
 type Change = (typeof RFI_CHANGES)[number];

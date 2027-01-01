@@ -37,6 +37,10 @@ export const WORK_KINDS = [
   'rfiReply',
   'rfiClose',
   'rfiResend',
+  /** A letter or instruction waits: receipt to confirm, an answer due, or to close. */
+  'correspondenceAcknowledge',
+  'correspondenceReply',
+  'correspondenceClose',
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 

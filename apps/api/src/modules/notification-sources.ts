@@ -17,6 +17,9 @@ import {
   companyInvitationRenewedNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
+import { describeCorrespondence } from './document-control/correspondence/correspondence.describe.js';
+import { correspondenceNotifications } from './document-control/correspondence/correspondence.notifications.js';
+import { correspondenceWork } from './document-control/correspondence/correspondence.work.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
@@ -57,7 +60,7 @@ export function notificationSources(
   const onEngine = engineRecordTypes.filter((type) => switches.isRecordTypeEnabled(type));
   return {
     switches,
-    workSources: [returnedSubmittals, rfiWork],
+    workSources: [returnedSubmittals, rfiWork, correspondenceWork],
     types: createNotificationTypeRegistry([
       workflowStepAssigned,
       workflowRecordReturned,
@@ -70,12 +73,14 @@ export function notificationSources(
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
+      ...correspondenceNotifications(database),
       ...paymentClaimNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
       [
         ...new Set([
           'blocker',
+          'correspondence',
           'meeting',
           'meeting_series',
           'organisation',
@@ -93,6 +98,7 @@ export function notificationSources(
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
+        ['correspondence', describeCorrespondence(database, logger)],
       ],
     ),
   };

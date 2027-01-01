@@ -84,6 +84,7 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
     recordTypes: [
+      'correspondence',
       'drawing',
       'drawing_revision',
       'instruction_ai',

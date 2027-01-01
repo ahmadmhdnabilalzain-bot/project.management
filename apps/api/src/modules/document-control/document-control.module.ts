@@ -31,6 +31,14 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { correspondenceFiles } from './correspondence/correspondence.attachments.js';
+import { CorrespondenceCommands } from './correspondence/correspondence.commands.js';
+import {
+  CORRESPONDENCE_CLOCK,
+  CorrespondenceController,
+} from './correspondence/correspondence.controller.js';
+import { CorrespondenceRepository } from './correspondence/correspondence.repository.js';
+import { CorrespondenceService } from './correspondence/correspondence.service.js';
 import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
 import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
@@ -108,6 +116,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   ],
   controllers: [
     CloseoutController,
+    CorrespondenceController,
     DrawingController,
     LocationController,
     MarkupController,
@@ -162,6 +171,47 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         ),
     },
     { provide: CLOCK, useValue: systemClock },
+    { provide: CORRESPONDENCE_CLOCK, useExisting: CLOCK },
+    {
+      provide: CorrespondenceService,
+      inject: [
+        Database,
+        RecordGrantService,
+        NumberingService,
+        AuditWriter,
+        Outbox,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        database: Database,
+        grants: RecordGrantService,
+        numbering: NumberingService,
+        audit: AuditWriter,
+        outbox: Outbox,
+        clock: Clock,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext(CorrespondenceService.name);
+        return new CorrespondenceService({
+          database,
+          repository: new CorrespondenceRepository(),
+          grants,
+          numbering,
+          audit,
+          outbox,
+          calendar: (tx) => calendars.forTenant(tx),
+          clock,
+          logger,
+        });
+      },
+    },
+    {
+      provide: CorrespondenceCommands,
+      inject: [CorrespondenceService, IdempotencyService, CLOCK],
+      useFactory: (service: CorrespondenceService, idempotency: IdempotencyService, clock: Clock) =>
+        new CorrespondenceCommands(service, idempotency, clock),
+    },
     { provide: RFI_CLOCK, useExisting: CLOCK },
     {
       provide: RfiService,
@@ -546,6 +596,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
+    this.attachable.register(correspondenceFiles(this.database));
     this.attachable.register(rfiFiles(this.database));
     this.attachable.register(rfiAnswerFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));

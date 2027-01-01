@@ -140,6 +140,7 @@ export {
   submittalRevisions,
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
+export { correspondence } from '../../../modules/document-control/correspondence/correspondence.schema.js';
 export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
 export {
   markupAnnotations,
