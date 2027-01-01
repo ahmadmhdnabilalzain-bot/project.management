@@ -6,7 +6,7 @@ import type {
   PutChecklistRequest,
   PutCommentActionsRequest,
 } from '@pm/contracts';
-import { decide, type Permission } from '@pm/policy';
+import { decide, disciplineKey, type Permission } from '@pm/policy';
 import { randomUUID } from 'node:crypto';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
@@ -73,9 +73,10 @@ export class InspectionService {
     }
     const locationPath = await repository.locationPath(tx, projectId, input.locationNodeId);
     if (locationPath === null) throw referenceInvalid('locationNodeId');
+    const disciplineCode = disciplineKey(input.disciplineCode);
     const record = {
       ownerOrgId: principal.orgId,
-      disciplineCode: input.disciplineCode,
+      disciplineCode,
       locationPath,
     };
     if (!may(principal, projectId, 'wir:create', record)) throw inspectionForbidden();
@@ -92,7 +93,7 @@ export class InspectionService {
       id,
       ref,
       ownerOrgId: principal.orgId,
-      disciplineCode: input.disciplineCode,
+      disciplineCode,
       wbsNodeId: input.wbsNodeId,
       locationNodeId: input.locationNodeId,
       noItpReason: input.noItpReason,
@@ -101,7 +102,7 @@ export class InspectionService {
       createdAt: at,
       updatedAt: at,
     });
-    const template = await checklists.genericFor(tx, projectId, input.disciplineCode);
+    const template = await checklists.genericFor(tx, projectId, disciplineCode);
     const attemptId = randomUUID();
     await repository.insertAttempt(
       tx,
@@ -127,7 +128,7 @@ export class InspectionService {
     // Once sent, the place and the activity say which inspection this is.
     const moves = patch.locationNodeId !== undefined || patch.wbsNodeId !== undefined;
     if (request.currentAttemptNo > 1 && moves) throw notEditable();
-    moneyGuard.checkAll({ noItpReason: patch.noItpReason, notes: patch.notes });
+    moneyGuard.checkAll({ noItpReason: patch.noItpReason, notes: patch.notes ?? undefined });
     if (patch.locationNodeId !== undefined) {
       const locationPath = await repository.locationPath(tx, projectId, patch.locationNodeId);
       if (locationPath === null) throw referenceInvalid('locationNodeId');

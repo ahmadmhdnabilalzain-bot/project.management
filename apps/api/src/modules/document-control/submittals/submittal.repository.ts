@@ -38,6 +38,7 @@ import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 import { literally, namableWorkPackages } from './work-package-rule.js';
 import { parentsOf } from './work-package-parents.js';
+import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -338,7 +339,7 @@ export class SubmittalRepository {
           isNull(submittals.deletedAt),
           kinds && inArray(submittals.kind, [...kinds]),
           states && inArray(state, [...states]),
-          disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
+          disciplineCodes && inDisciplines(latest.disciplineCode, disciplineCodes),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
           reviewLateOn === undefined
             ? undefined
