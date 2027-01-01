@@ -118,6 +118,16 @@ export function PersonIcon({ className = small }: IconProps) {
   );
 }
 
+export function ResponsibilityIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21c1-4 4-6 7-6 1.4 0 2.7.4 3.8 1.1" />
+      <path d="m14 18 3 3 5-6" />
+    </Svg>
+  );
+}
+
 export function CheckIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

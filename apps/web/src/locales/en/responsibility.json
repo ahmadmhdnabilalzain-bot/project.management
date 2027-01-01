@@ -1,0 +1,67 @@
+{
+  "title": "Responsibilities",
+  "description": "Who answers for each trade and work package, and where.",
+  "caption": "Responsibility entries",
+  "failed": "The entries could not be loaded.",
+  "empty": "No entry is on record.",
+  "ownOnly": "Only the entries that name your company are shown.",
+  "truncated": "The project is large: some names are not offered in the lists.",
+  "more": "Show more",
+  "actions": "Actions",
+  "retired": "Retired",
+  "filter": {
+    "kind": "Purpose",
+    "every": "Every purpose",
+    "status": "Entries",
+    "active": "In use"
+  },
+  "kind": {
+    "blocker_holder": "Takes the blockers",
+    "escalation_contact": "Is called when it is not solved",
+    "default_reviewer": "Reviews by default"
+  },
+  "field": {
+    "kind": "Purpose",
+    "work": "Trade or work package",
+    "zone": "Zone",
+    "company": "Company",
+    "note": "Note",
+    "noteHint": "No amounts of money. Up to 280 characters.",
+    "reason": "Reason"
+  },
+  "option": {
+    "trade": "Trade: {{name}}",
+    "package": "Work package: {{name}}",
+    "anyZone": "Every zone"
+  },
+  "form": {
+    "none": "Choose",
+    "choose": "Choose one.",
+    "reason": "Give the reason.",
+    "cancel": "Cancel"
+  },
+  "add": {
+    "action": "Add an entry",
+    "title": "Add an entry",
+    "submit": "Add"
+  },
+  "change": {
+    "action": "Change",
+    "label": "Change {{work}}",
+    "title": "Change: {{work}}",
+    "submit": "Save"
+  },
+  "retire": {
+    "action": "Retire",
+    "label": "Retire {{work}}",
+    "title": "Retire: {{work}}",
+    "submit": "Retire"
+  },
+  "command": {
+    "failed": "The change was not saved",
+    "refused": "The server did not accept it.",
+    "overtaken": "Somebody changed this entry first. Close this and open it again.",
+    "unconfirmed": "It is not known whether the change was saved",
+    "unconfirmedBody": "Send it again: it will not be saved twice."
+  }
+}

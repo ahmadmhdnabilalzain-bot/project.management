@@ -14,7 +14,7 @@ import {
   TENANT,
 } from './support/plan-world.js';
 
-const TRADE = { used: randomUUID(), unused: randomUUID() };
+const TRADE = { used: randomUUID(), second: randomUUID(), unused: randomUUID() };
 const ZONE = { tower: randomUUID(), level: randomUUID(), other: randomUUID() };
 
 let world: PlanWorld;
@@ -24,7 +24,8 @@ beforeAll(async () => {
   const author = world.members.planner.userId;
   for (const [id, code] of [
     [TRADE.used, 'concrete'],
-    [TRADE.unused, 'paint'],
+    [TRADE.second, 'paint'],
+    [TRADE.unused, 'stone'],
   ]) {
     await world.run(
       `insert into trade (id, tenant_id, code, name_en, name_ar, status)
@@ -45,16 +46,23 @@ beforeAll(async () => {
       [id, TENANT, PROJECT, parentId, code, path, depth, author],
     );
   }
-  // One row, naming the other contractor for concrete on level 3.
-  const created = await world.call('planner', 'POST', 'responsibility-rows', {
-    body: {
+  // The other contractor answers for concrete on level 3, the main contractor for paint.
+  for (const body of [
+    {
       kind: 'blocker_holder',
       tradeId: TRADE.used,
       lbsNodeId: ZONE.level,
       responsibleParticipantId: world.members.otherPlanner.participantId,
     },
-  });
-  expect(created.statusCode, created.body).toBe(201);
+    {
+      kind: 'blocker_holder',
+      tradeId: TRADE.second,
+      responsibleParticipantId: world.members.planner.participantId,
+    },
+  ]) {
+    const created = await world.call('planner', 'POST', 'responsibility-rows', { body });
+    expect(created.statusCode, created.body).toBe(201);
+  }
 }, 120_000);
 
 afterAll(async () => {
@@ -96,9 +104,10 @@ describe('GET responsibility-rows/directory', () => {
       const found = await directory(who);
 
       expect(found.me).toMatchObject({ oversees: true, mayEdit: false });
-      expect(named(found)).toEqual([world.members.otherPlanner.participantId]);
-      expect(found.companies[0]?.canBeNamed).toBe(false);
-      expect(ids(found.trades)).toEqual([TRADE.used]);
+      const { planner, otherPlanner } = world.members;
+      expect(named(found)).toEqual([planner.participantId, otherPlanner.participantId].sort());
+      expect(found.companies.map((one) => one.canBeNamed)).toEqual([false, false]);
+      expect(ids(found.trades)).toEqual([TRADE.used, TRADE.second].sort());
       expect(found.packages).toEqual([]);
       // The place of the row and what it stands in, so that its name can be written out.
       expect(ids(found.locations)).toEqual([ZONE.tower, ZONE.level].sort());
