@@ -515,6 +515,9 @@ describe('where a penalty stands', () => {
       statusReason: 'The authority withdrew it.',
       may: { changeStatus: false },
     });
-    expect(await status(change(liaison, 'resolved', rescinded.rowVersion))).toBe(422);
+    expect(await code(change(liaison, 'resolved', rescinded.rowVersion))).toEqual([
+      422,
+      'AUTHORITY_PENALTY_RESCINDED',
+    ]);
   });
 });

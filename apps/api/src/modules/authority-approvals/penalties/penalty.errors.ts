@@ -5,7 +5,7 @@ import { RequestValidationError } from '../../../platform/errors/request-validat
 
 export const penaltyRescinded = (): DomainError =>
   new DomainError(
-    AUTHORITY_PROBLEM_CODES.requirementNotOpen,
+    AUTHORITY_PROBLEM_CODES.authorityPenaltyRescinded,
     422,
     'A rescinded penalty does not change.',
   );

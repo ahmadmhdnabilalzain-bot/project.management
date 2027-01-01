@@ -23,6 +23,8 @@ export const AUTHORITY_PROBLEM_CODES = {
   reinspectionNotAllowed: 'REINSPECTION_NOT_ALLOWED',
   /** New project facts take a required item off a stage gate, and no reason was given. */
   authorityReasonRequired: 'AUTHORITY_REASON_REQUIRED',
+  /** A rescinded penalty does not change again. */
+  authorityPenaltyRescinded: 'AUTHORITY_PENALTY_RESCINDED',
 } as const;
 
 export type AuthorityProblemCode =

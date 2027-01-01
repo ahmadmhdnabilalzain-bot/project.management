@@ -947,6 +947,7 @@ Added to `packages/contracts` in the same change as the module, each with a stat
 | Code | Status | Rule | `params` |
 | --- | --- | --- | --- |
 | `MANDATORY_APPROVAL_MISSING` | 422 | A gate has a mandatory item that is missing, expired, unanswered, unassigned, awaiting acceptance, failed, in need of re-approval or with open comment actions | `gateKey`, `missingCount`, `expiredCount`, `openActionCount`, `unansweredCount`, `unassignedCount`, `items[]` (at most 20: `requirementKey`, `state`) |
+| `AUTHORITY_PENALTY_RESCINDED` | 422 | A rescinded penalty does not change again | |
 | `UPLOADER_NOT_RESPONSIBLE_PARTY` | 422 | The caller is not the obtainer, the host or the main contractor (an unrelated party) | `requirementKey` |
 | `OBTAINED_BY_NOT_ALLOWED` | 422 | The organisation's party type is not in the entry's `allowed` list | `allowedPartyTypes[]` |
 | `DUPLICATE_AUTHORITY_REFERENCE` | 422 | The authority reference is already filed | none |

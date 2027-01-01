@@ -136,6 +136,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [AUTHORITY_PROBLEM_CODES.authorityActionsOpen]: 'Authority Actions Open',
   [AUTHORITY_PROBLEM_CODES.reinspectionNotAllowed]: 'Reinspection Not Allowed',
   [AUTHORITY_PROBLEM_CODES.authorityReasonRequired]: 'Reason Required',
+  [AUTHORITY_PROBLEM_CODES.authorityPenaltyRescinded]: 'Penalty Rescinded',
   [QUALITY_PROBLEM_CODES.inspectionNotEditable]: 'Inspection Not Editable',
   [QUALITY_PROBLEM_CODES.inspectionNotBookable]: 'Inspection Not Bookable',
   [QUALITY_PROBLEM_CODES.wirAlreadyDecided]: 'Inspection Already Decided',
