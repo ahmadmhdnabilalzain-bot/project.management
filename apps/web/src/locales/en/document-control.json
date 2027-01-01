@@ -939,6 +939,7 @@
     "failed": "The revision was not published"
   },
   "pins": {
+    "replaced": "This revision was replaced or the drawing withdrawn, so the pin cannot be saved here.",
     "saved": "The pin was saved.",
     "removed": "The pin was removed.",
     "title": "Pins",

@@ -1,5 +1,6 @@
 import { createPinRoute, placePinRoute, removePinRoute } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../../test/fake-api';
@@ -416,6 +417,71 @@ describe('pins on a drawing', () => {
     await waitFor(() => {
       expect(sheet()).toHaveFocus();
     });
+  });
+
+  it('offers_no_move_or_remove_of_a_pin_another_company_placed', async () => {
+    const { user } = await open({ pins: [pin({ mayChange: false })] });
+
+    await user.click(await marker());
+
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('says_what_failed_only_on_the_sheet_it_failed_on', async () => {
+    const { user, server } = await open();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 200, clientY: 50 },
+    });
+    server.changeFailure = refusal(404, 'NOT_FOUND', placePinRoute.operationId);
+    await user.click(screen.getByRole('button', { name: 'Save the pin' }));
+    expect(await screen.findByText('The pin was not saved')).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: new RegExp(SUPERSEDED.code) }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('The pin was not saved')).not.toBeInTheDocument();
+    });
+  });
+
+  // The address names the revision, so the sheet stays on screen when a newer one replaces it.
+  it('takes_save_away_when_the_revision_is_replaced_while_placing', async () => {
+    const shown = revision();
+    const { user, server, sent } = await open({ pins: [] }, { path: `${base}?rev=${shown.id}` });
+    await chooseBlocker(user);
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 100, clientY: 100 },
+    });
+
+    server.detail = detail({
+      currentRevision: null,
+      revisions: [revision({ container: 'archived', archiveReason: 'superseded' }), SUPERSEDED],
+    });
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+
+    expect(
+      await screen.findByText(
+        'This revision was replaced or the drawing withdrawn, so the pin cannot be saved here.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Save the pin' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pin-placing')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pin-draft')).not.toBeInTheDocument();
+    sheet().focus();
+    await user.keyboard('{Enter}');
+    expect(sent(createPinRoute.operationId)).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/cannot be saved here/)).not.toBeInTheDocument();
   });
 
   it('speaks_arabic', async () => {

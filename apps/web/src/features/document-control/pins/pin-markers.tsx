@@ -35,7 +35,9 @@ export function PinMarkers({ pins, page }: { readonly pins: PinsView; readonly p
   const { t } = useTranslation('document-control');
   const titleOf = usePinTitle();
   const down = useRef<{ x: number; y: number }>(undefined);
-  const { at, isPlacing, chosen } = pins;
+  const { isPlacing, isReplaced, chosen } = pins;
+  // A place that can no longer be saved is not shown as one.
+  const at = isReplaced ? undefined : pins.at;
 
   const choose = (event: MouseEvent<HTMLElement>) => {
     const from = down.current;
@@ -56,7 +58,7 @@ export function PinMarkers({ pins, page }: { readonly pins: PinsView; readonly p
 
   return (
     <div className="pointer-events-none absolute inset-0">
-      {isPlacing && (
+      {isPlacing && !isReplaced && (
         // For a pointer only: the keys are the sheet's, which holds the focus.
         <button
           type="button"

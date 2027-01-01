@@ -60,6 +60,8 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const chosenId = mode.kind === 'selected' || mode.kind === 'moving' ? mode.pinId : undefined;
   const chosen = pins.find((pin) => pin.id === chosenId);
   const isPlacing = mode.kind === 'adding' || mode.kind === 'moving';
+  // Replaced or withdrawn while a place was being chosen: it can no longer be saved.
+  const isReplaced = isPlacing && !isCurrent;
   const at = mode.kind === 'adding' || mode.kind === 'moving' ? mode.at : undefined;
 
   /** Another thing is being done: what went wrong before is not about it. */
@@ -99,6 +101,8 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const onPlacingKey = (event: KeyboardEvent, centre: SheetPlace): boolean => {
     if (event.key === 'Escape') {
       cancel();
+    } else if (isReplaced) {
+      return false;
     } else if (event.key === 'Enter') {
       // Without a pointer, the first press puts the pin in the middle of the view.
       if (at) save();
@@ -133,6 +137,7 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     chosen,
     at,
     isPlacing,
+    isReplaced,
     showClosed,
     setShowClosed,
     mayAdd: isCurrent && can('drawing_pin:create') && can('blocker:view'),
