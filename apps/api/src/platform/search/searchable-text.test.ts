@@ -16,3 +16,9 @@ describe('the text a record is indexed by', () => {
     expect(kept.split(' ')).toContain('delaminated');
   });
 });
+
+describe('a cut through a character of two halves', () => {
+  it.each([10, 11, 12, 13])('leaves no half at a limit of %i', (limit) => {
+    expect(searchableText('🏗'.repeat(40), limit).isWellFormed()).toBe(true);
+  });
+});

@@ -8,5 +8,6 @@ export function searchableText(text: string, limit: number): string {
   const space = text.lastIndexOf(' ', Math.floor(limit / 2));
   const cut = space < 0 ? Math.floor(limit / 2) : space;
   const rest = new Set(text.slice(cut).split(/\s+/u));
-  return `${text.slice(0, cut)} ${[...rest].join(' ')}`.slice(0, limit);
+  // A cut can fall inside a character written as two halves, which the database refuses.
+  return `${text.slice(0, cut)} ${[...rest].join(' ')}`.slice(0, limit).toWellFormed();
 }

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { rfiEntries, rfis } from '../../../platform/database/schema/index.js';
 import {
   childWords,
-  SEARCH_LIMITS,
+  newestSeen,
   type SearchSource,
   storedWords,
 } from '../../../platform/search/index.js';
@@ -32,15 +32,16 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
             ),
           ),
         )
-        .orderBy(desc(rfis.updatedAt))
-        .limit(SEARCH_LIMITS.candidatesPerKind);
+        .orderBy(desc(rfis.updatedAt));
       if (candidates.length === 0) return [];
       const access = rfiAccess(principal, projectId);
-      const rows = await repository.page(tx, projectId, {
-        ids: candidates.map((row) => row.id),
-        limit: candidates.length,
-      });
-      const seen = rows.filter((row) => access.mayView(row));
+      const seen = await newestSeen(
+        candidates.map((row) => row.id),
+        async (ids) => {
+          const rows = await repository.page(tx, projectId, { ids: [...ids], limit: ids.length });
+          return rows.filter((row) => access.mayView(row));
+        },
+      );
       if (seen.length === 0) return [];
       const answers = await tx
         .select({ id: rfiEntries.rfiId, body: rfiEntries.body })

@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { SEARCH_LIMITS, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { newestSeen, type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, submittalRevisions, submittals } from './submittal.schema.js';
@@ -23,24 +23,27 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
             match(submittals.ref, storedWords(submittals), storedWords(submittalRevisions)),
           ),
         )
-        .orderBy(desc(submittals.updatedAt))
-        .limit(SEARCH_LIMITS.candidatesPerKind);
+        .orderBy(desc(submittals.updatedAt));
       if (candidates.length === 0) return [];
       const access = submittalAccess(principal, projectId);
-      const { items } = await repository.page(tx, projectId, {
-        ids: candidates.map((row) => row.id),
-        limit: candidates.length,
-      });
-      return items
-        .filter((row) => access.mayView(row))
-        .map((row) => ({
-          id: row.id,
-          reference: row.ref,
-          titleEn: row.titleEn,
-          titleAr: row.titleAr,
-          body: [row.specSection, row.drawingRef, row.countryOfOrigin],
-          updatedAt: row.updatedAt,
-        }));
+      const seen = await newestSeen(
+        candidates.map((row) => row.id),
+        async (ids) => {
+          const { items } = await repository.page(tx, projectId, {
+            ids: [...ids],
+            limit: ids.length,
+          });
+          return items.filter((row) => access.mayView(row));
+        },
+      );
+      return seen.map((row) => ({
+        id: row.id,
+        reference: row.ref,
+        titleEn: row.titleEn,
+        titleAr: row.titleAr,
+        body: [row.specSection, row.drawingRef, row.countryOfOrigin],
+        updatedAt: row.updatedAt,
+      }));
     },
   };
 }
