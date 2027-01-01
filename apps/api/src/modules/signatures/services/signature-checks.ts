@@ -80,12 +80,18 @@ const damaged = (cause?: unknown) =>
     cause === undefined ? undefined : { cause },
   );
 
-/** The stored documents as they are; one that cannot be passed on refuses the whole bundle. */
+const HELD_ELSEWHERE = 'The rest of this evidence is held by the company that signed.';
+
+/**
+ * The stored documents as they are; one that cannot be passed on refuses the whole bundle. An
+ * envelope says how and when its signer signed in, so another company's is not passed on.
+ */
 async function bundleOf(
   tx: TenantTransaction,
   stored: StoredSignature,
+  organisationId: string,
 ): Promise<SignatureEvidenceBundle> {
-  const { event, key, earlierEnvelopes } = stored;
+  const { event, key, earlierEnvelopes, earlierSigners } = stored;
   if (key === null) throw damaged();
   const document = (bytes: Buffer): unknown => {
     try {
@@ -100,7 +106,19 @@ async function bundleOf(
     envelope: document(event.envelope),
     evidenceSha256: event.evidenceSha256,
     sealSignature: event.sealSignature,
-    chain: earlierEnvelopes.map((bytes) => ({ envelope: document(bytes) })),
+    chain: earlierSigners.map((signer, index) =>
+      signer.organisationId === organisationId
+        ? { envelope: document(earlierEnvelopes[index] ?? Buffer.alloc(0)) }
+        : {
+            withheld: {
+              position: earlierSigners.length - index,
+              evidenceSha256: signer.evidenceSha256,
+              signedBy: signer.organisationName,
+              signedAt: signer.signedAt.toISOString(),
+              note: HELD_ELSEWHERE,
+            },
+          },
+    ),
     publicKeys: [key],
     anchor: { verdict: await anchorOf(tx, stored), evidenceSha256: event.evidenceSha256 },
   });
@@ -161,7 +179,7 @@ export class SignatureChecks {
       if (event.signerOrganisationId !== caller.principal.orgId) throw forbidden();
       if (stepId === undefined) throw damaged();
       await this.assertChainReadable(tx, caller, stored, reading);
-      const bundle = await bundleOf(tx, stored);
+      const bundle = await bundleOf(tx, stored, caller.principal.orgId);
       const { recordType, recordId } = event;
       await this.record(
         tx,

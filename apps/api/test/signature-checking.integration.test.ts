@@ -22,6 +22,7 @@ import {
   type Person,
   run,
   sentToTheCheck,
+  sendNextRevision,
   signAndDecide,
   signedReturn,
   startSignedReviewWorld,
@@ -73,6 +74,38 @@ const audited = async (action: string, who: Person): Promise<number> => {
   );
   return (rows[0] as { n: number }).n;
 };
+
+/**
+ * Takes one part out of a sealed statement and recomputes the digests over it, which only an owner
+ * of the database can do: the record then hashes right and reads wrong.
+ */
+async function cutFromStatement(
+  id: string,
+  part: '{context}' | '{subject,attachments}',
+): Promise<void> {
+  await run(`alter table grt_signature_event disable trigger all`, []);
+  await run(
+    `with cut as (
+       select id, convert_to((convert_from(statement_json, 'UTF8')::jsonb #- $2::text[])::text,
+                             'UTF8') as statement
+         from grt_signature_event where id = $1
+     ), resealed as (
+       select e.id, cut.statement,
+              convert_to(jsonb_set(convert_from(e.envelope_json, 'UTF8')::jsonb,
+                '{statementSha256}', to_jsonb(encode(sha256(cut.statement), 'hex')))::text,
+                'UTF8') as envelope
+         from grt_signature_event e join cut on cut.id = e.id
+     )
+     update grt_signature_event e
+        set statement_json = resealed.statement,
+            statement_sha256 = encode(sha256(resealed.statement), 'hex'),
+            envelope_json = resealed.envelope,
+            evidence_sha256 = encode(sha256(resealed.envelope), 'hex')
+       from resealed where e.id = resealed.id`,
+    [id, part],
+  );
+  await run(`alter table grt_signature_event enable trigger all`, []);
+}
 
 describe('verify one signature', () => {
   it.each(['checker', 'controller'] as const)(
@@ -134,29 +167,7 @@ describe('a signature whose sealed statement can no longer be read', () => {
 
   beforeAll(async () => {
     damaged = await signatureOf(await signedReturn());
-    // Only an owner of the database can do this: the digest column is changed with the bytes.
-    await run(`alter table grt_signature_event disable trigger all`, []);
-    await run(
-      `with cut as (
-         select id, convert_to((convert_from(statement_json, 'UTF8')::jsonb - 'context')::text,
-                               'UTF8') as statement
-           from grt_signature_event where id = $1
-       ), resealed as (
-         select e.id, cut.statement,
-                convert_to(jsonb_set(convert_from(e.envelope_json, 'UTF8')::jsonb,
-                  '{statementSha256}', to_jsonb(encode(sha256(cut.statement), 'hex')))::text,
-                  'UTF8') as envelope
-           from grt_signature_event e join cut on cut.id = e.id
-       )
-       update grt_signature_event e
-          set statement_json = resealed.statement,
-              statement_sha256 = encode(sha256(resealed.statement), 'hex'),
-              envelope_json = resealed.envelope,
-              evidence_sha256 = encode(sha256(resealed.envelope), 'hex')
-         from resealed where e.id = resealed.id`,
-      [damaged],
-    );
-    await run(`alter table grt_signature_event enable trigger all`, []);
+    await cutFromStatement(damaged, '{context}');
   });
 
   it('answers “invalid” to whoever may check it, and records the failure', async () => {
@@ -187,6 +198,31 @@ describe('a signature whose sealed statement can no longer be read', () => {
 
     expect(response.statusCode, response.body).toBe(422);
     expect(response.json()).toMatchObject({ code: 'SIGNATURE_EVIDENCE_DAMAGED' });
+  });
+});
+
+describe('a signature whose list of signed files can no longer be read', () => {
+  let damaged: string;
+
+  beforeAll(async () => {
+    damaged = await signatureOf(await signedReturn());
+    await cutFromStatement(damaged, '{subject,attachments}');
+  });
+
+  it('answers “invalid” when it is verified', async () => {
+    const response = await verify('checker', damaged);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ verdict: 'invalid' });
+  });
+
+  it('does not stop the search for a file it may have signed', async () => {
+    const response = await checkFile('checker', UPLOAD_SHA);
+
+    expect(response.statusCode, response.body).toBe(200);
+    const ids = response.json<SignatureFileCheck>().matches.map((match) => match.signatureId);
+    expect(ids).toContain(signatureId);
+    expect(ids).not.toContain(damaged);
   });
 });
 
@@ -248,25 +284,30 @@ describe('find the signatures behind a file', () => {
   });
 });
 
+/** What someone with the bundle and the tenant's public keys can check, with no platform. */
+async function offline(bundle: SignatureEvidenceBundle) {
+  const { rows } = await run(`select kid, public_key from signature_key`, []);
+  const keys: StoredKey[] = (rows as { kid: string; public_key: string }[]).map((key) => ({
+    kid: key.kid,
+    publicKey: { kty: 'OKP', crv: 'Ed25519', x: key.public_key },
+    status: 'active',
+    retiredAt: null,
+    compromisedAt: null,
+  }));
+  return verifyBundle(
+    bundle,
+    { keys, requirement: { levelMin: 'basic', acrMin: 'pm-password' } },
+    new Date().toISOString(),
+  );
+}
+
 describe('take the evidence of a signature away', () => {
   it('gives a bundle that verifies offline against the tenant’s key', async () => {
     const response = await evidence('controller');
 
     expect(response.statusCode, response.body).toBe(200);
     const bundle = response.json<SignatureEvidenceBundle>();
-    const { rows } = await run(`select kid, public_key from signature_key`, []);
-    const keys: StoredKey[] = (rows as { kid: string; public_key: string }[]).map((key) => ({
-      kid: key.kid,
-      publicKey: { kty: 'OKP', crv: 'Ed25519', x: key.public_key },
-      status: 'active',
-      retiredAt: null,
-      compromisedAt: null,
-    }));
-    const result = verifyBundle(
-      bundle,
-      { keys, requirement: { levelMin: 'basic', acrMin: 'pm-password' } },
-      new Date().toISOString(),
-    );
+    const result = await offline(bundle);
     // Offline, the live state cannot be read: nothing fails, and nothing is called valid.
     expect(result.verdict, JSON.stringify(result.findings)).toBe('indeterminate');
     expect(result.findings.filter((finding) => finding.severity === 'integrity')).toEqual([]);
@@ -393,6 +434,41 @@ describe('a signature of a step whose result stays with its company', () => {
     // Verification needs no envelope to leave the server, so it still answers.
     expect((await verify('controller', answered)).statusCode).toBe(200);
   });
+
+  it('keeps another company’s sign-in out of a bundle, and the chain still verifies', async () => {
+    const { id } = await sentToTheCheck();
+    await signAndDecide('checker', id, await openStep('checker', id), 'approve_record', 'approved');
+    const first = await signatureOf(id);
+    const consultants = await openStep('resident', id);
+    await signAndDecide('resident', id, consultants, 'return_record', 'revise_and_resubmit');
+    await sendNextRevision(id);
+    await signAndDecide('checker', id, await openStep('checker', id), 'approve_record', 'approved');
+
+    const response = await evidence('checker', await signatureOf(id));
+
+    expect(response.statusCode, response.body).toBe(200);
+    const bundle = response.json<SignatureEvidenceBundle>();
+    const [theirs, own] = bundle.chain;
+    expect(theirs).toEqual({
+      withheld: {
+        position: 2,
+        evidenceSha256: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
+        signedBy: expect.any(String) as string,
+        signedAt: expect.any(String) as string,
+        note: 'The rest of this evidence is held by the company that signed.',
+      },
+    });
+    const earlier = await run(
+      `select convert_from(envelope_json, 'UTF8')::jsonb as envelope
+         from grt_signature_event where id = $1`,
+      [first],
+    );
+    expect(own).toEqual({ envelope: (earlier.rows[0] as { envelope: unknown }).envelope });
+    const result = await offline(bundle);
+    expect(result.verdict, JSON.stringify(result.findings)).toBe('indeterminate');
+    expect(result.findings.filter((finding) => finding.severity === 'integrity')).toEqual([]);
+    expect(result.findings.map((finding) => finding.code)).toContain('CHAIN_LINK_WITHHELD');
+  });
 });
 
 describe('the limit on checks', () => {
@@ -410,6 +486,23 @@ describe('the limit on checks', () => {
     expect(response.json()).toMatchObject({ code: 'RATE_LIMITED' });
     expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
     expect((await checkFile('checker', COPY_SHA)).statusCode).toBe(200);
+  });
+
+  it('lets only one of two checks sent at once take the last place', async () => {
+    const made =
+      (await audited('signature.verification_run', 'checker')) +
+      (await audited('signature.verification_refused', 'checker'));
+    expect(made).toBeLessThan(29);
+    for (let n = made; n < 29; n += 1) {
+      expect((await checkFile('checker', COPY_SHA)).statusCode).toBe(200);
+    }
+
+    const both = await Promise.all([
+      checkFile('checker', COPY_SHA),
+      checkFile('checker', COPY_SHA),
+    ]);
+
+    expect(both.map((response) => response.statusCode).sort()).toEqual([200, 429]);
   });
 
   it('counts the checks it refuses, so that asking for what is not there is limited too', async () => {

@@ -13,12 +13,12 @@ export function statesFile(
   statement: Buffer,
   file: { readonly documentVersionId: string; readonly sha256: string },
 ): boolean {
-  return subject
-    .parse(JSON.parse(statement.toString('utf8')))
-    .subject.attachments.some(
-      (signed) =>
-        signed.documentVersionId === file.documentVersionId && signed.sha256 === file.sha256,
-    );
+  // A damaged list of files names none: the signature is found by its bytes and verified instead.
+  const attachments = subject.safeParse(jsonOf(statement)).data?.subject.attachments ?? [];
+  return attachments.some(
+    (signed) =>
+      signed.documentVersionId === file.documentVersionId && signed.sha256 === file.sha256,
+  );
 }
 
 /**

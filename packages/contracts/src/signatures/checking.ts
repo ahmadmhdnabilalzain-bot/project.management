@@ -73,7 +73,21 @@ export const signatureEvidenceBundleSchema = z.object({
   envelope: z.unknown(),
   evidenceSha256: sha256Schema,
   sealSignature: z.string(),
-  chain: z.array(z.object({ envelope: z.unknown() })),
+  /** Newest first. Another company's signature is `withheld`: its login data stays with it. */
+  chain: z.array(
+    z.union([
+      z.object({ envelope: z.unknown() }),
+      z.object({
+        withheld: z.object({
+          position: z.int().positive(),
+          evidenceSha256: sha256Schema,
+          signedBy: z.string(),
+          signedAt: z.iso.datetime(),
+          note: z.string(),
+        }),
+      }),
+    ]),
+  ),
   publicKeys: z.array(
     z.object({
       kid: z.string(),

@@ -82,7 +82,9 @@ The browser hashes the file, so the file is never uploaded. The bundle is refuse
 not read, because its envelope would say that the step was signed, and when.
 
 The bundle holds the signer's login identifiers, so only the signer's company takes it (403 for
-another company, which can still verify on the server).
+another company, which can still verify on the server). The same holds inside the chain: an earlier
+signature of another company is passed on as its position, digest, company name and time, never its
+envelope (`withheld`, design 5.4).
 
 A damaged record verifies as `invalid`, with the failing findings, for whoever may check it; its
 bundle is refused (422 `SIGNATURE_EVIDENCE_DAMAGED`). A statement that no longer says which step it

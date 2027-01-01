@@ -230,6 +230,24 @@ export async function sentToTheCheck({ removedBeforeSending }: Drafted = {}): Pr
   });
   expect(created.statusCode, created.body).toBe(201);
   const { id, revisionId } = created.json<SubmittalDetail>();
+  await attachAndSend(id, revisionId, removedBeforeSending);
+  return { id, revisionId };
+}
+
+/** The next revision of a returned submittal, sent to the contractor's own check. */
+export async function sendNextRevision(id: string): Promise<void> {
+  const started = await call('engineer', 'POST', `/submittals/${id}/revisions`, {
+    version: (await read('engineer', id)).rowVersion,
+  });
+  expect(started.statusCode, started.body).toBe(201);
+  await attachAndSend(id, started.json<SubmittalDetail>().revisionId);
+}
+
+async function attachAndSend(
+  id: string,
+  revisionId: string,
+  removedBeforeSending?: string,
+): Promise<void> {
   for (const role of ['datasheet', 'compliance_statement']) {
     await nameFile(id, await uploaded(revisionId), role);
   }
@@ -250,7 +268,6 @@ export async function sentToTheCheck({ removedBeforeSending }: Drafted = {}): Pr
     version: (await read('engineer', id)).rowVersion,
   });
   expect(sent.statusCode, sent.body).toBe(200);
-  return { id, revisionId };
 }
 
 /** A submittal that passed the contractor's check and waits for the consultant. */
