@@ -8,3 +8,4 @@ export * from './routes.js';
 export * from './sensitivity.js';
 export * from './widget-definition.js';
 export * from './work-widgets.js';
+export * from './progress-widgets.js';

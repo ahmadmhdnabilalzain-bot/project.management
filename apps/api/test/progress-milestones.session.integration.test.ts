@@ -8,6 +8,10 @@ import {
   milestoneSchema,
   type Milestone,
   progressAlertListSchema,
+  alertsWidgetSchema,
+  handoverWidgetSchema,
+  progressOverviewSchema,
+  widgetDataSchema,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeProgressAlerts } from '../src/modules/progress/alerts/alert.describe-record.js';
@@ -293,5 +297,72 @@ describe('who may do what with milestones and alerts', () => {
     });
 
     expect(response.statusCode, response.body).toBe(401);
+  });
+});
+
+/** W36 and W37 open on a permission held anywhere, so each source must ask what its route asks. */
+describe('the oversight widgets', () => {
+  const parties = [
+    'developer',
+    'planner',
+    'otherPlanner',
+    'consultantLead',
+    'resident',
+    'secondConsultant',
+  ] as const;
+
+  const widget = async (who: CastKey, id: 'W36' | 'W37') => {
+    const response = await world.call(who, 'GET', `widgets/${id}/data`);
+    const answer =
+      response.statusCode === 200 ? widgetDataSchema.parse(response.json()) : undefined;
+    return {
+      statusCode: response.statusCode,
+      data: answer?.status === 'ready' ? answer.data : undefined,
+    };
+  };
+
+  it.each(parties)('give the %s exactly the alerts of the alerts route', async (who) => {
+    const route = await world.call(who, 'GET', 'progress/alerts');
+    const { statusCode, data } = await widget(who, 'W37');
+
+    if (route.statusCode !== 200) {
+      expect([403, 404]).toContain(statusCode);
+      return;
+    }
+    expect(statusCode).toBe(200);
+    const listed = progressAlertListSchema.parse(route.json()).data;
+    const shown = alertsWidgetSchema.parse(data);
+    expect(shown.items.map((item) => item.id)).toEqual(listed.slice(0, 10).map((item) => item.id));
+    expect(shown.hasMore).toBe(listed.length > 10);
+  });
+
+  it.each(parties)(
+    'give the %s the countdown only with the milestones, and figures only with the overview',
+    async (who) => {
+      const overview = await world.call(who, 'GET', 'progress/overview');
+      const milestones = await world.call(who, 'GET', 'milestones');
+      const { statusCode, data } = await widget(who, 'W36');
+
+      if (overview.statusCode !== 200) {
+        expect([403, 404]).toContain(statusCode);
+        return;
+      }
+      expect(statusCode).toBe(200);
+      const shown = handoverWidgetSchema.parse(data);
+      const figures = progressOverviewSchema.parse(overview.json());
+      expect(shown).toMatchObject({ band: figures.band, adherenceBp: figures.adherenceBp });
+      expect(shown.handoverHidden).toBe(milestones.statusCode !== 200);
+      expect(shown.handover === null).toBe(milestones.statusCode !== 200);
+    },
+  );
+
+  it('count the days to handover for the client', async () => {
+    const { data } = await widget('developer', 'W36');
+
+    expect(handoverWidgetSchema.parse(data).handover).toMatchObject({
+      calendarDays: 14,
+      workingDays: 10,
+      certifiedDate: null,
+    });
   });
 });
