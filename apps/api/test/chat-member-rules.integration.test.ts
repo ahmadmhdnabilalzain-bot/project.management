@@ -208,6 +208,16 @@ describe('a channel that holds somebody of the client side', () => {
     expect(await outcome(comeBack('main_contractor', id, 'contractor_two'))).toBe(REFUSED);
   });
 
+  it('lets a contractor administrator name or unname only their own', async () => {
+    const id = await withClient(['contractor_two']);
+    const unname = (member: string) =>
+      setMember('main_contractor', id, member, sql`role = 'member'`);
+
+    expect(await outcome(unname('lead_consultant'))).toBe(REFUSED);
+    expect(await outcome(makeAdmin('main_contractor', id, 'developer'))).toBe(REFUSED);
+    expect(await outcome(makeAdmin('main_contractor', id, 'contractor_two'))).toBe(REFUSED);
+  });
+
   it('holds while the client is being added', async () => {
     const id = await channel('lead_consultant', ['pmc']);
     await add('lead_consultant', id, 'main_contractor', 'admin');

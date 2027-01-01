@@ -154,7 +154,7 @@ AS $$
 $$;
 --> statement-breakpoint
 -- A channel that holds somebody of the client side leaves a company of neither side its own
--- people to add and remove, so that it is never alone there with the client.
+-- people to add, remove, name and unname, so that it is never alone there with the client.
 CREATE FUNCTION "chat_own_company_only"(p_conversation_id uuid) RETURNS boolean
   LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp
 AS $$
@@ -336,7 +336,7 @@ BEGIN
       RAISE EXCEPTION 'Only the member changes this'
         USING ERRCODE = '42501', CONSTRAINT = 'chat_member_not_yours';
     END IF;
-    IF NEW.left_at IS DISTINCT FROM OLD.left_at
+    IF (NEW.left_at IS DISTINCT FROM OLD.left_at OR NEW.role <> OLD.role)
        AND OLD.participant_id <> nullif(current_setting('app.participant_id', true), '')::uuid
        AND public.chat_own_company_only(OLD.conversation_id)
     THEN

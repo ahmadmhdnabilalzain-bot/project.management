@@ -1130,8 +1130,8 @@ Amendment 2 section 5), never to a `500`, and tests it with a suspended party.
     conversation, and adds, removes or names nobody. Its people still mark what they read and may
     leave.
   - In a channel that holds somebody of the client side, an administrator of a company that is
-    neither the client side nor a consultant adds, removes and brings back only people of their own
-    company. The consultant and the client side add and remove anyone they may reach. So a
+    neither the client side nor a consultant adds, removes, brings back, names and unnames only
+    people of their own company. The consultant and the client side add and remove anyone they may reach. So a
     contractor is never left alone with the client in a channel it could not have started.
   - If every consultant has left such a channel, a contractor reads it but writes again only after
     the client side has written or a consultant is back. Held where messages are written (slice
