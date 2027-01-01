@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 import { WIDGET_CLASSES, widgetIdSchema, widgetTitleSchema } from './widget-definition.js';
 
 /**
@@ -57,7 +57,8 @@ export const widgetDataSchema = z.discriminatedUnion('status', [
 ]);
 export type WidgetData = z.infer<typeof widgetDataSchema>;
 
-const problem = (description: string): ResponseContract => ({
+// No return annotation: it would widen the schema, and a caller of the route would get `unknown`.
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
