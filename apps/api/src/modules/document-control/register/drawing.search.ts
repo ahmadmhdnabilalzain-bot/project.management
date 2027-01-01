@@ -102,15 +102,14 @@ export function drawingSearchSource(): SearchSource {
             await shownFiles(tx, revisions),
             match,
           );
+          const sheets = Map.groupBy(revisions, (revision) => revision.id);
           return seen.map(({ drawing }) => ({
             id: drawing.id,
             reference: drawing.ref,
             titleEn: drawing.titleEn,
             titleAr: drawing.titleAr,
             body: [
-              ...new Set(
-                revisions.filter((revision) => revision.id === drawing.id).map((r) => r.sheet),
-              ),
+              ...new Set(sheets.get(drawing.id)?.map((revision) => revision.sheet)),
               ...(pages.get(drawing.id) ?? []),
             ],
             updatedAt: drawing.updatedAt,

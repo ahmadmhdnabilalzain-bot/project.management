@@ -31,7 +31,11 @@ function foundAs(
       ]),
     ],
     updatedAt:
-      attempt.returnedAt ?? attempt.inspectedAt ?? attempt.submittedAt ?? request.createdAt,
+      attempt.returnedAt ??
+      attempt.inspectedAt ??
+      attempt.submittedAt ??
+      // Still being written, which only its own company reads: its last edit.
+      (request.ownerOrgId === principal.orgId ? request.updatedAt : request.createdAt),
   };
 }
 

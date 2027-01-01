@@ -1,6 +1,7 @@
 import type { DynamicModule, Type } from '@nestjs/common';
 import type { ModuleSwitches, ProductModuleId } from '@pm/contracts';
 import { createDisabledRoutesModule, controllersOf } from '../platform/modules/disabled-routes.js';
+import { AssistantModule } from './assistant/assistant.module.js';
 import { AttachmentsModule } from './attachments/attachments.module.js';
 import { AttendanceDevicesModule } from './attendance-devices/attendance-devices.module.js';
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
@@ -9,6 +10,7 @@ import { BlockersModule } from './blockers/blockers.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
 import { FormsModule } from './forms/forms.module.js';
+import { HandoverModule } from './handover/handover.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
@@ -51,6 +53,7 @@ export interface RegisteredModule {
  * `ConfigModule.register(config)` stay in `app.module.ts`.
  */
 export const REGISTRY: readonly RegisteredModule[] = [
+  { id: 'assistant', module: AssistantModule },
   { id: 'attachments', module: AttachmentsModule },
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
@@ -58,6 +61,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'contracts', module: ContractsModule },
   { id: 'document-control', module: DocumentControlModule },
   { id: 'forms', module: FormsModule },
+  { id: 'handover', module: HandoverModule },
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
   { id: 'notifications', module: NotificationsModule },

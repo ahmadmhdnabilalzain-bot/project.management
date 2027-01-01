@@ -14,6 +14,36 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'ai_project_feature_settings.feature': { notFreeText: 'CHECK list' },
+  'closeout_item.category': { notFreeText: 'CHECK list' },
+  'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
+  'closeout_item.not_applicable_reason': {
+    guardedBy: 'CloseoutItemService.setApplicability: MoneyGuard.checkAll',
+  },
+  'closeout_item.ref': { notFreeText: 'issued by NumberingService' },
+  'closeout_item.standard_key': { notFreeText: 'a key of the standard list in code' },
+  'closeout_item.status': { notFreeText: 'CHECK list' },
+  'closeout_item.system_label': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_ar': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_en': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.manifest_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'closeout_item_round.note': {
+    guardedBy: 'CloseoutSubmissionService.submit: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.outcome': { notFreeText: 'CHECK list' },
+  'closeout_item_round_file.name': {
+    notFreeText: 'copied from a guarded file name, or a drawing number and revision',
+  },
+  'handover_attestation.kind': { notFreeText: 'CHECK list' },
+  'handover_attestation.reason': {
+    guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
+  },
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
@@ -338,6 +368,48 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },
   'workflow_timer_attempt.last_error_code': {
     notFreeText: 'One of a closed list, written by the engine.',
+  },
+  'meeting_action_events.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_action_events.note': {
+    guardedBy:
+      'the action command schemas (@pm/contracts), field note; nothing writes it before M06-4a',
+  },
+  'meeting_actions.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_actions.ref': { notFreeText: 'Built by the numbering service from the series code.' },
+  'meeting_actions.assignee_name': { notFreeText: 'Copied from the user record at issue.' },
+  'meeting_actions.text_en': {
+    guardedBy:
+      'MinutesService.issue: copied from the draft, saved through putMinutesDraftRequestSchema (@pm/contracts)',
+  },
+  'meeting_actions.text_ar': {
+    guardedBy:
+      'MinutesService.issue: copied from the draft, saved through putMinutesDraftRequestSchema (@pm/contracts)',
+  },
+  'meeting_minute_items.text_en': {
+    guardedBy:
+      'MinutesService.issue: copied from the draft, saved through putMinutesDraftRequestSchema (@pm/contracts)',
+  },
+  'meeting_minute_items.text_ar': {
+    guardedBy:
+      'MinutesService.issue: copied from the draft, saved through putMinutesDraftRequestSchema (@pm/contracts)',
+  },
+  'meeting_minute_attendees.attendance': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_minute_attendees.person_name': { notFreeText: 'Copied from the user record at issue.' },
+  'meeting_minute_no_copies.reason': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_minute_items.decided_by_party_class': {
+    notFreeText: 'A closed list (CHECK constraint).',
+  },
+  'meeting_minute_items.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_minute_items.visibility': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_minutes.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_minutes.meeting_ref': {
+    notFreeText: 'Copied from the meeting, built by the numbering service.',
+  },
+  'meeting_minutes.title_en': {
+    guardedBy: 'createMeetingSeriesRequestSchema (@pm/contracts), field titleEn, copied at issue',
+  },
+  'meeting_minutes.title_ar': {
+    guardedBy: 'createMeetingSeriesRequestSchema (@pm/contracts), field titleAr, copied at issue',
   },
   'agenda_items.source': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_attendees.attendance': { notFreeText: 'A closed list (CHECK constraint).' },

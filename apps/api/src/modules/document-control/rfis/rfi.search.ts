@@ -49,7 +49,9 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
                 rfiEntries.rfiId,
                 seen.map((rfi) => rfi.id),
               ),
-            );
+            )
+            .orderBy(rfiEntries.createdAt, rfiEntries.id);
+          const entries = Map.groupBy(answers, (entry) => entry.id);
           return seen.map((rfi) => ({
             id: rfi.id,
             reference: rfi.ref,
@@ -60,7 +62,7 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
               rfi.place,
               rfi.drawingRef,
               rfi.specSection,
-              ...answers.filter((entry) => entry.id === rfi.id).map((entry) => entry.body),
+              ...(entries.get(rfi.id) ?? []).map((entry) => entry.body),
             ],
             updatedAt: rfi.updatedAt,
           }));

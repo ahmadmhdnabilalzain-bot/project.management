@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   inspectionAttempts,
   inspectionChecklistItems,
@@ -22,6 +22,7 @@ import {
 } from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
 import type { InspectionReach } from './inspection.access.js';
+import { notInDisciplines, sameDiscipline } from '../../../platform/database/discipline-key.sql.js';
 
 export type RequestRow = typeof inspectionRequests.$inferSelect;
 export type AttemptRow = typeof inspectionAttempts.$inferSelect;
@@ -61,8 +62,12 @@ function withinReach(reach: InspectionReach) {
     places.length === 0 ? sql`false` : inArray(locationNodeId, [...places]);
   const codes = [...reach.own.keys()];
   const scope = or(
-    ...[...reach.own].map(([code, places]) => and(eq(disciplineCode, code), at(places))),
-    codes.length === 0 ? at(reach.other) : and(notInArray(disciplineCode, codes), at(reach.other)),
+    ...[...reach.own].map(([code, places]) =>
+      and(sameDiscipline(disciplineCode, code), at(places)),
+    ),
+    codes.length === 0
+      ? at(reach.other)
+      : and(notInDisciplines(disciplineCode, codes), at(reach.other)),
   );
   return and(company, scope);
 }
@@ -172,6 +177,20 @@ export class InspectionRepository {
       .from(inspectionRequests)
       .leftJoin(locationNodes, eq(locationNodes.id, inspectionRequests.locationNodeId))
       .$dynamic();
+  }
+
+  /** Every discipline code a current appointment of the project is limited to. */
+  async appointedDisciplines(tx: TenantTransaction, projectId: string): Promise<string[]> {
+    const { rows } = await tx.execute<{ code: string }>(sql`
+      select distinct code
+        from project_member_roles r
+        join project_members m on m.id = r.project_member_id
+       cross join lateral jsonb_array_elements_text(
+         case when jsonb_typeof(r.abac_conditions -> 'disciplines') = 'array'
+           then r.abac_conditions -> 'disciplines' else '[]'::jsonb end) as code
+       where m.project_id = ${projectId} and m.deleted_at is null
+       order by code`);
+    return rows.map((row) => row.code);
   }
 
   /** The place's path, or null when the project has no such live place. */

@@ -2,7 +2,7 @@ import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { SEARCH_LIMITS } from './limits.js';
 import { parseQueryTree, type QueryTree } from './query-tree.js';
-import { searchableText } from './searchable-text.js';
+import { textParts } from './searchable-text.js';
 import type { SearchMatch, SearchPart, SearchRecord } from './search-source.js';
 
 const queryOf = (q: string): SQL =>
@@ -79,13 +79,16 @@ export interface RankedRecord {
   readonly rank: number;
 }
 
-/** A reference that holds the query outranks any word match. */
+/** Above any word score, which the normalisation (33) keeps below 1. */
 const CODE_RANK = 10;
 
 /**
  * The authoritative match, over the text the caller reads and nothing else: whatever a prefilter
- * let through, a record is a hit, is counted and is ranked only by these words. Best first, then
- * the most recently changed.
+ * let through, a record is a hit, is counted and is ranked only by these words. A hit by its
+ * reference comes first, then the best by words, then the most recently changed.
+ *
+ * A long record is judged in parts. Its words, and what a query leaves out, are judged over all of
+ * them; a phrase must stand within one part.
  */
 export async function rankRecords(
   tx: TenantTransaction,
@@ -93,28 +96,40 @@ export async function rankRecords(
   records: readonly SearchRecord[],
 ): Promise<RankedRecord[]> {
   if (records.length === 0) return [];
+  const { indexedCharacters, indexedParts } = SEARCH_LIMITS;
   const rows = records.map((record, i) => ({
     i,
     ref: record.reference ?? '',
     head: [record.reference, record.titleEn, record.titleAr].filter(Boolean).join(' '),
-    body: searchableText(record.body.filter(Boolean).join(' '), SEARCH_LIMITS.indexedCharacters),
+    parts: textParts(record.body.filter(Boolean).join(' '), indexedCharacters, indexedParts),
     at: record.updatedAt.toISOString(),
   }));
   const ranked = await tx.execute(sql`
     with input as (
       select * from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-        as t(i int, ref text, head text, body text, at timestamptz)
-    ), document as materialized (
-      select i, ref, at,
-        setweight(${vectorOf(sql`head`)}, 'A')
-          || case when body = '' then ''::tsvector else setweight(${vectorOf(sql`body`)}, 'C') end
-          as words
-      from input
+        as t(i int, ref text, head text, parts jsonb, at timestamptz)
+    ), piece as materialized (
+      select i, jsonb_array_length(parts) > 1 as long,
+        setweight(${vectorOf(sql`head`)}, 'A') || setweight(${vectorOf(sql`part`)}, 'C') as words
+      from input cross join lateral jsonb_array_elements_text(parts) as p(part)
+    ), judged as (
+      select i, bool_or(words @@ ${queryOf(q)}) as in_a_part,
+        max(ts_rank_cd(words, ${queryOf(q)}, 33)) as score
+      from piece group by i
+    ), asked as (
+      -- Also with no minus sign, which the parser would otherwise keep on a number left out.
+      select tsvector_to_array(${vectorOf(sql`${q}::text`)}
+        || ${vectorOf(sql`replace(${q}, '-', ' ')`)}) as words
+    ), whole as (
+      -- Only the words the query names, so that no length of text passes the size of a vector.
+      select i, array_to_tsvector(array_agg(distinct word)) as words
+      from piece cross join asked cross join lateral unnest(tsvector_to_array(piece.words)) as w(word)
+      where long and word = any(asked.words) group by i
     ), scored as (
-      select i, at, words @@ ${queryOf(q)} as by_words,
-        ${codeMatch(sql`ref`, q)} as by_code,
-        ts_rank_cd(words, ${queryOf(q)}, 1) as score
-      from document
+      select i, at, score, public.search_code_match_v1(ref, ${q}) as by_code,
+        case when whole.words is null or ${queryOf(q)}::text like '%<%' then in_a_part
+          else whole.words @@ ${queryOf(q)} end as by_words
+      from input join judged using (i) left join whole using (i)
     )
     select i, score + case when by_code then ${CODE_RANK} else 0 end as rank
     from scored where by_words or by_code

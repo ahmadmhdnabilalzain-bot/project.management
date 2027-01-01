@@ -1,5 +1,7 @@
 export { decide } from './decide.js';
+export { disciplineKey, distinctDisciplines } from './discipline.js';
 export { isMoneyRole } from './money-roles.js';
+export { roleConditions } from './role-conditions-of.js';
 export { heldPermissions } from './held-permissions.js';
 export {
   COMPANY_ONLY_ROLE_IDS,
@@ -71,3 +73,13 @@ export {
   type StageFamily,
   stageAllows,
 } from './stage-gate.js';
+export {
+  CHAT_CLIENT_PARTY_TYPES,
+  CHAT_CONSULTANT_PARTY_TYPES,
+  CHAT_PARTY_NOT_REACHABLE,
+  canStartConversation,
+  chatSideOf,
+  type ChatParty,
+  type ChatSide,
+  type ChatStartDecision,
+} from './chat-reach.js';
