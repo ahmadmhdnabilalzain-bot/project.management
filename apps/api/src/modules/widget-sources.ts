@@ -11,6 +11,7 @@ import { NotificationFeed } from './platform/notifications/feed/notification-fee
 import { MyWork } from './platform/notifications/my-work/my-work.service.js';
 import { workGate, workWidgets } from './platform/notifications/my-work/work-widgets.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
+import { inspectionsWidget } from './quality/index.js';
 import { claimStatusWidget } from './payment-claims/payment-claim.stats.js';
 import { meetingsWidget } from './site/meetings/meeting.stats.js';
 
@@ -43,6 +44,7 @@ import { meetingsWidget } from './site/meetings/meeting.stats.js';
         meetingsWidget(database, systemClock),
         claimStatusWidget(database, systemClock, policy),
         blockersWidget(database, systemClock),
+        inspectionsWidget(database, policy),
       ],
     },
   ],

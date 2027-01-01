@@ -12,6 +12,7 @@ const story = () =>
     [
       testWidget('W05', 'Open RFIs'),
       testWidget('W06', 'Submittals status'),
+      testWidget('W07', 'Inspections'),
       testWidget('W27', 'Drawing register status'),
       testWidget('W32', 'Approval queue'),
     ],
@@ -28,6 +29,16 @@ const story = () =>
         figures: [
           { key: 'approved', value: 5 },
           { key: 'reviewLate', value: 0 },
+        ],
+      },
+      W07: {
+        value: 3,
+        figures: [
+          { key: 'toBook', value: 1 },
+          { key: 'booked', value: 2 },
+          { key: 'sentBack', value: 0 },
+          { key: 'approved', value: 9 },
+          { key: 'rejected', value: 1 },
         ],
       },
       W27: {
@@ -48,7 +59,7 @@ const open = (language: 'en' | 'ar' = 'en') =>
   renderApp({
     path: PATH,
     language,
-    permissions: ['dashboard:view'],
+    permissions: ['dashboard:view', 'wir:view'],
     apiClient: dashboardClient(story()),
   });
 
@@ -71,6 +82,19 @@ describe('the register widgets', () => {
       'href',
       `/projects/${TEST_PROJECT.projectId}/document-control/rfis`,
     );
+  });
+
+  it('names the stages of an inspection request and opens its register', async () => {
+    await open();
+
+    const inspections = await region('Inspections');
+    expect(await inspections.findByText('Waiting for a time')).toBeVisible();
+    expect(figureOf(inspections, 'Awaiting inspection')).toHaveTextContent('3');
+    expect(figureOf(inspections, 'Booked')).toHaveTextContent('2');
+    expect(figureOf(inspections, 'Rejected')).toHaveTextContent('1');
+    expect(
+      inspections.getByRole('link', { name: 'Open the register: Inspections' }),
+    ).toHaveAttribute('href', `/projects/${TEST_PROJECT.projectId}/quality`);
   });
 
   it('marks a figure as late only when something is late', async () => {

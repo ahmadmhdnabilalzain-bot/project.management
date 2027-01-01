@@ -1,7 +1,11 @@
 import { widget } from './catalogue-builder.js';
 import type { WidgetDefinition } from './widget-definition.js';
 import { claimStatusWidgetSchema } from './oversight-widgets.js';
-import { rfiStatusWidgetSchema, submittalStatusWidgetSchema } from './register-widgets.js';
+import {
+  inspectionStatusWidgetSchema,
+  rfiStatusWidgetSchema,
+  submittalStatusWidgetSchema,
+} from './register-widgets.js';
 import { ballInCourtWidgetSchema, workListWidgetSchema } from './work-widgets.js';
 
 const WORK_LIST = { version: 2, schema: workListWidgetSchema };
@@ -89,6 +93,7 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: [], anyOf: ['wir:view', 'mir:view'] },
     { module: 'quality', port: 'InspectionStats' },
     { en: 'Inspections (WIR, MIR)', ar: 'طلبات الفحص (WIR وMIR)' },
+    { version: 2, schema: inspectionStatusWidgetSchema },
   ),
   widget(
     'W08',
