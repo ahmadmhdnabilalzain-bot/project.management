@@ -22,7 +22,7 @@ const workflow = (found: object | null = permit) =>
     clock: { now: () => NOW },
   } as unknown as WorkflowDependencies);
 
-const tx = {} as TenantTransaction;
+const tx = undefined as unknown as TenantTransaction;
 const record = { type: 'ptw', id: 'permit' } as never;
 const decided = (changes: object = {}) =>
   ({
