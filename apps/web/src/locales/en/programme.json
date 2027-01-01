@@ -1,0 +1,134 @@
+{
+  "title": "Programme",
+  "loadFailed": "The programme could not be loaded",
+  "saveFailed": "The change was not saved",
+  "cancel": "Cancel",
+  "save": "Save",
+  "notStarted": {
+    "title": "No programme yet",
+    "body": "Choose the day the project starts. Activities and links are added after that.",
+    "readerBody": "The main contractor has not started the programme of this project.",
+    "start": "Start the programme"
+  },
+  "empty": {
+    "title": "No activities yet",
+    "body": "Add an activity, or bring in a Primavera or Microsoft Project file."
+  },
+  "summary": {
+    "finish": "Finishes {{date}}.",
+    "critical_one": "{{count}} activity is critical.",
+    "critical_other": "{{count}} activities are critical.",
+    "showing": "{{shown}} of {{count}} activities shown",
+    "more": "Show more"
+  },
+  "grid": {
+    "caption": "Activities of the programme",
+    "days": "Days",
+    "start": "Early start",
+    "finish": "Early finish",
+    "float": "Float (days)",
+    "predecessors": "Predecessors",
+    "critical": "Critical"
+  },
+  "field": {
+    "code": "Code",
+    "name": "Activity",
+    "nameEn": "Name in English",
+    "nameAr": "Name in Arabic",
+    "kind": "Kind",
+    "wbs": "Work breakdown node",
+    "wbsChoose": "Choose a node",
+    "calendar": "Calendar",
+    "durationDays": "Duration (working days)",
+    "startNoEarlierThan": "Start no earlier than",
+    "startNoLaterThan": "Start no later than",
+    "finishNoEarlierThan": "Finish no earlier than",
+    "finishNoLaterThan": "Finish no later than",
+    "actualStart": "Actual start",
+    "actualFinish": "Actual finish",
+    "remainingDays": "Remaining working days"
+  },
+  "kind": {
+    "task": "Task",
+    "start_milestone": "Start milestone",
+    "finish_milestone": "Finish milestone"
+  },
+  "link": {
+    "FS": "Finish to start",
+    "SS": "Start to start",
+    "FF": "Finish to finish",
+    "SF": "Start to finish"
+  },
+  "activity": {
+    "new": "Add activity",
+    "edit": "Edit activity",
+    "remove": "Delete activity",
+    "confirmRemove": "Delete it and its links",
+    "constraints": "Date limits",
+    "progress": "Progress",
+    "predecessors": "Predecessors",
+    "predecessor": "Predecessor {{number}}",
+    "choose": "Choose an activity",
+    "linkType": "Link",
+    "lag": "Lag (days)",
+    "removeLink": "Remove predecessor {{number}}",
+    "addPredecessor": "Add predecessor"
+  },
+  "invalid": {
+    "required": "This is needed.",
+    "code": "Use up to 40 letters, digits, dots, slashes, hyphens or underscores.",
+    "number": "Enter a whole number of days."
+  },
+  "settings": {
+    "title": "Dates",
+    "projectStart": "Project start",
+    "dataDate": "Data date",
+    "dataDateHint": "Work not done is scheduled from this day.",
+    "mustFinishBy": "Must finish by"
+  },
+  "calendar": {
+    "title": "Calendars",
+    "which": "Calendar",
+    "new": "New calendar",
+    "name": "Calendar name",
+    "weekdaysOff": "Days not worked",
+    "holidays": "Holidays",
+    "holiday": "Holiday date",
+    "addHoliday": "Add holiday",
+    "removeHoliday": "Remove {{date}}"
+  },
+  "files": {
+    "title": "Files",
+    "export": "Download",
+    "exportHint": "The programme as it stands, for Primavera or Microsoft Project.",
+    "xer": "Primavera (XER)",
+    "xml": "Microsoft Project (XML)",
+    "downloadFailed": "The file was not downloaded",
+    "import": "Import a file",
+    "importHint": "The file replaces all activities, links and calendars of this programme.",
+    "file": "Primavera XER or Project XML file",
+    "defaultNode": "Node for unmatched activities",
+    "defaultNodeHint": "Used when a node code in the file matches no node of the project.",
+    "replace": "Replace the programme",
+    "importFailed": "The file was not imported",
+    "step": {
+      "sending": "Sending the file…",
+      "scanning": "Scanning the file for viruses…",
+      "applying": "Reading the file and calculating…"
+    },
+    "scan": {
+      "rejected": "The file did not pass the virus scan",
+      "timedOut": "The virus scan is taking too long. Try again later."
+    },
+    "writtenBack": "Your imported file, with changes",
+    "writtenBackHint": "The last imported file with the changes made here since. Everything else in it stays as it came.",
+    "writtenBackGet": "Download the imported file"
+  },
+  "report": {
+    "applied": "Imported {{activities}} activities and {{links}} links.",
+    "invalid": "The programme was not changed. The file has faults.",
+    "refusal": "Reason:",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings"
+  }
+}

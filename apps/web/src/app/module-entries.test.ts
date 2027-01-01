@@ -1,4 +1,4 @@
-import { PRODUCT_MODULES } from '@pm/contracts';
+import { PRODUCT_MODULES, type ProductModule } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { createAppNavRegistry } from './navigation';
 import { discoverRouteEntries } from './route-entries';
@@ -23,10 +23,13 @@ describe('module of each page', () => {
     }
   });
 
-  it('puts a permission under the module that owns its resource', () => {
+  // A required module is on whenever this one is, as `module-boundaries.test.ts` allows the server.
+  it('puts a permission under the module that owns its resource, or one it requires', () => {
     for (const { id, moduleId, requiredPermission } of navEntries) {
       if (requiredPermission === undefined) continue;
-      const owned: readonly string[] = PRODUCT_MODULES[moduleId].resources;
+      const own: ProductModule = PRODUCT_MODULES[moduleId];
+      const required = own.kind === 'switchable' ? own.requires.map((needed) => needed.module) : [];
+      const owned = [moduleId, ...required].flatMap<string>((on) => PRODUCT_MODULES[on].resources);
       for (const permission of [requiredPermission].flat()) {
         expect(owned, id).toContain(permission.split(':')[0]);
       }

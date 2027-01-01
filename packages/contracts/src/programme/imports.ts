@@ -1,7 +1,7 @@
 /** Bringing a Primavera or Project file into the programme, and taking it out again. */
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 
 export const PROGRAMME_FILE_FORMATS = ['xer', 'xml'] as const;
 
@@ -43,7 +43,7 @@ export type ProgrammeImportReport = z.infer<typeof programmeImportReportSchema>;
 export type ProgrammeImport = z.infer<typeof programmeImportSchema>;
 
 const BASE = '/v1/projects/{projectId}/programme/imports';
-const problem = (description: string): ResponseContract => ({
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,

@@ -1,0 +1,130 @@
+import {
+  applyProgrammeImportRoute,
+  changeProgrammeRoute,
+  createProgrammeImportRoute,
+  createProgrammeRoute,
+  getProgrammeRoute,
+  listAttachmentsRoute,
+  listProgrammeImportsRoute,
+  listProgrammeNodesRoute,
+  type Programme,
+  type ProgrammeActivity,
+  type ProgrammeImport,
+  type RouteContract,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../api/client';
+import { refusal } from './fake-api';
+import { TEST_PROJECT } from './fake-api';
+
+/** A synthetic programme only. */
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+
+export const NODE = { id: id('0d001'), parentId: null, code: 'SUB', nameEn: 'Substructure' };
+
+export function programmeActivity(
+  code: string,
+  changes: Partial<ProgrammeActivity> = {},
+): ProgrammeActivity {
+  return {
+    id: id(`0a${code.padStart(3, '0')}`),
+    wbsNodeId: NODE.id,
+    code,
+    nameEn: `Work ${code}`,
+    nameAr: `عمل ${code}`,
+    kind: 'task',
+    durationDays: 5,
+    calendarId: id('0c001'),
+    startNoEarlierThan: null,
+    startNoLaterThan: null,
+    finishNoEarlierThan: null,
+    finishNoLaterThan: null,
+    actualStart: null,
+    actualFinish: null,
+    remainingDays: null,
+    responsibleOrgId: null,
+    status: 'planned',
+    earlyStart: '2027-01-04',
+    earlyFinish: '2027-01-08',
+    lateStart: '2027-01-04',
+    lateFinish: '2027-01-08',
+    totalFloatDays: 0,
+    freeFloatDays: 0,
+    critical: true,
+    ...changes,
+  };
+}
+
+export function programme(changes: Partial<Programme> = {}): Programme {
+  const first = programmeActivity('A10');
+  const second = programmeActivity('A20', {
+    earlyStart: '2027-01-11',
+    earlyFinish: '2027-01-12',
+    durationDays: 2,
+    totalFloatDays: 3,
+    critical: false,
+  });
+  return {
+    projectId: TEST_PROJECT.projectId,
+    rowVersion: 4,
+    projectStart: '2027-01-04',
+    dataDate: null,
+    mustFinishBy: null,
+    lagCalendar: 'predecessor',
+    projectFinish: '2027-01-12',
+    calendars: [
+      {
+        id: id('0c001'),
+        name: 'Site week',
+        weekdaysOff: [6, 7],
+        holidays: [],
+        extraWorkingDays: [],
+        hoursPerDay: 8,
+      },
+    ],
+    activities: [first, second],
+    links: [{ predecessorId: first.id, successorId: second.id, type: 'FS', lagDays: 1 }],
+    ...changes,
+  };
+}
+
+export interface FakeProgramme {
+  /** `null`: not started. */
+  readonly programme?: Programme | null;
+  readonly imports?: readonly ProgrammeImport[];
+  /** Makes every change fail; reading still works. */
+  readonly refuseChanges?: Error;
+}
+
+export function fakeProgramme(server: FakeProgramme = {}) {
+  const current = server.programme === undefined ? programme() : server.programme;
+  const call = vi.fn((route: RouteContract, _options: CallOptions = {}) => {
+    const answer = (status: number, data: unknown) => Promise.resolve({ status, data });
+    switch (route.operationId) {
+      case getProgrammeRoute.operationId:
+        return current === null
+          ? Promise.reject(refusal(404, 'NOT_FOUND', route.operationId))
+          : answer(200, current);
+      case listProgrammeNodesRoute.operationId:
+        return answer(200, { nodes: [{ ...NODE, nameAr: 'الأساسات' }] });
+      case listProgrammeImportsRoute.operationId:
+        return answer(200, { imports: server.imports ?? [] });
+      case listAttachmentsRoute.operationId:
+        return answer(200, { items: [], nextCursor: null });
+      case createProgrammeImportRoute.operationId:
+      case applyProgrammeImportRoute.operationId:
+      case createProgrammeRoute.operationId:
+      case changeProgrammeRoute.operationId:
+        if (server.refuseChanges) return Promise.reject(server.refuseChanges);
+        return answer(route.operationId === createProgrammeRoute.operationId ? 201 : 200, {
+          projectId: TEST_PROJECT.projectId,
+          rowVersion: (current?.rowVersion ?? 0) + 1,
+          projectFinish: null,
+        });
+      default:
+        return Promise.reject(new Error(`The fake programme has no ${route.operationId}.`));
+    }
+  });
+  const file = vi.fn(() => Promise.resolve({ blob: new Blob(['x']), headers: new Headers() }));
+  return { client: { call, file } as unknown as ApiClient, call, file };
+}

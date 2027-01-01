@@ -1,0 +1,212 @@
+import {
+  exportImportedProgrammeRoute,
+  exportProgrammeMspRoute,
+  exportProgrammeXerRoute,
+  type Programme,
+  type ProgrammeImport,
+} from '@pm/contracts';
+import { useId, useState, type SyntheticEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, Dialog, ErrorState, Select } from '../../components/ui';
+import { useCan } from '../../shell/permissions';
+import { useSignedInUser } from '../auth/session-context';
+import { useName } from './names';
+import { PROGRAMME_PERMISSIONS } from './permissions';
+import { useProgrammeImports, useProgrammeNodes } from './queries';
+import { useDownload } from './use-download';
+import { ScanFailedError, useImportFile } from './use-import';
+
+const REPORT_SHOWN = 10;
+
+/** Taking the programme out as a file, and bringing one in. */
+export function FilesDialog({
+  programme,
+  onClose,
+}: {
+  readonly programme: Programme;
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation('programme');
+  const can = useCan();
+  const download = useDownload(programme.projectId);
+  const mayImport = can(PROGRAMME_PERMISSIONS.files);
+  return (
+    <Dialog isOpen onClose={onClose} title={t('files.title')}>
+      <div className="grid gap-6">
+        {download.error && (
+          <ErrorState title={t('files.downloadFailed')} error={download.error} headingLevel={3} />
+        )}
+        <section aria-labelledby="programme-export">
+          <h3 id="programme-export" className="mb-1 font-semibold">
+            {t('files.export')}
+          </h3>
+          <p className="mb-2 text-sm text-text-muted">{t('files.exportHint')}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                download.mutate({ route: exportProgrammeXerRoute, filename: 'programme.xer' });
+              }}
+            >
+              {t('files.xer')}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                download.mutate({ route: exportProgrammeMspRoute, filename: 'programme.xml' });
+              }}
+            >
+              {t('files.xml')}
+            </Button>
+          </div>
+        </section>
+        {mayImport && <Import programme={programme} />}
+        {mayImport && <Previous projectId={programme.projectId} download={download} />}
+      </div>
+    </Dialog>
+  );
+}
+
+function Import({ programme }: { readonly programme: Programme }) {
+  const { t } = useTranslation('programme');
+  const user = useSignedInUser();
+  const name = useName();
+  const id = useId();
+  const nodes = useProgrammeNodes(user, programme.projectId);
+  const run = useImportFile(user, programme.projectId);
+  const [file, setFile] = useState<File>();
+  const [nodeId, setNodeId] = useState('');
+  const chosen = nodeId === '' ? (nodes.data?.[0]?.id ?? '') : nodeId;
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (file === undefined || chosen === '') return;
+    run.mutate({ file, defaultWbsNodeId: chosen, version: programme.rowVersion });
+  };
+  return (
+    <section aria-labelledby="programme-import">
+      <h3 id="programme-import" className="mb-1 font-semibold">
+        {t('files.import')}
+      </h3>
+      <p className="mb-3 text-sm text-text-muted">{t('files.importHint')}</p>
+      <form onSubmit={submit} className="grid gap-3">
+        <label htmlFor={id} className="font-medium">
+          {t('files.file')}
+        </label>
+        <input
+          id={id}
+          type="file"
+          accept=".xer,.xml"
+          className="min-h-11"
+          onChange={(event) => {
+            setFile(event.target.files?.[0]);
+            run.reset();
+          }}
+        />
+        <Select
+          label={t('files.defaultNode')}
+          hint={t('files.defaultNodeHint')}
+          options={(nodes.data ?? []).map((node) => ({
+            value: node.id,
+            label: `${node.code} ${name(node)}`,
+          }))}
+          value={chosen}
+          onChange={(event) => {
+            setNodeId(event.target.value);
+          }}
+        />
+        <div>
+          <Button type="submit" disabled={file === undefined} isLoading={run.isPending}>
+            {t('files.replace')}
+          </Button>
+        </div>
+      </form>
+      <p role="status" className="mt-2 text-sm">
+        {run.isPending && t(`files.step.${run.step}`)}
+      </p>
+      {run.error instanceof ScanFailedError ? (
+        <ErrorState title={t(`files.scan.${run.error.outcome}`)} headingLevel={3} />
+      ) : (
+        run.error && (
+          <ErrorState title={t('files.importFailed')} error={run.error} headingLevel={3} />
+        )
+      )}
+      {run.data && <Report result={run.data} />}
+    </section>
+  );
+}
+
+function Report({ result }: { readonly result: ProgrammeImport }) {
+  const { t } = useTranslation(['programme', 'errors']);
+  const report = result.report;
+  if (report === null) return null;
+  const isApplied = result.status === 'applied';
+  return (
+    <div className="mt-3 rounded-card border border-divider p-3 text-sm" role="status">
+      <p className="font-medium">
+        {isApplied
+          ? t('report.applied', { activities: report.activities, links: report.links })
+          : t('report.invalid')}
+      </p>
+      {report.refusal !== null && (
+        <p>
+          {t('report.refusal')} <bdi dir="ltr">{report.refusal}</bdi>
+        </p>
+      )}
+      {report.faults.length > 0 && (
+        <ul className="list-disc ps-5">
+          {report.faults.slice(0, REPORT_SHOWN).map((fault, index) => (
+            <li key={index}>
+              <bdi dir="ltr">{`${fault.table} ${fault.ref} ${fault.field}`}</bdi>
+            </li>
+          ))}
+        </ul>
+      )}
+      {report.warnings.length > 0 && (
+        <>
+          <p className="mt-2">{t('report.warnings', { count: report.warnings.length })}</p>
+          <ul className="list-disc ps-5">
+            {report.warnings.slice(0, REPORT_SHOWN).map((warning, index) => (
+              <li key={index}>
+                <bdi dir="ltr">{`${warning.code} ${warning.ref}`}</bdi>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Previous({
+  projectId,
+  download,
+}: {
+  readonly projectId: string;
+  readonly download: ReturnType<typeof useDownload>;
+}) {
+  const { t } = useTranslation('programme');
+  const user = useSignedInUser();
+  const imports = useProgrammeImports(user, projectId);
+  const [latest] = imports.data ?? [];
+  if (latest === undefined) return null;
+  return (
+    <section aria-labelledby="programme-written-back">
+      <h3 id="programme-written-back" className="mb-1 font-semibold">
+        {t('files.writtenBack')}
+      </h3>
+      <p className="mb-2 text-sm text-text-muted">{t('files.writtenBackHint')}</p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          download.mutate({
+            route: exportImportedProgrammeRoute,
+            params: { importId: latest.id },
+            filename: `programme.${latest.format}`,
+          });
+        }}
+      >
+        {t('files.writtenBackGet')}
+      </Button>
+    </section>
+  );
+}

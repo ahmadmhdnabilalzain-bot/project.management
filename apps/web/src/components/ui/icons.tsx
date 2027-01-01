@@ -247,6 +247,15 @@ export function CalendarIcon({ className = small }: IconProps) {
   );
 }
 
+/** Three bars stepping forward: a programme. */
+export function ProgrammeIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 6h8M8 12h8M12 18h8" />
+    </Svg>
+  );
+}
+
 /** Four corners pulled apart: fill the window. */
 export function ExpandIcon({ className = small }: IconProps) {
   return (
