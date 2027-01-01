@@ -107,7 +107,7 @@ function Entries({ entries }: { readonly entries: readonly StructureEntry[] }) {
     },
   ];
   return (
-    <div className="mb-4 flex flex-col items-start gap-3">
+    <div className="mb-4 flex flex-col gap-3">
       <DataTable
         caption={t('structure.entriesCaption')}
         columns={columns}
@@ -115,14 +115,16 @@ function Entries({ entries }: { readonly entries: readonly StructureEntry[] }) {
         getRowId={(one) => `${one.kind}:${one.code}`}
       />
       {shown < entries.length && (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setShown((now) => now + ROWS_AT_A_TIME);
-          }}
-        >
-          {t('structure.showMore')}
-        </Button>
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setShown((now) => now + ROWS_AT_A_TIME);
+            }}
+          >
+            {t('structure.showMore')}
+          </Button>
+        </div>
       )}
     </div>
   );
