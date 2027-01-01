@@ -14,6 +14,36 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'ai_project_feature_settings.feature': { notFreeText: 'CHECK list' },
+  'closeout_item.category': { notFreeText: 'CHECK list' },
+  'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
+  'closeout_item.not_applicable_reason': {
+    guardedBy: 'CloseoutItemService.setApplicability: MoneyGuard.checkAll',
+  },
+  'closeout_item.ref': { notFreeText: 'issued by NumberingService' },
+  'closeout_item.standard_key': { notFreeText: 'a key of the standard list in code' },
+  'closeout_item.status': { notFreeText: 'CHECK list' },
+  'closeout_item.system_label': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_ar': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_en': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.manifest_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'closeout_item_round.note': {
+    guardedBy: 'CloseoutSubmissionService.submit: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.outcome': { notFreeText: 'CHECK list' },
+  'closeout_item_round_file.name': {
+    notFreeText: 'copied from a guarded file name, or a drawing number and revision',
+  },
+  'handover_attestation.kind': { notFreeText: 'CHECK list' },
+  'handover_attestation.reason': {
+    guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
+  },
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
@@ -42,6 +72,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'form_submission_revisions.correction_reason': {
     guardedBy: 'A copy of form_submissions.correction_reason, taken at the signature.',
+  },
+  'form_submission_revisions.ref': {
+    notFreeText: 'A copy of form_submissions.ref, issued by NumberingService.',
   },
   'form_submission_revisions.sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'form_submission_revisions.values': {
