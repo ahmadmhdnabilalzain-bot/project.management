@@ -4,7 +4,7 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Rows:** 8 passed, 0 failed, 48 not proven.
+**Rows:** 9 passed, 0 failed, 53 not proven.
 
 ## How the product is run
 
@@ -44,7 +44,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | Slice | Story, and what was seen | Result | Head |
 | --- | --- | --- | --- |
 | P-HOT | Module registry and boundary tests pass; every module of the walked installation loads through it | not proven | `6c61d5f` |
-| P-MIG | The installation was built by migrating an empty database; the migration runner tests pass | passed | `6c61d5f` |
+| P-MIG | The installation was built by migrating an empty database; the migration runner tests pass. On `2b20d87c`: a set-up from empty, and an installation of `e616fd82` with data upgraded (migrations 104 to 109; 158 tables keep their row counts, 13 new and empty; the records still open) | passed | `2b20d87c` |
 | P-CAT | Policy package tests pass (1538), which hold the permission and role catalogue; refusals seen per party in the walk | not proven | `6c61d5f` |
 | P-WEB2 | Nine people sign in through the identity provider and reach their project routes, EN and AR, 390 and 1440. Left: session expiry, sign-out | not proven | `6c61d5f` |
 | P-NUM | The main contractor document controller sets the inspection number pattern; the next request takes it, the earlier keeps its number, the sequence goes on. Client, consultant and other contractor roles are refused. Left: preview, scopes | not proven | `6c61d5f` |
@@ -76,7 +76,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M03-3a | Decisions signed after a fresh sign-in; each signature shows Valid to the contractor. Left: append-only and refusal cases | not proven | `6c61d5f` |
 | M04-1 | A library: package tests pass (171, with the golden vectors); claim and verify in the app use it | passed | `6c61d5f` |
 | M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. Left: weights and roll-up (no active weight set, so the totals are empty), corrections | not proven | `6c61d5f` |
-| M04-3a | Through the routes: the project manager imports a programme file, weights activate, the contractor planner submits, the consultant design manager gives no objection on the hash shown, the planner locks, client and resident engineer acknowledge. Others find no plan. No screen. Left: weekly import, return, revised baseline, planned curve after the start date | not proven | `6c61d5f` |
+| M04-3a | Through the routes: the project manager imports a programme file, weights activate, the contractor planner submits, the consultant design manager gives no objection on the hash shown, the planner locks, client and resident engineer acknowledge. Others find no plan. No screen. Left: weekly import, return, revised baseline, planned curve after the start date. On `2b20d87c` the planned curve of a package rises after the start date; weekly import, return and a revised baseline are still not walked | not proven | `2b20d87c` |
 | M05-1a | Contractor raises a blocker against the consultant; seen, dated, marked cleared, confirmed, closed; client and quantity surveyor read it; a person without the right is refused. EN 1440. Left: photos, offline queue, escalate, hand to another company. On `e616fd82`: the page for raising one, Arabic 390, for a site engineer and for a person without a seat (page not found) | not proven | `6c61d5f` |
 | M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` |
 | M06-1a | Site settings changed and read back; the weather month shows. Left: saving a weather day, AR with saved values | not proven | `6c61d5f` |
@@ -99,6 +99,12 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | Discipline key (#559) | An engineer limited to MEP raises a request typed `mep`: stored `MEP` and listed. `STR` and `str` are refused. The dialog offers MEP alone (seen in Arabic; the English dialog was not opened) | passed | `e616fd82`, 1 January 2027 19:16 UTC |
 | M06-3a, M06-4a | Through the routes: meeting held, minutes written, issued; read by the invited companies alone; money in the text refused. Arabic item text was sent but not read back. Held until the follow-up (W3) is merged | not proven | `e616fd82`, 1 January 2027 19:16 UTC |
 | Set-up screens (#559) | From an empty database: companies, project, appointments, invitations, people; contractor sees its own company and is refused more; Arabic 390 on lists, project, participant and dialogs. Held until the follow-up (W1) is merged | not proven | `e616fd82`, 1 January 2027 19:16 UTC |
+| Pins on screen (gap G4) | A site engineer pins a blocker, moves it and removes it; the contractor, the consultant and the client see it, English 1440 and Arabic 390; a company not on the project is told the page is not found, on screen and through the routes. Carrying a pin to a new revision was not walked. F-9 is open on `main` (#657) | passed | `2b20d87c` |
+| M04-4a | A 40 % claim and a 35 % certification roll up to the project page (client, consultant, contractor, English and Arabic) and to the curve of the package; a Saturday certification is not counted in the week that ended on Friday; others are told it is not found. The planned figure of the whole project is empty while packages have no dates. The nightly reconcile was not seen run. The curve itself has no screen | not proven | `2b20d87c` |
+| P-SEARCH | API only. Five kinds of record, as contractor (two people), consultant, client, host administrator, a company not on the project and signed out: a record is named exactly when the person can open it. Text inside documents and reading of scans are not built | not proven | `2b20d87c` |
+| M19-1a | API only. The assistant is off; only the host administrator reads or changes it; on a government client it cannot be switched on. Gate, budget and the model adapter have no route to walk | not proven | `2b20d87c` |
+| M21-1a | Tables and rules only: `main` has no chat route and no screen, so nothing can be walked | not proven | `2b20d87c` |
+| M15-1a | API only. A project manager creates the 8 standard items; consultant and client read them and cannot change them; others are refused. Submitting files, "does not apply" by its approver and attestations were not walked | not proven | `2b20d87c` |
 
 ## Screen sweep
 
@@ -172,3 +178,9 @@ Walked on 1 January 2027 between 20:05 and 20:40 UTC. Nothing serious was found.
 | A submittal at a stage that takes none (#564) | Refused by the server; the page says why, English 1440 and Arabic 390. | Passed |
 | Handover items (M15-1a) | A contractor's project manager (role given by the company's administrator) creates the 8 standard items; the consultant reads them and cannot change them; the client's and the contractor's users without a handover role are refused, people outside the project are told it is not found. Submitting files, "does not apply" and attestations by an approver were not walked. Routes only. | Passed for create and read; the rest not proven |
 | Chat tables | No route yet. | Not proven |
+
+## Walk of `main` `2b20d87c`
+
+Walked on 1 January 2027 between 22:52 and 23:10 UTC on two fresh installations: one of `e616fd82` with data, upgraded; one set up from empty. Nothing serious was found, and no new fault. A submittal on a project at appointment is refused, and the page says why, English 1440 and Arabic 390.
+
+The proof installation does not come back by itself after the machine restarts: the key store starts sealed, as its runbook says, and the proof set-up keeps no unseal shares, so it is installed again.
