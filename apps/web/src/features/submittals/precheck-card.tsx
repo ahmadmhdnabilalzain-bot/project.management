@@ -1,10 +1,18 @@
-import type { PrecheckFinding, SubmittalDetail } from '@pm/contracts';
+import { TITLE_BLOCK_FIELDS, type PrecheckFinding, type SubmittalDetail } from '@pm/contracts';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Heading } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
 import { usePrecheck } from './precheck-queries';
+
+const LEVELS = ['stops', 'warns', 'unread'] as const;
+
+/** A check that could not run never stops a submit, whatever its severity. */
+function levelOf({ result, severity }: PrecheckFinding): (typeof LEVELS)[number] {
+  if (result === 'not_checkable') return 'unread';
+  return severity === 'block' ? 'stops' : 'warns';
+}
 
 /**
  * What the checks of the project say of the files: on a draft with the way to run them, on a sent
@@ -24,7 +32,10 @@ export function PrecheckCard({
   const mayRun = submittal.state === 'draft' && submittal.actions.includes('edit');
   const report = stored.data;
   if (!mayRun && (report?.data.length ?? 0) === 0) return null;
-  const notPassed = report?.data.filter((finding) => finding.result !== 'pass') ?? [];
+  // What stops sending is listed first.
+  const notPassed = (report?.data.filter((finding) => finding.result !== 'pass') ?? []).toSorted(
+    (a, b) => LEVELS.indexOf(levelOf(a)) - LEVELS.indexOf(levelOf(b)),
+  );
 
   return (
     <Card>
@@ -65,12 +76,7 @@ export function PrecheckCard({
 
 function Finding({ finding }: { readonly finding: PrecheckFinding }) {
   const { t } = useTranslation('document-control');
-  const level =
-    finding.result === 'not_checkable'
-      ? 'unread'
-      : finding.severity === 'block'
-        ? 'stops'
-        : 'warns';
+  const level = levelOf(finding);
   return (
     <li>
       <p className={level === 'stops' ? 'text-critical' : undefined}>
@@ -92,10 +98,21 @@ function Finding({ finding }: { readonly finding: PrecheckFinding }) {
         {finding.expected && (
           <>
             {` · ${t('submittals.precheck.expected')} `}
-            <bdi dir="ltr">{finding.expected}</bdi>
+            <Expected finding={finding} />
           </>
         )}
       </p>
     </li>
   );
+}
+
+/** The missing fields of a title block are keys, named here; a pattern or a marking is shown as is. */
+function Expected({ finding }: { readonly finding: PrecheckFinding }) {
+  const { t, i18n } = useTranslation('document-control');
+  const expected = finding.expected ?? '';
+  if (finding.checkKey !== 'title_block_present') return <bdi dir="ltr">{expected}</bdi>;
+  const names = TITLE_BLOCK_FIELDS.filter((field) => expected.split(', ').includes(field)).map(
+    (field) => t(`submittals.precheck.field.${field}`),
+  );
+  return <bdi>{new Intl.ListFormat(i18n.language, { type: 'unit' }).format(names)}</bdi>;
 }

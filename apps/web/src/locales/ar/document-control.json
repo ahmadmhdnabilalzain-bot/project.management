@@ -710,6 +710,12 @@
         "REVISION_NOT_IN_SCHEME": "رمز المراجعة لا يتبع طريقة المشروع",
         "REVISION_UNEXPECTED": "ليست هذه المراجعة التالية",
         "FILE_NAME_PATTERN_MISMATCH": "اسم الملف لا يتبع نمط المشروع"
+      },
+      "field": {
+        "number": "رقم الرسم",
+        "title": "العنوان",
+        "revision": "المراجعة",
+        "date": "التاريخ"
       }
     }
   },

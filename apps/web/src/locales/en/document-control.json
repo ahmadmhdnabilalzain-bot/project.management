@@ -670,6 +670,12 @@
         "REVISION_NOT_IN_SCHEME": "The revision is not marked as this project marks revisions",
         "REVISION_UNEXPECTED": "This is not the revision that comes next",
         "FILE_NAME_PATTERN_MISMATCH": "The file name does not follow the project pattern"
+      },
+      "field": {
+        "number": "drawing number",
+        "title": "title",
+        "revision": "revision",
+        "date": "date"
       }
     }
   },

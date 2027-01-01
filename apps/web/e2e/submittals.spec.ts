@@ -356,20 +356,10 @@ for (const language of ['en', 'ar'] as const) {
 }
 
 /** What a run over a draft whose sheet lacks its revision answers. */
+// In the order the server sends them, by name of the check: the warning comes first.
 const FOUND: PrecheckReport = {
   ranAt: '2026-12-23T06:00:00.000Z',
   data: [
-    {
-      checkKey: 'title_block_present',
-      result: 'fail',
-      severity: 'block',
-      attachmentId: '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
-      filename: 'MT-SHD-AR-021 rev B.pdf',
-      sheetRef: '1',
-      detailCode: 'TITLE_BLOCK_FIELD_MISSING',
-      found: null,
-      expected: 'revision',
-    },
     {
       checkKey: 'file_name_convention',
       result: 'fail',
@@ -381,12 +371,33 @@ const FOUND: PrecheckReport = {
       found: 'MT-SHD-AR-021 rev B.pdf',
       expected: 'MT-ABC-{DISC}-SHD-{SEQ:3}',
     },
+    {
+      checkKey: 'title_block_present',
+      result: 'fail',
+      severity: 'block',
+      attachmentId: '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+      filename: 'MT-SHD-AR-021 rev B.pdf',
+      sheetRef: '1',
+      detailCode: 'TITLE_BLOCK_FIELD_MISSING',
+      found: null,
+      expected: 'revision',
+    },
   ],
 };
 
 const CHECKS = {
-  en: { card: 'Checks before sending', run: 'Check files', stops: /Stops sending/ },
-  ar: { card: 'فحوص ما قبل الإرسال', run: 'افحص الملفات', stops: /يمنع الإرسال/ },
+  en: {
+    card: 'Checks before sending',
+    run: 'Check files',
+    stops: /Stops sending/,
+    field: 'revision',
+  },
+  ar: {
+    card: 'فحوص ما قبل الإرسال',
+    run: 'افحص الملفات',
+    stops: /يمنع الإرسال/,
+    field: 'المراجعة',
+  },
 } as const;
 
 for (const language of ['en', 'ar'] as const) {
@@ -409,7 +420,9 @@ for (const language of ['en', 'ar'] as const) {
         await card.getByRole('button', { name: words.run }).click();
 
         await expect(card.getByRole('listitem')).toHaveCount(2);
-        await expect(card).toContainText(words.stops);
+        // What stops sending is read first.
+        await expect(card.getByRole('listitem').first()).toContainText(words.stops);
+        await expect(card.getByRole('listitem').first()).toContainText(words.field);
         await expectSound(page);
         await card.scrollIntoViewIfNeeded();
         await picture(page, `submittal-checks-${language}-${size.name}`);
