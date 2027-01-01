@@ -36,15 +36,20 @@ there, judged as the save judges it; a code the create request would refuse is n
 Each attempt has its own set, record type `wir` with the attempt's id
 (`attemptId` in the answers), behind record grants (`inspection.files.ts`).
 
-| Who | Adds | Reads |
-| --- | --- | --- |
-| Contractor | While the attempt is a draft | Its own at any time; the consultant's after the result or return |
-| Inspecting consultant | From the send until the result or return | From the send |
-| Other main consultants | Never | From the send; the inspector's after the result or return |
-| Client, others | Never | Nothing |
+| Who                    | Adds                                     | Reads                                                  |
+| ---------------------- | ---------------------------------------- | ------------------------------------------------------ |
+| Contractor             | While the attempt is a draft             | Its own at any time; the consultant's after the result |
+| Inspecting consultant  | From the send until the result or return | From the send                                          |
+| Other main consultants | Never                                    | From the send; the inspector's after the result        |
+| Client, others         | Never                                    | Nothing                                                |
 
-Before the result or return, the inspector's files are not listed to anyone else:
-a file's name could tell the finding early.
+Before the result, the inspector's files are not listed to anyone else: a file's name could tell
+the finding early. A return is not a result, so on an attempt sent back they stay the inspector's,
+as the checklist answers do.
+
+A main consultant who joins or comes back after a send is given the sets already sent, and a
+contractor who comes back shares its own with those who joined meanwhile
+(`readers-on-activation.consumer.ts`).
 
 The screen lists the files of the attempt shown and of the attempts before it, and offers to add
 one only when the record's `actions` hold `attach` (`inspection.actions.ts`, the same sides and

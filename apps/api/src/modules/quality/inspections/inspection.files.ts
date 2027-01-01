@@ -3,7 +3,7 @@
  * The contractor adds them to a draft, the inspecting consultant to its result as a guest, and
  * nobody else writes. Record grants decide who reads: a set that was never sent is its writer's.
  */
-import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
 import {
   grtAttachments,
@@ -59,24 +59,29 @@ export class InspectionFiles {
       orgId: sent.inspectorOrgId,
       grantRole: 'reviewer',
     });
-    const readers = await tx
-      .selectDistinct({ orgId: participants.organisationId })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, sent.projectId),
-          inArray(participants.partyType, [...MAIN_CONSULTANTS]),
-          eq(participants.status, 'active'),
-          eq(participants.accessMode, 'user'),
-          isNull(participants.deletedAt),
-          notInArray(participants.organisationId, [sent.inspectorOrgId, actor.orgId]),
-        ),
-      )
-      .orderBy(participants.organisationId);
-    for (const { orgId } of readers) {
+    for (const orgId of await mainConsultants(tx, sent.projectId)) {
+      if (orgId === sent.inspectorOrgId || orgId === actor.orgId) continue;
       await this.grants.grant(tx, actor, { ...record, orgId, grantRole: 'copy' });
     }
   }
+}
+
+/** The main consultants with a login who are active now: they read every set that was sent. */
+export async function mainConsultants(tx: TenantTransaction, projectId: string): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ orgId: participants.organisationId })
+    .from(participants)
+    .where(
+      and(
+        eq(participants.projectId, projectId),
+        inArray(participants.partyType, [...MAIN_CONSULTANTS]),
+        eq(participants.status, 'active'),
+        eq(participants.accessMode, 'user'),
+        isNull(participants.deletedAt),
+      ),
+    )
+    .orderBy(participants.organisationId);
+  return rows.map((row) => row.orgId);
 }
 
 /** The attempt of a file set and its request, as far as the bound company holds a grant. */
@@ -155,9 +160,8 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
         if (file.uploadedOrgId === orgId) return true;
         const set = await setOf(tx, scope.projectId, file.attemptId);
         if (set === undefined) return false;
-        return (
-          file.uploadedOrgId === set.ownerOrgId || set.result !== null || set.returnedAt !== null
-        );
+        // A return is not a result: as with the checklist answers, the inspector's stay theirs.
+        return file.uploadedOrgId === set.ownerOrgId || set.result !== null;
       })) ?? false,
     admitFile: async (tx, { projectId, recordId, partyOrgId }) => {
       const found = await setOf(tx, projectId, recordId);

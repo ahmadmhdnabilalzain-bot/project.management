@@ -11,11 +11,18 @@ import { startPostgres, type PostgresFixture } from './support/infrastructure.js
 /** M07-2b on a database that already holds inspection requests: each attempt gets its file set. */
 const DRIZZLE_DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
 const SLICE = /(^|_)m07_2b\.sql$|^M07-2b\.sql$/i;
-const [TENANT, PROJECT, CONTRACTOR, INSPECTOR, OTHER, SUSPENDED, GONE, CLIENT] = Array.from(
-  { length: 8 },
-  () => randomUUID(),
-);
-const [DRAFT, SENT, RETURNED, REDRAFT] = Array.from({ length: 4 }, () => randomUUID());
+const TENANT = randomUUID();
+const PROJECT = randomUUID();
+const CONTRACTOR = randomUUID();
+const INSPECTOR = randomUUID();
+const OTHER = randomUUID();
+const SUSPENDED = randomUUID();
+const GONE = randomUUID();
+const CLIENT = randomUUID();
+const DRAFT = randomUUID();
+const SENT = randomUUID();
+const RETURNED = randomUUID();
+const REDRAFT = randomUUID();
 
 let postgres: PostgresFixture;
 let scratch: string;

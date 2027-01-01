@@ -5,7 +5,14 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { inspectionFileRecords } from '../src/modules/quality/inspections/inspection.files.js';
+import { inspectionReadersOnActivationConsumer } from '../src/modules/quality/inspections/readers-on-activation.consumer.js';
+import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import type { Database } from '../src/platform/database/database.js';
+import { systemClock } from '../src/platform/events/clock.js';
+import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
+import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
+import { RecordGrantService } from '../src/platform/grants/record-grant.service.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
 import {
   Browser,
@@ -14,6 +21,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
+import { recordingLogger, signedEnvelopeFor } from './events/support.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { type Person, seatsOn } from './support/seats.js';
 
@@ -192,6 +200,48 @@ async function decide(id: string, outcome: string) {
 
 const CLOSED = 'ATTACHMENT_RECORD_CLOSED';
 
+const keys = new InMemoryEventKeys();
+keys.rotateTo('k1');
+
+/** Delivers "this company became active" to the consumer that shares the inspection files. */
+async function activated(company: Person): Promise<void> {
+  const logger = recordingLogger();
+  const consumer = inspectionReadersOnActivationConsumer({
+    database,
+    grants: new RecordGrantService(new AuditWriter()),
+    logger,
+  });
+  const envelope = await signedEnvelopeFor(consumer.name, keys, {
+    eventType: 'participant.activated.v1',
+    aggregateType: 'participant',
+    aggregateId: company.participantId,
+    tenantId: TENANT,
+    projectId: PROJECT,
+    actor: { type: 'user', id: engineer.userId },
+    payload: {
+      participant_id: company.participantId,
+      organisation_id: company.organisationId,
+    },
+  });
+  await runConsumerDelivery(
+    { database, keys: keys.verifyOnly(), clock: systemClock, logger },
+    consumer,
+    envelope,
+  );
+}
+
+const setStatus = (company: Person, status: 'active' | 'suspended' | 'removed') =>
+  run(`update participants set status = $2 where id = $1`, [company.participantId, status]);
+
+const roleOn = async (attemptId: string, company: Person) => {
+  const { rows } = await run(
+    `select grant_role from record_party_grant
+     where record_type = 'wir' and record_id = $1 and org_id = $2`,
+    [attemptId, company.organisationId],
+  );
+  return (rows[0] as { grant_role: string } | undefined)?.grant_role;
+};
+
 beforeAll(async () => {
   fixture = await startMigratedPostgres();
   database = fixture.createAppDatabase(4);
@@ -289,6 +339,20 @@ describe('the files of a work inspection', () => {
     await refused(engineer, attemptId, 422, CLOSED);
   });
 
+  it('of an attempt sent back keep the inspector’s to the inspector', async () => {
+    const { id, attemptId } = await draft();
+    const photo = await added(engineer, attemptId);
+    await act(engineer, id, '/submit', SLOT);
+    const finding = await added(inspector, attemptId);
+    await decide(id, 'revise_and_resubmit');
+    // A return is not a result: the inspector's checklist answers stay theirs too.
+    for (const person of [engineer, supervisor]) {
+      expect(await fileStatus(person, finding)).toBe(404);
+      expect(await files(person, attemptId)).toEqual([photo]);
+    }
+    expect(await fileStatus(inspector, finding)).toBe(200);
+  });
+
   it('of a redraft are read by the contractor only, and the earlier ones stay', async () => {
     const { id, attemptId } = await draft();
     const first = await added(engineer, attemptId);
@@ -340,5 +404,80 @@ describe('the files of a work inspection', () => {
     } finally {
       changing.release();
     }
+  });
+});
+
+describe('the readers of a sent set', () => {
+  it('do not include a company suspended or removed at the send', async () => {
+    const suspended = await company('lead_consultant', 'resident_engineer');
+    const removed = await company('supervision_consultant', 'resident_engineer');
+    await setStatus(suspended, 'suspended');
+    await run(`update participants set deleted_at = now() where id = $1`, [removed.participantId]);
+    const { id, attemptId } = await draft();
+    await act(engineer, id, '/submit', SLOT);
+    expect(await roleOn(attemptId, supervisor)).toBe('copy');
+    expect(await roleOn(attemptId, suspended)).toBeUndefined();
+    expect(await roleOn(attemptId, removed)).toBeUndefined();
+
+    // Reinstated: the sets already sent are shared with it. One never sent is not.
+    const unsent = await draft();
+    await setStatus(suspended, 'active');
+    await activated(suspended);
+    expect(await roleOn(attemptId, suspended)).toBe('copy');
+    expect(await roleOn(unsent.attemptId, suspended)).toBeUndefined();
+  });
+
+  it('include a main consultant appointed after the send', async () => {
+    const { id, attemptId } = await draft();
+    const photo = await added(engineer, attemptId);
+    await act(engineer, id, '/submit', SLOT);
+    const late = await company('lead_consultant', 'resident_engineer');
+    expect(await files(late, attemptId)).toBe(404);
+    await activated(late);
+    expect(await roleOn(attemptId, late)).toBe('copy');
+    expect(await files(late, attemptId)).toEqual([photo]);
+    // A delivery again adds nothing.
+    await activated(late);
+  });
+
+  it('include the inspecting consultant reinstated, as reviewer, and no one outside', async () => {
+    const { id, attemptId } = await draft();
+    await act(engineer, id, '/submit', SLOT);
+    await run(`delete from record_party_grant where record_id = $1 and org_id = $2`, [
+      attemptId,
+      inspector.organisationId,
+    ]);
+    await activated(inspector);
+    expect(await roleOn(attemptId, inspector)).toBe('reviewer');
+    for (const outsider of [developer, rival]) {
+      await activated(outsider);
+      expect(await roleOn(attemptId, outsider)).toBeUndefined();
+    }
+  });
+
+  it('are shared by the contractor’s own return with those that joined meanwhile', async () => {
+    const { id, attemptId } = await draft();
+    await act(engineer, id, '/submit', SLOT);
+    const late = await company('supervision_consultant', 'resident_engineer');
+    await activated(engineer);
+    expect(await roleOn(attemptId, late)).toBe('copy');
+  });
+});
+
+describe('a file’s record', () => {
+  it('names the discipline, the place and who raised and sent the request', async () => {
+    const { id, attemptId } = await draft();
+    await act(engineer, id, '/submit', SLOT);
+    const record = await inspectionFileRecords(database).resolve(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: engineer.organisationId },
+      attemptId,
+    );
+    // These are what a role limited to a discipline or a place, and maker-checker, are held to.
+    expect(record).toMatchObject({
+      discipline: 'CIVIL',
+      locationPath: '/N',
+      createdBy: engineer.userId,
+      makerUserIds: [engineer.userId, engineer.userId],
+    });
   });
 });
