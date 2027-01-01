@@ -11,6 +11,7 @@ import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import { referenceInvalid } from '../inspections/inspection.errors.js';
 import type { Caller } from '../inspections/inspection.read.js';
 import type { NcrCostRepository } from './ncr-cost.repository.js';
+import { newTraceSalt, tracedDecision } from './ncr-cost.trace.js';
 import { mayOnNcr } from './ncr.access.js';
 import type { NcrChange, NcrWrites } from './ncr.changes.js';
 import {
@@ -26,6 +27,10 @@ import type { NcrReads } from './ncr.read.js';
 import type { NcrChanges, StoredNcr } from './ncr.repository.js';
 
 const FINISHED: ReadonlySet<string> = new Set(['closed', 'effectiveness_checked', 'void']);
+
+/** The decision taken without a contract, if this one replaces it. It is no amount. */
+const noContractDecisionOf = (ncr: StoredNcr) =>
+  ncr.noContractBasis === null ? undefined : { basis: ncr.noContractBasis };
 
 /** A caller with the seat the database reads the contract by. */
 export type SeatedCaller = Caller & { readonly participantId: string };
@@ -71,7 +76,9 @@ export class NcrCostService {
     const contract = await this.contractOf(tx, caller, ncr, input.contractId);
     const at = this.deps.clock.now();
     const estimate = input.decision === 'estimated' ? input : null;
-    await this.deps.costs.save(tx, {
+    // Read under the caller's own seat: the employer of the contract sees its row.
+    const earlier = await this.deps.costs.find(tx, ncr.id);
+    const decided = {
       tenantId: caller.principal.tenantId,
       projectId: caller.projectId,
       ncrId: ncr.id,
@@ -81,16 +88,24 @@ export class NcrCostService {
       reason: input.reason,
       estimatedCostMinor: estimate === null ? null : BigInt(estimate.estimatedCostMinor),
       currency: estimate?.currency ?? null,
+      traceSalt: earlier?.traceSalt ?? newTraceSalt(),
       decidedBy: caller.principal.userId,
       decidedAt: at,
-    });
+    };
+    await this.deps.costs.save(tx, decided);
     await this.settle(tx, caller, ncr, 'contract', {
       hasCost: estimate !== null,
       noContractBasis: null,
       noContractReason: null,
     });
-    // No value: a small amount can be guessed from its hash.
-    await this.deps.writes.record(tx, caller, ncr.id, 'ncr.cost_decision_recorded');
+    await this.deps.writes.record(
+      tx,
+      caller,
+      ncr.id,
+      earlier ? 'ncr.cost_changed' : 'ncr.cost_decision_recorded',
+      tracedDecision(decided),
+      earlier ? tracedDecision(earlier) : noContractDecisionOf(ncr),
+    );
   }
 
   /** For a subcontractor with no subcontract on file: whoever appointed it decides. */
@@ -117,9 +132,14 @@ export class NcrCostService {
       noContractBasis: input.basis,
       noContractReason: input.reason,
     });
-    await this.deps.writes.record(tx, caller, ncr.id, 'ncr.no_contract_decision_recorded', {
-      basis: input.basis,
-    });
+    await this.deps.writes.record(
+      tx,
+      caller,
+      ncr.id,
+      'ncr.no_contract_decision_recorded',
+      { basis: input.basis },
+      noContractDecisionOf(ncr),
+    );
   }
 
   /** The report, locked, while its cost is still open to a decision by this caller. */

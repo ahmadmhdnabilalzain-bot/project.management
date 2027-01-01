@@ -20,8 +20,15 @@ export class NcrCostRepository {
   }
 
   async save(tx: TenantTransaction, cost: NewCost): Promise<void> {
-    // The report and its contract stay as they were first decided (the database refuses otherwise).
-    const { tenantId: _t, projectId: _p, ncrId: _n, contractId: _c, ...changes } = cost;
+    // The report, its contract and its salt stay as first written (the database refuses otherwise).
+    const {
+      tenantId: _t,
+      projectId: _p,
+      ncrId: _n,
+      contractId: _c,
+      traceSalt: _s,
+      ...changes
+    } = cost;
     await tx
       .insert(ncrCosts)
       .values(cost)

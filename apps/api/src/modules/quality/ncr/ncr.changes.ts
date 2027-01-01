@@ -83,6 +83,8 @@ export class NcrWrites {
     id: string,
     action: string,
     after: Readonly<Record<string, unknown>> = {},
+    /** The state this replaces. The writer hashes both states and stores neither. */
+    before?: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
     return this.deps.audit.record(tx, {
       actorType: 'user',
@@ -91,6 +93,7 @@ export class NcrWrites {
       recordType: NCR_RECORD_TYPE,
       recordId: id,
       after,
+      before,
     });
   }
 }

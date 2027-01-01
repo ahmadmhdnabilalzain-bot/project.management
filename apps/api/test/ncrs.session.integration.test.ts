@@ -10,6 +10,7 @@ import {
   ANSWER,
   act,
   activity,
+  as,
   closeStage,
   colleague,
   company,
@@ -28,6 +29,7 @@ import {
   onInspection,
   openStage,
   place,
+  PROJECT,
   proposed,
   read,
   readInspection,
@@ -40,6 +42,7 @@ import {
   secondResident,
   send,
   subcontractorOrg,
+  TENANT,
   yes,
 } from './support/ncr-stage.js';
 
@@ -477,7 +480,7 @@ describe('a long register', () => {
       const from = performance.now();
       const page = await ok(get(manager, '/ncrs?limit=100'));
       timings.push(Math.round(performance.now() - from));
-      expect(page.json<NcrList>().items).toHaveLength(100);
+      expect((page.json() as NcrList).items).toHaveLength(100);
     }
     expect(Math.min(...timings), `milliseconds: ${timings.join(', ')}`).toBeLessThan(LIMIT_MS);
   });
