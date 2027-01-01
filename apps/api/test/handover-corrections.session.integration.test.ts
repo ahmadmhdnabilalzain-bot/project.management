@@ -139,6 +139,28 @@ describe('a person limited to a discipline', () => {
   });
 });
 
+describe('the discipline of an item', () => {
+  it('is not moved or cleared by the contractor it judges', async () => {
+    const item = await add({ category: 'as_built_drawing', disciplineCode: 'MEP' });
+    for (const disciplineCode of ['ARC', null]) {
+      const response = await call(who.contractor, 'PATCH', `${ITEMS}/${item.id}`, {
+        body: { disciplineCode },
+        version: item.rowVersion,
+      });
+      expect(response.statusCode, response.body).toBe(403);
+    }
+    // Sending back what stands is no change, and the consultant's side does move it.
+    const same = await ok<CloseoutItemDetail>(200, who.contractor, 'PATCH', `${ITEMS}/${item.id}`, {
+      body: { disciplineCode: 'MEP' },
+      version: item.rowVersion,
+    });
+    await ok(200, who.lead, 'PATCH', `${ITEMS}/${item.id}`, {
+      body: { disciplineCode: 'ARC' },
+      version: same.rowVersion,
+    });
+  });
+});
+
 describe('an attestation sent twice', () => {
   const url = `${BASE}/handover-attestations`;
   const body = { kind: 'quality_records', reason: 'Checked on site.' };

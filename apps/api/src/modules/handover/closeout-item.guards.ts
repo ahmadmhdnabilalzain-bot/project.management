@@ -12,23 +12,24 @@ const invalid = (path: string) =>
     { path, message: 'This company cannot hold that place on this project.' },
   ]);
 
+/** The fields that decide how a contractor's evidence is judged. */
+interface Judged {
+  readonly reviewerOrgId?: string | null | undefined;
+  readonly dueOn?: string | null | undefined;
+  readonly disciplineCode?: string | null | undefined;
+}
+
 /**
- * A contractor does not choose who reviews its evidence, nor move its own due date: it asks, and
- * the reviewer's side changes it. Sending back what stands is no change.
+ * A contractor does not choose who reviews its evidence, move its own due date, or change the
+ * discipline it is judged in: it asks, and the reviewer's side changes it. Sending back what
+ * stands is no change.
  */
-export function assertNotItsOwnJudge(
-  viewer: ItemViewer,
-  asked: { reviewerOrgId?: string | null | undefined; dueOn?: string | null | undefined },
-  standing: { readonly reviewerOrgId: string | null; readonly dueOn: string | null },
-): void {
+export function assertNotItsOwnJudge(viewer: ItemViewer, asked: Judged, standing: Judged): void {
   if (!viewer.contractorSide) return;
-  const { reviewerOrgId, dueOn } = asked;
-  if (reviewerOrgId !== undefined && reviewerOrgId !== standing.reviewerOrgId) {
-    throw handoverForbidden();
-  }
-  if (dueOn !== undefined && dueOn !== standing.dueOn) {
-    throw handoverForbidden();
-  }
+  const changes = (['reviewerOrgId', 'dueOn', 'disciplineCode'] as const).some(
+    (field) => asked[field] !== undefined && asked[field] !== standing[field],
+  );
+  if (changes) throw handoverForbidden();
 }
 
 /** A named company must be able to hold the place it is given. */
