@@ -575,8 +575,8 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Inspector, Consultant | R1 | `delivery:view`, `site_stock:view` |
 | Developer representative | R1 | `form_submission:view` |
 | Project director, Developer | R1 | `form_submission:view` |
-| Resident engineer (RE), Consultant | R1 | `form_submission:view` |
-| Inspector, Consultant | R1 | `form_submission:view` |
+| Resident engineer (RE), Consultant | R1 | `form_submission:view`, `form_submission:create`, `form_submission:edit`, `form_submission:submit`, `form_submission:export`, `form_submission:withdraw` |
+| Inspector, Consultant | R1 | `form_submission:view`, `form_submission:create`, `form_submission:edit`, `form_submission:submit`, `form_submission:export`, `form_submission:withdraw` |
 | Lead consultant / design manager | R1 | `form_submission:view` |
 | Consultant document controller | R1 | `form_submission:view` |
 | Resident engineer (RE), Consultant | R1 | `delivery:view`, `site_stock:view` |

@@ -1,13 +1,15 @@
 /**
  * Who besides the company that filled a form in reads it (L-061): the consultants and the client
- * side of the project, for inspection and safety forms, from the first submission on. They read
- * the submitted revisions; a draft, an opened correction included, stays with its company.
+ * side of the project, for inspection and safety forms, from the first submission on. A consultant's
+ * form also goes to the main contractor, when there is exactly one to send it to. They read the
+ * submitted revisions; a draft, an opened correction included, stays with its company.
  */
 import { PARTY_TYPE_CLASSES, type Principal } from '@pm/policy';
 import type { FormDefinition } from '@pm/forms';
 import { and, eq, isNull, ne } from 'drizzle-orm';
 import { participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { signingMainContractors } from '../../../platform/parties/acting-main-contractor.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { answerLocations } from './submission.answers.js';
@@ -18,7 +20,21 @@ export const SHARED_FORM_KINDS: ReadonlySet<string> = new Set(['inspection', 'sa
 
 const VIEWER_CLASSES: ReadonlySet<string> = new Set(['consultant', 'developer']);
 
-/** Gives each consultant and client-side company of the project a read-only copy. */
+/**
+ * A form does not say whose work it looked at, so with several main contractors none of them is
+ * sent a consultant's findings: they could be another's.
+ */
+async function inspected(
+  tx: TenantTransaction,
+  principal: Principal,
+  projectId: string,
+): Promise<string[]> {
+  if (principal.partyType !== 'consultant') return [];
+  const mains = await signingMainContractors(tx, projectId);
+  return mains.length === 1 ? mains : [];
+}
+
+/** Gives each company that is to read a submitted form a read-only copy. */
 export async function shareSubmitted(
   tx: TenantTransaction,
   grants: Pick<RecordGrantService, 'grant'>,
@@ -41,8 +57,12 @@ export async function shareSubmitted(
   const viewers = companies.filter(({ partyType }) =>
     VIEWER_CLASSES.has(PARTY_TYPE_CLASSES[partyType] ?? ''),
   );
+  const readers = [
+    ...viewers.map((viewer) => viewer.orgId),
+    ...(await inspected(tx, principal, row.projectId)),
+  ];
   // In turn: one connection.
-  for (const orgId of new Set(viewers.map((viewer) => viewer.orgId))) {
+  for (const orgId of new Set(readers)) {
     await grants.grant(
       tx,
       { userId: principal.userId },
