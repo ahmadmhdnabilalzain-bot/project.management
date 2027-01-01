@@ -10,7 +10,7 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import { Outbox } from '../../../platform/events/outbox.js';
 import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import type { JobContext, JobRun } from '../../../platform/jobs/define-job.js';
-import { sweepProjects } from '../project-sweep.js';
+import { forEachProject } from '../project-pass.js';
 import { evaluateProject } from './evaluate-project.js';
 import { evaluatorOf } from './evaluator.js';
 
@@ -51,7 +51,7 @@ export function alertEvaluationRun(
     }
     const today = dubaiDateOf(instant);
     // One failure stays with its project: the rest of the installation goes on.
-    counts.projects = await sweepProjects(database, tenantId, context, async (projectId) => {
+    counts.projects = await forEachProject(database, tenantId, context, async (projectId) => {
       try {
         const done = await database.withScope({ tenantId, projectId }, (tx) =>
           evaluateProject(tx, evaluator, { tenantId, projectId, today }),

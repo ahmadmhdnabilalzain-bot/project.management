@@ -8,7 +8,7 @@ import type { JobContext } from '../../platform/jobs/define-job.js';
  * Visits each project once, by id. A stop between two projects keeps the place, and the next run
  * goes on from there. Returns how many were visited.
  */
-export async function sweepProjects(
+export async function forEachProject(
   database: Database,
   tenantId: string,
   { signal, state }: JobContext,

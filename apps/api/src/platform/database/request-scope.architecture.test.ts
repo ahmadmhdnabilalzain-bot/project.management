@@ -144,6 +144,12 @@ const WITH_SCOPE_CALLERS = [
   'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',
+  // Milestones and delay alerts: routes bind after their guard, the job and the recipients are a
+  // system context without a party; all their tables are project scoped.
+  'modules/progress/alerts/alert-evaluation.ts',
+  'modules/progress/alerts/alert-read.service.ts',
+  'modules/progress/alerts/alert.describe-record.ts',
+  'modules/progress/milestones/milestone.controller.ts',
   // The S-curve: its read runs after the route guard, like the overview; the nightly reconcile is a
   // system job without a party, and its one table is project scoped.
   'modules/progress/series/series-read.service.ts',

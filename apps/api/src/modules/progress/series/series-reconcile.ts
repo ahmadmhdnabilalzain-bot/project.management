@@ -8,7 +8,7 @@ import { errorClassName } from '../../../platform/events/consumers/error-sanitis
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import type { JobContext, JobRun } from '../../../platform/jobs/define-job.js';
-import { sweepProjects } from '../project-sweep.js';
+import { forEachProject } from '../project-pass.js';
 import { type LeafRebuild, rebuildLeaf } from './series-build.js';
 import { SeriesRepository } from './series.repository.js';
 
@@ -73,7 +73,7 @@ export function seriesReconcileRun(
       logger.warn({ job: JOB }, 'no single tenant: nothing reconciled');
       return counts;
     }
-    counts.projects = await sweepProjects(database, tenantId, context, async (projectId) => {
+    counts.projects = await forEachProject(database, tenantId, context, async (projectId) => {
       const leaves = await database.withScope({ tenantId, projectId }, (tx) =>
         repository.usedLeaves(tx, projectId),
       );
