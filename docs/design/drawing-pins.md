@@ -85,8 +85,10 @@ or cannot be read leaves "check the place". The job shares the worker's single c
 
 1. Tables, routes, the blocker source, carry at publish. Built.
 2. Sheet sizes, and the page-count check on placing. Built.
-3. Later, not here: a work item and a notice for `needs_review`; RFI, snag, observation and photo
-   sources; the screens; the pin count on the register.
+3. The drawing page: the pins on the sheet and in a list beside it, placing a blocker by tap or
+   keyboard, opening its record, moving, confirming and removing. Built.
+4. Later, not here: a work item and a notice for `needs_review`; RFI, snag, observation and photo
+   sources; the pin count on the register.
 
 ## Decided
 
