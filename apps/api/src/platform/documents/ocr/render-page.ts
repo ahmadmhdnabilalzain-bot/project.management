@@ -5,7 +5,14 @@
 import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, sep } from 'node:path';
-import { type Canvas, createCanvas, DOMMatrix, ImageData, Path2D } from '@napi-rs/canvas';
+import {
+  type Canvas,
+  createCanvas,
+  DOMMatrix,
+  ImageData,
+  loadImage,
+  Path2D,
+} from '@napi-rs/canvas';
 import type { RenderRequest } from './protocol.js';
 import { renderScale } from './render-size.js';
 
@@ -48,7 +55,33 @@ class CanvasFactory {
   }
 }
 
-export async function renderPage({ source, pageNo, target, ...limits }: RenderRequest) {
+const startsWith = (source: Uint8Array, at: number, bytes: string): boolean =>
+  [...bytes].every((byte, index) => source[at + index] === byte.charCodeAt(0));
+
+/** A photograph or a scan saved as a picture, by its first bytes: PNG, JPEG or WebP. */
+const isPicture = (source: Uint8Array): boolean =>
+  startsWith(source, 0, '\x89PNG') ||
+  startsWith(source, 0, '\xff\xd8\xff') ||
+  (startsWith(source, 0, 'RIFF') && startsWith(source, 8, 'WEBP'));
+
+/** A picture is its own page: redrawn as a PNG, no larger than a page would be. */
+async function renderPicture({ source, target, maxPixels }: RenderRequest) {
+  const picture = await loadImage(Buffer.from(source));
+  const scale = Math.min(1, Math.sqrt(maxPixels / (picture.width * picture.height)));
+  const width = Math.max(1, Math.floor(picture.width * scale));
+  const height = Math.max(1, Math.floor(picture.height * scale));
+  const canvas = createCanvas(width, height);
+  const context = canvas.getContext('2d');
+  // A transparent picture would otherwise be read as black on black.
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(picture, 0, 0, width, height);
+  await writeFile(target, canvas.toBuffer('image/png'), { flag: 'wx' });
+}
+
+export async function renderPage(request: RenderRequest) {
+  if (isPicture(request.source)) return renderPicture(request);
+  const { source, pageNo, target, ...limits } = request;
   // The library reads these from the global object when it is loaded.
   Object.assign(globalThis, { DOMMatrix, ImageData, Path2D });
   const { getDocument, VerbosityLevel } = await import('pdfjs-dist/legacy/build/pdf.mjs');

@@ -4,7 +4,10 @@
  * for, not extracted, so a layout never seen before cannot make up a value.
  */
 export interface EnteredFields {
+  /** The whole number, where it is kept in the clear. */
   readonly number?: string | null | undefined;
+  /** The last characters of a sealed number, as its mask keeps them. */
+  readonly numberEnding?: string | null | undefined;
   /** `yyyy-mm-dd`. */
   readonly issueDate?: string | null | undefined;
   readonly expiryDate?: string | null | undefined;
@@ -14,8 +17,7 @@ export type CheckedField = 'number' | 'issue_date' | 'expiry_date';
 
 export type Comparison =
   /** Too little was read to say anything: never a pass. */
-  | { readonly read: false }
-  | { readonly read: true; readonly differs: readonly CheckedField[] };
+  { readonly read: false } | { readonly read: true; readonly differs: readonly CheckedField[] };
 
 /** Fewer letters and digits than this is a blank or broken page. */
 const LEAST_CHARACTERS = 12;
@@ -78,15 +80,22 @@ function datesIn(text: string): ReadonlySet<string> {
   return found;
 }
 
-/** Whether the number stands in the text as a whole, however it is spaced or punctuated. */
-function showsNumber(text: string, number: string): boolean {
-  const characters = [...folded(number).toUpperCase()].filter((c) => /[\p{L}\p{N}]/u.test(c));
+/** Fewer characters than this would be found by chance. */
+const LEAST_ENDING = 4;
+
+const significant = (value: string): string[] =>
+  [...folded(value).toUpperCase()].filter((c) => /[\p{L}\p{N}]/u.test(c));
+
+/**
+ * Whether the text shows these characters, however they are spaced or punctuated: as a whole
+ * number, or as the end of one.
+ */
+function shows(text: string, characters: readonly string[], whole: boolean): boolean {
   if (characters.length === 0) return true;
   // Letters and digits only, so nothing here needs escaping.
   const spaced = characters.join('[ \\-/.]{0,3}');
-  return new RegExp(`(?<![\\p{L}\\p{N}])${spaced}(?![\\p{L}\\p{N}])`, 'u').test(
-    text.toUpperCase(),
-  );
+  const start = whole ? '(?<![\\p{L}\\p{N}])' : '';
+  return new RegExp(`${start}${spaced}(?![\\p{L}\\p{N}])`, 'u').test(text.toUpperCase());
 }
 
 export function compareDocument(entered: EnteredFields, fileText: string): Comparison {
@@ -94,7 +103,11 @@ export function compareDocument(entered: EnteredFields, fileText: string): Compa
   if ((text.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < LEAST_CHARACTERS) return { read: false };
   const dates = datesIn(text);
   const differs: CheckedField[] = [];
-  if (entered.number && !showsNumber(text, entered.number)) differs.push('number');
+  const ending = significant(entered.numberEnding ?? '');
+  const numberMissing =
+    (entered.number && !shows(text, significant(entered.number), true)) ||
+    (ending.length >= LEAST_ENDING && !shows(text, ending, false));
+  if (numberMissing) differs.push('number');
   if (entered.issueDate && !dates.has(entered.issueDate)) differs.push('issue_date');
   if (entered.expiryDate && !dates.has(entered.expiryDate)) differs.push('expiry_date');
   return { read: true, differs };

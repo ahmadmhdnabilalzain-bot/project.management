@@ -32,6 +32,20 @@ describe('what the file says against what was entered', () => {
   });
 
   it.each([
+    ['the ending is there', '784 1990 1234567 1', '5671', []],
+    ['the ending is not there', '784 1990 1234567 1', '9999', ['number']],
+    ['the ending stands inside a number only', 'Reference 56719 of the file', '5671', ['number']],
+    ['too little of the number is kept to compare', 'Reference of the file held', '71', []],
+  ])(
+    'compares the last characters of a sealed number: %s',
+    (_case, line, numberEnding, differs) => {
+      const text = `Identity card of the holder, ${line}`;
+
+      expect(compareDocument({ numberEnding }, text)).toEqual({ read: true, differs });
+    },
+  );
+
+  it.each([
     '2027-03-06',
     '6-3-2027',
     '06.03.2027',
