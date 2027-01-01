@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import {
+  CHAT_BODY_MAX,
+  CHAT_FORBIDDEN_CHARACTERS,
+  CHAT_KINDS,
+  CHAT_PAGE_DEFAULT,
+  CHAT_PAGE_MAX,
+} from './constants.js';
+
+/** Plain text, stored in NFC. Length is counted in characters, not in UTF-16 units. */
+export const chatBodySchema = z
+  .string()
+  .transform((text) => text.normalize('NFC'))
+  .refine((text) => text.trim().length > 0, 'A message cannot be empty.')
+  .refine((text) => [...text].length <= CHAT_BODY_MAX, `At most ${CHAT_BODY_MAX} characters.`)
+  .refine((text) => !CHAT_FORBIDDEN_CHARACTERS.test(text), 'Direction overrides are not allowed.');
+
+export const openDirectMessageRequestSchema = z.strictObject({ targetUserId: z.uuid() });
+export type OpenDirectMessageRequest = z.infer<typeof openDirectMessageRequestSchema>;
+
+export const postMessageRequestSchema = z.strictObject({
+  body: chatBodySchema,
+  /** Made by the client, for ordering and local de-duplication only. */
+  clientMsgId: z.uuid(),
+  clientCreatedAt: z.iso.datetime().optional(),
+});
+export type PostMessageRequest = z.input<typeof postMessageRequestSchema>;
+
+export const editMessageRequestSchema = z.strictObject({ body: chatBodySchema });
+export type EditMessageRequest = z.input<typeof editMessageRequestSchema>;
+
+export const markReadRequestSchema = z.strictObject({ lastReadSeq: z.number().int().min(0) });
+export type MarkReadRequest = z.infer<typeof markReadRequestSchema>;
+
+export const chatPersonSchema = z.object({
+  userId: z.uuid(),
+  name: z.string(),
+  organisationName: z.string(),
+  organisationNameAr: z.string().nullable(),
+  partyType: z.string(),
+});
+export type ChatPerson = z.infer<typeof chatPersonSchema>;
+
+export const chatRecipientsResponseSchema = z.object({ items: z.array(chatPersonSchema) });
+export type ChatRecipientsResponse = z.infer<typeof chatRecipientsResponseSchema>;
+
+export const chatConversationSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(CHAT_KINDS),
+  /** A channel's name; `null` for a direct message, which is named by the other person. */
+  title: z.string().nullable(),
+  counterpart: chatPersonSchema.nullable(),
+  /** The other person can no longer be written to; the history stays readable. */
+  readOnly: z.boolean(),
+  lastSeq: z.number().int(),
+  lastMessageAt: z.iso.datetime().nullable(),
+  lastReadSeq: z.number().int(),
+  unread: z.number().int(),
+  unreadCapped: z.boolean(),
+  /** Grows with every message, edit and deletion: ask for the messages changed since it. */
+  lastChangeNo: z.number().int(),
+});
+export type ChatConversation = z.infer<typeof chatConversationSchema>;
+
+export const chatConversationListResponseSchema = z.object({
+  items: z.array(chatConversationSchema),
+});
+export type ChatConversationListResponse = z.infer<typeof chatConversationListResponseSchema>;
+
+export const chatMessageSchema = z.object({
+  id: z.uuid(),
+  conversationId: z.uuid(),
+  seq: z.number().int(),
+  changeNo: z.number().int(),
+  senderUserId: z.uuid(),
+  senderName: z.string(),
+  clientMsgId: z.uuid(),
+  /** `null` once deleted: the text stays sealed until retention ends. */
+  body: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  clientCreatedAt: z.iso.datetime().nullable(),
+  editedAt: z.iso.datetime().nullable(),
+  deletedAt: z.iso.datetime().nullable(),
+  rowVersion: z.number().int(),
+});
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+export const listMessagesQuerySchema = z
+  .strictObject({
+    limit: z.coerce.number().int().min(1).max(CHAT_PAGE_MAX).default(CHAT_PAGE_DEFAULT),
+    /** Older messages: those with a lower `seq`. */
+    before: z.coerce.number().int().min(1).optional(),
+    /** Synchronise: messages written, edited or deleted after this change number. */
+    changedAfter: z.coerce.number().int().min(0).optional(),
+  })
+  .refine(
+    ({ before, changedAfter }) => before === undefined || changedAfter === undefined,
+    'Ask for older messages or for changes, not both.',
+  );
+export type ListMessagesQuery = z.infer<typeof listMessagesQuerySchema>;
+
+export const chatMessageListResponseSchema = z.object({
+  items: z.array(chatMessageSchema),
+  /** More of what was asked for remains. */
+  more: z.boolean(),
+});
+export type ChatMessageListResponse = z.infer<typeof chatMessageListResponseSchema>;

@@ -3,17 +3,14 @@
  * restrictive policy per command that asks the definer functions of the migration whether the
  * caller is a member. Who may be admitted is the trigger `chat_member_reach` (L-055 j).
  */
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   bigint,
   boolean,
   check,
   foreignKey,
   index,
   integer,
-  pgPolicy,
-  pgRole,
   pgTable,
   primaryKey,
   text,
@@ -22,8 +19,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from './common.js';
-import { currentParticipantId, currentProjectId, currentUserId } from './current-scope.js';
-import { currentTenantId } from './current-tenant.js';
+import { currentParticipantId, currentUserId } from './current-scope.js';
+import { definerRead, membershipPolicies, tenantProjectScope } from './chat-policies.js';
 import { participants } from './participants.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -32,50 +29,7 @@ export const CHAT_CONVERSATION_KINDS = ['dm', 'channel'] as const;
 export const CHAT_CONVERSATION_STATES = ['open', 'frozen', 'archived'] as const;
 export const CHAT_MEMBER_ROLES = ['member', 'admin'] as const;
 
-const pmApp = pgRole('pm_app').existing();
-/** NOLOGIN owner of the chat definer functions (RULINGS section 3). */
-const pmChat = pgRole('pm_chat').existing();
-
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-
-interface Scoped {
-  readonly tenantId: AnyPgColumn;
-  readonly projectId: AnyPgColumn;
-}
-
-const inScope = (table: Scoped): SQL =>
-  sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
-
-const tenantProjectScope = (table: Scoped) =>
-  pgPolicy('tenant_project_scope', {
-    as: 'permissive',
-    for: 'all',
-    to: pmApp,
-    using: inScope(table),
-    withCheck: inScope(table),
-  });
-
-const definerRead = (name: string, table: Scoped) =>
-  pgPolicy(name, { as: 'permissive', for: 'select', to: pmChat, using: inScope(table) });
-
-/** One restrictive policy per command, all TO pm_app so that they never bind pm_chat. */
-const membershipPolicies = (member: SQL, insert: SQL) => [
-  pgPolicy('mbr_membership', { as: 'restrictive', for: 'select', to: pmApp, using: member }),
-  pgPolicy('mbr_membership_insert', {
-    as: 'restrictive',
-    for: 'insert',
-    to: pmApp,
-    withCheck: insert,
-  }),
-  pgPolicy('mbr_membership_update', {
-    as: 'restrictive',
-    for: 'update',
-    to: pmApp,
-    using: member,
-    withCheck: member,
-  }),
-  pgPolicy('mbr_membership_delete', { as: 'restrictive', for: 'delete', to: pmApp, using: member }),
-];
 
 export const chatConversations = pgTable(
   'chat_conversation',
@@ -94,6 +48,12 @@ export const chatConversations = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     rowVersion: integer('row_version').notNull().default(1),
+    /** The three gapless counters, taken under a lock on this row (ADR-0020 D2). */
+    nextSeq: bigint('next_seq', { mode: 'number' }).notNull().default(1),
+    nextChainNo: bigint('next_chain_no', { mode: 'number' }).notNull().default(1),
+    nextChangeNo: bigint('next_change_no', { mode: 'number' }).notNull().default(1),
+    chainHead: text('chain_head'),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
   },
   (table) => [
     unique('chat_conversation_scope_uq').on(table.tenantId, table.projectId, table.id),

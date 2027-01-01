@@ -126,6 +126,12 @@ export const PROBLEM_CODES = {
   meetingStateInvalid: 'MEETING_STATE_INVALID',
   /** A meeting closes only when every invitee has an attendance value. */
   attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
+  /** 403: only a consultant may start a conversation with the client side (L-055 j). */
+  chatPartyNotReachable: 'CHAT_PARTY_NOT_REACHABLE',
+  /** 422: nothing more can be written here, whatever the cause. */
+  conversationReadOnly: 'CONVERSATION_READ_ONLY',
+  /** 409: the time in which a message can be changed or removed has passed. */
+  chatEditWindowClosed: 'CHAT_EDIT_WINDOW_CLOSED',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
   /** 422: the form definition fails the publish checks; `errors[]` names each problem (design forms-builder §2.6). */

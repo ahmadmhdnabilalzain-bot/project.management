@@ -4,4 +4,8 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   chat_conversation: 'MBR',
   chat_member: 'MBR',
+  chat_message: 'MBR',
+  chat_message_revision: 'MBR',
+  chat_mac_key: 'TEN',
+  chat_rate_window: 'TEN',
 };
