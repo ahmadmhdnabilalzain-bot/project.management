@@ -205,3 +205,4 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { ncrCostDeciders, ncrCosts } from '../../../modules/quality/ncr/persistence/schema.js';

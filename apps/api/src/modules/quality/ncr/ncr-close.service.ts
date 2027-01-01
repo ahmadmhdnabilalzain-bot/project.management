@@ -5,6 +5,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { InspectionRepository } from '../inspections/inspection.repository.js';
+import type { NcrCostRepository } from './ncr-cost.repository.js';
 import type { NcrChange, NcrWrites } from './ncr.changes.js';
 import {
   costDecisionRequired,
@@ -17,6 +18,7 @@ import type { NcrRepository, StoredNcr } from './ncr.repository.js';
 export interface NcrCloseDependencies {
   readonly repository: NcrRepository;
   readonly writes: NcrWrites;
+  readonly costs: Pick<NcrCostRepository, 'hasDecided' | 'performedBy'>;
   readonly inspections: Pick<InspectionRepository, 'find'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly outbox: Pick<Outbox, 'emit'>;
@@ -41,8 +43,10 @@ export class NcrCloseService {
     if (proposed.some((response) => response.submittedBy === principal.userId)) {
       throw ncrForbidden();
     }
+    // Nor does anyone who ever decided its cost (RULINGS §9).
+    if (await this.deps.costs.hasDecided(tx, ncr.id, principal.userId)) throw ncrForbidden();
     await this.assertPassed(tx, ncr);
-    if (ncr.costState === 'pending_decision') throw costDecisionRequired();
+    if (await this.isCostOpen(tx, change.caller.projectId, ncr)) throw costDecisionRequired();
     await writes.touch(tx, change.caller, ncr.id, {
       status: 'closed',
       closedBy: principal.userId,
@@ -68,6 +72,18 @@ export class NcrCloseService {
       effectivenessNote: note,
     });
     await writes.record(tx, change.caller, ncr.id, 'ncr.effectiveness_checked');
+  }
+
+  /** A decision taken without a contract lapses once the company has one on file. */
+  private async isCostOpen(
+    tx: TenantTransaction,
+    projectId: string,
+    ncr: StoredNcr,
+  ): Promise<boolean> {
+    if (ncr.costState === 'pending_decision') return true;
+    if (ncr.noContractBasis === null) return false;
+    const contracts = await this.deps.costs.performedBy(tx, projectId, ncr.responsibleOrgId, null);
+    return contracts.length > 0;
   }
 
   /** Approved with comments is not passed yet: it becomes approved once every action is accepted. */

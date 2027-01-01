@@ -159,6 +159,7 @@ const WITH_SCOPE_CALLERS = [
   // and a notification reader's snags in the scope built for that reader.
   'modules/quality/snags/snag.controller.ts',
   'modules/quality/snags/snag.registration.ts',
+  'modules/quality/ncr/ncr-cost.controller.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
   'modules/signatures/services/step-challenge.commands.ts',

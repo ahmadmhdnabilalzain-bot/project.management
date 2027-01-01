@@ -174,6 +174,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.retired_reason': {
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
+  'ncr_cost_deciders.path': { notFreeText: 'A closed list (CHECK constraint).' },
   'ncr_responses.capa_ref': { notFreeText: 'Allocated by the numbering service.' },
   'ncr_responses.corrective_action': {
     guardedBy: 'NcrResponseService.respond: MoneyGuard.checkAll',
@@ -202,7 +203,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'ncrs.lang': { notFreeText: 'A closed list (CHECK constraint).' },
   'ncrs.no_contract_basis': { notFreeText: 'A closed list (CHECK constraint).' },
   'ncrs.no_contract_reason': {
-    guardedBy: 'Nothing writes it yet; the route that does (M07-7a) checks it.',
+    guardedBy: 'NcrCostService.decideWithoutContract: MoneyGuard.checkAll',
   },
   'ncrs.rectification_note': { guardedBy: 'NcrResponseService.rectified: MoneyGuard.checkAll' },
   'ncrs.ref': { notFreeText: 'Allocated by the numbering service.' },
