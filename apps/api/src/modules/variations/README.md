@@ -22,13 +22,17 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
 → `approved`, `rejected` or `returned`. The raising company may also end at
 `withdrawn`, or take an undecided submission back to `draft` (recall).
 
-| Step (template `05.variation`) | Taken by                                 | Skipped when                                                               |
-| ------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `consultantAssessment`         | the engineer or PMC on the contract      | the contract has neither, and then the owner always decides                |
-| `ownerApproval`                | the employer on the contract, **signed** | the owner rule says the engineer's word is enough (`domain/owner-rule.ts`) |
+| Step (template `05.variation`) | Taken by                                 | Skipped when             |
+| ------------------------------ | ---------------------------------------- | ------------------------ |
+| `consultantAssessment`         | the engineer or PMC on the contract      | the contract has neither |
+| `ownerApproval`                | the employer on the contract, **signed** | never                    |
 
-- The consultant sets no amount (L-086), so the owner rule is worked out once,
-  from the quoted price, at submission.
+- No variation is approved without a signature, and the consultant, who reads no amount (L-086),
+  approves none: its agreement moves the variation to the owner.
+- Delegating approval (`ownerApprovalAlways: false`) is refused with
+  `APPROVAL_DELEGATION_UNAVAILABLE`. Once a variation can be signed it will let the consultant sign
+  within the authority the employer delegates, on the employer's rule, with no amount in any
+  answer. `domain/owner-rule.ts` holds that rule.
 - The owner's step needs a signature and fails closed. Signing a variation
   waits for the signature evidence tables of records read by every party, so on
   a real server the owner's step cannot be completed yet.

@@ -44,7 +44,17 @@ const ACTIONS: Readonly<Record<VariationStatus, readonly VariationAction[]>> = {
   withdrawn: [],
 };
 
-export const actionsOf = (status: VariationStatus): readonly VariationAction[] => ACTIONS[status];
+/**
+ * An early warning comes before the first submission. A recalled draft was submitted once: the
+ * other side may have read its price then, so no warning follows it.
+ */
+export const actionsOf = (
+  status: VariationStatus,
+  { submittedAt }: { readonly submittedAt: Date | null },
+): readonly VariationAction[] =>
+  submittedAt === null
+    ? ACTIONS[status]
+    : ACTIONS[status].filter((action) => action !== 'serve_early_warning');
 
 export interface ProposalFacts {
   readonly hasCost: boolean;

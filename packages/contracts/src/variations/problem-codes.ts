@@ -7,6 +7,7 @@ export const VARIATION_PROBLEM_CODES = {
   variationReviewerMissing: 'VARIATION_REVIEWER_MISSING',
   deviationAlreadyDecided: 'DEVIATION_ALREADY_DECIDED',
   deviationLocationRequired: 'DEVIATION_LOCATION_REQUIRED',
+  approvalDelegationUnavailable: 'APPROVAL_DELEGATION_UNAVAILABLE',
 } as const;
 
 export type VariationProblemCode =
