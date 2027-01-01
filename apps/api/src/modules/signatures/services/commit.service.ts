@@ -82,7 +82,12 @@ export class CommitService {
     request: CommitRequest,
     authentication: Authentication,
   ): Promise<CommittedSignature> {
-    const { challenge, record, recordClass, now } = await this.check(tx, scope, request, authentication);
+    const { challenge, record, recordClass, now } = await this.check(
+      tx,
+      scope,
+      request,
+      authentication,
+    );
     const intent = findIntentText(challenge.intentCode, challenge.intentVersion);
     if (intent === undefined) throw new Error('The challenge names an intent nobody registered.');
 

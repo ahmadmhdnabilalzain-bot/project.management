@@ -143,3 +143,19 @@ recall at the same time can deadlock with the signer.
 | `SIGNATURE_KEY_UNAVAILABLE`                 | No key yet, or a compromised key has no successor: run `--now`                                                      |
 | `SEAL_KEY_NOT_REPLACED`                     | The mark is saved; the key store failed (the line before says how). Run the same command again                      |
 | `No tenant with this id`                    | The id is wrong                                                                                                     |
+
+## Signing a record of the approval engine
+
+A module whose step says `signatureRequired` gives an `EngineRecordSource`
+(`services/engine-record-signing.ts`) and registers
+`engineRecordSigning(source)` with `SignableRecords` in `onModuleInit`:
+
+- `load`: the record's reference, row version, title and the fields a signature
+  stands for. A field that only some companies read needs an unguessable value
+  beside it, because every reader of the record reads the hash of the fields;
+- `read`: the module's own rule for who reads the record's approval.
+
+The step, cycle, outcome, comment, accepted acts and the check routes are the
+same for every record. The variation (`variations/variation.signing.ts`) is the
+first.
+

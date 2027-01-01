@@ -376,3 +376,7 @@ ALTER TABLE "prv_wsh_signature_detail" ENABLE ALWAYS TRIGGER "prv_wsh_signature_
 ALTER TABLE "signature_event" ENABLE ALWAYS TRIGGER "signature_event_detail";
 --> statement-breakpoint
 ALTER TABLE "signature_supersession" ENABLE ALWAYS TRIGGER "signature_supersession_order";
+--> statement-breakpoint
+-- The signed fields of a variation carry the price; every party reads their hash. This value,
+-- which only the money side reads (row security of the table), keeps the amount unguessable.
+ALTER TABLE "variation_commercial" ADD COLUMN "signing_salt" uuid DEFAULT gen_random_uuid() NOT NULL;

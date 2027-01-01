@@ -193,7 +193,11 @@ describe('asking for a signature challenge', () => {
 
   it('has one port per record type', () => {
     const records = new SignableRecords();
-    const port = { recordType: 'submittal', recordClass: 'GRT' as const, load: () => Promise.resolve(undefined) };
+    const port = {
+      recordType: 'submittal',
+      recordClass: 'GRT' as const,
+      load: () => Promise.resolve(undefined),
+    };
     records.register(port);
     expect(() => {
       records.register({ ...port });
