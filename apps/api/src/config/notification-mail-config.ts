@@ -4,6 +4,7 @@
  * needed. Only the worker reads this.
  */
 import { z } from 'zod';
+import { MIN_REDACTABLE_LENGTH } from '../platform/redaction/registered-values.js';
 import type { MailProblem } from './mail-config.js';
 
 const blankUnset = <T extends z.ZodType>(schema: T) =>
@@ -62,6 +63,10 @@ export function toNotificationMail(
   if (clientId === undefined) return off('NOTIFICATION_MAIL_CLIENT_ID', 'is needed');
   const clientSecret = env.NOTIFICATION_MAIL_CLIENT_SECRET;
   if (clientSecret === undefined) return off('NOTIFICATION_MAIL_CLIENT_SECRET', 'is needed');
+  // Shorter than this, it could not be removed from a log line (RULINGS §15).
+  if (clientSecret.length < MIN_REDACTABLE_LENGTH) {
+    return off('NOTIFICATION_MAIL_CLIENT_SECRET', 'is too short to be a secret');
+  }
   return {
     problem: null,
     config: {
