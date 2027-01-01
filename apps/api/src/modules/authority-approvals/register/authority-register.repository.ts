@@ -18,10 +18,11 @@ export type RequirementRow = typeof authorityRequirements.$inferSelect;
 export type DocumentRow = typeof authorityDocuments.$inferSelect;
 export type ProfileRow = typeof authorityProjectProfiles.$inferSelect;
 
-/** A current document with the scan state of its file. */
+/** A current document with the scan state of its file and who put the file there. */
 export interface CurrentDocument {
   readonly document: DocumentRow;
   readonly fileStatus: string;
+  readonly fileSuppliedByUserId: string;
 }
 
 export interface RequirementFilter {
@@ -111,7 +112,11 @@ export class AuthorityRegisterRepository {
 
   currentDocuments(tx: TenantTransaction, projectId: string): Promise<CurrentDocument[]> {
     return tx
-      .select({ document: authorityDocuments, fileStatus: attachments.status })
+      .select({
+        document: authorityDocuments,
+        fileStatus: attachments.status,
+        fileSuppliedByUserId: attachments.uploadedBy,
+      })
       .from(authorityDocuments)
       .innerJoin(attachments, eq(attachments.id, authorityDocuments.attachmentId))
       .where(

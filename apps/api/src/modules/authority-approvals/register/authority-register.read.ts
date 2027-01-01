@@ -94,7 +94,14 @@ export class AuthorityRegisterReads {
     caller: Caller,
     filter: ListAuthorityRequirementsQuery,
   ): Promise<AuthorityRequirement[]> {
-    return this.views(tx, caller, await this.judged(tx, caller.projectId, filter));
+    const judged = await this.judged(tx, caller.projectId, filter);
+    // What waits for the host to name its obtainer comes first; otherwise the order of the numbers.
+    const unassigned = (item: Judged): boolean =>
+      item.row.obtainedByOrgId === null && !countsAsMet(item.state);
+    return this.views(tx, caller, [
+      ...judged.filter(unassigned),
+      ...judged.filter((item) => !unassigned(item)),
+    ]);
   }
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<AuthorityRequirement> {
@@ -204,6 +211,7 @@ function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequ
       current.document.acceptedAt === null &&
       mayAcceptFile(caller, {
         uploadedByUserId: current.document.uploadedByUserId,
+        fileSuppliedByUserId: current.fileSuppliedByUserId,
         fileStatus: current.fileStatus,
       }),
     // Offered when some answer would change something.

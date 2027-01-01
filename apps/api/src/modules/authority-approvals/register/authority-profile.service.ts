@@ -4,12 +4,14 @@
  * stored facts as they are.
  */
 import {
+  AUTHORITY_GATES,
   type AuthorityProfile,
   type AuthorityProfileSave,
   type AuthorityProfileView,
   type AuthorityRefreshResult,
   authorityRequirementRemovedFromGateV1,
 } from '@pm/contracts';
+import { z } from 'zod';
 import {
   jurisdictionSchema,
   OBTAINER_PARTY_TYPES,
@@ -179,7 +181,10 @@ export class AuthorityProfileService {
         aggregateVersion: row.rowVersion + 1,
         projectId,
         actor: { type: 'user', id: principal.userId },
-        payload: { requirement_id: row.id, gate_key: row.gateKey ?? '' },
+        payload: {
+          requirement_id: row.id,
+          gate_key: z.enum(AUTHORITY_GATES).parse(row.gateKey),
+        },
       });
     }
   }

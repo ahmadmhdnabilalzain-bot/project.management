@@ -50,13 +50,21 @@ export const isResponsibleParty = (caller: Caller, obtainedByOrgId: string | nul
 export const mayFile = (caller: Caller): boolean =>
   may(caller, 'noc:create') && (caller.principal.hostTenant === true || !may(caller, 'noc:accept'));
 
-/** Two people stand behind every accepted certificate, and the file has passed the virus scan. */
+/**
+ * Two people stand behind every accepted certificate: whoever filed it and whoever put the file
+ * there are not the one accepting. The file has passed the virus scan.
+ */
 export const mayAcceptFile = (
   caller: Caller,
-  file: { readonly uploadedByUserId: string; readonly fileStatus: string },
+  file: {
+    readonly uploadedByUserId: string;
+    readonly fileSuppliedByUserId: string;
+    readonly fileStatus: string;
+  },
 ): boolean =>
   may(caller, 'noc:accept') &&
   file.uploadedByUserId !== caller.principal.userId &&
+  file.fileSuppliedByUserId !== caller.principal.userId &&
   file.fileStatus === 'clean';
 
 /** A senior seat of the host, or a member of the obtaining company who may edit approvals. */

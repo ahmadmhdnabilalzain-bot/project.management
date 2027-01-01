@@ -10,7 +10,10 @@ import { countsAsMet } from '../domain/requirement-state.js';
 import { type Caller, speaksFor } from './authority.access.js';
 import { forbidden, notOpen, requirementNotFound } from './authority.errors.js';
 import { type AuthorityRegisterReads, isWaiverPending } from './authority-register.read.js';
-import type { AuthorityRegisterRepository } from './authority-register.repository.js';
+import type {
+  AuthorityRegisterRepository,
+  RequirementRow,
+} from './authority-register.repository.js';
 import { ensureWaiverChain, WAIVER_TEMPLATE_KEY } from './authority-waiver.chain.js';
 import { AUTHORITY_REQUIREMENT_RECORD_TYPE } from './authority-waiver.registration.js';
 
@@ -83,6 +86,29 @@ export class AuthorityWaiverService {
       recordType: AUTHORITY_REQUIREMENT_RECORD_TYPE,
       recordId: row.id,
       after: { instanceId: snapshot.state.id },
+    });
+  }
+
+  /**
+   * A request is about the item as it stood: a new file, another obtainer or a new answer makes it
+   * lapse, so the developer never decides on something that is gone.
+   */
+  async lapse(tx: TenantTransaction, row: RequirementRow, actorId: string): Promise<void> {
+    if (!isWaiverPending(row) || row.waiverInstanceId === null) return;
+    await this.closeReturned(tx, row.waiverInstanceId);
+    await this.deps.repository.update(
+      tx,
+      row.id,
+      { waiverReason: null, waiverRequestedBy: null, waiverRequestedByOrgId: null },
+      actorId,
+    );
+    await this.deps.audit.record(tx, {
+      actorType: 'user',
+      actorId,
+      action: 'authority_requirement.waiver_lapsed',
+      recordType: AUTHORITY_REQUIREMENT_RECORD_TYPE,
+      recordId: row.id,
+      after: { instanceId: row.waiverInstanceId },
     });
   }
 

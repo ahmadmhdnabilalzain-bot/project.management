@@ -27,6 +27,7 @@ import {
   requirementNotFound,
   uploaderNotResponsible,
 } from './authority.errors.js';
+import type { AuthorityWaiverService } from './authority-waiver.service.js';
 import type { AuthorityRegisterReads } from './authority-register.read.js';
 import type {
   AuthorityRegisterRepository,
@@ -39,6 +40,7 @@ export interface RegisterDependencies {
   readonly reads: Pick<AuthorityRegisterReads, 'judged'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly waivers: Pick<AuthorityWaiverService, 'lapse'>;
   readonly clock: Clock;
 }
 
@@ -76,7 +78,8 @@ export class AuthorityRegisterService {
     this.assertMayUpload(caller, row);
     // An inspection item is met by the inspection's own result, never by a file.
     if (row.decision !== 'open' || row.evidenceKind === 'inspection') throw notOpen();
-    if (input.issueDate > dubaiDateOf(clock.now())) {
+    const today = dubaiDateOf(clock.now());
+    if (input.issueDate > today) {
       throw new RequestValidationError([
         { path: 'issueDate', message: 'The issue date cannot lie in the future.' },
       ]);
@@ -92,6 +95,13 @@ export class AuthorityRegisterService {
     const previous = (await repository.documentsOf(tx, projectId, id)).find(
       (document) => document.status === 'current',
     );
+    const expired = (day: string | null | undefined): boolean => day != null && day < today;
+    if (previous !== undefined && !expired(previous.expiryDate) && expired(input.expiryDate)) {
+      throw new RequestValidationError([
+        { path: 'expiryDate', message: 'An expired certificate cannot replace a valid one.' },
+      ]);
+    }
+    await this.deps.waivers.lapse(tx, row, principal.userId);
     if (previous !== undefined) await repository.supersede(tx, previous.id);
     const documentId = await this.file(tx, caller, row, input, previous?.id ?? null);
     // The version moves with the file, so nobody accepts a file they have not read.
@@ -118,7 +128,11 @@ export class AuthorityRegisterService {
     if (row.decision !== 'open' || !row.needsAcceptance || current?.acceptedAt !== null) {
       throw notOpen();
     }
-    const file = { uploadedByUserId: current.uploadedByUserId, fileStatus: held?.fileStatus ?? '' };
+    const file = {
+      uploadedByUserId: current.uploadedByUserId,
+      fileSuppliedByUserId: held?.fileSuppliedByUserId ?? '',
+      fileStatus: held?.fileStatus ?? '',
+    };
     if (file.fileStatus !== 'clean') throw notOpen();
     if (!mayAcceptFile(caller, file)) throw forbidden();
     await repository.accept(tx, current.id, caller.principal.userId, clock.now());
@@ -158,6 +172,9 @@ export class AuthorityRegisterService {
     const allowed =
       row.obtainedByAllowed.length > 0 ? row.obtainedByAllowed : [row.obtainedByPartyType];
     if (!types.some((type) => allowed.includes(type))) throw obtainerNotAllowed();
+    if (input.obtainedByOrgId !== row.obtainedByOrgId) {
+      await this.deps.waivers.lapse(tx, row, caller.principal.userId);
+    }
     await repository.update(
       tx,
       row.id,
@@ -188,6 +205,9 @@ export class AuthorityRegisterService {
     const drops = input.applicability === 'not_applicable' && row.ruleStatus === 'required';
     if (row.decision !== 'open' || drops) throw notOpen();
     moneyGuard.checkAll({ applicabilityReason: input.applicabilityReason });
+    if (input.applicability !== row.applicability) {
+      await this.deps.waivers.lapse(tx, row, caller.principal.userId);
+    }
     await repository.update(
       tx,
       row.id,

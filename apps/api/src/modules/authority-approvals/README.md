@@ -37,6 +37,7 @@ The refresh job runs when the profile is saved and on `POST .../authority-requir
 | A participant joined or left  | `obtained_by_org_id` is recomputed from the row's party type: one organisation is assigned, none or several leave it unassigned for the host. A person's assignment (`obtained_by_reason`) is kept. |
 | The entry left the pack       | Withdrawn, or flagged with `rule_withdrawn_on` when it has evidence or a waiver.                                                                                                                    |
 | The entry returned            | The flag is cleared and a withdrawal reopened. A waiver stays.                                                                                                                                      |
+| The rule cites another source | `source_*` and `obtained_by_allowed` follow the rule on every row, so a source that is no longer verified does not show as verified.                                                                |
 | No rules in force at all      | Nothing is withdrawn or flagged.                                                                                                                                                                    |
 
 Applicability is judged by the status and predicates **stored on the row** (`applies_when`), which
@@ -46,6 +47,20 @@ pack is an explicit, audited step that a later slice adds.
 A waived row is never recomputed. A run that changed something writes
 `authority_requirement.generated` audit events: one per changed row (`authority_requirement`, before
 and after) and one for the run (`project`).
+
+## Rules of the register
+
+- **Facts that drop a required item off a gate** need a `reason` on the profile save
+  (`AUTHORITY_REASON_REQUIRED` names the items). It stays on the item, in the audit log, and the
+  developer's approvers are told. The refresh route asks no reason: it applies facts already saved.
+- **A pending waiver lapses** when a file is filed, the obtainer changes or the answer changes. A rerun
+  that re-resolves the obtainer does not lapse it.
+- **Acceptance** needs a scanned file, and an accepter who neither filed the certificate nor attached
+  its file. Two people of one company may do it.
+- **An expired certificate** does not replace one that is still valid.
+- **An item with nobody named** to obtain it heads the list. Filing on it names nobody.
+- **Fee receipts are not attached here.** An attachment on a requirement is readable by every party
+  that sees the register, and receipts carry amounts. They wait for a private attachment kind.
 
 ## Run and test
 
@@ -75,6 +90,7 @@ pnpm --filter @pm/api test:integration   # needs Docker (Testcontainers)
 
 - **`403` or `404` on a register route:** a seat without `noc:view` gets `404`. Saving the profile and
   refreshing need a host-company seat that holds `noc:approve` or `noc:accept`.
+- **`409` on the first save of the profile:** someone else saved it at the same moment. Read it again.
 - **`AUTHORITY_PROFILE_MISSING` on refresh:** save the profile first.
 - **A gate stays `blocked` after an upload:** the file is still `quarantined` (state `in_progress`), the
   certificate has expired, or the item needs acceptance.
