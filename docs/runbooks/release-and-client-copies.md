@@ -40,6 +40,27 @@ ran it never runs it again: put the change in a new migration); a release gate i
 `x.y.0`, a fix of a release branch is not on `main`. Carry the fix to `main` first. Where `main`
 fixes it by a different change, add `--carried <commit of the branch>`.
 
+### A patch that needs a migration
+
+All releases form one line of migrations, so that a database that took one release never skips a
+migration of a later one. `release` refuses a fork.
+
+1. While no newer line has released a migration: write it on `release/x.y` and cut the patch. Then
+   put the same commit on `main` **before** its unreleased migrations, and renumber those after it
+   (`scripts/renumber_migrations`), with the same file and the same `when` for the patched one.
+2. Once a newer line has released a migration, the older line cannot get one. Patch the newer line
+   and upgrade those copies to it.
+
+### Lines and fixes
+
+An upgrade is refused when the release does not hold the fixes the copy already has. Cut a patch of
+the newer line that carries them, and upgrade to that.
+
+### Once, by the owner
+
+Release tags must never move or be deleted. The step is in the
+[local session brief](../research/local-session-brief.md) (tag ruleset).
+
 ## Make a client's copy
 
 1. Create an **empty, private** repository on GitHub, named after the client.
@@ -55,7 +76,8 @@ fixes it by a different change, add `--carried <commit of the branch>`.
 
 4. It writes `client/manifest.yaml`, `client/settings.json` and `client/modules.json`, checks them
    with the code the API starts with, and pushes `main` and the release tags.
-5. In the new repository, by hand: protect `main` with the eight required checks and **allow merge
+5. In your own clone of the copy: `git remote add upstream <address of the master>`.
+6. In the new repository, by hand: protect `main` with the eight required checks and **allow merge
    commits**; switch off the workflows a copy does not need (design §6).
 
 "Trimmed" means modules are switched off. Their code stays, so that every release still merges.
@@ -93,6 +115,21 @@ The exit status is 1 when any copy was not reached. Each line says why:
 
 A security fix has a deadline (design §4). Cut one patch for each line a copy is on, then run
 `upgrade` for each.
+
+### An upgrade that was squashed or rebased
+
+The release is then no longer in the history of `main`, and the next check says that shared files
+differ. Give the history back without changing a file, in a clone of the copy:
+
+```sh
+git fetch upstream 'refs/tags/v*:refs/tags/v*'
+git switch -c repair/vX.Y.Z origin/main
+git diff --exit-code vX.Y.Z -- . ':!client'   # must print nothing: else do not go on
+git merge --strategy ours --no-ff -m "chore: record the upgrade to vX.Y.Z" vX.Y.Z
+git push origin repair/vX.Y.Z
+```
+
+Open a pull request and merge it **with a merge commit**.
 
 ## Check a copy for drift
 
