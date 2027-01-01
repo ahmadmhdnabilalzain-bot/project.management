@@ -1,4 +1,4 @@
-import { hasNoDimensions } from './dimensionless.js';
+import { NOTHING_WAIVED, waivedDimensions, type WaivedDimensions } from './dimensionless.js';
 import { SEPARATION_OF_DUTIES_PERMISSIONS, type Permission } from './generated/catalogue.js';
 import {
   type DecideInput,
@@ -56,8 +56,8 @@ const OWNER_ONLY_RESOURCES: ReadonlySet<string> = new Set(['taxinvoice']);
  * The conditions that decide whether an assignment applies to this record at
  * all: scope, party role, organisation (A2), discipline (A3), location (A4) and
  * confidentiality (A8). Shared by every caller, so clearances and workflow
- * assignees are judged exactly like any other action. `wholeSite` is true only for
- * a declared record type without dimensions, which skips A3 and A4 alone.
+ * assignees are judged exactly like any other action. `waived` is set only for a
+ * declared record type without one or both dimensions, and touches A3 and A4 alone.
  */
 function applicabilityFailure(
   principal: Principal,
@@ -65,7 +65,7 @@ function applicabilityFailure(
   role: RoleDefinition,
   resource: ResourceContext,
   provisionalParty: boolean,
-  wholeSite: boolean,
+  waived: WaivedDimensions,
 ): Failure | null {
   if (!scopeApplies(assignment, resource)) return ReasonCode.OutOfScope;
   if (!partyOk(role, principal)) return ReasonCode.PartyRoleMismatch;
@@ -75,13 +75,17 @@ function applicabilityFailure(
   // A3 and A4 fail closed: a role that carries the condition needs a non-empty list.
   // Roles without the condition keep the list as an optional narrowing.
   const disciplines = assignment.disciplines ?? [];
-  if (disciplines !== 'all' && !wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
+  if (
+    disciplines !== 'all' &&
+    !waived.discipline &&
+    (disciplines.length > 0 || role.abac.includes('A3'))
+  ) {
     if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }
   const prefixes = assignment.locationPrefixes ?? [];
-  if (prefixes !== 'all' && !wholeSite && (prefixes.length > 0 || role.abac.includes('A4'))) {
+  if (prefixes !== 'all' && !waived.location && (prefixes.length > 0 || role.abac.includes('A4'))) {
     if (!locationOk(prefixes, resource.locationPath)) return ReasonCode.LocationOutOfScope;
   }
   if (
@@ -105,7 +109,7 @@ function holdsRoleHere(
     return (
       role !== undefined &&
       a.roleId === roleId &&
-      applicabilityFailure(principal, a, role, resource, provisionalParty, false) === null
+      applicabilityFailure(principal, a, role, resource, provisionalParty, NOTHING_WAIVED) === null
     );
   });
 }
@@ -135,7 +139,7 @@ function evaluate(
     role,
     resource,
     provisionalParty,
-    hasNoDimensions(resource, permission),
+    waivedDimensions(resource, permission),
   );
   if (inapplicable !== null) return inapplicable;
   if (OWNER_ONLY_RESOURCES.has(split(permission).resource)) {

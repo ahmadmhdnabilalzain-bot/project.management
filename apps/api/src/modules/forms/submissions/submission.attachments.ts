@@ -7,6 +7,7 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
+import { submissionDimensions } from './submission.access.js';
 
 /** The form a file hangs on, as far as row security lets the bound company see it. */
 async function fileParent(
@@ -51,7 +52,7 @@ export function formSubmissionFiles(database: Database): AttachableRecordType {
           ownerOrgId: row.ownerOrgId,
           assignedOrgId: partyOrgId,
           ...(row.createdBy === null ? {} : { createdBy: row.createdBy }),
-          ...(row.locationPath === null ? {} : { locationPath: row.locationPath }),
+          ...submissionDimensions(row),
         };
       });
     },

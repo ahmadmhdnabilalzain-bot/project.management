@@ -24,7 +24,7 @@ import { recentChallenges } from '../../signatures/signature-challenge.repositor
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may } from './submission.access.js';
-import { signatureFields } from './submission.answers.js';
+import { asksForPlace, signatureFields } from './submission.answers.js';
 import type { SubmissionContent } from './submission.content.js';
 import {
   badReference,
@@ -75,6 +75,7 @@ export class SubmissionSubmitService {
       const row = await this.submittable(tx, context, id, expectedRowVersion);
       const permission = this.signerPermission(context, row);
       if (permission === null) throw badReference('signature');
+      this.placed(context, row);
       // Everything the submission would be refused for is refused now.
       await signableSubmission(tx, content, row, clock.now());
       const authentication = await signing.authenticate(request, DEFAULT_SIGNING_ACR);
@@ -147,6 +148,7 @@ export class SubmissionSubmitService {
     const { submissions, content, signing, clock, logger } = this.dependencies;
     const { principal, projectId } = context;
     const before = await this.submittable(tx, context, id, expectedRowVersion);
+    this.placed(context, before);
     const at = clock.now();
     const checked = await content.check(tx, before, before.draftValues ?? {}, 'lock', at);
     const permission = this.signerPermission(context, before);
@@ -181,6 +183,12 @@ export class SubmissionSubmitService {
     // Last, after every other lock of the transaction (RULINGS §25).
     if (signature !== null) await signing.recordAudit(tx, principal.userId, signature);
     return detail;
+  }
+
+  /** A person limited to places submits only a form that names one of theirs. */
+  private placed({ principal, projectId }: SubmissionContext, row: SubmissionListRow): void {
+    const due = { ...row, placeDue: asksForPlace(row.document as FormDefinition) };
+    if (!may(principal, 'form_submission:submit', projectId, due)) throw notAllowed();
   }
 
   private async submittable(

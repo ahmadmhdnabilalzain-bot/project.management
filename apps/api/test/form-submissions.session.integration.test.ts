@@ -230,6 +230,53 @@ afterAll(async () => {
   await fixture.stop();
 });
 
+/** Narrows the filler's seat, as the company's administrator does for a trade or an area. */
+const limitFiller = (disciplines: unknown, locations: unknown) =>
+  run(
+    `update project_member_roles set abac_conditions =
+       jsonb_build_object('disciplines', $2::jsonb, 'locations', $3::jsonb) where project_member_id in
+       (select id from project_members where user_id = $1)`,
+    [filler.userId, JSON.stringify(disciplines), JSON.stringify(locations)],
+  );
+
+describe('a person limited to a trade or to part of the site', () => {
+  afterAll(() => limitFiller('all', 'all'));
+
+  it('fills_in_and_submits_a_form_when_limited_to_a_trade', async () => {
+    await limitFiller(['civil'], 'all');
+    const made = await draft(answers());
+    const submitted = await submit(made.id);
+    expect(submitted).toMatchObject({ status: 'submitted', revisionNo: 1 });
+    const log = formSubmissionListSchema.parse((await get(filler, '/form-submissions')).json());
+    expect(log.items.map((item) => item.id)).toContain(made.id);
+  });
+
+  it('keeps_a_draft_without_a_place_and_submits_only_with_one_of_their_own', async () => {
+    const other = await run(
+      `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+         created_by, updated_by)
+       values ($1, $2, 'building', 'B3', 'Block 3', '/B3', 0, $3, $3) returning id`,
+      [TENANT, PROJECT, filler.userId],
+    );
+    const elsewhere = (other.rows[0] as { id: string }).id;
+    await limitFiller('all', [place]);
+    const made = await draft({ walkways_clear: { value: 'yes' } });
+    const put = (values: object, version: number) =>
+      send(filler, 'PUT', `/form-submissions/${made.id}/values`, { values }, version);
+    const { area: _area, ...unplaced } = answers();
+    const saved = await put(unplaced, made.rowVersion);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const abroad = await put(
+      answers({ area: { lbsNodeId: elsewhere } }),
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(abroad.statusCode, abroad.body).toBe(403);
+    const placed = await put(answers(), formSubmissionDetailSchema.parse(saved.json()).rowVersion);
+    expect(placed.statusCode, placed.body).toBe(200);
+    expect(await submit(made.id)).toMatchObject({ status: 'submitted' });
+  });
+});
+
 describe('filling in a form', () => {
   it('offers_the_current_version_only_to_the_kinds_of_company_the_form_names', async () => {
     const offered = formChoiceListSchema.parse((await get(filler, '/form-choices')).json());

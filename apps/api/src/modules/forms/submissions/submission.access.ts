@@ -5,6 +5,7 @@ import {
   type PrincipalRequest,
   type ResourceResolver,
 } from '../../../platform/authz/index.js';
+import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 
 /** What the policy needs to know of a filled-in form, or of one about to be started. */
 export interface SubmissionAttributes {
@@ -12,6 +13,23 @@ export interface SubmissionAttributes {
   readonly ownerOrgId: string;
   readonly createdBy?: string | null | undefined;
   readonly locationPath: string | null;
+  /** Set while submitting a form that asks for its place: a person limited to places needs one. */
+  readonly placeDue?: boolean;
+}
+
+/**
+ * A form has no discipline. It has a place once one is chosen, and until then none to be judged
+ * by, except where the form asks for one and it is being submitted.
+ */
+export function submissionDimensions({
+  locationPath,
+  placeDue,
+}: Pick<SubmissionAttributes, 'locationPath' | 'placeDue'>) {
+  return {
+    resourceType: FORM_SUBMISSION_RECORD_TYPE,
+    dimensions: locationPath === null && placeDue !== true ? 'none' : 'no_discipline',
+    ...(locationPath === null ? {} : { locationPath }),
+  } as const;
 }
 
 export function submissionResource(
@@ -27,7 +45,7 @@ export function submissionResource(
     assignedOrgId: principal.orgId,
     ...(record.id === undefined ? {} : { id: record.id }),
     ...(record.createdBy ? { createdBy: record.createdBy } : {}),
-    ...(record.locationPath === null ? {} : { locationPath: record.locationPath }),
+    ...submissionDimensions(record),
   };
 }
 
