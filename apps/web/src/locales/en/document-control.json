@@ -939,6 +939,7 @@
     "failed": "The revision was not published"
   },
   "notes": {
+    "deleteOwn": "Delete your notes",
     "title": "Notes",
     "yourColour": "Your company’s colour",
     "mine": "Your notes",

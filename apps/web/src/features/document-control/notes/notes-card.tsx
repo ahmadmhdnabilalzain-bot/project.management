@@ -3,6 +3,7 @@ import type { DrawingNoteLayer, MarkupAnnotation } from '@pm/contracts';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, Dialog, ErrorState, Heading } from '../../../components/ui';
+import { useFormatters } from '../../../i18n/use-formatters';
 import { useCan } from '../../../shell/permissions';
 import { COLOUR } from '../../submittals/markup/shapes';
 import { useNotesOfSheet, type Notes } from './notes-provider';
@@ -23,7 +24,7 @@ export function NoteList({ notes }: { readonly notes: Notes }) {
   if (layers.length === 0 && (notes.mine?.draft?.annotations.length ?? 0) === 0) {
     return <p className="text-text-muted">{t(notes.isEditable ? 'notes.empty' : 'notes.none')}</p>;
   }
-  const liveId = notes.mine?.store ? notes.data?.myDraftLayerId : null;
+  const liveId = notes.mine?.store?.layer();
   const live = notes.mine?.store ? (notes.mine.draft?.annotations ?? []) : [];
   const own = layers.find((layer) => layer.layerId === liveId);
 
@@ -139,7 +140,8 @@ function Layer({
   readonly notes: Notes;
   readonly onDelete: (() => void) | undefined;
 }) {
-  const { t, i18n } = useTranslation('document-control');
+  const { t } = useTranslation('document-control');
+  const format = useFormatters();
   const words = wordsOf(marks);
   return (
     <li className="flex flex-col gap-1 py-2">
@@ -164,13 +166,7 @@ function Layer({
           {t(isShared ? 'notes.shared' : 'notes.private')}
         </Badge>
         <span>{t('markup.markCount', { count: marks.length })}</span>
-        {savedAt !== undefined && (
-          <span>
-            {new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
-              new Date(savedAt),
-            )}
-          </span>
-        )}
+        {savedAt !== undefined && <span>{format.date(new Date(savedAt))}</span>}
       </p>
       {words.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm">
@@ -183,7 +179,7 @@ function Layer({
       )}
       {onDelete && (
         <Button size="sm" variant="ghost" className="self-start" onClick={onDelete}>
-          {t('notes.delete', { name })}
+          {shownKey === 'mine' ? t('notes.deleteOwn') : t('notes.delete', { name })}
         </Button>
       )}
     </li>

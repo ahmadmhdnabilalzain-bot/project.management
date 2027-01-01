@@ -19,7 +19,6 @@ import { useDraftStores } from '../../submittals/markup/use-draft-stores';
 import { useWriting } from '../../submittals/markup/use-writing';
 import {
   deleteNote,
-  layerBeingWritten,
   noteIo,
   notesKey,
   ownDraft,
@@ -82,7 +81,8 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
         store,
         draft: store?.getSnapshot(),
         colour: colours[fileId] ?? own?.colour ?? 'markup-1',
-        layers: (data?.data ?? []).filter((layer) => !store || layer !== own),
+        // A layer begun elsewhere is shown beside this screen's until the store takes it up.
+        layers: (data?.data ?? []).filter((layer) => layer.layerId !== store?.layer()),
         retry: () => void query.refetch(),
       }
     : undefined;
@@ -120,7 +120,8 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
     mutationFn: async (_: unknown) => {
       if (!store) return;
       await store.flush();
-      const layerId = layerBeingWritten(queries, user, revision);
+      // The layer whose marks are on the screen, never another that has taken its place.
+      const layerId = store.layer();
       // What is shared is what is on this screen, or nothing.
       if (!layerId || store.isDirty()) throw new NotAllSavedError();
       const layer = { layerId, rowVersion: store.version() };
@@ -132,9 +133,9 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
 
   const remove = useMutation({
     mutationFn: async (layer: DrawingNoteLayer) => {
-      const isOwn = layer.layerId === layerBeingWritten(queries, user, revision);
-      if (isOwn) await store?.flush();
-      const rowVersion = isOwn && store ? store.version() : (layer.rowVersion ?? 0);
+      const isOwn = layer.layerId === store?.layer();
+      if (isOwn) await store.flush();
+      const rowVersion = isOwn ? store.version() : (layer.rowVersion ?? 0);
       await deleteNote(client, revision, { layerId: layer.layerId, rowVersion });
       if (isOwn) await startAfresh();
       else await read();

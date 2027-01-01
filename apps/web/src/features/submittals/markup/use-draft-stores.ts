@@ -31,7 +31,11 @@ function storesOf(owner: object): Map<string, DraftStore> {
 
 /** How one file's draft is read and replaced. */
 export interface DraftIo {
-  readonly write: (document: MarkupDocument, rowVersion: number) => Promise<Written>;
+  readonly write: (
+    document: MarkupDocument,
+    rowVersion: number,
+    layerId?: string | null,
+  ) => Promise<Written>;
   readonly read: () => Promise<Saved>;
 }
 
@@ -62,13 +66,17 @@ export function useDraftStores({ revisionId, person, files, ioOf }: Drafted) {
       if (!own) continue;
       const key = keyOf(fileId);
       const store = stores.get(key);
-      const server = { rowVersion: own.rowVersion, annotations: own.annotations };
+      const { editable, ...server } = own;
       // Marks that never reached the server stay readable after the right to draw is gone.
-      const isLeft = !own.editable && window.sessionStorage.getItem(key) !== null;
-      if (!store && (own.editable || isLeft)) {
+      const isLeft = !editable && window.sessionStorage.getItem(key) !== null;
+      if (!store && (editable || isLeft)) {
         const io = ioOf(fileId);
-        const write = async (document: MarkupDocument, rowVersion: number) => {
-          const saved = await io.write(document, rowVersion);
+        const write = async (
+          document: MarkupDocument,
+          rowVersion: number,
+          layerId?: string | null,
+        ) => {
+          const saved = await io.write(document, rowVersion, layerId);
           setColours((now) => ({ ...now, [fileId]: saved.colour }));
           return saved;
         };
@@ -77,7 +85,7 @@ export function useDraftStores({ revisionId, person, files, ioOf }: Drafted) {
         if (isLeft) made.close();
         stores.set(key, made);
         hasChanged = true;
-      } else if (store && own.editable) {
+      } else if (store && editable) {
         store.adopt(server);
       } else if (store) {
         // The layer is not the caller's to write any more. Unsent marks stay on the screen.

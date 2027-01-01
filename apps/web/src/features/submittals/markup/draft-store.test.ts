@@ -43,6 +43,42 @@ afterEach(() => {
 });
 
 describe('a draft', () => {
+  // A submittal's answer to a save names the layer; the store was never asked to follow one.
+  it('follows no layer where it was given none, though a save answers with one', async () => {
+    const { draft, write } = store();
+    write.mockImplementation((document, rowVersion) =>
+      Promise.resolve({
+        layerId: 'named',
+        rowVersion: rowVersion + 1,
+        annotations: document.annotations,
+      }),
+    );
+    draft.change([mark(1)]);
+    await pause();
+    draft.change([mark(1), mark(2)]);
+    draft.adopt({ rowVersion: 4, annotations: [mark(1)] });
+    await pause();
+    expect(draft.getSnapshot()).toMatchObject({ state: 'saved', annotations: [mark(1), mark(2)] });
+    expect(draft.layer()).toBeUndefined();
+  });
+
+  it('takes up a layer that replaced its own, though the version is not higher', () => {
+    const { draft } = store({ layerId: 'one', rowVersion: 1, annotations: [mark(1)] });
+    draft.adopt({ layerId: 'two', rowVersion: 1, annotations: [mark(2)] });
+    expect(draft.layer()).toBe('two');
+    expect(draft.getSnapshot().annotations).toEqual([mark(2)]);
+  });
+
+  it('asks the person when its layer was replaced with marks unsent, and sends nothing', async () => {
+    const { draft, write } = store({ layerId: 'one', rowVersion: 1, annotations: [] });
+    draft.change([mark(1)]);
+    draft.adopt({ layerId: 'two', rowVersion: 1, annotations: [mark(2)] });
+    await pause();
+    expect(draft.getSnapshot()).toMatchObject({ state: 'conflict', annotations: [mark(1)] });
+    expect(draft.layer()).toBe('one');
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('is sent once after a pause, with the version that was read', async () => {
     const { draft, write } = store();
     draft.change([mark(1)]);

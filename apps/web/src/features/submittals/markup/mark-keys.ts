@@ -94,13 +94,13 @@ export function markKeys(markup: MarkHost, fileId: string, aspectOf: () => numbe
     ];
     const tool = markup.tool;
     if (tool === 'highlight' || tool === 'rectangle' || tool === 'cloud') {
-      file?.store?.change([...marks, { page: centre.page, kind: tool, geometry: { rect } }]);
+      file.store?.change([...marks, { page: centre.page, kind: tool, geometry: { rect } }]);
     } else if (tool === 'arrow') {
       const geometry = {
         from: [rect[0] + rect[2], rect[1] + rect[3]] as [number, number],
         to: [rect[0], rect[1]] as [number, number],
       };
-      file?.store?.change([...marks, { page: centre.page, kind: 'arrow', geometry }]);
+      file.store?.change([...marks, { page: centre.page, kind: 'arrow', geometry }]);
     } else return false;
     markup.select({ fileId, index: marks.length });
     return true;

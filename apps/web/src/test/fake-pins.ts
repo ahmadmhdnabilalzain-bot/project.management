@@ -16,7 +16,7 @@ import { blocker } from './fake-blockers';
 import { detail, fakeDrawings, type FakeDrawings } from './fake-drawings';
 
 /** Synthetic pins only. */
-const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+export const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
 
 export function pin(changes: Partial<Pin> = {}): Pin {
   return {

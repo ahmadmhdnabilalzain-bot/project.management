@@ -46,6 +46,18 @@ async function serveDrawings(page: Page, language: 'en' | 'ar' = 'en') {
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
     (route) => {
       const url = new URL(route.request().url());
+      // The page asks for notes too; this story has none.
+      if (url.pathname.endsWith('/notes')) {
+        return route.fulfill({
+          json: {
+            revisionId: url.pathname.split('/revisions/')[1]?.split('/')[0],
+            canvasFileId: null,
+            editable: false,
+            myDraftLayerId: null,
+            data: [],
+          },
+        });
+      }
       if (url.pathname.endsWith('/file')) {
         return route.fulfill({
           json: {

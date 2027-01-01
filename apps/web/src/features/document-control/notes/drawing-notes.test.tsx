@@ -11,7 +11,7 @@ import { dropPersonalCache } from '../../../api/personal-cache';
 import { QueryClient } from '@tanstack/react-query';
 import { refusal, TEST_PROJECT } from '../../../test/fake-api';
 import { detail } from '../../../test/fake-drawings';
-import { pin } from '../../../test/fake-pins';
+import { id, pin } from '../../../test/fake-pins';
 import { fakeNotes, MY_LAYER, noteLayer, type FakeNotes } from '../../../test/fake-notes';
 import { renderApp } from '../../../test/render-app';
 
@@ -51,11 +51,17 @@ async function open(
   server: FakeNotes = {},
   { permissions = WRITER, language = 'en' }: Opened = {},
 ) {
-  const fake = fakeNotes({ pins: [], ...server });
-  const { router } = await renderApp({ path, apiClient: fake.client, permissions, language });
+  server.pins ??= [];
+  const fake = fakeNotes(server);
+  const { router, queryClient } = await renderApp({
+    path,
+    apiClient: fake.client,
+    permissions,
+    language,
+  });
   const sent = (operationId: string) =>
     fake.call.mock.calls.filter(([route]) => route.operationId === operationId);
-  return { sent, router, user: userEvent.setup() };
+  return { sent, router, queryClient, user: userEvent.setup() };
 }
 
 const sheet = () => screen.getByRole('region', { name: /^Sheet of/ });
@@ -172,6 +178,41 @@ describe('notes on a drawing', () => {
       },
       { timeout: 5000 },
     );
+  }, 20_000);
+
+  // Another tab shared the layer and began a new one, whose version is the one this screen holds.
+  it('never shares a layer other than the one whose marks are on the screen', async () => {
+    const server: FakeNotes = {};
+    const { user, sent, queryClient } = await open(server);
+    await drawRectangle(user);
+    await waitFor(
+      () => {
+        expect(savedState()).toBe('saved');
+      },
+      { timeout: 5000 },
+    );
+
+    const elsewhere = noteLayer({ layerId: id('0f102'), state: 'draft', mine: true });
+    server.notes = [elsewhere];
+    await act(() => queryClient.invalidateQueries());
+    const shown = async () => {
+      const mine = within(await card()).getByText('Your notes');
+      return within(mine.closest('li') ?? document.body);
+    };
+    // Before anything is shared, the screen shows what would be.
+    await waitFor(async () => {
+      expect((await shown()).getByText('Core drill here before the slab is cast.')).toBeVisible();
+    });
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
+    await user.click(screen.getByRole('button', { name: 'Share for good' }));
+
+    await waitFor(() => {
+      expect(sent(shareDrawingNoteRoute.operationId)).toHaveLength(1);
+    });
+    const [, options] = sent(shareDrawingNoteRoute.operationId)[0] ?? [];
+    expect(options).toMatchObject({ params: { layerId: elsewhere.layerId } });
+    // What was shared is what the screen showed: the other tab's words, not this one's rectangle.
+    expect(server.notes[0]?.document).toEqual(elsewhere.document);
   }, 20_000);
 
   it('says that nothing was shared when the server refuses', async () => {

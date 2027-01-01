@@ -10,6 +10,7 @@ import {
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
+import { refusal } from './fake-api';
 import { fakePins, type FakePins } from './fake-pins';
 
 /** Synthetic notes only. */
@@ -58,10 +59,10 @@ export function fakeNotes(server: FakeNotes = {}) {
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown, status = 200) => Promise.resolve({ status, data });
     const notes = server.notes ?? [];
-    const own = () => notes.find((layer) => layer.layerId === MY_LAYER);
+    const own = () => notes.find((layer) => layer.mine && layer.state === 'draft');
     const save = (document: MarkupDocument) => {
       const saved = noteLayer({
-        layerId: MY_LAYER,
+        layerId: own()?.layerId ?? MY_LAYER,
         state: 'draft',
         mine: true,
         colour: 'markup-1',
@@ -70,7 +71,7 @@ export function fakeNotes(server: FakeNotes = {}) {
         rowVersion: (own()?.rowVersion ?? 0) + 1,
         document,
       });
-      server.notes = [...notes.filter((layer) => layer.layerId !== MY_LAYER), saved];
+      server.notes = [...notes.filter((layer) => layer !== own()), saved];
       return ok(saved);
     };
     switch (route.operationId) {
@@ -83,8 +84,15 @@ export function fakeNotes(server: FakeNotes = {}) {
           data: notes,
         });
       case putDrawingNoteRoute.operationId:
-      case putDrawingNoteLayerRoute.operationId:
         return save(options.body as MarkupDocument);
+      case putDrawingNoteLayerRoute.operationId: {
+        const { layerId } = options.params as { layerId: string };
+        // Only the layer that exists is saved over.
+        if (layerId !== own()?.layerId) {
+          return Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
+        }
+        return save(options.body as MarkupDocument);
+      }
       case shareDrawingNoteRoute.operationId: {
         if (server.shareFailure) return Promise.reject(server.shareFailure);
         const mine = own();

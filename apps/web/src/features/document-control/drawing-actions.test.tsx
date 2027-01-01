@@ -2,6 +2,7 @@ import {
   createRevisionRoute,
   getDrawingOptionsRoute,
   getDrawingRoute,
+  listDrawingNotesRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
   publishRevisionRoute,
@@ -46,6 +47,15 @@ function fakeServer(shown: ReturnType<typeof detail>, shareFailure?: string) {
     switch (route.operationId) {
       case getDrawingRoute.operationId:
         return ok(shown);
+      // The page asks for notes too; this story has none.
+      case listDrawingNotesRoute.operationId:
+        return ok({
+          revisionId: shown.revisions[0]?.id,
+          canvasFileId: null,
+          editable: false,
+          myDraftLayerId: null,
+          data: [],
+        });
       case getDrawingConversionRoute.operationId:
         return ok({ conversion: null });
       case getDrawingRevisionFileRoute.operationId:
