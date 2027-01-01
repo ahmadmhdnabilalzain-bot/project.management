@@ -4,7 +4,12 @@ import { pino } from 'pino';
 import { assertSingleTenantInstallation, InstallationMonitor } from '../installation/index.js';
 import { sanitizeSerializedError } from '../logging/sensitive-data.js';
 import { assertRestrictedRuntimeRole } from './runtime-role.js';
-import { type RequestScope, withScope } from './scope-transaction.js';
+import {
+  type BidderScope,
+  type RequestScope,
+  withBidderScope,
+  withScope,
+} from './scope-transaction.js';
 import { type AppDatabase, type TenantTransaction, withTenant } from './tenant-transaction.js';
 import { createDatabaseClient, type TransactionLogger } from './transaction-runner.js';
 
@@ -57,6 +62,16 @@ export class Database implements OnApplicationShutdown {
     fn: (transaction: TenantTransaction) => Promise<T>,
   ): Promise<T> {
     return withScope(this.client, scope, fn, { statementTimeoutMs: this.statementTimeoutMs });
+  }
+
+  /** A bidder's read of one tender, as the role `pm_bidder`. */
+  withBidderScope<T>(
+    scope: BidderScope,
+    fn: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return withBidderScope(this.client, scope, fn, {
+      statementTimeoutMs: this.statementTimeoutMs,
+    });
   }
 
   /** Rejects unless the connected login is one row-level security binds. */

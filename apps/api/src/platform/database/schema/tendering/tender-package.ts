@@ -16,6 +16,7 @@ import { drawingRevisions } from '../../../../modules/document-control/register/
 import { inList, tenantIdColumn } from '../common.js';
 import { organisations } from '../organisations.js';
 import { users } from '../users.js';
+import { bidderReadsOwnInvitation, bidderReadsPart } from './bidder-policies.js';
 import { participantIn, scoped, tenders } from './tenders.js';
 
 export const CRITERION_KINDS = ['technical', 'commercial'] as const;
@@ -105,6 +106,7 @@ export const tenderCriteria = pgTable(
     check('tender_criteria_max_score_range', sql`${table.maxScore} between 1 and 1000`),
     check('tender_criteria_weight_range', sql`${table.weightPct} between 0 and 100`),
     ...tenderChildPolicies(table),
+    bidderReadsPart(table),
   ],
 ).enableRLS();
 
@@ -164,6 +166,7 @@ export const tenderBoqItems = pgTable(
     check('tender_boq_items_uom_length', sql`char_length(${table.uom}) between 1 and 20`),
     check('tender_boq_items_quantity_positive', sql`${table.quantity} > 0`),
     ...tenderChildPolicies(table),
+    bidderReadsPart(table),
   ],
 ).enableRLS();
 
@@ -203,6 +206,7 @@ export const tenderInvitations = pgTable(
     }),
     check('tender_invitations_status_valid', inList(table.status, INVITATION_STATUSES)),
     ...tenderChildPolicies(table),
+    bidderReadsOwnInvitation(table),
   ],
 ).enableRLS();
 
@@ -266,6 +270,7 @@ export const tenderIssues = pgTable(
     }),
     check('tender_issues_issue_no_valid', sql`${table.issueNo} >= 0`),
     ...tenderChildPolicies(table),
+    bidderReadsPart(table),
   ],
 ).enableRLS();
 

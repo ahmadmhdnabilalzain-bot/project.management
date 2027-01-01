@@ -89,10 +89,16 @@ CREATE ROLE pm_tender_party NOLOGIN
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 GRANT pm_tender_party TO pm_migrator;
 
+-- What an invited bidder reads as (tender design 4.2): NOLOGIN. The runtime role may only switch to
+-- it (SET LOCAL ROLE) and inherits nothing from it, so its policies never widen pm_app.
+CREATE ROLE pm_bidder NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_bidder TO pm_app WITH INHERIT FALSE, SET TRUE;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_auditor, pm_attachment_sweeper, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_auditor, pm_attachment_sweeper, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party, pm_bidder', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_auditor, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_auditor, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party, pm_bidder;

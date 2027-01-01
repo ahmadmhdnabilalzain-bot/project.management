@@ -29,10 +29,10 @@ type SettingName =
 /** A scope field that is not what the server's own resolver would produce is a programming error. */
 export class InvalidScopeError extends Error {
   constructor(
-    readonly field: keyof RequestScope,
+    readonly field: keyof RequestScope | keyof BidderScope,
     options?: { readonly cause?: unknown },
   ) {
-    super(`withScope requires a valid ${field}.`, options);
+    super(`A request scope requires a valid ${field}.`, options);
     this.name = 'InvalidScopeError';
   }
 }
@@ -78,6 +78,42 @@ function parsePrincipalKeys(keys: readonly string[]): string {
     throw new InvalidScopeError('principalKeys', { cause: parsed.error });
   }
   return [...new Set(parsed.data)].sort().join(',');
+}
+
+/** An invited company reading one tender (design `tender.md` 4.2). Every field is required. */
+export interface BidderScope {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly tenderId: string;
+  /** The organisation of the signed-in person, taken from the session. */
+  readonly partyOrgId: string;
+}
+
+/**
+ * Runs `fn` as `pm_bidder`: the transaction switches role, so the only rows and columns it reaches
+ * are the ones granted to a bidder, whatever the query says. Role and settings end with the
+ * transaction, so a pooled connection never carries either into the next request.
+ */
+export async function withBidderScope<T>(
+  database: AppDatabase,
+  scope: BidderScope,
+  fn: (transaction: TenantTransaction) => Promise<T>,
+  options: WithScopeOptions,
+): Promise<T> {
+  const tenderId = uuidSchema.safeParse(scope.tenderId);
+  if (!tenderId.success) {
+    throw new InvalidScopeError('tenderId', { cause: tenderId.error });
+  }
+  return withScope(
+    database,
+    { tenantId: scope.tenantId, projectId: scope.projectId, partyOrgId: scope.partyOrgId },
+    async (transaction) => {
+      await transaction.execute(sql`select set_config('app.tender_id', ${tenderId.data}, true)`);
+      await transaction.execute(sql`set local role pm_bidder`);
+      return fn(transaction);
+    },
+    options,
+  );
 }
 
 /**

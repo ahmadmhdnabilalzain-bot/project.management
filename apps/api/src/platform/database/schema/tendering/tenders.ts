@@ -23,6 +23,7 @@ import { currentProjectId } from '../current-scope.js';
 import { currentTenantId } from '../current-tenant.js';
 import { participants } from '../participants.js';
 import { projects } from '../projects.js';
+import { bidderReadsTender } from './bidder-policies.js';
 
 /** The kinds the owner tenders (L-045, L-049). The employer is the developer. */
 export const OWNER_TENDER_KINDS = ['main_contract', 'mep_contract'] as const;
@@ -170,6 +171,7 @@ export const tenders = pgTable(
       using: sql`is_tender_member(${table.id}) and ${participantIn(`'active'`)}`,
       withCheck: sql`is_tender_member(${table.id}) and ${participantIn(`'active'`)}`,
     }),
+    bidderReadsTender(table),
   ],
 ).enableRLS();
 
