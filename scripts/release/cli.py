@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from release import client, cut, github, images, upgrade
-from release.drift import base_release, require_no_drift
+from release.drift import MANIFEST, base_release, is_copy, require_no_drift
 from release.errors import ReleaseError
 from release.git import Repository
 from release.publish import Publisher
@@ -152,6 +152,11 @@ def _run(args: argparse.Namespace) -> int:
 
 def _drift(args: argparse.Namespace) -> int:
     repository = Repository(args.repo)
+    if not is_copy(repository, args.ref):
+        if args.master:  # the operations side only ever checks copies
+            raise ReleaseError(f"{args.repo} is not a client's copy: it has no {MANIFEST}")
+        print("drift: this is not a client's copy, nothing to check")
+        return 0
     if args.master:
         # The master's release tags replace the copy's: a tag moved or invented there is pruned.
         repository.run("fetch", "--quiet", "--no-tags", "--prune", "--",
