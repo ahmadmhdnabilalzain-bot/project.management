@@ -80,6 +80,20 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
   'VariationController.list':
     'VariationReads.list: variation:view; row security hides the drafts of other companies.',
+  'DeviationController.list': 'DeviationService.list: deviation:view; the register holds no money.',
+  'DeviationController.get': 'DeviationService.get: deviation:view.',
+  'DeviationController.create':
+    'DeviationService.create: deviation:create, and the kinds the company may raise.',
+  'DeviationController.edit':
+    'DeviationService.edit: deviation:edit, and the company that raised it.',
+  'DeviationController.withdraw':
+    'DeviationService.withdraw: deviation:edit, and the company that raised it.',
+  'DeviationController.supersede':
+    'DeviationService.supersede: deviation:review; the database asks for a reviewer on the contract.',
+  'DeviationCostController.read':
+    'DeviationCostService.read: the money side of the contract, deviation:view.',
+  'DeviationCostController.put':
+    'DeviationCostService.put: the money side, deviation:edit and the contractor.',
   'VariationController.get': 'VariationService.get: variation:view; 404 for a hidden draft.',
   'VariationController.create':
     'VariationService.create: variation:create, and the contractor of that main contract.',
