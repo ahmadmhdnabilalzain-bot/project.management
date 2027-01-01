@@ -171,6 +171,8 @@ test('each party finds what it may open, and no more', async ({ browser }) => {
 /** The project of the submittal story, where the contractor and its consultant have people. */
 const TOWER = '/api/v1/projects/20000000-0000-4000-8000-000000000001';
 const PANEL = 'Acoustic ceiling panel';
+/** A person may search 30 times a minute: waiting for the worker asks well under that. */
+const SLOWLY = { timeout: 90_000, intervals: [2_000, 5_000] };
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /** A Word file of one line: "Mortar with pozzolana" and the Arabic for "stone façade". */
 const WORD_FILE = Buffer.from(
@@ -203,9 +205,7 @@ test('the words inside uploaded files are found by those who may read the files'
   const hit = [`submittal: ${PANEL}`];
   await ['travertine', 'pozzolana', 'واجهه'].reduce(async (before, words) => {
     await before;
-    await expect
-      .poll(() => found(controller, 'story.controller', words), { timeout: 90_000 })
-      .toEqual(hit);
+    await expect.poll(() => found(controller, 'story.controller', words), SLOWLY).toEqual(hit);
   }, Promise.resolve());
 
   // Not yet sent: the consultant is told nothing of the draft or of its files.
@@ -218,9 +218,7 @@ test('the words inside uploaded files are found by those who may read the files'
   await passTheCheck(manager, PANEL);
 
   // Sent to the consultant: its search now reads the files it may open.
-  await expect
-    .poll(() => found(engineer, 'story.engineer', 'travertine'), { timeout: 90_000 })
-    .toEqual(hit);
+  await expect.poll(() => found(engineer, 'story.engineer', 'travertine'), SLOWLY).toEqual(hit);
 
   // A person of another project is answered nothing at all.
   const outsider = await signIn(browser, 'contracts.main');

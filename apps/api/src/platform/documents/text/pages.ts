@@ -1,5 +1,5 @@
 /** The text layer of a PDF, page by page. Runs only inside the text process (`text-child.ts`). */
-import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getResolvedPDFJS } from 'unpdf';
 import { plainText } from './plain-text.js';
 import type { DocumentText, PageText, TextLimits } from './protocol.js';
 
@@ -7,6 +7,7 @@ export async function readPages(
   source: Uint8Array,
   { maxPages, maxPageChars, maxTotalChars }: TextLimits,
 ): Promise<DocumentText> {
+  const { getDocument, VerbosityLevel } = await getResolvedPDFJS();
   const task = getDocument({
     // A copy as a plain array: the library refuses a Node Buffer, which is what storage gives.
     data: new Uint8Array(source),
