@@ -139,7 +139,7 @@ ncr:view_cost	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:accept	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:close	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-noc:create	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+noc:create	x	x	-	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:edit	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:record_decision	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:submit	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.

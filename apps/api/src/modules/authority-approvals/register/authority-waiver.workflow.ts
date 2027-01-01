@@ -1,8 +1,5 @@
 /** What a waiver request gives the approval engine (ADR-0014). The requirement is the record. */
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
-import { decide } from '@pm/policy';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
-import { participants, projectMembers, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -17,7 +14,7 @@ import type {
   StepHookContext,
   WorkflowModulePort,
 } from '../../platform/workflow/ports.js';
-import { registerResource } from './authority.access.js';
+import { developerApprovers } from './developer-approvers.js';
 import { forbidden, noApprover, notOpen, requirementNotFound } from './authority.errors.js';
 import type {
   AuthorityRegisterRepository,
@@ -63,38 +60,20 @@ export class AuthorityWaiverWorkflow implements WorkflowModulePort, AssigneeReso
     const id = context.factsPublic['requirementId'];
     if (typeof id !== 'string') return [];
     const row = await this.current(tx, id);
-    const seated = await tx
-      .select({ userId: projectMembers.userId, organisationId: participants.organisationId })
-      .from(projectMembers)
-      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
-      .innerJoin(users, eq(users.id, projectMembers.userId))
-      .where(
-        and(
-          eq(projectMembers.projectId, context.projectId),
-          eq(participants.partyType, 'developer'),
-          isNull(projectMembers.deletedAt),
-          isNull(users.deletedAt),
-          isNotNull(users.identityId),
-        ),
-      )
-      .orderBy(projectMembers.userId);
-    const found: Candidate[] = [];
-    for (const { userId, organisationId } of seated) {
-      if (userId === row.waiverRequestedBy) continue;
-      const seat = await this.participations.loadParticipation(
-        tx,
-        row.tenantId,
-        userId,
-        context.projectId,
-      );
-      const principal = seat === null ? null : principalFor(seat)?.principal;
-      if (!principal || principal.suspended === true) continue;
-      const resource = registerResource(principal, context.projectId);
-      if (decide({ principal, permission: 'noc:approve', resource }).effect === 'allow') {
-        found.push({ userId, organisationId });
-      }
-    }
-    return found;
+    const approvers = await developerApprovers(
+      tx,
+      async (seatTx, { tenantId, userId, projectId }) => {
+        const seat = await this.participations.loadParticipation(
+          seatTx,
+          tenantId,
+          userId,
+          projectId,
+        );
+        return seat === null ? null : principalFor(seat);
+      },
+      { tenantId: row.tenantId, projectId: context.projectId },
+    );
+    return approvers.filter(({ userId }) => userId !== row.waiverRequestedBy);
   }
 
   /** A step nobody can take would never open: the request is refused instead. */

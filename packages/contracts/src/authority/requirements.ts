@@ -62,6 +62,15 @@ export const authorityProfileSchema = z.strictObject({
 });
 export type AuthorityProfile = z.infer<typeof authorityProfileSchema>;
 
+/**
+ * What a save sends. `reason` is needed when the new facts take a required item off a stage gate:
+ * without it the save answers `AUTHORITY_REASON_REQUIRED` and names the items.
+ */
+export const authorityProfileSaveSchema = authorityProfileSchema.extend({
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+export type AuthorityProfileSave = z.infer<typeof authorityProfileSaveSchema>;
+
 export const authorityProfileViewSchema = z.object({
   profile: authorityProfileSchema.nullable(),
   /** The version to send in `If-Match`; `0` when nothing is set yet, and then none is sent. */

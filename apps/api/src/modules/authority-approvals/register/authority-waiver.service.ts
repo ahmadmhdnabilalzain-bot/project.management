@@ -10,7 +10,10 @@ import { countsAsMet } from '../domain/requirement-state.js';
 import { type Caller, speaksFor } from './authority.access.js';
 import { forbidden, notOpen, requirementNotFound } from './authority.errors.js';
 import { type AuthorityRegisterReads, isWaiverPending } from './authority-register.read.js';
-import type { AuthorityRegisterRepository } from './authority-register.repository.js';
+import type {
+  AuthorityRegisterRepository,
+  RequirementRow,
+} from './authority-register.repository.js';
 import { ensureWaiverChain, WAIVER_TEMPLATE_KEY } from './authority-waiver.chain.js';
 import { AUTHORITY_REQUIREMENT_RECORD_TYPE } from './authority-waiver.registration.js';
 
@@ -84,6 +87,46 @@ export class AuthorityWaiverService {
       recordId: row.id,
       after: { instanceId: snapshot.state.id },
     });
+  }
+
+  /**
+   * A request is about the item as it stood: a new file, another obtainer or a new answer makes it
+   * lapse, so the developer never decides on something that is gone.
+   */
+  async lapse(tx: TenantTransaction, row: RequirementRow, actorId: string | null): Promise<void> {
+    // A decided waiver is the developer's answer and stays. A withdrawn row still has a request.
+    const pending = row.decision !== 'waived' && row.waiverRequestedBy !== null;
+    if (!pending || row.waiverInstanceId === null) return;
+    await this.closeReturned(tx, row.waiverInstanceId);
+    await this.deps.repository.update(
+      tx,
+      row.id,
+      { waiverReason: null, waiverRequestedBy: null, waiverRequestedByOrgId: null },
+      actorId,
+    );
+    await this.deps.audit.record(tx, {
+      ...(actorId === null
+        ? { actorType: 'system' as const }
+        : { actorType: 'user' as const, actorId }),
+      action: 'authority_requirement.waiver_lapsed',
+      recordType: AUTHORITY_REQUIREMENT_RECORD_TYPE,
+      recordId: row.id,
+      after: { instanceId: row.waiverInstanceId },
+    });
+  }
+
+  /** The same for the rows a rerun of the rules changed, whoever or whatever made it run. */
+  async lapseMoved(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+    actorId: string | null,
+  ): Promise<void> {
+    // In turn: the transaction holds one connection.
+    for (const id of ids) {
+      const row = await this.deps.repository.find(tx, projectId, id, { lock: true });
+      if (row !== null) await this.lapse(tx, row, actorId);
+    }
   }
 
   /**

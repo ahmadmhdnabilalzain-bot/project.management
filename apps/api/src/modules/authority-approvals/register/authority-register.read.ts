@@ -18,12 +18,13 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { evaluateGate } from '../domain/gate.js';
 import { computeState, countsAsMet, type RequirementState } from '../domain/requirement-state.js';
 import {
-  type Caller,
   isHostOfficer,
   isResponsibleParty,
-  may,
+  mayAcceptFile,
   mayAnswer,
+  mayFile,
   speaksFor,
+  type Caller,
 } from './authority.access.js';
 import { requirementNotFound } from './authority.errors.js';
 import type {
@@ -98,7 +99,14 @@ export class AuthorityRegisterReads {
     caller: Caller,
     filter: ListAuthorityRequirementsQuery,
   ): Promise<AuthorityRequirement[]> {
-    return this.views(tx, caller, await this.judged(tx, caller.projectId, filter));
+    const judged = await this.judged(tx, caller.projectId, filter);
+    // What waits for the host to name its obtainer comes first; otherwise the order of the numbers.
+    const unassigned = (item: Judged): boolean =>
+      item.row.obtainedByOrgId === null && !countsAsMet(item.state);
+    return this.views(tx, caller, [
+      ...judged.filter(unassigned),
+      ...judged.filter((item) => !unassigned(item)),
+    ]);
   }
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<AuthorityRequirement> {
@@ -207,13 +215,17 @@ function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequ
       open &&
       row.evidenceKind !== 'inspection' &&
       isResponsibleParty(caller, row.obtainedByOrgId) &&
-      may(caller, 'noc:create'),
+      mayFile(caller),
     accept:
       open &&
       row.needsAcceptance &&
       current !== null &&
       current.document.acceptedAt === null &&
-      may(caller, 'noc:accept'),
+      mayAcceptFile(caller, {
+        uploadedByUserId: current.document.uploadedByUserId,
+        fileSuppliedByUserId: current.fileSuppliedByUserId,
+        fileStatus: current.fileStatus,
+      }),
     // Offered when some answer would change something.
     answerApplicability:
       open &&

@@ -21,6 +21,8 @@ export const AUTHORITY_PROBLEM_CODES = {
   authorityActionsOpen: 'AUTHORITY_ACTIONS_OPEN',
   /** A re-inspection of a visit that gave no reason for one. */
   reinspectionNotAllowed: 'REINSPECTION_NOT_ALLOWED',
+  /** New project facts take a required item off a stage gate, and no reason was given. */
+  authorityReasonRequired: 'AUTHORITY_REASON_REQUIRED',
 } as const;
 
 export type AuthorityProblemCode =

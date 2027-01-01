@@ -14,10 +14,15 @@ export function authorityAttachments(
     recordClass: 'WSH',
     parentViewPermission: 'noc:view',
     parentWritePermission: 'noc:create',
-    takesFiles: ({ tenantId, projectId }, id) =>
+    // Only a company that may file the item's certificate puts a file on it.
+    takesFiles: ({ tenantId, projectId, partyOrgId }, id) =>
       database.withScope({ tenantId, projectId }, async (tx) => {
         const row = await repository.find(tx, projectId, id);
-        return row?.decision === 'open';
+        if (row?.decision !== 'open' || partyOrgId === undefined) return false;
+        return (
+          row.obtainedByOrgId === partyOrgId ||
+          (await repository.isHostOrMainContractor(tx, projectId, partyOrgId))
+        );
       }),
     resolve: ({ tenantId, projectId, principal }, id) => {
       // Without the person nothing can be decided, so the record does not exist for them.

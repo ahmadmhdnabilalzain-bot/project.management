@@ -13,6 +13,9 @@ import {
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { authorityRemovedFromGateNotification } from '../src/modules/authority-approvals/register/authority.notifications.js';
+import { authorityAttachments } from '../src/modules/authority-approvals/register/authority.attachments.js';
+import { AuthorityRegisterRepository } from '../src/modules/authority-approvals/register/authority-register.repository.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -39,6 +42,10 @@ let app: StartedAuthApp;
 /** The developer's project director: a senior seat of the host, who also decides waivers. */
 let host: Person;
 /** A second person of the developer, who may only look. */
+type Delivery = Parameters<
+  ReturnType<typeof authorityRemovedFromGateNotification>['recipients']
+>[0];
+
 let representative: Person;
 let contractor: Person;
 let consultant: Person;
@@ -263,6 +270,23 @@ describe('the project facts and the derived list', () => {
     expect(result).toMatchObject({ inserted: 0, updated: 0, withdrawn: 0 });
   });
 
+  it('drops the word "verified" from a source that lost it', async () => {
+    const slug = 'demo_building_permit';
+    await run(
+      `update authority_requirements set source_verified = true, obtained_by_allowed = '{}'
+         where project_id = $1 and requirement_key = $2`,
+      [PROJECT, slug],
+    );
+    await ok(send(host, 'POST', '/authority-requirements/refresh'));
+    expect((await item(host, slug)).source?.verified).toBe(false);
+    const { rows } = await run(
+      `select obtained_by_allowed as allowed from authority_requirements
+         where project_id = $1 and requirement_key = $2`,
+      [PROJECT, slug],
+    );
+    expect(rows).toEqual([{ allowed: ['lead_consultant', 'main_contractor'] }]);
+  });
+
   it('shows the register to those who may view it, and to nobody else', async () => {
     for (const person of [host, representative, contractor, consultant]) {
       expect((await list(person)).items.length).toBeGreaterThan(8);
@@ -361,15 +385,8 @@ describe('certificates', () => {
     const waiting = certificate(await attach(contractor, row.id, 'quarantined'));
     await ok(send(contractor, 'POST', url, waiting));
     expect((await item(contractor, 'demo_soil_investigation_report')).state).toBe('in_progress');
-    await ok(
-      send(
-        contractor,
-        'POST',
-        url,
-        certificate(await attach(contractor, row.id), { expiryDate: '2026-03-01' }),
-      ),
-    );
-    expect((await item(contractor, 'demo_soil_investigation_report')).state).toBe('expired');
+    await ok(file(contractor, 'demo_site_safety_notice', { expiryDate: '2026-03-01' }));
+    expect((await item(contractor, 'demo_site_safety_notice')).state).toBe('expired');
   });
 
   it('answers a repeated request with the same result and files once', async () => {
@@ -412,9 +429,199 @@ describe('acceptance', () => {
     await ok(send(consultant, 'POST', url, undefined, fresh.rowVersion));
     expect((await item(contractor, slug)).state).toBe('met');
   });
+
+  const SLUG = 'demo_civil_protection_design_approval';
+  const acceptOf = async (person: Person) => {
+    const row = await item(person, SLUG);
+    return send(
+      person,
+      'POST',
+      `/authority-requirements/${row.id}/accept`,
+      undefined,
+      row.rowVersion,
+    );
+  };
+
+  it('starts again with a newer file', async () => {
+    await ok(file(contractor, SLUG));
+    const again = await item(consultant, SLUG);
+    expect(again).toMatchObject({ state: 'awaiting_acceptance', may: { accept: true } });
+    expect(again.currentDocument?.acceptedAt).toBeNull();
+  });
+
+  it('waits for the virus scan', async () => {
+    const row = await item(contractor, SLUG);
+    const attachmentId = await attach(contractor, row.id, 'quarantined');
+    const url = `/authority-requirements/${row.id}/documents`;
+    await ok(send(contractor, 'POST', url, certificate(attachmentId)));
+    expect((await item(consultant, SLUG)).may.accept).toBe(false);
+    expect(await code(acceptOf(consultant))).toEqual([422, 'REQUIREMENT_NOT_OPEN']);
+    await run(`update attachments set status = 'clean' where id = $1`, [attachmentId]);
+    expect((await item(consultant, SLUG)).may.accept).toBe(true);
+  });
+
+  it('is never by the person who filed the file; a second person of that company may', async () => {
+    const second = await seatsOn(run, TENANT).colleague(PROJECT, host, 'project_director');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":"all","locations":"all"}'
+         where project_member_id in (select id from project_members where user_id = $1)`,
+      [second.userId],
+    );
+    // The host files too.
+    await ok(file(host, SLUG));
+    expect((await item(host, SLUG)).may.accept).toBe(false);
+    await ok(acceptOf(host), 403);
+    expect((await item(second, SLUG)).may.accept).toBe(true);
+    await ok(acceptOf(second));
+    expect((await item(contractor, SLUG)).state).toBe('met');
+    // The waiver tests count the developer's approvers: this one leaves.
+    await run(`update project_members set deleted_at = now() where user_id = $1`, [second.userId]);
+  });
+
+  it('is never by the person who supplied the file that somebody else filed', async () => {
+    const row = await item(contractor, SLUG);
+    const attachmentId = await attach(consultant, row.id);
+    const url = `/authority-requirements/${row.id}/documents`;
+    await ok(send(contractor, 'POST', url, certificate(attachmentId)));
+    expect((await item(consultant, SLUG)).may.accept).toBe(false);
+    await ok(acceptOf(consultant), 403);
+  });
+
+  it('is refused to a company that is suspended or gone', async () => {
+    await ok(file(contractor, SLUG));
+    const row = await item(contractor, SLUG);
+    const url = `/authority-requirements/${row.id}/accept`;
+    const browser = await as(consultant);
+    const attempt = () =>
+      browser.request('POST', `${BASE}${url}`, headers(row.rowVersion), undefined, undefined);
+    for (const change of [`status = 'suspended'`, `deleted_at = now()`]) {
+      await run(`update participants set ${change} where id = $1`, [consultant.participantId]);
+      expect((await attempt()).statusCode, change).toBeGreaterThanOrEqual(401);
+      await run(`update participants set status = 'active', deleted_at = null where id = $1`, [
+        consultant.participantId,
+      ]);
+    }
+    expect((await item(contractor, SLUG)).state).toBe('awaiting_acceptance');
+  });
+
+  it('takes a file only from a company that may file the certificate', async () => {
+    const row = await item(contractor, 'demo_building_permit');
+    const attachable = authorityAttachments(database, new AuthorityRegisterRepository());
+    const takes = (person: Person) =>
+      attachable.takesFiles?.(
+        { tenantId: TENANT, projectId: PROJECT, partyOrgId: person.organisationId },
+        row.id,
+      );
+    expect(await takes(contractor)).toBe(true);
+    expect(await takes(host)).toBe(true);
+    expect(await takes(consultant)).toBe(false);
+    expect(await takes(rival)).toBe(false);
+  });
+});
+
+describe('a replacement certificate', () => {
+  it('is refused when it is expired and the one in force is not', async () => {
+    const slug = 'demo_site_registration';
+    await ok(file(host, slug));
+    const old = { issueDate: '2020-01-01', expiryDate: '2020-12-31' };
+    expect(await code(file(host, slug, old))).toEqual([400, 'VALIDATION_FAILED']);
+  });
+});
+
+describe('a change of the project facts', () => {
+  const lower = {
+    ...PROFILE,
+    attributes: { ...PROFILE.attributes, storeysAboveGround: 2 },
+  };
+  const version = async () =>
+    (await get(host, '/authority-profile')).json<{ rowVersion: number }>().rowVersion;
+  const save = async (body: object) =>
+    send(host, 'PUT', '/authority-profile', body, await version());
+  const SLUG = 'demo_civil_protection_design_approval';
+
+  it('that takes a required item off its gate needs a reason', async () => {
+    const refused = await save(lower);
+    expect(await code(Promise.resolve(refused))).toEqual([422, 'AUTHORITY_REASON_REQUIRED']);
+    expect(refused.body).toContain((await item(host, SLUG)).ref);
+    expect((await item(host, SLUG)).applicability).toBe('applies');
+    await ok(save({ ...lower, reason: 'It saves AED 5,000.' }), 422);
+  });
+
+  it('with one, keeps the reason on the item and tells the developer’s approvers', async () => {
+    await ok(save({ ...lower, reason: 'The tower was cut to two floors.' }));
+    expect(await item(host, SLUG)).toMatchObject({
+      applicability: 'not_applicable',
+      applicabilityReason: 'The tower was cut to two floors.',
+    });
+    const { rows } = await run(
+      `select payload from outbox_event where event_type = 'authority_requirement.removed_from_gate.v1'`,
+    );
+    expect(rows).toHaveLength(1);
+    // Back to what it was: nothing leaves a gate, so nothing needs a reason.
+    await ok(save(PROFILE));
+    expect(await item(host, SLUG)).toMatchObject({
+      applicability: 'applies',
+      applicabilityReason: null,
+    });
+  });
+
+  it('tells every developer approver but the one who made the change', async () => {
+    const notification = authorityRemovedFromGateNotification({ warn: () => undefined });
+    const told = (actorId: string) =>
+      database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
+        notification.recipients({
+          tx,
+          event: {
+            envelope: { tenantId: TENANT, projectId: PROJECT, actor: { id: actorId } },
+          } as Delivery['event'],
+        }),
+      );
+    const everybody = (await told(randomUUID())).map((one) => one.userId);
+    expect(everybody).toContain(host.userId);
+    expect(everybody).not.toContain(contractor.userId);
+    expect((await told(host.userId)).map((one) => one.userId)).not.toContain(host.userId);
+  });
+
+  it('is kept by the first of two first saves', async () => {
+    await seatsOn(run, TENANT).alsoSeat(host, OTHER_PROJECT);
+    await appoint(host, 'developer', 'project_director');
+    await run(`update participants set party_type = 'developer' where organisation_id = $1`, [
+      host.organisationId,
+    ]);
+    const url = `/api/v1/projects/${OTHER_PROJECT}/authority-profile`;
+    const browser = await as(host);
+    // The first save is held open: the second reads no facts yet, then waits behind its row.
+    const first = await fixture.adminPool.connect();
+    try {
+      await first.query('begin');
+      await first.query(
+        `insert into authority_project_profiles
+           (tenant_id, project_id, jurisdiction_level, emirate, attributes, updated_by)
+         values ($1, $2, 'emirate', 'dubai', '{}', $3)`,
+        [TENANT, OTHER_PROJECT, host.userId],
+      );
+      const second = browser.request('PUT', url, headers(), undefined, PROFILE);
+      await expect
+        .poll(async () => (await run(`select 1 from pg_locks where not granted`)).rowCount)
+        .toBeGreaterThan(0);
+      await first.query('commit');
+      expect((await second).statusCode).toBe(409);
+    } finally {
+      first.release();
+    }
+  });
 });
 
 describe('the obtainer and the applicability', () => {
+  it('show an item nobody is named for at the top of the list', async () => {
+    await run(
+      `update authority_requirements set obtained_by_org_id = null
+       where project_id = $1 and requirement_key = 'demo_utility_final_connection'`,
+      [PROJECT],
+    );
+    expect((await list(host)).items[0]?.requirementKey).toBe('demo_utility_final_connection');
+  });
+
   it('are changed by the host within what the rule allows', async () => {
     const row = await item(host, 'demo_final_design_approval');
     const url = `/authority-requirements/${row.id}`;
@@ -543,6 +750,106 @@ describe('a waiver', () => {
     await ok(ask(contractor, 'demo_shoring_permit', 'The design changed.'));
     await ok(decide('demo_shoring_permit', 'approved'));
     expect((await item(contractor, 'demo_shoring_permit')).state).toBe('waived');
+  });
+
+  it.each([
+    ['a new file', 'demo_site_safety_notice', () => file(contractor, 'demo_site_safety_notice')],
+    [
+      'another obtainer',
+      'demo_building_permit',
+      async () => {
+        const row = await item(host, 'demo_building_permit');
+        const other = { obtainedByOrgId: consultant.organisationId, obtainedByReason: 'Design.' };
+        return send(host, 'PATCH', `/authority-requirements/${row.id}`, other, row.rowVersion);
+      },
+    ],
+    [
+      'a new answer',
+      'demo_utility_connection_noc',
+      async () => {
+        const row = await item(host, 'demo_utility_connection_noc');
+        const url = `/authority-requirements/${row.id}`;
+        return send(contractor, 'PATCH', url, { applicability: 'applies' }, row.rowVersion);
+      },
+    ],
+  ])('lapses when the item changes: %s', async (_change, slug, change) => {
+    await run(
+      `update authority_requirements set obtained_by_org_id = $3
+         where project_id = $1 and requirement_key = $2`,
+      [PROJECT, slug, contractor.organisationId],
+    );
+    if (slug === 'demo_utility_connection_noc') {
+      await run(
+        `update authority_requirements set applicability = 'unanswered', applicability_by = null
+           where project_id = $1 and requirement_key = $2`,
+        [PROJECT, slug],
+      );
+    }
+    await ok(ask(contractor, slug, 'Not needed.'));
+    expect((await item(host, slug)).waiverPending).toBe(true);
+    await ok(change());
+    expect(await item(host, slug)).toMatchObject({ waiverPending: false, waiverStep: null });
+    const { rows } = await run(
+      `select i.status from authority_requirements r
+         join workflow_instance i on i.id = r.waiver_instance_id
+        where r.project_id = $1 and r.requirement_key = $2`,
+      [PROJECT, slug],
+    );
+    expect(rows).toEqual([{ status: 'closed' }]);
+  });
+
+  it.each([
+    [
+      'the project facts drop the item',
+      async () => {
+        const { rowVersion } = (await get(host, '/authority-profile')).json<{
+          rowVersion: number;
+        }>();
+        const lower = {
+          ...PROFILE,
+          attributes: { ...PROFILE.attributes, storeysAboveGround: 2 },
+          reason: 'Two floors now.',
+        };
+        return send(host, 'PUT', '/authority-profile', lower, rowVersion);
+      },
+    ],
+    [
+      'a rerun names another obtainer',
+      async () => {
+        await run(
+          `update authority_requirements set obtained_by_reason = null
+             where project_id = $1 and requirement_key = 'demo_civil_protection_design_approval'`,
+          [PROJECT],
+        );
+        return send(host, 'POST', '/authority-requirements/refresh');
+      },
+    ],
+  ])('lapses when %s', async (_cause, change) => {
+    const slug = 'demo_civil_protection_design_approval';
+    await run(
+      `update authority_requirements set obtained_by_org_id = $3, obtained_by_reason = 'Set.',
+           applicability = 'applies'
+         where project_id = $1 and requirement_key = $2`,
+      [PROJECT, slug, contractor.organisationId],
+    );
+    await run(
+      `delete from authority_documents where requirement_id in (select id from
+         authority_requirements where project_id = $1 and requirement_key = $2)`,
+      [PROJECT, slug],
+    );
+    await ok(ask(contractor, slug, 'Not needed.'));
+    await ok(change());
+    const after = await item(host, slug);
+    expect(after).toMatchObject({ waiverPending: false, waiverStep: null });
+    const { rows } = await run(
+      `select i.status from authority_requirements r
+         join workflow_instance i on i.id = r.waiver_instance_id where r.id = $1`,
+      [after.id],
+    );
+    expect(rows).toEqual([{ status: 'closed' }]);
+    // The facts go back, so the next case starts from the same item.
+    const { rowVersion } = (await get(host, '/authority-profile')).json<{ rowVersion: number }>();
+    await ok(send(host, 'PUT', '/authority-profile', PROFILE, rowVersion));
   });
 
   it('is listed in the register and counted by the gates', async () => {

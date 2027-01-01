@@ -35,7 +35,10 @@ export function generatorHarness(
       logger,
     );
   const job = (generator = generatorWith()) =>
-    new RefreshAuthorityRequirementsJob(context().database, generator);
+    new RefreshAuthorityRequirementsJob(context().database, generator, {
+      // These runs file no waiver.
+      lapseMoved: () => Promise.resolve(),
+    });
 
   const input = (tenantId: string, projectId: string) => ({
     tenantId,

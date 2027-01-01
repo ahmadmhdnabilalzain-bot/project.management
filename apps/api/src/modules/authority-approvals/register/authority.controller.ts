@@ -6,8 +6,8 @@ import {
   AUTHORITY_GATES,
   type AuthorityGateList,
   type AuthorityGateResult,
-  type AuthorityProfile,
-  authorityProfileSchema,
+  type AuthorityProfileSave,
+  authorityProfileSaveSchema,
   type AuthorityProfileView,
   type AuthorityRefreshResult,
   type AuthorityRequirement,
@@ -95,7 +95,7 @@ export class AuthorityController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
-    @Body(new ZodValidationPipe(authorityProfileSchema)) body: AuthorityProfile,
+    @Body(new ZodValidationPipe(authorityProfileSaveSchema)) body: AuthorityProfileSave,
   ): Promise<AuthorityProfileView> {
     const { caller, scope } = this.callerOfRegister(request, projectId);
     const expected = optionalIfMatch(request);

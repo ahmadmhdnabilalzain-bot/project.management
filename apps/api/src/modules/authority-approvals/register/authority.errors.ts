@@ -61,6 +61,14 @@ export const profileMissing = (): DomainError =>
     'Set the jurisdiction of the project first.',
   );
 
+export const reasonRequired = (refs: readonly string[]): DomainError =>
+  new DomainError(
+    AUTHORITY_PROBLEM_CODES.authorityReasonRequired,
+    422,
+    'These facts take a required item off a stage gate. Say why.',
+    { fieldErrors: refs.map((ref) => ({ path: ref, message: 'REASON_REQUIRED' })) },
+  );
+
 export const noApprover = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.referenceInvalid,
