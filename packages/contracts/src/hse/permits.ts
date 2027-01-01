@@ -215,6 +215,8 @@ export const permitDetailSchema = permitSummarySchema.extend({
     }),
   ),
   suspendedReason: z.string().nullable(),
+  /** The next period somebody asked for and nobody has approved yet. */
+  renewalRequest: z.object({ validTo: instant, requestedBy: z.uuid(), at: instant }).nullable(),
   rejectedReason: z.string().nullable(),
   /** The step to issue or authorise, for whoever may decide it. */
   openStep: z
@@ -331,11 +333,17 @@ export const acceptPermitRoute = change(
   '/accept',
   `The holder accepts the conditions and work starts. ${POSTS}`,
 );
+export const requestPermitRenewalRoute = change(
+  'requestPermitRenewal',
+  'post',
+  '/renewal-request',
+  `Ask for the next period. A second person approves it. ${POSTS}`,
+);
 export const renewPermitRoute = change(
   'renewPermit',
   'post',
   '/renew',
-  `Extend before the end, after the checks run again. ${POSTS}`,
+  `Approve the period asked for, before the end, after the checks run again. ${POSTS}`,
 );
 export const suspendPermitRoute = change(
   'suspendPermit',
@@ -390,6 +398,7 @@ export const PERMIT_ROUTES = [
   submitPermitRoute,
   acknowledgeConflictRoute,
   acceptPermitRoute,
+  requestPermitRenewalRoute,
   renewPermitRoute,
   suspendPermitRoute,
   liftPermitSuspensionRoute,

@@ -101,7 +101,8 @@ describe('what a stop holds back', () => {
       appDatabase()
         .withScope(
           { tenantId: TENANT, projectId: PROJECT, partyOrgId: holder.organisationId },
-          (tx) => tx.execute(`update ptw_permits set status = 'closed' where id = '${id}'` as never),
+          (tx) =>
+            tx.execute(`update ptw_permits set status = 'closed' where id = '${id}'` as never),
         )
         .catch(causeOf),
     ).resolves.toContain('a stopped permit is not closed');

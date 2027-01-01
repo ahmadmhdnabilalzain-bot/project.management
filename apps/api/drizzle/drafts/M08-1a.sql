@@ -69,6 +69,9 @@ CREATE TABLE "ptw_permits" (
 	"suspended_by" uuid,
 	"suspended_org_id" uuid,
 	"suspended_at" timestamp with time zone,
+	"renewal_requested_to" timestamp with time zone,
+	"renewal_requested_by" uuid,
+	"renewal_requested_at" timestamp with time zone,
 	"handback_note" text,
 	"closed_by" uuid,
 	"closed_at" timestamp with time zone,
@@ -88,6 +91,7 @@ CREATE TABLE "ptw_permits" (
 	CONSTRAINT "ptw_permits_issuer_is_not_holder" CHECK ("ptw_permits"."issuer_user_id" is null or ("ptw_permits"."issuer_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."issuer_user_id" <> "ptw_permits"."created_by")),
 	CONSTRAINT "ptw_permits_authoriser_is_third" CHECK ("ptw_permits"."authoriser_user_id" is null or ("ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."issuer_user_id" and "ptw_permits"."authoriser_user_id" <> "ptw_permits"."created_by")),
 	CONSTRAINT "ptw_permits_suspension_whole" CHECK (num_nonnulls("ptw_permits"."suspended_reason", "ptw_permits"."suspended_by", "ptw_permits"."suspended_org_id", "ptw_permits"."suspended_at") in (0, 4)),
+	CONSTRAINT "ptw_permits_renewal_request_whole" CHECK (num_nonnulls("ptw_permits"."renewal_requested_to", "ptw_permits"."renewal_requested_by", "ptw_permits"."renewal_requested_at") in (0, 3)),
 	CONSTRAINT "ptw_permits_closed_has_record" CHECK (("ptw_permits"."status" = 'closed') = (num_nonnulls("ptw_permits"."handback_note", "ptw_permits"."closed_by", "ptw_permits"."closed_at") = 3))
 );
 --> statement-breakpoint
@@ -114,10 +118,12 @@ CREATE TABLE "ptw_renewals" (
 	"renewal_date" date NOT NULL,
 	"period_start" timestamp with time zone NOT NULL,
 	"valid_to" timestamp with time zone NOT NULL,
+	"requested_by" uuid NOT NULL,
 	"renewed_by" uuid NOT NULL,
 	"renewed_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "ptw_renewals_day_uq" UNIQUE("tenant_id","permit_id","renewal_date"),
-	CONSTRAINT "ptw_renewals_window_ordered" CHECK ("ptw_renewals"."valid_to" > "ptw_renewals"."period_start")
+	CONSTRAINT "ptw_renewals_window_ordered" CHECK ("ptw_renewals"."valid_to" > "ptw_renewals"."period_start"),
+	CONSTRAINT "ptw_renewals_second_person" CHECK ("ptw_renewals"."requested_by" <> "ptw_renewals"."renewed_by")
 );
 --> statement-breakpoint
 ALTER TABLE "ptw_renewals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -300,7 +306,7 @@ CREATE TRIGGER "ptw_permits_bump_row_version" BEFORE UPDATE ON "ptw_permits"
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "ptw_permits" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "team_roles", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_org_id", "suspended_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
+GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "team_roles", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_org_id", "suspended_at", "renewal_requested_to", "renewal_requested_by", "renewal_requested_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
 --> statement-breakpoint
 -- The expiry sweep reads ids and the end, never what the permit says.
 GRANT SELECT ("id", "tenant_id", "project_id", "owner_org_id", "status", "valid_to") ON "ptw_permits" TO "pm_timer";

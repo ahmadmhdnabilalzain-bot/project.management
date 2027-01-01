@@ -82,11 +82,43 @@ describe('a command the state does not allow', () => {
       validTo: new Date(Date.now() + hours * HOUR).toISOString(),
       conditionsConfirmed: true,
     });
-    await refused(act(issuer, id, '/renew', renewal(40)), 422, 'PTW_VALIDITY_EXCEEDED');
+    const request = (hours: number) => act(holder, id, '/renewal-request', renewal(hours));
+    await refused(request(40), 422, 'PTW_VALIDITY_EXCEEDED');
     await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
-    await ok(act(issuer, id, '/renew', renewal(10)));
+    const next = renewal(10);
+    await refused(act(issuer, id, '/renew', next), 422, 'PTW_RENEWAL_NOT_REQUESTED');
+    await ok(act(holder, id, '/renewal-request', next));
+    // Only the period that was asked for, and not by the person who asked.
+    await refused(act(issuer, id, '/renew', renewal(11)), 422, 'PTW_RENEWAL_NOT_REQUESTED');
+    await refused(act(holder, id, '/renew', next), 403);
+    await ok(act(issuer, id, '/renew', next));
     await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
-    await refused(act(issuer, id, '/renew', renewal(11)), 422, 'PTW_NOT_RENEWAL_DUE');
+    await refused(request(11), 422, 'PTW_NOT_RENEWAL_DUE');
+  });
+
+  it('asks for a new permit after the longest time of its kind, and for two people', async () => {
+    const id = await active({ hours: 8 });
+    // Six days and twenty hours old: seven days are the longest a permit lasts.
+    await asTime(
+      `update ptw_permits set valid_from = valid_to - interval '7 days' + interval '4 hours'
+        where id = '${id}'`,
+    );
+    const renewal = (hours: number) => ({
+      validTo: new Date(Date.now() + hours * HOUR).toISOString(),
+      conditionsConfirmed: true,
+    });
+    await refused(
+      act(holder, id, '/renewal-request', renewal(20)),
+      422,
+      'PTW_TOTAL_VALIDITY_EXCEEDED',
+    );
+    const within = renewal(10);
+    // Whoever asks does not approve, also with the right to.
+    await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
+    const officer = await colleague(holder, 'hse_officer');
+    await ok(act(officer, id, '/renewal-request', within));
+    await refused(act(officer, id, '/renew', within), 403);
+    await ok(act(issuer, id, '/renew', within));
   });
 });
 

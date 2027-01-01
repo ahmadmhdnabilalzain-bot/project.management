@@ -79,6 +79,10 @@ export const ptwPermits = pgTable(
     /** The company that stopped the work: it decides who lifts the stop. */
     suspendedOrgId: uuid('suspended_org_id'),
     suspendedAt: instant('suspended_at'),
+    /** A period asked for and not yet approved. Approval, a stop and closing clear it. */
+    renewalRequestedTo: instant('renewal_requested_to'),
+    renewalRequestedBy: uuid('renewal_requested_by'),
+    renewalRequestedAt: instant('renewal_requested_at'),
     handbackNote: text('handback_note'),
     closedBy: uuid('closed_by'),
     closedAt: instant('closed_at'),
@@ -160,6 +164,10 @@ export const ptwPermits = pgTable(
     check(
       'ptw_permits_suspension_whole',
       sql`num_nonnulls(${table.suspendedReason}, ${table.suspendedBy}, ${table.suspendedOrgId}, ${table.suspendedAt}) in (0, 4)`,
+    ),
+    check(
+      'ptw_permits_renewal_request_whole',
+      sql`num_nonnulls(${table.renewalRequestedTo}, ${table.renewalRequestedBy}, ${table.renewalRequestedAt}) in (0, 3)`,
     ),
     check(
       'ptw_permits_closed_has_record',

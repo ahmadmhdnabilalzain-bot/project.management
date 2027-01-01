@@ -154,6 +154,8 @@ describe('a permit to work, from request to closing', () => {
       `update ptw_permits set valid_from = now() - interval '1 hour' where id = '${id}'`,
       `update ptw_readings set taken_at = now() - interval '2 hours' where permit_id = '${id}'`,
     );
+    await ok(act(holder, id, '/renewal-request', body));
+    expect((await read(issuer, id)).renewalRequest).toMatchObject({ validTo: next });
     await refused(act(issuer, id, '/renew', body), 422, 'reading_stale');
     await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
     await ok(act(issuer, id, '/renew', body));

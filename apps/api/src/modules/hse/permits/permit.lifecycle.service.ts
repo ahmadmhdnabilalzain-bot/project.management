@@ -21,7 +21,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
-import { leadTimeMet, validityAllowed } from './domain/lifecycle.js';
+import { leadTimeMet, validityAllowed, withinTotal } from './domain/lifecycle.js';
 import { may } from './permit.access.js';
 import { ensurePermitChain, PTW_TEMPLATE_KEY } from './permit.chain.js';
 import type { PermitEvaluation } from './permit.evaluation.js';
@@ -36,6 +36,8 @@ import {
   pastValidity,
   permitForbidden,
   referenceInvalid,
+  renewalNotRequested,
+  totalValidityExceeded,
   validityExceeded,
 } from './permit.errors.js';
 import { mayLift, mayTakeOverStop } from './domain/parties.js';
@@ -64,6 +66,12 @@ export interface ActingChange extends Change {
  * closed: the stop is lifted first, by whoever may lift it.
  */
 const WORKING: ReadonlySet<PtwStatus> = new Set(['active', 'renewal_due']);
+
+const NO_RENEWAL_REQUEST = {
+  renewalRequestedTo: null,
+  renewalRequestedBy: null,
+  renewalRequestedAt: null,
+} as const;
 
 export class PermitLifecycle {
   constructor(private readonly deps: LifecycleDependencies) {}
@@ -144,25 +152,46 @@ export class PermitLifecycle {
     });
   }
 
-  /** The next period, asked each day in the last hours of the running one. */
+  /** The holder’s side asks for the next period, in the last hours of the running one. */
+  async requestRenewal(tx: TenantTransaction, change: Change, input: RenewPermit): Promise<void> {
+    const { permit, now, status } = await this.own(tx, change, 'ptw:edit');
+    const { userId } = change.caller.principal;
+    const validTo = new Date(input.validTo);
+    await this.periodAllowed(tx, permit, { validTo, now, status });
+    await this.deps.repository.update(tx, permit.id, {
+      renewalRequestedTo: validTo,
+      renewalRequestedBy: userId,
+      renewalRequestedAt: now,
+      updatedBy: userId,
+      updatedAt: now,
+    });
+    await this.record(tx, change.caller, permit.id, 'ptw.renewal_requested', {
+      validTo: input.validTo,
+    });
+  }
+
+  /** A second person, who neither asked for it nor holds the permit, approves the period. */
   async renew(tx: TenantTransaction, change: Change, input: RenewPermit): Promise<void> {
     const { permit, now, status } = await this.own(tx, change, 'ptw:renew');
-    if (status !== 'renewal_due') throw notRenewalDue();
+    const validTo = new Date(input.validTo);
+    await this.periodAllowed(tx, permit, { validTo, now, status });
     const { userId } = change.caller.principal;
     if (userId === permit.holderUserId) throw permitForbidden();
-    const validTo = new Date(input.validTo);
-    if (!validityAllowed(permit.validTo, validTo)) throw validityExceeded();
-    const today = dubaiDateOf(now);
-    const renewals = await this.deps.repository.renewals(tx, permit.id);
-    if (renewals.some((renewal) => renewal.renewalDate === today)) throw notRenewalDue();
+    const requestedBy = permit.renewalRequestedBy;
+    // The approval names the period: what was asked for may have changed since it was read.
+    if (requestedBy === null || permit.renewalRequestedTo?.getTime() !== validTo.getTime()) {
+      throw renewalNotRequested();
+    }
+    if (userId === requestedBy) throw permitForbidden();
     await this.deps.evaluation.require(tx, { ...permit, validTo }, 'renew', now);
     await this.deps.repository.addRenewal(tx, {
       tenantId: permit.tenantId,
       projectId: permit.projectId,
       permitId: permit.id,
-      renewalDate: today,
+      renewalDate: dubaiDateOf(now),
       periodStart: permit.validTo,
       validTo,
+      requestedBy,
       renewedBy: userId,
       renewedAt: now,
     });
@@ -171,8 +200,23 @@ export class PermitLifecycle {
       cause: { kind: 'user', userId },
       at: now,
       action: 'ptw.renewed',
-      changes: { validTo },
+      changes: { validTo, ...NO_RENEWAL_REQUEST },
     });
+  }
+
+  /** Due, once a Dubai day, at most a day long, and within the longest time of the kind. */
+  private async periodAllowed(
+    tx: TenantTransaction,
+    permit: StoredPermit,
+    { validTo, now, status }: { validTo: Date; now: Date; status: PtwStatus },
+  ): Promise<void> {
+    if (status !== 'renewal_due') throw notRenewalDue();
+    if (!validityAllowed(permit.validTo, validTo)) throw validityExceeded();
+    const { maxTotalDays } = PTW_TYPES[permit.typeKey as PtwTypeKey];
+    if (!withinTotal(permit.validFrom, validTo, maxTotalDays)) throw totalValidityExceeded();
+    const today = dubaiDateOf(now);
+    const renewals = await this.deps.repository.renewals(tx, permit.id);
+    if (renewals.some((renewal) => renewal.renewalDate === today)) throw notRenewalDue();
   }
 
   /**
@@ -196,6 +240,7 @@ export class PermitLifecycle {
         suspendedBy: userId,
         suspendedOrgId: change.caller.principal.orgId,
         suspendedAt: now,
+        ...NO_RENEWAL_REQUEST,
       },
     });
   }
@@ -250,7 +295,12 @@ export class PermitLifecycle {
       cause: { kind: 'user', userId },
       at: now,
       action: 'ptw.closed',
-      changes: { handbackNote: input.handbackNote, closedBy: userId, closedAt: now },
+      changes: {
+        handbackNote: input.handbackNote,
+        closedBy: userId,
+        closedAt: now,
+        ...NO_RENEWAL_REQUEST,
+      },
     });
   }
 

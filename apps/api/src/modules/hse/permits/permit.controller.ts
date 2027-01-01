@@ -17,6 +17,7 @@ import {
   permitReasonSchema,
   putPermitTeamRoute,
   putPermitTeamSchema,
+  requestPermitRenewalRoute,
   renewPermitRoute,
   renewPermitSchema,
   submitPermitRoute,
@@ -221,6 +222,21 @@ export class PermitController {
     const at = { request, reply, projectId, permitId };
     return this.requests.command(at, acceptPermitRoute.path, {}, (tx, change) =>
       this.lifecycle.accept(tx, change),
+    );
+  }
+
+  @Route(requestPermitRenewalRoute)
+  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  requestRenewal(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(renewPermitSchema)) body: RenewPermit,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, requestPermitRenewalRoute.path, body, (tx, change) =>
+      this.lifecycle.requestRenewal(tx, change, body),
     );
   }
 

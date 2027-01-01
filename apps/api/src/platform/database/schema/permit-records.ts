@@ -133,6 +133,8 @@ export const ptwRenewals = pgTable(
     renewalDate: date('renewal_date').notNull(),
     periodStart: instant('period_start').notNull(),
     validTo: instant('valid_to').notNull(),
+    /** Who asked for it; somebody else approved. */
+    requestedBy: uuid('requested_by').notNull(),
     renewedBy: uuid('renewed_by').notNull(),
     renewedAt: instant('renewed_at').notNull(),
   },
@@ -140,6 +142,7 @@ export const ptwRenewals = pgTable(
     permitKey(table, 'ptw_renewals_permit_fk'),
     unique('ptw_renewals_day_uq').on(table.tenantId, table.permitId, table.renewalDate),
     check('ptw_renewals_window_ordered', sql`${table.validTo} > ${table.periodStart}`),
+    check('ptw_renewals_second_person', sql`${table.requestedBy} <> ${table.renewedBy}`),
     tenantProjectScope(table),
   ],
 ).enableRLS();

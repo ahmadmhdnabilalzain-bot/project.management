@@ -56,6 +56,14 @@ export const validityExceeded = rule(
   HSE_PROBLEM_CODES.ptwValidityExceeded,
   'One period of a permit is at most 24 hours and ends after it starts.',
 );
+export const totalValidityExceeded = rule(
+  HSE_PROBLEM_CODES.ptwTotalValidityExceeded,
+  'A permit of this kind does not last that long. Ask for a new permit.',
+);
+export const renewalNotRequested = rule(
+  HSE_PROBLEM_CODES.ptwRenewalNotRequested,
+  'Nobody has asked for this period. Ask for it first; a second person approves it.',
+);
 export const notRenewalDue = rule(
   HSE_PROBLEM_CODES.ptwNotRenewalDue,
   'The permit cannot be renewed now.',

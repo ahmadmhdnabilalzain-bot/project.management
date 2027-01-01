@@ -148,6 +148,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HSE_PROBLEM_CODES.ptwNotPendingChecks]: 'Permit Not Waiting For Issue',
   [HSE_PROBLEM_CODES.ptwValidityExceeded]: 'Permit Validity Too Long',
   [HSE_PROBLEM_CODES.ptwNotRenewalDue]: 'Permit Not Due For Renewal',
+  [HSE_PROBLEM_CODES.ptwTotalValidityExceeded]: 'Permit Lifetime Exceeded',
+  [HSE_PROBLEM_CODES.ptwRenewalNotRequested]: 'Permit Renewal Not Requested',
   [HSE_PROBLEM_CODES.ptwPastValidity]: 'Permit Has Ended',
   [HSE_PROBLEM_CODES.ptwNotIssued]: 'Permit Not Issued',
   [HSE_PROBLEM_CODES.ptwNotActive]: 'Permit Not Active',

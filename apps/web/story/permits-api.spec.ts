@@ -222,9 +222,10 @@ test('a_hot_works_permit_from_request_to_closing', async () => {
 
   const validTo = new Date(Date.now() + 20 * HOUR).toISOString();
   const renewal = { validTo, conditionsConfirmed: true };
+  await done('holder', id, '/renewal-request', renewal);
   await expectStatus(await act('holder', id, '/renew', renewal), 403, 'holder renews');
   await done('issuer', id, '/renew', renewal);
-  seen('renewed by the issuer (the holder refused 403)');
+  seen('next period asked by the holder and approved by the issuer (the holder refused 403)');
 
   // A sent permit is a project-wide record (design 04, WSH), so that work beside it can be
   // planned. Named team lists stay with the holder (named-people privacy).
