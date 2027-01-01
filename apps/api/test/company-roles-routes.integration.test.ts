@@ -324,6 +324,44 @@ describe('the company roles of a guest', () => {
   });
 });
 
+const offered = (browser: Browser, organisationId: string) =>
+  browser.request('GET', `/api/v1/organisations/${organisationId}/company-roles`);
+
+describe('which staff roles a company may give', () => {
+  it.each([
+    ['main_contractor', ['hr_officer', 'timekeeper_hr']],
+    ['developer', []],
+  ])('in a company that is a %s', async (type, roleKeys) => {
+    const admin = await administrator(type);
+    const browser = await signedIn(admin);
+
+    const answer = await offered(browser, admin.organisationId);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json()).toEqual({ data: roleKeys });
+    // The list and the write go by one rule.
+    for (const role of ['hr_officer', 'timekeeper_hr']) {
+      const other = await colleague(admin.organisationId);
+      const given = await add(browser, admin.organisationId, other.membershipId, role);
+      expect(given.statusCode, role).toBe((roleKeys as string[]).includes(role) ? 201 : 422);
+    }
+  });
+
+  it('says nothing to an officer, and nothing of another company', async () => {
+    const admin = await administrator();
+    const officer = await colleague(admin.organisationId);
+    await grant(officer.userId, 'hr_officer');
+    const stranger = await administrator();
+
+    const answers = [
+      await offered(await signedIn(officer), admin.organisationId),
+      await offered(await signedIn(admin), stranger.organisationId),
+    ];
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([404, 404]);
+  });
+});
+
 describe('who finds nothing', () => {
   it('another company, through either path', async () => {
     const admin = await administrator();

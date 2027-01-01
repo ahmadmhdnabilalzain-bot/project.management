@@ -1,13 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PARTY_TYPES, partyClassOf } from '@pm/contracts';
-import { COMPANY_ROLE_IDS, companyRoleFitsParty } from '@pm/policy';
+import { COMPANY_ROLE_IDS, COMPANY_STAFF_ROLE_IDS, companyRoleFitsParty } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import { Database } from '../../../platform/database/database.js';
 import { RECORD_ONLY_TYPES } from '../../../platform/database/schema/tenancy-enums.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { CompanyMember, StaffRole } from '../company-role.contract.js';
+import type { CompanyMember, GivableCompanyRoles, StaffRole } from '../company-role.contract.js';
 import {
   ownRoleRefused,
   TENANCY_RULES,
@@ -52,7 +52,13 @@ export class CompanyRoleService {
         'A role is given to an active member only.',
       );
     }
-    await this.assertFits(tx, actor, role);
+    const fits = await this.fitting(tx, actor);
+    if (!fits(role)) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.partyTypeNotAllowed,
+        "This role does not work in a company of your company's type.",
+      );
+    }
     const added = await this.repository.insertRole(tx, {
       tenantId: actor.tenantId,
       membershipId,
@@ -80,6 +86,14 @@ export class CompanyRoleService {
     });
   }
 
+  /** The staff roles this company may give: by the rule the write applies. */
+  async givable(actor: CompanyActor): Promise<GivableCompanyRoles> {
+    return this.database.withTenant(actor.tenantId, async (tx) => {
+      const fits = await this.fitting(tx, actor);
+      return { data: COMPANY_STAFF_ROLE_IDS.filter(fits) };
+    });
+  }
+
   /** A member of another company is as missing as one that does not exist. */
   private async lockAt(
     tx: TenantTransaction,
@@ -94,18 +108,13 @@ export class CompanyRoleService {
   }
 
   /** A role the company's party type refuses would be held and grant nothing. */
-  private async assertFits(tx: TenantTransaction, actor: CompanyActor, role: StaffRole) {
+  private async fitting(tx: TenantTransaction, actor: CompanyActor) {
     const stored = await this.repository.partyTypes(tx, actor.orgId);
     const recordOnly: readonly string[] = RECORD_ONLY_TYPES;
     const signingIn = PARTY_TYPES.filter(
       (type) => stored.includes(type) && !recordOnly.includes(type),
     ).map((id) => ({ id, class: partyClassOf(id) }));
-    if (!companyRoleFitsParty(role, signingIn)) {
-      throw new TenancyRuleError(
-        TENANCY_RULES.partyTypeNotAllowed,
-        "This role does not work in a company of your company's type.",
-      );
-    }
+    return (role: StaffRole) => companyRoleFitsParty(role, signingIn);
   }
 
   private async record(

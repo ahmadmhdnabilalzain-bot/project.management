@@ -20,6 +20,8 @@ import {
   appointCompanyRoleSchema,
   appointRoleRoute,
   type CompanyMember,
+  type GivableCompanyRoles,
+  listGivableCompanyRolesRoute,
   membershipIdParamSchema,
   organisationIdParamSchema,
   removeRoleRoute,
@@ -46,6 +48,16 @@ export class CompanyRoleController {
     @Inject(CompanyRoleService) private readonly service: CompanyRoleService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
+
+  @Route(listGivableCompanyRolesRoute)
+  @CompanyRoute()
+  @RequirePermission('role:assign', companyMembersResource)
+  async givable(
+    @Req() request: FastifyRequest,
+    @Param('organisationId', organisationPipe) _organisationId: string,
+  ): Promise<GivableCompanyRoles> {
+    return this.service.givable(actorOf(request));
+  }
 
   @Route(appointRoleRoute)
   @CompanyRoute()

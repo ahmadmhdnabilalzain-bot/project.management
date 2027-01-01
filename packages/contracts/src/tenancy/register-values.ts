@@ -16,6 +16,10 @@ export const EMIRATES = [
   'fujairah',
 ] as const;
 
+/** The staff roles a company's administrator gives. Equal to the policy's list: tested. */
+export const COMPANY_STAFF_ROLE_KEYS = ['hr_officer', 'timekeeper_hr'] as const;
+export type CompanyStaffRoleKey = (typeof COMPANY_STAFF_ROLE_KEYS)[number];
+
 /** The roles held in a company. Equal to the policy's list: a test holds the two together. */
 export const COMPANY_ROLE_KEYS = [
   'tenant_admin',
