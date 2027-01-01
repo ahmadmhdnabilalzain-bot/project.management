@@ -77,8 +77,8 @@ export class CloseoutSubmissionService {
     this.deps.moneyGuard.checkAll({ note: input.note });
 
     const context = await itemContext(tx, caller, this.deps.access, this.deps.clock);
-    const reviewer = item.reviewerOrgId ?? context.companies.defaultReviewer();
-    if (reviewer === null || !context.companies.mayReview(reviewer)) throw noReviewer();
+    const reviewer = context.companies.reviewerFor(item.reviewerOrgId);
+    if (reviewer === null) throw noReviewer();
     const files = await this.evidence(tx, caller, item, reviewer, input);
 
     const roundNo = item.currentRoundNo + 1;

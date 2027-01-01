@@ -1,5 +1,5 @@
 /** What a change to an item must satisfy, beyond who may make it. Pure: no database. */
-import type { CreateCloseoutItem } from '@pm/contracts';
+import type { CreateCloseoutItem, UpdateCloseoutItem } from '@pm/contracts';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { ItemViewer } from './domain/item-rules.js';
 import { handoverForbidden } from './handover.errors.js';
@@ -19,14 +19,14 @@ const invalid = (path: string) =>
 export function assertNotItsOwnJudge(
   viewer: ItemViewer,
   asked: { reviewerOrgId?: string | null | undefined; dueOn?: string | null | undefined },
-  standing: { readonly reviewerOrgId: string | null; readonly dueOn?: string | null },
+  standing: { readonly reviewerOrgId: string | null; readonly dueOn: string | null },
 ): void {
   if (!viewer.contractorSide) return;
   const { reviewerOrgId, dueOn } = asked;
   if (reviewerOrgId !== undefined && reviewerOrgId !== standing.reviewerOrgId) {
     throw handoverForbidden();
   }
-  if (dueOn !== undefined && standing.dueOn !== undefined && dueOn !== standing.dueOn) {
+  if (dueOn !== undefined && dueOn !== standing.dueOn) {
     throw handoverForbidden();
   }
 }
@@ -39,4 +39,22 @@ export function assertCompanies(companies: ProjectCompanies, choice: CompanyChoi
   }
   if (namedOrgId != null && !companies.mayBeNamed(namedOrgId)) throw invalid('namedOrgId');
   if (reviewerOrgId != null && !companies.mayReview(reviewerOrgId)) throw invalid('reviewerOrgId');
+}
+
+/**
+ * Whether the change only replaces a company that can no longer serve the item: a provider that has
+ * left, or a reviewer that can no longer review.
+ */
+export function isRepair(
+  companies: ProjectCompanies,
+  item: { readonly ownerOrgId: string; readonly reviewerOrgId: string | null },
+  input: UpdateCloseoutItem,
+): boolean {
+  if (Object.keys(input).length !== 1) return false;
+  const { providerOrgId, reviewerOrgId } = input;
+  if (providerOrgId !== undefined) {
+    return providerOrgId !== item.ownerOrgId && companies.hasLeft(item.ownerOrgId);
+  }
+  if (reviewerOrgId === undefined || item.reviewerOrgId === null) return false;
+  return !companies.mayReview(item.reviewerOrgId);
 }

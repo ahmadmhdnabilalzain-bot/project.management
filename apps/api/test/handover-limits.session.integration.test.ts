@@ -145,6 +145,12 @@ describe('what a contractor does not decide', () => {
     );
   });
 
+  it('is the due date of an item it adds itself', async () => {
+    await refused(403, 'FORBIDDEN', who.contractor, 'POST', ITEMS, {
+      body: { category: 'other', titleEn: 'Keys', dueOn: '2027-03-01' },
+    });
+  });
+
   it('is to move its own due date, which the history records when the reviewer moves it', async () => {
     const item = await add(who.lead, { dueOn: '2027-03-01' });
 
@@ -163,17 +169,60 @@ describe('what a contractor does not decide', () => {
 });
 
 describe('a company that is suspended or gone', () => {
-  it('leaves no consultant to review: a submission is refused', async () => {
-    const item = await add(who.lead, {});
+  const submitting = async (item: CloseoutItemDetail) => {
     const file = await cleanFile(item.id, who.contractor);
-    await standing(who.lead, 'suspended');
-
-    const response = await call(who.contractor, 'POST', `${ITEMS}/${item.id}/rounds`, {
+    return call(who.contractor, 'POST', `${ITEMS}/${item.id}/rounds`, {
       body: { attachmentIds: [file], drawingRevisionIds: [], priceFreeDeclared: true },
     });
+  };
+
+  const consultants = (status: 'active' | 'suspended') =>
+    Promise.all([
+      standing(who.lead, status),
+      run(`update participants set status = $2 where organisation_id = $1`, [
+        secondConsultant,
+        status,
+      ]),
+    ]);
+
+  it('passes the review to the one other consultant, when there is just one', async () => {
+    const item = await add(who.lead, {});
+    await standing(who.lead, 'suspended');
+
+    const response = await submitting(item);
 
     await standing(who.lead, 'active');
-    expect(codeOf(response), response.body).toBe('CLOSEOUT_NO_REVIEWER');
+    expect(response.statusCode, response.body).toBe(201);
+    expect(response.json<CloseoutItemDetail>().reviewer?.name).toBe('Second Consultant');
+  });
+
+  it('says who has to choose when there is none or more than one, and the host can', async () => {
+    const item = await add(who.lead, {});
+    await consultants('suspended');
+    const none = await submitting(item);
+    await consultants('active');
+
+    const third = await join('supervision_consultant', 'Third Consultant');
+    await standing(who.lead, 'suspended');
+    const two = await submitting(item);
+    const seen = await read(who.director, item.id);
+    const chosen = await change(who.director, seen, { reviewerOrgId: third });
+    await standing(who.lead, 'active');
+    await run(`update participants set status = 'removed' where organisation_id = $1`, [third]);
+
+    for (const response of [none, two]) {
+      expect(codeOf(response), response.body).toBe('CLOSEOUT_NO_REVIEWER');
+      expect(response.json<{ detail: string }>().detail).toContain('the host');
+    }
+    expect(chosen.statusCode, chosen.body).toBe(200);
+  });
+
+  it('is no reason for the host to change a reviewer that still stands', async () => {
+    const item = await add(who.lead, {});
+
+    const response = await change(who.director, item, { reviewerOrgId: secondConsultant });
+
+    expect(response.statusCode, response.body).toBe(403);
   });
 
   it('leaves no main contractor to provide the standard list', async () => {

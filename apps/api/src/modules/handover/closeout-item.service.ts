@@ -22,7 +22,7 @@ import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { actingMainContractor } from '../../platform/parties/acting-main-contractor.js';
 import { itemContext } from './closeout-item.context.js';
-import { assertCompanies, assertNotItsOwnJudge } from './closeout-item.guards.js';
+import { assertCompanies, assertNotItsOwnJudge, isRepair } from './closeout-item.guards.js';
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
@@ -86,11 +86,10 @@ export class CloseoutItemService {
     const providerOrgId = input.providerOrgId ?? (await this.defaultProvider(tx, caller));
     assertCompanies(context.companies, { ...input, providerOrgId });
     if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
-    // No due date stands yet, so the one a new item is given is not a move.
     assertNotItsOwnJudge(
       context.viewer,
-      { reviewerOrgId: input.reviewerOrgId ?? undefined },
-      { reviewerOrgId: context.companies.defaultReviewer() },
+      { reviewerOrgId: input.reviewerOrgId ?? undefined, dueOn: input.dueOn ?? undefined },
+      { reviewerOrgId: context.companies.defaultReviewer(), dueOn: null },
     );
     this.deps.moneyGuard.checkAll({
       titleEn: input.titleEn ?? undefined,
@@ -149,18 +148,9 @@ export class CloseoutItemService {
     const context = await this.context(tx, caller);
     const { required, providerOrgId, ...fields } = input;
     const moves = providerOrgId !== undefined && providerOrgId !== item.ownerOrgId;
-    // The host hands on the item of a company that has left, and changes nothing else with it.
-    const handedOn =
-      moves &&
-      caller.principal.hostTenant === true &&
-      context.companies.hasLeft(item.ownerOrgId) &&
-      Object.keys(input).length === 1;
-    await this.deps.access.require(
-      tx,
-      caller,
-      handedOn ? 'closeout:approve' : 'closeout:edit',
-      item,
-    );
+    // The host repairs an item a company can no longer serve, and changes nothing else with it.
+    const repair = caller.principal.hostTenant === true && isRepair(context.companies, item, input);
+    await this.deps.access.require(tx, caller, repair ? 'closeout:admin' : 'closeout:edit', item);
     // A limited person moves an item only into a discipline they hold.
     if (fields.disciplineCode !== undefined && fields.disciplineCode !== item.disciplineCode) {
       await this.deps.access.require(tx, caller, 'closeout:edit', {
@@ -177,7 +167,7 @@ export class CloseoutItemService {
     }
     if (moves) {
       // Its rounds are that company's submissions, unless it is gone and cannot send more.
-      if (item.currentRoundNo > 0 && !handedOn) throw itemNotEditable();
+      if (item.currentRoundNo > 0 && !repair) throw itemNotEditable();
       if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
     }
     assertCompanies(context.companies, {

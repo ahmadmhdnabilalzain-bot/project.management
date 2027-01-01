@@ -98,6 +98,21 @@ export class ProjectCompanies {
     return null;
   }
 
+  /**
+   * Who reviews a submission now: the company set on the item, or the default when none is. When
+   * the one set can no longer review, the one other consultant if there is exactly one, else none:
+   * a person chooses.
+   */
+  reviewerFor(standing: string | null): string | null {
+    if (standing === null) return this.defaultReviewer();
+    if (this.mayReview(standing)) return standing;
+    const others = new Set(
+      this.appointments.map((a) => a.organisationId).filter((id) => this.mayReview(id)),
+    );
+    const [only] = others;
+    return others.size === 1 ? (only ?? null) : null;
+  }
+
   private any(organisationId: string, matches: (appointment: Appointment) => boolean): boolean {
     return this.appointments.some((a) => a.organisationId === organisationId && matches(a));
   }

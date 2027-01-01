@@ -117,7 +117,7 @@ async function company(person: Person, partyType: string, role: string, name: st
 }
 
 /** Seeds the project before the tests of a file and stops everything after them. */
-export function useHandoverProject(): void {
+export function useHandoverProject(host: 'director' | 'lead' = 'director'): void {
   beforeAll(async () => {
     fixture = await startWorkflowPostgres();
     await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
@@ -149,9 +149,9 @@ export function useHandoverProject(): void {
     await company(who.contractor, 'main_contractor', 'project_manager', 'Ironbark');
     await company(who.rival, 'enabling_contractor', 'project_manager', 'Rival');
     await company(who.director, 'developer', 'project_director', 'Cedar Developments');
-    // The developer hosts the installation (L-084).
+    // The developer or the consultant hosts the installation (L-084), and it never changes.
     await run(`update organisations set tenant_owned = true where id = $1`, [
-      who.director.organisationId,
+      who[host].organisationId,
     ]);
     await company(who.lead, 'lead_consultant', 'lead_consultant_design_manager', 'Keystone');
     await company(who.surveyor, 'enabling_contractor', 'quantity_surveyor', 'Surveyors');

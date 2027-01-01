@@ -31,8 +31,11 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   due date is kept on the item (`closeout_item_due_change`), because the audit log keeps digests.
 - The as-built drawings that count are the provider's own, which the reviewer holds a grant on.
 - A company that has left (no appointment stands; a suspended one has not left) has its item handed
-  to another by the host, with `closeout:approve` and nothing else changed.
-- Only the host changes the settings, whoever else holds `closeout:admin`.
+  to another by the host, with `closeout:admin` and nothing else changed.
+- When the reviewer of an item is suspended or gone, a submission goes to the one other consultant.
+  With none or several, it is refused until the consultant or the host chooses one.
+- Only the host changes the settings, whoever else holds `closeout:admin`. A consultant that hosts
+  does the host's tasks without the employer role.
 
 ## When something is refused
 

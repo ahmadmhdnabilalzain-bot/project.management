@@ -37,7 +37,7 @@ export const noContractor = () =>
 export const noReviewer = () =>
   rule(
     HANDOVER_PROBLEM_CODES.closeoutNoReviewer,
-    'The project has no consultant to review the item.',
+    'No single consultant can review the item now. The consultant or the host chooses one on it.',
   );
 export const attestationExists = () =>
   rule(
