@@ -4,7 +4,9 @@ import {
   compareProgrammeVersionRoute,
   createProgrammeImportRoute,
   createProgrammeRoute,
+  getLookAheadRoute,
   getProgrammeRoute,
+  type LookAhead,
   listAttachmentsRoute,
   listProgrammeImportsRoute,
   listProgrammeNodesRoute,
@@ -136,7 +138,46 @@ export const COMPARISON: ProgrammeComparison = {
   ],
 };
 
+export const LOOK_AHEAD: LookAhead = {
+  from: '2027-01-11',
+  to: '2027-02-07',
+  activities: [
+    {
+      activityId: id('0a010'),
+      code: 'A10',
+      nameEn: 'Excavate',
+      nameAr: 'حفر',
+      start: '2027-01-04',
+      finish: '2027-01-08',
+      isStarted: true,
+      isOverdue: true,
+      isCritical: false,
+      waitingOn: [],
+      blockers: [],
+    },
+    {
+      activityId: id('0a020'),
+      code: 'A20',
+      nameEn: 'Blinding',
+      nameAr: 'صب النظافة',
+      start: '2027-01-11',
+      finish: '2027-01-12',
+      isStarted: false,
+      isOverdue: false,
+      isCritical: true,
+      waitingOn: [
+        { activityId: id('0a010'), code: 'A10', nameEn: 'Excavate', nameAr: 'حفر', type: 'FS' },
+      ],
+      blockers: [
+        { id: id('0f001'), ref: 'BLK-7', titleEn: 'No access to the basement', titleAr: null },
+      ],
+    },
+  ],
+};
+
 export interface FakeProgramme {
+  readonly lookAhead?: LookAhead;
+  readonly refuseLookAhead?: Error;
   readonly versions?: readonly ProgrammeVersion[];
   readonly comparison?: ProgrammeComparison;
   /** `null`: not started. */
@@ -171,6 +212,10 @@ export function fakeProgramme(server: FakeProgramme = {}) {
       case createProgrammeImportRoute.operationId:
       case applyProgrammeImportRoute.operationId:
         return answer(200, server.importResult);
+      case getLookAheadRoute.operationId:
+        return server.refuseLookAhead
+          ? Promise.reject(server.refuseLookAhead)
+          : answer(200, server.lookAhead ?? LOOK_AHEAD);
       case listProgrammeVersionsRoute.operationId:
         return answer(200, { versions: server.versions ?? [] });
       case compareProgrammeVersionRoute.operationId:

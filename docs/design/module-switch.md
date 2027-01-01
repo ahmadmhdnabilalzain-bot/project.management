@@ -26,7 +26,8 @@ unknown id, a core module, or a module switched off while a module that requires
 document-control, because inspections check the drawing revision and the approved submittal, and
 snags sit on drawing pins (design 04). It also requires forms, for its checklists. Tendering requires
 contracts, because a tender sits under a main contract of the register. Authority approvals only links
-softly to other modules, so it requires none.
+softly to other modules, so it requires none. The programme requires progress, whose schedule rights
+it uses, and blockers, which its look-ahead shows.
 
 ## What off means
 

@@ -224,5 +224,29 @@
     "unmoved_few": "{{count}} أنشطة لم تتحرّك.",
     "unmoved_many": "{{count}} نشاطًا لم يتحرّك.",
     "unmoved_other": "{{count}} نشاط لم يتحرّك."
+  },
+  "lookAhead": {
+    "title": "الأعمال القادمة",
+    "weeks": "عدد الأسابيع",
+    "week_zero": "{{count}} أسبوع",
+    "week_one": "أسبوع واحد",
+    "week_two": "أسبوعان",
+    "week_few": "{{count}} أسابيع",
+    "week_many": "{{count}} أسبوعًا",
+    "week_other": "{{count}} أسبوع",
+    "loadFailed": "تعذّر تحميل الأعمال القادمة.",
+    "window": "من {{from}} إلى {{to}}",
+    "none": "لا يبدأ أي نشاط ولا يبقى مفتوحًا في هذه الأسابيع.",
+    "dates": "من {{start}} إلى {{finish}}",
+    "overdue": "تجاوز تاريخ انتهائه",
+    "critical": "حرج",
+    "started": "بدأ",
+    "holds": {
+      "FS": "يجب أن ينتهي {{activity}} أولًا",
+      "SS": "يجب أن يبدأ {{activity}} أولًا",
+      "FF": "يجب أن ينتهي {{activity}} قبل أن ينتهي هذا",
+      "SF": "يجب أن يبدأ {{activity}} قبل أن ينتهي هذا"
+    },
+    "blocker": "{{ref}}: {{title}}"
   }
 }
