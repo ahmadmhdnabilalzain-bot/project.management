@@ -1,0 +1,185 @@
+/**
+ * Writes the register when a sample is approved (design material samples 3.2), in the decision's
+ * own transaction: what fails here keeps no decision.
+ */
+import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
+import { randomUUID } from 'node:crypto';
+import type { PinoLogger } from 'nestjs-pino';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import type { SubmittalReviewRepository } from '../../document-control/index.js';
+import type { SampleRepository } from '../sample.repository.js';
+import type { ApprovedRevision, EntryRow, RegisterRepository } from './register.repository.js';
+
+export interface PublicationDependencies {
+  readonly samples: Pick<SampleRepository, 'find'>;
+  readonly register: RegisterRepository;
+  readonly reviews: Pick<SubmittalReviewRepository, 'roundsOf'>;
+  readonly audit: Pick<AuditWriter, 'record'>;
+  readonly clock: Clock;
+  readonly logger: Pick<PinoLogger, 'info' | 'warn'>;
+}
+
+/** The answer that closed the review: the last step that was decided. */
+async function decisionOf(
+  reviews: PublicationDependencies['reviews'],
+  tx: TenantTransaction,
+  revisionId: string,
+) {
+  const steps = (await reviews.roundsOf(tx, [revisionId])).get(revisionId) ?? [];
+  const decided = steps
+    .filter((step) => step.decidedAt !== null && step.decidedById !== null)
+    .sort((a, b) => Number(b.decidedAt) - Number(a.decidedAt));
+  const [last] = decided;
+  if (last?.decidedAt == null || last.decidedById === null) {
+    throw new Error(`No decision closed the approved revision ${revisionId}.`);
+  }
+  return {
+    at: last.decidedAt,
+    userId: last.decidedById,
+    organisationId: last.organisationId,
+    letter: last.codeLetter,
+  };
+}
+
+export class SamplePublication {
+  constructor(private readonly dependencies: PublicationDependencies) {}
+
+  async publish(tx: TenantTransaction, submittalId: string): Promise<void> {
+    const { register, samples, logger } = this.dependencies;
+    const revision = await register.approvedRevision(tx, submittalId);
+    if (revision === null) throw new Error(`The sample ${submittalId} is not approved.`);
+    const sample = await samples.find(tx, revision.revisionId);
+    // Sent while the samples module was switched off: there is nothing to put in the register.
+    if (sample === null) {
+      logger.warn({ submittalId }, 'Approved sample has no details; not added to the register');
+      return;
+    }
+    const existing = await register.lockBySubmittal(tx, submittalId);
+    if (existing !== null && existing.status !== 'current') {
+      logger.warn(
+        { submittalId, approvedSampleId: existing.id, status: existing.status },
+        'A register entry that no longer stands takes no new version',
+      );
+      return;
+    }
+    if (await register.hasVersionOf(tx, revision.revisionId)) return;
+    await this.write(tx, { submittalId, revision, sample, existing });
+  }
+
+  private async write(
+    tx: TenantTransaction,
+    {
+      submittalId,
+      revision,
+      sample,
+      existing,
+    }: {
+      readonly submittalId: string;
+      readonly revision: ApprovedRevision;
+      readonly sample: NonNullable<Awaited<ReturnType<SampleRepository['find']>>>;
+      readonly existing: EntryRow | null;
+    },
+  ): Promise<void> {
+    const { register, reviews, audit, clock, logger } = this.dependencies;
+    const decision = await decisionOf(reviews, tx, revision.revisionId);
+    const { tenantId, projectId } = revision;
+    const entryId = existing?.id ?? randomUUID();
+    const versionId = randomUUID();
+    const at = clock.now();
+    if (existing === null) {
+      await register.insert(tx, {
+        id: entryId,
+        tenantId,
+        projectId,
+        submittalId,
+        ref: revision.ref,
+        categoryCode: sample.categoryCode,
+        systemCode: sample.systemCode,
+        disciplineCode: revision.disciplineCode,
+        responsibleOrgId: sample.responsibleOrganisationId,
+        submittedByOrgId: revision.ownerOrgId,
+        appliesProjectWide: sample.appliesProjectWide,
+        currentVersionId: versionId,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    const versionNo = existing === null ? 1 : await register.nextVersionNo(tx, entryId);
+    await register.insertVersion(tx, {
+      id: versionId,
+      tenantId,
+      projectId,
+      approvedSampleId: entryId,
+      versionNo,
+      sourceRevisionId: revision.revisionId,
+      sourceRevisionNo: revision.revisionNo,
+      outcome: revision.outcome,
+      outcomeLetter: decision.letter ?? DEFAULT_SUBMITTAL_OUTCOME_CODES[revision.outcome],
+      approvedAt: decision.at,
+      approvedOn: dubaiDateOf(decision.at),
+      approvedByOrgId: decision.organisationId,
+      approvedBy: decision.userId,
+      materialNameEn: sample.materialNameEn,
+      materialNameAr: sample.materialNameAr,
+      manufacturer: sample.manufacturer,
+      modelRef: sample.model,
+      colourFinish: sample.colourFinish,
+      supplierName: sample.supplierName,
+      countryOfOrigin: sample.countryOfOrigin,
+      boqItemRef: sample.boqItemRef,
+      specSection: revision.specSection,
+      createdAt: at,
+    });
+    if (existing === null) {
+      // Later changes of the places are the register's own, so a re-approval keeps them.
+      const places = sample.appliesProjectWide ? [] : sample.usageLocationNodeIds;
+      await register.replaceAreas(tx, { tenantId, projectId, id: entryId }, places);
+    } else {
+      await register.change(tx, entryId, { currentVersionId: versionId }, at);
+    }
+    await audit.record(tx, {
+      actorType: 'user',
+      actorId: decision.userId,
+      action: 'approved_sample.published',
+      recordType: 'approved_sample',
+      recordId: entryId,
+      after: { submittalId, revisionNo: revision.revisionNo, versionNo },
+    });
+    logger.info({ submittalId, approvedSampleId: entryId, versionNo }, 'Approved sample published');
+    if (sample.replacesSubmittalId !== null) {
+      await this.supersede(tx, sample.replacesSubmittalId, entryId, decision.userId);
+    }
+  }
+
+  /** The entry the new approval takes the place of, if it still stands. */
+  private async supersede(
+    tx: TenantTransaction,
+    replacedSubmittalId: string,
+    entryId: string,
+    userId: string,
+  ): Promise<void> {
+    const { register, audit, clock, logger } = this.dependencies;
+    const old = await register.lockBySubmittal(tx, replacedSubmittalId);
+    if (old?.status !== 'current' || old.id === entryId) {
+      logger.warn(
+        { approvedSampleId: entryId, replacedSubmittalId },
+        'The sample to be replaced is not current; nothing is superseded',
+      );
+      return;
+    }
+    const at = clock.now();
+    await register.change(tx, old.id, { status: 'superseded', supersededBySampleId: entryId }, at);
+    await register.change(tx, entryId, { replacesSampleId: old.id }, at);
+    await audit.record(tx, {
+      actorType: 'user',
+      actorId: userId,
+      action: 'approved_sample.superseded',
+      recordType: 'approved_sample',
+      recordId: old.id,
+      after: { supersededBySampleId: entryId },
+    });
+  }
+}

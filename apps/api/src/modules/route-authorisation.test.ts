@@ -371,6 +371,9 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  // The register takes no change at a stage that no longer accepts samples.
+  'RegisterController.saveAreas',
+  'RegisterController.withdraw',
   // Requests for information are submissions too.
   'RfiController.answer',
   'RfiController.close',

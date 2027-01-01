@@ -54,6 +54,7 @@ const SAMPLE: MaterialSample = {
     testCertificateExpected: false,
     photosPriceFreeConfirmed: true,
     relatedMasSubmittalId: null,
+    replacesSubmittalId: null,
     appliesProjectWide: false,
     usageLocationNodeIds: [PLACE],
   },

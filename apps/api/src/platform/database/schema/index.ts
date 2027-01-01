@@ -118,6 +118,11 @@ export {
   sampleUsageLocations,
 } from '../../../modules/samples/sample.schema.js';
 export {
+  approvedSampleAreas,
+  approvedSamples,
+  approvedSampleVersions,
+} from '../../../modules/samples/register/register.schema.js';
+export {
   contract,
   contractCommercial,
   contractParty,

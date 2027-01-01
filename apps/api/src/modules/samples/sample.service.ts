@@ -19,6 +19,8 @@ import {
   type SubmittalDraftService,
   type SubmittalRepository,
 } from '../document-control/index.js';
+import { approvedSampleNotCurrent } from './register/register.errors.js';
+import type { RegisterRepository } from './register/register.repository.js';
 import {
   badSampleReference,
   sampleClosed,
@@ -46,6 +48,7 @@ export interface SampleServiceDependencies {
   readonly drafts: Pick<SubmittalDraftService, 'createIn' | 'changeDraft' | 'viewIn'>;
   readonly submittals: Pick<SubmittalRepository, 'locationPath' | 'isWorkingParty' | 'find'>;
   readonly samples: SampleRepository;
+  readonly register: Pick<RegisterRepository, 'findBySubmittal'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
@@ -212,11 +215,28 @@ export class SampleService {
         throw badSampleReference('usageLocationNodeIds', 'location');
       }
     }
+    await this.checkReplaced(tx, projectId, access, fields.replacesSubmittalId);
     if (fields.relatedMasSubmittalId === null) return;
     const related = await submittals.find(tx, projectId, fields.relatedMasSubmittalId);
     if (related?.kind !== 'mas' || !access.mayView(related)) {
       throw badSampleReference('relatedMasSubmittalId', 'material submittal');
     }
+  }
+
+  private async checkReplaced(
+    tx: TenantTransaction,
+    projectId: string,
+    access: SubmittalAccess,
+    replacedId: string | null,
+  ): Promise<void> {
+    if (replacedId === null) return;
+    const replaced = await this.dependencies.submittals.find(tx, projectId, replacedId);
+    const entry =
+      replaced?.kind === SAMPLE_KIND && access.mayView(replaced)
+        ? await this.dependencies.register.findBySubmittal(tx, replacedId)
+        : null;
+    if (entry === null) throw badSampleReference('replacesSubmittalId', 'approved sample');
+    if (entry.status !== 'current') throw approvedSampleNotCurrent();
   }
 
   private async bodyOf(

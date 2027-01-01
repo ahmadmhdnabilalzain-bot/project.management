@@ -1,11 +1,16 @@
-/** What a sample adds to the steps of its submittal: the submit rules and the next revision. */
+/** What a sample adds to the steps of its submittal: the submit rules, the register, the next revision. */
 import { type MaterialSamples, noMaterialSamples } from '../document-control/index.js';
 import { mayAnswerFor, missingForSample } from './domain/sample-rules.js';
 import { submitterNotResponsible } from './sample.errors.js';
+import type { SamplePublication } from './register/publication.js';
 import type { SampleRepository } from './sample.repository.js';
 import type { Clock } from '../../platform/events/clock.js';
 
-export function sampleHooks(samples: SampleRepository, clock: Clock): MaterialSamples {
+export function sampleHooks(
+  samples: SampleRepository,
+  publication: Pick<SamplePublication, 'publish'>,
+  clock: Clock,
+): MaterialSamples {
   return {
     ...noMaterialSamples,
     async missingForSubmit(tx, draft) {
@@ -22,6 +27,7 @@ export function sampleHooks(samples: SampleRepository, clock: Clock): MaterialSa
         fileRoles: draft.fileRoles,
       });
     },
+    publishApproved: (tx, { submittalId }) => publication.publish(tx, submittalId),
     async revisionStarted(tx, started) {
       const previous = await samples.find(tx, started.previousRevisionId);
       if (previous === null) return;
