@@ -17,10 +17,10 @@ import {
   type PatchCompanyDocument,
   type RenewCompanyDocument,
   recordParamSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { notFound, referenceInvalid, typeNotApplicable } from './staff-documents.errors.js';
 import { documentTypes } from './staff-documents.schema.js';
-import type { DocumentState } from './vocabulary.js';
+import type { DocumentState } from '@pm/contracts';
 
 type Row = typeof companyDocuments.$inferSelect;
 interface Found {
@@ -106,13 +106,14 @@ export class CompanyDocumentService {
     if (type.subjectKind !== 'company' || type.expirySource === 'external') {
       throw typeNotApplicable('This type is not a company document.');
     }
-    const { companyOrganisationId, documentTypeId, ...fields } = input;
-    return this.insert(tx, actor, {
+    const { companyOrganisationId, documentTypeId, submit, ...fields } = input;
+    const draft = await this.insert(tx, actor, {
       ...columnsOf(fields),
       companyOrgId: companyOrganisationId ?? actor.orgId,
       documentTypeId,
       expirySource: type.expirySource,
     });
+    return this.submittedIf(tx, actor, draft, submit);
   }
 
   /** A new draft of the same company, type and project, while the source stays current. */
@@ -123,14 +124,25 @@ export class CompanyDocumentService {
     input: RenewCompanyDocument,
   ): Promise<CompanyDocumentResponse> {
     const { row } = await this.find(tx, documentId);
-    return this.insert(tx, actor, {
-      ...input,
+    const { submit, ...fields } = input;
+    const draft = await this.insert(tx, actor, {
+      ...fields,
       companyOrgId: row.companyOrgId,
       documentTypeId: row.documentTypeId,
       expirySource: row.expirySource,
       scopeProjectId: row.scopeProjectId,
       supersedesId: row.id,
     });
+    return this.submittedIf(tx, actor, draft, submit);
+  }
+
+  private async submittedIf(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    draft: CompanyDocumentResponse,
+    submit: boolean | undefined,
+  ): Promise<CompanyDocumentResponse> {
+    return submit === true ? this.submitIn(tx, actor, draft.id, draft.rowVersion) : draft;
   }
 
   async update(
@@ -179,6 +191,33 @@ export class CompanyDocumentService {
     const before = await this.lock(tx, documentId, expected);
     if (before.state !== 'submitted') throw stateInvalid(undefined);
     return this.write(tx, actor, documentId, { state: 'archived' }, 'company_document.archived');
+  }
+
+  /** Only a draft is removed: what was submitted is evidence, and stays. */
+  async remove(
+    actor: CompanyActor,
+    documentId: string,
+    expected: number,
+  ): Promise<{ documentId: string }> {
+    return answeringRefusals(() =>
+      this.database.withScope(companyScope(actor), async (tx) => {
+        const before = await this.lock(tx, documentId, expected);
+        if (before.state !== 'draft') throw stateInvalid(undefined);
+        await tx
+          .update(companyDocuments)
+          .set({
+            deletedAt: new Date(),
+            updatedAt: new Date(),
+            updatedBy: actor.userId,
+            rowVersion: before.rowVersion + 1,
+          })
+          .where(eq(companyDocuments.id, documentId));
+        await this.record(tx, actor, 'company_document.removed', documentId, {
+          rowVersion: before.rowVersion + 1,
+        });
+        return { documentId };
+      }),
+    );
   }
 
   /** Throws 404 unless the company holds the document. */

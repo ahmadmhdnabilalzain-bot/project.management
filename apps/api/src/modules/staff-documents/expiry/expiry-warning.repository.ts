@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { companyDocuments } from '../company-document.schema.js';
+import { companyExpiryDate } from '../company-expiry-date.js';
 import { personDocuments, personRecords } from '../person.schema.js';
 import { complianceSettings, documentTypes } from '../staff-documents.schema.js';
 import type { DocumentKind } from './expiry-notice.schema.js';
@@ -85,8 +86,7 @@ export class ExpiryWarningRepository {
           lte(personDocuments.expiryDate, until),
         ),
       );
-    const expiry = sql<string>`case when ${companyDocuments.expirySource} = 'organisation_licence'
-      then ${organisations.licenceExpiry} else ${companyDocuments.expiryDate} end`;
+    const expiry = companyExpiryDate;
     const own = await tx
       .select({
         documentId: companyDocuments.id,

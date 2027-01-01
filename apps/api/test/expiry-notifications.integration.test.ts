@@ -146,6 +146,41 @@ describe('the people told of an expiry', () => {
     expect(recipients.map((row) => row.user_id)).not.toContain(other.officer);
   });
 
+  // The database ends no membership that still holds a staff role; this holds the other order.
+  it('do not include somebody whose membership is not active', async () => {
+    const holder = await company();
+    const former = await memberWith(holder.id);
+    await fixture.postgres.adminPool.query(
+      `update memberships set status = 'inactive' where user_id = $1`,
+      [former],
+    );
+    await fixture.postgres.adminPool.query(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       select tenant_id, id, 'hr_officer' from memberships where user_id = $1`,
+      [former],
+    );
+
+    const [expiring] = expiryNotifications;
+    if (expiring === undefined) throw new Error('no expiring type');
+    const listed = await fixture.database.withTenant(fixture.tenantId, (tx) =>
+      Promise.resolve(
+        expiring.recipients({
+          tx,
+          event: {
+            payload: {
+              owner_org_id: holder.id,
+              document_kind: 'person',
+              document_id: randomUUID(),
+              state: 'expiring',
+            },
+          } as never,
+        }),
+      ),
+    );
+
+    expect(listed.map((one) => one.userId)).not.toContain(former);
+  });
+
   // The planner also asks what each person may see, so the list itself is held here.
   it('are listed from the memberships of that company alone', async () => {
     const holder = await company();

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './staff-documents.contract.js';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './reference.js';
 import {
   DOCUMENT_DOMAINS,
   DOCUMENT_STATES,
@@ -53,11 +53,18 @@ const companyFields = {
   projectId: z.uuid().nullable(),
 };
 
+/**
+ * `true`: the draft is submitted in the same transaction, so a refused submission leaves nothing
+ * behind.
+ */
+const submit = z.boolean().optional();
+
 export const createCompanyDocumentSchema = z.strictObject({
   /** Another company only when it is record-only and the caller is its main contractor. */
   companyOrganisationId: z.uuid().optional(),
   documentTypeId: z.uuid(),
   ...z.object(companyFields).partial().shape,
+  submit,
 });
 export type CreateCompanyDocument = z.infer<typeof createCompanyDocumentSchema>;
 
@@ -66,9 +73,10 @@ export const patchCompanyDocumentSchema = z
   .refine(atLeastOne, 'Nothing to change.');
 export type PatchCompanyDocument = z.infer<typeof patchCompanyDocumentSchema>;
 
-export const renewCompanyDocumentSchema = z.strictObject(
-  z.object(companyFields).omit({ projectId: true }).partial().shape,
-);
+export const renewCompanyDocumentSchema = z.strictObject({
+  ...z.object(companyFields).omit({ projectId: true }).partial().shape,
+  submit,
+});
 export type RenewCompanyDocument = z.infer<typeof renewCompanyDocumentSchema>;
 
 export const companyDocumentSchema = z.object({
@@ -102,6 +110,14 @@ export const listPersonRecordsQuerySchema = z.strictObject({
 });
 export type ListPersonRecordsQuery = z.infer<typeof listPersonRecordsQuerySchema>;
 
+/** In a body and not in the address: what is searched for is a name, and addresses are logged. */
+export const searchPersonRecordsSchema = z.strictObject({
+  /** Part of a name, or the three or four digits a paper's number ends in. */
+  q: text(100).refine((value) => value.length >= 2, 'Search for two characters or more.'),
+  ...paging,
+});
+export type SearchPersonRecords = z.infer<typeof searchPersonRecordsSchema>;
+
 const personFields = {
   staffRoleId: z.uuid(),
   emirateProfile: z.enum(PERSON_EMIRATE_PROFILES),
@@ -133,6 +149,16 @@ export const personRecordSchema = z.object({
   residencyRegime: z.enum(RESIDENCY_REGIMES).nullable().optional(),
   status: z.enum(PERSON_STATUSES),
   rowVersion: z.int(),
+  /** Current papers the caller may read; absent on the answer of a create. */
+  papers: z
+    .object({
+      onFile: z.int(),
+      expired: z.int(),
+      expiringSoon: z.int(),
+      /** The current paper that expires first, expired ones included. */
+      next: z.object({ documentTypeId: z.uuid(), expiryDate: z.string() }).nullable(),
+    })
+    .optional(),
 });
 export type PersonRecordResponse = z.infer<typeof personRecordSchema>;
 export const personRecordListSchema = z.object({ data: z.array(personRecordSchema), page });
@@ -161,6 +187,7 @@ const personDocumentFields = {
 export const createPersonDocumentSchema = z.strictObject({
   documentTypeId: z.uuid(),
   ...z.object(personDocumentFields).partial().shape,
+  submit,
 });
 export type CreatePersonDocument = z.infer<typeof createPersonDocumentSchema>;
 
@@ -169,9 +196,10 @@ export const patchPersonDocumentSchema = z
   .refine(atLeastOne, 'Nothing to change.');
 export type PatchPersonDocument = z.infer<typeof patchPersonDocumentSchema>;
 
-export const renewPersonDocumentSchema = z.strictObject(
-  z.object(personDocumentFields).partial().shape,
-);
+export const renewPersonDocumentSchema = z.strictObject({
+  ...z.object(personDocumentFields).partial().shape,
+  submit,
+});
 export type RenewPersonDocument = z.infer<typeof renewPersonDocumentSchema>;
 
 export const personDocumentSchema = z.object({

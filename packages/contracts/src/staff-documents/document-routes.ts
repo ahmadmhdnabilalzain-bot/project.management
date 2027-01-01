@@ -1,5 +1,6 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
-import type { z } from 'zod';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
+import { z } from 'zod';
 import {
   companyDocumentListSchema,
   companyDocumentSchema,
@@ -7,7 +8,8 @@ import {
   personDocumentSchema,
   personRecordListSchema,
   personRecordSchema,
-} from './documents.contract.js';
+} from './documents.js';
+import { expiryWatchSchema, heldCompaniesSchema } from './watch.js';
 
 const problem = (description: string) => ({
   description,
@@ -18,6 +20,7 @@ const tags = ['staff-documents'];
 const ORGANISATION = '/v1/organisations/{organisationId}';
 const PEOPLE = `${ORGANISATION}/people`;
 const PERSON = `${PEOPLE}/{personId}`;
+const removedDocumentSchema = z.object({ documentId: z.uuid() });
 const rules = problem(
   'REFERENCE_INVALID, DOCUMENT_TYPE_NOT_APPLICABLE, DOCUMENT_DATES_INVALID, ' +
     'DOCUMENT_STATE_INVALID, DOCUMENT_ALREADY_SUPERSEDED, DOCUMENT_NUMBER_REQUIRED or PERSON_OFFBOARDED.',
@@ -71,6 +74,18 @@ function documentRoutes(base: string, name: string, what: string, one: z.ZodType
     }),
     submit: command('submit', 'submit', 'Submit a draft, which makes it count (If-Match)'),
     archive: command('archive', 'archive', 'Archive a submitted document (If-Match)'),
+    remove: defineRoute({
+      operationId: `remove${name}`,
+      method: 'delete',
+      path: item,
+      summary: 'Remove a draft that was never submitted (If-Match)',
+      tags,
+      responses: {
+        200: { description: 'Removed.', schema: removedDocumentSchema },
+        422: rules,
+        ...versioned,
+      },
+    }),
     renew: defineRoute({
       operationId: `renew${name}`,
       method: 'post',
@@ -103,7 +118,15 @@ export const personRecordRoutes = {
     operationId: 'listPersonRecords',
     method: 'get',
     path: PEOPLE,
-    summary: 'The people whose records the company holds (keyset pagination)',
+    summary: 'The people whose records the company holds, by name (keyset pagination)',
+    tags,
+    responses: { 200: { description: 'A page.', schema: personRecordListSchema } },
+  }),
+  search: defineRoute({
+    operationId: 'searchPersonRecords',
+    method: 'post',
+    path: `${PEOPLE}/search`,
+    summary: 'The people found by name or by the end of a paper number (keyset pagination)',
     tags,
     responses: { 200: { description: 'A page.', schema: personRecordListSchema } },
   }),
@@ -137,7 +160,28 @@ export const personRecordRoutes = {
   }),
 };
 
+export const expiryWatchRoute = defineRoute({
+  operationId: 'getCompanyExpiryWatch',
+  method: 'get',
+  path: `${ORGANISATION}/expiry-watch`,
+  summary: "The company's current papers that have expired or fall due, soonest first",
+  tags,
+  responses: { 200: { description: 'A page.', schema: expiryWatchSchema } },
+});
+
+export const heldCompaniesRoute = defineRoute({
+  operationId: 'listHeldCompanies',
+  method: 'get',
+  path: `${ORGANISATION}/held-companies`,
+  summary:
+    'The companies whose papers this company holds: itself and, for a main contractor, its record-only companies',
+  tags,
+  responses: { 200: { description: 'The companies.', schema: heldCompaniesSchema } },
+});
+
 export const DOCUMENT_ROUTES = [
+  expiryWatchRoute,
+  heldCompaniesRoute,
   ...Object.values(personRecordRoutes),
   ...Object.values(personDocumentRoutes),
   ...Object.values(companyDocumentRoutes),

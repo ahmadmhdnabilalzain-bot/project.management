@@ -2,6 +2,10 @@
  * Who hears that a document is about to expire or has, and what they are shown. The people told
  * are those who hold a staff-paper role in the company that holds the document; `describe` is the
  * one check of what each of them may see. A title says neither whose paper it is nor its date.
+ *
+ * Design ruling B1 (staff documents 5.4): the name of the paper type is shown in the app only and
+ * stays out of any mail. Nothing here is mailed yet; whoever adds mail sends the generic line, and
+ * never what `describeDocuments` answers.
  */
 import { complianceExpiryAlertDueV1 } from '@pm/contracts';
 import { COMPANY_STAFF_ROLE_IDS, decideCompany, type Permission } from '@pm/policy';

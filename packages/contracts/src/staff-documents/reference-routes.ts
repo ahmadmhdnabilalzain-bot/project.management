@@ -1,4 +1,5 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
 import {
   documentTypeListSchema,
   documentTypeSchema,
@@ -6,7 +7,7 @@ import {
   requirementListSchema,
   requirementWriteSchema,
   settingsSchema,
-} from './staff-documents.contract.js';
+} from './reference.js';
 
 const problem = (description: string) => ({
   description,

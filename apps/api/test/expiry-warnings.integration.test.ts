@@ -178,6 +178,58 @@ describe('the expiry warnings', () => {
     expect(await count(other)).toBe(0);
   });
 
+  it('warns the other companies when one of them fails', async () => {
+    const failing = await company();
+    const next = await company();
+    const lost = await passport(failing, '2026-06-10');
+    const kept = await passport(next, '2026-06-10');
+    await fixture.postgres.adminPool.query(`
+      create function refuse_one() returns trigger language plpgsql as $$
+      begin
+        if new.owner_org_id = '${failing}' then raise exception 'refused by the test'; end if;
+        return new;
+      end $$;
+      create trigger refuse_one before insert on expiry_notice
+        for each row execute function refuse_one()`);
+
+    const summary = await run();
+    await fixture.postgres.adminPool.query('drop function refuse_one cascade');
+
+    expect(summary).toMatchObject({ failed: 1 });
+    expect(await warningsOf(lost)).toEqual([]);
+    expect(await warningsOf(kept)).toHaveLength(1);
+  });
+
+  it('goes on after the company a stopped run reached', async () => {
+    const both = [await company(), await company()].sort();
+    const [before, after] = both as [string, string];
+    const done = await passport(before, '2026-06-10');
+    const owed = await passport(after, '2026-06-10');
+
+    await run(NOW, new AbortController().signal, before);
+
+    expect(await warningsOf(done)).toEqual([]);
+    expect(await warningsOf(owed)).toHaveLength(1);
+  });
+
+  it('takes the warning days of the tenant for a type that has none of its own', async () => {
+    await fixture.postgres.adminPool.query(
+      `update document_type set default_alert_offsets_days = '{}' where code = 'P-PASSPORT'`,
+    );
+    await fixture.postgres.adminPool.query(
+      `insert into compliance_settings (tenant_id, default_alert_offsets_days, expired_repeat_days)
+       values ($1, '{5}', 7)
+       on conflict (tenant_id) do update set default_alert_offsets_days = '{5}'`,
+      [fixture.tenantId],
+    );
+    // Nine days ahead: owed under the app's own days, not under the tenant's five.
+    const id = await passport(await company(), '2026-06-10');
+
+    await run();
+
+    expect(await warningsOf(id)).toEqual([]);
+  });
+
   it('keeps its place when it is told to stop', async () => {
     const stopped = new AbortController();
     stopped.abort();
