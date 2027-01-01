@@ -1,5 +1,6 @@
 /** Entry of the text process: one file, one answer, then it ends. */
 import { armWatchdog } from '../overlay/watchdog.js';
+import { readOffice } from './office.js';
 import { readPages } from './pages.js';
 import type { TextReadErrorCode, TextRequest, TextResponse } from './protocol.js';
 
@@ -8,11 +9,15 @@ const REFUSALS: Readonly<Record<string, TextReadErrorCode>> = {
   InvalidPDFException: 'UNREADABLE',
   FormatError: 'UNREADABLE',
   PasswordException: 'ENCRYPTED',
+  UnpackedTooLargeError: 'SOURCE_TOO_LARGE',
 };
 
 async function answer(request: TextRequest): Promise<TextResponse> {
   try {
-    return { ok: true, value: await readPages(request.source, request) };
+    const { source, type } = request;
+    const value =
+      type === 'pdf' ? await readPages(source, request) : readOffice(source, type, request);
+    return { ok: true, value };
   } catch (error) {
     const name = error instanceof Error ? error.name : '';
     return { ok: false, code: REFUSALS[name] ?? 'FAILED' };

@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type * as Confine from '../../process/confine.js';
 import { confined } from '../../process/confine.js';
 import { buildTextReader } from '../../../../test/support/text-build.js';
-import { plainText } from './pages.js';
+import { plainText } from './plain-text.js';
 import { createTextReader, DEFAULT_TEXT_LIMITS, type TextReader } from './reader.js';
 
 // The real launcher, watched: it shows when a process is started.

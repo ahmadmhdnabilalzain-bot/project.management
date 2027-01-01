@@ -14,6 +14,7 @@ import type {
   TextReadErrorCode,
   TextRequest,
   TextResponse,
+  TextSourceType,
 } from './protocol.js';
 
 export const DEFAULT_TEXT_LIMITS: TextLimits = {
@@ -23,6 +24,7 @@ export const DEFAULT_TEXT_LIMITS: TextLimits = {
   maxPages: 2_000,
   maxPageChars: 100_000,
   maxTotalChars: 5_000_000,
+  maxUnpackedBytes: 64 * 1024 * 1024,
 };
 
 export class TextReadError extends Error {
@@ -34,7 +36,10 @@ export class TextReadError extends Error {
 }
 
 export interface TextReader {
-  read(source: Uint8Array, signal?: AbortSignal): Promise<DocumentText>;
+  read(
+    source: Uint8Array,
+    options?: { readonly type?: TextSourceType; readonly signal?: AbortSignal },
+  ): Promise<DocumentText>;
 }
 
 export interface TextReaderOptions {
@@ -63,7 +68,11 @@ export function createTextReader({
     return mine;
   };
 
-  async function readNow(source: Uint8Array, caller?: AbortSignal): Promise<DocumentText> {
+  async function readNow(
+    source: Uint8Array,
+    type: TextSourceType,
+    caller?: AbortSignal,
+  ): Promise<DocumentText> {
     // A caller that gave up while it waited starts nothing.
     caller?.throwIfAborted();
     if (source.length > limits.maxSourceBytes) throw new TextReadError('SOURCE_TOO_LARGE');
@@ -106,11 +115,13 @@ export function createTextReader({
         else if (deadline.aborted) reject(new TextReadError('TIME_LIMIT'));
         else reject(new TextReadError(unanswered(code, signal)));
       });
-      const request: TextRequest = { ...limits, source };
+      const request: TextRequest = { ...limits, source, type };
       // A process that ends before it reads the request is reported by `close`.
       child.send(request, () => undefined);
     });
   }
 
-  return { read: (source, signal) => inTurn(() => readNow(source, signal)) };
+  return {
+    read: (source, { type = 'pdf', signal } = {}) => inTurn(() => readNow(source, type, signal)),
+  };
 }

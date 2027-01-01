@@ -9,7 +9,12 @@ export interface TextLimits {
   readonly maxPageChars: number;
   /** Characters kept of the whole file: the caller's process holds them. */
   readonly maxTotalChars: number;
+  /** What the parts of an Office file may unpack to. */
+  readonly maxUnpackedBytes: number;
 }
+
+/** What the file is, as its content type says. */
+export type TextSourceType = 'pdf' | 'docx' | 'xlsx';
 
 export interface PageText {
   /** 1 for the first page. */
@@ -34,7 +39,10 @@ export type TextReadErrorCode =
   | 'INTERRUPTED'
   | 'FAILED';
 
-export type TextRequest = TextLimits & { readonly source: Uint8Array };
+export type TextRequest = TextLimits & {
+  readonly source: Uint8Array;
+  readonly type: TextSourceType;
+};
 
 export type TextResponse =
   | { readonly ok: true; readonly value: DocumentText }

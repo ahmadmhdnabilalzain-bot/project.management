@@ -1,21 +1,7 @@
 /** The text layer of a PDF, page by page. Runs only inside the text process (`text-child.ts`). */
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { plainText } from './plain-text.js';
 import type { DocumentText, PageText, TextLimits } from './protocol.js';
-
-interface Item {
-  readonly str: string;
-  readonly hasEOL: boolean;
-}
-
-/** Presentation forms of Arabic and ligatures become ordinary letters; spaces are made single. */
-export function plainText(items: readonly Item[]): string {
-  return items
-    .map((item) => `${item.str}${item.hasEOL ? ' ' : ''}`)
-    .join('')
-    .normalize('NFKC')
-    .replaceAll(/[\s\p{Cc}]+/gu, ' ')
-    .trim();
-}
 
 export async function readPages(
   source: Uint8Array,
