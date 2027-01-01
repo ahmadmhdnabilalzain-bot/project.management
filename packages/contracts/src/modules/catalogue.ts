@@ -157,6 +157,7 @@ export const PRODUCT_MODULES = {
       'baseline_import',
       'baseline_programme',
       'progress_entry',
+      'progress_figure',
       'progress_verification',
       'progress_weight_set',
     ],

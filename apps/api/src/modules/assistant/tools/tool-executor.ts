@@ -43,7 +43,11 @@ export class ToolExecutor {
   constructor(private readonly deps: ExecutorDependencies) {
     this.offered = new Map(
       deps.tools
-        .filter((tool) => tool.requires.every((permission) => deps.context.may(permission)))
+        .filter(
+          (tool) =>
+            tool.requires.every((permission) => deps.context.may(permission)) &&
+            (tool.allows?.(deps.context) ?? true),
+        )
         .map((tool) => [tool.name, tool]),
     );
   }

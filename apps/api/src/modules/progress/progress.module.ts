@@ -1,5 +1,7 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { progressOverviewTool } from './progress.assistant-tool.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
@@ -158,6 +160,8 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
 })
 export class ProgressModule implements OnModuleInit, OnModuleDestroy {
   constructor(
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(ProgressReadService) private readonly readService: ProgressReadService,
     @Inject(Database) private readonly database: Database,
     @Inject(ProgressRepository) private readonly repository: ProgressRepository,
     @Inject(ProgressReadRepository) private readonly reads: ProgressReadRepository,
@@ -166,6 +170,7 @@ export class ProgressModule implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    this.tools.register(progressOverviewTool(this.readService));
     setScopeLoaders({
       scope: progressScopeLoader(this.database, this.repository),
       leaves: progressLeavesLoader(this.database, this.repository, this.reads),

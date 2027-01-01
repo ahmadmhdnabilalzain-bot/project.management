@@ -30,6 +30,7 @@ const MODEL = new FakeModelAdapter(
     { match: /request/i, calls: [{ name: 'list_rfis' }] },
     { match: /submittal/i, calls: [{ name: 'list_submittals' }] },
     { match: /inspection/i, calls: [{ name: 'list_inspections' }] },
+    { match: /progress/i, calls: [{ name: 'progress_overview' }] },
   ],
   { input: 5, output: 25 },
 );
@@ -364,6 +365,31 @@ describe('each party asks (RULINGS 15: a role limited to a trade asks too)', () 
     expect(turn.status).toBe('done');
     expect(turn.answer?.parts.length).toBeGreaterThan(0);
     expect(listed.statusCode, listed.body).toBe(200);
+  });
+});
+
+describe('progress is read only by whom the progress screen answers', () => {
+  it('says that nothing is recorded to a person of the whole project', async () => {
+    const turn = await ask(asker, 'How is progress?');
+
+    expect(turn.answer?.parts.map((part) => part.kind)).toEqual(['nothing_recorded']);
+  });
+
+  it('does not offer it to a person limited to a trade, as the screen refuses them', async () => {
+    const limited = await seatsOn(run, TENANT).colleague(PROJECT, asker, 'project_manager');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":["STR"],"locations":"all"}'
+        where project_member_id in (select id from project_members where user_id = $1)`,
+      [limited.userId],
+    );
+    const refused = await (
+      await signedIn(limited)
+    ).request('GET', `/api/v1/projects/${PROJECT}/progress/overview`);
+
+    const turn = await ask(limited, 'How is progress?');
+
+    expect(refused.statusCode).not.toBe(200);
+    expect(turn.answer?.parts).toMatchObject([{ kind: 'notice', code: 'dont_know' }]);
   });
 });
 
