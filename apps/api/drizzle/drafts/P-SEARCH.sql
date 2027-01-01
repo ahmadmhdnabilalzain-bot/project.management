@@ -3,9 +3,12 @@
 -- rule ships as a _v2 function beside these (expand and contract).
 --
 -- No table, no role and no extension: search reads the records themselves under row-level
--- security (modules/search/README.md).
+-- security (modules/search/README.md). Each searched table gets a stored column of its words, so
+-- they are worked out once when a row is written and not on every search. Adding it rewrites the
+-- table, under a lock, once.
 --
--- Rollback/restore: drop the configuration public.pm_search and the three functions. No data.
+-- Rollback/restore: drop the search_words columns, then the aggregate, the configuration
+-- public.pm_search and the four functions. Derived data only.
 
 CREATE TEXT SEARCH CONFIGURATION public.pm_search (COPY = pg_catalog.english);--> statement-breakpoint
 -- Arabic-script words take the Arabic stemmer; ASCII words keep the English one.
@@ -39,3 +42,48 @@ $$;--> statement-breakpoint
 
 GRANT EXECUTE ON FUNCTION public.search_normalize_v1(text), public.search_text_v1(text),
   public.search_code_match_v1(text, text) TO pm_app;
+--> statement-breakpoint
+
+-- The stored words of a row: what its `search_words` column holds.
+CREATE FUNCTION public.search_vector_v1(input text) RETURNS tsvector
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT to_tsvector('public.pm_search', public.search_text_v1(left(input, 200000)))
+$$;--> statement-breakpoint
+
+-- The words of a record's child rows (answers, notes, attempts) as one.
+CREATE AGGREGATE public.search_words_of(tsvector) (
+  SFUNC = pg_catalog.tsvector_concat, STYPE = tsvector, INITCOND = ''
+);--> statement-breakpoint
+
+GRANT EXECUTE ON FUNCTION public.search_vector_v1(text), public.search_words_of(tsvector)
+  TO pm_app;
+--> statement-breakpoint
+ALTER TABLE public.drawings ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(ref, '') || ' ' || coalesce(title_en, '') || ' ' || coalesce(title_ar, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.drawing_revisions ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(sheet_number, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.submittals ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(ref, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.submittal_revisions ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(title_en, '') || ' ' || coalesce(title_ar, '') || ' ' || coalesce(spec_section, '') || ' ' || coalesce(drawing_ref, '') || ' ' || coalesce(country_of_origin, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.rfis ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(ref, '') || ' ' || coalesce(subject, '') || ' ' || coalesce(question, '') || ' ' || coalesce(place, '') || ' ' || coalesce(drawing_ref, '') || ' ' || coalesce(spec_section, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.rfi_entries ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(body, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.blockers ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(ref, '') || ' ' || coalesce(title_en, '') || ' ' || coalesce(title_ar, '') || ' ' || coalesce(description, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.blocker_updates ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(note, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.inspection_requests ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(ref, '') || ' ' || coalesce(no_itp_reason, ''))) STORED;
+--> statement-breakpoint
+ALTER TABLE public.inspection_attempts ADD COLUMN search_words tsvector
+  GENERATED ALWAYS AS (public.search_vector_v1(coalesce(notes, '') || ' ' || coalesce(result_comment, '') || ' ' || coalesce(returned_reason, '') || ' ' || coalesce(sent_no_itp_reason, ''))) STORED;

@@ -1,6 +1,11 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { inspectionAttempts, inspectionRequests } from '../../../platform/database/schema/index.js';
-import type { SearchRecord, SearchSource } from '../../../platform/search/index.js';
+import {
+  childWords,
+  type SearchRecord,
+  type SearchSource,
+  storedWords,
+} from '../../../platform/search/index.js';
 import { reachOf, visibilityOf } from './inspection.access.js';
 import { readingOf } from './inspection.read.js';
 import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
@@ -47,16 +52,20 @@ export function inspectionSearchSource(repository: InspectionRepository): Search
     kind: 'inspection',
     recordType: 'wir',
     find: async (tx, { principal, projectId }, match) => {
-      const written = sql`(select string_agg(
-          concat_ws(' ', a.notes, a.result_comment, a.returned_reason, a.sent_no_itp_reason), ' ')
-        from ${inspectionAttempts} a where a.request_id = ${inspectionRequests.id})`;
       const candidates = await tx
         .select({ id: inspectionRequests.id })
         .from(inspectionRequests)
         .where(
           and(
             eq(inspectionRequests.projectId, projectId),
-            match(sql`${inspectionRequests.ref}`, inspectionRequests.noItpReason, written),
+            match(
+              inspectionRequests.ref,
+              storedWords(inspectionRequests),
+              childWords(
+                inspectionAttempts,
+                eq(inspectionAttempts.requestId, inspectionRequests.id),
+              ),
+            ),
           ),
         );
       if (candidates.length === 0) return [];

@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import type { SearchMatch, SearchRecord } from './search-source.js';
 
@@ -11,26 +11,29 @@ const queryOf = (q: string): SQL =>
 const vectorOf = (text: SQL): SQL =>
   sql`to_tsvector('public.pm_search', public.search_text_v1(left(${text}, ${sql.raw(String(MAX_INDEXED_CHARACTERS))})))`;
 
+/** The words the database keeps of a row of `table` (its generated `search_words` column). */
+export const storedWords = (table: SQLWrapper): SQL => sql`${table}.search_words`;
+
+/** The words of the rows of `table` that belong to a record, as one. */
+export const childWords = (table: SQLWrapper, belongs: SQL): SQL =>
+  sql`(select public.search_words_of(${table}.search_words) from ${table} where ${belongs})`;
+
 /**
  * The prefilter sees text the caller may not read, so it must only ever narrow by what more text
  * cannot turn false. A `-word` is the opposite: applied here, a hidden word would drop a record and
  * so be told to the caller. `querytree` leaves the negations out, and answers `T` when nothing is
  * left to narrow by. The whole query is applied later, to the readable text alone.
  */
-const mayHold = (document: SQL, q: string): SQL =>
-  sql`(select case narrow.tree
-      when 'T' then true
-      when '' then false
-      else ${vectorOf(document)} @@ narrow.tree::tsquery
-    end
-    from (select querytree(${queryOf(q)}) as tree) as narrow)`;
+const mayHold = (words: SQL, q: string): SQL => {
+  const tree = sql`(select querytree(${queryOf(q)}))`;
+  return sql`case ${tree} when 'T' then true when '' then false
+    else ${words} @@ ${tree}::tsquery end`;
+};
 
 export function searchMatch(q: string): SearchMatch {
-  return (reference, ...columns) => {
-    const words = [reference, ...columns].filter((column) => column !== undefined);
-    const document = sql`concat_ws(' ', ${sql.join(words, sql`, `)})`;
-    return sql`(${mayHold(document, q)} or public.search_code_match_v1(${reference}, ${q}))`;
-  };
+  return (reference, ...words) =>
+    sql`(${mayHold(sql.join(words, sql` || `), q)}
+      or public.search_code_match_v1(${reference}, ${q}))`;
 }
 
 export interface RankedRecord {

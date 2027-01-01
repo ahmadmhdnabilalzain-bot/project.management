@@ -10,14 +10,10 @@ export interface SearchViewer {
 }
 
 /**
- * The SQL condition "these columns match the query", for a source's prefilter. It may let more
- * through than the caller reads: {@link SearchSource.find} returns what the caller reads, and only
- * that text is matched again.
+ * A source's prefilter: whether a record's stored words may answer the query, or its reference
+ * holds it. `words` are `storedWords` and `childWords` of the record's own tables.
  */
-export type SearchMatch = (
-  reference: SQLWrapper,
-  ...columns: readonly (SQLWrapper | undefined)[]
-) => SQL;
+export type SearchMatch = (reference: SQLWrapper, ...words: SQLWrapper[]) => SQL;
 
 /** One record as the caller reads it. Nothing they may not read is in any field. */
 export interface SearchRecord {

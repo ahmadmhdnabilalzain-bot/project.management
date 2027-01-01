@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
-import type { SearchMatch } from '../../platform/search/index.js';
+import { childWords, type SearchMatch, storedWords } from '../../platform/search/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
@@ -249,14 +249,10 @@ export class BlockerRepository extends BlockerProjectReads {
     projectId: string,
     match: SearchMatch,
   ): Promise<readonly string[]> {
-    const notes = sql`(select string_agg(u.note, ' ') from ${blockerUpdates} u
-      where u.blocker_id = ${blockers.id})`;
     const words = match(
       blockers.ref,
-      blockers.titleEn,
-      blockers.titleAr,
-      blockers.description,
-      notes,
+      storedWords(blockers),
+      childWords(blockerUpdates, eq(blockerUpdates.blockerId, blockers.id)),
     );
     const rows = await tx
       .select({ id: blockers.id })

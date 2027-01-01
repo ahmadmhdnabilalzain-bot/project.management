@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import type { SearchSource } from '../../../platform/search/index.js';
+import { type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, submittalRevisions, submittals } from './submittal.schema.js';
@@ -20,14 +20,7 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
         .where(
           and(
             eq(submittals.projectId, projectId),
-            match(
-              submittals.ref,
-              submittalRevisions.titleEn,
-              submittalRevisions.titleAr,
-              submittalRevisions.specSection,
-              submittalRevisions.drawingRef,
-              submittalRevisions.countryOfOrigin,
-            ),
+            match(submittals.ref, storedWords(submittals), storedWords(submittalRevisions)),
           ),
         );
       if (candidates.length === 0) return [];

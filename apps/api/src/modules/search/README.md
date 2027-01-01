@@ -5,7 +5,9 @@ One search over every module of a project: `GET /v1/projects/{projectId}/search?
 ## How a record is found
 
 1. **Prefilter.** The module that owns the record looks for the words in its own tables, under row
-   security. This only narrows; it decides nothing.
+   security, in the `search_words` column the database keeps for each row. This only narrows; it
+   decides nothing. It reads text the caller may not, so it never applies a `-word`
+   (`querytree`): doing so would drop a record and tell the caller a word it cannot read.
 2. **Visibility.** The module gives back, of those records, only what the caller may read, by the
    rules of its own register and record page.
 3. **Match.** `platform/search/search-sql.ts` matches, ranks, counts and cuts snippets from that
@@ -17,8 +19,10 @@ a record is searchable the moment it is saved.
 
 ## Adding a kind
 
-Write a `SearchSource` beside the module's register (`<record>.search.ts`), register it in the
-module's `onModuleInit`, add the kind to `SEARCH_KINDS` in `@pm/contracts`, and add its case to
+Add a generated `search_words` column to the table in a migration (as the search migration does;
+it is not declared in the Drizzle schema, so that reading a row never loads it). Write a
+`SearchSource` beside the module's register (`<record>.search.ts`), register it in the module's
+`onModuleInit`, add the kind to `SEARCH_KINDS` in `@pm/contracts`, and add its case to
 `test/search.session.integration.test.ts`, which holds search to what the record's page answers.
 
 ## Words
@@ -36,5 +40,6 @@ its separators.
 
 ## Limits
 
-One query reads every candidate a module has; the cost grows with the number of matching records of
-the project. A stored index can be added behind the prefilter without changing steps 2 and 3.
+Every row a company holds is checked against its stored words, and each candidate's readable text
+is then matched again at about 0.2 ms a record. A word that thousands of records hold is therefore
+the slow case. An index cannot serve the prefilter under row security (ADR-0016, F10).

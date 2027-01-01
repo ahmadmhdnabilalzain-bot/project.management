@@ -1,6 +1,6 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { rfiEntries, rfis } from '../../../platform/database/schema/index.js';
-import type { SearchSource } from '../../../platform/search/index.js';
+import { childWords, type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { rfiAccess } from './rfi.access.js';
 import type { RfiRepository } from './rfi.repository.js';
 import { RFI_RECORD_TYPE } from './rfi.schema.js';
@@ -14,8 +14,6 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
     kind: 'rfi',
     recordType: RFI_RECORD_TYPE,
     find: async (tx, { principal, projectId }, match) => {
-      const entries = sql`(select string_agg(e.body, ' ') from ${rfiEntries} e
-        where e.rfi_id = ${rfis.id})`;
       const candidates = await tx
         .select({ id: rfis.id })
         .from(rfis)
@@ -23,13 +21,9 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
           and(
             eq(rfis.projectId, projectId),
             match(
-              sql`${rfis.ref}`,
-              rfis.subject,
-              rfis.question,
-              rfis.place,
-              rfis.drawingRef,
-              rfis.specSection,
-              entries,
+              rfis.ref,
+              storedWords(rfis),
+              childWords(rfiEntries, eq(rfiEntries.rfiId, rfis.id)),
             ),
           ),
         );

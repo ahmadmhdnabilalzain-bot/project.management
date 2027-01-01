@@ -1,6 +1,6 @@
 import { decide } from '@pm/policy';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { SearchSource } from '../../../platform/search/index.js';
+import { and, eq, inArray } from 'drizzle-orm';
+import { childWords, type SearchSource, storedWords } from '../../../platform/search/index.js';
 import * as repository from './drawing.repository.js';
 import { registerContext } from './drawing.resource.js';
 import { drawingRevisions, drawings } from './drawings.schema.js';
@@ -18,15 +18,17 @@ export function drawingSearchSource(): SearchSource {
       const resource = registerContext(principal, projectId);
       const { effect } = decide({ principal, permission: 'drawing:view', resource });
       if (effect !== 'allow') return [];
-      const sheets = sql`(select string_agg(r.sheet_number, ' ') from ${drawingRevisions} r
-        where r.drawing_id = ${drawings.id})`;
       const candidates = await tx
         .select({ id: drawings.id })
         .from(drawings)
         .where(
           and(
             eq(drawings.projectId, projectId),
-            match(drawings.ref, drawings.titleEn, drawings.titleAr, sheets),
+            match(
+              drawings.ref,
+              storedWords(drawings),
+              childWords(drawingRevisions, eq(drawingRevisions.drawingId, drawings.id)),
+            ),
           ),
         );
       if (candidates.length === 0) return [];
