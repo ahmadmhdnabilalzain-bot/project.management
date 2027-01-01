@@ -15,7 +15,7 @@ import {
   responsibilityRowSchema,
   retireResponsibilityRoute,
   type RetireResponsibilityRequest,
-} from './responsibility.contract.js';
+} from '@pm/contracts';
 import type { ResponsibilityRow, ResponsibilityViewer } from './responsibility.model.js';
 import type { ResponsibilityService } from './responsibility.service.js';
 

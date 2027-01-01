@@ -1,3 +1,4 @@
+import { RESPONSIBILITY_KINDS, RESPONSIBILITY_STATUSES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -21,12 +22,7 @@ import { participants } from './participants.js';
 import { locationNodes, wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
 
-export const RESPONSIBILITY_KINDS = [
-  'blocker_holder',
-  'escalation_contact',
-  'default_reviewer',
-] as const;
-export const RESPONSIBILITY_STATUSES = ['active', 'retired'] as const;
+export { RESPONSIBILITY_KINDS, RESPONSIBILITY_STATUSES };
 
 /** Stands for "the whole project" in the one-active-row index. */
 const NO_ZONE = sql.raw(`'00000000-0000-0000-0000-000000000000'::uuid`);

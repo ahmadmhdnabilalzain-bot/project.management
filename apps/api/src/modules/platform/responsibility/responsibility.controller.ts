@@ -20,7 +20,9 @@ import {
   type CreateResponsibilityRequest,
   createResponsibilityRequestSchema,
   createResponsibilityRoute,
-  idParamSchema,
+  getResponsibilityDirectoryRoute,
+  type ResponsibilityDirectory,
+  responsibilityIdSchema,
   type ListResponsibilityQuery,
   listResponsibilityQuerySchema,
   listResponsibilityRoute,
@@ -33,13 +35,14 @@ import {
   type RetireResponsibilityRequest,
   retireResponsibilityRequestSchema,
   retireResponsibilityRoute,
-} from './responsibility.contract.js';
+} from '@pm/contracts';
+import { ResponsibilityDirectoryReader } from './responsibility.directory.js';
 import { responsibilityForbidden } from './responsibility.errors.js';
 import type { ResponsibilityViewer } from './responsibility.model.js';
 import { responsibilityResource } from './responsibility.resource.js';
 import { ResponsibilityService } from './responsibility.service.js';
 
-const idPipe = new ZodValidationPipe(idParamSchema);
+const idPipe = new ZodValidationPipe(responsibilityIdSchema);
 
 const encodeCursor = (at: { createdAt: Date; id: string }): string =>
   Buffer.from(`${at.createdAt.toISOString()}|${at.id}`).toString('base64url');
@@ -47,7 +50,7 @@ const encodeCursor = (at: { createdAt: Date; id: string }): string =>
 function decodeCursor(cursor: string): { createdAt: Date; id: string } {
   const [instant = '', id = ''] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
   const createdAt = new Date(instant);
-  if (Number.isNaN(createdAt.getTime()) || !idParamSchema.safeParse(id).success) {
+  if (Number.isNaN(createdAt.getTime()) || !responsibilityIdSchema.safeParse(id).success) {
     throw new RequestValidationError([{ path: 'cursor', message: 'Not a cursor of this list.' }]);
   }
   return { createdAt, id };
@@ -60,6 +63,8 @@ export class ResponsibilityController {
     @Inject(ResponsibilityService) private readonly service: ResponsibilityService,
     @Inject(Database) private readonly database: Database,
     @Inject(ResponsibilityCommands) private readonly commands: ResponsibilityCommands,
+    @Inject(ResponsibilityDirectoryReader)
+    private readonly directories: ResponsibilityDirectoryReader,
   ) {}
 
   @Route(listResponsibilityRoute)
@@ -95,6 +100,15 @@ export class ResponsibilityController {
       this.service.suggest(tx, viewer, query),
     );
     return { outcome, rows: rows.map(toRowResponse) };
+  }
+
+  @Route(getResponsibilityDirectoryRoute)
+  @RequirePermission('responsibility:view', responsibilityResource)
+  directory(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<ResponsibilityDirectory> {
+    return this.scoped(request, projectId, (tx, viewer) => this.directories.read(tx, viewer));
   }
 
   @Route(createResponsibilityRoute)

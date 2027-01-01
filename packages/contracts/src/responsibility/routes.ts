@@ -1,16 +1,14 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
-import {
-  RESPONSIBILITY_KINDS,
-  RESPONSIBILITY_STATUSES,
-} from '../../../platform/database/schema/index.js';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
+import { RESPONSIBILITY_KINDS, RESPONSIBILITY_STATUSES } from './constants.js';
 
-export const MAX_LIST_LIMIT = 100;
-export const DEFAULT_LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 100;
+const DEFAULT_LIST_LIMIT = 50;
 /** The same bound as the CHECK constraints on `note` and `retired_reason`. */
 const MAX_NOTE = 280;
 
-export const idParamSchema = z.uuid();
+export const responsibilityIdSchema = z.uuid();
 const text = z.string().trim().min(1).max(MAX_NOTE);
 
 const oneScope = (body: { tradeId?: string | undefined; wbsNodeId?: string | undefined }) =>
@@ -128,6 +126,55 @@ export const resolveResponsibilityRoute = defineRoute({
   responses: { 200: { description: 'The suggestion.', schema: resolutionSchema }, ...common },
 });
 
+const name = {
+  nameEn: z.string(),
+  nameAr: z.string().nullable(),
+};
+const codedName = { id: z.uuid(), code: z.string(), ...name };
+
+/** The names behind the ids of the matrix, and what an editor can choose from. */
+export const responsibilityDirectorySchema = z.object({
+  me: z.object({
+    /** The company the caller acts for on this project. */
+    organisationId: z.uuid(),
+    /** Sees every row; any other company sees only the rows that name it. */
+    oversees: z.boolean(),
+    /** May add, change and retire rows. The server decides again on each write. */
+    mayEdit: z.boolean(),
+  }),
+  /** Appointments an editor may choose, and those on rows the caller sees. */
+  companies: z.array(
+    z.object({
+      participantId: z.uuid(),
+      organisationId: z.uuid(),
+      partyType: z.string(),
+      ...name,
+      /** An editor may name it on a row today. */
+      canBeNamed: z.boolean(),
+    }),
+  ),
+  trades: z.array(z.object({ ...codedName, canBeChosen: z.boolean() })),
+  packages: z.array(z.object({ ...codedName, canBeChosen: z.boolean() })),
+  locations: z.array(
+    z.object({ ...codedName, parentId: z.uuid().nullable(), canBeChosen: z.boolean() }),
+  ),
+  /** The project holds more packages or places than are listed here. */
+  truncated: z.boolean(),
+});
+export type ResponsibilityDirectory = z.infer<typeof responsibilityDirectorySchema>;
+
+export const getResponsibilityDirectoryRoute = defineRoute({
+  operationId: 'getResponsibilityDirectory',
+  method: 'get',
+  path: `${BASE}/directory`,
+  summary: 'The names behind the matrix and what can be chosen',
+  tags,
+  responses: {
+    200: { description: 'The names.', schema: responsibilityDirectorySchema },
+    ...common,
+  },
+});
+
 export const createResponsibilityRoute = defineRoute({
   operationId: 'createResponsibilityRow',
   method: 'post',
@@ -177,3 +224,12 @@ export const retireResponsibilityRoute = defineRoute({
     ...common,
   },
 });
+
+export const RESPONSIBILITY_ROUTES = [
+  listResponsibilityRoute,
+  resolveResponsibilityRoute,
+  getResponsibilityDirectoryRoute,
+  createResponsibilityRoute,
+  changeResponsibilityRoute,
+  retireResponsibilityRoute,
+] as const;

@@ -8,6 +8,8 @@ import { MoneyGuard } from '../../../platform/money-guard/index.js';
 import { ResponsibilityCommands } from './responsibility.commands.js';
 import { ResponsibilityController } from './responsibility.controller.js';
 import { ResponsibilityResolver } from './responsibility.port.js';
+import { ResponsibilityDirectoryReader } from './responsibility.directory.js';
+import { ResponsibilityDirectoryRepository } from './responsibility.directory.repository.js';
 import { ResponsibilityRepository } from './responsibility.repository.js';
 import { ResponsibilityService } from './responsibility.service.js';
 
@@ -46,6 +48,12 @@ import { ResponsibilityService } from './responsibility.service.js';
         service: ResponsibilityService,
         idempotency: IdempotencyService,
       ): ResponsibilityCommands => new ResponsibilityCommands(service, idempotency),
+    },
+    {
+      provide: ResponsibilityDirectoryReader,
+      inject: [ResponsibilityService],
+      useFactory: (service: ResponsibilityService): ResponsibilityDirectoryReader =>
+        new ResponsibilityDirectoryReader(service, new ResponsibilityDirectoryRepository()),
     },
     { provide: ResponsibilityResolver, useExisting: ResponsibilityService },
   ],
