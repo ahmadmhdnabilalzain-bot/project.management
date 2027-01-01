@@ -226,7 +226,7 @@ describe('refusing a file', () => {
     const text = new TextDecoder().decode(bytes).replace('Work A', 'Work é');
     const latin = Uint8Array.from(text, (character) => character.charCodeAt(0));
     const programme = readXer(latin);
-    expect(programme.warnings).toContainEqual({ code: 'NOT_UTF8', ref: '' });
+    expect(programme.warnings).toContainEqual({ code: 'NOT_UTF8', ref: 'windows-1252' });
     expect(programme.activities[0]?.name).toBe('Work é');
   });
 });

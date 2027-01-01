@@ -146,6 +146,11 @@ function writeFields(
   }
   if (changed('actualFinish') && (old !== undefined || activity.actualFinish !== null)) {
     date('ActualFinish', activity.actualFinish, '17:00');
+    // Project keeps these beside the date, and they must agree with it.
+    if (activity.actualFinish !== null) {
+      put(node, 'RemainingDuration', duration(0, minutesPerDay));
+      put(node, 'PercentComplete', '100');
+    } else if (old !== undefined) put(node, 'PercentComplete', '0');
   }
   if (
     changed('startNoEarlierThan', 'startNoLaterThan', 'finishNoEarlierThan', 'finishNoLaterThan')

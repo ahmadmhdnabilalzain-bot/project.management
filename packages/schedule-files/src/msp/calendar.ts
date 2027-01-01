@@ -1,7 +1,7 @@
 /** Project calendars: a week of day types, dated exceptions, and inheritance from a base. */
 import { fromEpochDay, toEpochDay, type IsoDate } from '@pm/progress';
 import { ScheduleFileError } from '../errors.js';
-import type { Report } from '../faults.js';
+import { refOf, type Report } from '../faults.js';
 import { FILE_LIMITS } from '../limits.js';
 import type { FileCalendar } from '../model.js';
 import { dayOf, textOf } from '../values.js';
@@ -16,26 +16,76 @@ interface Pattern {
 /** Day types are numbered from Sunday (1); ISO from Monday. */
 const isoOf = (dayType: number): number => ((dayType + 5) % 7) + 1;
 
-/** `budget` is how many more days the calendar may still write out. */
-function periodOf(
-  element: XmlElement | undefined,
-  ref: string,
-  report: Report,
-  budget: { days: number },
-): IsoDate[] {
+/** The first and last day of a period, empty when it is not one. */
+function periodOf(element: XmlElement | undefined, ref: string, report: Report): IsoDate[] {
   const from = dayOf(value(element, 'FromDate'));
   const to = dayOf(value(element, 'ToDate'));
   if (from === undefined || to === undefined || to < from) {
     report.fault('Calendar', ref, 'TimePeriod');
     return [];
   }
-  const length = toEpochDay(to) - toEpochDay(from) + 1;
+  return [from, to];
+}
+
+/** How many of `count` days may still be written out, taken from the calendar's budget. */
+function spend(budget: { days: number }, count: number): void {
   // Counted before the days are written out: the same period repeated costs the same again.
-  budget.days -= length;
+  budget.days -= Math.max(count, 1);
   if (budget.days < 0) {
     throw new ScheduleFileError('FILE_TOO_LARGE', 'A calendar has too many exception days.');
   }
-  return Array.from({ length }, (_, i) => fromEpochDay(toEpochDay(from) + i));
+}
+
+/** `Type` of an exception: none or "no type" is the whole period, once. */
+const ONCE = new Set(['', '9']);
+const DAILY = '1';
+const YEARLY_BY_DATE = '2';
+
+/** The same day of each year of the period; 29 February only where there is one. */
+function yearly(from: IsoDate, to: IsoDate): IsoDate[] {
+  const first = Number(from.slice(0, 4));
+  return Array.from({ length: Number(to.slice(0, 4)) - first + 1 }, (_, i) =>
+    dayOf(`${first + i}${from.slice(4)}`),
+  ).filter((day): day is IsoDate => day !== undefined && day <= to);
+}
+
+/** Whether the stated day and month of a yearly exception are those its period begins on. */
+function startsOnItsDay(element: XmlElement, from: IsoDate): boolean {
+  const states = (name: string, expected: number): boolean =>
+    value(element, name) === '' || Number(value(element, name)) === expected;
+  // `Month` counts from 0.
+  return (
+    states('MonthDay', Number(from.slice(8, 10))) && states('Month', Number(from.slice(5, 7)) - 1)
+  );
+}
+
+/** The days of one dated exception. A recurrence that is not understood is a fault. */
+function daysOf(
+  element: XmlElement,
+  ref: string,
+  report: Report,
+  budget: { days: number },
+): IsoDate[] {
+  const [from, to] = periodOf(child(element, 'TimePeriod'), ref, report);
+  if (from === undefined || to === undefined) return [];
+  const type = value(element, 'Type');
+  const every = Number(value(element, 'Period') || '1');
+  const stated = value(element, 'Occurrences');
+  const occurrences = stated === '' ? Infinity : Number(stated);
+  const whole = Number.isInteger(every) && every >= 1 && occurrences >= 1;
+  if (whole && (type === DAILY || (ONCE.has(type) && every === 1))) {
+    const length = toEpochDay(to) - toEpochDay(from) + 1;
+    const count = Math.min(Math.ceil(length / every), occurrences);
+    spend(budget, count);
+    return Array.from({ length: count }, (_, i) => fromEpochDay(toEpochDay(from) + i * every));
+  }
+  if (whole && type === YEARLY_BY_DATE && every === 1 && startsOnItsDay(element, from)) {
+    const days = yearly(from, to).slice(0, occurrences);
+    spend(budget, days.length);
+    return days;
+  }
+  report.fault('Calendar', ref, 'Type');
+  return [];
 }
 
 function assertDates(dates: Pattern['dates']): void {
@@ -48,7 +98,7 @@ function ownPattern(calendar: XmlElement, ref: string, report: Report): Pattern 
   const pattern: Pattern = { week: new Map(), dates: new Map() };
   const budget = { days: FILE_LIMITS.calendarDates as number };
   const except = (element: XmlElement, working: boolean): void => {
-    for (const day of periodOf(child(element, 'TimePeriod'), ref, report, budget)) {
+    for (const day of daysOf(element, ref, report, budget)) {
       pattern.dates.set(day, working);
     }
   };
@@ -77,6 +127,11 @@ export function readCalendars(
   if (listed.length > FILE_LIMITS.calendars) {
     throw new ScheduleFileError('FILE_TOO_LARGE', 'The file has too many calendars.');
   }
+  report.unique(
+    listed,
+    (c) => value(c, 'UID'),
+    (c, n) => ['Calendar', refOf(value(c, 'UID'), n), 'UID'],
+  );
   const elements = new Map(listed.map((c) => [value(c, 'UID'), c]));
   const resolved = new Map<string, Pattern>();
   const resolve = (key: string, seen: ReadonlySet<string>): Pattern => {
@@ -88,7 +143,7 @@ export function readCalendars(
       throw new ScheduleFileError('FILE_MALFORMED', 'Calendars are based on each other.');
     }
     const base = resolve(value(element, 'BaseCalendarUID'), new Set([...seen, key]));
-    const own = ownPattern(element, key, report);
+    const own = ownPattern(element, refOf(key, 0), report);
     const merged = {
       week: new Map([...base.week, ...own.week]),
       dates: new Map([...base.dates, ...own.dates]),
@@ -103,7 +158,7 @@ export function readCalendars(
       const { week, dates } = resolve(key, new Set());
       // A day nobody states follows the usual week of the product: Saturday and Sunday off.
       const weekdaysOff = [1, 2, 3, 4, 5, 6, 7].filter((day) => !(week.get(day) ?? day <= 5));
-      if (weekdaysOff.length > 6) report.fault('Calendar', key, 'WeekDays');
+      if (weekdaysOff.length > 6) report.fault('Calendar', refOf(key, 0), 'WeekDays');
       const datesWhere = (working: boolean): IsoDate[] =>
         [...dates]
           .filter(([, worked]) => worked === working)
