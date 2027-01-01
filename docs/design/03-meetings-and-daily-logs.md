@@ -371,6 +371,7 @@ The port `WeatherProvider.fetchObservations(sitePoint, since)` returns normalise
 - **Auto capture (AC-3).** When a report is opened, the server fills the summary from the observations of that Dubai calendar day: min and max temperature, max humidity and wind, total rain, events, observation count, station, distance and capture time. If no observation exists within `max_station_distance_m`, the summary stays empty.
 - **Manual override.** The author enters the values with a mandatory reason (non-blank, CHECK). The summary has `basis = 'manual'`, the report shows "manual weather" and the compliance view counts it (R-3).
 - **Typed weather before the report exists (built in M06-1a).** Weather is entered by hand in R1, so it has its own append-only table, `site_weather_entries` (WSH), one line of revisions per reporting organisation and site day, with a mandatory reason. Routes: `GET P/weather-entries` (`dsr:view`) and `PUT P/weather-entries/{date}` (`dsr:edit`). Only a reporting organisation writes (the main contractor unless the settings say otherwise), only its own line and only while its participation is active. `WeatherDays` lists these days apart, as `evidence_class = 'manual'`. Slice M06-6a fills the report's summary from the entry.
+- **Screens (built with the site settings).** `GET P/site-companies` (`dsr:view`) names the companies behind the ids: those with a login, and no removed one beyond those a setting or an entry still refers to. The weather screen shows station readings and typed entries as separate rows for each day, and marks the days that reach limits the reader enters; no default limit is shipped (R-31, and thresholds are contract terms).
 - **Submit** requires a summary of either basis (`DSR_WEATHER_MISSING`, AC-4). The database also refuses `submitted` without `weather_basis`.
 - **`WeatherDays.query(projectId, period, thresholds)`** (P-11, owner site, consumer spec 05) returns days that cross the thresholds, from provider observations only, plus a separate list of days whose report carries manual weather, marked `evidence_class = 'manual'`. Thresholds are contract terms owned by spec 05 and are arguments, not stored here.
 
@@ -491,6 +492,11 @@ The **configured issuer** rule, written out: the caller's `party_org_id` equals 
 engine has no deemed guard (request ER-1) and no `users_from_facts` assignee rule (ER-2). There is
 no transmittals module for the distribution of section 3.7. `meeting_series` has no minutes issuer
 or approver columns. Slice S6 has to add each of these or ship without the behaviour that needs it.
+
+**Who reads what of issued minutes (M06-3a).** Every company that gets the minutes, also one that is
+only tagged on an item, reads the whole attendee list. A stored attendee name is a copy: erasing a
+person does not reach it, which belongs on the list of questions for counsel. Who was given no copy,
+and why, is told to the company that runs the series alone, in the route and in the database.
 
 ### 3.6 Comment cycle
 

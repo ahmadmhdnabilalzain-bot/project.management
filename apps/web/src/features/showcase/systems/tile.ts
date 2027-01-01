@@ -30,8 +30,8 @@ export const tiles: readonly TileDef[] = [
           label: { en: 'systems specified', ar: 'نظامًا محددًا' },
         },
         line: {
-          en: `Waiting for your decision: ${String(mine)}`,
-          ar: `بانتظار قراركم: ${String(mine)}`,
+          en: `Systems with you: ${String(mine)}`,
+          ar: `أنظمة لديكم: ${String(mine)}`,
         },
         tone: 'neutral',
       };

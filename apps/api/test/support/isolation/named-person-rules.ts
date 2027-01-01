@@ -16,6 +16,8 @@ export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>
   'public.attendance_ingest': 'unreadable',
   'public.attendance_ingest_rejected': 'unreadable',
   'public.person_data_key': 'owner-only',
+  'public.person_document': 'owner-only',
+  'public.person_record': 'owner-only',
   'public.project_person': 'owner-only',
   'public.worker': 'owner-only',
 };
@@ -30,6 +32,9 @@ export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
     'a signed-in user invited to a meeting, never a worker: issued minutes name who attended',
   'public.grt_signature_event.subject_id':
     'the id of the grt_signed_subject row, the record that was signed, not of a person',
+  'public.drawing_pins.subject_id': 'the id of the record pinned on a drawing, not of a person',
+  'public.position_holder.contact_work_phone':
+    "the work number of a named contact on a seat of the organisation chart (seats refuse worker roles), shown as the holder's contact visibility allows",
 };
 
 /** A column that names a worker or carries their contact or identity data. */

@@ -115,11 +115,11 @@ describe('rules of a review', () => {
     expect(SUBMITTAL_STATES.filter(workMayProceed)).toEqual(['approved', 'approved_with_comments']);
   });
 
-  it('requires a comment for C and D only', () => {
+  it('requires a comment for B, C and D, as the engine does', () => {
     expect(commentRequired('revise_and_resubmit')).toBe(true);
     expect(commentRequired('rejected')).toBe(true);
     expect(commentRequired('approved')).toBe(false);
-    expect(commentRequired('approved_with_comments')).toBe(false);
+    expect(commentRequired('approved_with_comments')).toBe(true);
     expect(commentRequired('for_information')).toBe(false);
   });
 });

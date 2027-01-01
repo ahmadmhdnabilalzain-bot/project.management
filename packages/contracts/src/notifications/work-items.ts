@@ -36,6 +36,11 @@ export const WORK_KINDS = [
   'actionDo',
   /** An action their company checks: reported done, or the day of the check has come. */
   'actionCheck',
+  /** A request for information waits: to be answered, replied to, or closed. */
+  'rfiAnswer',
+  'rfiReply',
+  'rfiClose',
+  'rfiResend',
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 

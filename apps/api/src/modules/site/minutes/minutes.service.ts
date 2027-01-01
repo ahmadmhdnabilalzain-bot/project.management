@@ -61,7 +61,6 @@ const WRITABLE_IN = ['in_progress', 'held'] as const;
 const isWritableIn = (status: string): boolean =>
   (WRITABLE_IN as readonly string[]).includes(status);
 
-/** `ACT-<project>-<chair>-<series>-<seq>`, counted per series so that no number tells of others. */
 /** The minutes of one meeting: the issuing company's draft, and what it issued. */
 export class MinutesService {
   private readonly issuer: MinutesIssue;
@@ -257,11 +256,11 @@ export class MinutesService {
     projectId: string,
     row: MinutesRow,
   ): Promise<IssuedMinutesResponse> {
-    const mayGive =
-      mayIssueMinutes(principal, projectId) &&
-      (await this.runsSeriesOf(tx, projectId, row, principal.orgId));
+    const runsSeries = await this.runsSeriesOf(tx, projectId, row, principal.orgId);
+    const mayGive = runsSeries && mayIssueMinutes(principal, projectId);
     return presentMinutes(this.deps.minutes, tx, row, {
       today: await this.today(tx, projectId),
+      runsSeries,
       mayGive,
     });
   }

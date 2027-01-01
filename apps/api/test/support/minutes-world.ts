@@ -12,6 +12,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './auth-session-harness.js';
+import { dubaiDateOf } from '../../src/platform/calendar/civil-date.js';
 import { meetingNoticeDelivery } from './meeting-notices.js';
 import { type MigratedPostgres, startMigratedPostgres } from './migrated-postgres.js';
 import { type Person, seatsOn } from './seats.js';
@@ -27,8 +28,7 @@ export const TENANT = randomUUID();
 export const PROJECT = randomUUID();
 export const BASE = `/api/v1/projects/${PROJECT}`;
 const DAY = 86_400_000;
-export const inDays = (days: number) =>
-  new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+export const inDays = (days: number) => dubaiDateOf(new Date(Date.now() + days * DAY));
 
 export interface Party {
   readonly person: Person;

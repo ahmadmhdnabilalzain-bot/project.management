@@ -4,12 +4,21 @@ import { companyOf, toAction } from '../actions/action.view.js';
 import { companiesOf } from './domain/standing.js';
 import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 
+/** What the reader's company is to the series these minutes belong to. */
+export interface MinutesReader {
+  /** The day on site, which decides what is overdue. */
+  readonly today: string;
+  readonly runsSeries: boolean;
+  /** The reader may give a missing copy, once its company is active again. */
+  readonly mayGive: boolean;
+}
+
 /** One issued version as the scope of the transaction shows it, with the names it prints. */
 export async function presentMinutes(
   minutes: MinutesRepository,
   tx: TenantTransaction,
   row: MinutesRow,
-  { today, mayGive }: { readonly today: string; readonly mayGive: boolean },
+  { today, runsSeries, mayGive }: MinutesReader,
 ): Promise<IssuedMinutesResponse> {
   const items = await minutes.items(tx, row.id);
   const attendees = await minutes.attendees(tx, row.id);
@@ -21,7 +30,8 @@ export async function presentMinutes(
       )
     ).map((action) => [action.id, action]),
   );
-  const noCopies = await minutes.noCopies(tx, row.id);
+  // Who else was to get a copy, and how it stands, is the chair's business alone.
+  const noCopies = runsSeries ? await minutes.noCopies(tx, row.id) : [];
   const standings = companiesOf(await minutes.places(tx, row.projectId));
   const names = await minutes.companyNames(tx, [
     ...noCopies.map((entry) => entry.organisationId),

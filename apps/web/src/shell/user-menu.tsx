@@ -35,7 +35,7 @@ export function UserMenu() {
         onClick={toggle}
       >
         <Avatar name={fullName} />
-        <span className="max-md:hidden">
+        <span className="max-lg:hidden">
           <bdi>{displayName}</bdi>
         </span>
       </button>
@@ -44,7 +44,7 @@ export function UserMenu() {
           id={panelId}
           className="absolute end-0 top-full z-10 mt-1 w-72 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2 max-md:fixed max-md:inset-x-4 max-md:top-auto max-md:w-auto"
         >
-          <p className="px-3 pt-2 text-sm font-medium md:hidden">
+          <p className="px-3 pt-2 text-sm font-medium lg:hidden">
             <bdi>{displayName}</bdi>
           </p>
           {companies.length > 1 ? (

@@ -17,6 +17,30 @@ export class StaffRoleRemoval {
 
   async removeAllOf(tx: TenantTransaction, context: ActorContext, userId: string): Promise<void> {
     const removed = await this.repository.deleteStaffRolesOf(tx, userId, context.actorUserId);
+    await this.record(tx, context, userId, removed);
+  }
+
+  /** Before one membership ends, which the database refuses while it holds a staff role. */
+  async removeOfMembership(
+    tx: TenantTransaction,
+    context: ActorContext,
+    membershipId: string,
+    userId: string,
+  ): Promise<void> {
+    const removed = await this.repository.deleteStaffRolesOfMembership(
+      tx,
+      membershipId,
+      context.actorUserId,
+    );
+    await this.record(tx, context, userId, removed);
+  }
+
+  private async record(
+    tx: TenantTransaction,
+    context: ActorContext,
+    userId: string,
+    removed: readonly { membershipId: string; roleKey: string }[],
+  ): Promise<void> {
     for (const { membershipId, roleKey } of removed) {
       await this.audit.record(tx, {
         actorType: context.actorUserId === null ? 'system' : 'user',
