@@ -42,7 +42,7 @@ const own = (changes: Parameters<typeof detail>[0] = {}) =>
 /** A file of the revision as the attachment list gives it. */
 const upload = (
   filename: string,
-  status: 'clean' | 'infected' | 'quarantined' | 'scan_failed' | 'deleted',
+  status: 'clean' | 'infected' | 'quarantined' | 'scan_failed' | 'deleted' | 'pending_upload',
   refusalReason: 'encrypted' | null = null,
 ) => ({
   id: crypto.randomUUID(),
@@ -70,7 +70,7 @@ function fakeServer(
       case getDrawingRoute.operationId:
         return ok(shown);
       case listAttachmentsRoute.operationId:
-        return ok({ items: files, nextCursor: null });
+        return ok({ items: files.slice(0, Number(options.query?.['limit'])), nextCursor: null });
       case getDrawingConversionRoute.operationId:
         return ok({ conversion: null });
       case getDrawingRevisionFileRoute.operationId:
@@ -239,6 +239,32 @@ describe('a file the virus check refused', () => {
     },
   );
 
+  it('stays said while an upload that never arrived lies above the refused file', async () => {
+    const files = [
+      upload('abandoned.pdf', 'pending_upload'),
+      upload('late.pdf', 'infected'),
+      upload('plan-l3.pdf', 'clean'),
+    ];
+    await open(fakeServer(shown, undefined, files), [...EVERY, 'drawing:download']);
+
+    const refused = await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(refused).toHaveTextContent('late.pdf');
+    // The server holds the move back for the upload still on its way.
+    expect(screen.queryByRole('button', { name: needingTheFile })).toBeNull();
+    expect(screen.queryByText('This revision has no file yet.')).toBeNull();
+  });
+
+  it('finds the good file under more refused uploads than one page of ten', async () => {
+    const refusedOnes = Array.from({ length: 11 }, (_, n) =>
+      upload(`late-${String(n)}.pdf`, 'infected'),
+    );
+    const files = [...refusedOnes, upload('plan-l3.pdf', 'clean')];
+    await open(fakeServer(shown, undefined, files), [...EVERY, 'drawing:download']);
+
+    await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(screen.queryByText('This revision has no file yet.')).toBeNull();
+  });
+
   it('does not count a removed upload', async () => {
     const files = [upload('gone.pdf', 'deleted'), upload('late.pdf', 'infected')];
     await open(fakeServer(shown, undefined, files));
@@ -284,6 +310,18 @@ describe('a file the virus check refused', () => {
       expect(server.of(listAttachmentsRoute)).not.toHaveLength(0);
     });
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is not asked about once the revision has left work in progress', async () => {
+    const shared = revision({ container: 'shared', actions: [], publishedAt: null });
+    const server = fakeServer(own({ revisions: [shared], currentRevision: null }), undefined, [
+      upload('plan-l3.pdf', 'infected'),
+    ]);
+    await open(server);
+
+    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
+    expect(server.of(listAttachmentsRoute)).toHaveLength(0);
+    expect(screen.queryByText(/was refused/)).toBeNull();
   });
 
   it('is asked about by no other company', async () => {

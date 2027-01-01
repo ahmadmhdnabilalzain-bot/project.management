@@ -170,6 +170,9 @@ export function useSheetLink(
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
+/** The most the list gives: refused uploads may pile up over the one file that passed. */
+const FILES_ASKED = '200';
+
 /**
  * The newest upload of a work-in-progress revision, when it was refused. Asked only by the company
  * that uploads the revision's files: nobody else is told of another company's upload.
@@ -194,7 +197,7 @@ export function useRefusedFile(
       const { data, status } = await client.call(listAttachmentsRoute, {
         signal,
         params: { projectId },
-        query: { recordType: REVISION_RECORD_TYPE, recordId: asked ?? '', limit: '10' },
+        query: { recordType: REVISION_RECORD_TYPE, recordId: asked ?? '', limit: FILES_ASKED },
       });
       if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
       return refusedFile(data.items);
