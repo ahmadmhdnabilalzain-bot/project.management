@@ -10,6 +10,11 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 
 const WITH_SCOPE_CALLERS = [
+  // Handover: both controllers bind the participant scope the session built, unchanged. The file
+  // resolver binds tenant and project of the record scope; the provider is compared in code.
+  'modules/handover/closeout-item.controller.ts',
+  'modules/handover/closeout.attachments.ts',
+  'modules/handover/handover.controller.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',
@@ -162,6 +167,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',
+  // The S-curve: its read runs after the route guard, like the overview; the nightly reconcile is a
+  // system job without a party, and its one table is project scoped.
+  'modules/progress/series/series-read.service.ts',
+  'modules/progress/series/series-reconcile.ts',
   'modules/progress/weight-set.controller.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
   // of the authenticated principal (see below); ingest is a system context with no party binding.
@@ -188,6 +197,8 @@ const WITH_SCOPE_CALLERS = [
   // Runs the key row and the work in the scope of an already authorised request: the project of
   // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
+  // Search: the scope of the signed-in caller as the guard set it, company and seat included.
+  'modules/search/search.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
@@ -242,6 +253,8 @@ const WITH_SCOPE_CALLERS = [
 ];
 
 const PARTY_BINDING_FILES = [
+  // Compares the acting company with the item's provider; binds no party itself.
+  'modules/handover/closeout.attachments.ts',
   // The provisioning of the hosted demo, as above.
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory

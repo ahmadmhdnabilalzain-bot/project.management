@@ -6,6 +6,7 @@ import { ASSISTANT_CHAT_ROUTES, ASSISTANT_ROUTES } from './assistant/index.js';
 import { BLOCKER_ROUTES } from './blockers/index.js';
 import { HINT_ROUTES } from './hints/index.js';
 import type { RouteContract } from './route-contract.js';
+import { SEARCH_ROUTES } from './search/index.js';
 import {
   disabledModulesRoute,
   healthDetailsRoute,
@@ -34,4 +35,5 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...HINT_ROUTES,
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,
+  ...SEARCH_ROUTES,
 ];

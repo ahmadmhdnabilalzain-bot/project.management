@@ -18,6 +18,7 @@ export {
   type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
+export * from './chat.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
@@ -56,6 +57,7 @@ export {
 } from './progress-ledger.js';
 export * from './progress-import.js';
 export * from './progress-plan.js';
+export * from './progress-series.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -212,3 +214,11 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export {
+  closeoutItem,
+  closeoutItemDueChange,
+  closeoutItemRound,
+  closeoutItemRoundFile,
+  handoverAttestation,
+  handoverSettings,
+} from '../../../modules/handover/persistence/schema.js';

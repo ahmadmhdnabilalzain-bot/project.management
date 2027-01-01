@@ -10,6 +10,7 @@ import { BlockersModule } from './blockers/blockers.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
 import { FormsModule } from './forms/forms.module.js';
+import { HandoverModule } from './handover/handover.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HintsModule } from './hints/hints.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
@@ -24,6 +25,7 @@ import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RosterModule } from './roster/roster.module.js';
+import { SearchModule } from './search/search.module.js';
 import { SignaturesModule } from './signatures/signatures.module.js';
 import { SigningModule } from './signatures/signing.module.js';
 import { SiteModule } from './site/site.module.js';
@@ -60,6 +62,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'contracts', module: ContractsModule },
   { id: 'document-control', module: DocumentControlModule },
   { id: 'forms', module: FormsModule },
+  { id: 'handover', module: HandoverModule },
   { id: 'health', module: HealthModule },
   { id: 'hints', module: HintsModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
@@ -72,6 +75,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'quality', module: QualityModule },
   { id: 'responsibility', module: ResponsibilityModule },
   { id: 'roster', module: RosterModule },
+  { id: 'search', module: SearchModule },
   { id: 'signatures', module: SignaturesModule },
   { id: 'signatures', module: SigningModule },
   { id: 'site', module: SiteModule },
