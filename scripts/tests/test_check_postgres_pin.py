@@ -90,6 +90,26 @@ class PostgresPinTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn("without a digest", err)
 
+    def test_every_postgres_stage_in_any_spelling_is_compared(self):
+        for line in (
+            "FROM --platform=linux/amd64 postgres:18.6-alpine" + DIGEST,
+            "FROM docker.io/library/postgres:18.7-alpine" + OTHER_DIGEST,
+            "from postgres:18.7-alpine" + OTHER_DIGEST,
+        ):
+            with self.subTest(line):
+                root = self.tree()
+                with (root / cpp.ADMIN_FILE).open("a", encoding="utf-8") as file:
+                    file.write(line + "\n")
+                code, _, err = run_main(root)
+                self.assertEqual(code, 1)
+                self.assertIn(cpp.ADMIN_FILE, err)
+
+    def test_the_same_image_under_its_long_name_passes(self):
+        root = self.tree()
+        with (root / cpp.ADMIN_FILE).open("a", encoding="utf-8") as file:
+            file.write("FROM docker.io/library/postgres:18.7-alpine" + DIGEST + " AS again\n")
+        self.assertEqual(run_main(root)[0], 0)
+
     def test_a_deployed_image_without_a_digest_cannot_be_checked(self):
         self.assertEqual(run_main(self.tree(admin_digest=""))[0], 2)
         self.assertEqual(run_main(self.tree(digest=""))[0], 2)
