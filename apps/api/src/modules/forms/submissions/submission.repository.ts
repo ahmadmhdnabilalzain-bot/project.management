@@ -107,7 +107,7 @@ export class SubmissionRepository {
       )
       .orderBy(desc(formSubmissions.createdAt), desc(formSubmissions.id))
       .limit(limit);
-    return found.map(flat);
+    return (found as Selected[]).map(flat);
   }
 
   revisions(tx: TenantTransaction, submissionId: string): Promise<RevisionRow[]> {
@@ -154,7 +154,6 @@ export class SubmissionRepository {
   }
 }
 
-const flat = <T extends { row: SubmissionRow; versionStatus: string }>({
-  row,
-  ...joined
-}: T): SubmissionListRow => ({ ...row, ...joined }) as unknown as SubmissionListRow;
+type Selected = { readonly row: SubmissionRow } & Omit<SubmissionListRow, keyof SubmissionRow>;
+
+const flat = ({ row, ...joined }: Selected): SubmissionListRow => ({ ...row, ...joined });

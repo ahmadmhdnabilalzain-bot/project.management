@@ -334,6 +334,23 @@ describe('filling in a form', () => {
     ).rejects.toThrow(/never change/);
   });
 
+  it('does_not_take_the_signature_asked_for_another_form', async () => {
+    const signed = await draft(answers());
+    const other = await draft(answers({ walkways_clear: { value: 'no', note: 'Blocked.' } }));
+    await stepUp(filler);
+    const shown = await challenge(other.id, other.rowVersion);
+    const { challengeId } = formSignatureChallengeResponseSchema.parse(shown.json());
+    const response = await send(
+      filler,
+      'POST',
+      `/form-submissions/${signed.id}/submit`,
+      { signature: signature(challengeId) },
+      signed.rowVersion,
+    );
+    expect(response.statusCode, response.body).toBe(404);
+    expect((await read(filler, signed.id)).status).toBe('draft');
+  });
+
   it('is_corrected_by_a_new_revision_that_keeps_the_first', async () => {
     const made = await draft(answers());
     const first = await submit(made.id);

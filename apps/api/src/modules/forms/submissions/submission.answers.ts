@@ -77,8 +77,10 @@ export function checkAnswers(
   const typed = eachAnswer(compiled.definition, input)
     .filter(({ field }) => field.type === 'signature')
     .map(({ path }) => ({ path, code: ANSWER_CODES.notAllowed }));
-  const values = { ...result.values };
-  for (const field of signatureFields(compiled.definition)) delete values[field.key];
+  const signatures = new Set(signatureFields(compiled.definition).map((field) => field.key));
+  const values = Object.fromEntries(
+    Object.entries(result.values).filter(([key]) => !signatures.has(key)),
+  );
   return { values, issues: [...result.issues, ...typed] };
 }
 

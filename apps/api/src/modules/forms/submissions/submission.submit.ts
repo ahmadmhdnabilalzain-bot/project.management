@@ -150,7 +150,7 @@ export class SubmissionSubmitService {
     const at = clock.now();
     const checked = await content.check(tx, before, before.draftValues ?? {}, 'lock', at);
     const permission = this.signerPermission(context, before);
-    const signature = await this.sign(tx, context, permission, input, request);
+    const signature = await this.sign(tx, context, id, permission, input, request);
     const revisionNo = before.revisionNo + 1;
     // The revision first: a submitted form is never without what was submitted.
     await tx.insert(formSubmissionRevisions).values({
@@ -221,6 +221,7 @@ export class SubmissionSubmitService {
   private async sign(
     tx: TenantTransaction,
     context: SubmissionContext,
+    id: string,
     permission: Permission | null,
     { signature }: SubmitFormRequest,
     request: SigningRequest,
@@ -248,6 +249,8 @@ export class SubmissionSubmitService {
       },
       {
         stepId: null,
+        // A challenge asked for another form is refused before that form is read.
+        record: { recordType: FORM_SUBMISSION_RECORD_TYPE, recordId: id },
         permission,
         minimumAcr: DEFAULT_SIGNING_ACR,
         signature,

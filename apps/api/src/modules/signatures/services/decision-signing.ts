@@ -11,15 +11,19 @@ import type { CommitRequest, CommitService, CommittedSignature } from './commit.
 /** The level a signature needs when its template step names none (RULINGS §25). */
 export const DEFAULT_SIGNING_ACR: AcrLevel = 'pm-mfa';
 
-export interface DecisionToCommit extends DecisionToSign {
-  /** Null for a signature outside a workflow step, such as a submitted form. */
-  readonly stepId: string | null;
-  readonly permission: CommitRequest['permission'];
-  readonly minimumAcr: AcrLevel;
-  readonly signature: DecisionSignature;
-  /** The client's address as the server saw it. */
-  readonly address: string;
-}
+/** What ties the challenge to the act: the step, or outside one (a submitted form) the record. */
+type SignedAct =
+  | { readonly stepId: string; readonly record?: never }
+  | { readonly stepId: null; readonly record: NonNullable<CommitRequest['record']> };
+
+export type DecisionToCommit = DecisionToSign &
+  SignedAct & {
+    readonly permission: CommitRequest['permission'];
+    readonly minimumAcr: AcrLevel;
+    readonly signature: DecisionSignature;
+    /** The client's address as the server saw it. */
+    readonly address: string;
+  };
 
 export interface DecisionSigningDependencies {
   readonly commits: Pick<CommitService, 'commit' | 'recordAudit'>;
@@ -62,6 +66,7 @@ export class DecisionSigning {
         mark: signature.mark,
         minimumAcr: decision.minimumAcr,
         stepId: decision.stepId,
+        ...(decision.record === undefined ? {} : { record: decision.record }),
         outcome: decision.outcome,
         commentSha256: decision.commentSha256,
         resubmissionDueOn: decision.resubmissionDueOn,

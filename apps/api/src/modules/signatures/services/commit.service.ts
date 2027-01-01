@@ -31,6 +31,12 @@ export interface CommitRequest extends DecisionToSign {
   readonly challengeId: string;
   /** The step being decided, which the challenge must be for; null outside a step. */
   readonly stepId: string | null;
+  /**
+   * The record being acted on: a challenge for another one is refused before it is read. A step
+   * fixes its own record; outside one nothing else ties the challenge to the act, so a route
+   * always gives it (`DecisionSigning` demands it by type).
+   */
+  readonly record?: { readonly recordType: string; readonly recordId: string };
   /** The permission the signer acts with, which picks the role the statement names. */
   readonly permission: Permission;
   readonly localeShown: 'en' | 'ar';
@@ -149,7 +155,11 @@ export class CommitService {
     const stepId = (challenge?.context as { stepId: string | null } | undefined)?.stepId;
     // Before the record is loaded and locked: a challenge for another step would lock another
     // record after the engine's lock of this one.
-    if (challenge?.projectId !== scope.projectId || stepId !== request.stepId) {
+    if (
+      challenge?.projectId !== scope.projectId ||
+      stepId !== request.stepId ||
+      !isFor(challenge, request.record)
+    ) {
       throw refused('NOT_FOUND', request.minimumAcr);
     }
     const found = await this.dependencies.records.find(challenge.recordType)?.load(tx, {
@@ -216,6 +226,10 @@ export class CommitService {
     }
   }
 }
+
+const isFor = (challenge: ChallengeRow, record: CommitRequest['record']): boolean =>
+  record === undefined ||
+  (challenge.recordType === record.recordType && challenge.recordId === record.recordId);
 
 function refused(refusal: CommitRefusal, minimumAcr: AcrLevel): Error {
   switch (refusal) {
