@@ -136,6 +136,7 @@
     "STEP_UP_REQUIRED": "أكدوا هويتكم للمتابعة.",
     "ASSISTANT_NOT_ENABLED": "المساعد غير مفعّل هنا.",
     "ASSISTANT_BUDGET_EXHAUSTED": "استُنفدت ميزانية المساعد لهذا الشهر.",
+    "ASSISTANT_TURN_IN_PROGRESS": "لا يزال سؤالك السابق قيد الإجابة. انتظر قليلاً.",
     "AI_STATEMENT_NOT_ACCEPTED": "وافقوا على بيان المعالجة الحالي قبل تفعيل المساعد.",
     "AI_GOVERNMENT_APPROVAL_REQUIRED": "الذكاء الاصطناعي متوقف لدى الجهات الحكومية ولا يمكن تفعيله.",
     "AI_BUDGET_REQUIRED": "حددوا ميزانية شهرية أكبر من صفر قبل تفعيل المساعد.",

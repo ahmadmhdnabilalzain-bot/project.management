@@ -4,12 +4,16 @@
  */
 import { ASSISTANT_LIMITS } from '@pm/contracts';
 import { safeText } from '../answer/text-safety.js';
-import { DATA_CLASSES, type ToolReading, type ToolRecord } from './tool.js';
+import {
+  DATA_CLASSES,
+  type ToolReading,
+  type ToolRecord,
+} from '../../../platform/assistant-tools/tool.js';
 
 export interface SafeReading {
   readonly scope: ToolReading['scope'];
   readonly records: readonly ToolRecord[];
-  readonly total: number;
+  readonly more: boolean;
   /** Records above the tenant's class ceiling. */
   readonly withheld: number;
 }
@@ -40,7 +44,7 @@ export function guardReading(reading: ToolReading, maxClass: 'S1' | 'S2'): SafeR
   return {
     scope: reading.scope,
     records: allowed.slice(0, ASSISTANT_LIMITS.rowsPerToolCall).map(safeRecord),
-    total: reading.total,
+    more: reading.more || allowed.length > ASSISTANT_LIMITS.rowsPerToolCall,
     withheld: reading.records.length - allowed.length,
   };
 }
@@ -57,8 +61,7 @@ export function envelopeOf(
       tool,
       asOf: asOf.toISOString(),
       scope: reading.scope.en,
-      total: reading.total,
-      truncated: reading.total > shown.length + reading.withheld,
+      truncated: reading.more || shown.length < reading.records.length,
       withheld: reading.withheld,
       records: shown.map(({ dataClass: _class, path: _path, facts, ...record }) => ({
         ...record,

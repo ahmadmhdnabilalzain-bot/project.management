@@ -30,7 +30,7 @@ export PGOPTIONS="--client-min-messages=warning"
 
 TENANT=10000000-0000-4000-8000-000000000001
 # What a copy does not carry: who may connect (infra/neon/01-app-roles.sql, 02-keycloak-role.sql).
-APP_CONNECTS="pm_app, pm_relay, pm_timer, pm_auditor, pm_workflow_definer, pm_attachment_sweeper, pm_grant_definer, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party"
+APP_CONNECTS="pm_app, pm_relay, pm_timer, pm_auditor, pm_workflow_definer, pm_attachment_sweeper, pm_grant_definer, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party, pm_assistant_purge"
 WAIT_SECONDS=${DEMO_WAIT_SECONDS:-180}
 
 sql() { # database, statements

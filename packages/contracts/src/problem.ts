@@ -188,6 +188,8 @@ export const PROBLEM_CODES = {
   assistantNotEnabled: 'ASSISTANT_NOT_ENABLED',
   /** 422: this month's AI budget of the installation is used up. */
   assistantBudgetExhausted: 'ASSISTANT_BUDGET_EXHAUSTED',
+  /** 422: the person's previous question is still being answered. */
+  assistantTurnInProgress: 'ASSISTANT_TURN_IN_PROGRESS',
   /** 422: AI is switched on without accepting the current processing statement. */
   aiStatementNotAccepted: 'AI_STATEMENT_NOT_ACCEPTED',
   /** 422: a government client's installation cannot switch AI on. */

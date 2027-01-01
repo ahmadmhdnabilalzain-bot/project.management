@@ -5,6 +5,7 @@ export {
   aiFeatureSettings,
   aiProjectFeatureSettings,
 } from './assistant.js';
+export { assistantConversations, assistantTurns } from './assistant-conversations.js';
 export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,

@@ -38,6 +38,7 @@ export class AiBudgetService {
       await repository.insertReservation(tx, {
         tenantId: turn.tenantId,
         turnId: turn.turnId,
+        askedBy: turn.userId,
         periodId,
         amountMicroUsd: amount,
         expiresAt: new Date(this.now().getTime() + ttl),

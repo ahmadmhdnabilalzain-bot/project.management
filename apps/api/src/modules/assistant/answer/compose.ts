@@ -4,7 +4,7 @@
  * is written here from the records themselves. What cannot be shown that way is "I do not know".
  */
 import { recordKey, type ToolExecutor } from '../tools/tool-executor.js';
-import type { Bilingual, ToolRecord } from '../tools/tool.js';
+import type { Bilingual, ToolRecord } from '../../../platform/assistant-tools/tool.js';
 import {
   DECLINES,
   type Decline,
@@ -53,13 +53,17 @@ function citedIn(draft: string, known: AnswerSource['records']) {
   return { records, ungrounded: named.size - records.length };
 }
 
+const isEmpty = ({ records, more, withheld }: AnswerSource['readings'][number]): boolean =>
+  records.length === 0 && !more && withheld === 0;
+
 /** What the reads themselves have to say, whatever the model chose. */
 function limitsOf({ readings, failed }: AnswerSource, asOf: Date): AnswerPart[] {
   const parts: AnswerPart[] = [];
   // A failed read could have been the one that held it: then nothing is claimed to be absent.
   if (!failed) {
-    for (const { scope, total, withheld } of readings) {
-      if (total === 0 && withheld === 0) {
+    for (const reading of readings) {
+      const { scope } = reading;
+      if (isEmpty(reading)) {
         parts.push({ kind: 'nothing_recorded', text: nothingRecorded(scope, asOf) });
       }
     }
@@ -68,11 +72,9 @@ function limitsOf({ readings, failed }: AnswerSource, asOf: Date): AnswerPart[] 
   if (withheld > 0) {
     parts.push({ kind: 'notice', code: 'withheld', text: withheldNotice(withheld) });
   }
-  for (const reading of readings) {
-    const seen = reading.records.length + reading.withheld;
-    if (reading.total > seen) {
-      const text = truncatedNotice(reading.records.length, reading.total);
-      parts.push({ kind: 'notice', code: 'truncated', text });
+  for (const { records, more } of readings) {
+    if (more) {
+      parts.push({ kind: 'notice', code: 'truncated', text: truncatedNotice(records.length) });
     }
   }
   if (failed) parts.push(notice('could_not_read'));
@@ -92,8 +94,7 @@ export function composeAnswer(draft: string, source: AnswerSource, asOf: Date): 
   // Rows that were read but not chosen are not an absence: then the answer is that we do not know.
   const answered = records.length > 0 || decline !== undefined;
   const explained =
-    limits.some((part) => part.kind === 'nothing_recorded') &&
-    source.readings.every((reading) => reading.total === 0);
+    limits.some((part) => part.kind === 'nothing_recorded') && source.readings.every(isEmpty);
   if (!answered && !explained) parts.unshift(notice('dont_know'));
   return { parts, asOf: asOf.toISOString(), ungrounded };
 }

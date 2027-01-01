@@ -1,3 +1,6 @@
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { Database } from '../../platform/database/database.js';
+import { inspectionListTool } from './inspections/inspection.assistant-tool.js';
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { systemClock } from '../../platform/events/clock.js';
@@ -136,9 +139,13 @@ export class QualityModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(InspectionReads) private readonly reads: InspectionReads,
+    @Inject(Database) private readonly database: Database,
   ) {}
 
   onModuleInit(): void {
+    this.tools.register(inspectionListTool(this.reads, this.database));
     this.workflows.register(inspectionRegistration(this.inspections));
   }
 }

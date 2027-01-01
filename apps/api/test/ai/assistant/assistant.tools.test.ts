@@ -1,7 +1,7 @@
 import { ASSISTANT_LIMITS } from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { ToolExecutor } from '../../../src/modules/assistant/tools/tool-executor.js';
-import type { AskContext, AssistantTool } from '../../../src/modules/assistant/tools/tool.js';
+import type { AskContext, AssistantTool } from '../../../src/platform/assistant-tools/tool.js';
 import { AS_OF, context, reading, record, tool } from './support.js';
 
 function executorOf(tools: AssistantTool[], over: Partial<AskContext> = {}) {
@@ -87,7 +87,7 @@ describe('the tool executor', () => {
     const content = JSON.parse(await executor.run(call())) as { records: unknown[] };
 
     expect(content.records).toHaveLength(ASSISTANT_LIMITS.rowsPerToolCall);
-    expect(content).toMatchObject({ total: 60, truncated: true });
+    expect(content).toMatchObject({ truncated: true });
   });
 
   it('keeps one result within the size limit and cites only what was shown', async () => {

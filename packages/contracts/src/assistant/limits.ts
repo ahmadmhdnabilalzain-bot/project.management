@@ -28,5 +28,10 @@ export const ASSISTANT_LIMITS = {
   reservationTtlSeconds: 180,
   toolResultCharacters: 12_000,
   titleCharacters: 200,
+  /** A conversation is named after its first question. */
+  conversationTitleCharacters: 80,
+  /** Earlier questions of the conversation the model is given. */
+  historyTurns: 10,
+  turnsPerHour: 60,
   longTextCharacters: 1_500,
 } as const;

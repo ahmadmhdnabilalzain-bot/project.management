@@ -13,3 +13,24 @@ export const installationAiSettings: ResourceResolver = (request) => {
   const host = company?.roles.includes('tenant_admin') === true;
   return { tenantId: principal.tenantId, ...(host ? { ownerOrgId: company.orgId } : {}) };
 };
+
+/**
+ * The chat is the person's own, on the project that is open: every seat that holds
+ * `ai_assistant:use` asks, and what it reads is decided by each module's own rules.
+ */
+export const projectAssistant: ResourceResolver = (request) => {
+  const principal = getRequestPrincipal(request);
+  const { projectId } = request.params as { projectId?: string };
+  if (principal === undefined || projectId === undefined) return undefined;
+  const [seat] = principal.assignments;
+  const discipline = seat?.disciplines === 'all' ? undefined : seat?.disciplines?.[0];
+  const locationPath = seat?.locationPrefixes === 'all' ? undefined : seat?.locationPrefixes?.[0];
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    ownerOrgId: principal.orgId,
+    assignedOrgId: principal.orgId,
+    ...(discipline === undefined ? {} : { discipline }),
+    ...(locationPath === undefined ? {} : { locationPath }),
+  };
+};

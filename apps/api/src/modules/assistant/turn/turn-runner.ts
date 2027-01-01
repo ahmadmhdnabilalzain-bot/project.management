@@ -39,6 +39,8 @@ export interface TurnDependencies extends ExecutorDependencies {
   /** The switches as they are now: a turn checks them itself, so no caller can forget to. */
   readonly gate: GateInput;
   readonly model: AssistantModelPort;
+  /** Earlier questions of the conversation and what was listed for them, oldest first. */
+  readonly history?: readonly ModelMessage[];
   readonly budget: Pick<AiBudgetService, 'reserve' | 'settle' | 'release'>;
   /** Told of a provider failure, which the user only sees as "unavailable". */
   readonly onModelError: (error: ModelUnavailableError) => void;
@@ -77,7 +79,7 @@ class Conversation {
     private readonly executor: ToolExecutor,
     question: string,
   ) {
-    this.messages = [{ role: 'user', text: question }];
+    this.messages = [...(deps.history ?? []), { role: 'user', text: question }];
     this.deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? ASSISTANT_LIMITS.turnTimeoutMs);
   }
 

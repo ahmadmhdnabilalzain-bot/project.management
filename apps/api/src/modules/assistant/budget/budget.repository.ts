@@ -2,7 +2,7 @@
  * The monthly budget (design §2.2). Every change of a period is one conditional statement, and a
  * reservation row changes state once: it decides, and the period follows only when it changed.
  */
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, count, eq, gt, lt, sql } from 'drizzle-orm';
 import { ASSISTANT_FEATURE, ASSISTANT_STATEMENT_VERSION } from '@pm/contracts';
 import {
   aiBudgetPeriods,
@@ -155,5 +155,16 @@ export class AiBudgetRepository {
       )
       .limit(limit);
     return rows.map((row) => row.turnId);
+  }
+
+  /** How many turns this person has started since `since`, whatever became of them. */
+  async askedSince(tx: TenantTransaction, userId: string, since: Date): Promise<number> {
+    const [row] = await tx
+      .select({ asked: count() })
+      .from(aiBudgetReservations)
+      .where(
+        and(eq(aiBudgetReservations.askedBy, userId), gt(aiBudgetReservations.reservedAt, since)),
+      );
+    return row?.asked ?? 0;
   }
 }

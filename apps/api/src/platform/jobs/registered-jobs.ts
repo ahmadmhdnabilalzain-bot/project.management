@@ -1,3 +1,4 @@
+import { assistantRetentionJob } from '../../modules/assistant/chat/retention.job.js';
 import { aiBudgetSweepJob } from '../../modules/assistant/budget/budget-sweep.job.js';
 import { attachmentRescanJob } from '../../modules/attachments/attachment.rescan.job.js';
 import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
@@ -15,6 +16,7 @@ import type { JobDefinition } from './define-job.js';
  */
 export const REGISTERED_JOBS: readonly JobDefinition[] = [
   aiBudgetSweepJob,
+  assistantRetentionJob,
   attachmentOrphanSweepJob,
   attachmentRescanJob,
   contactErasureJob,

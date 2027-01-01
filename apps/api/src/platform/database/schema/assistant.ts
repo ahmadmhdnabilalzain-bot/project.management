@@ -139,6 +139,8 @@ export const aiBudgetReservations = pgTable(
   {
     tenantId: tenantIdColumn(),
     turnId: uuid('turn_id').notNull(),
+    /** Who asked: counted for the hourly limit, which deleting a conversation must not reset. */
+    askedBy: uuid('asked_by'),
     periodId: uuid('period_id').notNull(),
     amountMicroUsd: microUsd('amount_micro_usd'),
     state: text('state').notNull().default('reserved'),
@@ -157,6 +159,7 @@ export const aiBudgetReservations = pgTable(
     index('ai_budget_reservations_open_idx')
       .on(table.tenantId, table.expiresAt)
       .where(sql`${table.state} = 'reserved'`),
+    index('ai_budget_reservations_asked_idx').on(table.tenantId, table.askedBy, table.reservedAt),
     check('ai_budget_reservations_state_valid', inList(table.state, AI_RESERVATION_STATES)),
     check('ai_budget_reservations_amount_positive', sql`${table.amountMicroUsd} > 0`),
     tenantPolicy(table),

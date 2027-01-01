@@ -6,7 +6,11 @@ import { ASSISTANT_LIMITS } from '@pm/contracts';
 import { z } from 'zod';
 import type { ToolCall, ToolDefinition } from '../model/model.port.js';
 import { envelopeOf, guardReading, type SafeReading } from './envelope.js';
-import type { AskContext, AssistantTool, ToolRecord } from './tool.js';
+import type {
+  AskContext,
+  AssistantTool,
+  ToolRecord,
+} from '../../../platform/assistant-tools/tool.js';
 
 export type ToolOutcome = 'read' | 'refused' | 'invalid_arguments' | 'failed' | 'over_limit';
 

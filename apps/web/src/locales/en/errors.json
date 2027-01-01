@@ -136,6 +136,7 @@
     "STEP_UP_REQUIRED": "Confirm your identity to continue.",
     "ASSISTANT_NOT_ENABLED": "The assistant is not switched on here.",
     "ASSISTANT_BUDGET_EXHAUSTED": "This month’s budget of the assistant is used up.",
+    "ASSISTANT_TURN_IN_PROGRESS": "Your last question is still being answered. Wait a moment.",
     "AI_STATEMENT_NOT_ACCEPTED": "Accept the current processing statement before switching the assistant on.",
     "AI_GOVERNMENT_APPROVAL_REQUIRED": "AI is off for government clients and cannot be switched on.",
     "AI_BUDGET_REQUIRED": "Set a monthly budget above zero before switching the assistant on.",
