@@ -35,6 +35,7 @@ import {
   type ReviewQueueQuery,
   reviewQueueQuerySchema,
   reviewQueueRoute,
+  type ReviewQueue,
 } from '@pm/contracts';
 import { listAttendanceEvents, listWaitingEntries } from './attendance-event.list.js';
 import { attendanceEntryResource, attendanceEventsResource } from './attendance-event.resource.js';
@@ -99,7 +100,7 @@ export class AttendanceEventController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', uuidPipe) projectId: string,
     @Query(new ZodValidationPipe(reviewQueueQuerySchema)) query: ReviewQueueQuery,
-  ): Promise<AttendanceEventList> {
+  ): Promise<ReviewQueue> {
     const page = await listWaitingEntries(this.database, this.cursors, principal, projectId, query);
     if (page.nextCursor !== null) {
       reply.header(

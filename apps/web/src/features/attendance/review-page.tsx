@@ -1,4 +1,4 @@
-import type { AttendanceEvent } from '@pm/contracts';
+import type { ReviewEntry } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState, PageHeader, Skeleton } from '../../components/ui';
@@ -23,11 +23,11 @@ export function ReviewPage() {
   const can = useCan();
   const names = useNames(useHeadcount(user, projectId).data);
   const queue = useReviewQueue(user, projectId);
-  const [open, setOpen] = useState<{ entry: AttendanceEvent; decision: Decision }>();
+  const [open, setOpen] = useState<{ entry: ReviewEntry; decision: Decision }>();
   const entries = queue.data?.pages.flatMap((page) => page.data);
 
-  const who = (entry: AttendanceEvent) => entry.person?.fullName ?? t('names.unnamed');
-  const what = (entry: AttendanceEvent) =>
+  const who = (entry: ReviewEntry) => entry.person?.fullName ?? t('names.unnamed');
+  const what = (entry: ReviewEntry) =>
     t(`review.${entry.direction}`, { time: format.dateTime(new Date(entry.deviceTime)) });
 
   return (
@@ -64,8 +64,9 @@ export function ReviewPage() {
                   <bdi>{what(entry)}</bdi>
                   {entry.entryReason && <bdi>{t(`review.entryReason.${entry.entryReason}`)}</bdi>}
                 </span>
+                {entry.typedByYou && <span className="text-sm">{t('review.ownEntry')}</span>}
               </div>
-              {can(ATTENDANCE_PERMISSIONS.decide) && (
+              {can(ATTENDANCE_PERMISSIONS.decide) && !entry.typedByYou && (
                 <div className="flex gap-2">
                   <Button
                     variant="secondary"

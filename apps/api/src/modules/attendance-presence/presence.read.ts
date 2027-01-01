@@ -28,6 +28,7 @@ import type {
   Manpower,
   Muster,
   Presence,
+  UnverifiedReason,
   PresenceQuery,
   Present,
 } from '@pm/contracts';
@@ -155,7 +156,10 @@ export class PresenceReads {
       accountedFor: lists.accountedFor.map(toPresent).sort(newestFirst),
       lowAssurance: lists.lowAssurance.map(toPresent).sort(newestFirst),
       unconfirmed: lists.unconfirmed
-        .map((swipe) => ({ ...toPresent(swipe), reason: swipe.unverifiedReason }))
+        .map((swipe) => ({
+          ...toPresent(swipe),
+          reason: swipe.unverifiedReason as UnverifiedReason | null,
+        }))
         .sort(newestFirst),
       readAll: complete,
     };

@@ -8,12 +8,6 @@ import { useCosign } from './queries';
 
 export type Decision = 'confirmed' | 'rejected';
 
-/** What the server's refusal means for this page; anything else keeps the problem's own words. */
-const REFUSALS: Readonly<Record<string, 'ownEntry' | 'decided'>> = {
-  [PROBLEM_CODES.forbidden]: 'ownEntry',
-  [PROBLEM_CODES.conflict]: 'decided',
-};
-
 /** A decision cannot be taken back, so it is asked for once more, with the entry in front. */
 export function DecideDialog({
   projectId,
@@ -34,7 +28,10 @@ export function DecideDialog({
   const form = useId();
   const [reason, setReason] = useState('');
   const [isTried, setTried] = useState(false);
-  const refusal = command.error instanceof ApiError ? REFUSALS[command.error.code] : undefined;
+  // Only a conflict has one meaning here. A refusal of permission keeps the server's own words:
+  // a suspended company, a lost membership and a lost right all answer alike.
+  const isDecided =
+    command.error instanceof ApiError && command.error.code === PROBLEM_CODES.conflict;
 
   const send = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -61,12 +58,7 @@ export function DecideDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('review.close')}
           </Button>
-          <Button
-            type="submit"
-            form={form}
-            isLoading={command.isPending}
-            disabled={refusal !== undefined}
-          >
+          <Button type="submit" form={form} isLoading={command.isPending} disabled={isDecided}>
             {t(`review.${decision}.send`)}
           </Button>
         </>
@@ -89,12 +81,12 @@ export function DecideDialog({
             }))}
           />
         )}
-        {refusal && (
+        {isDecided && (
           <p role="alert" className="text-sm text-critical">
-            {t(`review.${refusal}`)}
+            {t('review.decided')}
           </p>
         )}
-        {command.error && !refusal && (
+        {command.error && !isDecided && (
           <ErrorState title={t('review.failed')} error={command.error} headingLevel={3} />
         )}
       </form>

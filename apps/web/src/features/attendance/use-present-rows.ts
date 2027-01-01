@@ -1,4 +1,4 @@
-import type { Present } from '@pm/contracts';
+import type { Present, UnverifiedReason } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '../../i18n/use-formatters';
 import type { Names } from './names';
@@ -8,7 +8,9 @@ import type { PersonRow } from './person-list';
 export function usePresentRows(names: Names) {
   const { t } = useTranslation('attendance');
   const format = useFormatters();
-  return (people: readonly (Present & { readonly reason?: string | null })[]): PersonRow[] =>
+  return (
+    people: readonly (Present & { readonly reason?: UnverifiedReason | null })[],
+  ): PersonRow[] =>
     people.map((person) => ({
       key: person.eventId,
       name: person.person?.fullName ?? null,
@@ -17,7 +19,7 @@ export function usePresentRows(names: Names) {
         names.company(person.employerOrganisationId),
         person.deviceName ?? t('names.byHand'),
         t('names.since', { time: format.time(new Date(person.since)) }),
-        ...(person.reason ? [person.reason] : []),
+        ...(person.reason ? [t(`unverified.${person.reason}`)] : []),
       ],
     }));
 }

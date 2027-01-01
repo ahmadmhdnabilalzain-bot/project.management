@@ -93,6 +93,18 @@ export const attendanceEventListSchema = z.strictObject({
 });
 export type AttendanceEventList = z.infer<typeof attendanceEventListSchema>;
 
+export const reviewQueueSchema = z.strictObject({
+  data: z.array(
+    attendanceEventSchema.extend({
+      /** The reader typed this entry, so somebody else has to decide it. */
+      typedByYou: z.boolean(),
+    }),
+  ),
+  page: attendanceEventListSchema.shape.page,
+});
+export type ReviewQueue = z.infer<typeof reviewQueueSchema>;
+export type ReviewEntry = ReviewQueue['data'][number];
+
 const problem = (description: string) => ({
   description,
   contentType: PROBLEM_CONTENT_TYPE,
@@ -150,7 +162,7 @@ export const reviewQueueRoute = defineRoute({
   summary: 'Your organisation’s hand entries that wait for a second person, oldest first',
   tags: ['attendance'],
   responses: {
-    200: { description: 'A page of entries.', schema: attendanceEventListSchema },
+    200: { description: 'A page of entries.', schema: reviewQueueSchema },
     400: invalid,
   },
 });

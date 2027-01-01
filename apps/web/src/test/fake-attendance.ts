@@ -15,6 +15,7 @@ import {
   type Muster,
   type Presence,
   type Present,
+  type ReviewEntry,
   type RouteContract,
 } from '@pm/contracts';
 import { vi } from 'vitest';
@@ -98,6 +99,12 @@ export const handEntry = (changes: Partial<AttendanceEvent> = {}): AttendanceEve
   ...changes,
 });
 
+export const reviewEntry = (changes: Partial<ReviewEntry> = {}): ReviewEntry => ({
+  ...handEntry(),
+  typedByYou: false,
+  ...changes,
+});
+
 export const device = (
   changes: Partial<AttendanceDeviceResponse> = {},
 ): AttendanceDeviceResponse => ({
@@ -141,10 +148,14 @@ export interface FakeAttendance {
   muster?: Muster;
   late?: Late;
   absent?: Absent;
-  queue?: readonly AttendanceEvent[];
+  queue?: readonly ReviewEntry[];
   devices?: readonly AttendanceDeviceResponse[];
   /** The decision is refused with this problem code. */
   refuseDecision?: { readonly status: number; readonly code: string };
+  /** The first registration gets no answer, as when the line drops. */
+  loseFirstEnrol?: boolean;
+  /** The place list goes on past the page given. */
+  morePlaces?: boolean;
   /** Every route of the feature answers this instead. */
   refuse?: number;
 }
@@ -165,7 +176,7 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       at: '2026-03-02T05:20:00.000Z',
       accountedFor: [present()],
       lowAssurance: [],
-      unconfirmed: [{ ...stranger, reason: 'Card left at the gate' }],
+      unconfirmed: [{ ...stranger, reason: 'SEQ_GAP' }],
       gates: [gate()],
       otherSilentGates: 0,
       complete: true,
@@ -184,7 +195,7 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       complete: true,
     },
     [reviewQueueRoute.operationId]: {
-      data: server.queue ?? [handEntry()],
+      data: server.queue ?? [reviewEntry()],
       page: { limit: 50, nextCursor: null },
     },
     cosignAttendanceEntry: handEntry(),
@@ -193,7 +204,7 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       data: [
         { id: id('0a001'), code: 'G1', nameEn: 'North', nameAr: null, parentId: null, level: 1 },
       ],
-      page: { limit: 500, nextCursor: null },
+      page: { limit: 500, nextCursor: server.morePlaces ? 'more' : null },
     },
     enrolAttendanceDevice: {
       device: device(),
@@ -215,7 +226,12 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       complete: true,
     },
   };
+  let lost = server.loseFirstEnrol === true;
   const call = vi.fn((route: RouteContract) => {
+    if (lost && route.operationId === 'enrolAttendanceDevice') {
+      lost = false;
+      return Promise.reject(refusal(503, 'unavailable', route.operationId));
+    }
     if (server.refuse !== undefined) {
       return Promise.reject(refusal(server.refuse, 'forbidden', route.operationId));
     }

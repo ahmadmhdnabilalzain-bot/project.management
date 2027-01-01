@@ -151,6 +151,7 @@ export function DevicesPage() {
         <EnrolDialog
           projectId={projectId}
           locations={locations.data?.data ?? []}
+          isListCut={Boolean(locations.data?.page.nextCursor)}
           locationName={locationName}
           onClose={() => {
             setEnrolling(false);

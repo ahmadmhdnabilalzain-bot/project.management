@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
-import { EARLIEST_ATTENDANCE_YEAR } from './constants.js';
+import { EARLIEST_ATTENDANCE_YEAR, UNVERIFIED_REASONS } from './constants.js';
 
 /**
  * Who is on site, late or absent, as the caller's own company may see it (design
@@ -68,7 +68,7 @@ export const musterSchema = z.strictObject({
   /** A card, an unattended code or a hand entry. */
   lowAssurance: z.array(presentSchema),
   /** Possibly on site: an arrival nobody has confirmed. */
-  unconfirmed: z.array(presentSchema.extend({ reason: z.string().nullable() })),
+  unconfirmed: z.array(presentSchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
   /** The active gates the caller's company runs, with when a new swipe last came from each. */
   gates: z.array(
     z.strictObject({

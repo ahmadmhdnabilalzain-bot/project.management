@@ -517,6 +517,23 @@ describe('the review queue', () => {
     expect(ids(await read(second.manager, 'review-queue'))).not.toContain(one.id);
   });
 
+  it('tells each reader which entries they typed themselves', async () => {
+    const holder = await contractor();
+    const one = await typed(holder);
+    const own = async (who: Seated) =>
+      (await read(who, 'review-queue')).data
+        .filter((item) => item.id === one.id)
+        .map((item) => 'typedByYou' in item && item.typedByYou);
+    const typists = [holder.manager, holder.timekeeper, holder.supervisor];
+
+    const answers = await Promise.all(typists.map(own));
+
+    expect(answers.flat().filter((isOwn) => isOwn === true)).toHaveLength(1);
+    expect(answers.flat()).toHaveLength(typists.length);
+    const list = await read(holder.manager, 'events?limit=100');
+    expect(list.data.find((item) => item.id === one.id)).not.toHaveProperty('typedByYou');
+  });
+
   it('holds no unverified event of a device', async () => {
     const gate = await activeDevice();
     await post(gate, [swipe(1, WORKERS.main, { verificationMethod: 'manual' })]);

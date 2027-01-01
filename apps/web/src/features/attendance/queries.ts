@@ -7,7 +7,7 @@ import {
   presenceRoute,
   reviewQueueRoute,
   type Absent,
-  type AttendanceEventList,
+  type ReviewQueue,
   type CosignRequest,
   type Headcount,
   type Late,
@@ -120,7 +120,7 @@ export function useReviewQueue(scope: ProjectScope, projectId: string) {
     queryKey: [...attendanceKey(scope, projectId), 'review'],
     refetchInterval: REFRESH_MS,
     initialPageParam: '',
-    queryFn: async ({ signal, pageParam }): Promise<AttendanceEventList> => {
+    queryFn: async ({ signal, pageParam }): Promise<ReviewQueue> => {
       const { data, status } = await client.call(reviewQueueRoute, {
         signal,
         params: { projectId },

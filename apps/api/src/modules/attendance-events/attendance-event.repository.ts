@@ -90,6 +90,7 @@ function eventRows(tx: TenantTransaction) {
       verification: attendanceEvents.verification,
       unverifiedReason: attendanceEvents.unverifiedReason,
       entryReason: attendanceEvents.entryReason,
+      enteredBy: attendanceEvents.enteredBy,
       correctsEventId: attendanceEvents.correctsEventId,
       decision: attendanceEventDecisions.decision,
       refusalReason: attendanceEventDecisions.refusalReason,

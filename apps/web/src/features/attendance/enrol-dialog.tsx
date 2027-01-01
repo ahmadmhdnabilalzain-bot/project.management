@@ -13,11 +13,14 @@ export function EnrolDialog({
   projectId,
   locations,
   locationName,
+  isListCut,
   onClose,
 }: {
   readonly projectId: string;
   readonly locations: readonly LocationChoice[];
   readonly locationName: (location: LocationChoice) => string;
+  /** The project has more places than one page holds. */
+  readonly isListCut: boolean;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation('attendance');
@@ -128,6 +131,11 @@ export function EnrolDialog({
           }}
           options={locations.map((one) => ({ value: one.id, label: locationName(one) }))}
         />
+        {isListCut && (
+          <p className="text-sm text-text-muted">
+            {t('devices.placesCut', { number: locations.length })}
+          </p>
+        )}
         {command.error && (
           <ErrorState title={t('devices.failed')} error={command.error} headingLevel={3} />
         )}

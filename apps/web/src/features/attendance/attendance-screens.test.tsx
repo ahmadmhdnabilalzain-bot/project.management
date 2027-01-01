@@ -8,18 +8,23 @@ import {
   presenceRoute,
   presenceSchema,
   PROBLEM_CODES,
+  reviewQueueSchema,
+  UNVERIFIED_REASONS,
   deviceListSchema,
-  attendanceEventListSchema,
   cosignEntryRoute,
 } from '@pm/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import arStrings from '../../locales/ar/attendance.json';
+import enStrings from '../../locales/en/attendance.json';
 import { seriousViolations } from '../../test/axe';
 import {
   attendanceHeadcount,
   fakeAttendance,
   gate,
   device,
+  present,
+  reviewEntry,
   type FakeAttendance,
 } from '../../test/fake-attendance';
 import { TEST_PROJECT } from '../../test/fake-api';
@@ -59,7 +64,7 @@ describe('the fake server', () => {
       getAttendanceMuster: musterSchema,
       listLateWorkers: lateSchema,
       listAbsentWorkers: absentSchema,
-      listAttendanceReviewQueue: attendanceEventListSchema,
+      listAttendanceReviewQueue: reviewQueueSchema,
       listAttendanceDevices: deviceListSchema,
     };
     for (const [operationId, schema] of Object.entries(schemas)) {
@@ -156,7 +161,8 @@ describe('the emergency list', () => {
     expect(await screen.findByRole('heading', { name: 'Accounted for (1)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'To check (0)' })).toBeInTheDocument();
     const possible = screen.getByRole('list', { name: 'Possibly on site' });
-    expect(possible).toHaveTextContent('Card left at the gate');
+    expect(possible).toHaveTextContent('Records before this one are missing');
+    expect(possible).not.toHaveTextContent('SEQ_GAP');
     expect(await seriousViolations()).toEqual([]);
   });
 
@@ -230,6 +236,37 @@ describe('the emergency list', () => {
   });
 });
 
+describe('why an arrival is not counted', () => {
+  it.each([
+    ['en', enStrings.unverified],
+    ['ar', arStrings.unverified],
+  ])('has_words_in_%s_for_every_code_the_server_sends', (_language, words) => {
+    expect(Object.keys(words).sort()).toEqual([...UNVERIFIED_REASONS].sort());
+  });
+
+  it('says_it_in_arabic_on_the_emergency_list', async () => {
+    await open(
+      `${TODAY}/muster`,
+      {
+        muster: {
+          at: '2026-03-02T05:20:00.000Z',
+          accountedFor: [],
+          lowAssurance: [],
+          unconfirmed: [{ ...present(), reason: 'CLOCK_SKEW' }],
+          gates: [gate()],
+          otherSilentGates: 0,
+          complete: true,
+        },
+      },
+      { language: 'ar' },
+    );
+
+    expect(
+      await screen.findByText(new RegExp(arStrings.unverified.CLOCK_SKEW)),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('late and absent', () => {
   it('lists_both_for_today_and_asks_again_for_the_chosen_day', async () => {
     const { call } = await open(`${TODAY}/day`);
@@ -250,6 +287,31 @@ describe('late and absent', () => {
       );
     });
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('says_when_people_may_be_missing_from_either_list', async () => {
+    await open(`${TODAY}/day`, {
+      absent: {
+        day: '2026-03-02',
+        workingDay: true,
+        absentAt: '2026-03-02T06:00:00.000Z',
+        due: true,
+        data: [],
+        complete: false,
+      },
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('People may be missing');
+  });
+
+  it('names_the_trade_in_the_reader_s_language', async () => {
+    await open(`${TODAY}/day`, {}, { language: 'ar' });
+
+    const absent = await screen.findByRole('list', { name: arStrings.day.absent });
+    await waitFor(() => {
+      expect(absent).toHaveTextContent('بنّاء');
+    });
+    expect(absent).not.toHaveTextContent('mason');
   });
 
   it('calls_nobody_absent_before_the_hour', async () => {
@@ -324,20 +386,50 @@ describe('entries to confirm', () => {
     });
   });
 
-  it.each([
-    [403, PROBLEM_CODES.forbidden, /nobody confirms what they typed/],
-    [409, PROBLEM_CODES.conflict, /already decided/],
-  ])('says_why_a_%s_decision_was_not_taken', async (status, code, words) => {
-    await open(REVIEW, { refuseDecision: { status, code } }, { permissions: REVIEWER });
-
+  const confirmOne = async () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Confirm the entry of Synthetic Person One' }),
     );
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    return dialog;
+  };
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(words);
+  it('says_a_409_entry_was_decided_already_and_offers_no_second_try', async () => {
+    await open(
+      REVIEW,
+      { refuseDecision: { status: 409, code: PROBLEM_CODES.conflict } },
+      { permissions: REVIEWER },
+    );
+
+    const dialog = await confirmOne();
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/already decided/);
     expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  it('keeps_the_server_s_words_for_a_403_and_invents_no_reason', async () => {
+    await open(
+      REVIEW,
+      { refuseDecision: { status: 403, code: PROBLEM_CODES.forbidden } },
+      { permissions: REVIEWER },
+    );
+
+    const dialog = await confirmOne();
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'You do not have permission to do this.',
+    );
+    expect(dialog).not.toHaveTextContent(/typed/);
+  });
+
+  it('offers_no_decision_on_an_entry_the_reader_typed_and_says_why', async () => {
+    await open(REVIEW, { queue: [reviewEntry({ typedByYou: true })] }, { permissions: REVIEWER });
+
+    const entry = await row();
+    expect(entry).toHaveTextContent('Another person has to decide this entry');
+    expect(within(entry).queryByRole('button')).toBeNull();
+    expect(await seriousViolations()).toEqual([]);
   });
 
   it('offers_no_decision_to_a_reader_of_the_queue', async () => {
@@ -421,6 +513,78 @@ describe('gate devices', () => {
       body: { reason: 'faulty' },
       ifMatch: 3,
     });
+  });
+
+  const fillEnrol = async () => {
+    const button = await screen.findByRole('button', { name: 'Register a device' });
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    fireEvent.click(button);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'East gate' } });
+    const [kind, place] = within(dialog).getAllByRole('combobox');
+    fireEvent.change(found(kind), { target: { value: 'turnstile' } });
+    fireEvent.change(found(place), {
+      target: {
+        value: within(dialog).getByRole('option', { name: 'North (G1)' }).getAttribute('value'),
+      },
+    });
+    return dialog;
+  };
+
+  it('sends_the_same_client_id_again_after_a_lost_answer', async () => {
+    const { call } = await open(
+      DEVICES,
+      { devices: [], loseFirstEnrol: true },
+      { permissions: ALL },
+    );
+
+    const dialog = await fillEnrol();
+    const register = within(dialog).getByRole('button', { name: 'Register' });
+    fireEvent.click(register);
+    await within(dialog).findByText('The change was not confirmed as saved');
+    fireEvent.click(register);
+    await screen.findByText('synthetic-value');
+
+    const ids = calls(call, 'enrolAttendanceDevice').map(
+      ([, options]) => (options?.body as { clientId: string }).clientId,
+    );
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('keeps_no_copy_of_the_one_time_key_after_the_dialog_closes', async () => {
+    const { queryClient } = await open(DEVICES, { devices: [] }, { permissions: ALL });
+    const held = () =>
+      JSON.stringify(
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .map((one) => one.state.data ?? null),
+      );
+
+    const dialog = await fillEnrol();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Register' }));
+    await screen.findByText('synthetic-value');
+    expect(held()).toContain('synthetic-value');
+    fireEvent.click(
+      found(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1)),
+    );
+
+    await waitFor(() => {
+      expect(held()).not.toContain('synthetic-value');
+    });
+  });
+
+  it.each([true, false])('says_when_the_list_of_places_is_cut_%s', async (morePlaces) => {
+    await open(DEVICES, { devices: [], morePlaces }, { permissions: ALL });
+
+    const dialog = await fillEnrol();
+
+    expect(within(dialog).queryByText('Only the first 1 places are listed.') !== null).toBe(
+      morePlaces,
+    );
   });
 
   it('registers_a_device_and_shows_its_secret_once', async () => {

@@ -160,6 +160,18 @@
         "of": "Revoke {{name}}",
         "explain": "This cannot be undone. A new device has to be registered."
       }
-    }
+    },
+    "placesCut": "Only the first {{number}} places are listed."
+  },
+  "unverified": {
+    "WORKER_UNMAPPED": "Nobody with this number is known on the project",
+    "WORKER_NOT_DEPLOYED": "Not deployed on the project that day",
+    "MANUAL_PENDING_COSIGN": "Typed by hand, not yet confirmed",
+    "LIST_STALE": "The gate used an old list of workers",
+    "LATE_FROM_REVOKED_DEVICE": "Sent after the gate device was revoked",
+    "CLOCK_SKEW": "The gate clock was wrong",
+    "TIME_AFTER_SEND": "Recorded later than it was sent",
+    "SEQ_GAP": "Records before this one are missing",
+    "EMPLOYER_INACTIVE": "The employer is not active on the project"
   }
 }
