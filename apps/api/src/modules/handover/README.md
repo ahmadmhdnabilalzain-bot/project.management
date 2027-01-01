@@ -27,6 +27,7 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 - No table holds an amount, and every typed text passes the money guard.
 - Every party reads the whole package: a discipline or place limit does not narrow
   `closeout:view` or `toc:view`. It narrows every write, by the item's discipline.
+- Nobody of the contractor's side reviews, also when the company holds a consultant appointment.
 - A contractor does not choose who reviews its evidence, nor move its own due date. Every move of a
   due date is kept on the item (`closeout_item_due_change`), because the audit log keeps digests.
 - The as-built drawings that count are the provider's own, which the reviewer holds a grant on.

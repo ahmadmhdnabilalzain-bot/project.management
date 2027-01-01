@@ -83,15 +83,19 @@ export class ProjectCompanies {
     );
   }
 
+  /** A consultant that signs in. Nobody of the contractor's side reviews, whatever else it holds. */
   mayReview(organisationId: string): boolean {
-    return this.any(organisationId, (a) => a.active && a.signsIn && a.partyClass === 'consultant');
+    return (
+      !this.isContractorSide(organisationId) &&
+      this.any(organisationId, (a) => a.active && a.signsIn && a.partyClass === 'consultant')
+    );
   }
 
   /** The longest appointed lead consultant that signs in, else supervision consultant. */
   defaultReviewer(): string | null {
     for (const partyType of REVIEWER_ORDER) {
       const found = this.appointments.find(
-        (a) => a.partyType === partyType && a.active && a.signsIn,
+        (a) => a.partyType === partyType && this.mayReview(a.organisationId),
       );
       if (found !== undefined) return found.organisationId;
     }

@@ -217,6 +217,29 @@ describe('a company that is suspended or gone', () => {
     expect(chosen.statusCode, chosen.body).toBe(200);
   });
 
+  it('never goes to a company of the contractor side, whatever else it holds', async () => {
+    const item = await add(who.lead, {});
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, $4, 'supervision_consultant', 'active')`,
+      [randomUUID(), TENANT, PROJECT, who.contractor.organisationId],
+    );
+    await consultants('suspended');
+    const response = await submitting(item);
+    const chosen = await change(who.director, item, {
+      reviewerOrgId: who.contractor.organisationId,
+    });
+    await consultants('active');
+    await run(
+      `update participants set status = 'removed'
+        where organisation_id = $1 and party_type = 'supervision_consultant'`,
+      [who.contractor.organisationId],
+    );
+
+    expect(codeOf(response), response.body).toBe('CLOSEOUT_NO_REVIEWER');
+    expect(chosen.statusCode, chosen.body).toBe(400);
+  });
+
   it('is no reason for the host to change a reviewer that still stands', async () => {
     const item = await add(who.lead, {});
 
