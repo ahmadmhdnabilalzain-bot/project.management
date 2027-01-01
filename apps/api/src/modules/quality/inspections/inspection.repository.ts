@@ -18,6 +18,7 @@ import {
   referenceWords,
   type SearchMatch,
   storedWords,
+  SEARCH_LIMITS,
 } from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
 import type { InspectionReach } from './inspection.access.js';
@@ -122,7 +123,8 @@ export class InspectionRepository {
             ? sql`case when ${readsWords} then ${updatedAt} else ${createdAt} end`
             : updatedAt,
         ),
-      );
+      )
+      .limit(SEARCH_LIMITS.candidatesReadPerKind);
     return rows.map((row) => row.id);
   }
 

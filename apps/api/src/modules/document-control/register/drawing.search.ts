@@ -5,6 +5,7 @@ import {
   NO_CANDIDATES,
   type SearchSource,
   storedWords,
+  SEARCH_LIMITS,
 } from '../../../platform/search/index.js';
 import {
   fileText,
@@ -73,7 +74,8 @@ export function drawingSearchSource(): SearchSource {
             ),
           ),
         )
-        .orderBy(desc(drawings.updatedAt));
+        .orderBy(desc(drawings.updatedAt))
+        .limit(SEARCH_LIMITS.candidatesReadPerKind);
       return {
         ids: candidates.map((row) => row.id),
         read: async (ids) => {

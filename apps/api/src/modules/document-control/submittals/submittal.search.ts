@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { type SearchSource, storedWords, SEARCH_LIMITS } from '../../../platform/search/index.js';
 import { fileText, fileTextWords } from '../../../platform/documents/jobs/file-text.js';
 import { locationNodes } from '../../../platform/database/schema/index.js';
 import { submittalAccess } from './submittal.access.js';
@@ -39,7 +39,8 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
             ),
           ),
         )
-        .orderBy(desc(submittals.updatedAt));
+        .orderBy(desc(submittals.updatedAt))
+        .limit(SEARCH_LIMITS.candidatesReadPerKind);
       const access = submittalAccess(principal, projectId);
       return {
         ids: candidates.map((row) => row.id),
