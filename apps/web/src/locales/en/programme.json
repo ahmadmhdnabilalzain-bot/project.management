@@ -100,7 +100,7 @@
   "files": {
     "title": "Files",
     "export": "Download",
-    "exportHint": "The programme as it stands, for Primavera or Microsoft Project.",
+    "exportHint": "The programme as it stands, for Primavera or Microsoft Project. A Microsoft Project file does not keep activity codes.",
     "xer": "Primavera (XER)",
     "xml": "Microsoft Project (XML)",
     "downloadFailed": "The file was not downloaded",
