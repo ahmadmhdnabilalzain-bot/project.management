@@ -17,7 +17,7 @@ import {
   type PersonRecordResponse,
   recordParamSchema,
 } from '@pm/contracts';
-import { paperCounts } from './paper-counts.js';
+import { NO_PAPERS, paperCounts } from './paper-counts.js';
 import { personNames } from './person-names.js';
 import { personRecords } from './person.schema.js';
 import { notFound } from './staff-documents.errors.js';
@@ -165,7 +165,7 @@ export class PersonRecordService {
         : {}),
       status: row.status as PersonRecordResponse['status'],
       rowVersion: row.rowVersion,
-      papers: papers.get(row.id) ?? { onFile: 0, expired: 0, expiringSoon: 0 },
+      papers: papers.get(row.id) ?? NO_PAPERS,
     }));
   }
 

@@ -62,7 +62,7 @@ export class CompanyWatchService {
           select company_org_id from company_document where deleted_at is null
         )
         select o.id, o.legal_name_en as name, o.legal_name_ar as name_ar,
-               held.current
+               held.current, o.licence_expiry::text as licence_expiry
           from organisations o
          cross join lateral (select o.id = ${actor.orgId}
             or (exists (
@@ -85,6 +85,7 @@ export class CompanyWatchService {
         name: string;
         name_ar: string | null;
         current: boolean;
+        licence_expiry: string | null;
       }[];
       return {
         data: found.map((row) => ({
@@ -93,6 +94,7 @@ export class CompanyWatchService {
           nameAr: row.name_ar,
           own: row.id === actor.orgId,
           current: row.current,
+          licenceExpiry: row.licence_expiry,
         })),
       };
     });

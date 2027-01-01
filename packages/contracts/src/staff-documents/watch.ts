@@ -41,6 +41,8 @@ export const heldCompanySchema = z.object({
   own: z.boolean(),
   /** Records can be added for it. `false`: only named by records made before it left. */
   current: z.boolean(),
+  /** The trade licence's expiry, from the company's own record. `null`: none was entered. */
+  licenceExpiry: z.string().nullable(),
 });
 export type HeldCompany = z.infer<typeof heldCompanySchema>;
 export const heldCompaniesSchema = z.object({ data: z.array(heldCompanySchema) });

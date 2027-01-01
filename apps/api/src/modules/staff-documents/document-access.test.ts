@@ -1,4 +1,4 @@
-import type { Permission } from '@pm/policy';
+import { type Permission, ROLE_GRANTS } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
 import { documentAccess } from './document-access.js';
 
@@ -49,4 +49,18 @@ describe('the permission a document asks for', () => {
       expect(documentAccess(may, medical, action)).toBe('hidden');
     },
   );
+});
+
+describe('adding a company paper and submitting it at once', () => {
+  // The create route of a company document submits when asked, under the permission to create.
+  // That holds only while no role creates one it may not also change. A person's paper needs no
+  // such pin: its submission checks the permission to edit again.
+  it('needs no second permission: every role that creates one may change it', () => {
+    for (const [role, grants] of Object.entries(ROLE_GRANTS)) {
+      const held = grants.permissions as readonly string[];
+      if (held.includes('company_document:create')) {
+        expect(held.includes('company_document:edit'), role).toBe(true);
+      }
+    }
+  });
 });
