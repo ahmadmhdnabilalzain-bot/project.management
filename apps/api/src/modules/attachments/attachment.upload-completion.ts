@@ -1,6 +1,6 @@
 import type { Admission } from './attachment.repository.js';
 import { scopeOfRow } from './attachment.repository.js';
-import { MEDIA_LIMITS, mediaKindOf } from '@pm/contracts';
+import { MEDIA_LIMITS, type MediaKind, mediaKindOf } from '@pm/contracts';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   ObjectChangedError,
@@ -22,6 +22,7 @@ import {
 import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import { cleanIsoMedia, type CleanedMedia } from './media/iso-media.js';
+import { looksLikeRecording, SNIFF_BYTES } from './media/iso-sniff.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
 import { type AttachmentLogger, statusChange, storedKeyFor } from './attachment.storage.js';
@@ -109,7 +110,10 @@ export class UploadCompletion {
       await this.discard(attachment.id, storedKey);
       return this.reject(attachment, 'content_mismatch');
     }
-    const storedSha256 = await this.cleanMedia(attachment, storedKey, sha256);
+    const kind = mediaKindOf(attachment.declaredContentType);
+    if (kind === undefined) await this.refuseUndeclaredRecording(attachment, storedKey);
+    const storedSha256 =
+      kind === undefined ? sha256 : await this.cleanMedia(attachment, { storedKey, sha256, kind });
 
     // Past the lease another attempt, or the sweep, may act on these objects: record nothing.
     if (this.runtime.now() >= leaseUntil) {
@@ -140,24 +144,53 @@ export class UploadCompletion {
     return updated;
   }
 
+  /** A recording sent under another type would pass by the cleaning, so the content decides. */
+  private async refuseUndeclaredRecording(
+    attachment: AttachmentRecord,
+    storedKey: string,
+  ): Promise<void> {
+    let recording: boolean;
+    try {
+      const start = await callStorage(() => this.firstBytes(storedKey, SNIFF_BYTES));
+      recording = looksLikeRecording(start, attachment.sizeBytes);
+    } catch (error) {
+      await this.discard(attachment.id, storedKey);
+      throw error;
+    }
+    if (!recording) return;
+    await this.discard(attachment.id, storedKey);
+    await this.reject(attachment, 'recording_declared_as_another_type');
+    // Another request had already taken the row further; this one has no file to offer.
+    throw new AttachmentConcurrentChangeError();
+  }
+
+  private async firstBytes(key: string, count: number): Promise<Uint8Array> {
+    const held: Uint8Array[] = [];
+    let length = 0;
+    // Leaving the loop ends the download.
+    for await (const piece of this.storage.readStream(key)) {
+      held.push(piece);
+      length += piece.length;
+      if (length >= count) break;
+    }
+    return Buffer.concat(held).subarray(0, count);
+  }
+
   /**
    * A video or voice note is checked, and loses the place where it was recorded, before anything
    * else sees it. Returns the hash of what is now stored.
    */
   private async cleanMedia(
     attachment: AttachmentRecord,
-    storedKey: string,
-    sha256: string,
+    { storedKey, sha256, kind }: { storedKey: string; sha256: string; kind: MediaKind },
   ): Promise<string> {
-    const kind = mediaKindOf(attachment.declaredContentType);
-    if (kind === undefined) return sha256;
     let cleaned: CleanedMedia;
     let storedSha256 = sha256;
     try {
       const bytes = await callStorage(() =>
         this.storage.readBytes(storedKey, attachment.sizeBytes),
       );
-      cleaned = cleanIsoMedia(bytes, kind);
+      cleaned = await cleanIsoMedia(bytes, kind);
       if (cleaned.ok && cleaned.changed) {
         const body = cleaned.bytes;
         await callStorage(() =>

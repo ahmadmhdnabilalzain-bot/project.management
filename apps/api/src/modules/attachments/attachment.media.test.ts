@@ -83,6 +83,61 @@ describe('a video or voice note on upload', () => {
   );
 });
 
+describe('a recording sent under another type', () => {
+  it.each(['application/pdf', 'image/heic', 'text/plain'])(
+    'is refused when it is declared as %s, and nothing of it is kept',
+    async (contentType) => {
+      const { context, complete, row } = await sent(
+        fixture({ placeIn: 'movieUserData' }),
+        contentType,
+      );
+
+      await expect(complete()).rejects.toMatchObject({
+        code: PROBLEM_CODES.uploadContentMismatch,
+      });
+
+      expect(row()?.status).toBe('rejected');
+      expect(context.memory.keys()).toEqual([]);
+    },
+  );
+
+  it('stays pending when the look at its start fails', async () => {
+    const { context, attachment, complete, row } = await sent(Buffer.from('a note'), 'text/plain');
+    vi.spyOn(context.memory, 'readStream').mockImplementationOnce(() => {
+      throw new ObjectStorageError('readStream');
+    });
+
+    await expect(complete()).rejects.toBeInstanceOf(AttachmentStorageUnavailableError);
+
+    expect(row()?.status).toBe('pending_upload');
+    expect(context.memory.keys()).toEqual([attachment.storageKey]);
+  });
+});
+
+describe('large recordings', () => {
+  const large = fixture({ leftover: 'x'.repeat(9 * 1024 * 1024) });
+
+  it('are confirmed one at a time', async () => {
+    const { context, attachment, complete } = await sent(large);
+    const second = await uploaded(context, {
+      filename: 'second.mp4',
+      contentType: 'video/mp4',
+      sizeBytes: large.length,
+    });
+    context.memory.simulateUpload(second.storageKey, large, 'video/mp4');
+    const first = complete();
+    const other = context.service.completeUpload(callerA1, second.id, hashOf(large));
+
+    const outcomes = await Promise.allSettled([first, other]);
+
+    expect(outcomes.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(outcomes.find((one) => one.status === 'rejected')).toMatchObject({
+      reason: { code: PROBLEM_CODES.serviceUnavailable },
+    });
+    expect(attachment.id).not.toBe(second.id);
+  });
+});
+
 describe('the size limit of a recording', () => {
   it.each([
     ['video', 'video/mp4'],

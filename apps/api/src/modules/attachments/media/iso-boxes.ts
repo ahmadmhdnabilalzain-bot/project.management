@@ -8,6 +8,11 @@ export class UnreadableMediaError extends Error {
   }
 }
 
+export interface Range {
+  readonly from: number;
+  readonly to: number;
+}
+
 export interface Box {
   readonly type: string;
   readonly start: number;
@@ -58,18 +63,13 @@ export function read64(file: Buffer, box: Box, at: number): number {
   return read32(file, box, at) * 2 ** 32 + read32(file, box, at + 4);
 }
 
-/** Zeroes a range; says whether anything in it was not zero already. */
-export function erase(file: Buffer, from: number, to: number): boolean {
-  const range = file.subarray(from, to);
-  const held = range.some((byte) => byte !== 0);
-  range.fill(0);
-  return held;
-}
-
-/** Turns a box into empty space of the same length. Says whether the file changed. */
-export function blank(file: Buffer, box: Box): boolean {
+/**
+ * Turns a box into empty space of the same length: renames it at once, and notes its body to be
+ * zeroed with the rest. Says whether the name changed.
+ */
+export function blank(file: Buffer, box: Box, toEmpty: Range[]): boolean {
   const renamed = box.type !== 'free' && box.type !== 'skip';
   if (renamed) file.write('free', box.start + 4, 'latin1');
-  const erased = erase(file, box.body, box.end);
-  return renamed || erased;
+  toEmpty.push({ from: box.body, to: box.end });
+  return renamed;
 }

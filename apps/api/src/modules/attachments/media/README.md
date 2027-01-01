@@ -8,10 +8,13 @@ Short recordings taken as evidence are ordinary attachments, with three extra ru
 | Only MP4, MOV and M4A | `packages/contracts/src/attachments/media.ts` |
 | A video up to 3 minutes and 100 MiB, a voice note up to 10 minutes and 25 MiB | the same file |
 | No place of recording | `iso-media.ts` |
+| A recording sent under another type is refused, by what its first bytes say | `iso-sniff.ts` |
+| One large recording is cleaned at a time in each process | `attachment.service.ts` |
 
 ## How the place is removed
 
-The file is not encoded again and no byte moves. Every box that playback does not need becomes
+The file is not encoded again and no byte moves: it is cleaned in the memory it was read into, and
+zeroed in slices (`iso-empty.ts`) so that other requests are answered meanwhile. Every box that playback does not need becomes
 empty space, and so does every byte of the media data that no picture, sound or time code sample
 points to. A file that cannot be read that way is refused, never passed unchecked: recordings in
 fragments, two boxes where one belongs, samples outside the media data, more boxes, tracks or
@@ -22,7 +25,7 @@ Not covered: a position a camera writes inside the picture stream itself.
 ## When an upload is refused
 
 The log line `Attachment upload rejected` carries `reason`: `media_too_long` or
-`media_unreadable`. The person sees `ATTACHMENT_MEDIA_TOO_LONG` or
+`media_unreadable`, or `recording_declared_as_another_type`. The person sees `ATTACHMENT_MEDIA_TOO_LONG` or
 `ATTACHMENT_MEDIA_UNREADABLE`.
 
 ## Playing

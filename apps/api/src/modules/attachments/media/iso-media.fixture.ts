@@ -19,6 +19,12 @@ const words = (...values: readonly number[]) => {
   return out;
 };
 
+function repeated(value: number, times: number): Buffer {
+  const out = Buffer.alloc(times * 4);
+  for (let i = 0; i < times; i += 1) out.writeUInt32BE(value, i * 4);
+  return out;
+}
+
 /** `mvhd` and `mdhd` agree in the fields read here: version, two times, timescale, duration. */
 const header = (type: 'mvhd' | 'mdhd', seconds: number) =>
   box(type, words(0, 0, 0, TIMESCALE, seconds * TIMESCALE));
@@ -32,6 +38,8 @@ interface Track {
   readonly twice?: FixtureOptions['twice'] | undefined;
   readonly samples?: number | undefined;
   readonly emptyChunks?: number | undefined;
+  /** This many chunks of one byte, all at the same place. */
+  readonly chunks?: number | undefined;
 }
 
 function track({
@@ -43,16 +51,25 @@ function track({
   twice,
   samples = 1,
   emptyChunks,
+  chunks,
 }: Track) {
   const twin = (type: string, child: Buffer) => (twice === type ? [child, child] : [child]);
-  const stbl = box(
-    'stbl',
+  const tables =
+    chunks === undefined
+      ? []
+      : [
+          box('stsz', words(0, 1, chunks)),
+          box('stsc', words(0, 1, 1, 1, 1)),
+          box('stco', words(0, chunks), repeated(offset, chunks)),
+        ];
+  const usual = [
     box('stsz', words(0, length, emptyChunks === undefined ? samples : 0)),
     box('stsc', words(0, 1, 1, emptyChunks === undefined ? 1 : 0, 1)),
     emptyChunks === undefined
       ? box('stco', words(0, 1, offset))
       : box('stco', words(0, emptyChunks), Buffer.alloc(emptyChunks * 4)),
-  );
+  ];
+  const stbl = box('stbl', ...(chunks === undefined ? usual : tables));
   const hdlr = box('hdlr', words(0, 0), Buffer.from(handler, 'latin1'), words(0, 0, 0));
   const minf = box('minf', ...twin('stbl', stbl));
   const mdia = box('mdia', header('mdhd', seconds), hdlr, ...twin('minf', minf));
@@ -76,18 +93,39 @@ export interface FixtureOptions {
   readonly moreInMovie?: readonly Buffer[];
   /** A picture table of this many chunks that hold no sample. */
   readonly emptyChunks?: number;
+  /** Extra bytes inside the `ftyp` box; the sample tables follow them. */
+  readonly fileTypePadding?: number;
+  /** This many picture or sound tracks, all playing the same sample. */
+  readonly copies?: number;
+  /** Each track lists this many one-byte chunks. */
+  readonly chunks?: number;
 }
 
 export function fixture(options: FixtureOptions): Buffer {
   const { seconds = 12, handler = 'vide', placeIn, extraTrack, badOffset = false } = options;
   const place = Buffer.from(PLACE, 'latin1');
-  const ftyp = box('ftyp', Buffer.from('isom', 'latin1'), words(0));
+  const ftyp = box(
+    'ftyp',
+    Buffer.from('isom', 'latin1'),
+    words(0),
+    Buffer.alloc(options.fileTypePadding ?? 0),
+  );
   const held = PICTURE + (extraTrack ? TRACK_SAMPLE : '') + (options.leftover ?? '');
   const mdat = box('mdat', Buffer.from(held, 'latin1'));
   const pictureAt = ftyp.length + 8;
 
   const tracks = [
+    ...Array<Buffer>((options.copies ?? 1) - 1).fill(
+      track({
+        handler,
+        seconds,
+        offset: pictureAt,
+        length: PICTURE.length,
+        chunks: options.chunks,
+      }),
+    ),
     track({
+      chunks: options.chunks,
       handler,
       seconds: options.trackSeconds ?? seconds,
       offset: badOffset ? 5 : pictureAt,

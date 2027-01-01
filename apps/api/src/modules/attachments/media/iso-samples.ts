@@ -2,20 +2,15 @@
 import {
   childOf,
   childrenOf,
-  erase,
   read32,
   read64,
   UnreadableMediaError,
   type Box,
+  type Range,
 } from './iso-boxes.js';
 
 /** Ten minutes of sound has about 30,000 chunks; this is far above anything recorded. */
 export const MAX_CHUNKS = 200_000;
-
-export interface Range {
-  readonly from: number;
-  readonly to: number;
-}
 
 /** The length of each sample: one figure for all, or a table. */
 function sampleSizes(file: Buffer, stsz: Box) {
@@ -73,23 +68,19 @@ export function sampleRanges(file: Buffer, stbl: Box, mediaData: readonly Box[])
   return ranges;
 }
 
-/** Zeroes the media data outside the ranges. Says whether the file changed. */
-export function eraseOutside(
-  file: Buffer,
-  mediaData: readonly Box[],
-  ranges: readonly Range[],
-): boolean {
+/** The parts of the media data that no range covers. */
+export function gapsIn(mediaData: readonly Box[], ranges: readonly Range[]): Range[] {
   const sorted = [...ranges].sort((a, b) => a.from - b.from);
-  let changed = false;
+  const gaps: Range[] = [];
   let next = 0;
   for (const box of mediaData) {
     let clear = box.body;
     for (let range = sorted[next]; range && range.from < box.end; range = sorted[next]) {
-      if (range.from > clear) changed = erase(file, clear, range.from) || changed;
+      if (range.from > clear) gaps.push({ from: clear, to: range.from });
       clear = Math.max(clear, range.to);
       next += 1;
     }
-    if (box.end > clear) changed = erase(file, clear, box.end) || changed;
+    if (box.end > clear) gaps.push({ from: clear, to: box.end });
   }
-  return changed;
+  return gaps;
 }

@@ -16,8 +16,10 @@ import {
   read64,
   UnreadableMediaError,
   type Box,
+  type Range,
 } from './iso-boxes.js';
-import { eraseOutside, MAX_CHUNKS, sampleRanges, type Range } from './iso-samples.js';
+import { empty } from './iso-empty.js';
+import { gapsIn, MAX_CHUNKS, sampleRanges } from './iso-samples.js';
 
 export type CleanedMedia =
   | {
@@ -52,6 +54,9 @@ const MAX_TRACKS = 16;
 /** A recording writes its media in one box, or a few. */
 const MAX_MEDIA_BOXES = 16;
 
+/** `ftyp` names the format and a few compatible ones; anything longer is holding something else. */
+const MAX_FILE_TYPE_BYTES = 256;
+
 interface Reading {
   readonly file: Buffer;
   readonly mediaData: readonly Box[];
@@ -60,13 +65,19 @@ interface Reading {
   readonly handlers: string[];
   /** The bytes of the media data that the kept tracks play. */
   readonly played: Range[];
+  /** What is to be zeroed once the file has been read. */
+  readonly toEmpty: Range[];
+}
+
+function discard(reading: Reading, box: Box): void {
+  reading.changed = blank(reading.file, box, reading.toEmpty) || reading.changed;
 }
 
 /** Blanks what is not kept and returns what is. */
 function keep(reading: Reading, container: string, boxes: readonly Box[]): Box[] {
   return boxes.filter((box) => {
     if (KEPT[container]?.has(box.type) === true) return true;
-    reading.changed = blank(reading.file, box) || reading.changed;
+    discard(reading, box);
     return false;
   });
 }
@@ -90,7 +101,7 @@ function readTrack(reading: Reading, trak: Box): void {
 
   if (!KEPT_TRACKS.has(type)) {
     // Its samples go with the rest of the media data that nothing plays.
-    reading.changed = blank(file, trak) || reading.changed;
+    discard(reading, trak);
     return;
   }
   const minf = childOf(file, mdia, 'minf');
@@ -117,9 +128,11 @@ function read(file: Buffer, kind: MediaKind): Reading {
   const [movie] = movies;
   // A recording in fragments states no length and keeps its samples elsewhere.
   const fragmented = top.some((box) => box.type === 'moof');
-  if (top[0]?.type !== 'ftyp' || movie === undefined || movies.length > 1 || fragmented) {
+  const [fileType] = top;
+  if (fileType?.type !== 'ftyp' || fileType.end - fileType.start > MAX_FILE_TYPE_BYTES) {
     throw new UnreadableMediaError();
   }
+  if (movie === undefined || movies.length > 1 || fragmented) throw new UnreadableMediaError();
   const mediaData = top.filter((box) => box.type === 'mdat');
   if (mediaData.length > MAX_MEDIA_BOXES) throw new UnreadableMediaError();
   const reading: Reading = {
@@ -129,15 +142,24 @@ function read(file: Buffer, kind: MediaKind): Reading {
     seconds: 0,
     handlers: [],
     played: [],
+    toEmpty: [],
   };
-  keep(reading, 'file', top);
+  // One `ftyp` says what the file is; a second one would be a place to carry anything.
+  for (const box of top.filter((one) => one.type === 'ftyp' && one !== fileType)) {
+    discard(reading, box);
+  }
+  keep(
+    reading,
+    'file',
+    top.filter((one) => one.type !== 'ftyp'),
+  );
   const inMovie = childrenOf(file, movie);
   if (inMovie.some((box) => box.type === 'mvex')) throw new UnreadableMediaError();
   const kept = keep(reading, 'moov', inMovie);
   const movieSeconds = secondsOf(file, childOf(file, movie, 'mvhd'));
   for (const trak of kept.filter((box) => box.type === 'trak')) readTrack(reading, trak);
   reading.seconds = Math.max(reading.seconds, movieSeconds);
-  reading.changed = eraseOutside(file, mediaData, reading.played) || reading.changed;
+  for (const gap of gapsIn(mediaData, reading.played)) reading.toEmpty.push(gap);
 
   const pictured = reading.handlers.includes('vide');
   const playable = pictured || reading.handlers.includes('soun');
@@ -147,8 +169,12 @@ function read(file: Buffer, kind: MediaKind): Reading {
   return reading;
 }
 
-export function cleanIsoMedia(input: Uint8Array, kind: MediaKind): CleanedMedia {
-  const file = Buffer.from(input);
+/**
+ * Cleans the bytes it is given, in place: a second copy of a large recording would double what the
+ * process holds. After a refusal the bytes are half done and must be thrown away.
+ */
+export async function cleanIsoMedia(input: Uint8Array, kind: MediaKind): Promise<CleanedMedia> {
+  const file = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   let reading: Reading;
   try {
     reading = read(file, kind);
@@ -156,7 +182,8 @@ export function cleanIsoMedia(input: Uint8Array, kind: MediaKind): CleanedMedia 
     if (error instanceof UnreadableMediaError) return { ok: false, reason: 'unreadable' };
     throw error;
   }
-  const { changed, seconds } = reading;
+  const { seconds } = reading;
   if (seconds > MEDIA_LIMITS[kind].maxSeconds) return { ok: false, reason: 'too_long' };
-  return { ok: true, bytes: file, changed, seconds };
+  const emptied = await empty(file, reading.toEmpty);
+  return { ok: true, bytes: file, changed: reading.changed || emptied, seconds };
 }
