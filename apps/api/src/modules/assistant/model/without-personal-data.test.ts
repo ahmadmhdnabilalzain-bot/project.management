@@ -11,7 +11,7 @@ const request = (text: string, over: Partial<ModelRequest> = {}): ModelRequest =
   toolChoice: 'auto',
   maxOutputTokens: 10,
   signal: new AbortController().signal,
-  personNames: ['Sara Haddad', 'عمر خليل'],
+  personNames: ['Sara Haddad', 'عمر خليل', 'Nadia Al-Rashid', "Finn O'Neil", 'Li', 'أحمد', 'Renée'],
   ...over,
 });
 
@@ -48,6 +48,18 @@ describe('withoutPersonalData', () => {
     ['a full name', 'ask Sara Haddad about it', 'Haddad'],
     ['a first name alone', 'ask sara about it', 'sara'],
     ['an Arabic name with a joined word', 'أرسلها وعمر غدا', 'عمر'],
+    ['a number with wider gaps', 'call 050  123  4567', '4567'],
+    ['a number with other dashes and brackets', 'call (050) 123–4567', '4567'],
+    ['a number with slashes and hard spaces', 'call 050/123\u00a04567', '4567'],
+    ['a number without the plus', 'call 971 50 123 4567', '123 4567'],
+    ['a number after a full stop', 'Tel.0501234567', '0501234567'],
+    ['a part of a hyphenated name', 'ask Rashid', 'Rashid'],
+    ['a hyphenated name written apart', 'ask Nadia Al Rashid', 'Rashid'],
+    ['a name with a curly apostrophe', 'ask O’Neil', 'Neil'],
+    ['a name of two letters', 'ask Li today', 'Li '],
+    ['an Arabic name without its hamza', 'ارسل الى احمد', 'احمد'],
+    ['an Arabic name with vowel marks', 'قال عُمَر', 'عُمَر'],
+    ['a name stored composed and typed decomposed', 'ask Rene\u0301e', 'Ren'],
   ])('takes %s out of a question', async (_label, text, secretPart) => {
     const { sent, port } = spy();
 
@@ -86,6 +98,28 @@ describe('withoutPersonalData', () => {
     await port.complete(request(text));
 
     expect(sent[0]?.messages).toEqual([{ role: 'user', text }]);
+  });
+
+  it('finds them in record text after a line break or a tab, and keeps the text readable', async () => {
+    const { sent, port } = spy();
+    const content = JSON.stringify({ title: 'Crane\nSara\n0501234567\t0507654321', total: 2 });
+
+    await port.complete(
+      request('x', { messages: [{ role: 'tool', results: [{ callId: 'c1', content }] }] }),
+    );
+
+    const [message] = sent[0]?.messages ?? [];
+    const got = message?.role === 'tool' ? (message.results[0]?.content ?? '') : '';
+    expect(got).not.toMatch(/Sara|0501234567|0507654321/);
+    expect(JSON.parse(got)).toMatchObject({ total: 2 });
+  });
+
+  it('does not take a short name out of an ordinary word of the same letters', async () => {
+    const { sent, port } = spy();
+
+    await port.complete(request('the li element'));
+
+    expect(sent[0]?.messages).toEqual([{ role: 'user', text: 'the li element' }]);
   });
 
   it('puts the words back into the answer and into the arguments of a tool call', async () => {

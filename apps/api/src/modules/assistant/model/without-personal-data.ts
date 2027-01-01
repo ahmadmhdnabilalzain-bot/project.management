@@ -6,11 +6,16 @@
  * installation holds. A person it holds no account for, named in free text, is not found.
  */
 import type { AssistantModelPort, ModelMessage, ModelReply, ModelRequest } from './model.port.js';
+import { namePatterns } from './person-names.pattern.js';
 
 const DIGIT = '\\p{Nd}';
-const GAP = '[ .\\-]?';
+/** Any short run of what people put between the digits: spaces, dashes, brackets, dots, slashes. */
+const GAP = '[\\p{Zs}\\p{Pd}\\t.()/]{0,3}';
 const digits = (least: number, most = least): string =>
   `(?:${GAP}${DIGIT}){${String(least)},${String(most)}}`;
+/** Not the middle of a word, of a longer number or of a reference. */
+const NUMBER_START = '(?<![\\p{L}\\p{N}])(?<!\\p{N}[.,\\-])';
+const NUMBER_END = '(?![\\p{L}\\p{N}])';
 
 /** Ids of records are matched first and kept, so that no later rule can cut into one. */
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -20,50 +25,58 @@ const SHAPES: readonly (readonly [kind: string, pattern: string])[] = [
   ['iban', `AE${GAP}${DIGIT}{2}${digits(19)}`],
   ['emirates-id', `(?:784|٧٨٤)${digits(12)}`],
   ['phone', `(?:\\+|(?<!${DIGIT})00)${DIGIT}${digits(7, 13)}`],
-  ['phone', `(?<![\\p{L}\\p{N}.,\\-])[0٠]${digits(8, 9)}(?![\\p{L}\\p{N}])`],
+  ['phone', `${NUMBER_START}(?:[0٠]|971|٩٧١)${digits(8, 9)}${NUMBER_END}`],
   [
     'passport',
     '(?<=(?:passport|جواز(?: السفر)?)(?: no\\.?| number| رقم)?[ :#]{0,3})[A-Z]{0,2}\\d{6,9}',
   ],
 ];
 
-/** One-letter words that Arabic writes joined to the name after them. */
-const ARABIC_JOINED = 'وفبلك';
-
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Full names first, then their parts, longest first: "Sara Haddad" before "Sara". */
-function namePattern(personNames: readonly string[]): string | undefined {
-  const words = personNames.flatMap((name) => {
-    const full = name.trim();
-    return [full, ...full.split(/\s+/)].filter((word) => word.length >= 3);
-  });
-  if (words.length === 0) return undefined;
-  const longestFirst = [...new Set(words)].sort((a, b) => b.length - a.length).map(escaped);
-  const before = `(?:(?<![\\p{L}\\p{N}])|(?<=(?<![\\p{L}])[${ARABIC_JOINED}])(?=\\p{Script=Arabic}))`;
-  return `${before}(?:${longestFirst.join('|')})(?![\\p{L}\\p{N}])`;
-}
-
 class Vault {
   private readonly placeholders = new Map<string, string>();
   private readonly originals = new Map<string, string>();
   private readonly pattern: RegExp;
   private readonly kinds: readonly string[];
+  private readonly shortNames: RegExp | undefined;
 
   constructor(personNames: readonly string[]) {
-    const names = namePattern(personNames);
-    const rules = names === undefined ? SHAPES : [...SHAPES, ['person', names] as const];
+    const { any, asWritten } = namePatterns(personNames);
+    const rules = any === undefined ? SHAPES : [...SHAPES, ['person', any] as const];
     this.kinds = rules.map(([kind]) => kind);
     const alternatives = rules.map(([, pattern]) => `(${pattern})`).join('|');
     this.pattern = new RegExp(`(${UUID})|${alternatives}`, 'giu');
+    // A placeholder is matched first and kept: "id" is also a word inside one.
+    this.shortNames =
+      asWritten === undefined
+        ? undefined
+        : new RegExp(`(⟨[a-z-]+-\\d+⟩|${UUID})|${asWritten}`, 'gu');
   }
 
   hide(text: string): string {
-    return text.replace(this.pattern, (found: string, ...groups: unknown[]) => {
+    const composed = text.normalize('NFC');
+    const hidden = composed.replace(this.pattern, (found: string, ...groups: unknown[]) => {
       if (groups[0] !== undefined) return found;
       const index = this.kinds.findIndex((_kind, at) => groups[at + 1] !== undefined);
       return this.placeholderOf(found, this.kinds[index] ?? 'data');
     });
+    if (this.shortNames === undefined) return hidden;
+    return hidden.replace(this.shortNames, (found: string, kept?: string) =>
+      kept === undefined ? this.placeholderOf(found, 'person') : found,
+    );
+  }
+
+  /**
+   * A tool result is JSON. Its strings are read and not its text: written out, a line break is the
+   * letter "n" in front of the next word, and a name or a number after it would be missed.
+   */
+  hideResult(content: string): string {
+    let value: unknown;
+    try {
+      value = JSON.parse(content);
+    } catch {
+      return this.hide(content);
+    }
+    return JSON.stringify(this.map(value, (text) => this.hide(text)));
   }
 
   show(text: string): string {
@@ -96,7 +109,10 @@ function hidden(message: ModelMessage, vault: Vault): ModelMessage {
   if (message.role === 'tool') {
     return {
       role: 'tool',
-      results: message.results.map(({ callId, content }) => ({ callId, content: hide(content) })),
+      results: message.results.map(({ callId, content }) => ({
+        callId,
+        content: vault.hideResult(content),
+      })),
     };
   }
   return {
