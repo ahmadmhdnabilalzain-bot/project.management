@@ -40,6 +40,19 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.status': { notFreeText: 'CHECK list' },
   'blockers.title_ar': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'form_submission_revisions.correction_reason': {
+    guardedBy: 'A copy of form_submissions.correction_reason, taken at the signature.',
+  },
+  'form_submission_revisions.sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'form_submission_revisions.values': {
+    guardedBy: 'A copy of the draft values, checked again by SubmissionContent.check at submit.',
+  },
+  'form_submissions.correction_reason': {
+    guardedBy: 'SubmissionContent.checkReason: MoneyGuard.check',
+  },
+  'form_submissions.draft_values': { guardedBy: 'SubmissionContent.check: MoneyGuard.check' },
+  'form_submissions.ref': { notFreeText: 'issued by NumberingService' },
+  'form_submissions.status': { notFreeText: 'CHECK list' },
   'markup_annotations.geometry': { notFreeText: 'Numbers the markup schema checks.' },
   'markup_annotations.kind': { notFreeText: 'A closed list the markup schema checks.' },
   'markup_annotations.text': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },
