@@ -39,10 +39,10 @@ import {
   contractorInserts,
   contractorPriceInsert,
   contractorPriceUpdate,
-  contractorUpdates,
   draftIsPrivate,
   employerPolicyWrites,
   onVisibleVariation,
+  partyUpdates,
 } from './policies.js';
 
 const createdAt = (name = 'created_at') =>
@@ -78,6 +78,9 @@ export const variation = pgTable(
     /** From then on every party of the project reads the row. */
     sharedAt: timestamp('shared_at', { withTimezone: true }),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** The engine instance of the latest round. */
+    workflowInstanceId: uuid('workflow_instance_id'),
     createdBy: uuid('created_by').notNull(),
     createdAt: createdAt(),
     updatedAt: createdAt('updated_at'),
@@ -111,6 +114,10 @@ export const variation = pgTable(
       'variations_shared_unless_draft',
       sql`${table.status} in ('draft', 'withdrawn') or ${table.sharedAt} is not null`,
     ),
+    check(
+      'variations_approved_is_dated',
+      sql`(${table.status} = 'approved') = (${table.decidedAt} is not null)`,
+    ),
     check('variations_row_version_positive', sql`${table.rowVersion} >= 1`),
     foreignKey({
       name: 'variations_contract_fk',
@@ -130,7 +137,7 @@ export const variation = pgTable(
     tenantProjectScope(table),
     draftIsPrivate(table),
     contractorInserts(table),
-    contractorUpdates(table),
+    partyUpdates(table),
   ],
 ).enableRLS();
 
@@ -187,7 +194,10 @@ export const variationCostEntry = pgTable(
   },
   (table) => [
     index('variation_cost_entries_variation_idx').on(table.tenantId, table.variationId),
-    check('variation_cost_entries_kind_valid', inList(table.kind, ['estimate', 'quotation'])),
+    check(
+      'variation_cost_entries_kind_valid',
+      inList(table.kind, ['estimate', 'quotation', 'revised_quotation']),
+    ),
     check('variation_cost_entries_cycle_positive', sql`${table.cycleNo} >= 1`),
     foreignKey({
       name: 'variation_cost_entries_variation_fk',

@@ -189,3 +189,54 @@ describe('the approval policy', () => {
     expect(await rows('mainContractor', raise)).toEqual([]);
   });
 });
+
+describe('a variation in review', () => {
+  const approve = sql`status = 'approved', decided_at = now()`;
+
+  async function inReview(): Promise<string> {
+    const id = await submitted();
+    await rows('mainContractor', set(id, sql`status = 'under_assessment'`));
+    return id;
+  }
+
+  it('is never answered by the company that raised it', async () => {
+    const id = await inReview();
+    for (const change of [approve, sql`status = 'rejected'`, sql`status = 'returned'`]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
+    }
+  });
+
+  it('is changed by a reviewer in its status alone', async () => {
+    const id = await inReview();
+    for (const change of [
+      sql`status = 'awaiting_owner', description = 'Theirs'`,
+      sql`time_effect_days_claimed = 1`,
+      sql`owner_approval_required = false`,
+    ]) {
+      expect(await refused('supervision', set(id, change))).toBe(CHECK);
+    }
+    // Nor out of review by a side door.
+    for (const change of [sql`status = 'draft'`, sql`status = 'withdrawn'`]) {
+      expect(await refused('supervision', set(id, change))).toBe(CHECK);
+    }
+    expect(await rows('supervision', set(id, sql`status = 'awaiting_owner'`))).toHaveLength(1);
+  });
+
+  it('is approved by the employer where the owner must, and always with its date', async () => {
+    const id = await inReview();
+    expect(await refused('supervision', set(id, approve))).toBe(CHECK);
+    expect(await refused('developer', set(id, sql`status = 'approved'`))).toBe(CHECK);
+    expect(await rows('developer', set(id, approve))).toHaveLength(1);
+    expect(await refused('mainContractor', set(id, sql`description = 'After'`))).toBe(CHECK);
+  });
+
+  it('is out of reach of a company that is not on the contract, and of a reviewer before it', async () => {
+    const id = await inReview();
+    const move = sql`status = 'awaiting_owner'`;
+    for (const who of ['mepContractor', 'costConsultant'] as const) {
+      expect(await rows(who, set(id, move)), who).toEqual([]);
+    }
+    const early = await submitted();
+    expect(await rows('supervision', set(early, move))).toEqual([]);
+  });
+});

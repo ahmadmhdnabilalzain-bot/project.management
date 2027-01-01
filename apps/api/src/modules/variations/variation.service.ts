@@ -1,7 +1,7 @@
 /**
- * The register: drafting, changing, serving the early warning, submitting and withdrawing. Every
- * write takes the row's lock and the caller's version. Approval is the engine's and comes with
- * M13-2a.
+ * The register: drafting, changing, serving the early warning, submitting, recalling and
+ * withdrawing. Every write takes the row's lock and the caller's version. Approval is the engine's
+ * (`approval/`).
  */
 import type {
   CreateVariation,
@@ -21,6 +21,8 @@ import {
   type ContractCaller,
   type ContractHeader,
 } from '../contracts/index.js';
+import type { VariationRounds } from './approval/variation.rounds.js';
+import { ownerDecides } from './domain/approval.js';
 import { isEditable, isProposalComplete, actionsOf } from './domain/lifecycle.js';
 import { ownerRequired } from './domain/owner-rule.js';
 import type { VariationPriceStore } from './variation-price.store.js';
@@ -45,6 +47,10 @@ export interface VariationServiceDependencies {
   readonly prices: VariationPriceStore;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly rounds: Pick<
+    VariationRounds,
+    'engineerPresent' | 'start' | 'recall' | 'end' | 'openStep'
+  >;
   readonly clock: Clock;
 }
 
@@ -54,6 +60,7 @@ const PERMISSION_OF: Readonly<Record<VariationAction, Permission>> = {
   edit: 'variation:edit',
   serve_early_warning: 'variation:edit',
   submit: 'variation:submit',
+  recall: 'variation:submit',
   withdraw: 'variation:edit',
 };
 
@@ -65,7 +72,7 @@ export class VariationService {
     await this.deps.decisions.require(tx, caller, 'variation:view');
     const row = await repository.findVariation(tx, id);
     if (row === undefined) throw variationNotFound();
-    return this.detail(caller, row);
+    return this.detail(tx, caller, row);
   }
 
   /** The contractor of a main contract drafts: its own company's row, private until shared. */
@@ -89,7 +96,7 @@ export class VariationService {
       createdBy: principal.userId,
     });
     await this.deps.records.changed(tx, caller, 'variation.created', row);
-    return this.detail(caller, row);
+    return this.detail(tx, caller, row);
   }
 
   async edit(
@@ -105,7 +112,7 @@ export class VariationService {
     this.guardText(patch);
     const stored = await repository.updateVariation(tx, id, given(patch));
     await this.deps.records.changed(tx, caller, 'variation.updated', stored);
-    return this.detail(caller, stored);
+    return this.detail(tx, caller, stored);
   }
 
   /** From here every party of the project reads the row. */
@@ -125,12 +132,13 @@ export class VariationService {
       sharedAt: row.sharedAt ?? this.deps.clock.now(),
     });
     await this.deps.records.changed(tx, caller, 'variation.early_warning', stored);
-    return this.detail(caller, stored);
+    return this.detail(tx, caller, stored);
   }
 
   /**
-   * Numbers the variation, keeps the quotation in the ledger and fixes whether the owner must
-   * approve. The price is written first: the ledger takes entries only while the row is open.
+   * Numbers the variation, keeps the quotation in the ledger, fixes whether the owner must approve
+   * and starts the chain, or its next round after a return. The price is written first: the ledger
+   * takes entries only while the row is open.
    */
   async submit(
     tx: TenantTransaction,
@@ -155,16 +163,18 @@ export class VariationService {
       price?.quotedMinor == null
         ? null
         : { amountMinor: price.quotedMinor, currency: price.currency };
-    const ownerApprovalRequired = ownerRequired({
-      policy: await this.deps.prices.policy(tx, row.contractId),
-      cause: row.cause as CreateVariation['cause'],
-      pricingBasis: contract.pricingBasis,
-      hasCost: row.hasCost,
-      price: quoted,
+    const engineerPresent = await this.deps.rounds.engineerPresent(tx, row.contractId);
+    const ownerApprovalRequired = ownerDecides({
+      engineerPresent,
+      ownerRuleSays: ownerRequired({
+        policy: await this.deps.prices.policy(tx, row.contractId),
+        cause: row.cause as CreateVariation['cause'],
+        pricingBasis: contract.pricingBasis,
+        hasCost: row.hasCost,
+        price: quoted,
+      }),
     });
-    if (quoted !== null) {
-      await this.deps.prices.appendEntry(tx, caller, row, { kind: 'quotation', ...quoted });
-    }
+    if (quoted !== null) await this.deps.prices.appendQuotation(tx, caller, row, quoted);
     // Numbered before the audit entry, as the allocator asks.
     const ref =
       row.ref ??
@@ -175,15 +185,30 @@ export class VariationService {
         })
       ).formatted;
     const now = this.deps.clock.now();
-    const stored = await repository.updateVariation(tx, id, {
+    const sent = await repository.updateVariation(tx, id, {
       status: 'proposal_submitted',
       ref,
       ownerApprovalRequired,
       sharedAt: row.sharedAt ?? now,
       submittedAt: now,
     });
-    await this.deps.records.changed(tx, caller, 'variation.submitted', stored);
-    return this.detail(caller, stored);
+    await this.deps.records.changed(tx, caller, 'variation.submitted', sent);
+    const stored = await this.deps.rounds.start(tx, caller, sent, { engineerPresent });
+    return this.detail(tx, caller, stored);
+  }
+
+  /** Back to a draft of its author, while nobody has decided on it. */
+  async recall(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    id: string,
+    ifMatch: number,
+  ): Promise<VariationDetail> {
+    const row = await this.step(tx, caller, id, 'recall', ifMatch);
+    await this.deps.rounds.recall(tx, caller, row);
+    const stored = await repository.updateVariation(tx, id, { status: 'draft' });
+    await this.deps.records.changed(tx, caller, 'variation.recalled', stored);
+    return this.detail(tx, caller, stored);
   }
 
   async withdraw(
@@ -192,10 +217,11 @@ export class VariationService {
     id: string,
     ifMatch: number,
   ): Promise<VariationDetail> {
-    await this.step(tx, caller, id, 'withdraw', ifMatch);
+    const row = await this.step(tx, caller, id, 'withdraw', ifMatch);
+    await this.deps.rounds.end(tx, row);
     const stored = await repository.updateVariation(tx, id, { status: 'withdrawn' });
     await this.deps.records.changed(tx, caller, 'variation.withdrawn', stored);
-    return this.detail(caller, stored);
+    return this.detail(tx, caller, stored);
   }
 
   /** `404` unless visible, `403` unless the caller's company raised it and the role allows. */
@@ -261,11 +287,16 @@ export class VariationService {
     this.deps.moneyGuard.checkAll({ titleEn, titleAr, description });
   }
 
-  private detail(caller: ContractCaller, row: StoredVariation): VariationDetail {
+  private async detail(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    row: StoredVariation,
+  ): Promise<VariationDetail> {
     const own = row.raisedByOrgId === caller.principal.orgId;
     return toVariationDetail(
       row,
       (action) => own && this.deps.decisions.may(caller, PERMISSION_OF[action]),
+      await this.deps.rounds.openStep(tx, caller, row),
     );
   }
 }

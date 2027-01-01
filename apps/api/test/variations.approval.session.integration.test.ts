@@ -1,0 +1,262 @@
+/**
+ * The approval chain of a variation as signed-in people use it: the consultant assesses, the owner
+ * approves, and neither an amount nor a way round the owner appears on the way. The engine, the
+ * decision route and the database are the real ones. Only the signature is stood in for: signing a
+ * variation needs evidence tables that do not exist yet, which the first test of the owner's step
+ * shows is refused, not waved through.
+ */
+import { randomUUID } from 'node:crypto';
+import type { Variation, VariationDetail } from '@pm/contracts';
+import { describe, expect, it } from 'vitest';
+import { DecisionSigning } from '../src/modules/signatures/services/decision-signing.js';
+import { WORKFLOW_SIGNATURE_VERIFIER } from '../src/modules/platform/workflow/workflow.tokens.js';
+import type { Person } from './support/seats.js';
+import {
+  AMOUNT,
+  BASE,
+  browserOf,
+  command,
+  price,
+  priceUrl,
+  call,
+  read,
+  run,
+  submitted,
+  useVariationWorld,
+  WALLED,
+  who,
+} from './support/variation-session.js';
+import { ORIGIN } from './support/auth-session-harness.js';
+
+/** Stands in for the signing of a variation; `signed` is off until a test turns it on. */
+const signing = { accepts: false };
+
+useVariationWorld((builder) => {
+  builder
+    .overrideProvider(DecisionSigning)
+    .useValue({
+      prepare: () => Promise.resolve(),
+      authenticate: () => Promise.resolve({ sidHash: 'test' }),
+      commit: () => Promise.resolve({ id: randomUUID() }),
+      recordAudit: () => Promise.resolve(),
+    })
+    .overrideProvider(WORKFLOW_SIGNATURE_VERIFIER)
+    .useValue({
+      verify: () =>
+        signing.accepts ? Promise.resolve() : Promise.reject(new Error('No signature on record.')),
+    });
+});
+
+const SIGNATURE = {
+  challengeId: randomUUID(),
+  localeShown: 'en',
+  mark: { kind: 'none', sha256: null },
+  client: {
+    appVersion: '1.0.0',
+    platformClass: 'desktop',
+    browserFamily: 'test',
+    osFamily: 'test',
+    installId: 'test',
+    deviceTime: '2026-12-23T10:00:00.000Z',
+  },
+};
+
+interface Decision {
+  readonly outcome: string;
+  readonly comment?: string;
+  readonly signed?: boolean;
+}
+
+/** Decides the step the person's own read offers. */
+async function decide(person: Person, id: string, { outcome, comment, signed }: Decision) {
+  const { openStep } = await read(person, id);
+  if (openStep === null) throw new Error('No open step for this person.');
+  const browser = await browserOf(person);
+  return browser.request(
+    'POST',
+    `${BASE}/workflow/steps/${openStep.stepId}/decisions`,
+    {
+      'x-pm-csrf': '1',
+      origin: ORIGIN,
+      'idempotency-key': `"${randomUUID()}"`,
+      'if-match': `"${String(openStep.rowVersion)}"`,
+    },
+    undefined,
+    {
+      outcome,
+      ...(comment === undefined ? {} : { comment }),
+      ...(signed === true ? { signature: SIGNATURE } : {}),
+    },
+  );
+}
+
+async function assessed(): Promise<VariationDetail> {
+  const sent = await submitted();
+  const answer = await decide(who.consultantQs, sent.id, { outcome: 'approved' });
+  expect(answer.statusCode, answer.body).toBe(200);
+  return read(who.surveyor, sent.id);
+}
+
+const statusOf = async (id: string) => (await read(who.surveyor, id)).status;
+
+describe('a submitted variation', () => {
+  it('waits for the consultant, who alone is offered the step', async () => {
+    const sent = await submitted();
+    expect(sent).toMatchObject({ status: 'under_assessment', ownerApprovalRequired: true });
+    expect((await read(who.consultantQs, sent.id)).openStep).not.toBeNull();
+    for (const person of [who.surveyor, who.manager, who.director, who.certifier, who.rival]) {
+      expect((await read(person, sent.id)).openStep).toBeNull();
+    }
+  });
+
+  it('is decided by nobody else, through the decision route itself', async () => {
+    const sent = await submitted();
+    const { openStep } = await read(who.consultantQs, sent.id);
+    for (const person of [who.surveyor, who.director, who.certifier, who.rival]) {
+      const browser = await browserOf(person);
+      const answer = await browser.request(
+        'POST',
+        `${BASE}/workflow/steps/${openStep?.stepId ?? ''}/decisions`,
+        {
+          'x-pm-csrf': '1',
+          origin: ORIGIN,
+          'idempotency-key': `"${randomUUID()}"`,
+          'if-match': `"${String(openStep?.rowVersion ?? 0)}"`,
+        },
+        undefined,
+        { outcome: 'approved' },
+      );
+      expect([403, 404], answer.body).toContain(answer.statusCode);
+      expect(answer.body).not.toContain(String(AMOUNT));
+    }
+    expect(await statusOf(sent.id)).toBe('under_assessment');
+  });
+
+  it('moves to the owner when the consultant agrees, without showing a price', async () => {
+    const sent = await assessed();
+    expect(sent.status).toBe('awaiting_owner');
+    expect((await read(who.director, sent.id)).openStep).not.toBeNull();
+    for (const name of WALLED) {
+      const seen = await read(who[name], sent.id);
+      expect(JSON.stringify(seen)).not.toContain(String(AMOUNT));
+      expect(seen.openStep).toBeNull();
+    }
+    // The owner reads the price it is asked to approve.
+    const priced = await call(who.director, 'GET', priceUrl(sent.id));
+    expect(priced.json()).toMatchObject({ quotedMinor: AMOUNT });
+    const events = await run(`select payload::text as body from outbox_event`);
+    expect(JSON.stringify(events.rows)).not.toContain(String(AMOUNT));
+  });
+
+  it('keeps a price out of a reviewer’s comment', async () => {
+    const sent = await submitted();
+    const answer = await decide(who.consultantQs, sent.id, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Reduce it to AED 4,500.',
+    });
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(await statusOf(sent.id)).toBe('under_assessment');
+  });
+});
+
+describe('the owner’s step', () => {
+  it('is refused without a signature, and with one that is not on record', async () => {
+    const sent = await assessed();
+    signing.accepts = false;
+    const bare = await decide(who.director, sent.id, { outcome: 'approved' });
+    expect(bare.statusCode, bare.body).toBeGreaterThanOrEqual(400);
+    const forged = await decide(who.director, sent.id, { outcome: 'approved', signed: true });
+    expect(forged.statusCode, forged.body).toBeGreaterThanOrEqual(400);
+    expect(await statusOf(sent.id)).toBe('awaiting_owner');
+  });
+
+  it('approves, once signed, and the approved variation is changed no more', async () => {
+    const sent = await assessed();
+    signing.accepts = true;
+    const answer = await decide(who.director, sent.id, { outcome: 'approved', signed: true });
+    expect(answer.statusCode, answer.body).toBe(200);
+    const done = await read(who.surveyor, sent.id);
+    expect(done).toMatchObject({ status: 'approved', actions: [], openStep: null });
+    expect(done.decidedAt).not.toBeNull();
+    const withdrawn = await command(who.surveyor, sent.id, 'withdraw');
+    expect(withdrawn.json()).toMatchObject({ code: 'VARIATION_ALREADY_DECIDED' });
+  });
+
+  it('sends it back, and the next round keeps the number and both figures', async () => {
+    const sent = await assessed();
+    signing.accepts = true;
+    const back = await decide(who.director, sent.id, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Show the quantities.',
+      signed: true,
+    });
+    expect(back.statusCode, back.body).toBe(200);
+    const returned = await read(who.surveyor, sent.id);
+    expect(returned).toMatchObject({ status: 'returned', actions: ['edit', 'submit', 'withdraw'] });
+
+    await price(sent.id, AMOUNT - 1, 1);
+    const again = await command(who.surveyor, sent.id, 'submit');
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json<Variation>()).toMatchObject({ ref: sent.ref, status: 'under_assessment' });
+    const entries = await call(
+      who.director,
+      'GET',
+      priceUrl(sent.id).replace('commercial', 'cost-entries'),
+    );
+    expect(entries.json()).toMatchObject({
+      items: [
+        { cycleNo: 1, kind: 'quotation', amountMinor: AMOUNT },
+        { cycleNo: 2, kind: 'revised_quotation', amountMinor: AMOUNT - 1 },
+      ],
+    });
+  });
+});
+
+describe('taking it back', () => {
+  it('recalls before anyone decided, and the next submission starts afresh', async () => {
+    const sent = await submitted();
+    const recalled = await command(who.surveyor, sent.id, 'recall');
+    expect(recalled.statusCode, recalled.body).toBe(200);
+    expect(recalled.json<Variation>()).toMatchObject({ status: 'draft', ref: sent.ref });
+    expect((await read(who.consultantQs, sent.id)).openStep).toBeNull();
+    const again = await command(who.surveyor, sent.id, 'submit');
+    expect(again.json<Variation>()).toMatchObject({ status: 'under_assessment' });
+  });
+
+  it('cannot recall once the consultant decided, and can still withdraw', async () => {
+    const sent = await assessed();
+    const recalled = await command(who.surveyor, sent.id, 'recall');
+    expect(recalled.json()).toMatchObject({ code: 'VARIATION_ALREADY_DECIDED' });
+    const withdrawn = await command(who.surveyor, sent.id, 'withdraw');
+    expect(withdrawn.statusCode, withdrawn.body).toBe(200);
+    expect((await read(who.director, sent.id)).openStep).toBeNull();
+  });
+
+  it('tells a reviewer holding the old step that it is gone, not that it never was', async () => {
+    const sent = await submitted();
+    const { openStep } = await read(who.consultantQs, sent.id);
+    await command(who.surveyor, sent.id, 'recall');
+    const browser = await browserOf(who.consultantQs);
+    const late = await browser.request(
+      'POST',
+      `${BASE}/workflow/steps/${openStep?.stepId ?? ''}/decisions`,
+      {
+        'x-pm-csrf': '1',
+        origin: ORIGIN,
+        'idempotency-key': `"${randomUUID()}"`,
+        'if-match': `"${String(openStep?.rowVersion ?? 0)}"`,
+      },
+      undefined,
+      { outcome: 'approved' },
+    );
+    expect(late.statusCode, late.body).toBe(409);
+  });
+
+  it('is nobody else’s to take back', async () => {
+    const sent = await submitted();
+    for (const person of [who.director, who.certifier, who.consultantQs, who.rival]) {
+      const answer = await command(person, sent.id, 'recall');
+      expect(answer.statusCode, answer.body).toBe(403);
+    }
+  });
+});

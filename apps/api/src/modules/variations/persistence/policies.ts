@@ -8,7 +8,13 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy } from 'drizzle-orm/pg-core';
 import { currentPartyOrgId } from '../../../platform/database/schema/current-scope.js';
-import { activeContractorOf, activeEmployerOf, pmApp } from '../../contracts/index.js';
+import {
+  activeContractorOf,
+  activeEmployerOf,
+  activeReviewerOf,
+  pmApp,
+} from '../../contracts/index.js';
+import { REVIEW_STATUSES } from '../domain/approval.js';
 import { PRICE_OPEN_STATUSES } from '../domain/lifecycle.js';
 
 interface RegisterColumns {
@@ -39,14 +45,21 @@ export const contractorInserts = (table: RegisterColumns) =>
     withCheck: ownContractor(table),
   });
 
-export const contractorUpdates = (table: RegisterColumns) =>
-  pgPolicy('variation_contractor_update', {
+/**
+ * The contractor changes its own row. A reviewer's company on the contract changes only what the
+ * chain moves, which the `variations_guard_review` trigger holds it to.
+ */
+export const partyUpdates = (table: RegisterColumns & { readonly status: AnyPgColumn }) => {
+  const own = sql`${table.raisedByOrgId} = ${currentPartyOrgId}`;
+  const inReview = sql.raw(`(${REVIEW_STATUSES.map((status) => `'${status}'`).join(', ')})`);
+  return pgPolicy('variation_party_update', {
     as: 'restrictive',
     for: 'update',
     to: pmApp,
-    using: ownContractor(table),
-    withCheck: ownContractor(table),
+    using: sql`case when ${own} then ${activeContractorOf(table)} else ${table.status} in ${inReview} and ${activeReviewerOf(table)} end`,
+    withCheck: sql`case when ${own} then ${activeContractorOf(table)} else ${activeReviewerOf(table)} end`,
   });
+};
 
 interface PriceColumns {
   readonly tenantId: AnyPgColumn;

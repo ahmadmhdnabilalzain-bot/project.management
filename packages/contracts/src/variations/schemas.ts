@@ -104,6 +104,10 @@ export const variationDetailSchema = variationSchema.extend({
     })
     .nullable(),
   actions: z.array(z.enum(VARIATION_ACTIONS)),
+  /** When the last approval was given. Never what was approved: that is the price's. */
+  decidedAt: z.iso.datetime().nullable(),
+  /** The step the reader may decide now, through the workflow decision route; `null` for others. */
+  openStep: z.strictObject({ stepId: z.uuid(), rowVersion: z.int() }).nullable(),
 });
 
 export const variationListQuerySchema = z.strictObject({
@@ -133,7 +137,7 @@ export const variationPriceSchema = variationPriceInputSchema.extend({ rowVersio
 
 export const variationCostEntrySchema = z.strictObject({
   cycleNo: z.int(),
-  kind: z.enum(['estimate', 'quotation']),
+  kind: z.enum(['estimate', 'quotation', 'revised_quotation']),
   amountMinor: signedMinor,
   currency,
   enteredAt: z.iso.datetime(),

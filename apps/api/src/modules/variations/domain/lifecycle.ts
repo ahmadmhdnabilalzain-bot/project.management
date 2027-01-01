@@ -8,16 +8,28 @@ import type { VariationAction, VariationStatus } from '@pm/contracts';
 export const EDITABLE_STATUSES = [
   'draft',
   'notified',
+  'returned',
+  'rejected',
 ] as const satisfies readonly VariationStatus[];
 export const PRICE_OPEN_STATUSES = EDITABLE_STATUSES;
 
 export const isEditable = (status: VariationStatus): boolean =>
   (EDITABLE_STATUSES as readonly VariationStatus[]).includes(status);
 
+/** Sent back by a reviewer: the contractor changes it and sends it again, or gives it up. */
+const ANSWERED = ['edit', 'submit', 'withdraw'] as const satisfies readonly VariationAction[];
+/** Whether a recall is still open is the engine's to say: no step may have decided. */
+const IN_REVIEW = ['recall', 'withdraw'] as const satisfies readonly VariationAction[];
+
 const ACTIONS: Readonly<Record<VariationStatus, readonly VariationAction[]>> = {
   draft: ['edit', 'serve_early_warning', 'submit', 'withdraw'],
-  notified: ['edit', 'submit', 'withdraw'],
-  proposal_submitted: ['withdraw'],
+  notified: ANSWERED,
+  proposal_submitted: IN_REVIEW,
+  under_assessment: IN_REVIEW,
+  awaiting_owner: ['withdraw'],
+  approved: [],
+  returned: ANSWERED,
+  rejected: ANSWERED,
   withdrawn: [],
 };
 

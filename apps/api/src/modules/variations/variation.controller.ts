@@ -8,6 +8,7 @@ import {
   type EditVariation,
   getVariationRoute,
   listVariationsRoute,
+  recallVariationRoute,
   serveEarlyWarningRoute,
   serveEarlyWarningSchema,
   type ServeEarlyWarning,
@@ -171,6 +172,30 @@ export class VariationController {
       // Read inside: a replay carries the version the row had before the step.
       await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
         this.variations.submit(tx, caller, id, ifMatch()),
+      ),
+    );
+  }
+
+  @Route(recallVariationRoute)
+  @AuthorisedInService()
+  async recall(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('variationId', idPipe) id: string,
+  ): Promise<unknown> {
+    const { caller, scope } = variationRequest(request, projectId);
+    const ifMatch = (): number => parseIfMatch(request.headers['if-match']);
+    const route = {
+      template: recallVariationRoute.path,
+      params: { variationId: id },
+      status: 200,
+      permission: 'variation:submit',
+    } as const;
+    return send(
+      reply,
+      await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
+        this.variations.recall(tx, caller, id, ifMatch()),
       ),
     );
   }

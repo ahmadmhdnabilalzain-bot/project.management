@@ -80,25 +80,23 @@ export class VariationPriceStore {
     return rowVersion;
   }
 
-  async appendEntry(
+  /** Each figure that is sent gets its own round; the first is the quotation, later ones revise it. */
+  async appendQuotation(
     tx: TenantTransaction,
     caller: ContractCaller,
     row: StoredVariation,
-    figure: {
-      readonly kind: 'estimate' | 'quotation';
-      readonly amountMinor: bigint;
-      readonly currency: string;
-    },
+    figure: { readonly amountMinor: bigint; readonly currency: string },
   ): Promise<void> {
+    const round = (await this.entries(tx, row.id)).length + 1;
     await redacted(() =>
       tx.insert(variationCostEntry).values({
         ...figure,
+        kind: round === 1 ? 'quotation' : 'revised_quotation',
         tenantId: row.tenantId,
         projectId: row.projectId,
         contractId: row.contractId,
         variationId: row.id,
-        // One cycle until a return opens another (M13-2a).
-        cycleNo: 1,
+        cycleNo: round,
         enteredByParticipantId: caller.participantId,
       }),
     );

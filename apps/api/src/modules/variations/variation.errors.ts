@@ -43,6 +43,12 @@ export const contractKindNotSupported = () =>
     422,
     'A variation is raised under a main contract.',
   );
+export const noVariationReviewer = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.variationReviewerMissing,
+    422,
+    'Nobody who can sign in may take the next step. Seat the reviewer on the contract first.',
+  );
 /** The same answer whether or not a price exists. */
 export const priceNotShown = () =>
   refuse(

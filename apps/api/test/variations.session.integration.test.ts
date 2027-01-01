@@ -7,232 +7,29 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Variation, VariationDetail, VariationList } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Database } from '../src/platform/database/database.js';
+import { describe, expect, it } from 'vitest';
+import type { Person } from './support/seats.js';
 import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type Person, seatsOn } from './support/seats.js';
-import { startWorkflowPostgres } from './support/workflow-postgres.js';
+  AMOUNT,
+  AUTHORITY,
+  VARIATIONS,
+  WALLED,
+  call,
+  command,
+  draft,
+  draftBody,
+  nameOf,
+  policyUrl,
+  price,
+  priceBody,
+  priceUrl,
+  read,
+  submitted,
+  who,
+  useVariationWorld,
+} from './support/variation-session.js';
 
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const BASE = `/api/v1/projects/${PROJECT}`;
-const VARIATIONS = `${BASE}/variations`;
-/** Digits that occur nowhere else, so that a search of the whole database can find them. */
-const AMOUNT = 987_654_321_377;
-const AUTHORITY = 555_444_333_222;
-
-type Fixture = Awaited<ReturnType<typeof startWorkflowPostgres>>;
-let fixture: Fixture;
-let app: StartedAuthApp;
-let database: Database;
-
-type Who =
-  | 'director'
-  | 'finance'
-  | 'representative'
-  | 'certifier'
-  | 'consultantQs'
-  | 'costConsultant'
-  | 'surveyor'
-  | 'manager'
-  | 'rival';
-const who = {} as Record<Who, Person>;
-/** The parties that must never learn an amount. */
-const WALLED: readonly Who[] = [
-  'certifier',
-  'consultantQs',
-  'costConsultant',
-  'representative',
-  'rival',
-];
-const browsers = new Map<Person, Browser>();
-const logLines: string[] = [];
-let contractId: string;
-
-const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
-
-async function browserOf(person: Person): Promise<Browser> {
-  const known = browsers.get(person);
-  if (known !== undefined) return known;
-  const browser = new Browser(app);
-  await browser.signIn(person.subject);
-  browsers.set(person, browser);
-  return browser;
-}
-
-interface Sent {
-  readonly body?: object;
-  readonly version?: number;
-  readonly key?: string;
-}
-
-async function call(
-  person: Person,
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
-  url: string,
-  options: Sent = {},
-) {
-  const browser = await browserOf(person);
-  const headers = {
-    'x-pm-csrf': '1',
-    origin: ORIGIN,
-    ...(method === 'POST' ? { 'idempotency-key': `"${options.key ?? randomUUID()}"` } : {}),
-    ...(options.version === undefined ? {} : { 'if-match': `"${String(options.version)}"` }),
-  };
-  return browser.request(method, url, method === 'GET' ? {} : headers, undefined, options.body);
-}
-
-const nameOf = (person: Person) =>
-  Object.entries(who).find(([, known]) => known === person)?.[0] ?? 'unknown';
-
-const draftBody = (extra: object = {}) => ({
-  contractId,
-  titleEn: 'Relocate the substation',
-  lang: 'en',
-  cause: 'site_condition',
-  ...extra,
-});
-
-async function draft(extra: object = {}): Promise<VariationDetail> {
-  const response = await call(who.surveyor, 'POST', VARIATIONS, { body: draftBody(extra) });
-  expect(response.statusCode, response.body).toBe(201);
-  return response.json<VariationDetail>();
-}
-
-async function read(person: Person, id: string): Promise<VariationDetail> {
-  const response = await call(person, 'GET', `${VARIATIONS}/${id}`);
-  expect(response.statusCode, `${nameOf(person)} ${response.body}`).toBe(200);
-  return response.json<VariationDetail>();
-}
-
-const priceUrl = (id: string, contract = contractId) =>
-  `${BASE}/contracts/${contract}/variations/${id}/commercial`;
-
-const priceBody = (quotedMinor: number | null = AMOUNT) => ({
-  currency: 'AED',
-  estimatedMinor: null,
-  quotedMinor,
-  valuationBasis: 'lump_sum',
-  justification: 'Extra cable and a new base.',
-});
-
-async function price(id: string, quotedMinor: number | null = AMOUNT, version?: number) {
-  const response = await call(who.surveyor, 'PUT', priceUrl(id), {
-    body: priceBody(quotedMinor),
-    ...(version === undefined ? {} : { version }),
-  });
-  expect(response.statusCode, response.body).toBe(200);
-}
-
-const command = async (person: Person, id: string, action: string, body?: object) => {
-  const { rowVersion } = await read(who.surveyor, id);
-  return call(person, 'POST', `${VARIATIONS}/${id}/${action}`, {
-    ...(body === undefined ? {} : { body }),
-    version: rowVersion,
-  });
-};
-
-async function submitted(extra: object = {}, quotedMinor = AMOUNT): Promise<VariationDetail> {
-  const { id } = await draft(extra);
-  await price(id, quotedMinor);
-  const response = await command(who.surveyor, id, 'submit');
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<VariationDetail>();
-}
-
-const policyUrl = () => `${BASE}/contracts/${contractId}/approval-policy`;
-
-async function company(person: Person, partyType: string, role: string, name: string) {
-  await run(`update organisations set party_types = array[$2], legal_name_en = $3 where id = $1`, [
-    person.organisationId,
-    partyType,
-    name,
-  ]);
-  await run(`update participants set party_type = $2 where id = $1`, [
-    person.participantId,
-    partyType,
-  ]);
-  await run(
-    `update project_member_roles set role_key = $2,
-       abac_conditions = '{"disciplines": "all", "locations": "all"}'
-      where project_member_id = (select id from project_members where user_id = $1)`,
-    [person.userId, role],
-  );
-}
-
-async function mainContract(contractor: Person, reference: string): Promise<string> {
-  const response = await call(who.finance, 'POST', `${BASE}/contracts`, {
-    body: {
-      kind: 'main',
-      reference,
-      parties: [
-        { participantId: who.finance.participantId, role: 'employer' },
-        { participantId: contractor.participantId, role: 'contractor' },
-        { participantId: who.certifier.participantId, role: 'engineer' },
-        { participantId: who.costConsultant.participantId, role: 'pqs' },
-      ],
-    },
-  });
-  expect(response.statusCode, response.body).toBe(201);
-  return response.json<{ id: string }>().id;
-}
-
-beforeAll(async () => {
-  fixture = await startWorkflowPostgres();
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR')`, [
-    PROJECT,
-    TENANT,
-  ]);
-  await run(
-    `insert into project_stage_transitions
-       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
-        evidence_id)
-     values ($1, $2, 'appointment', 'construction', 'opening', 'Work', 'contract', $3)`,
-    [TENANT, PROJECT, randomUUID()],
-  );
-  const people = seatsOn(run, TENANT);
-  for (const name of ['finance', 'certifier', 'costConsultant', 'surveyor', 'rival'] as const) {
-    who[name] = await people.seat(PROJECT);
-  }
-  await company(who.finance, 'developer', 'developer_finance', 'Cedar Developments');
-  await company(who.certifier, 'lead_consultant', 'certifier', 'Keystone');
-  await company(who.costConsultant, 'cost_consultant', 'developer_representative', 'Tally');
-  await company(who.surveyor, 'main_contractor', 'quantity_surveyor', 'Ironbark');
-  await company(who.rival, 'enabling_contractor', 'quantity_surveyor', 'Rival');
-  const colleague = async (of: Person, role: string) => {
-    const person = await people.colleague(PROJECT, of, role);
-    await run(
-      `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'
-        where project_member_id = (select id from project_members where user_id = $1)`,
-      [person.userId],
-    );
-    return person;
-  };
-  who.director = await colleague(who.finance, 'project_director');
-  who.representative = await colleague(who.finance, 'developer_representative');
-  who.consultantQs = await colleague(who.certifier, 'consultant_quantity_surveyor');
-  who.manager = await colleague(who.surveyor, 'project_manager');
-
-  database = fixture.createAppDatabase(6);
-  app = await startAuthApp(
-    { LOG_LEVEL: 'trace' },
-    { write: (line) => logLines.push(line) },
-    database,
-  );
-  contractId = await mainContract(who.surveyor, 'ORD-1');
-}, 240_000);
-
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
+useVariationWorld();
 
 describe('a draft', () => {
   it('is the raising company’s alone until it is served or submitted', async () => {
@@ -332,7 +129,7 @@ describe('submitting', () => {
     const timeOnly = await draft({ timeEffectDaysClaimed: 12 });
     const sent = await command(who.surveyor, timeOnly.id, 'submit');
     expect(sent.statusCode, sent.body).toBe(200);
-    expect(sent.json<Variation>()).toMatchObject({ status: 'proposal_submitted', hasCost: false });
+    expect(sent.json<Variation>()).toMatchObject({ status: 'under_assessment', hasCost: false });
   });
 
   it('numbers the variation and shows it, without an amount, to every party', async () => {
@@ -341,7 +138,7 @@ describe('submitting', () => {
     expect(sent.ownerApprovalRequired).toBe(true);
     for (const person of [who.director, ...WALLED.map((name) => who[name])]) {
       const seen = await read(person, sent.id);
-      expect(seen).toMatchObject({ status: 'proposal_submitted', hasCost: true, actions: [] });
+      expect(seen).toMatchObject({ status: 'under_assessment', hasCost: true, actions: [] });
       const list = await call(person, 'GET', `${VARIATIONS}?limit=100`);
       expect(list.statusCode, list.body).toBe(200);
       const text = `${JSON.stringify(seen)}${list.body}`;
@@ -371,95 +168,6 @@ describe('submitting', () => {
     expect(entries.json()).toMatchObject({
       items: [{ cycleNo: 1, kind: 'quotation', amountMinor: AMOUNT, currency: 'AED' }],
     });
-  });
-});
-
-describe('the price', () => {
-  let id: string;
-
-  beforeAll(async () => {
-    ({ id } = await submitted());
-  });
-
-  it('is read by the client’s director and by the raising contractor', async () => {
-    for (const person of [who.director, who.surveyor, who.manager]) {
-      const response = await call(person, 'GET', priceUrl(id));
-      expect(response.statusCode, response.body).toBe(200);
-      expect(response.headers['cache-control']).toBe('no-store');
-      expect(response.json()).toMatchObject({ quotedMinor: AMOUNT, currency: 'AED' });
-    }
-  });
-
-  it('is refused to every other party, on record, with nothing of it in the answer', async () => {
-    const unpriced = await submitted({ timeEffectDaysClaimed: 1 }, AMOUNT);
-    const before = await run(
-      `select count(*)::int as n from audit_event where action = 'variation.price_refused'`,
-    );
-    for (const name of WALLED) {
-      const person = who[name];
-      for (const url of [
-        priceUrl(id),
-        priceUrl(unpriced.id),
-        priceUrl(id).replace('commercial', 'cost-entries'),
-      ]) {
-        const response = await call(person, 'GET', url);
-        expect(response.statusCode, `${name} ${response.body}`).toBe(403);
-        expect(response.json()).toMatchObject({ code: 'CONTRACT_VALUE_NOT_SHOWN' });
-        expect(response.body).not.toContain(String(AMOUNT));
-      }
-      const write = await call(person, 'PUT', priceUrl(id), { body: priceBody(1), version: 1 });
-      expect(write.statusCode, `${name} ${write.body}`).toBe(403);
-    }
-    // The client's finance officer holds no `variation:view`.
-    expect((await call(who.finance, 'GET', priceUrl(id))).statusCode).toBe(403);
-    const after = await run(
-      `select count(*)::int as n from audit_event where action = 'variation.price_refused'`,
-    );
-    const rows = [before.rows[0], after.rows[0]] as { n: number }[];
-    expect((rows[1]?.n ?? 0) - (rows[0]?.n ?? 0)).toBeGreaterThanOrEqual(WALLED.length * 3);
-  });
-
-  it('is never entered by the client, and never through another contract’s address', async () => {
-    const own = await draft();
-    const director = await call(who.director, 'PUT', priceUrl(own.id), { body: priceBody() });
-    expect(director.statusCode, director.body).toBe(404);
-    const other = await mainContract(who.rival, 'ORD-2');
-    expect((await call(who.director, 'GET', priceUrl(id, other))).statusCode).toBe(404);
-    expect((await call(who.rival, 'GET', priceUrl(id, other))).statusCode).toBe(404);
-  });
-
-  it('is in no row of any table but its own two, and row security gives those to no other', async () => {
-    const { rows: tables } = await run(
-      `select format('%I.%I', schemaname, tablename) as name from pg_tables
-        where schemaname not in ('pg_catalog', 'information_schema')`,
-    );
-    const holding: string[] = [];
-    for (const { name } of tables as { name: string }[]) {
-      const { rows } = await run(
-        `select 1 from ${name} t where t::text like '%' || $1 || '%' limit 1`,
-        [String(AMOUNT)],
-      );
-      if (rows.length > 0) holding.push(name);
-    }
-    expect(holding.sort()).toEqual([
-      'public.variation_commercial',
-      'public.variation_cost_entries',
-    ]);
-    expect(logLines.join('\n')).not.toContain(String(AMOUNT));
-
-    for (const name of ['certifier', 'costConsultant', 'rival'] as const) {
-      const person = who[name];
-      const scope = {
-        tenantId: TENANT,
-        projectId: PROJECT,
-        partyOrgId: person.organisationId,
-        participantId: person.participantId,
-      };
-      for (const table of ['variation_commercial', 'variation_cost_entries']) {
-        const seen = await database.withScope(scope, (tx) => tx.execute(`select * from ${table}`));
-        expect(seen.rows, `${name} ${table}`).toEqual([]);
-      }
-    }
   });
 });
 

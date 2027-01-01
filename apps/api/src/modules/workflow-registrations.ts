@@ -17,6 +17,10 @@ import {
   inspectionRegistration,
 } from './quality/inspections/inspection.registration.js';
 import {
+  buildVariationWorkflow,
+  variationRegistration,
+} from './variations/approval/variation.registration.js';
+import {
   type WorkflowRegistration,
   WorkflowRegistry,
 } from './platform/workflow/workflow-registry.js';
@@ -34,6 +38,7 @@ const registrations = (
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
+  variationRegistration(buildVariationWorkflow(new AuditWriter())),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

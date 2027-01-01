@@ -28,6 +28,7 @@ export function toVariation(row: StoredVariation): Variation {
 export function toVariationDetail(
   row: StoredVariation,
   mayAct: (action: VariationAction) => boolean,
+  openStep: VariationDetail['openStep'],
 ): VariationDetail {
   const { awarenessDate, earlyWarningServedOn, earlyWarningServedTo } = row;
   return {
@@ -43,5 +44,7 @@ export function toVariationDetail(
             servedTo: earlyWarningServedTo as 'employer' | 'engineer' | 'both',
           },
     actions: actionsOf(row.status as Variation['status']).filter(mayAct),
+    decidedAt: row.decidedAt?.toISOString() ?? null,
+    openStep,
   };
 }
