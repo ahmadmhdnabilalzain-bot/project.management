@@ -121,10 +121,7 @@ export class ReportAmendmentService extends ReportCommandBase {
     const places = own.flatMap((one) => (one.locationId === null ? [] : [one.locationId]));
     const paths = await this.reports.locationPaths(tx, projectId, places);
     const allowed = own.every((one) =>
-      this.mayOnEntry(principal, projectId, found, {
-        ...one,
-        locationPath: one.locationId === null ? undefined : paths.get(one.locationId),
-      }),
+      this.mayOnPlacedEntry(principal, projectId, found, one, paths),
     );
     if (!allowed) throw new ReportForbiddenError();
   }

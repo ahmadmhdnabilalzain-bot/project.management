@@ -110,6 +110,25 @@ export class ReportCommandBase {
     });
   }
 
+  /**
+   * An entry that may name a place of its own. One whose place cannot be found is refused: the
+   * report's place is wider, and stands only for an entry that names none.
+   */
+  protected mayOnPlacedEntry(
+    principal: Principal,
+    projectId: string,
+    report: ListedReport,
+    entry: { ownerOrgId: string; createdBy: string | null; locationId: string | null },
+    paths: ReadonlyMap<string, string>,
+  ): boolean {
+    if (entry.locationId === null) return this.mayOnEntry(principal, projectId, report, entry);
+    const locationPath = paths.get(entry.locationId);
+    return (
+      locationPath !== undefined &&
+      this.mayOnEntry(principal, projectId, report, { ...entry, locationPath })
+    );
+  }
+
   /** Locks the report and refuses unless the caller may write to it and it is still open. */
   protected async writable(
     tx: TenantTransaction,

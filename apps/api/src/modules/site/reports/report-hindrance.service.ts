@@ -110,13 +110,9 @@ export class ReportHindranceService extends SectionCommandBase {
     { open }: Found,
     entry: { ownerOrgId: string; createdBy: string | null; locationId: string | null },
   ): Promise<void> {
-    const { locationId } = entry;
-    const paths =
-      locationId === null
-        ? undefined
-        : await this.reports.locationPaths(tx, projectId, [locationId]);
-    const locationPath = locationId === null ? undefined : paths?.get(locationId);
-    if (!this.mayOnEntry(principal, projectId, open, { ...entry, locationPath })) {
+    const places = entry.locationId === null ? [] : [entry.locationId];
+    const paths = await this.reports.locationPaths(tx, projectId, places);
+    if (!this.mayOnPlacedEntry(principal, projectId, open, entry, paths)) {
       throw new ReportForbiddenError();
     }
   }
