@@ -10,6 +10,11 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 
 const WITH_SCOPE_CALLERS = [
+  // Handover: both controllers bind the participant scope the session built, unchanged. The file
+  // resolver binds tenant and project of the record scope; the provider is compared in code.
+  'modules/handover/closeout-item.controller.ts',
+  'modules/handover/closeout.attachments.ts',
+  'modules/handover/handover.controller.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',
@@ -223,6 +228,8 @@ const WITH_SCOPE_CALLERS = [
 ];
 
 const PARTY_BINDING_FILES = [
+  // Compares the acting company with the item's provider; binds no party itself.
+  'modules/handover/closeout.attachments.ts',
   // The provisioning of the hosted demo, as above.
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory

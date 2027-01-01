@@ -1,0 +1,309 @@
+/**
+ * The handover package (`docs/design/handover-and-taking-over.md` section 2): the items, who
+ * provides them and whether they apply. Submitting is `closeout-submission.service.ts`.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  CLOSEOUT_LIST_MAX,
+  type CloseoutApplicability,
+  type CloseoutItemDetail,
+  type CloseoutItemList,
+  type CreateCloseoutItem,
+  type GenerateCloseoutItemsResult,
+  type UpdateCloseoutItem,
+} from '@pm/contracts';
+import { eq } from 'drizzle-orm';
+import type { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { StaleVersionError } from '../../platform/concurrency/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
+import type { Clock } from '../../platform/events/clock.js';
+import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import type { NumberingService } from '../../platform/numbering/index.js';
+import { actingMainContractor } from '../../platform/parties/acting-main-contractor.js';
+import { itemContext } from './closeout-item.context.js';
+import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
+import * as repository from './closeout-item.repository.js';
+import type { StoredItem } from './closeout-item.repository.js';
+import { STANDARD_ITEMS } from './domain/checklist.js';
+import { isEditable, mayWriteItem } from './domain/item-rules.js';
+import type { HandoverAccess, HandoverCaller } from './handover.access.js';
+import { noteHandover } from './handover.audit.js';
+import {
+  handoverForbidden,
+  handoverNotFound,
+  itemNotEditable,
+  noContractor,
+} from './handover.errors.js';
+import type { ProjectCompanies } from './handover.parties.js';
+import { closeoutItem, CLOSEOUT_ITEM_RECORD_TYPE } from './persistence/schema.js';
+
+export const CLOSEOUT_SERIES = 'CLO';
+
+export interface CloseoutItemDependencies {
+  readonly access: Pick<HandoverAccess, 'require' | 'may'>;
+  readonly audit: Pick<AuditWriter, 'record'>;
+  readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly clock: Clock;
+}
+
+type CompanyChoice = Pick<CreateCloseoutItem, 'providerOrgId' | 'namedOrgId' | 'reviewerOrgId'>;
+
+const invalid = (path: string) =>
+  new RequestValidationError([
+    { path, message: 'This company cannot hold that place on this project.' },
+  ]);
+
+/** A named company must be able to hold the place it is given. */
+function assertCompanies(companies: ProjectCompanies, choice: CompanyChoice): void {
+  const { providerOrgId, namedOrgId, reviewerOrgId } = choice;
+  if (providerOrgId !== undefined && !companies.mayProvide(providerOrgId)) {
+    throw invalid('providerOrgId');
+  }
+  if (namedOrgId != null && !companies.mayBeNamed(namedOrgId)) throw invalid('namedOrgId');
+  if (reviewerOrgId != null && !companies.mayReview(reviewerOrgId)) throw invalid('reviewerOrgId');
+}
+
+export class CloseoutItemService {
+  constructor(private readonly deps: CloseoutItemDependencies) {}
+
+  async list(tx: TenantTransaction, caller: HandoverCaller): Promise<CloseoutItemList> {
+    await this.deps.access.require(tx, caller, 'closeout:view');
+    const context = await this.context(tx, caller);
+    // One more than the list holds, to say when it is cut.
+    const items = await repository.listItems(tx, CLOSEOUT_LIST_MAX + 1);
+    return {
+      items: items.slice(0, CLOSEOUT_LIST_MAX).map((item) => describeItem(item, context)),
+      truncated: items.length > CLOSEOUT_LIST_MAX,
+      mayCreate: this.deps.access.may(caller, 'closeout:create'),
+    };
+  }
+
+  async get(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    itemId: string,
+  ): Promise<CloseoutItemDetail> {
+    await this.deps.access.require(tx, caller, 'closeout:view');
+    const item = await repository.findItem(tx, itemId);
+    if (item === undefined) throw handoverNotFound();
+    return describeDetail(tx, item, await this.context(tx, caller));
+  }
+
+  async create(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    input: CreateCloseoutItem,
+  ): Promise<CloseoutItemDetail> {
+    await this.deps.access.require(tx, caller, 'closeout:create');
+    const context = await this.context(tx, caller);
+    const providerOrgId = input.providerOrgId ?? (await this.defaultProvider(tx, caller));
+    assertCompanies(context.companies, { ...input, providerOrgId });
+    if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
+    this.deps.moneyGuard.checkAll({
+      titleEn: input.titleEn ?? undefined,
+      titleAr: input.titleAr ?? undefined,
+      systemLabel: input.systemLabel ?? undefined,
+    });
+    const id = await this.insert(tx, caller, {
+      category: input.category,
+      titleEn: input.titleEn ?? null,
+      titleAr: input.titleAr ?? null,
+      systemLabel: input.systemLabel ?? null,
+      disciplineCode: input.disciplineCode ?? null,
+      ownerOrgId: providerOrgId,
+      namedOrgId: input.namedOrgId ?? null,
+      reviewerOrgId: input.reviewerOrgId ?? context.companies.defaultReviewer(),
+      dueOn: input.dueOn ?? null,
+    });
+    await this.note(tx, caller, 'closeout_item.created', id);
+    return this.reread(tx, id, context);
+  }
+
+  /** The standard items the package does not have yet, provided by the main contractor. */
+  async generate(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+  ): Promise<GenerateCloseoutItemsResult> {
+    await this.deps.access.require(tx, caller, 'closeout:create');
+    const context = await this.context(tx, caller);
+    const providerOrgId = await this.defaultProvider(tx, caller);
+    if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
+    await repository.lockChecklist(tx, caller.projectId);
+    const existing = await repository.existingStandardKeys(tx);
+    const missing = STANDARD_ITEMS.filter((item) => !existing.has(item.key));
+    for (const standard of missing) {
+      const id = await this.insert(tx, caller, {
+        category: standard.key,
+        standardKey: standard.key,
+        titleEn: standard.titleEn,
+        titleAr: standard.titleAr,
+        ownerOrgId: providerOrgId,
+        reviewerOrgId: context.companies.defaultReviewer(),
+      });
+      await this.note(tx, caller, 'closeout_item.generated', id);
+    }
+    return { created: missing.length, existing: STANDARD_ITEMS.length - missing.length };
+  }
+
+  async update(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    itemId: string,
+    input: UpdateCloseoutItem,
+    expectedRowVersion: number,
+  ): Promise<CloseoutItemDetail> {
+    const item = await this.lockSeen(tx, caller, itemId, expectedRowVersion);
+    await this.deps.access.require(tx, caller, 'closeout:edit', item.ownerOrgId);
+    const context = await this.context(tx, caller);
+    if (!mayWriteItem(context.viewer, item.ownerOrgId)) throw handoverForbidden();
+    if (!isEditable(item.status)) throw itemNotEditable();
+    const { required, providerOrgId, ...fields } = input;
+    // Whether an item counts towards handover is the employer side's to say.
+    if (required !== undefined && required !== item.required) {
+      await this.deps.access.require(tx, caller, 'closeout:approve', item.ownerOrgId);
+    }
+    if (providerOrgId !== undefined && providerOrgId !== item.ownerOrgId) {
+      // Its rounds are that company's submissions.
+      if (item.currentRoundNo > 0) throw itemNotEditable();
+      if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
+    }
+    assertCompanies(context.companies, {
+      providerOrgId,
+      namedOrgId: fields.namedOrgId,
+      reviewerOrgId: fields.reviewerOrgId,
+    });
+    const titleEn = fields.titleEn === undefined ? item.titleEn : fields.titleEn;
+    const titleAr = fields.titleAr === undefined ? item.titleAr : fields.titleAr;
+    if ((titleEn ?? titleAr) === null) {
+      throw new RequestValidationError([
+        { path: 'titleEn', message: 'A title in English or in Arabic is needed.' },
+      ]);
+    }
+    this.deps.moneyGuard.checkAll({
+      titleEn: titleEn ?? undefined,
+      titleAr: titleAr ?? undefined,
+      systemLabel: fields.systemLabel ?? undefined,
+    });
+    await this.write(tx, caller, item.id, {
+      ...fields,
+      ...(providerOrgId === undefined ? {} : { ownerOrgId: providerOrgId }),
+      ...(required === undefined ? {} : { required }),
+    });
+    await this.note(tx, caller, 'closeout_item.updated', item.id, {
+      fields: Object.keys(input),
+    });
+    return this.reread(tx, item.id, context);
+  }
+
+  async setApplicability(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    itemId: string,
+    input: CloseoutApplicability,
+    expectedRowVersion: number,
+  ): Promise<CloseoutItemDetail> {
+    const item = await this.lockSeen(tx, caller, itemId, expectedRowVersion);
+    await this.deps.access.require(tx, caller, 'closeout:approve', item.ownerOrgId);
+    const allowed = input.applies ? item.status === 'not_applicable' : isEditable(item.status);
+    if (!allowed) throw itemNotEditable();
+    if (!input.applies) this.deps.moneyGuard.checkAll({ reason: input.reason });
+    await this.write(
+      tx,
+      caller,
+      item.id,
+      input.applies
+        ? { status: 'draft', notApplicableReason: null }
+        : { status: 'not_applicable', notApplicableReason: input.reason },
+    );
+    const action = input.applies ? 'closeout_item.restored' : 'closeout_item.not_applicable';
+    await this.note(tx, caller, action, item.id, input.applies ? {} : { reason: input.reason });
+    return this.reread(tx, item.id, await this.context(tx, caller));
+  }
+
+  private context(tx: TenantTransaction, caller: HandoverCaller): Promise<DescribeContext> {
+    return itemContext(tx, caller, this.deps.access, this.deps.clock);
+  }
+
+  /** The caller's own company when it is a contractor, else the longest appointed main one. */
+  private async defaultProvider(tx: TenantTransaction, caller: HandoverCaller): Promise<string> {
+    const found = await actingMainContractor(tx, caller.projectId, caller.principal.orgId);
+    if (found === null) throw noContractor();
+    return found;
+  }
+
+  private async insert(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    values: Omit<
+      typeof closeoutItem.$inferInsert,
+      'id' | 'tenantId' | 'projectId' | 'ref' | 'createdBy' | 'updatedBy'
+    >,
+  ): Promise<string> {
+    const id = randomUUID();
+    const { formatted } = await this.deps.numbering.allocateNumber(tx, {
+      projectId: caller.projectId,
+      series: CLOSEOUT_SERIES,
+    });
+    await tx.insert(closeoutItem).values({
+      ...values,
+      id,
+      tenantId: caller.principal.tenantId,
+      projectId: caller.projectId,
+      ref: formatted,
+      createdBy: caller.principal.userId,
+      updatedBy: caller.principal.userId,
+    });
+    return id;
+  }
+
+  private async write(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    itemId: string,
+    values: Partial<typeof closeoutItem.$inferInsert>,
+  ): Promise<void> {
+    await tx
+      .update(closeoutItem)
+      .set({ ...values, updatedBy: caller.principal.userId, updatedAt: this.deps.clock.now() })
+      .where(eq(closeoutItem.id, itemId));
+  }
+
+  /** Locked first: of two writers, the second waits and then sees the first's version. */
+  private async lockSeen(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    itemId: string,
+    expectedRowVersion: number,
+  ): Promise<StoredItem> {
+    await this.deps.access.require(tx, caller, 'closeout:view');
+    const item = await repository.findItem(tx, itemId, { lock: true });
+    if (item === undefined) throw handoverNotFound();
+    if (item.rowVersion !== expectedRowVersion) {
+      throw new StaleVersionError(expectedRowVersion, item.rowVersion);
+    }
+    return item;
+  }
+
+  private note(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    action: string,
+    id: string,
+    detail?: Readonly<Record<string, unknown>>,
+  ): Promise<unknown> {
+    const record = { type: CLOSEOUT_ITEM_RECORD_TYPE, id };
+    return noteHandover(this.deps.audit, tx, caller, action, record, detail);
+  }
+
+  private async reread(
+    tx: TenantTransaction,
+    itemId: string,
+    context: DescribeContext,
+  ): Promise<CloseoutItemDetail> {
+    const item = await repository.findItem(tx, itemId);
+    if (item === undefined) throw new Error(`Item ${itemId} cannot be read back.`);
+    return describeDetail(tx, item, context);
+  }
+}

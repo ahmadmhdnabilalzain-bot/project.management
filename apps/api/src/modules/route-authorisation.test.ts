@@ -78,6 +78,24 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'CloseoutItemController.list':
+    'CloseoutItemService.list: closeout:view; the package is read by every company.',
+  'CloseoutItemController.create':
+    'CloseoutItemService.create: closeout:create; a contractor only for itself.',
+  'CloseoutItemController.generate':
+    'CloseoutItemService.generate: closeout:create; a contractor only for itself.',
+  'CloseoutItemController.get': 'CloseoutItemService.get: closeout:view.',
+  'CloseoutItemController.update':
+    'CloseoutItemService.update: closeout:edit on the provider; required needs closeout:approve.',
+  'CloseoutItemController.setApplicability':
+    'CloseoutItemService.setApplicability: closeout:approve.',
+  'CloseoutItemController.submit':
+    'CloseoutSubmissionService.submit: closeout:submit, and only the providing company.',
+  'HandoverController.getSettings': 'HandoverSettingsService.get: closeout:view.',
+  'HandoverController.updateSettings': 'HandoverSettingsService.update: closeout:admin.',
+  'HandoverController.list': 'HandoverAttestationService.list: toc:view.',
+  'HandoverController.record': 'HandoverAttestationService.record: toc:approve.',
+  'HandoverController.revoke': 'HandoverAttestationService.revoke: toc:approve.',
   'PaymentClaimController.list':
     'PaymentClaimService.list: ipc:view; row security gives only claims the company holds.',
   'PaymentClaimController.create':

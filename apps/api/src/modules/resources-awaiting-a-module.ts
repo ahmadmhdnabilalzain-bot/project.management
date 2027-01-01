@@ -31,7 +31,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   chat_hold
   chat_message
   client_decision
-  closeout
   cobie
   code_basis
   commitment
@@ -129,7 +128,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   tc
   tender
   timesheet
-  toc
   tp
   trn
   user_session

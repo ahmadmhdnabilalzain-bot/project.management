@@ -201,3 +201,10 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export {
+  closeoutItem,
+  closeoutItemRound,
+  closeoutItemRoundFile,
+  handoverAttestation,
+  handoverSettings,
+} from '../../../modules/handover/persistence/schema.js';

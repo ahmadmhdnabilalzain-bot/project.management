@@ -1,0 +1,178 @@
+/** Wire shapes of the handover package. Nothing here carries an amount (L-049). */
+import { z } from 'zod';
+import { typedLine } from '../typed-line.js';
+import {
+  CLOSEOUT_ACTIONS,
+  CLOSEOUT_CATEGORIES,
+  CLOSEOUT_ROUND_OUTCOMES,
+  CLOSEOUT_STATUSES,
+  HANDOVER_ATTESTATION_KINDS,
+} from './values.js';
+
+export const CLOSEOUT_LIST_MAX = 500;
+export const CLOSEOUT_TITLE_MAX = 200;
+export const CLOSEOUT_NOTE_MAX = 500;
+export const CLOSEOUT_ROUND_FILES_MAX = 50;
+const REVIEW_SLA_DAYS_MAX = 60;
+const BPS = 10_000;
+
+const title = typedLine(CLOSEOUT_TITLE_MAX);
+const note = typedLine(CLOSEOUT_NOTE_MAX);
+const weight = z.int().min(0).max(BPS);
+
+export const handoverSettingsSchema = z.strictObject({
+  weightAuthorityBps: weight,
+  weightPackageBps: weight,
+  weightQualityBps: weight,
+  reviewSlaDays: z.int().min(1).max(REVIEW_SLA_DAYS_MAX),
+  /** `0` while the project still runs on the product defaults. */
+  rowVersion: z.int().min(0),
+});
+export type HandoverSettings = z.infer<typeof handoverSettingsSchema>;
+
+export const updateHandoverSettingsSchema = handoverSettingsSchema
+  .omit({ rowVersion: true })
+  .refine(
+    (value) => value.weightAuthorityBps + value.weightPackageBps + value.weightQualityBps === BPS,
+    { error: 'the three weights must add up to 10000', path: ['weightPackageBps'] },
+  );
+export type UpdateHandoverSettings = z.infer<typeof updateHandoverSettingsSchema>;
+
+const company = z.strictObject({
+  organisationId: z.uuid(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+});
+export type HandoverCompany = z.infer<typeof company>;
+
+export const closeoutItemSchema = z.strictObject({
+  id: z.uuid(),
+  ref: z.string(),
+  category: z.enum(CLOSEOUT_CATEGORIES),
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  systemLabel: z.string().nullable(),
+  disciplineCode: z.string().nullable(),
+  provider: company,
+  /** The subcontractor or supplier the item is for. It has no login (L-061). */
+  namedCompany: company.nullable(),
+  reviewer: company.nullable(),
+  required: z.boolean(),
+  status: z.enum(CLOSEOUT_STATUSES),
+  dueOn: z.iso.date().nullable(),
+  overdue: z.boolean(),
+  currentRoundNo: z.int().min(0),
+  notApplicableReason: z.string().nullable(),
+  rowVersion: z.int().min(1),
+  actions: z.array(z.enum(CLOSEOUT_ACTIONS)),
+});
+export type CloseoutItem = z.infer<typeof closeoutItemSchema>;
+
+export const closeoutItemListSchema = z.strictObject({
+  items: z.array(closeoutItemSchema),
+  truncated: z.boolean(),
+  /** Whether the caller may add an item or fill the list from the standard one. */
+  mayCreate: z.boolean(),
+});
+export type CloseoutItemList = z.infer<typeof closeoutItemListSchema>;
+
+export const closeoutRoundSchema = z.strictObject({
+  roundNo: z.int().min(1),
+  submittedBy: company,
+  submittedAt: z.iso.datetime(),
+  note: z.string().nullable(),
+  outcome: z.enum(CLOSEOUT_ROUND_OUTCOMES),
+  decidedAt: z.iso.datetime().nullable(),
+  manifestSha256: z.string(),
+  files: z.array(
+    z.strictObject({
+      attachmentId: z.uuid().nullable(),
+      drawingRevisionId: z.uuid().nullable(),
+      name: z.string(),
+    }),
+  ),
+});
+export type CloseoutRound = z.infer<typeof closeoutRoundSchema>;
+
+export const closeoutItemDetailSchema = closeoutItemSchema.extend({
+  rounds: z.array(closeoutRoundSchema),
+});
+export type CloseoutItemDetail = z.infer<typeof closeoutItemDetailSchema>;
+
+const itemFields = {
+  titleEn: title.nullable(),
+  titleAr: title.nullable(),
+  systemLabel: note.nullable(),
+  disciplineCode: z
+    .string()
+    .regex(/^[A-Z0-9]{1,10}$/)
+    .nullable(),
+  providerOrgId: z.uuid(),
+  namedOrgId: z.uuid().nullable(),
+  reviewerOrgId: z.uuid().nullable(),
+  dueOn: z.iso.date().nullable(),
+};
+
+export const createCloseoutItemSchema = z
+  .strictObject({
+    category: z.enum(CLOSEOUT_CATEGORIES),
+    ...z.strictObject(itemFields).partial().shape,
+  })
+  .refine((item) => (item.titleEn ?? item.titleAr ?? null) !== null, {
+    error: 'a title in English or in Arabic is needed',
+    path: ['titleEn'],
+  });
+export type CreateCloseoutItem = z.infer<typeof createCloseoutItemSchema>;
+
+export const updateCloseoutItemSchema = z
+  .strictObject({
+    ...itemFields,
+    providerOrgId: z.uuid(),
+    required: z.boolean(),
+  })
+  .partial();
+export type UpdateCloseoutItem = z.infer<typeof updateCloseoutItemSchema>;
+
+export const generateCloseoutItemsResultSchema = z.strictObject({
+  created: z.int().min(0),
+  existing: z.int().min(0),
+});
+export type GenerateCloseoutItemsResult = z.infer<typeof generateCloseoutItemsResultSchema>;
+
+export const submitCloseoutItemSchema = z.strictObject({
+  attachmentIds: z.array(z.uuid()).max(CLOSEOUT_ROUND_FILES_MAX),
+  /** Published as-built revisions of the drawing register, linked and never copied. */
+  drawingRevisionIds: z.array(z.uuid()).max(CLOSEOUT_ROUND_FILES_MAX),
+  /** Stated at every submission: no file of this round carries a price (design 2.5). */
+  priceFreeDeclared: z.boolean(),
+  note: note.optional(),
+});
+export type SubmitCloseoutItem = z.infer<typeof submitCloseoutItemSchema>;
+
+export const closeoutApplicabilitySchema = z.discriminatedUnion('applies', [
+  z.strictObject({ applies: z.literal(false), reason: note }),
+  z.strictObject({ applies: z.literal(true) }),
+]);
+export type CloseoutApplicability = z.infer<typeof closeoutApplicabilitySchema>;
+
+export const handoverAttestationSchema = z.strictObject({
+  id: z.uuid(),
+  kind: z.enum(HANDOVER_ATTESTATION_KINDS),
+  reason: z.string(),
+  attestedBy: company,
+  attestedAt: z.iso.datetime(),
+  revokedAt: z.iso.datetime().nullable(),
+});
+export type HandoverAttestation = z.infer<typeof handoverAttestationSchema>;
+
+export const handoverAttestationListSchema = z.strictObject({
+  items: z.array(handoverAttestationSchema),
+  mayAttest: z.boolean(),
+});
+export type HandoverAttestationList = z.infer<typeof handoverAttestationListSchema>;
+
+export const recordHandoverAttestationSchema = z.strictObject({
+  kind: z.enum(HANDOVER_ATTESTATION_KINDS),
+  reason: note,
+});
+export type RecordHandoverAttestation = z.infer<typeof recordHandoverAttestationSchema>;

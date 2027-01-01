@@ -1,0 +1,101 @@
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import type { DecideOptions } from '@pm/policy';
+import { PinoLogger } from 'nestjs-pino';
+import {
+  AsBuiltDrawings,
+  AsBuiltDrawingsModule,
+} from '../../platform/as-built/as-built-drawings.js';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
+import { Database } from '../../platform/database/database.js';
+import { systemClock } from '../../platform/events/clock.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
+import { NumberingModule, NumberingService } from '../../platform/numbering/index.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { CloseoutItemController } from './closeout-item.controller.js';
+import { CloseoutItemService } from './closeout-item.service.js';
+import { CloseoutSubmissionService } from './closeout-submission.service.js';
+import { closeoutAttachments } from './closeout.attachments.js';
+import { HandoverAttestationService } from './handover-attestation.service.js';
+import { HandoverSettingsService } from './handover-settings.service.js';
+import { HandoverAccess } from './handover.access.js';
+import { HandoverCommands } from './handover.commands.js';
+import { HandoverController } from './handover.controller.js';
+
+/** The handover package (`docs/design/handover-and-taking-over.md`, slice M15-1a). */
+@Module({
+  imports: [
+    AsBuiltDrawingsModule,
+    AttachmentsModule,
+    IdempotencyModule,
+    MoneyGuardModule,
+    NumberingModule,
+  ],
+  controllers: [CloseoutItemController, HandoverController],
+  providers: [
+    {
+      provide: HandoverAccess,
+      inject: [PinoLogger, { token: AUTHZ_OPTIONS, optional: true }],
+      useFactory: (logger: PinoLogger, policy?: DecideOptions) => {
+        logger.setContext(HandoverAccess.name);
+        return new HandoverAccess(policy ?? {}, logger);
+      },
+    },
+    {
+      provide: CloseoutItemService,
+      inject: [HandoverAccess, AuditWriter, MoneyGuard, NumberingService],
+      useFactory: (
+        access: HandoverAccess,
+        audit: AuditWriter,
+        moneyGuard: MoneyGuard,
+        numbering: NumberingService,
+      ) => new CloseoutItemService({ access, audit, moneyGuard, numbering, clock: systemClock }),
+    },
+    {
+      provide: CloseoutSubmissionService,
+      inject: [HandoverAccess, AuditWriter, MoneyGuard, AsBuiltDrawings],
+      useFactory: (
+        access: HandoverAccess,
+        audit: AuditWriter,
+        moneyGuard: MoneyGuard,
+        asBuilt: AsBuiltDrawings,
+      ) =>
+        new CloseoutSubmissionService({ access, audit, moneyGuard, asBuilt, clock: systemClock }),
+    },
+    {
+      provide: HandoverSettingsService,
+      inject: [HandoverAccess, AuditWriter],
+      useFactory: (access: HandoverAccess, audit: AuditWriter) =>
+        new HandoverSettingsService({ access, audit, clock: systemClock }),
+    },
+    {
+      provide: HandoverAttestationService,
+      inject: [HandoverAccess, AuditWriter, MoneyGuard],
+      useFactory: (access: HandoverAccess, audit: AuditWriter, moneyGuard: MoneyGuard) =>
+        new HandoverAttestationService({ access, audit, moneyGuard, clock: systemClock }),
+    },
+    {
+      provide: HandoverCommands,
+      inject: [CloseoutItemService, CloseoutSubmissionService, IdempotencyService, HandoverAccess],
+      useFactory: (
+        items: CloseoutItemService,
+        submissions: CloseoutSubmissionService,
+        idempotency: IdempotencyService,
+        access: HandoverAccess,
+      ) => new HandoverCommands(items, submissions, idempotency, access),
+    },
+  ],
+})
+export class HandoverModule implements OnModuleInit {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.attachable.register(closeoutAttachments(this.database));
+  }
+}

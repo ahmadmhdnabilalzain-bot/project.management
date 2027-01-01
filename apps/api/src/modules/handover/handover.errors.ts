@@ -1,0 +1,52 @@
+import {
+  HANDOVER_PROBLEM_CODES,
+  type HandoverProblemCode,
+  PROBLEM_CODES,
+  type ProblemCode,
+} from '@pm/contracts';
+import { DomainError } from '../../platform/errors/domain-error.js';
+
+const refuse = (code: ProblemCode | HandoverProblemCode, status: number, message: string) =>
+  new DomainError(code, status, message);
+const rule = (code: HandoverProblemCode, message: string) => refuse(code, 422, message);
+
+export const handoverNotFound = () => refuse(PROBLEM_CODES.notFound, 404, 'Record not found.');
+export const handoverForbidden = () => refuse(PROBLEM_CODES.forbidden, 403, 'You may not do this.');
+export const itemNotEditable = () =>
+  rule(HANDOVER_PROBLEM_CODES.closeoutItemNotEditable, 'The item cannot be changed as it stands.');
+export const filesRequired = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutFilesRequired,
+    'Submit at least one file of this item that has passed its check, or an as-built drawing.',
+  );
+export const priceFreeRequired = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired,
+    'State that no file of this submission carries a price.',
+  );
+export const asBuiltRequired = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutAsBuiltRequired,
+    'Link a published as-built revision of the drawing register.',
+  );
+export const noContractor = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutNoContractor,
+    'The project has no main contractor to provide the item.',
+  );
+export const noReviewer = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutNoReviewer,
+    'The project has no consultant to review the item.',
+  );
+export const attestationExists = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.handoverAttestationExists,
+    'This attestation already stands. Take it back before making another.',
+  );
+export const notAParticipant = (field: string) =>
+  new DomainError(
+    PROBLEM_CODES.validationFailed,
+    400,
+    `The company named as ${field} cannot hold that place on this project.`,
+  );

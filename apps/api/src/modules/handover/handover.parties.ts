@@ -1,0 +1,97 @@
+/** The companies of a project, as handover needs them: who provides, who is named, who reviews. */
+import type { HandoverCompany } from '@pm/contracts';
+import { and, eq, isNull } from 'drizzle-orm';
+import { organisations, participants } from '../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+
+interface Appointment {
+  readonly organisationId: string;
+  readonly partyType: string;
+  readonly partyClass: string;
+  readonly signsIn: boolean;
+  readonly active: boolean;
+}
+
+const REVIEWER_ORDER = ['lead_consultant', 'supervision_consultant'];
+const CONTRACTOR_SIDE = ['contractor', 'subcontractor', 'supplier'];
+const RECORD_ONLY_NAMED = ['subcontractor', 'supplier'];
+
+export class ProjectCompanies {
+  private constructor(
+    private readonly appointments: readonly Appointment[],
+    private readonly names: ReadonlyMap<string, HandoverCompany>,
+  ) {}
+
+  /** Read in appointment order, so "the longest appointed" is the first that matches. */
+  static async of(tx: TenantTransaction, projectId: string): Promise<ProjectCompanies> {
+    const rows = await tx
+      .select({
+        organisationId: participants.organisationId,
+        partyType: participants.partyType,
+        partyClass: participants.partyClass,
+        accessMode: participants.accessMode,
+        status: participants.status,
+        name: organisations.legalNameEn,
+        nameAr: organisations.legalNameAr,
+      })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)))
+      .orderBy(participants.createdAt, participants.id);
+    const appointments = rows.map((row) => ({
+      organisationId: row.organisationId,
+      partyType: row.partyType,
+      partyClass: row.partyClass,
+      signsIn: row.accessMode === 'user',
+      active: row.status === 'active',
+    }));
+    const names = new Map(
+      rows.map(({ organisationId, name, nameAr }) => [
+        organisationId,
+        { organisationId, name, nameAr },
+      ]),
+    );
+    return new ProjectCompanies(appointments, names);
+  }
+
+  /** A company no longer on the project keeps its id; its name is then blank. */
+  named(organisationId: string): HandoverCompany {
+    return this.names.get(organisationId) ?? { organisationId, name: '', nameAr: null };
+  }
+
+  isContractorSide(organisationId: string): boolean {
+    return this.any(organisationId, (a) => CONTRACTOR_SIDE.includes(a.partyClass));
+  }
+
+  /** A contractor that signs in: the only kind of company that submits an item. */
+  mayProvide(organisationId: string): boolean {
+    return this.any(organisationId, (a) => a.active && a.signsIn && a.partyClass === 'contractor');
+  }
+
+  /** A subcontractor or supplier on record (L-061). */
+  mayBeNamed(organisationId: string): boolean {
+    return this.any(
+      organisationId,
+      (a) => a.active && !a.signsIn && RECORD_ONLY_NAMED.includes(a.partyClass),
+    );
+  }
+
+  mayReview(organisationId: string): boolean {
+    return this.any(organisationId, (a) => a.active && a.signsIn && a.partyClass === 'consultant');
+  }
+
+  /** The longest appointed lead consultant that signs in, else supervision consultant. */
+  defaultReviewer(): string | null {
+    for (const partyType of REVIEWER_ORDER) {
+      const found = this.appointments.find(
+        (a) => a.partyType === partyType && a.active && a.signsIn,
+      );
+      if (found !== undefined) return found.organisationId;
+    }
+    return null;
+  }
+
+  private any(organisationId: string, matches: (appointment: Appointment) => boolean): boolean {
+    return this.appointments.some((a) => a.organisationId === organisationId && matches(a));
+  }
+}

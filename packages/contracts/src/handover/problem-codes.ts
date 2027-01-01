@@ -1,0 +1,26 @@
+/** Problem codes of handover. Each is `422`. */
+export const HANDOVER_PROBLEM_CODES = {
+  /** An edit of an item that is in review, accepted, waived or not applicable. */
+  closeoutItemNotEditable: 'CLOSEOUT_ITEM_NOT_EDITABLE',
+  /** A submit with no file and no drawing revision, or with a file that is not ready. */
+  closeoutFilesRequired: 'CLOSEOUT_FILES_REQUIRED',
+  /** A submit without the statement that no file carries a price. */
+  closeoutPriceFreeDeclarationRequired: 'CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED',
+  /** An as-built item without a published as-built revision. */
+  closeoutAsBuiltRequired: 'CLOSEOUT_AS_BUILT_REQUIRED',
+  /** The project has no main contractor to provide the package. */
+  closeoutNoContractor: 'CLOSEOUT_NO_CONTRACTOR',
+  /** The project has no consultant to review the item. */
+  closeoutNoReviewer: 'CLOSEOUT_NO_REVIEWER',
+  /** An attestation of this kind already stands. */
+  handoverAttestationExists: 'HANDOVER_ATTESTATION_EXISTS',
+} as const;
+
+export type HandoverProblemCode =
+  (typeof HANDOVER_PROBLEM_CODES)[keyof typeof HANDOVER_PROBLEM_CODES];
+
+export const HANDOVER_PROBLEM_STATUS: Readonly<Record<HandoverProblemCode, number>> =
+  Object.fromEntries(Object.values(HANDOVER_PROBLEM_CODES).map((code) => [code, 422])) as Record<
+    HandoverProblemCode,
+    number
+  >;

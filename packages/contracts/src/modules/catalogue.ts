@@ -110,6 +110,12 @@ export const PRODUCT_MODULES = {
     ...core('Liveness and readiness probes, and what is installed.'),
     resources: ['tenant'],
   },
+  handover: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['closeout', 'toc'],
+    recordTypes: ['closeout_item', 'toc'],
+  },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
     ...core('Platform: every module notifies through it.'),
