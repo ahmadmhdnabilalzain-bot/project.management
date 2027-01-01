@@ -167,11 +167,7 @@ import {
   publishDraftRoute,
   saveDraftRoute,
 } from '@pm/contracts';
-import {
-  getVersionRoute,
-  retireVersionRoute,
-  revokeVersionRoute,
-} from '@pm/contracts';
+import { getVersionRoute, retireVersionRoute, revokeVersionRoute } from '@pm/contracts';
 import {
   getProjectFormRoute,
   listProjectFormsRoute,
