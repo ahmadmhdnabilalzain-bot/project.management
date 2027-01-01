@@ -152,6 +152,8 @@ export const listPermitsQuerySchema = z.strictObject({
 export type ListPermitsQuery = z.infer<typeof listPermitsQuerySchema>;
 
 export const permitDetailSchema = permitSummarySchema.extend({
+  /** Whether an authoriser decides after the issuer. */
+  twoRole: z.boolean(),
   description: z.string(),
   lang,
   holderUserId: z.uuid().nullable(),

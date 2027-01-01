@@ -39,9 +39,7 @@ export const leadTimeMet = (leadDays: number, validFrom: Date, now: Date): boole
   dubaiDateOf(validFrom) >= addDays(dubaiDateOf(now), leadDays);
 
 export const isIncompatible = (one: PtwTypeKey, other: PtwTypeKey): boolean =>
-  PTW_INCOMPATIBLE.some(
-    ([a, b]) => (a === one && b === other) || (a === other && b === one),
-  );
+  PTW_INCOMPATIBLE.some(([a, b]) => (a === one && b === other) || (a === other && b === one));
 
 /** One location holds the other, or they are the same. */
 export function sharesPlace(one: string, other: string): boolean {

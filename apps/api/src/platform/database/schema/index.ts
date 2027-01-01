@@ -195,16 +195,16 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export { ptwPermits } from './permits.js';
 export {
   projectHseLimits,
   ptwChecks,
   ptwConflictAcks,
-  ptwPermits,
   ptwReadings,
   ptwRenewals,
   ptwStatusHistory,
   ptwTeamMembers,
-} from './permits.js';
+} from './permit-records.js';
 export {
   paymentClaim,
   paymentClaimAmount,

@@ -1,0 +1,124 @@
+/** Collects the facts of a permit, runs its type's checks and keeps the results. */
+import {
+  PTW_TYPES,
+  PTW_TYPE_VERSION,
+  type PtwFileRole,
+  type PtwReadingKind,
+  type PtwTeamRole,
+  type PtwTypeKey,
+} from '@pm/contracts';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { HseLimitRepository } from '../limits/hse-limit.repository.js';
+import { evaluatePermitChecks, type CheckResult } from './domain/checks.js';
+import { isIncompatible, sharesPlace } from './domain/lifecycle.js';
+import { conflictAckRequired, prerequisiteUnmet, teamInductionInvalid } from './permit.errors.js';
+import type { PermitRepository, StoredPermit } from './permit.repository.js';
+
+export type CheckPhase = 'request' | 'issue' | 'authorise' | 'accept' | 'renew' | 'lift';
+
+export interface Conflict {
+  readonly permit: StoredPermit;
+  readonly acknowledged: boolean;
+}
+
+export class PermitEvaluation {
+  constructor(
+    private readonly repository: PermitRepository,
+    private readonly limits: HseLimitRepository,
+  ) {}
+
+  /** The unfinished permits of an incompatible type in the same place and time. */
+  async conflicts(tx: TenantTransaction, permit: StoredPermit, now: Date): Promise<Conflict[]> {
+    const others = (await this.repository.overlapping(tx, permit, now)).filter(
+      (other) =>
+        isIncompatible(permit.typeKey as PtwTypeKey, other.typeKey as PtwTypeKey) &&
+        sharesPlace(permit.locationPath, other.locationPath),
+    );
+    if (others.length === 0) return [];
+    const acknowledged = await this.repository.acknowledged(tx, permit.id);
+    return others.map((other) => ({ permit: other, acknowledged: acknowledged.has(other.id) }));
+  }
+
+  /**
+   * Runs the checks, stores them and throws unless all pass. A request is judged without the
+   * overlaps: its issuer weighs those.
+   */
+  async require(
+    tx: TenantTransaction,
+    permit: StoredPermit,
+    phase: CheckPhase,
+    now: Date,
+  ): Promise<void> {
+    if (phase !== 'request') await this.repository.lockPlaces(tx, permit.projectId);
+    const results = await this.run(tx, permit, phase, now);
+    await this.repository.addChecks(
+      tx,
+      permit.id,
+      results.map((result) => ({
+        tenantId: permit.tenantId,
+        projectId: permit.projectId,
+        permitId: permit.id,
+        phase,
+        checkKey: result.key,
+        passed: result.passed,
+        detail: result.detail,
+        typeVersion: PTW_TYPE_VERSION,
+        evaluatedAt: now,
+      })),
+    );
+    const failed = results.filter(
+      (result) => !result.passed && !(phase === 'request' && result.key === 'no_conflict'),
+    );
+    if (failed.length === 0) return;
+    if (failed.every((result) => result.key === 'no_conflict')) throw conflictAckRequired();
+    if (failed.every((result) => result.detail === 'induction_invalid')) {
+      throw teamInductionInvalid();
+    }
+    throw prerequisiteUnmet({
+      missing: failed.map((result) => `${result.key}:${result.detail}`).join(','),
+    });
+  }
+
+  private async run(
+    tx: TenantTransaction,
+    permit: StoredPermit,
+    phase: CheckPhase,
+    now: Date,
+  ): Promise<CheckResult[]> {
+    const { repository } = this;
+    const team = await repository.team(tx, permit.id);
+    const available = await repository.availableFiles(tx, permit.id);
+    const readings = await repository.readings(tx, permit.id);
+    const limits = await this.limits.list(tx, permit.projectId);
+    const conflicts = await this.conflicts(tx, permit, now);
+    const periodStart = (await repository.renewals(tx, permit.id)).at(-1)?.periodStart ?? null;
+    return evaluatePermitChecks(
+      PTW_TYPES[permit.typeKey as PtwTypeKey],
+      {
+        team: team.map((member) => ({ role: member.role as PtwTeamRole })),
+        inductionAttested: permit.inductionAttested,
+        files: new Set(
+          Object.entries(permit.files)
+            .filter(([, id]) => available.has(id))
+            .map(([role]) => role as PtwFileRole),
+        ),
+        readings: readings.map((reading) => ({
+          kind: reading.kind as PtwReadingKind,
+          value: reading.value,
+          withinLimit: reading.withinLimit,
+          takenAt: reading.takenAt,
+        })),
+        limits: Object.fromEntries(limits.map((limit) => [limit.key, limit.value])),
+        unacknowledgedConflicts: conflicts.filter((one) => !one.acknowledged).length,
+        // A renewal asks for the confirmations of the running period; a lift, of the stop.
+        confirmedSince: later(phase === 'renew' ? periodStart : null, permit.suspendedAt),
+      },
+      now,
+    );
+  }
+}
+
+const later = (one: Date | null, other: Date | null): Date | null => {
+  if (one === null) return other;
+  return other !== null && other > one ? other : one;
+};

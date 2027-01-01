@@ -1,0 +1,289 @@
+import {
+  acceptPermitRoute,
+  acknowledgeConflictSchema,
+  acknowledgeConflictRoute,
+  addPermitReadingRoute,
+  addPermitReadingSchema,
+  closePermitRoute,
+  closePermitSchema,
+  createPermitRoute,
+  createPermitSchema,
+  editPermitRoute,
+  editPermitSchema,
+  getPermitRoute,
+  liftPermitSuspensionRoute,
+  listPermitsQuerySchema,
+  listPermitsRoute,
+  permitReasonSchema,
+  putPermitTeamRoute,
+  putPermitTeamSchema,
+  renewPermitRoute,
+  renewPermitSchema,
+  submitPermitRoute,
+  submitPermitSchema,
+  suspendPermitRoute,
+  type AcknowledgeConflict,
+  type AddPermitReading,
+  type ClosePermit,
+  type CreatePermit,
+  type EditPermit,
+  type ListPermitsQuery,
+  type PermitDetail,
+  type PermitList,
+  type PermitReason,
+  type PutPermitTeam,
+  type RenewPermit,
+  type SubmitPermit,
+} from '@pm/contracts';
+import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import {
+  getRequestPrincipal,
+  getRequestScope,
+  RequirePermission,
+} from '../../../platform/authz/index.js';
+import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
+import { Database } from '../../../platform/database/database.js';
+import { instantList, listScope } from '../../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
+import { Route } from '../../../platform/http/route.decorator.js';
+import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
+import { PermitCommands } from './permit.commands.js';
+import { PermitLifecycle } from './permit.lifecycle.service.js';
+import { PermitReads } from './permit.read.js';
+import { keyOf, PermitRequests } from './permit.requests.js';
+import { permitRoute } from './permit.resource.js';
+import { PermitService } from './permit.service.js';
+
+const idPipe = new ZodValidationPipe(z.uuid());
+const CURSOR = instantList('permits', 'createdAt desc,id desc');
+
+/** Identify the caller, open the scope, call the service. */
+@Controller()
+export class PermitController {
+  constructor(
+    @Inject(PermitService) private readonly service: PermitService,
+    @Inject(PermitLifecycle) private readonly lifecycle: PermitLifecycle,
+    @Inject(PermitReads) private readonly reads: PermitReads,
+    @Inject(PermitCommands) private readonly commands: PermitCommands,
+    @Inject(PermitRequests) private readonly requests: PermitRequests,
+    @Inject(Database) private readonly database: Database,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
+  ) {}
+
+  @Route(listPermitsRoute)
+  @RequirePermission('ptw:view', permitRoute('ptw:view'))
+  async list(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(listPermitsQuerySchema)) query: ListPermitsQuery,
+  ): Promise<PermitList> {
+    const { caller, scope } = this.requests.callerOf(request, projectId);
+    const { limit, cursor, ...filter } = query;
+    const bound = listScope(scope.tenantId, { projectId, ...filter });
+    const after = cursor === undefined ? undefined : this.cursors.decode(CURSOR, bound, cursor);
+    const page = await this.database.withScope(scope, (tx) =>
+      this.reads.list(tx, caller, { ...filter, after }, limit),
+    );
+    return {
+      items: page.items,
+      nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, bound, page.next),
+    };
+  }
+
+  @Route(getPermitRoute)
+  @RequirePermission('ptw:view', permitRoute('ptw:view'))
+  async get(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+  ): Promise<PermitDetail> {
+    const { caller, scope } = this.requests.callerOf(request, projectId);
+    const detail = await this.database.withScope(scope, (tx) =>
+      this.reads.detail(tx, caller, permitId),
+    );
+    reply.header('etag', formatRowVersionEtag(detail.rowVersion));
+    return detail;
+  }
+
+  @Route(createPermitRoute)
+  @RequirePermission('ptw:create', permitRoute('ptw:create'))
+  async create(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Body(new ZodValidationPipe(createPermitSchema)) body: CreatePermit,
+  ): Promise<PermitDetail> {
+    const { caller, scope } = this.requests.callerOf(request, projectId);
+    return this.requests.answer(
+      reply,
+      await this.commands.run({
+        caller,
+        scope,
+        keyHeader: keyOf(request),
+        route: { template: createPermitRoute.path, params: {} },
+        body,
+        status: 201,
+        authorise: () => {
+          this.service.assertMayCreate(caller);
+          return Promise.resolve();
+        },
+        work: (tx) => this.service.create(tx, caller, body),
+      }),
+    );
+  }
+
+  @Route(editPermitRoute)
+  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  edit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(editPermitSchema)) body: EditPermit,
+  ): Promise<PermitDetail> {
+    return this.requests.change({ request, reply, projectId, permitId }, (tx, change) =>
+      this.service.edit(tx, change, body),
+    );
+  }
+
+  @Route(putPermitTeamRoute)
+  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  team(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(putPermitTeamSchema)) body: PutPermitTeam,
+  ): Promise<PermitDetail> {
+    return this.requests.change({ request, reply, projectId, permitId }, (tx, change) =>
+      this.service.putTeam(tx, change, body),
+    );
+  }
+
+  @Route(addPermitReadingRoute)
+  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  reading(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(addPermitReadingSchema)) body: AddPermitReading,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, addPermitReadingRoute.path, body, (tx, change) =>
+      this.service.addReading(tx, change, body),
+    );
+  }
+
+  @Route(submitPermitRoute)
+  @RequirePermission('ptw:submit', permitRoute('ptw:submit'))
+  submit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(submitPermitSchema)) body: SubmitPermit,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, submitPermitRoute.path, body, (tx, change) => {
+      const { scope } = this.requests.callerOf(request, projectId);
+      const actor = {
+        userId: change.caller.principal.userId,
+        organisationId: change.caller.principal.orgId,
+        participantId: scope.participantId ?? '',
+      };
+      return this.lifecycle.submit(tx, { ...change, actor }, body);
+    });
+  }
+
+  @Route(acknowledgeConflictRoute)
+  @RequirePermission('ptw:issue', permitRoute('ptw:issue'))
+  acknowledge(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(acknowledgeConflictSchema)) body: AcknowledgeConflict,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, acknowledgeConflictRoute.path, body, (tx, change) =>
+      this.lifecycle.acknowledge(tx, change, body),
+    );
+  }
+
+  @Route(acceptPermitRoute)
+  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  accept(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, acceptPermitRoute.path, {}, (tx, change) =>
+      this.lifecycle.accept(tx, change),
+    );
+  }
+
+  @Route(renewPermitRoute)
+  @RequirePermission('ptw:renew', permitRoute('ptw:renew'))
+  renew(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(renewPermitSchema)) body: RenewPermit,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, renewPermitRoute.path, body, (tx, change) =>
+      this.lifecycle.renew(tx, change, body),
+    );
+  }
+
+  @Route(suspendPermitRoute)
+  @RequirePermission('ptw:suspend', permitRoute('ptw:suspend'))
+  suspend(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(permitReasonSchema)) body: PermitReason,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, suspendPermitRoute.path, body, (tx, change) =>
+      this.lifecycle.suspend(tx, change, body.reason),
+    );
+  }
+
+  @Route(liftPermitSuspensionRoute)
+  @RequirePermission('ptw:suspend', permitRoute('ptw:suspend'))
+  lift(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, liftPermitSuspensionRoute.path, {}, (tx, change) =>
+      this.lifecycle.lift(tx, change),
+    );
+  }
+
+  @Route(closePermitRoute)
+  @RequirePermission('ptw:close', permitRoute('ptw:close'))
+  close(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(closePermitSchema)) body: ClosePermit,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, closePermitRoute.path, body, (tx, change) =>
+      this.lifecycle.close(tx, change, body),
+    );
+  }
+}
