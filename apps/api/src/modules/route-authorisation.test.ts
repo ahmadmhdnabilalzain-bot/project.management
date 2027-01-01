@@ -109,6 +109,26 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'VariationMoneyService.mayOpenPolicy: the money side of the contract with contract:view_value.',
   'VariationMoneyController.setPolicy':
     'VariationMoneyService.setPolicy: the money side, the employer and contract:edit.',
+  'InvitationController.list':
+    'TenderService.requireReadable: 404 unless on the tender, then tender_invitation:view.',
+  'InvitationController.invite':
+    'InvitationService.assertMayInvite: 404 unless on the tender, then tender_invitation:create.',
+  'InvitationController.remove':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_invitation:edit.',
+  'IssueController.issue':
+    'IssueService.issue: 404 unless on the tender, then tender_package:issue.',
+  'PackageController.items':
+    'PackageService.documents: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceItems':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.criteria':
+    'PackageService.criteria: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceCriteria':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.boqItems':
+    'PackageService.boqItems: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceBoqItems':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
   'CloseoutItemController.create':
