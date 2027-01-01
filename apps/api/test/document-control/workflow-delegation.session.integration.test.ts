@@ -1,4 +1,5 @@
 import type { WorkflowDelegations } from '@pm/contracts';
+import { type DocumentTheme, reviewSheetV1, reviewStampV1 } from '@pm/doc-templates';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import {
@@ -67,6 +68,35 @@ const audited = async (action: string): Promise<number> =>
 /** What the record offers this person to decide, which is what the screen shows. */
 const offered = async (who: 'deputy' | 'resident'): Promise<number> =>
   (await read(who, submittal)).reviewSteps.flatMap((step) => step.choices).length;
+
+const nameOf = async (who: 'deputy' | 'resident'): Promise<string> => {
+  const { rows } = await run(`select display_name from users where id = $1`, [userOf(who)]);
+  return (rows[0] as { display_name: string }).display_name;
+};
+
+const rename = (who: 'deputy' | 'resident', name: string) =>
+  run(`update users set display_name = $2 where id = $1`, [userOf(who), name]);
+
+/** The file is drawn later: what is kept for it must already fit its template. */
+const expectDrawable = async (causeStepId: string): Promise<void> => {
+  const { rows } = await run(
+    `select j.template, s.content -> 'data' as data, s.content -> 'theme' as theme
+       from grt_document_render_jobs j
+       join grt_document_render_snapshots s on s.job_id = j.id
+      where j.cause_step_id = $1`,
+    [causeStepId],
+  );
+  const kept = rows as { template: string; data: unknown; theme: DocumentTheme }[];
+  expect(kept.map((row) => row.template).sort()).toEqual(['review-sheet', 'review-stamp']);
+  for (const row of kept) {
+    const template = [reviewSheetV1, reviewStampV1].find((one) => one.manifest.id === row.template);
+    expect(JSON.stringify(row.data)).toContain(' for R');
+    expect(
+      () => template?.compose({ data: row.data, theme: row.theme, locale: 'en' }),
+      row.template,
+    ).not.toThrow();
+  }
+};
 
 describe('handing your review to a colleague', () => {
   it('is refused for a person of another company, for yourself and for an unknown person', async () => {
@@ -236,8 +266,14 @@ describe('handing your review to a colleague', () => {
   it('lets the colleague decide, and records whom the decision was for', async () => {
     expect((await delegate('resident', userOf('deputy'))).statusCode).toBe(201);
     const step = await openStep('resident', submittal);
+    // Both names as long as a name may be, so that "one for the other" does not fit as it stands.
+    const names = { deputy: await nameOf('deputy'), resident: await nameOf('resident') };
+    await rename('deputy', 'D'.repeat(120));
+    await rename('resident', 'R'.repeat(120));
 
     const decided = await decide('deputy', submittal, APPROVE, step);
+    await rename('deputy', names.deputy);
+    await rename('resident', names.resident);
 
     expect(decided.statusCode, decided.body).toBe(200);
     expect((await read('resident', submittal)).state).toBe('approved');
@@ -246,6 +282,7 @@ describe('handing your review to a colleague', () => {
       [step.stepId],
     );
     expect(rows).toEqual([{ actor_id: userOf('deputy'), acting_for_user_id: userOf('resident') }]);
+    await expectDrawable(step.stepId);
     expect(await listed('deputy')).toBe(0);
     expect(await listed('resident')).toBe(0);
   });

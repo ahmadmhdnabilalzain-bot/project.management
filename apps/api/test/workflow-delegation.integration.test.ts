@@ -4,6 +4,7 @@ import { CompanyPeopleRepository } from '../src/modules/tenancy/repositories/com
 import { OpenReviewSteps } from '../src/modules/tenancy/services/open-review-steps.js';
 import { DelegationRepository } from '../src/modules/platform/workflow/persistence/delegation-repository.js';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
+import { civilDate } from '../src/platform/calendar/civil-date.js';
 import {
   actor,
   createHarness,
@@ -149,6 +150,27 @@ describe('a step that opens while a delegation runs', () => {
       await expect(approve(ids)).rejects.toMatchObject({ rule: 'NOT_ASSIGNEE' });
     } finally {
       await leave(null);
+    }
+  });
+
+  it('reads no delegation once their company is no longer active on the project', async () => {
+    await delegate();
+    const inForce = () =>
+      inScope(harness, actor.reviewer, (tx) =>
+        new DelegationRepository().inForce(tx, IDS.orgConsultant, civilDate('2026-12-07'), null),
+      );
+    const set = (status: string) =>
+      rows(`update participants set status = $1 where id = $2`, [
+        status,
+        actor.reviewer.participantId,
+      ]);
+
+    expect(await inForce()).toHaveLength(1);
+    await set('removed');
+    try {
+      expect(await inForce()).toEqual([]);
+    } finally {
+      await set('active');
     }
   });
 

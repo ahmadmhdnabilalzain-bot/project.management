@@ -82,6 +82,25 @@ export function pauseClock(
   }
 }
 
+/**
+ * The due moment again, with the business time that was left when the clock stopped, counted from
+ * now. Null for a step that was overdue then: its due moment stayed where it was.
+ */
+export function resumeDueMoment(
+  step: Mutable<StepState>,
+  sla: NonNullable<StepDefinition['sla']>,
+  deps: EngineDeps,
+): Date | null {
+  if (step.remainingBusinessMs === null) {
+    return null;
+  }
+  const counted = deps.calendar.addBusinessMs(deps.now, step.remainingBusinessMs, sla.due.unit);
+  const due = sla.dueOnWorkingDay === true ? deps.calendar.endOfWorkingDayFrom(counted) : counted;
+  step.dueAt = due;
+  step.remainingBusinessMs = null;
+  return due;
+}
+
 /** The clock goes on from now with the business time that was left when it stopped. */
 export function resumeClock(
   state: MutableState,
@@ -97,15 +116,7 @@ export function resumeClock(
   const { unit } = sla.due;
   const later = (ms: number, measure = unit): Date =>
     deps.calendar.addBusinessMs(deps.now, ms, measure);
-  // Null for a step that was overdue when the clock stopped: its due moment stays where it was.
-  let resumedDue: Date | null = null;
-  if (step.remainingBusinessMs !== null) {
-    const counted = later(step.remainingBusinessMs);
-    resumedDue =
-      sla.dueOnWorkingDay === true ? deps.calendar.endOfWorkingDayFrom(counted) : counted;
-    step.dueAt = resumedDue;
-    step.remainingBusinessMs = null;
-  }
+  const resumedDue = resumeDueMoment(step, sla, deps);
   // A fire time never changes, here or in the database: a stopped timer is replaced.
   const stopped = state.timers.filter(
     (timer) => timer.stepId === step.id && timer.status === 'paused',

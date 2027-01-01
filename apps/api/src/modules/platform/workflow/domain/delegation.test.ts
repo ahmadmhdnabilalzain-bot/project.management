@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { actingForOf, delegatesOf } from './delegation.js';
 import { definition, serial, step } from './fixtures.js';
+import { resolveActorRef } from './rules.js';
 import { decide, start } from './testing.js';
 
 const link = (from: string, to: string) => ({ from, to });
@@ -51,6 +52,17 @@ describe('a decision for somebody else', () => {
     });
 
     expect(state.decisions[0]).toMatchObject({ actorId: 'deputy', actingForId: 'reviewer' });
+  });
+
+  it('names both people as the actor of the step, for the rules of later steps', async () => {
+    const opened = (await start(reviewed)).state;
+
+    const { state } = await decide(opened, reviewed, 'review', {
+      actorId: 'deputy',
+      actingForId: 'reviewer',
+    });
+
+    expect(resolveActorRef(state, 'step:review.actor')).toEqual(['deputy', 'reviewer']);
   });
 
   it('is refused when either of the two is barred by maker-checker', async () => {
