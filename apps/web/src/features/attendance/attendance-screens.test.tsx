@@ -441,9 +441,7 @@ describe('gate devices', () => {
       body: { name: 'East gate', kind: 'turnstile' },
     });
     fireEvent.click(
-      within(screen.getByRole('dialog'))
-        .getAllByRole('button', { name: 'Close' })
-        .at(-1)!,
+      within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1)!,
     );
     expect(screen.queryByText('synthetic-value')).toBeNull();
   });
