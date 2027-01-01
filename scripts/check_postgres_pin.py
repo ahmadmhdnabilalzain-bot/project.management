@@ -41,6 +41,11 @@ TEST_PIN = re.compile(r"""POSTGRES_IMAGE\s*=\s*['"]postgres:([^@\s'"]+)(?:@[^'"]
 # Tag and digest together.
 COMPOSE_REFERENCE = re.compile(r"^\s*image:\s*['\"]?postgres:([^\s'\"]+@sha256:[0-9a-f]{64})", re.MULTILINE)
 ADMIN_REFERENCE = re.compile(r"^FROM\s+postgres:([^\s]+@sha256:[0-9a-f]{64})", re.MULTILINE)
+# Every stage of the deployed image that starts from Postgres, in any of its spellings.
+ADMIN_STAGE = re.compile(
+    r"^\s*FROM\s+(?:--\S+\s+)*((?:docker\.io/)?(?:library/)?postgres(?:[:@]\S+)?)(?:\s|$)",
+    re.MULTILINE | re.IGNORECASE,
+)
 STRAY_PIN = re.compile(r"""['"`]postgres:\d""")
 
 
@@ -86,10 +91,12 @@ def check(root: Path) -> tuple[str, str]:
 
 
 def deployed_references(root: Path) -> tuple[str, str]:
-    return (
-        read_single_pin(root, COMPOSE_FILE, COMPOSE_REFERENCE),
-        read_single_pin(root, ADMIN_FILE, ADMIN_REFERENCE),
-    )
+    compose = read_single_pin(root, COMPOSE_FILE, COMPOSE_REFERENCE)
+    admin = read_single_pin(root, ADMIN_FILE, ADMIN_REFERENCE)
+    stages = ADMIN_STAGE.findall((root / ADMIN_FILE).read_text(encoding="utf-8"))
+    if unpinned := [image for image in stages if "@sha256:" not in image]:
+        raise PinError(f"{ADMIN_FILE} starts from {', '.join(unpinned)} without a digest")
+    return compose, admin
 
 
 def main(argv: list[str] | None = None) -> int:
