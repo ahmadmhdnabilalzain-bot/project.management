@@ -74,6 +74,7 @@
     "UPLOAD_CONTENT_MISMATCH": "The file does not match what was declared, so it was rejected.",
     "ATTACHMENT_MEDIA_TOO_LONG": "The recording is too long: a video may be 3 minutes, a voice note 10 minutes.",
     "ATTACHMENT_MEDIA_UNREADABLE": "The recording could not be checked and was refused. Send the file as the phone saved it (MP4, MOV or M4A).",
+    "ATTACHMENT_TYPE_NOT_ACCEPTED": "This kind of file is not accepted. Choose a PDF, a picture (JPEG, PNG, WebP, HEIC), a Word or Excel file, a text or CSV file, a video (MP4, MOV) or a voice note (M4A).",
     "ATTACHMENT_ENCRYPTED": "The file is protected with a password, so it could not be checked and was refused. Remove the password and upload it again.",
     "ATTACHMENT_STATE_CHANGED": "The file changed meanwhile. Reload and try again.",
     "ATTACHMENT_RECORD_CLOSED": "This record no longer takes files. Reload to see its current state.",

@@ -117,6 +117,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.attachmentEncrypted]: 'Password-protected file',
   [PROBLEM_CODES.attachmentMediaTooLong]: 'Recording too long',
   [PROBLEM_CODES.attachmentMediaUnreadable]: 'Recording cannot be checked',
+  [PROBLEM_CODES.attachmentTypeNotAccepted]: 'File type not accepted',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
   [PROBLEM_CODES.attachmentRecordClosed]: 'Record takes no more files',
   [PROBLEM_CODES.rfiFilesBeingChecked]: 'Files are still being checked',

@@ -22,7 +22,7 @@ export class AttachmentRecordInvalidError extends DomainError {
 export class AttachmentContentTypeNotAllowedError extends DomainError {
   constructor(contentType: string) {
     super(
-      PROBLEM_CODES.unsupportedMediaType,
+      PROBLEM_CODES.attachmentTypeNotAccepted,
       415,
       `Files of type "${contentType}" are not accepted.`,
     );
