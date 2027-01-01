@@ -374,7 +374,7 @@ describe('messages', () => {
     const message = idOf(await send());
 
     const kept = await run(
-      `select 1 from idempotency_key k where row_to_json(k)::text like '%4417%'`,
+      `select 1 from idempotency_key k where row_to_json(k)::text like '%pin 4417%'`,
     );
     await remove(consultant, message, 1);
     const replay = await send();
