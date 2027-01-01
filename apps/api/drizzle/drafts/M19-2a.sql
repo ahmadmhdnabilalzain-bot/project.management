@@ -44,8 +44,7 @@ CREATE TABLE "assistant_turns" (
 	"feedback" text,
 	"feedback_reason" text,
 	CONSTRAINT "assistant_turns_seq_uq" UNIQUE("tenant_id","conversation_id","seq"),
-	CONSTRAINT "assistant_turns_request_uq" UNIQUE("tenant_id","owner_user_id","request_key"),
-	CONSTRAINT "assistant_turns_status_valid" CHECK ("assistant_turns"."status" in ('running', 'done', 'unavailable')),
+	CONSTRAINT "assistant_turns_status_valid" CHECK ("assistant_turns"."status" in ('running', 'done', 'unavailable', 'refused')),
 	CONSTRAINT "assistant_turns_question_length" CHECK (char_length("assistant_turns"."question") between 1 and 2000),
 	CONSTRAINT "assistant_turns_answer_when_done" CHECK (("assistant_turns"."status" = 'done') = ("assistant_turns"."answer" is not null))
 );
@@ -66,7 +65,9 @@ CREATE INDEX "assistant_conversations_owner_idx" ON "assistant_conversations" US
 --> statement-breakpoint
 CREATE INDEX "assistant_conversations_age_idx" ON "assistant_conversations" USING btree ("tenant_id","last_turn_at");
 --> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_turns_one_running_uq" ON "assistant_turns" USING btree ("tenant_id","owner_user_id") WHERE "assistant_turns"."status" = 'running';
+CREATE UNIQUE INDEX "assistant_turns_request_uq" ON "assistant_turns" USING btree ("tenant_id","owner_user_id","request_key") WHERE "assistant_turns"."status" <> 'refused';
+--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_turns_one_running_uq" ON "assistant_turns" USING btree ("tenant_id","project_id","owner_participant_id","owner_user_id") WHERE "assistant_turns"."status" = 'running';
 --> statement-breakpoint
 CREATE INDEX "assistant_turns_rate_idx" ON "assistant_turns" USING btree ("tenant_id","owner_user_id","created_at");
 --> statement-breakpoint

@@ -86,6 +86,9 @@ function purgePolicies(table: Pick<OwnerColumns, 'tenantId'>) {
   ];
 }
 
+/** A stored state only: the question was refused before it was asked, and no client sees it. */
+export const REFUSED_TURN = 'refused';
+
 export const assistantConversations = pgTable(
   'assistant_conversations',
   {
@@ -152,12 +155,19 @@ export const assistantTurns = pgTable(
       ],
     }).onDelete('cascade'),
     unique('assistant_turns_seq_uq').on(table.tenantId, table.conversationId, table.seq),
-    unique('assistant_turns_request_uq').on(table.tenantId, table.ownerUserId, table.requestKey),
+    uniqueIndex('assistant_turns_request_uq')
+      .on(table.tenantId, table.ownerUserId, table.requestKey)
+      .where(sql`${table.status} <> ${sql.raw(`'${REFUSED_TURN}'`)}`),
+    // As wide as the clearing of stale turns can see, which row security limits to the seat: a
+    // wider index would let a turn left on another project block the person for good.
     uniqueIndex('assistant_turns_one_running_uq')
-      .on(table.tenantId, table.ownerUserId)
+      .on(table.tenantId, table.projectId, table.ownerParticipantId, table.ownerUserId)
       .where(sql`${table.status} = 'running'`),
     index('assistant_turns_rate_idx').on(table.tenantId, table.ownerUserId, table.createdAt),
-    check('assistant_turns_status_valid', inList(table.status, ASSISTANT_TURN_STATUSES)),
+    check(
+      'assistant_turns_status_valid',
+      inList(table.status, [...ASSISTANT_TURN_STATUSES, REFUSED_TURN]),
+    ),
     check(
       'assistant_turns_question_length',
       sql`char_length(${table.question}) between 1 and ${sql.raw(String(ASSISTANT_LIMITS.questionLength))}`,

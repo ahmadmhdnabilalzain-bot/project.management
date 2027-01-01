@@ -3,6 +3,7 @@
  * application and the real planner. For tests of what people are told and what waits for them.
  */
 import { randomUUID } from 'node:crypto';
+import type { Type } from '@nestjs/common';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
@@ -349,3 +350,6 @@ export async function sendNextRevision(id: string): Promise<void> {
   expect(started.statusCode, started.body).toBe(201);
   await completeAndSend(id, started.json<SubmittalDetail>().revisionId);
 }
+
+/** A provider of the running application, for a test that has to put its own in place. */
+export const provided = <T>(token: Type<T>): T => app.app.get(token);

@@ -1,5 +1,7 @@
 import { ASSISTANT_LIMITS } from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
+import { composeAnswer } from '../../../src/modules/assistant/answer/compose.js';
+import { FakeModelAdapter } from '../../../src/modules/assistant/model/fake-model.adapter.js';
 import { ToolExecutor } from '../../../src/modules/assistant/tools/tool-executor.js';
 import type { AskContext, AssistantTool } from '../../../src/platform/assistant-tools/tool.js';
 import { AS_OF, context, reading, record, tool } from './support.js';
@@ -153,5 +155,51 @@ describe('what a record says to the model', () => {
     expect(content).not.toContain('Unclassified matter');
     expect(JSON.parse(content)).toMatchObject({ withheld: 1 });
     expect(executor.records.size).toBe(0);
+  });
+});
+
+describe('a register asked twice', () => {
+  it('says what the later reading found, not that the earlier one found nothing', async () => {
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(reading([]))
+      .mockResolvedValueOnce(reading([record('1')]));
+    const { executor } = executorOf([tool(read)]);
+
+    await executor.run(call('list_rfis', { status: 'open' }));
+    await executor.run(call('list_rfis', { status: 'open' }));
+    const answer = composeAnswer('[[rec:rfi:1]]', executor, AS_OF);
+
+    expect(answer.parts.map((part) => part.kind)).toEqual(['records']);
+  });
+
+  it('keeps both readings when the arguments differ', async () => {
+    const read = vi.fn(() => Promise.resolve(reading([])));
+    const { executor } = executorOf([tool(read)]);
+
+    await executor.run(call('list_rfis', { status: 'open' }));
+    await executor.run(call('list_rfis', { status: 'closed' }));
+
+    expect(executor.readings).toHaveLength(2);
+  });
+});
+
+describe('the fake model', () => {
+  it('matches a global pattern every time it is asked', async () => {
+    const model = new FakeModelAdapter([{ match: /rfi/g, calls: [{ name: 'list_rfis' }] }]);
+    const ask = () =>
+      model.complete({
+        system: '',
+        messages: [{ role: 'user', text: 'rfi' }],
+        tools: [],
+        toolChoice: 'auto',
+        maxOutputTokens: 1,
+        signal: new AbortController().signal,
+      });
+
+    const first = await ask();
+    const second = await ask();
+
+    expect([first.stop, second.stop]).toEqual(['tool_use', 'tool_use']);
   });
 });
