@@ -33,6 +33,9 @@ const ALLOWED = new Set([
   'transmittals/transmittal.schema.ts',
   // Stores what `NumberingService.allocateNumber` returned, as a hand-off is recorded.
   'transmittals/transmittal.issuer.ts',
+  // These copy the stored values out to the register and never write one.
+  'transmittals/transmittal.mapper.ts',
+  'transmittals/transmittal.repository.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {
