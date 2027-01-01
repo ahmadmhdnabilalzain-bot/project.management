@@ -36,18 +36,18 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-HOT | Not walked yet | not proven | - |
 | P-MIG | Not walked yet | not proven | - |
 | P-CAT | Not walked yet | not proven | - |
-| P-WEB2 | Not walked yet | not proven | - |
+| P-WEB2 | Nine people sign in through the identity provider and reach their project routes, EN and AR, 390 and 1440. Left: session expiry, sign-out | not proven | `6c61d5f` |
 | P-NUM | Not walked yet | not proven | - |
-| P-NTF1 | Not walked yet | not proven | - |
-| P-NTF2 | Not walked yet | not proven | - |
-| P-DOC1 | Not walked yet | not proven | - |
+| P-NTF1 | The bell and My work show the notices of the submittal story to the right person. Left: unread counts, other parties | not proven | `6c61d5f` |
+| P-NTF2 | My work lists the waiting review and the waiting answer. Left: every other source | not proven | `6c61d5f` |
+| P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` |
 | P-GRT | Not walked yet | not proven | - |
 | P-CON | Not walked yet | not proven | - |
 | P-PTY | Not walked yet | not proven | - |
 | P-MG | Not walked yet | not proven | - |
 | P-CAL | Not walked yet | not proven | - |
-| P-SCAN | Not walked yet | not proven | - |
-| P-KEY | Not walked yet | not proven | - |
+| P-SCAN | Uploaded PDFs are scanned by ClamAV and become Ready. Left: an infected file, the rescan job (the scanner here has old signatures) | not proven | `6c61d5f` |
+| P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` |
 | L62-PAY-a | Not walked yet | not proven | - |
 | L61-PEOPLE | Not walked yet | not proven | - |
 | L59-ONE | Not walked yet | not proven | - |
@@ -56,14 +56,14 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M02-1 | Not walked yet | not proven | - |
 | M02-2a | Not walked yet | not proven | - |
 | M02-3a | Not walked yet | not proven | - |
-| M02-4a | Not walked yet | not proven | - |
+| M02-4a | Submittal story: create, two files, submit, contractor check, consultant returns with C, contractor sends revision 2, approved A (controller, project manager, resident engineer; EN 1440). Register and record open in EN and AR at 390 and 1440. Left: recall, withdraw, register filters, refused parties on each route | not proven | `6c61d5f` |
 | M02-5a | Not walked yet | not proven | - |
-| M02-9a | Not walked yet | not proven | - |
-| M02-11b | Not walked yet | not proven | - |
-| M02-12b | Not walked yet | not proven | - |
-| M03-1 | Not walked yet | not proven | - |
-| M03-2 | Not walked yet | not proven | - |
-| M03-3a | Not walked yet | not proven | - |
+| M02-9a | RFI story: raised, sent, answered by the consultant, closed by the contractor, reached from My work (EN 1440). Left: overdue, clarification pause, refused parties | not proven | `6c61d5f` |
+| M02-11b | A submitted PDF opens in the viewer. Left: drawing register with drawings, markup | not proven | `6c61d5f` |
+| M02-12b | Same story through the screens; code A, code C with reason, signature dialog, re-sign-in. Left: codes B and D, comment actions and the gate screen, AR and 390 during the acts | not proven | `6c61d5f` |
+| M03-1 | Signatures of the story verify as Valid in the app. Left: a changed statement | not proven | `6c61d5f` |
+| M03-2 | The production installation signs through the key store. Left: rotation | not proven | `6c61d5f` |
+| M03-3a | Decisions signed after a fresh sign-in; each signature shows Valid to the contractor. Left: append-only and refusal cases | not proven | `6c61d5f` |
 | M04-1 | Not walked yet | not proven | - |
 | M04-2a | Not walked yet | not proven | - |
 | M04-3a | Not walked yet | not proven | - |
@@ -86,6 +86,13 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M23-4b | Not walked yet | not proven | - |
 | M23-6b | Not walked yet | not proven | - |
 
+## Screen sweep
+
+`6c61d5f`, nine people, fourteen screens and the two story records, English and Arabic, 390 and
+1440 px: no screen runs off sideways, Arabic screens are right to left and show no English interface
+text, and no screen threw a script error. A screen reached by address without the right to it says
+"not found" or "could not be loaded". This proves no slice by itself.
+
 ## Set-up steps the runbooks get wrong
 
 | Number | Found | Where |
@@ -94,7 +101,11 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | R-2 | The work packages and locations are listed after seating, but a role limited by location (resident engineer, site engineer) cannot be given before they exist. | `docs/runbooks/first-administrator.md` |
 | R-3 | The host's administrator is said to seat and give roles to another company's administrator, but is refused for a role that opens money (project manager). A second administrator of that company has to give it. The runbook does not say so. | `docs/runbooks/first-administrator.md` |
 | R-4 | "In the product" has no screens on `main`: projects, companies, invitations and seats exist as routes only (screens: #490, open). | `docs/runbooks/first-administrator.md` |
+| R-5 | A new project is at stage design, where submittals and requests for information are refused. No runbook says how to move it and there is no screen. The tenant administrator may not: the client's representative needs the role `tender_employer_representative` (or, on a project without a developer side, the lead consultant's design manager), then `POST .../stage/open`. | none |
 
 ## Faults
 
-None corrected yet.
+| Number | Seen | State |
+| --- | --- | --- |
+| F-1 | At stage design the contractor is offered "New submittal"; the dialog says the work packages could not be shown and to contact support, and Save is refused. | recorded |
+| F-2 | A reviewer limited to a location can decide no submittal: the form has no location field, so the record has none, and the sender is told nobody can review it. | question for the leader |

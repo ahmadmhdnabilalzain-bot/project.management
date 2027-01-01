@@ -3,6 +3,7 @@ import {
   openFromRegisterAll,
   passTheCheck,
   pdf,
+  PEOPLE,
   picture,
   REASON,
   REGISTER,
@@ -20,8 +21,6 @@ import {
 const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const STEP_WAITS = 'A step is waiting for you';
 
-type Person = 'story.controller' | 'story.manager' | 'story.engineer';
-
 /**
  * Script errors and refused resources on anybody's pages, from sign-in to the end: a fault of the
  * product, not of the story.
@@ -29,7 +28,7 @@ type Person = 'story.controller' | 'story.manager' | 'story.engineer';
 const faults: string[] = [];
 
 /** The identity provider's own form. It already names the person when it asks them again. */
-async function givePassword(page: Page, person: Person) {
+async function givePassword(page: Page, person: string) {
   await expect(page.locator('#password')).toBeVisible();
   const name = page.locator('#username');
   if ((await name.count()) > 0 && (await name.isEditable())) await name.fill(person);
@@ -46,7 +45,7 @@ async function givePassword(page: Page, person: Person) {
 }
 
 /** A browser of their own for each person, signed in at the register. */
-async function signIn(browser: Browser, person: Person): Promise<Page> {
+async function signIn(browser: Browser, person: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   page.on('console', (message) => {
@@ -75,7 +74,7 @@ async function signIn(browser: Browser, person: Person): Promise<Page> {
 /** How the consultant of this story signs. */
 const ENGINEER = {
   signer: 'Mariam Saleh',
-  confirm: (page: Page) => givePassword(page, 'story.engineer'),
+  confirm: (page: Page) => givePassword(page, PEOPLE.engineer),
 };
 
 /**
@@ -112,10 +111,10 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     statement: await pdf(browser, 'Compliance statement, revision 1'),
   };
   const engineer = await test.step('the consultant signs in', () =>
-    signIn(browser, 'story.engineer'));
+    signIn(browser, PEOPLE.engineer));
   const engineerSignedInAt = Date.now();
   const controller = await test.step('the contractor signs in', () =>
-    signIn(browser, 'story.controller'));
+    signIn(browser, PEOPLE.controller));
 
   await test.step('the contractor creates a material submittal and sends it', async () => {
     await controller.getByRole('button', { name: 'New submittal' }).click();
@@ -134,7 +133,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
   });
 
   await test.step('the contractor’s own check passes it', async () => {
-    const manager = await signIn(browser, 'story.manager');
+    const manager = await signIn(browser, PEOPLE.manager);
     await passTheCheck(manager);
     await manager.context().close();
   });
@@ -218,7 +217,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
   });
 
   await test.step('the second revision is checked, approved and signed', async () => {
-    const manager = await signIn(browser, 'story.manager');
+    const manager = await signIn(browser, PEOPLE.manager);
     await passTheCheck(manager);
     await manager.context().close();
     await openFromBell(engineer, STEP_WAITS);

@@ -1,15 +1,16 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { PEOPLE, PROJECT } from './acts';
 
 // A request for information on the real stack: the contractor raises it, the consultant answers,
 // and the contractor closes it. Real sign-ins, the real API and worker; the data is that of
 // infra/story/seed.sql.
 
-const REGISTER = '/projects/20000000-0000-4000-8000-000000000001/document-control/rfis';
+const REGISTER = `/projects/${PROJECT}/document-control/rfis`;
 const SUBJECT = 'Sleeve sizes through the podium slab';
 const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const SHOTS = process.env['SCREENSHOT_DIR'];
 
-async function signIn(browser: Browser, person: 'story.manager' | 'story.engineer'): Promise<Page> {
+async function signIn(browser: Browser, person: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(REGISTER);
@@ -45,7 +46,7 @@ async function openFromMyWork(page: Page, verb: RegExp) {
 }
 
 test('a question is asked, answered and closed', async ({ browser }) => {
-  const manager = await signIn(browser, 'story.manager');
+  const manager = await signIn(browser, PEOPLE.manager);
   await manager.getByRole('button', { name: 'New request' }).click();
   const form = manager.getByRole('dialog', { name: 'New request' });
   await form.getByLabel(/^Subject/).fill(SUBJECT);
@@ -63,7 +64,7 @@ test('a question is asked, answered and closed', async ({ browser }) => {
   await expect(manager.getByText(/^With /)).toBeVisible();
   await picture(manager, 'story-rfi-sent');
 
-  const engineer = await signIn(browser, 'story.engineer');
+  const engineer = await signIn(browser, PEOPLE.engineer);
   await openFromMyWork(engineer, /Answer the question/);
   await engineer.getByRole('button', { name: 'Answer', exact: true }).click();
   const answer = engineer.getByRole('dialog', { name: 'Answer the request' });
