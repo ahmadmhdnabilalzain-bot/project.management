@@ -203,6 +203,24 @@ describe('each company’s own register', () => {
     expect(response.statusCode, response.body).toBe(422);
     expect(response.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
     expect(response.body).not.toContain('250,000');
+    for (const field of ['description', 'mitigation']) {
+      const refused = await call(who.contractor, 'POST', RISKS, {
+        body: { ...RISK, title: 'Penalty', [field]: 'Up to AED 250,000' },
+      });
+      expect(refused.json(), field).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    }
+    const risk = await create(who.contractor, 'Penalty clause');
+    const url = `${RISKS}/${risk.id}`;
+    const edit = await call(who.contractor, 'PUT', url, {
+      body: { ...RISK, title: 'Penalty clause', mitigation: 'Cap it at AED 250,000' },
+      version: risk.rowVersion,
+    });
+    const close = await call(who.contractor, 'POST', `${url}/close`, {
+      body: { note: 'Settled for AED 250,000' },
+      version: risk.rowVersion,
+    });
+    expect(edit.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    expect(close.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
   });
 });
 
