@@ -1,8 +1,8 @@
 # Handover
 
-**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and twenty workers were started between 15:29 and 15:40. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 15:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and 36 workers were opened between 15:29 and 15:41, of which 29 started. The demo on Render is deleted (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-104), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-106), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
@@ -55,7 +55,7 @@ brought up to date every 30 minutes (L-067).
 ### The owner's preferences
 
 - Top engineering standards, with organised, easily debugged code (L-012).
-- Agents run in parallel, with the model matched to task complexity: 10 to 20 workers (L-029, L-054).
+- Agents run in parallel, with the model matched to task complexity: as many as the platform starts (L-105).
 - The owner does not want to click approvals. Avoid commands and tools that ask for one, and tell the workers.
 - Designs must never look machine-made, and quality is well above "it works".
 - A worker counts as running only after its log shows a real start. The owner was once told a wrong number.
@@ -81,7 +81,7 @@ brought up to date every 30 minutes (L-067).
 
 - These live in `CLAUDE.md`, `docs/AGENT_PLAYBOOK.md` and the ledger.
 - Phases are planned in `docs/ROADMAP.md`.
-- Workers are Haiku or Sonnet, briefed with the playbook template and checked about every 5 minutes.
+- Workers are Haiku or Sonnet, briefed with the playbook template and checked every 10 minutes (L-106).
 - Every PR gets one independent Sonnet reviewer (playbook §9) and merges on `VERDICT: MERGE` plus green CI.
 - Each new owner instruction is appended verbatim to the ledger in the same PR as its work.
 - Each new technical ruling goes into `docs/design/RULINGS.md`, which is binding and is never reopened.
@@ -111,7 +111,7 @@ brought up to date every 30 minutes (L-067).
 
 - A plugin hook blocks any Bash command containing the words "secret" or "credentials". Write such content with the Write and Edit tools.
 - The GitHub proxy refuses branch-protection and branch-deletion calls. The owner's local session does those, from the brief `docs/research/local-session-brief.md` (L-027, L-028).
-- Cloud sessions are capped at about 8 to 10 at once. A refused start stays pending, and an idle session that was refused does not try again by itself: a new `send_message` starts a new attempt. Check with `list_events` that it really started. In-process Agent workers with `isolation: worktree` fill the rest.
+- Cloud sessions are capped: 29 started on 1 January 2027, earlier it was 8 to 10. A refused start stays pending, and an idle session that was refused does not try again by itself: a new `send_message` starts a new attempt. Check with `list_events` that it really started. In-process Agent workers with `isolation: worktree` fill the rest.
 - A worker that uses `send_message` or `send_later` can stop at a permission prompt nobody answers. Workers report in a "Status for the leader" section at the top of their PR text instead, and the leader watches the PRs.
 - A cloud worker reads a message only when its turn ends. One that runs `sleep` while it waits for CI reads nothing: tell every worker never to sleep, and send an urgent list with `priority: now`, which interrupts it.
 - Messages to remote sessions can be lost. Confirm a brief arrived with `list_events` (kinds user and result), and resend it marked as a resend.
@@ -177,7 +177,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `6c61d5f8` (#514). Twenty Sonnet workers were started as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every five minutes (L-093).
+`main` is at `6c61d5f8` (#514). Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -195,7 +195,21 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 W12 to W20, by title in the list of sessions: variations (M13); documents and specification (M02-6a, M02-10a, M02-7a, M23-1a, M23-1b, M23-2a); authorities (M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b); client decisions (M17); handover (M15); safety (M08); chat (M21); #416 then the assistant (M19); portals, claim screens, #348 and L61-RECORD.
 
-**Next, as places free up:** tender (M14), quality (M07-3a and after), material samples (M16, after M02-6a), company stamps (M03-5a, after P-DOC2), attendance (M10-3a), P-SEARCH, M02-14, P-MEDIA, L59-RELEASE, Dependabot.
+W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check of staff documents (P-SEARCH, M11-9); correspondence, QR, video and voice notes (M02-14, M02-15, P-MEDIA); missing parts of M03-4a, M23-4a and M05-2a, then stamps (M03-5a, M03-6b); library updates and L59-RELEASE; the programme of release 2; the bill of quantities.
+
+**Created, start refused by the platform.** Their brief is kept; when a place is free, send one message to the next and confirm that it runs:
+
+| Worker | Session | Lane |
+| --- | --- | --- |
+| W30 | `session_01VEtrwnmM3Xz3wqrxzMdFNP` | Contracts, certificates, bonds, risks (R2) |
+| W31 | `session_01VEtrwo9nANbjGcrzrqR67v` | Phone app (R2) |
+| W32 | `session_01VEtrwnxsqTMJmmXsjPibyJ` | Payroll (R3) |
+| W33 | `session_01VEtrwjoWvmrnYetz8JTSyN` | L61-DELIV, M23-8, purchasing and stock (R3) |
+| W34 | `session_01VEtrwkq2FMbhgwezvNhxsq` | Plant and cranes |
+| W35 | `session_01VEtrwkqgSQRJrHpkhpn25K` | 3D viewer (R3) |
+| W36 | `session_01VEtrwnmfPpQSLFQXsvrLmw` | Company accounts (R4) |
+
+**After those:** material samples (M16, after M02-6a), M04-8, P-GOV, M23-5a and after, the hints (M20), release 5.
 
 **Decided:** the consultant who reviews a document may also download its CAD file; a client and other contractors may not (#502).
 
@@ -255,6 +269,6 @@ The reading of the audit (L-068) is finished, and every fix was given out; what 
 2. Look at recent history: `git fetch origin && git log --oneline -15 origin/main`.
 3. List the open pull requests: `gh api "repos/ahmadmhdnabilalzain-bot/project.management/pulls?state=open&per_page=100" --jq '.[] | "#\(.number) \(.head.ref) \(.head.sha[0:7]) \(.title)"'`, compare with the table above, and read "Handover (closing)" at the top of each before you touch it.
 4. Give each open pull request one worker, or do the small ones yourself: merge main first, close the points, one independent review, clean checks, then the migration number and the merge.
-5. Start new slices from the pending builds. At most 20 workers (L-029); about 11 cloud sessions run at once. Check all of them every 5 minutes, each by its own ID, because the list of sessions shows only a part (L-093).
+5. Start new slices from the pending builds. There is no limit from the owner (L-105); about 29 cloud sessions run at once. Check all of them every 10 minutes, each by its own ID, because the list of sessions shows only a part (L-093).
 6. Set up the reminders again: the handover every 30 minutes (L-067, L-069). They belonged to the session that closed.
 7. Before pushing, run `make check`.

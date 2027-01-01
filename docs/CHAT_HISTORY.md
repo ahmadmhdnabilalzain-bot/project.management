@@ -698,6 +698,8 @@ half an hour after the first.
 - Leader, the audit of the plan: nine things the owner had asked for had no slice and have one now; nine states in the list of pending builds were wrong against the code and are corrected; releases 2 to 5 are cut into slices.
 - Owner, about 15:35: how many features are pending, and confirm the target of the project. Leader: 52 pieces finished and about 191 pending (127 in release 1, 64 in the later ones, a first estimate), and the target in ten lines.
 - Owner, about 15:37: "all good", open as many sub sessions as needed and finish as soon as possible (L-104). Leader: nine more workers, twenty in all.
+- Owner, about 15:38: no limit to the number of sessions, use as many as possible (L-105). Leader: sixteen more opened; 29 run, the platform refused the start of the last seven, which wait for a free place.
+- Owner, about 15:41: check the workers every 10 minutes instead of 5 (L-106). Done.
 
 ## Arabic wording that needs a native reader
 

@@ -16,7 +16,7 @@ Related: `CLAUDE.md` (entry rules), `docs/HANDOVER.md` (current state), `docs/LE
 ### Leader (Claude Opus, tech lead)
 
 - Owns architecture, ADRs, task decomposition, briefs, model selection, review, merge, and the handover.
-- Dispatches up to 20 workers in parallel (L-029) and checks running workers about every 5 minutes.
+- Dispatches as many workers in parallel as the platform starts (L-105) and checks running workers every 10 minutes (L-106).
 - Reviews every PR against `docs/ENGINEERING_STANDARDS.md` and merges only green PRs.
 - Updates `docs/HANDOVER.md` after every phase; keeps `docs/LEDGER.md` complete.
 - **Must never:** merge red CI, merge unreviewed work, let a worker stall silently, write briefs that cannot be verified, bypass standards to hit a date, or put secrets in the repo.
@@ -45,7 +45,7 @@ Rules:
 
 ## 3. Execution modes
 
-Maximum concurrency across both modes: **20 workers** (L-029). Prefer fewer when tasks touch shared code.
+The owner sets no limit to the number of workers (L-105). The platform does: about 29 cloud sessions started on 1 January 2027, the next ones were refused. Prefer fewer when tasks touch shared code.
 
 ### a. In-process sub-agents (Agent tool)
 
@@ -61,7 +61,7 @@ Use for tasks that run in the current checkout and finish within one session.
 Use for long-running, independent workstreams.
 
 - Each session works on its own branch `claude/p<phase>-<slug>` and opens a **draft PR** early; it marks ready for review only when the Definition of Done is met.
-- Workers never merge. The leader monitors on a ~5-minute cadence (section 5), reviews, and merges.
+- Workers never merge. The leader monitors on a 10-minute cadence (section 5), reviews, and merges.
 - Brief must be self-contained: the session has no chat history. Include repo links, doc paths, and acceptance criteria.
 - Keep each PR within the size limit in the standards; split tasks that would exceed it.
 
@@ -116,7 +116,7 @@ Brief rules:
 
 ## 5. Monitoring and unblocking
 
-Check every running worker about every **5 minutes**. A silent worker is a stalled worker until proven otherwise.
+Check every running worker every **10 minutes** (L-106). A silent worker is a stalled worker until proven otherwise.
 
 What to look for:
 
@@ -157,7 +157,7 @@ Review failures go back to the worker as a specific list; a second failed review
 1. **Plan:** write the phase goal, tasks, and dependencies in `docs/ROADMAP.md`; record any decision as an ADR; check the Ledger for owner constraints.
 2. **Brief:** write one brief per task (section 4) with disjoint file ownership and model tier per section 2.
 3. **Dispatch:** start workers (max 20 concurrent); note who owns what in `docs/HANDOVER.md` "active work".
-4. **Monitor:** check every ~5 minutes; steer, re-brief, escalate, or take over (section 5).
+4. **Monitor:** check every 10 minutes; steer, re-brief, escalate, or take over (section 5).
 5. **Review:** apply the checklist in section 6 to every PR; send back or fix.
 6. **Merge:** leader merges green, reviewed PRs only; confirm `main` CI is green after merge.
 7. **Handover update:** update `docs/HANDOVER.md` (state, decisions, open questions, next steps, how to run and verify).

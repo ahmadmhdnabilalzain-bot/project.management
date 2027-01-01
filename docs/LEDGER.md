@@ -53,7 +53,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "4- always check the sub sessions every 5 mins so nothing stalls."
 - **Interpretation:** The leader checks the progress of every running worker about every 5 minutes, then steers, re-briefs or takes over any that has stalled.
 - **Enforced in:** `docs/AGENT_PLAYBOOK.md` › Monitoring; ADR-0002
-- **Status:** active
+- **Status:** superseded by L-106
 
 ### L-005 — 2026-12-07 — Full authority to proceed
 
@@ -253,7 +253,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "you can change sub sessions limit to 20. we wanna finish quicker"
 - **Interpretation:** At most 20 workers run at once, counting in-process agents and remote sub-sessions together. This replaces the cap of 10 in L-003. The goal is speed, so the leader fills the extra capacity with independent tasks that have disjoint file ownership, and scales review the same way with parallel reviewer agents. The 5-minute checks (L-004) still apply.
 - **Enforced in:** `CLAUDE.md` › Operating rules; ADR-0002; `docs/AGENT_PLAYBOOK.md`
-- **Status:** active
+- **Status:** superseded by L-105
 
 ### L-030 — 2026-12-07 — Government entities are likely clients
 
@@ -1119,7 +1119,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - At each check, a session that is idle gets its answer or its next task at once, and one that hangs is interrupted and restarted.
   - The owner hears of it when something was stuck, was decided, or changes a plan.
 - **Enforced in:** a five-minute job in the session of the leader. It lives in that session only: a new leader sets up its own (`docs/HANDOVER.md`).
-- **Status:** active
+- **Status:** superseded by L-106
 
 ### L-094 — 2026-12-23 — A brochure for clients, with everything shown as on
 
@@ -1252,4 +1252,26 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 
 - **Interpretation:** the target as told is confirmed. All twenty places of L-029 are used, and a place that becomes free gets the next lane at once. Quality and reviews stay as they are.
 - **Enforced in:** `docs/HANDOVER.md`, "Active work".
+- **Status:** active
+
+### L-105 — 2027-01-01 — No limit to the number of sub sessions
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:38 UTC.
+- **Verbatim:**
+
+  > i have no limit for amount of sessions. use as many as possible
+
+- **Interpretation:** the cap of 20 in L-029 is gone. Every lane that can start runs, up to what the platform allows. What limits it: lanes that wait for each other, the shared checks of GitHub, and reviews, which are never skipped.
+- **Enforced in:** `CLAUDE.md`, `docs/AGENT_PLAYBOOK.md`.
+- **Status:** active
+
+### L-106 — 2027-01-01 — The workers are checked every ten minutes
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:41 UTC.
+- **Verbatim:**
+
+  > change the check on workers into every 10 minutes instead of 5
+
+- **Interpretation:** replaces the five minutes of L-004 and L-093. What happens at each check stays: an idle session gets its answer or its next task at once.
+- **Enforced in:** a ten-minute job in the session of the leader, `CLAUDE.md`, `docs/AGENT_PLAYBOOK.md`.
 - **Status:** active
