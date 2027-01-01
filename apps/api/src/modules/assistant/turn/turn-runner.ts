@@ -79,13 +79,13 @@ async function assertOpen(deps: TurnDependencies): Promise<void> {
 }
 
 class Conversation {
-  readonly spent: Spent = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
   private readonly messages: ModelMessage[];
   private readonly deadline: AbortSignal;
 
   constructor(
     private readonly deps: TurnDependencies,
     private readonly executor: ToolExecutor,
+    private readonly spent: Spent,
     question: string,
   ) {
     this.messages = [...(deps.history ?? []), { role: 'user', text: question }];
@@ -184,16 +184,17 @@ export async function runTurn(
 ): Promise<TurnResult> {
   await assertOpen(deps);
   await deps.budget.reserve(turn);
-  const executor = new ToolExecutor(deps);
-  const conversation = new Conversation(deps, executor, question);
-  const { spent } = conversation;
+  // From here on, whatever fails, the reservation is settled or given back.
+  const spent: Spent = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
+  let executor: ToolExecutor | undefined;
   const result = (): Pick<TurnResult, 'usage' | 'costMicroUsd' | 'trace'> => ({
     usage: { inputTokens: spent.inputTokens, outputTokens: spent.outputTokens },
     costMicroUsd: spent.costMicroUsd,
-    trace: executor.trace,
+    trace: executor?.trace ?? [],
   });
   try {
-    const outcome = await conversation.run();
+    executor = new ToolExecutor(deps);
+    const outcome = await new Conversation(deps, executor, spent, question).run();
     if ('reason' in outcome) {
       return { status: 'unavailable', reason: outcome.reason, ...result() };
     }
