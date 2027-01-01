@@ -56,7 +56,7 @@ export async function walkScreens(
       const tag = `${who}-${language}-${String(width)}`;
 
       const today = await opened(page, PROJECT_PAGES, words.today);
-      expect(today, tag).toContain('Story');
+      await expect(page.getByRole('table').first()).toBeVisible();
       expect(today.includes(words.onSite), tag).toBe(reader !== 'counts');
       for (const name of names)
         expect(today.includes(name), `${tag} ${name}`).toBe(reader === 'holder');
