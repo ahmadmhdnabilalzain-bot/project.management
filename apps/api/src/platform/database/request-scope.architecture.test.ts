@@ -197,7 +197,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/rfis/rfi.list.ts',
   'modules/document-control/rfis/rfi.service.ts',
   'modules/document-control/transmittals/distribution-list.service.ts',
-  'modules/document-control/transmittals/transmittal.service.ts',
+  'modules/document-control/transmittals/transmittal.list.ts',
   // Shares requests with a company that became active: each active company passes on only what
   // it asked itself.
   'modules/document-control/rfis/readers-on-activation.consumer.ts',
@@ -269,6 +269,7 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/submittals/submittal.commands.ts',
   // Reads with the organisation of the authenticated principal.
   'modules/document-control/submittals/work-package-choices.ts',
+  'modules/document-control/transmittals/transmittal.list.ts',
   // Passes on the company the attachment service took from the principal.
   'modules/document-control/submittals/submittal-attachments.ts',
   // The chart binds the organisation of the principal, never one from the request.
@@ -343,7 +344,6 @@ const PARTY_BINDING_FILES = [
   // The register as the screen and its export read it: tenant, project and the caller's company.
   'modules/document-control/rfis/rfi.list.ts',
   'modules/document-control/rfis/rfi.service.ts',
-  'modules/document-control/transmittals/transmittal.service.ts',
   // Acts as each active company of the project: only the company that asked may pass a request on.
   'modules/document-control/rfis/readers-on-activation.consumer.ts',
   'modules/document-control/submittals/demo-seed.ts',

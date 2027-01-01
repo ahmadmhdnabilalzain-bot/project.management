@@ -56,6 +56,11 @@ its discipline and drawings; with none, to the main contractor. Publishing has a
 drawing with every company that signs in. The design takes the code from a project's suitability
 list, which does not exist yet; freezing a baseline set, its other trigger, is not built.
 
+## The register as a file
+
+Export dataset `transmittals` (`transmittal.export.ts`): the screen's right, filters and reading
+(`transmittal.list.ts`).
+
 ## When a hand-off fails
 
 A `500` on a submit or a decision with `WORKFLOW_HOOK_FAILED` and `hook` `onStepOpened`,

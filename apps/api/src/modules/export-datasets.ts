@@ -7,6 +7,7 @@ import { Database } from '../platform/database/database.js';
 import type { ScopedDatabase } from '../platform/database/deferred-database.js';
 import { type Clock, systemClock } from '../platform/events/clock.js';
 import { rfiExport } from './document-control/rfis/rfi.export.js';
+import { transmittalExport } from './document-control/transmittals/transmittal.export.js';
 import { EXPORT_DATASET_WIRING, type ExportDatasets } from './exports/index.js';
 import { paymentClaimExport } from './payment-claims/payment-claim.export.js';
 import { ClaimDecisions } from './payment-claims/payment-claim.decisions.js';
@@ -35,6 +36,7 @@ export function exportDatasets(deps: {
   });
   return {
     rfis: rfiExport({ database, clock }),
+    transmittals: transmittalExport({ database }),
     'payment-claims': paymentClaimExport({ database, clock, decisions }),
   };
 }

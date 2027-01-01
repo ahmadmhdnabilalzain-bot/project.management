@@ -35,7 +35,11 @@ function limited(datasets: ExportDatasets, listLimit: number | undefined): Expor
     ...dataset,
     read: (seat, request) => dataset.read(seat, { ...request, limit: listLimit }),
   });
-  return { rfis: capped(datasets.rfis), 'payment-claims': capped(datasets['payment-claims']) };
+  return {
+    rfis: capped(datasets.rfis),
+    'payment-claims': capped(datasets['payment-claims']),
+    transmittals: capped(datasets.transmittals),
+  };
 }
 
 export function exportWorker(query: Query) {
