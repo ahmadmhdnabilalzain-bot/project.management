@@ -144,6 +144,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',
+  // The S-curve: its read runs after the route guard, like the overview; the nightly reconcile is a
+  // system job without a party, and its one table is project scoped.
+  'modules/progress/series/series-read.service.ts',
+  'modules/progress/series/series-reconcile.ts',
   'modules/progress/weight-set.controller.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
   // of the authenticated principal (see below); ingest is a system context with no party binding.
