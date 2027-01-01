@@ -37,7 +37,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-MIG | Not walked yet | not proven | - |
 | P-CAT | Not walked yet | not proven | - |
 | P-WEB2 | Nine people sign in through the identity provider and reach their project routes, EN and AR, 390 and 1440. Left: session expiry, sign-out | not proven | `6c61d5f` |
-| P-NUM | Not walked yet | not proven | - |
+| P-NUM | The main contractor document controller sets the inspection number pattern; the next request takes it, the earlier keeps its number, the sequence goes on. Client, consultant and other contractor roles are refused. Left: preview, scopes | not proven | `6c61d5f` |
 | P-NTF1 | The bell and My work show the notices of the submittal story to the right person. Left: unread counts, other parties | not proven | `6c61d5f` |
 | P-NTF2 | My work lists the waiting review and the waiting answer. Left: every other source | not proven | `6c61d5f` |
 | P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` |
@@ -65,13 +65,13 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M03-2 | The production installation signs through the key store. Left: rotation | not proven | `6c61d5f` |
 | M03-3a | Decisions signed after a fresh sign-in; each signature shows Valid to the contractor. Left: append-only and refusal cases | not proven | `6c61d5f` |
 | M04-1 | Not walked yet | not proven | - |
-| M04-2a | Not walked yet | not proven | - |
+| M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. Left: weights and roll-up (no active weight set, so the totals are empty), corrections | not proven | `6c61d5f` |
 | M04-3a | Not walked yet | not proven | - |
 | M05-1a | Contractor raises a blocker against the consultant; seen, dated, marked cleared, confirmed, closed; client and quantity surveyor read it; a person without the right is refused. EN 1440. Left: photos, offline queue, escalate, hand to another company | not proven | `6c61d5f` |
 | M05-3a | Not walked yet | not proven | - |
 | M06-1a | Site settings changed and read back; the weather month shows. Left: saving a weather day, AR with saved values | not proven | `6c61d5f` |
 | M06-2a | Consultant makes a weekly series; the meeting is numbered; invited client and contractor managers see it; document controllers without the right see none. EN 1440. Left: agenda, move, cancel, holiday shift, .ics file | not proven | `6c61d5f` |
-| M07-1 | Not walked yet | not proven | - |
+| M07-1 | Through the routes: site engineer raises, answers the checklist, sends with a time; consultant accepts, answers their items and approves. A draft is read by the contractor alone; the client reads status and result with no free text; document controllers and quantity surveyor are refused. No screen yet. Left: rejection and new attempt, comment actions, cancel, proposed times | not proven | `6c61d5f` |
 | M09-1 | Not walked yet | not proven | - |
 | M09-2 | Not walked yet | not proven | - |
 | M10-1 | Not walked yet | not proven | - |
@@ -79,7 +79,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M11-1a | Catalogue of document types and staff roles is read; requirements are refused to client and roles without the right. Left: changing types and requirements | not proven | `6c61d5f` |
 | M11-2a | HR role given in the company by its administrator; company document created by HR, refused to the administrator without that role, and not found for every other party. Left: submit, renew, archive | not proven | `6c61d5f` |
 | M11-4a | HR adds a person and a document and submits it; the number is answered masked; nobody else, client and consultant included, reaches the person or the document. Left: health documents, renewals, archive | not proven | `6c61d5f` |
-| M11-6a | Not walked yet | not proven | - |
+| M11-6a | Organisation chart answered to every party on the project; not found for a company administrator without a seat. Screens swept. Left: seats added and filled | not proven | `6c61d5f` |
 | M12-1a | Not walked yet | not proven | - |
 | M18-1 | Not walked yet | not proven | - |
 | M18-2 | Not walked yet | not proven | - |
@@ -112,7 +112,7 @@ text, and no screen threw a script error. A screen reached by address without th
 | F-3 | A company member who may not raise a blocker opens the page and is told it "needs a signal once to get ready", as if offline; the server had answered not found. | recorded |
 | F-4 | A drawing whose file the virus check refuses stays in the register, numbered and with no file, for every party. | recorded |
 | F-5 | No screen gives a company role (HR officer, timekeeper); a project seat with the same role name does not open the staff records. Routes only. | recorded |
-| F-6 | `GET /api/health/details` refuses every real sign-in, the host administrator included: the route has no project and is not declared a company route. Its test passes with an injected principal. | corrected on `claude/p4-fix-health-details` |
+| F-6 | `GET /api/health/details` refuses every real sign-in, the host administrator included: the route has no project and is not declared a company route. Its test passes with an injected principal. | corrected in #554, waiting for review |
 
 ## Seen once, not reproduced
 
