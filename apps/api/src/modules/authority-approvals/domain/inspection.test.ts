@@ -59,7 +59,7 @@ describe('what a result needs', () => {
   });
 
   it('takes no result but "not held" before the visit happened', () => {
-    expect(resultGaps('scheduled', 'passed', full)).toEqual(['held']);
+    expect(resultGaps('scheduled', 'passed', { ...full, actionCount: 0 })).toEqual(['held']);
     expect(resultGaps('held', 'not_held', { ...full, reason: 'x', actionCount: 0 })).toEqual([
       'held',
     ]);
