@@ -115,6 +115,28 @@ describe('the series of the demo tower', () => {
   });
 });
 
+describe('after an upgrade, before the series is built', () => {
+  const dropRows = () =>
+    harness.postgres.adminPool.query('delete from progress_series_leaf where tenant_id = $1', [
+      TENANT,
+    ]);
+  const rowCount = async (): Promise<number> =>
+    (await harness.postgres.adminPool.query('select 1 from progress_series_leaf')).rowCount ?? 0;
+
+  it('reads the claims that are there from the ledger, never a zero, and writes nothing', async () => {
+    const built = await series();
+
+    await dropRows();
+    const unbuilt = await series();
+
+    expect(unbuilt.weeks).toEqual(built.weeks);
+    expect(unbuilt.computedAt).not.toBeNull();
+    await expect(rowCount()).resolves.toBe(0);
+
+    await reconcile();
+  });
+});
+
 describe('the read model follows the ledger', () => {
   const claimOn = async (asOfDate: string, manualBp: number) => {
     const response = await harness.claim('manager', {
