@@ -11,7 +11,7 @@ import {
   TENANT_A,
   TENANT_B,
 } from './support/authority-requirements.js';
-import { generatorHarness } from './support/authority-generator-postgres.js';
+import { generatorHarness, WAIVED } from './support/authority-generator-postgres.js';
 import { startMigratedPostgres, type MigratedPostgres } from './support/migrated-postgres.js';
 
 // The requirement generator against a real Postgres as pm_app: numbers, pins, reruns, concurrency,
@@ -66,10 +66,7 @@ describe('the generator against Postgres', () => {
 
   it('reinstates_a_returned_entry_without_erasing_a_waiver', async () => {
     await patch('demo_site_registration', `decision = 'withdrawn'`);
-    await patch(
-      'demo_utility_final_connection',
-      `decision = 'waived', rule_withdrawn_on = '2026-11-01'`,
-    );
+    await patch('demo_utility_final_connection', `${WAIVED}, rule_withdrawn_on = '2026-11-01'`);
     const result = await job().run(input(TENANT_A, PROJECT_A2));
     expect(result).toMatchObject({ reinstated: 2 });
     expect(await columnsOf('demo_site_registration')).toMatchObject({

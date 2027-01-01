@@ -643,9 +643,9 @@ A requirement has no state machine of its own: its state is computed (section 2.
 
 | Command | Who | Permission | ABAC and rule |
 | --- | --- | --- | --- |
-| Generate or refresh | System, or the host's project administrator | `project:edit` for the command | Idempotent, additive (section 2.4). The system acts as the platform, not as a user |
-| Answer applicability | The host, or the obtaining organisation | `noc:edit` | A1, A2 for the obtainer. `not_applicable` needs a reason. A `required` entry cannot be set `not_applicable` by this command: it needs the waiver |
-| Reassign the obtainer | The host (developer side or consultant side, L-043) | `noc:edit` | The new organisation's party type must be in `allowed` (`422 OBTAINED_BY_NOT_ALLOWED`). Reason required. Audited |
+| Generate or refresh | System, or a senior seat of the host (below) | `noc:approve` or `noc:accept` | Idempotent, additive (section 2.4). The system acts as the platform, not as a user |
+| Answer applicability | A senior seat of the host, or the obtaining organisation | `noc:edit` for the obtainer | A1, A2 for the obtainer. `not_applicable` needs a reason. A `required` entry cannot be set `not_applicable` by this command: it needs the waiver. Only the host drops an item that is already settled as applying |
+| Reassign the obtainer | A senior seat of the host (developer side or consultant side, L-043) | `noc:approve` or `noc:accept` | The new organisation's party type must be in `allowed` (`422 OBTAINED_BY_NOT_ALLOWED`). Reason required. Audited |
 | Upload a document | The obtaining organisation, the host, or the main contractor (any stage) | `noc:create` | A1, A2. `422 UPLOADER_NOT_RESPONSIBLE_PARTY`, `422 DUPLICATE_AUTHORITY_REFERENCE`, `422 REQUIREMENT_DEPENDENCY_UNMET` when a `dependsOn` item is not met |
 | Accept a document | The consultant or PMC | `noc:accept` **(request)**. Interim: `noc:record_decision` is the contractor's recording step, so acceptance is not enabled until the request lands | A1. Only when `needs_acceptance` |
 | Mark not applicable | A holder of `noc:close` (design 02 interim, CR-7) | `noc:close` | Conditional entries only. Reason required |
@@ -653,6 +653,12 @@ A requirement has no state machine of its own: its state is computed (section 2.
 | Decide a waiver | A developer-side approver (or the PMC within a delegated authority, question OQ-4 of PR #83) | `noc:approve` | Engine step. `actor_not` the requester. A waiver of a `statutory` entry is allowed and is always shown on the owner's dashboard |
 | Open a revision request | System, through the port of section 5.4 | none (a port call) | Idempotent on the source |
 | Close a revision request | The obtaining organisation | `noc:edit` | Needs a new document version or a reason |
+
+**Who "the host" is on these routes (M12-2a).** A seat of the host organisation that holds
+`noc:approve` or `noc:accept` (a project director, a resident engineer, a lead design manager).
+`project:edit` and `noc:edit` are held on a project seat by contractor roles alone, and the host is a
+developer or a consultant (L-084), so neither can mark the host. This seat saves the project facts,
+refreshes the list, sets obtainers and may answer or drop an item. No role grant changes.
 
 ### 3.2 Authority inspection
 

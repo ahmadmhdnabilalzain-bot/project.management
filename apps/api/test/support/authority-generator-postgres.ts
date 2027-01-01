@@ -89,3 +89,7 @@ export function generatorHarness(
 
   return { generatorWith, job, input, columnsOf, patch, auditsOf, rowsOf };
 }
+
+/** A waiver as the register records one: the table refuses a waived row without it. */
+export const WAIVED = `decision = 'waived', waived_at = now(), waived_by = gen_random_uuid(),
+  waiver_reason = 'Waived by the developer.'`;
