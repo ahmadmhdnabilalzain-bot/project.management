@@ -8,10 +8,9 @@
  * never what `describeDocuments` answers.
  */
 import { complianceExpiryAlertDueV1 } from '@pm/contracts';
-import { COMPANY_STAFF_ROLE_IDS, decideCompany, type Permission } from '@pm/policy';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { decideCompany, type Permission } from '@pm/policy';
+import { and, inArray, eq, isNull } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
-import { memberships, organisationMemberRoles } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { companySeatFor, ParticipationRepository } from '../../auth-session/index.js';
 import { defineNotificationType } from '../../platform/notifications/domain/notification-type.js';
@@ -24,6 +23,7 @@ import type {
 import { companyDocuments } from '../company-document.schema.js';
 import { documentAccess } from '../document-access.js';
 import { personDocuments } from '../person.schema.js';
+import { paperKeepers } from './paper-keepers.js';
 import { documentTypes } from '../staff-documents.schema.js';
 import type { DocumentKind } from './expiry-notice.schema.js';
 
@@ -43,19 +43,8 @@ const keepers =
     const payload = complianceExpiryAlertDueV1.payload.parse(event.payload);
     if (payload.state !== state) return [];
     const organisationId = payload.owner_org_id;
-    const found = await tx
-      .selectDistinct({ userId: memberships.userId })
-      .from(memberships)
-      .innerJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
-      .where(
-        and(
-          eq(memberships.organisationId, organisationId),
-          eq(memberships.status, 'active'),
-          isNull(memberships.deletedAt),
-          inArray(organisationMemberRoles.roleKey, [...COMPANY_STAFF_ROLE_IDS]),
-        ),
-      );
-    return found.map(({ userId }) => ({ userId, organisationId }));
+    const found = await paperKeepers(tx, organisationId);
+    return found.map((userId) => ({ userId, organisationId }));
   };
 
 function expiryType(state: State, titles: { readonly en: string; readonly ar: string }) {

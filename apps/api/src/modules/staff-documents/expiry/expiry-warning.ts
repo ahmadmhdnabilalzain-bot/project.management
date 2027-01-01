@@ -5,7 +5,7 @@
  * it reads and writes and no login of its own is needed. A warning is a note to the people who
  * keep the papers; it blocks nothing.
  */
-import { complianceExpiryAlertDueV1 } from '@pm/contracts';
+import { complianceExpiryAlertDueV1, compliancePapersUnkeptV1 } from '@pm/contracts';
 import {
   addDays,
   type CivilDate,
@@ -14,7 +14,7 @@ import {
   dubaiDateOf,
 } from '../../../platform/calendar/civil-date.js';
 import type { Database } from '../../../platform/database/database.js';
-import { installationTenant } from '../../../platform/database/installation-tenant.js';
+import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { errorClassName } from '../../../platform/events/consumers/error-sanitiser.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
@@ -26,6 +26,7 @@ import {
 } from '../staff-documents.schema.js';
 import { alertStep } from './alert-step.js';
 import { ExpiryWarningRepository, type NewNotice } from './expiry-warning.repository.js';
+import { paperKeepers } from './paper-keepers.js';
 
 /** The most days ahead any type may warn (the database holds the same limit). */
 const FURTHEST_DAYS = 365;
@@ -47,6 +48,28 @@ export function expiryWarningRun(deps: ExpiryWarningDependencies): JobRun {
   const { database, outbox, logger, now = () => new Date() } = deps;
   const repository = new ExpiryWarningRepository();
 
+  /**
+   * Nobody to warn: the company's administrators are asked to appoint someone, once a month. No
+   * warning is recorded, so the first run after an appointment sends what is owed.
+   */
+  const askToAppoint = async (
+    tx: TenantTransaction,
+    tenantId: string,
+    ownerOrgId: string,
+    today: CivilDate,
+  ): Promise<void> => {
+    const month = `${today.slice(0, 7)}-01`;
+    const id = await repository.askToAppoint(tx, tenantId, ownerOrgId, month);
+    if (id === undefined) return;
+    await outbox.emit(tx, compliancePapersUnkeptV1, {
+      aggregateId: id,
+      aggregateVersion: 1,
+      projectId: null,
+      actor: { type: 'organisation', id: ownerOrgId },
+      payload: { owner_org_id: ownerOrgId },
+    });
+  };
+
   /** One company in one transaction: its notices and their events are written together. */
   const warn = async (
     tx: TenantTransaction,
@@ -63,6 +86,11 @@ export function expiryWarningRun(deps: ExpiryWarningDependencies): JobRun {
       );
       return step === undefined ? [] : [{ ...document, tenantId, ownerOrgId, step }];
     });
+    if (notices.length === 0) return 0;
+    if ((await paperKeepers(tx, ownerOrgId)).length === 0) {
+      await askToAppoint(tx, tenantId, ownerOrgId, rules.today);
+      return 0;
+    }
     const added = await repository.addNew(tx, notices);
     const dueOn = new Map(due.map((document) => [document.documentId, document.dueOn]));
     for (const notice of added) {
@@ -85,7 +113,7 @@ export function expiryWarningRun(deps: ExpiryWarningDependencies): JobRun {
 
   return async ({ signal, state }: JobContext) => {
     const counts = { companies: 0, warnings: 0, failed: 0 };
-    const tenantId = await installationTenant(database);
+    const tenantId = await tenantOfInstallation(database);
     if (tenantId === undefined) {
       logger.warn({ job: 'staff-documents.expiry-warnings' }, 'no single tenant: nothing warned');
       return counts;

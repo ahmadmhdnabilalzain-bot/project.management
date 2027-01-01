@@ -67,7 +67,34 @@ async function passport(holder: string, expiryDate: string): Promise<string> {
   return id;
 }
 
-const company = () => fixture.company({ partyType: 'main_contractor' });
+/** A company with nobody yet to keep its papers. */
+const unkeptCompany = () => fixture.company({ partyType: 'main_contractor' });
+
+async function appoint(organisationId: string, role: string): Promise<string> {
+  const userId = await fixture.member(organisationId);
+  await fixture.postgres.adminPool.query(
+    `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+     select tenant_id, id, $2 from memberships where user_id = $1`,
+    [userId, role],
+  );
+  return userId;
+}
+
+async function company(): Promise<string> {
+  const id = await unkeptCompany();
+  await appoint(id, 'hr_officer');
+  return id;
+}
+
+/** The requests to appoint someone written about one company. */
+const askedToAppoint = async (organisationId: string): Promise<unknown[]> =>
+  (
+    await fixture.postgres.adminPool.query<{ payload: unknown }>(
+      `select payload from outbox_event
+        where event_type = 'compliance.papers_unkept.v1' and payload->>'owner_org_id' = $1`,
+      [organisationId],
+    )
+  ).rows;
 
 describe('the expiry warnings', () => {
   it('warns the holder once for each step, however often it runs', async () => {
@@ -210,6 +237,41 @@ describe('the expiry warnings', () => {
 
     expect(await warningsOf(done)).toEqual([]);
     expect(await warningsOf(owed)).toHaveLength(1);
+  });
+
+  it('asks for someone to be appointed, once a month, while nobody keeps the papers', async () => {
+    const holder = await unkeptCompany();
+    const id = await passport(holder, '2026-07-15');
+
+    await run();
+    await run();
+
+    expect(await warningsOf(id)).toEqual([]);
+    expect(await askedToAppoint(holder)).toHaveLength(1);
+
+    await run(new Date('2026-07-01T08:00:00Z'));
+    expect(await askedToAppoint(holder)).toHaveLength(2);
+  });
+
+  it('warns a person appointed later of the step that was waiting', async () => {
+    const holder = await unkeptCompany();
+    const id = await passport(holder, '2026-07-15');
+    await run();
+
+    await appoint(holder, 'timekeeper_hr');
+    await run();
+
+    expect(await warningsOf(id)).toHaveLength(1);
+    expect(await askedToAppoint(holder)).toHaveLength(1);
+  });
+
+  it('asks nothing of a company with nothing due', async () => {
+    const holder = await unkeptCompany();
+    await passport(holder, '2027-09-01');
+
+    await run();
+
+    expect(await askedToAppoint(holder)).toEqual([]);
   });
 
   it('takes the warning days of the tenant for a type that has none of its own', async () => {

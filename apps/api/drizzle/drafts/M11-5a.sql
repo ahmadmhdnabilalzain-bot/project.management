@@ -12,7 +12,7 @@ CREATE TABLE "expiry_notice" (
 	"step" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "expiry_notice_once" UNIQUE("tenant_id","owner_org_id","document_kind","document_id","due_on","step"),
-	CONSTRAINT "expiry_notice_kind_valid" CHECK ("expiry_notice"."document_kind" in ('person', 'company'))
+	CONSTRAINT "expiry_notice_kind_valid" CHECK ("expiry_notice"."document_kind" in ('person', 'company', 'keeper'))
 );
 --> statement-breakpoint
 ALTER TABLE "expiry_notice" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

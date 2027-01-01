@@ -38,6 +38,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'contract_commercial.changed.v1': 'CON',
   // A company's own document: no project, and read in that company's scope.
   'compliance.expiry_alert_due.v1': 'PRV',
+  'compliance.papers_unkept.v1': 'PRV',
   // Tenant-wide reference data: ids of a matrix row, no project.
   'compliance.requirement_changed.v1': 'TEN',
   'baseline_programme.locked.v1': 'WSH',
@@ -86,7 +87,10 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
  * Events about a company's own records, which belong to no project. With the `TEN` events they
  * are the ones a consumer must not expect a project of.
  */
-const COMPANY_EVENT_TYPES: readonly string[] = ['compliance.expiry_alert_due.v1'];
+const COMPANY_EVENT_TYPES: readonly string[] = [
+  'compliance.expiry_alert_due.v1',
+  'compliance.papers_unkept.v1',
+];
 
 export function namesNoProject(eventType: string): boolean {
   return EVENT_SCOPE_CLASSES[eventType] === 'TEN' || COMPANY_EVENT_TYPES.includes(eventType);

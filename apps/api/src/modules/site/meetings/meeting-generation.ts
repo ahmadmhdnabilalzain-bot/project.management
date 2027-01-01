@@ -7,7 +7,7 @@ import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { CalendarService } from '../../../platform/calendar/calendar.service.js';
 import { DrizzleCalendarSettings } from '../../../platform/calendar/drizzle-calendar-settings.js';
 import type { Database } from '../../../platform/database/database.js';
-import { installationTenant } from '../../../platform/database/installation-tenant.js';
+import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import { errorClassName } from '../../../platform/events/consumers/error-sanitiser.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
@@ -86,7 +86,7 @@ export function meetingGenerationRun(
 
   return async ({ signal, state }: JobContext) => {
     const counts: Counts = { companies: 0, series: 0, generated: 0, failed: 0 };
-    const tenantId = await installationTenant(database);
+    const tenantId = await tenantOfInstallation(database);
     if (tenantId === undefined) {
       logger.warn({ job: 'site.meeting-generation' }, 'no single tenant: nothing generated');
       return { ...counts };

@@ -20,6 +20,11 @@ import { organisations } from '../../../platform/database/schema/organisations.j
 /** Whose paper a warning is about: a person's, or the company's own. */
 export const DOCUMENT_KINDS = ['person', 'company'] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+/**
+ * What a row records: a warning about a document, or `keeper`, the request to appoint someone,
+ * where `document_id` is the company and `due_on` the first day of the month it was made in.
+ */
+export const NOTICE_KINDS = [...DOCUMENT_KINDS, 'keeper'] as const;
 
 const pmApp = pgRole('pm_app').existing();
 
@@ -35,7 +40,7 @@ export const expiryNotices = pgTable(
     tenantId: tenantIdColumn(),
     ownerOrgId: uuid('owner_org_id').notNull(),
     documentKind: text('document_kind').notNull(),
-    /** A `person_document` or a `company_document`, by `document_kind`. */
+    /** A `person_document`, a `company_document` or the company, by `document_kind`. */
     documentId: uuid('document_id').notNull(),
     dueOn: date('due_on').notNull(),
     step: integer('step').notNull(),
@@ -55,7 +60,7 @@ export const expiryNotices = pgTable(
       columns: [table.tenantId, table.ownerOrgId],
       foreignColumns: [organisations.tenantId, organisations.id],
     }),
-    check('expiry_notice_kind_valid', inList(table.documentKind, DOCUMENT_KINDS)),
+    check('expiry_notice_kind_valid', inList(table.documentKind, NOTICE_KINDS)),
     pgPolicy('tenant_isolation', {
       for: 'all',
       to: pmApp,

@@ -15,6 +15,7 @@ import {
   companyAdministratorInvitedNotification,
   projectSeatRemovedByHostNotification,
   companyInvitationRenewedNotification,
+  companyPapersUnkeptNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
@@ -73,6 +74,7 @@ export function notificationSources(
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
+      companyPapersUnkeptNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...expiryNotifications,

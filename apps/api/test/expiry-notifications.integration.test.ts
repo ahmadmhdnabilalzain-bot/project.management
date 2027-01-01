@@ -94,7 +94,9 @@ async function warnAndDeliver(): Promise<void> {
     actor_id: string;
   }>(
     `select id, event_type, aggregate_type, aggregate_id, payload, actor_id
-       from outbox_event where event_type = 'compliance.expiry_alert_due.v1' order by seq`,
+       from outbox_event
+      where event_type in ('compliance.expiry_alert_due.v1', 'compliance.papers_unkept.v1')
+      order by seq`,
   );
   for (const event of rows) {
     const envelope = await signedEnvelopeFor(consumer.name, keys, {
@@ -207,6 +209,25 @@ describe('the people told of an expiry', () => {
     expect(listed.map((one) => one.userId).sort()).toEqual(
       [holder.officer, holder.timekeeper].sort(),
     );
+  });
+});
+
+describe('a company with nobody to keep its papers', () => {
+  it('has its administrators asked to appoint someone, and nobody else', async () => {
+    const id = await fixture.company({ partyType: 'main_contractor' });
+    const administrator = await memberWith(id, 'organisation_admin');
+    await memberWith(id);
+    await fixture.postgres.adminPool.query(
+      `update users set identity_id = gen_random_uuid() where id = $1`,
+      [administrator],
+    );
+    await submitted(id, 'P-PASSPORT');
+
+    await warnAndDeliver();
+
+    expect(await told(id)).toEqual([
+      { user_id: administrator, type_key: 'compliance.papers_unkept' },
+    ]);
   });
 });
 

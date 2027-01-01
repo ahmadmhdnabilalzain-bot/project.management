@@ -113,6 +113,31 @@ export class ExpiryWarningRepository {
     ];
   }
 
+  /**
+   * Records that the company was asked to appoint someone this month. The id of the new row, or
+   * `undefined` when it had been asked already.
+   */
+  async askToAppoint(
+    tx: TenantTransaction,
+    tenantId: string,
+    ownerOrgId: string,
+    month: string,
+  ): Promise<string | undefined> {
+    const [row] = await tx
+      .insert(expiryNotices)
+      .values({
+        tenantId,
+        ownerOrgId,
+        documentKind: 'keeper',
+        documentId: ownerOrgId,
+        dueOn: month,
+        step: 0,
+      })
+      .onConflictDoNothing()
+      .returning({ id: expiryNotices.id });
+    return row?.id;
+  }
+
   /** Writes the notices that were not there before, and answers only those. */
   async addNew(tx: TenantTransaction, notices: readonly NewNotice[]): Promise<StoredNotice[]> {
     const added: StoredNotice[] = [];
