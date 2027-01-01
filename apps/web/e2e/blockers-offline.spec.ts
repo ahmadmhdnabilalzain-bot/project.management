@@ -7,8 +7,9 @@ import { PROJECT, seriousViolations } from './support';
  * network cut under it, and IndexedDB as it is on a phone.
  */
 const URL_PATH = `/projects/${PROJECT.projectId}/blockers/new`;
-/** Far off on purpose: a date that has passed is refused by the form, and the suite would turn red. */
-const NEEDED_BY = '2099-12-30';
+
+/** A week from now: the form refuses a day that is past, so a date written here would expire. */
+const NEEDED_BY = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 async function cut(context: BrowserContext, fake: Fake, isDown: boolean) {
   fake.isDown = isDown;
