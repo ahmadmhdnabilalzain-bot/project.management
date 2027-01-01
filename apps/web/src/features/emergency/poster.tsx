@@ -1,10 +1,19 @@
 import './poster.css';
 import '../../styles/print-sheet.css';
-import { EMERGENCY_KINDS, type EmergencyKind, type EmergencyPlanView } from '@pm/contracts';
+import {
+  EMERGENCY_KINDS,
+  type EmergencyEntryView,
+  type EmergencyKind,
+  type EmergencyPlanView,
+} from '@pm/contracts';
+import { createFormatters } from '../../i18n/format';
 import { emergencyStrings } from './namespace';
 import { lineName } from './words';
 
 const { en, ar } = emergencyStrings;
+
+/** One date for both languages, in the digits everybody on site reads. */
+const dates = createFormatters({ language: 'en' });
 
 /** The words of the poster are in both languages whoever prints it. */
 function Both({ english, arabic }: { readonly english: string; readonly arabic: string }) {
@@ -18,6 +27,26 @@ function Both({ english, arabic }: { readonly english: string; readonly arabic: 
       </span>
     </span>
   );
+}
+
+/** Who answers, unless the line's own label already says so. */
+function Who({
+  entry,
+  view,
+}: {
+  readonly entry: EmergencyEntryView;
+  readonly view: EmergencyPlanView;
+}) {
+  if (entry.vacant) {
+    return (
+      <bdi className="block">
+        {en.flag.vacant} / {ar.flag.vacant}
+      </bdi>
+    );
+  }
+  const name = lineName(entry, view.externals, false);
+  if (name === null || name === entry.labelEn || name === entry.labelAr) return null;
+  return <bdi className="block">{name}</bdi>;
 }
 
 function PosterList({
@@ -41,11 +70,15 @@ function PosterList({
               <span className="block text-lg font-semibold">
                 <Both english={entry.labelEn ?? ''} arabic={entry.labelAr ?? ''} />
               </span>
-              <bdi className="block">
-                {entry.vacant
-                  ? `${en.flag.vacant} / ${ar.flag.vacant}`
-                  : lineName(entry, view.externals, false)}
-              </bdi>
+              <Who entry={entry} view={view} />
+              {[entry.instructionEn, entry.instructionAr].map(
+                (words) =>
+                  words !== null && (
+                    <bdi key={words} className="block text-lg">
+                      {words}
+                    </bdi>
+                  ),
+              )}
               {entry.verification === 'unverified' && (
                 <span className="block font-semibold">
                   {en.flag.unverified} / {ar.flag.unverified}
@@ -74,7 +107,7 @@ export function Poster({
   const address = [plan.siteAddressEn, plan.siteAddressAr].filter((one) => one !== null);
   return (
     <div className="print-sheet emergency-poster hidden print:block">
-      <h1 className="text-4xl font-bold">
+      <h1 className="text-3xl font-bold">
         <Both english={en.title} arabic={ar.title} />
       </h1>
       {isDraft && (
@@ -90,6 +123,12 @@ export function Poster({
       {plan.siteGateNote !== null && (
         <p className="text-xl">
           <bdi>{plan.siteGateNote}</bdi>
+        </p>
+      )}
+      {plan.confirmedAt !== null && (
+        <p className="text-lg">
+          {en.state.confirmed} / {ar.state.confirmed}:{' '}
+          <bdi>{dates.date(new Date(plan.confirmedAt))}</bdi>
         </p>
       )}
       {EMERGENCY_KINDS.map((kind) => (

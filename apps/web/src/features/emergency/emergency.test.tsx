@@ -118,6 +118,35 @@ describe('the emergency contacts page', () => {
     expect(poster).toHaveTextContent('+97140000002');
   });
 
+  it('prints what to do and when the plan was confirmed, and no name twice', async () => {
+    const view = tree(false);
+    const { container } = await open({
+      ...view,
+      plan: view.plan && {
+        ...view.plan,
+        status: 'confirmed',
+        confirmedAt: '2027-01-01T21:00:00.000Z',
+      },
+      entries: [
+        entry(1, {
+          labelEn: 'Ambulance',
+          name: 'Ambulance',
+          instructionEn: 'Do not move the casualty',
+          instructionAr: 'لا تحرك المصاب',
+        }),
+      ],
+    });
+
+    await screen.findByRole('list', { name: 'Fire' });
+    const poster = container.querySelector('.print-sheet');
+    expect(poster).toHaveTextContent('Do not move the casualty');
+    expect(poster).toHaveTextContent('لا تحرك المصاب');
+    // 21:00 UTC is already the next day on the site.
+    expect(poster).toHaveTextContent(/Confirmed.*2.Jan.2027/);
+    expect(poster?.textContent.match(/Ambulance/g)).toHaveLength(1);
+    expect(poster).not.toHaveTextContent('DRAFT');
+  });
+
   it('offers to set the plan up only to somebody who may', async () => {
     const reader = await open(tree(false, false));
     await screen.findByText('No emergency plan yet');

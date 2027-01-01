@@ -1,6 +1,7 @@
 import type { EmergencyPlanView } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, Heading } from '../../components/ui';
+import { useFormatters } from '../../i18n/use-formatters';
 import type { Asked } from './asked';
 import { written } from './words';
 
@@ -15,6 +16,7 @@ export function Services({
   readonly onAsk: (asked: Asked) => void;
 }) {
   const { t } = useTranslation('emergency');
+  const format = useFormatters();
   return (
     <Card className="flex flex-col gap-3">
       <Heading level={2} id="emergency-services">
@@ -53,7 +55,9 @@ export function Services({
                     target="_blank"
                     rel="noreferrer"
                   >
-                    {t('sourceRead', { date: service.sourceCheckedOn })}
+                    {t('sourceRead', {
+                      date: format.date(new Date(`${service.sourceCheckedOn}T12:00:00+04:00`)),
+                    })}
                   </a>
                 )}
               </p>
