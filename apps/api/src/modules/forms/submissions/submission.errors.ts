@@ -21,6 +21,9 @@ export const locked = (): DomainError =>
 export const notSubmitted = (): DomainError =>
   new DomainError(PROBLEM_CODES.recordStateInvalid, 422, 'Only a submitted form can be corrected.');
 
+export const notCorrecting = (): DomainError =>
+  new DomainError(PROBLEM_CODES.recordStateInvalid, 422, 'This form has no open correction.');
+
 export const versionRetired = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.formVersionRetired,

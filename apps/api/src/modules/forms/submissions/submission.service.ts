@@ -6,6 +6,7 @@ import type {
   FormSubmissionSummary,
   ListFormSubmissionsQuery,
 } from '@pm/contracts';
+import type { FormDefinition } from '@pm/forms';
 import type { Permission, Principal } from '@pm/policy';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -22,12 +23,15 @@ import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may } from './submission.access.js';
+import { answerLocations, type Answers } from './submission.answers.js';
+import { assertTakesAnswers } from './submission.version.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
 import {
   badReference,
   locked,
   notAllowed,
+  notCorrecting,
   notSubmitted,
   submissionNotFound,
 } from './submission.errors.js';
@@ -217,6 +221,7 @@ export class SubmissionService {
     const { principal, projectId } = context;
     const before = await this.locked(tx, context, id, 'form_submission:edit', expectedRowVersion);
     if (before.status !== 'submitted') throw notSubmitted();
+    assertTakesAnswers(before, this.dependencies.clock.now());
     content.checkReason(reason);
     const latest = (await repository.revisions(tx, id)).at(-1);
     if (latest === undefined) throw new Error(`Submitted form ${id} has no revision.`);
@@ -228,6 +233,33 @@ export class SubmissionService {
     const after = await this.visible(tx, context, id);
     await this.record(tx, principal, 'form_submission.correct', before, after);
     logger.info({ projectId, submissionId: id }, 'Submitted form opened for correction');
+    return this.detail(tx, principal, after);
+  }
+
+  /** Gives up an opened correction: the form stands as it was last submitted. */
+  async dropCorrectionIn(
+    tx: TenantTransaction,
+    context: SubmissionContext,
+    id: string,
+    expectedRowVersion: number,
+  ): Promise<FormSubmissionDetail> {
+    const { repository, logger } = this.dependencies;
+    const { principal, projectId } = context;
+    const before = await this.locked(tx, context, id, 'form_submission:edit', expectedRowVersion);
+    if (before.status !== 'draft' || before.revisionNo === 0) throw notCorrecting();
+    const latest = (await repository.revisions(tx, id)).at(-1);
+    if (latest === undefined) throw new Error(`Form ${id} under correction has no revision.`);
+    const definition = before.document as FormDefinition;
+    const chosen = answerLocations(definition, latest.values as Answers);
+    await this.write(tx, principal, id, {
+      status: 'submitted',
+      draftValues: null,
+      correctionReason: null,
+      locationNodeId: chosen.find((one) => one.primary)?.lbsNodeId ?? null,
+    });
+    const after = await this.visible(tx, context, id);
+    await this.record(tx, principal, 'form_submission.drop_correction', before, after);
+    logger.info({ projectId, submissionId: id }, 'Correction dropped');
     return this.detail(tx, principal, after);
   }
 

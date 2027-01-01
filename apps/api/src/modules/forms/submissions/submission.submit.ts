@@ -26,21 +26,11 @@ import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissi
 import { may } from './submission.access.js';
 import { asksForPlace, signatureFields } from './submission.answers.js';
 import type { SubmissionContent } from './submission.content.js';
-import {
-  badReference,
-  locked,
-  notAllowed,
-  signatureNeeded,
-  versionRetired,
-  versionRevoked,
-} from './submission.errors.js';
+import { badReference, locked, notAllowed, signatureNeeded } from './submission.errors.js';
 import type { SubmissionListRow } from './submission.repository.js';
 import type { SubmissionContext, SubmissionService } from './submission.service.js';
 import { signableSubmission } from './submission.signable.js';
-
-/** A retired version still takes the drafts started on it for this long (design forms-builder). */
-export const RETIRED_GRACE_DAYS = 30;
-const DAY_MS = 86_400_000;
+import { assertTakesAnswers } from './submission.version.js';
 
 export interface SubmitDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -205,12 +195,7 @@ export class SubmissionSubmitService {
       expectedRowVersion,
     );
     if (row.status !== 'draft') throw locked();
-    if (row.versionStatus === 'revoked') throw versionRevoked();
-    const retiredFor =
-      row.versionRetiredAt === null
-        ? 0
-        : this.dependencies.clock.now().getTime() - row.versionRetiredAt.getTime();
-    if (retiredFor > RETIRED_GRACE_DAYS * DAY_MS) throw versionRetired();
+    assertTakesAnswers(row, this.dependencies.clock.now());
     return row;
   }
 

@@ -257,6 +257,16 @@ export const correctFormRoute = defineRoute({
   responses: written,
 });
 
+export const dropFormCorrectionRoute = defineRoute({
+  operationId: 'dropFormCorrection',
+  method: 'post',
+  path: `${ONE}/drop-correction`,
+  summary:
+    'Give up an opened correction; what was signed stands. Needs `If-Match` and `Idempotency-Key`.',
+  tags,
+  responses: written,
+});
+
 export const FORM_SUBMISSION_ROUTES = [
   listFormChoicesRoute,
   listFormSubmissionsRoute,
@@ -266,4 +276,5 @@ export const FORM_SUBMISSION_ROUTES = [
   createFormSignatureChallengeRoute,
   submitFormRoute,
   correctFormRoute,
+  dropFormCorrectionRoute,
 ] as const;

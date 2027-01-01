@@ -192,6 +192,12 @@ BEGIN
 	IF NEW.ref IS DISTINCT FROM OLD.ref OR NEW.version_id IS DISTINCT FROM OLD.version_id THEN
 		RAISE EXCEPTION 'the reference and the form version never change' USING ERRCODE = 'check_violation';
 	END IF;
+	IF OLD.status = 'submitted' AND NEW.location_node_id IS DISTINCT FROM OLD.location_node_id THEN
+		RAISE EXCEPTION 'the place of a submitted form never changes' USING ERRCODE = 'check_violation';
+	END IF;
+	IF NEW.revision_no = OLD.revision_no AND NEW.submitted_at IS DISTINCT FROM OLD.submitted_at THEN
+		RAISE EXCEPTION 'the time of a submitted form never changes' USING ERRCODE = 'check_violation';
+	END IF;
 	IF NEW.revision_no < OLD.revision_no THEN
 		RAISE EXCEPTION 'a revision number never goes back' USING ERRCODE = 'check_violation';
 	END IF;

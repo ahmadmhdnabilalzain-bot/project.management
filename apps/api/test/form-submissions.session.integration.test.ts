@@ -379,6 +379,77 @@ describe('filling in a form', () => {
     await expect(
       run(`update form_submissions set ref = 'X' where id = $1`, [made.id]),
     ).rejects.toThrow(/never change/);
+    for (const change of ['location_node_id = null', "submitted_at = now() - interval '1 day'"]) {
+      await expect(
+        run(`update form_submissions set ${change} where id = $1`, [made.id]),
+      ).rejects.toThrow(/of a submitted form never changes/);
+    }
+  });
+
+  it('drops_a_correction_and_leaves_what_was_signed', async () => {
+    const first = await submit((await draft(answers())).id);
+    const act = (verb: string, body: object, version: number) =>
+      send(filler, 'POST', `/form-submissions/${first.id}/${verb}`, body, version);
+    const nothing = await act('drop-correction', {}, first.rowVersion);
+    expect(nothing.statusCode, nothing.body).toBe(422);
+    const opened = await act('correct', { reason: 'Wrong block.' }, first.rowVersion);
+    const reopened = formSubmissionDetailSchema.parse(opened.json());
+    const { area: _area, ...unplaced } = answers({ walkways_clear: { value: 'no', note: 'x' } });
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${first.id}/values`,
+      { values: unplaced },
+      reopened.rowVersion,
+    );
+    const dropped = await act(
+      'drop-correction',
+      {},
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(dropped.statusCode, dropped.body).toBe(200);
+    const after = formSubmissionDetailSchema.parse(dropped.json());
+    expect(after).toMatchObject({
+      status: 'submitted',
+      revisionNo: 1,
+      values: answers(),
+      locationNodeId: place,
+      submittedAt: first.submittedAt,
+    });
+    expect(after.revisions).toEqual(first.revisions);
+  });
+
+  it('opens_no_correction_on_a_version_retired_too_long_ago', async () => {
+    const first = await submit((await draft(answers())).id);
+    // The database retires a version once and stamps it now; the test moves the clock of that stamp.
+    const versions = async (sql: string, values: unknown[]) => {
+      await run('alter table form_version disable trigger user');
+      await run(sql, values);
+      await run('alter table form_version enable trigger user');
+    };
+    const retired = (days: number) =>
+      versions(
+        `update form_version set status = 'retired', retired_at = now() - make_interval(days => $2),
+           retired_by = $3, status_reason = 'Old' where id = $1`,
+        [first.versionId, days, client.userId],
+      );
+    const open = (version: number) =>
+      send(filler, 'POST', `/form-submissions/${first.id}/correct`, { reason: 'Late.' }, version);
+    try {
+      await retired(31);
+      const refused = await open(first.rowVersion);
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(code(refused)).toBe('FORM_VERSION_RETIRED');
+      await retired(29);
+      const opened = await open(first.rowVersion);
+      expect(opened.statusCode, opened.body).toBe(200);
+    } finally {
+      await versions(
+        `update form_version set status = 'published', retired_at = null, retired_by = null,
+           status_reason = null where id = $1`,
+        [first.versionId],
+      );
+    }
   });
 
   it('does_not_take_the_signature_asked_for_another_form', async () => {
@@ -457,6 +528,7 @@ describe('filling in a form', () => {
 
   it('keeps_the_version_it_was_started_on_and_refuses_a_revoked_one', async () => {
     const made = await draft(answers());
+    const signed = await submit((await draft(answers())).id);
     await run(
       `update form_version set status = 'revoked', revoked_at = now(), revoked_by = $2,
          status_reason = 'Wrong' where id = $1`,
@@ -471,5 +543,14 @@ describe('filling in a form', () => {
     );
     expect(refused.statusCode, refused.body).toBe(422);
     expect(code(refused)).toBe('FORM_VERSION_REVOKED');
+    const correction = await send(
+      filler,
+      'POST',
+      `/form-submissions/${signed.id}/correct`,
+      { reason: 'Too late.' },
+      signed.rowVersion,
+    );
+    expect(correction.statusCode, correction.body).toBe(422);
+    expect(code(correction)).toBe('FORM_VERSION_REVOKED');
   });
 });
