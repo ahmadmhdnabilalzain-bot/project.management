@@ -201,3 +201,4 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { risk, riskCost } from '../../../modules/risk/persistence/schema.js';

@@ -8,6 +8,7 @@ import {
   type ProblemDetails,
   problemTypeUri,
   PAYMENT_CLAIM_PROBLEM_CODES,
+  RISK_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError, type DomainProblemCode } from '../errors/domain-error.js';
@@ -25,6 +26,9 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [RISK_PROBLEM_CODES.riskClosed]: 'Risk Closed',
+  [RISK_PROBLEM_CODES.riskStateUnchanged]: 'Risk Already In That State',
+  [RISK_PROBLEM_CODES.riskShareCompanyInvalid]: 'Company Not On The Project',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

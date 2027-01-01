@@ -126,6 +126,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract.pricing_basis': { notFreeText: 'one of a fixed set (contract_pricing_basis_valid)' },
   // P-CON-1 ships no route or writer of these two; the service that adds one (P-CON-2) runs the guard.
   'payment_claim.stage': { notFreeText: 'CHECK list' },
+  'risk.title': { guardedBy: 'RiskService.create and update: MoneyGuard.checkAll' },
+  'risk.description': { guardedBy: 'RiskService.create and update: MoneyGuard.checkAll' },
+  'risk.mitigation': { guardedBy: 'RiskService.create and update: MoneyGuard.checkAll' },
+  'risk.close_note': { guardedBy: 'RiskService.close: MoneyGuard.checkAll' },
+  'risk.category': { notFreeText: 'a closed list (CHECK constraint)' },
+  'risk.status': { notFreeText: 'a closed list (CHECK constraint)' },
   'payment_claim_notice.reminder': { notFreeText: 'CHECK list' },
   'payment_claim_step.kind': { notFreeText: 'CHECK list' },
   'payment_claim_step.note': {

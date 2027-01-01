@@ -171,6 +171,12 @@ export const PRODUCT_MODULES = {
     ...core('A raise is routed to a company through it.'),
     resources: ['responsibility'],
   },
+  risk: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['risk'],
+    recordTypes: ['risk'],
+  },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),
     resources: ['worker'],
