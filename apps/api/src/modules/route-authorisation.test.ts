@@ -71,6 +71,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'StepDecisionService.assertMaySign: the decision permission of the step, then signature:create.',
   'WorkflowDecisionController.reassign':
     "StepReassignService.assertMayReassign: approval_step:reassign on the step's company, 404 when hidden.",
+  'ExportController.create':
+    "ExportService.permitted: the module of the list is on, then the list's own right.",
+  'ExportController.get':
+    'ExportService.own: the job of the person who asked, 404 for anyone else.',
+  'ExportController.download':
+    "ExportService.download: the person's own job, then the list's right again, then an audit line.",
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
@@ -197,6 +203,17 @@ describe('company routes', () => {
   });
 });
 
+/**
+ * Routes whose service authorises cannot carry the copy mark (the two exclude each other), so each
+ * one under a copy's path says here what it records itself, or that it hands nothing out.
+ */
+const COPIES_RECORDED_IN_SERVICE: Readonly<Record<string, string>> = {
+  'ExportController.create': 'Hands out nothing: it asks for a file and writes export.requested.',
+  'ExportController.get': 'Hands out nothing: the state of the job, no rows and no link.',
+  'ExportController.download':
+    'ExportService.download writes export.downloaded, noting a suspended reader, before signing.',
+};
+
 describe('route authorisation', () => {
   it('walks every controller file of the application', () => {
     const files = readdirSync(fileURLToPath(new URL('..', import.meta.url)), {
@@ -238,10 +255,16 @@ describe('route authorisation', () => {
             !/:(download|export)$/.test(requirement?.permission ?? '')
           );
         })
-        .map(({ key }) => `${controller.name}.${key}`);
+        .map(({ key }) => `${controller.name}.${key}`)
+        .filter((name) => !(name in COPIES_RECORDED_IN_SERVICE));
     });
 
     expect(unmarked).toEqual([]);
+    // Only a route its service authorises may be recorded there.
+    const inService = new Set(routes.filter((route) => route.inService).map((route) => route.name));
+    expect(Object.keys(COPIES_RECORDED_IN_SERVICE).filter((name) => !inService.has(name))).toEqual(
+      [],
+    );
   });
 
   // By what the answer holds, not by the path: a link can be handed out under any name.
@@ -277,6 +300,7 @@ describe('route authorisation', () => {
           { permission: string } | undefined;
         return (
           !(name in LINKS_THAT_HAND_OUT_NOTHING) &&
+          !(name in COPIES_RECORDED_IN_SERVICE) &&
           Reflect.getMetadata(TAKES_A_COPY_KEY, handler) !== true &&
           !/:(download|export)$/.test(requirement?.permission ?? '')
         );

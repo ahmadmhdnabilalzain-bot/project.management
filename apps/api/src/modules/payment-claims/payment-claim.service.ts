@@ -11,7 +11,7 @@ import type {
   PaymentClaimList,
   PaymentClaimStage,
 } from '@pm/contracts';
-import { PAYMENT_CLAIM_LIST_MAX, paymentClaimSteppedV1 } from '@pm/contracts';
+import { paymentClaimSteppedV1 } from '@pm/contracts';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { WorkingCalendar } from '../../platform/calendar/working-calendar.js';
@@ -35,8 +35,9 @@ import {
   claimNumberTaken,
   claimStepNotAllowed,
 } from './payment-claim.errors.js';
-import { describeClaims, describeClaimWithSteps } from './payment-claim.describe.js';
+import { describeClaimWithSteps } from './payment-claim.describe.js';
 import { grantReaders } from './payment-claim.readers.js';
+import { listClaimsShown } from './payment-claim.list.js';
 import * as repository from './payment-claim.repository.js';
 import type { ContractOfClaim, StoredClaim } from './payment-claim.repository.js';
 import { paymentClaim, PAYMENT_CLAIM_RECORD_TYPE } from './persistence/schema.js';
@@ -57,17 +58,7 @@ export class PaymentClaimService {
   constructor(private readonly deps: PaymentClaimDependencies) {}
 
   async list(tx: TenantTransaction, caller: ClaimCaller): Promise<PaymentClaimList> {
-    await this.deps.decisions.require(tx, caller, 'ipc:view');
-    // One more than the list holds, to say when it is cut.
-    const claims = await repository.listClaims(tx, PAYMENT_CLAIM_LIST_MAX + 1);
-    return {
-      items: await describeClaims(
-        tx,
-        claims.slice(0, PAYMENT_CLAIM_LIST_MAX),
-        this.deps.clock.now(),
-      ),
-      truncated: claims.length > PAYMENT_CLAIM_LIST_MAX,
-    };
+    return listClaimsShown(tx, caller, this.deps);
   }
 
   async get(
