@@ -194,6 +194,16 @@ export class AiBudgetRepository {
     return rows.map((row) => row.turnId);
   }
 
+  /**
+   * Holds every other reservation of this person until the transaction ends. The one running
+   * question is per seat, so without it several projects could each pass the hourly count.
+   */
+  async lockAsker(tx: TenantTransaction, userId: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`ai.asker:${userId}`}, 0))`,
+    );
+  }
+
   /** How many turns this person has started since `since`, whatever became of them. */
   async askedSince(tx: TenantTransaction, userId: string, since: Date): Promise<number> {
     const [row] = await tx
