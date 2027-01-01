@@ -8,6 +8,7 @@ import {
   ASSISTANT_LIMITS,
   type AssistantStatusResponse,
   type AssistantTurnResponse,
+  type ModuleSwitches,
 } from '@pm/contracts';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AssistantTools } from '../../../platform/assistant-tools/registry.js';
@@ -48,6 +49,8 @@ export interface AskDependencies {
   readonly budget: Pick<AiBudgetService, 'reserve' | 'settle' | 'release'>;
   readonly usage: Pick<AiBudgetRepository, 'askedSince'>;
   readonly tools: Pick<AssistantTools, 'all'>;
+  /** A module that is off answers nothing on its routes, so no tool reads it either. */
+  readonly switches: Pick<ModuleSwitches, 'isResourceEnabled'>;
   readonly models: Pick<AssistantModelSource, 'current'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly logger: Pick<PinoLogger, 'info' | 'error'>;
@@ -207,7 +210,9 @@ export class AssistantAskService {
           orgId,
           principal,
           scope,
-          may: (permission) => mayOnProject(principal, projectId, permission),
+          may: (permission) =>
+            this.deps.switches.isResourceEnabled(permission.split(':')[0] ?? '') &&
+            mayOnProject(principal, projectId, permission),
           maxClass: switches.tenant?.maxClass === 'S2' ? 'S2' : 'S1',
         },
         onFailure: (tool, error) => {
