@@ -34,6 +34,7 @@ export {
   type RequestPrincipal,
 } from './request-principal.js';
 export { PRINCIPAL_SOURCE, type PrincipalSource, type RouteKind } from './principal-source.js';
+export { BIDDER_ROUTE_KEY, BidderRoute } from './bidder-route.decorator.js';
 export {
   ALLOWED_WHILE_SUSPENDED_KEY,
   AllowedWhileSuspended,

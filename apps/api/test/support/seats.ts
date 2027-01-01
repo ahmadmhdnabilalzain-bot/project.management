@@ -130,5 +130,27 @@ export function seatsOn(run: Run, tenantId: string) {
     return { ...of, userId, identityId, subject };
   };
 
-  return { organisation, seat, colleague, alsoSeat, secondCompany };
+  /** A person of a company that holds no seat on any project: how an invited bidder signs in. */
+  const guest = async (organisationId: string): Promise<Pick<Person, 'userId' | 'subject'>> => {
+    const identityId = randomUUID();
+    const userId = randomUUID();
+    const subject = randomUUID();
+    await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
+      identityId,
+      ISSUER,
+      subject,
+    ]);
+    await run(
+      `insert into users (id, tenant_id, identity_id, display_name, locale) values ($1, $2, $3, 'Estimator', 'en')`,
+      [userId, tenantId, identityId],
+    );
+    await run(`insert into identity_tenant (identity_id, tenant_id) values ($1, $2)`, [
+      identityId,
+      tenantId,
+    ]);
+    await join(userId, organisationId);
+    return { userId, subject };
+  };
+
+  return { organisation, seat, colleague, alsoSeat, secondCompany, guest };
 }

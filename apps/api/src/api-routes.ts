@@ -223,6 +223,10 @@ import {
   inviteRoute,
   withdrawInvitationRoute,
 } from './modules/tendering/invitations/invitation.contract.js';
+import {
+  getBidderTenderRoute,
+  listMyInvitationsRoute,
+} from './modules/tendering/bidding/bidding.contract.js';
 import { issueTenderRoute } from './modules/tendering/issue/issue.contract.js';
 import {
   listBoqRoute,
@@ -398,6 +402,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   inviteRoute,
   withdrawInvitationRoute,
   issueTenderRoute,
+  listMyInvitationsRoute,
+  getBidderTenderRoute,
   changeTenderRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,

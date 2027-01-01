@@ -6,6 +6,7 @@ import {
   integer,
   numeric,
   pgPolicy,
+  pgRole,
   pgTable,
   text,
   timestamp,
@@ -15,6 +16,7 @@ import {
 import { drawingRevisions } from '../../../../modules/document-control/register/drawings.schema.js';
 import { inList, tenantIdColumn } from '../common.js';
 import { organisations } from '../organisations.js';
+import { currentTenantId } from '../current-tenant.js';
 import { users } from '../users.js';
 import { bidderReadsOwnInvitation, bidderReadsPart } from './bidder-policies.js';
 import { participantIn, scoped, tenders } from './tenders.js';
@@ -33,6 +35,8 @@ export const INVITATION_STATUSES = [
  * a membership on the tender. A suspended company reads; only an active one writes. Rows are
  * replaced as a set, so there is no update policy and no `UPDATE` grant.
  */
+const pmTenderParty = pgRole('pm_tender_party').existing();
+
 const tenderChildPolicies = (table: {
   readonly tenantId: Parameters<typeof sql>[1];
   readonly projectId: Parameters<typeof sql>[1];
@@ -207,6 +211,11 @@ export const tenderInvitations = pgTable(
     check('tender_invitations_status_valid', inList(table.status, INVITATION_STATUSES)),
     ...tenderChildPolicies(table),
     bidderReadsOwnInvitation(table),
+    pgPolicy('definer_read', {
+      for: 'select',
+      to: pmTenderParty,
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
   ],
 ).enableRLS();
 

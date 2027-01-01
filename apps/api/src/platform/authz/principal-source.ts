@@ -13,6 +13,11 @@ export interface RouteKind {
    * source also gives the roles that may open the list.
    */
   readonly reference: boolean;
+  /**
+   * Declared with `@BidderRoute`: the principal is the person and the company they act for, with
+   * no seat, whether or not that company is on the project.
+   */
+  readonly bidder: boolean;
 }
 
 /**

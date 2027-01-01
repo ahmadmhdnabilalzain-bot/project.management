@@ -47,7 +47,7 @@ function sourceFor(roleKeys: string[]) {
         ip: '203.0.113.1',
         id: 'r',
       } as unknown as PrincipalRequest,
-      { ownData: false, company: false, reference: false },
+      { ownData: false, company: false, reference: false, bidder: false },
     );
   return { call, warn };
 }
@@ -113,7 +113,7 @@ describe('a person with more seats than the limit', () => {
       id: 'r',
     } as unknown as PrincipalRequest;
 
-    await source.authenticate(request, { ownData: false, company: false, reference: true });
+    await source.authenticate(request, { ownData: false, company: false, reference: true, bidder: false });
 
     expect(request.referenceSeats).toHaveLength(MAX_SESSION_PROJECTS);
     expect(warn).toHaveBeenCalledTimes(1);

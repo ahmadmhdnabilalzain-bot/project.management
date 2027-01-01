@@ -38,7 +38,10 @@ export const bidderReadsTender = (
     sql`${bidderScope(table, table.id)} and ${table.status} = 'issued' and ${table.kind} <> 'subcontract' and exists (select 1 from tender_invitations i where i.tenant_id = ${table.tenantId} and i.tender_id = ${table.id} and i.bidder_org_id = ${currentPartyOrgId} and i.status in ${OPEN_INVITATION})`,
   );
 
-/** The caller's own invitation. Nobody ever reads who else was invited. */
+/**
+ * The caller's own invitation, while the tender is one a bidder may read. Nobody ever reads who
+ * else was invited. The tender is asked through a definer function: its policy reads this table.
+ */
 export const bidderReadsOwnInvitation = (
   table: ScopedColumns & {
     readonly tenderId: Parameters<typeof sql>[1];
@@ -47,7 +50,7 @@ export const bidderReadsOwnInvitation = (
   },
 ) =>
   read(
-    sql`${bidderScope(table, table.tenderId)} and ${table.bidderOrgId} = ${currentPartyOrgId} and ${table.status} in ${OPEN_INVITATION}`,
+    sql`${bidderScope(table, table.tenderId)} and ${table.bidderOrgId} = ${currentPartyOrgId} and ${table.status} in ${OPEN_INVITATION} and tender_open_to_bidders(${table.tenderId})`,
   );
 
 /** A part of the package, read only where the tender itself is (the subquery is row secured). */

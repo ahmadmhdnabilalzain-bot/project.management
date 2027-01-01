@@ -226,6 +226,23 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "Tender design 4.2: asked by the policies of the tender tables, within the transaction's tenant, project and participant; answers a yes or no about the caller alone.",
   },
   {
+    signature: 'public.tender_open_to_bidders(uuid)',
+    owner: 'pm_tender_party',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    // pm_app reaches it only by switching to pm_bidder, as it does for a bidder's request.
+    callers: ['pm_app', 'pm_bidder', 'pm_migrator'],
+    reason:
+      "Tender design 4.2: asked by the policy of a bidder's invitation, within the transaction's tenant and project; answers a yes or no about one tender.",
+  },
+  {
+    signature: 'public.bidder_invitations()',
+    owner: 'pm_tender_party',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'Tender design 7.2: the tenders an invited company is on, across projects; tenant and company come from the transaction, never from an argument.',
+  },
+  {
     signature: 'public.tenders_add_parties()',
     owner: 'pm_tender_party',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

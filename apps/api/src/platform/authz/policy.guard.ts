@@ -16,6 +16,7 @@ import {
   type OwnDataPermission,
   type Permission,
   type Principal,
+  ReasonCode,
   type ReferencePermission,
   type ResourceContext,
   decideCompany,
@@ -23,6 +24,7 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
 import { ALLOWED_WHILE_SUSPENDED_KEY } from './allowed-while-suspended.decorator.js';
+import { BIDDER_ROUTE_KEY } from './bidder-route.decorator.js';
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
@@ -57,6 +59,9 @@ import { assertStageAllows } from './stage-check.js';
 export const AUTHZ_OPTIONS = Symbol('AUTHZ_OPTIONS');
 
 const UNAUTHORIZED = 401;
+
+/** The permission whose module switch covers the bidder's routes. */
+const BIDDER_MODULE_PERMISSION = 'tender_package:view';
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Reads with effects: a file or a link leaves the system. */
@@ -114,7 +119,10 @@ export class PolicyGuard implements CanActivate {
       REFUSAL_VISIBILITY_KEY,
       context.getHandler(),
     );
+    const bidder =
+      this.reflector.get<boolean | undefined>(BIDDER_ROUTE_KEY, context.getHandler()) === true;
     await this.source?.authenticate(request, {
+      bidder,
       ownData: requirement === undefined && ownData !== undefined,
       company,
       reference:
@@ -148,6 +156,19 @@ export class PolicyGuard implements CanActivate {
       this.reflector.get<boolean | undefined>(AUTHORISED_IN_SERVICE_KEY, context.getHandler()) ===
       true
     ) {
+      request.actor = toActor(principal);
+      return true;
+    }
+    if (bidder) {
+      // Writing comes with the routes that need it, each with its own checks.
+      if (!SAFE_METHODS.has(request.method)) throw this.misconfigured(context);
+      this.assertModuleOn(principal, BIDDER_MODULE_PERMISSION);
+      this.logDecision(principal, BIDDER_MODULE_PERMISSION, {
+        effect: 'allow',
+        visibility: 'visible',
+        reason: ReasonCode.Allowed,
+        maskedFields: [],
+      });
       request.actor = toActor(principal);
       return true;
     }

@@ -89,7 +89,7 @@ export const boqQuerySchema = z.strictObject({
 });
 export type BoqQuery = z.infer<typeof boqQuerySchema>;
 
-const criterionResponse = z.object({
+export const criterionResponse = z.object({
   id: z.uuid(),
   kind: z.enum(CRITERION_KINDS),
   labelEn: z.string().nullable(),
@@ -99,7 +99,7 @@ const criterionResponse = z.object({
   isPassFail: z.boolean(),
 });
 
-const boqItemResponse = z.object({
+export const boqItemResponse = z.object({
   id: z.uuid(),
   itemNo: z.string(),
   section: z.string().nullable(),

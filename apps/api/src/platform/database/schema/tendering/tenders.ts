@@ -172,6 +172,12 @@ export const tenders = pgTable(
       withCheck: sql`is_tender_member(${table.id}) and ${participantIn(`'active'`)}`,
     }),
     bidderReadsTender(table),
+    // The definer functions of the bidder's routes; they choose the rows they answer with.
+    pgPolicy('definer_read', {
+      for: 'select',
+      to: pmTenderParty,
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
   ],
 ).enableRLS();
 

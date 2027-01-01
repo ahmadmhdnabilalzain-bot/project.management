@@ -240,6 +240,48 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
   },
+  'public.tenders.bidder_scope': {
+    roles: ['pm_bidder'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.2: an invited company reads the tender it is invited to, and nothing of another company. Tested in tendering-bidder-database.integration.test.ts.',
+  },
+  'public.tender_invitations.bidder_scope': {
+    roles: ['pm_bidder'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.2: an invited company reads the tender it is invited to, and nothing of another company. Tested in tendering-bidder-database.integration.test.ts.',
+  },
+  'public.tender_issues.bidder_scope': {
+    roles: ['pm_bidder'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.2: an invited company reads the tender it is invited to, and nothing of another company. Tested in tendering-bidder-database.integration.test.ts.',
+  },
+  'public.tender_criteria.bidder_scope': {
+    roles: ['pm_bidder'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.2: an invited company reads the tender it is invited to, and nothing of another company. Tested in tendering-bidder-database.integration.test.ts.',
+  },
+  'public.tender_boq_items.bidder_scope': {
+    roles: ['pm_bidder'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.2: an invited company reads the tender it is invited to, and nothing of another company. Tested in tendering-bidder-database.integration.test.ts.',
+  },
+  'public.tenders.definer_read': {
+    roles: ['pm_tender_party'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3, tender design 7.2: the definer functions of the bidder routes read within the transaction tenant and choose their own rows.',
+  },
+  'public.tender_invitations.definer_read': {
+    roles: ['pm_tender_party'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3, tender design 7.2: the definer functions of the bidder routes read within the transaction tenant and choose their own rows.',
+  },
   'public.tender_party.definer_scope': {
     roles: ['pm_tender_party'],
     command: 'ALL',

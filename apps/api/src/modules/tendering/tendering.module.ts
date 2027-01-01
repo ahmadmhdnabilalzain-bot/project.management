@@ -9,6 +9,8 @@ import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ProjectStages } from '../../platform/project-stages/project-stages.js';
+import { BiddingController } from './bidding/bidding.controller.js';
+import { BiddingRepository } from './bidding/bidding.repository.js';
 import { InvitationController } from './invitations/invitation.controller.js';
 import { InvitationRepository } from './invitations/invitation.repository.js';
 import { InvitationService } from './invitations/invitation.service.js';
@@ -32,8 +34,15 @@ import { TenderService } from './tendering.service.js';
 /** Tendering (design `docs/design/tender.md`): tender headers of the three kinds (T-1) and the package of a draft. */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [TenderController, PackageController, InvitationController, IssueController],
+  controllers: [
+    TenderController,
+    PackageController,
+    InvitationController,
+    IssueController,
+    BiddingController,
+  ],
   providers: [
+    { provide: BiddingRepository, useFactory: () => new BiddingRepository() },
     { provide: TenderRepository, useFactory: () => new TenderRepository() },
     {
       provide: TenderAccess,

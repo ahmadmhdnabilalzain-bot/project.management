@@ -3,7 +3,14 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeAuthApps } from './support/auth-session-harness.js';
 import { issuedTender } from './support/tender-package.js';
-import { PROJECT, provisionTenderWorld, TENANT, type TenderWorld } from './support/tender-world.js';
+import {
+  draft,
+  PROJECT,
+  provisionTenderWorld,
+  subcontract,
+  TENANT,
+  type TenderWorld,
+} from './support/tender-world.js';
 
 /**
  * What an invited company reaches in the database (design `tender.md` 4.2, tests IS-1 and IS-2):
@@ -85,8 +92,24 @@ describe('an invited company in the database', () => {
     ['a company that is not invited', () => ({ org: randomUUID() })],
     ['a tender that is still a draft', () => ({ tender: draftId })],
   ])('reads nothing of the tender as %s', async (_case, who) => {
-    for (const table of BIDDER_TABLES.filter((name) => name !== 'tender_invitations')) {
+    for (const table of BIDDER_TABLES) {
       expect(await bidder(`select tenant_id from ${table}`, who()), table).toEqual([]);
+    }
+  });
+
+  it('reads nothing of a subcontract tender, which no invited company ever enters', async () => {
+    const id = (await draft(world.members.runner, subcontract(world.members.runner))).json<{
+      id: string;
+    }>().id;
+    await world.run(
+      `insert into tender_invitations (tenant_id, project_id, tender_id, bidder_org_id, invited_by)
+       values ($1, $2, $3, $4, $5)`,
+      [TENANT, PROJECT, id, gulf, world.members.runner.userId],
+    );
+    await world.run(`update tenders set status = 'issued', issued_at = now() where id = $1`, [id]);
+
+    for (const table of BIDDER_TABLES) {
+      expect(await bidder(`select tenant_id from ${table}`, { tender: id }), table).toEqual([]);
     }
   });
 

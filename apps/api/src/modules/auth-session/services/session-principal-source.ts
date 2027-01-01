@@ -107,7 +107,7 @@ export class SessionPrincipalSource implements PrincipalSource {
   }
 
   private async identify(request: PrincipalRequest, route: RouteKind): Promise<void> {
-    const { ownData, company, reference } = route;
+    const { ownData, company, reference, bidder } = route;
     // The bearer path is not built. It must never fall through to the cookie (D8).
     if (request.headers.authorization !== undefined) {
       throw new NotSignedInError();
@@ -130,7 +130,7 @@ export class SessionPrincipalSource implements PrincipalSource {
       await this.actForReference(request, session, caller);
       return;
     }
-    if (ownData) {
+    if (ownData || bidder) {
       const { companies: _count, ...own } = await this.ownPrincipal(session, caller);
       if (own.orgId === null) throw forbidden('Choose a company first.');
       request.principal = { ...own, orgId: own.orgId };

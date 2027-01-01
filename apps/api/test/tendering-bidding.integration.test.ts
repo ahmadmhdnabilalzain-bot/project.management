@@ -1,0 +1,183 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Browser, closeAuthApps } from './support/auth-session-harness.js';
+import { seatsOn } from './support/seats.js';
+import { issuedTender } from './support/tender-package.js';
+import {
+  PROJECT,
+  provisionTenderWorld,
+  TENANT,
+  tendersUrl,
+  type TenderWorld,
+} from './support/tender-world.js';
+
+/**
+ * An invited company at its own routes, through real sessions (design `tender.md` 7.2): it reads
+ * the tender it is invited to, and nothing it receives says who else was invited.
+ */
+let world: TenderWorld;
+let gulf: string;
+let desert: string;
+let gulfUser: Browser;
+let desertUser: Browser;
+let uninvitedUser: Browser;
+let tenderId: string;
+let draftId: string;
+
+beforeAll(async () => {
+  world = await provisionTenderWorld('design');
+  const people = seatsOn((text, values) => world.run(text, values), TENANT);
+  const signedIn = async (organisationId: string) => {
+    const browser = new Browser(world.app);
+    await browser.signIn((await people.guest(organisationId)).subject);
+    return browser;
+  };
+  gulf = await people.organisation('Gulf Builders');
+  desert = await people.organisation('Desert Contracting');
+  gulfUser = await signedIn(gulf);
+  desertUser = await signedIn(desert);
+  uninvitedUser = await signedIn(await people.organisation('Coast Works'));
+  const prepare = issuedTender(world);
+  tenderId = await prepare.issued([gulf, desert]);
+  draftId = await prepare.drafted([gulf]);
+});
+
+afterAll(async () => {
+  await closeAuthApps();
+  await world.stop();
+});
+
+const MINE = '/api/v1/me/tender-invitations';
+const bidding = (id: string) => `${tendersUrl()}/${id}/bidding`;
+
+const mine = async (browser: Browser) => {
+  const response = await browser.request('GET', MINE);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<{ data: { tenderId: string; projectId: string }[] }>().data;
+};
+
+/** Everything that would tell one bidder about another. */
+const saysNothingOfDesert = (body: string) => {
+  expect(body).not.toContain('Desert');
+  expect(body).not.toContain(desert);
+};
+
+describe('an invited company', () => {
+  it('is told which tenders it is invited to', async () => {
+    const response = await gulfUser.request('GET', MINE);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({
+      data: [
+        {
+          invitationId: expect.any(String) as string,
+          tenderId,
+          projectId: PROJECT,
+          ref: 'TND-TWR-0001',
+          titleEn: expect.any(String) as string,
+          titleAr: null,
+          bidDeadline: '2031-03-15T08:00:00.000Z',
+          status: 'invited',
+        },
+      ],
+    });
+    saysNothingOfDesert(response.body);
+  });
+
+  it('reads the package of that tender', async () => {
+    const response = await gulfUser.request('GET', bidding(tenderId));
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({
+      tender: {
+        id: tenderId,
+        ref: 'TND-TWR-0001',
+        bidDeadline: '2031-03-15T08:00:00.000Z',
+        bidValidityDays: 90,
+      },
+      invitation: { status: 'invited' },
+      issues: [{ issueNo: 0, issuedAt: expect.any(String) as string }],
+      criteria: [{ kind: 'technical', labelEn: 'Method', maxScore: 10, weightPct: 100 }],
+      boqItems: [{ itemNo: '1', descriptionEn: 'Blockwork', uom: 'm2', quantity: '10' }],
+    });
+    saysNothingOfDesert(response.body);
+    for (const hidden of ['minBidders', 'employerParticipantId', 'invitedBy', 'createdBy']) {
+      expect(response.body).not.toContain(hidden);
+    }
+  });
+
+  it('and the other invited company each read their own invitation only', async () => {
+    const [one, other] = await Promise.all(
+      [gulfUser, desertUser].map(async (browser) =>
+        (await browser.request('GET', bidding(tenderId))).json<{ invitation: { id: string } }>(),
+      ),
+    );
+
+    expect(one?.invitation.id).not.toBe(other?.invitation.id);
+  });
+
+  it('gets one answer for a tender it is not invited to, a draft and no tender at all', async () => {
+    const answers = await Promise.all([
+      uninvitedUser.request('GET', bidding(tenderId)),
+      gulfUser.request('GET', bidding(draftId)),
+      gulfUser.request('GET', bidding(randomUUID())),
+    ]);
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([404, 404, 404]);
+    const shapes = answers.map((answer) => {
+      const { code, detail, title } = answer.json<Record<string, string>>();
+      return JSON.stringify({ code, detail, title });
+    });
+    expect(new Set(shapes).size).toBe(1);
+    expect(await mine(uninvitedUser)).toEqual([]);
+  });
+
+  it.each(['', '/invitations', '/package'])(
+    'reaches nothing on the host’s route of the tender%s',
+    async (part) => {
+      const response = await gulfUser.request('GET', `${tendersUrl()}/${tenderId}${part}`);
+
+      expect(response.statusCode).toBe(404);
+      saysNothingOfDesert(response.body);
+    },
+  );
+
+  it('reaches no other record of the project', async () => {
+    for (const url of [tendersUrl(), `/api/v1/projects/${PROJECT}/drawings`]) {
+      expect((await gulfUser.request('GET', url)).statusCode, url).toBe(404);
+    }
+  });
+
+  it('loses the tender when its invitation closes', async () => {
+    const set = (status: string) =>
+      world.run(`update tender_invitations set status = $1 where bidder_org_id = $2`, [
+        status,
+        desert,
+      ]);
+    await set('withdrawn_by_runner');
+
+    expect((await desertUser.request('GET', bidding(tenderId))).statusCode).toBe(404);
+    expect(await mine(desertUser)).toEqual([]);
+    await set('invited');
+  });
+});
+
+describe('the bidder routes', () => {
+  it.each(['consultant', 'developer', 'runner'] as const)(
+    'show the %s, who is not a bidder, no tender',
+    async (key) => {
+      const { browser } = world.members[key];
+
+      expect(await mine(browser)).toEqual([]);
+      expect((await browser.request('GET', bidding(tenderId))).statusCode).toBe(404);
+    },
+  );
+
+  it.each([MINE, 'bidding'])('ask for a sign-in: %s', async (route) => {
+    const url = route === MINE ? MINE : bidding(tenderId);
+
+    const response = await new Browser(world.app).request('GET', url);
+
+    expect(response.statusCode).toBe(401);
+  });
+});
