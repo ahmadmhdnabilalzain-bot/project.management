@@ -88,11 +88,18 @@ function checkCompromise(
   }
 }
 
+const isWithheld = (link: unknown): boolean =>
+  typeof link === 'object' && link !== null && 'withheld' in link;
+
+/** A withheld link says its place; one that does not fit shows links added or taken away. */
+const outOfPlace = (link: ChainLink | null, place: number): boolean =>
+  link !== null && 'withheld' in link && link.withheld.position !== place;
+
 /** What one earlier envelope proves: its own hash, and the hash it points back to. */
 function readLink(
   link: ChainLink | null,
 ): { readonly sha256: string; readonly prev: string | null | undefined } | undefined {
-  if (link !== null && typeof link === 'object' && 'withheld' in link) {
+  if (link !== null && 'withheld' in link) {
     // The predecessor is sealed inside the envelope that was kept back: it is not known here.
     return { sha256: link.withheld.evidenceSha256, prev: undefined };
   }
@@ -116,6 +123,10 @@ export function checkChain(input: VerifyInput, report: Report, out: Verified): v
   // `undefined` behind a withheld link: nothing says what the next one has to hash to.
   let expected: string | null | undefined = out.envelope.prevEvidenceSha256;
   for (const [index, link] of chain.value.entries()) {
+    if (outOfPlace(link, chain.value.length - index)) {
+      report.integrity('CHAIN_BROKEN', `chain link ${String(index)} is not at the place it names`);
+      return;
+    }
     const proven = readLink(link);
     if (proven === undefined) {
       report.integrity('CHAIN_BROKEN', `chain link ${String(index)} holds no valid envelope`);
@@ -130,10 +141,10 @@ export function checkChain(input: VerifyInput, report: Report, out: Verified): v
     }
     expected = proven.prev;
   }
-  if (chain.value.some((link) => typeof link === 'object' && link !== null && 'withheld' in link)) {
+  if (chain.value.some(isWithheld)) {
     report.informational(
       'CHAIN_LINK_WITHHELD',
-      'another company holds the evidence of an earlier signature; what is behind it is not proven here',
+      'another company holds an earlier signature: its name, time and place, and everything behind it, are the exporter’s claims',
     );
   }
   if (typeof expected === 'string') {

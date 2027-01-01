@@ -90,7 +90,9 @@ node packages/signature-core/dist/cli.js evidence-bundle.json --trust trust.json
 ```
 
 An earlier signature of another company is a `withheld` link: its digest is proven where a later
-envelope points to it, what lies behind it is not, and the verifier says `CHAIN_LINK_WITHHELD`.
+envelope points to it. Its company name, time and place, and everything behind it, are claims of
+whoever made the bundle, and the verifier says `CHAIN_LINK_WITHHELD`. Proving them offline needs the
+platform to seal the withheld facts, which the bundle format does not do yet.
 
 It checks integrity, the chain and the seal against a **pinned trusted key set** that the verifier obtains out of
 band (`--trust`, JSON `{ keys: [{ kid, publicKey, status, retiredAt, compromisedAt }], requirement: { levelMin, acrMin } }`, where the requirement is the template minimum the verifier demands). Keys, key status,

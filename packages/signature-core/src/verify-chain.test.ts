@@ -128,6 +128,7 @@ async function threeSignatures(): Promise<{ last: Fixture; s2: ChainLink; s1: Ch
 }
 
 function tampered(link: ChainLink, patch: Record<string, unknown>): ChainLink {
+  if (!('envelope' in link)) throw new Error('fixture');
   return { envelope: { ...(link.envelope as Record<string, unknown>), ...patch } };
 }
 
@@ -256,6 +257,15 @@ describe('the chain is rebuilt from the envelopes', () => {
 
     expect(result.findings.map((finding) => finding.code)).toContain('CHAIN_BROKEN');
     expect(result.verdict).toBe('invalid');
+  });
+
+  it('refuses a chain cut short behind a withheld link, which its position gives away', async () => {
+    const { last, s2 } = await threeSignatures();
+
+    const result = offline(last, [withheld(s2, 2)]);
+
+    expect(result.verdict).toBe('invalid');
+    expect(result.findings.map((finding) => finding.code)).toContain('CHAIN_BROKEN');
   });
 
   it('still walks the whole links behind one that is withheld', async () => {
