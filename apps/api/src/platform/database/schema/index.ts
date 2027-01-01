@@ -106,6 +106,11 @@ export {
   authorityProjectProfiles,
 } from '../../../modules/authority-approvals/register/authority-documents.schema.js';
 export {
+  authorityInspectionActions,
+  authorityInspectionAttendees,
+  authorityInspections,
+} from '../../../modules/authority-approvals/inspections/inspections.schema.js';
+export {
   notificationPreferences,
   notifications,
   notificationUserSettings,

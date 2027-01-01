@@ -7,6 +7,9 @@ import type { TableClass } from '../../platform/database/table-classes.js';
  */
 export const tableClasses: Readonly<Record<string, TableClass>> = {
   authority_documents: 'WSH',
+  authority_inspection_actions: 'WSH',
+  authority_inspection_attendees: 'WSH',
+  authority_inspections: 'WSH',
   authority_project_profiles: 'WSH',
   authority_requirements: 'WSH',
 };
