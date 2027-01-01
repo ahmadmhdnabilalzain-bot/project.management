@@ -937,5 +937,11 @@
     "first": "Everyone on the project will see it.",
     "confirm": "Publish",
     "failed": "The revision was not published"
+  },
+  "scan": {
+    "noneTitle": "This code does not open a drawing for you",
+    "noneBody": "Your company may not have been given this drawing, or the code is not one of ours. Ask whoever gave you the print for the current drawing.",
+    "errorTitle": "The code could not be checked",
+    "home": "Go to Home"
   }
 }

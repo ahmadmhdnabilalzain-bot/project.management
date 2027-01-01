@@ -1,8 +1,8 @@
 import type { RouteEntry } from '../../app/route-entries';
 
 /**
- * Project-scoped routes: the register at `/projects/$projectId/document-control`, and one drawing
- * under it. The pages load on demand from the lazy files.
+ * The register at `/projects/$projectId/document-control`, one drawing under it, and the address a
+ * printed code opens. The pages load on demand from the lazy files.
  */
 export const routeEntry: readonly RouteEntry[] = [
   {
@@ -25,5 +25,13 @@ export const routeEntry: readonly RouteEntry[] = [
     scope: 'project',
     path: 'document-control/drawings/$drawingId',
     load: async () => (await import('./drawing-route.lazy')).lazyRoute,
+  },
+  {
+    // The short address printed in a drawing's QR code: it names no project.
+    id: 'document-control-scan',
+    moduleId: 'document-control',
+    scope: 'app',
+    path: '/q/$token',
+    load: async () => (await import('./scan-route.lazy')).lazyRoute,
   },
 ];
