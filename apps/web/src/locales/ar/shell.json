@@ -30,7 +30,8 @@
     "siteSettings": "إعدادات الموقع",
     "rfis": "طلبات المعلومات",
     "orgChart": "الهيكل التنظيمي",
-    "correspondence": "المراسلات"
+    "correspondence": "المراسلات",
+    "setUp": "الإعداد"
   },
   "projects": {
     "none": "لم يتم اختيار مشروع",

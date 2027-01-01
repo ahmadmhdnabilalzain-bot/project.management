@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "correspondence": "Correspondence"
+    "correspondence": "Correspondence",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",
