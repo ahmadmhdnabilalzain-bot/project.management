@@ -68,21 +68,21 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. Left: weights and roll-up (no active weight set, so the totals are empty), corrections | not proven | `6c61d5f` |
 | M04-3a | Not walked yet | not proven | - |
 | M05-1a | Contractor raises a blocker against the consultant; seen, dated, marked cleared, confirmed, closed; client and quantity surveyor read it; a person without the right is refused. EN 1440. Left: photos, offline queue, escalate, hand to another company | not proven | `6c61d5f` |
-| M05-3a | Not walked yet | not proven | - |
+| M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` |
 | M06-1a | Site settings changed and read back; the weather month shows. Left: saving a weather day, AR with saved values | not proven | `6c61d5f` |
 | M06-2a | Consultant makes a weekly series; the meeting is numbered; invited client and contractor managers see it; document controllers without the right see none. EN 1440. Left: agenda, move, cancel, holiday shift, .ics file | not proven | `6c61d5f` |
 | M07-1 | Through the routes: site engineer raises, answers the checklist, sends with a time; consultant accepts, answers their items and approves. A draft is read by the contractor alone; the client reads status and result with no free text; document controllers and quantity surveyor are refused. No screen yet. Left: rejection and new attempt, comment actions, cancel, proposed times | not proven | `6c61d5f` |
-| M09-1 | Not walked yet | not proven | - |
-| M09-2 | Not walked yet | not proven | - |
-| M10-1 | Not walked yet | not proven | - |
+| M09-1 | A library: widget definitions and catalogue lint. Package tests pass (93); no screen or route of the running app uses it yet | not proven | `6c61d5f` |
+| M09-2 | A library of charts and widget states. Package tests pass (142); no screen of the running app uses it yet | not proven | `6c61d5f` |
+| M10-1 | Through the routes: the contractor document controller registers a reader (secret shown once), the project manager approves it, signed events are accepted once and a repeat answers "duplicate"; wrong signature, extra field, unapproved and suspended device refused; other parties find no registry. No screen. Left: revoke, quarantine upload, resume | not proven | `6c61d5f` |
 | M10-2a | A timekeeper types an entry (unverified), may not co-sign their own, the project manager co-signs it (verified); the consultant cannot reach it; a foreman reaches no crew (crews are a later release). Left: rejection, correction, screens | not proven | `6c61d5f` |
 | M11-1a | Catalogue of document types and staff roles is read; requirements are refused to client and roles without the right. Left: changing types and requirements | not proven | `6c61d5f` |
 | M11-2a | HR role given in the company by its administrator; company document created by HR, refused to the administrator without that role, and not found for every other party. Left: submit, renew, archive | not proven | `6c61d5f` |
 | M11-4a | HR adds a person and a document and submits it; the number is answered masked; nobody else, client and consultant included, reaches the person or the document. Left: health documents, renewals, archive | not proven | `6c61d5f` |
 | M11-6a | Organisation chart answered to every party on the project; not found for a company administrator without a seat. Screens swept. Left: seats added and filled | not proven | `6c61d5f` |
-| M12-1a | Not walked yet | not proven | - |
-| M18-1 | Not walked yet | not proven | - |
-| M18-2 | Not walked yet | not proven | - |
+| M12-1a | Rules and a generator job with no route or screen in this build, so nothing to walk in the app. Not run | not proven | - |
+| M18-1 | The definition language runs in the app through the form library: lint names what is wrong in English and Arabic, publish refuses it. Package tests: 709 passed. Left: every field type published and filled | not proven | `6c61d5f` |
+| M18-2 | A standalone template is created and published by a company administrator; a critical form needs a second person. Others find no library. Left: fill a published form (no route yet), export, versions of the same key | not proven | `6c61d5f` |
 | M23-4b | Not walked yet | not proven | - |
 | M23-6b | Not walked yet | not proven | - |
 
