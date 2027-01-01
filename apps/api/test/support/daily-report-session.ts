@@ -3,6 +3,7 @@ import type { Database } from '../../src/platform/database/database.js';
 import { Browser, ORIGIN, startAuthApp } from './auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './migrated-postgres.js';
 import { type Person, seatsOn } from './seats.js';
+import { type MinioFixture, startMinio } from './minio.js';
 
 /**
  * One project behind the real application and real sessions: every principal is built by
@@ -39,7 +40,21 @@ export interface SessionWorld {
   stop(): Promise<void>;
 }
 
-export async function startSessionWorld(): Promise<SessionWorld> {
+const storeEnv = ({ config }: MinioFixture): Record<string, string> => ({
+  S3_ENDPOINT: config.endpoint ?? '',
+  S3_REGION: config.region,
+  S3_BUCKET: config.bucket,
+  S3_ACCESS_KEY_ID: config.accessKeyId,
+  S3_SECRET_ACCESS_KEY: config.secretAccessKey,
+  S3_UPLOAD_ACCESS_KEY_ID: config.upload.accessKeyId,
+  S3_UPLOAD_SECRET_ACCESS_KEY: config.upload.secretAccessKey,
+  S3_FORCE_PATH_STYLE: 'true',
+});
+
+/** `bucket` starts an object store as well, for the routes that hand out an upload slot. */
+export async function startSessionWorld({
+  bucket,
+}: { bucket?: string } = {}): Promise<SessionWorld> {
   const fixture = await startMigratedPostgres();
   const database: Database = fixture.createAppDatabase(4);
   const run = async (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
@@ -62,7 +77,9 @@ export async function startSessionWorld(): Promise<SessionWorld> {
      values ($1, gen_random_uuid(), 'mason', 'Mason', 'بنّاء')`,
     [TENANT],
   );
-  const app = await startAuthApp({}, undefined, database);
+  const store = bucket === undefined ? undefined : await startMinio(bucket);
+  const env = store === undefined ? {} : storeEnv(store);
+  const app = await startAuthApp(env, undefined, database);
   const people = seatsOn(run, TENANT);
   const seatAs = async (projectId: string, partyType: string, role: string) => {
     const person = await people.seat(projectId);
@@ -93,6 +110,16 @@ export async function startSessionWorld(): Promise<SessionWorld> {
   }
   members.stranger = await seatAs(ELSEWHERE, 'main_contractor', 'project_manager');
   const cast = members as Record<Party, Person>;
+  // Every assignment states its limits, as a real one does. The compiling engineer is limited to
+  // one discipline: a report of the whole site has none, and is theirs to write all the same.
+  await run(
+    `update project_member_roles set abac_conditions = '{"disciplines":"all","locations":"all"}'`,
+  );
+  await run(
+    `update project_member_roles set abac_conditions = '{"disciplines":["CIV"],"locations":"all"}'
+      where project_member_id in (select id from project_members where user_id = $1)`,
+    [cast.engineer.userId],
+  );
   await run(
     `insert into site_project_settings (tenant_id, project_id, required_reporter_org_ids)
      values ($1, $2, $3)`,
@@ -126,6 +153,7 @@ export async function startSessionWorld(): Promise<SessionWorld> {
     },
     stop: async () => {
       await app.app.close();
+      await store?.stop();
       await fixture.stop();
     },
   };

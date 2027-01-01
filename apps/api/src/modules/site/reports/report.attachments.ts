@@ -4,40 +4,58 @@
  * own company names (`dsr_evidence`).
  */
 import type { Database } from '../../../platform/database/database.js';
-import type { AttachableRecordType } from '../../attachments/attachable-record-registry.js';
-import { DSR_SECTION_RECORD_TYPE } from './report-section.service.js';
+import type {
+  AttachableRecordType,
+  RecordScope,
+} from '../../attachments/attachable-record-registry.js';
+import { DSR_SECTION_RECORD_TYPE, isOpen } from './report-section.service.js';
 import type { ReportRepository } from './report.repository.js';
 
 export function reportSectionAttachments(
   database: Pick<Database, 'withScope'>,
   reports: ReportRepository,
 ): AttachableRecordType {
+  /** The section and its report, as far as the company may read them. */
+  const read = ({ tenantId, projectId, partyOrgId }: RecordScope, sectionId: string) => {
+    // Without a company nothing can be decided, so the record does not exist for this request.
+    if (partyOrgId === undefined) return undefined;
+    return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
+      const reportId = await reports.reportIdOfSection(tx, sectionId);
+      if (reportId === undefined) return undefined;
+      const found = await reports.find(tx, projectId, { orgId: partyOrgId }, reportId);
+      if (found === undefined) return undefined;
+      const section = await reports.sectionState(tx, sectionId);
+      return section === undefined ? undefined : { ...found, section };
+    });
+  };
   return {
     recordType: DSR_SECTION_RECORD_TYPE,
     recordClass: 'WSH',
     parentViewPermission: 'dsr:view',
     parentWritePermission: 'dsr:edit',
-    resolve: ({ tenantId, projectId, partyOrgId }, sectionId) => {
-      // Without a company nothing can be decided, so the record does not exist for this request.
-      if (partyOrgId === undefined) return undefined;
-      return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
-        const reportId = await reports.reportIdOfSection(tx, sectionId);
-        if (reportId === undefined) return undefined;
-        const visibility = { orgId: partyOrgId };
-        const found = await reports.find(tx, projectId, visibility, reportId);
-        if (found === undefined) return undefined;
-        const ownerOrgId = await reports.sectionOwner(tx, sectionId);
-        if (ownerOrgId === undefined) return undefined;
-        return {
-          tenantId,
-          projectId,
-          ownerOrgId,
-          resourceType: 'daily_site_report',
-          ...(found.locationPath === null
-            ? { dimensions: 'none' as const }
-            : { locationPath: found.locationPath }),
-        };
-      });
+    // A role's grants reach every company's section, so whose section it is decides here: only
+    // that company adds to it, and only while it and the report are still being written.
+    takesFiles: async (scope, sectionId) => {
+      const found = await read(scope, sectionId);
+      return (
+        found !== undefined &&
+        found.section.ownerOrgId === scope.partyOrgId &&
+        isOpen(found.section.status) &&
+        isOpen(found.report.status)
+      );
+    },
+    resolve: async (scope, sectionId) => {
+      const found = await read(scope, sectionId);
+      if (found === undefined) return undefined;
+      return {
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+        ownerOrgId: found.section.ownerOrgId,
+        resourceType: 'daily_site_report',
+        ...(found.locationPath === null
+          ? { dimensions: 'none' as const }
+          : { locationPath: found.locationPath }),
+      };
     },
   };
 }

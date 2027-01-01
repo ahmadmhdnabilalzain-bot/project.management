@@ -35,7 +35,7 @@ interface Found {
   readonly family: ReportFamily;
 }
 
-const isOpen = (status: string): boolean => status === 'draft' || status === 'returned';
+export const isOpen = (status: string): boolean => status === 'draft' || status === 'returned';
 
 /** A company's part of a report: its narrative, work lines and evidence (design 03 section 3.1). */
 export class ReportSectionService extends ReportCommandBase {

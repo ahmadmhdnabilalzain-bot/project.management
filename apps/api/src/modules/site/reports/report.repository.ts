@@ -167,12 +167,15 @@ export class ReportRepository {
     return new Set(result.rows.map((row) => row.code));
   }
 
-  async sectionOwner(tx: TenantTransaction, sectionId: string): Promise<string | undefined> {
+  async sectionState(
+    tx: TenantTransaction,
+    sectionId: string,
+  ): Promise<{ ownerOrgId: string; status: string } | undefined> {
     const [row] = await tx
-      .select({ ownerOrgId: dsrSections.ownerOrgId })
+      .select({ ownerOrgId: dsrSections.ownerOrgId, status: dsrSections.status })
       .from(dsrSections)
       .where(eq(dsrSections.id, sectionId));
-    return row?.ownerOrgId;
+    return row;
   }
 
   async family(tx: TenantTransaction, found: ListedReport): Promise<ReportFamily> {

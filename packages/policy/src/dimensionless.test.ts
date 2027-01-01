@@ -41,7 +41,14 @@ describe('the list of record types without dimensions', () => {
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
     // The form's choices only; nothing is written through it.
     drawing_options: ['drawing:create'],
-    daily_site_report: ['dsr:create', 'dsr:edit', 'dsr:submit', 'dsr:review', 'dsr:approve'],
+    daily_site_report: [
+      'dsr:create',
+      'dsr:edit',
+      'dsr:submit',
+      'dsr:review',
+      'dsr:approve',
+      'attachment:add',
+    ],
     meeting: ['meeting:create', 'meeting:edit'],
     progress_plan: [
       'wbs:edit',

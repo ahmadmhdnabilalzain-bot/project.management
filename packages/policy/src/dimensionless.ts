@@ -19,7 +19,16 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
   },
   daily_site_report: {
-    permissions: ['dsr:view', 'dsr:create', 'dsr:edit', 'dsr:submit', 'dsr:review', 'dsr:approve'],
+    permissions: [
+      'dsr:view',
+      'dsr:create',
+      'dsr:edit',
+      'dsr:submit',
+      'dsr:review',
+      'dsr:approve',
+      'attachment:view',
+      'attachment:add',
+    ],
     reason:
       'A report of the whole site covers every trade and area; a report of one place names it.',
   },
