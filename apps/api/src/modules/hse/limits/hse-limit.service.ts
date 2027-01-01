@@ -9,6 +9,8 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
+import { may } from '../permits/permit.access.js';
+import { permitForbidden } from '../permits/permit.errors.js';
 import type { HseLimitRepository } from './hse-limit.repository.js';
 
 export interface LimitDependencies {
@@ -32,6 +34,13 @@ export class HseLimitService {
     input: PutHseLimits,
   ): Promise<HseLimitList> {
     const { repository, moneyGuard, audit, clock } = this.deps;
+    // They bind every company's permits, so only the main contractor's authoriser for the whole
+    // project sets them: a person limited to some places does not loosen them for all.
+    const wholeProject = may(principal, projectId, 'ptw:authorise', {
+      ownerOrgId: principal.orgId,
+      locationPath: null,
+    });
+    if (!wholeProject || principal.partyTypeId !== 'main_contractor') throw permitForbidden();
     const keys = input.limits.map((limit) => limit.key);
     const repeated = keys.findIndex((key, index) => keys.indexOf(key) !== index);
     if (repeated >= 0) {

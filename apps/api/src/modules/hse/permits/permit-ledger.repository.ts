@@ -2,7 +2,7 @@
  * What hangs on a permit: its team, files, readings, check results, renewals, accepted overlaps and
  * history. All but the team is appended and never changed.
  */
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   attachments,
   ptwChecks,
@@ -118,19 +118,46 @@ export class PermitLedger {
     await tx.insert(ptwRenewals).values(row);
   }
 
-  async acknowledged(tx: TenantTransaction, permitId: string): Promise<ReadonlySet<string>> {
+  /** When each overlap of the permit was last accepted. */
+  async acknowledged(tx: TenantTransaction, permitId: string): Promise<ReadonlyMap<string, Date>> {
     const rows = await tx
-      .select({ id: ptwConflictAcks.conflictingPermitId })
+      .select({ id: ptwConflictAcks.conflictingPermitId, at: ptwConflictAcks.acknowledgedAt })
       .from(ptwConflictAcks)
-      .where(eq(ptwConflictAcks.permitId, permitId));
-    return new Set(rows.map((row) => row.id));
+      .where(eq(ptwConflictAcks.permitId, permitId))
+      .orderBy(asc(ptwConflictAcks.acknowledgedAt));
+    return new Map(rows.map((row) => [row.id, row.at]));
+  }
+
+  /** When each permit's place or time last changed: when it was last sent or renewed. */
+  async lastChanged(
+    tx: TenantTransaction,
+    permitIds: readonly string[],
+  ): Promise<ReadonlyMap<string, Date>> {
+    const sent = await tx
+      .select({ id: ptwStatusHistory.permitId, at: ptwStatusHistory.at })
+      .from(ptwStatusHistory)
+      .where(
+        and(
+          inArray(ptwStatusHistory.permitId, [...permitIds]),
+          eq(ptwStatusHistory.toStatus, 'pending_checks'),
+        ),
+      );
+    const renewed = await tx
+      .select({ id: ptwRenewals.permitId, at: ptwRenewals.renewedAt })
+      .from(ptwRenewals)
+      .where(inArray(ptwRenewals.permitId, [...permitIds]));
+    const latest = new Map<string, Date>();
+    for (const { id, at } of [...sent, ...renewed]) {
+      if (at > (latest.get(id) ?? new Date(0))) latest.set(id, at);
+    }
+    return latest;
   }
 
   async acknowledge(
     tx: TenantTransaction,
     row: typeof ptwConflictAcks.$inferInsert,
   ): Promise<void> {
-    await tx.insert(ptwConflictAcks).values(row).onConflictDoNothing();
+    await tx.insert(ptwConflictAcks).values(row);
   }
 
   history(tx: TenantTransaction, permitId: string) {

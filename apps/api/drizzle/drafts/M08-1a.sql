@@ -39,8 +39,7 @@ CREATE TABLE "ptw_conflict_acks" (
 	"conflicting_permit_id" uuid NOT NULL,
 	"reason" text NOT NULL,
 	"acknowledged_by" uuid NOT NULL,
-	"acknowledged_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "ptw_conflict_acks_pair_uq" UNIQUE("tenant_id","permit_id","conflicting_permit_id")
+	"acknowledged_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "ptw_conflict_acks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -183,6 +182,7 @@ CREATE INDEX "ptw_status_history_permit_idx" ON "ptw_status_history" USING btree
 CREATE UNIQUE INDEX "ptw_team_members_worker_uq" ON "ptw_team_members" USING btree ("tenant_id","permit_id","worker_id","role") WHERE worker_id is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "ptw_team_members_user_uq" ON "ptw_team_members" USING btree ("tenant_id","permit_id","user_id","role") WHERE user_id is not null;--> statement-breakpoint
 CREATE INDEX "ptw_team_members_permit_idx" ON "ptw_team_members" USING btree ("tenant_id","permit_id");--> statement-breakpoint
+CREATE INDEX "ptw_conflict_acks_permit_idx" ON "ptw_conflict_acks" USING btree ("tenant_id","permit_id");--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "project_hse_limits" AS PERMISSIVE FOR ALL TO "pm_app" USING ("project_hse_limits"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "project_hse_limits"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("project_hse_limits"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "project_hse_limits"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "ptw_checks" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_checks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_checks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_checks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_checks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "ptw_conflict_acks" AS PERMISSIVE FOR ALL TO "pm_app" USING ("ptw_conflict_acks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_conflict_acks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("ptw_conflict_acks"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "ptw_conflict_acks"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint

@@ -155,11 +155,8 @@ export const ptwConflictAcks = pgTable(
   },
   (table) => [
     permitKey(table, 'ptw_conflict_acks_permit_fk'),
-    unique('ptw_conflict_acks_pair_uq').on(
-      table.tenantId,
-      table.permitId,
-      table.conflictingPermitId,
-    ),
+    // Appended: an overlap is accepted again after either permit changed.
+    index('ptw_conflict_acks_permit_idx').on(table.tenantId, table.permitId),
     tenantProjectScope(table),
   ],
 ).enableRLS();

@@ -36,7 +36,14 @@ export class PermitEvaluation {
     );
     if (others.length === 0) return [];
     const acknowledged = await this.repository.acknowledged(tx, permit.id);
-    return others.map((other) => ({ permit: other, acknowledged: acknowledged.has(other.id) }));
+    const changed = await this.repository.lastChanged(tx, [permit.id, ...others.map((o) => o.id)]);
+    // An overlap was weighed as it stood: a permit sent again or renewed since is weighed again.
+    const stands = (at: Date | undefined, otherId: string) =>
+      at !== undefined && [permit.id, otherId].every((id) => at >= (changed.get(id) ?? at));
+    return others.map((other) => ({
+      permit: other,
+      acknowledged: stands(acknowledged.get(other.id), other.id),
+    }));
   }
 
   /**
@@ -91,7 +98,9 @@ export class PermitEvaluation {
     const readings = await repository.readings(tx, permit.id);
     const limits = await this.limits.list(tx, permit.projectId);
     const conflicts = await this.conflicts(tx, permit, now);
-    const periodStart = (await repository.renewals(tx, permit.id)).at(-1)?.periodStart ?? null;
+    // Before any renewal, the running period began when the permit did.
+    const periodStart =
+      (await repository.renewals(tx, permit.id)).at(-1)?.periodStart ?? permit.validFrom;
     return evaluatePermitChecks(
       PTW_TYPES[permit.typeKey as PtwTypeKey],
       {
