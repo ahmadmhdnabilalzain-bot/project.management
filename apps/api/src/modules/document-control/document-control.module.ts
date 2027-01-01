@@ -81,7 +81,10 @@ import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
-import { submittalRegistration } from './submittals/submittal.registration.js';
+import {
+  buildSubmittalTransmittals,
+  submittalRegistration,
+} from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
@@ -319,12 +322,21 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
+      inject: [
+        RecordGrantService,
+        SubmittalReviewersRepository,
+        Outbox,
+        CLOCK,
+        NumberingService,
+        AuditWriter,
+      ],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        numbering: NumberingService,
+        audit: AuditWriter,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
@@ -332,6 +344,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           reviewers,
           reviews,
           new SubmittalReviewSheets(outbox, reviews),
+          buildSubmittalTransmittals(numbering, audit, clock),
           undefined,
           submittalDays(clock),
         );

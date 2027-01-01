@@ -105,7 +105,7 @@ describe('TransmittalIssuer', () => {
       `select action from audit_event where record_type = 'transmittal' and record_id = $1`,
       [id],
     );
-    expect(entries.map((entry) => entry.action)).toContain('transmittal.issued');
+    expect(entries.map((entry) => entry.action)).toContain('transmittal.issued_automatic');
   });
 
   it('returns the first one when the same hand-off is asked for again, without a new number', async () => {

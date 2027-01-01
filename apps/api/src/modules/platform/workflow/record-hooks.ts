@@ -67,6 +67,7 @@ export async function runRecordHooks(
           cycle: state.cycle,
           outcome: effect.outcome,
           decisions: decisionsOfCycle(state),
+          cause: input.cause,
         });
       });
     }
@@ -169,6 +170,8 @@ async function runClosed(
       decisiveOutcome: state.decisiveOutcome,
       cycle: state.cycle,
       closedBy: state.closedBy ?? 'user',
+      decisions: decisionsOfCycle(state),
+      cause: input.cause,
     });
     followOn = result?.followOn;
   });

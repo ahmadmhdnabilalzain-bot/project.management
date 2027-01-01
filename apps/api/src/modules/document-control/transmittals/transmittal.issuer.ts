@@ -152,7 +152,7 @@ export class TransmittalIssuer {
       ...(actor === 'system'
         ? { actorType: 'system' as const }
         : { actorType: 'user' as const, actorId: actor.userId }),
-      action: 'transmittal.issued',
+      action: 'transmittal.issued_automatic',
       recordType: TRANSMITTAL_RECORD_TYPE,
       recordId: id,
       after: { ref, trigger: handOff.trigger, toOrgId, items: handOff.items.length },

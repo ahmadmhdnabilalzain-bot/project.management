@@ -1,3 +1,5 @@
+import { buildSubmittalTransmittals } from '../../src/modules/document-control/submittals/submittal.registration.js';
+import { systemClock } from '../../src/platform/events/clock.js';
 import { randomUUID } from 'node:crypto';
 import { seedWorkPackage } from '../support/work-package.js';
 import { sql } from 'drizzle-orm';
@@ -171,6 +173,11 @@ async function start(publishChain: boolean): Promise<void> {
     reviewers,
     reviews,
     new SubmittalReviewSheets(new Outbox(), reviews),
+    buildSubmittalTransmittals(
+      new NumberingService({ debug: () => undefined }),
+      new AuditWriter(),
+      systemClock,
+    ),
   );
   const registry = new WorkflowRegistry(['submittal'], () => true);
   registry.register({ recordType: 'submittal', module: workflow, resolver: workflow });
