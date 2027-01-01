@@ -175,6 +175,7 @@ describe('a main consultant that does not inspect', () => {
       isInvolved: false,
       decisions: [
         {
+          attemptId: '0190c7a1-0000-7000-8000-00000000d000',
           attemptNo: 1,
           outcome: 'approved',
           comment: 'Good.',
@@ -215,6 +216,7 @@ describe('the review points of the screens', () => {
         ] as InspectionDetail['checklist'],
         decisions: [
           {
+            attemptId: '0190c7a1-0000-7000-8000-00000000d000',
             attemptNo: 1,
             outcome: 'returned',
             comment: 'Incomplete.',

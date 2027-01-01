@@ -67,6 +67,7 @@ export function inspection(changes: Partial<InspectionDetail> = {}): InspectionD
     ownerName: CONTRACTOR,
     counterpartOrgId: id(4),
     counterpartName: CONSULTANT,
+    attemptId: '0190c7a1-0000-7000-8000-00000000d001',
     attemptNo: 1,
     scheduledFor: '2027-01-05T05:00:00.000Z',
     rowVersion: 4,
