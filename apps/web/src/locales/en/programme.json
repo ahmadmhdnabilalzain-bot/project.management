@@ -136,7 +136,7 @@
     "notKept": "Project XML holds one date limit per activity. The second limit was left out for: {{codes}}"
   },
   "report": {
-    "applied": "Imported {{activities}} activities and {{links}} links.",
+    "applied": "Imported. Activities: {{activities}}. Links: {{links}}.",
     "invalid": "The programme was not changed. The file has faults.",
     "refusal": "Reason:",
     "warnings_one": "{{count}} warning",

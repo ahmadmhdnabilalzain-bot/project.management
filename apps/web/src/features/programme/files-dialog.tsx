@@ -85,13 +85,25 @@ function Import({ programme }: { readonly programme: Programme }) {
   const [file, setFile] = useState<File>();
   const [nodeId, setNodeId] = useState('');
   const [codePage, setCodePage] = useState<ProgrammeCodePage>();
+  // A new form for each file that went in: what was sent is not an unsaved entry any more.
+  const [round, setRound] = useState(0);
   const asksCodePage =
     codePage !== undefined || run.data?.report?.refusal === 'FILE_ENCODING_UNKNOWN';
   const chosen = nodeId === '' ? (nodes.data?.[0]?.id ?? '') : nodeId;
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (file === undefined || chosen === '') return;
-    run.mutate({ file, defaultWbsNodeId: chosen, version: programme.rowVersion, codePage });
+    run.mutate(
+      { file, defaultWbsNodeId: chosen, version: programme.rowVersion, codePage },
+      {
+        onSuccess: (result) => {
+          if (result.status !== 'applied') return;
+          setRound((last) => last + 1);
+          setFile(undefined);
+          setCodePage(undefined);
+        },
+      },
+    );
   };
   return (
     <section aria-labelledby="programme-import">
@@ -99,7 +111,7 @@ function Import({ programme }: { readonly programme: Programme }) {
         {t('files.import')}
       </h3>
       <p className="mb-3 text-sm text-text-muted">{t('files.importHint')}</p>
-      <form onSubmit={submit} className="grid gap-3">
+      <form key={round} onSubmit={submit} className="grid gap-3">
         <label htmlFor={id} className="font-medium">
           {t('files.file')}
         </label>

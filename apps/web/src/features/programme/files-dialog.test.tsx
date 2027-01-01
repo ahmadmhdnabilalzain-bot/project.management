@@ -66,6 +66,28 @@ describe('the files of a programme', () => {
     expect(applied()[1]).toMatchObject({ codePage: 'windows-1256' });
   });
 
+  it('closes_without_a_question_once_the_file_is_in', async () => {
+    const { dialog } = await openFiles({
+      importResult: {
+        ...UNKNOWN_ENCODING,
+        status: 'applied',
+        report: { activities: 2, links: 1, refusal: null, faults: [], warnings: [] },
+      },
+    });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'a.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+    expect(await dialog.findByText('Imported. Activities: 2. Links: 1.')).toBeInTheDocument();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Files' })).not.toBeInTheDocument();
+    });
+  });
+
   it('names_the_activities_whose_second_limit_a_file_left_out', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
