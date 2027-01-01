@@ -32,6 +32,9 @@ export function buildSnagWorkflow(clock: Clock = systemClock): SnagWorkflow {
   );
 }
 
+/** Nothing more happens to a snag that is accepted or waived. */
+const CLOSED: ReadonlySet<string> = new Set(['accepted', 'waived']);
+
 const TYPE_LABELS = { en: 'Snag', ar: 'ملاحظة تشطيب' } as const;
 
 /** A snag is described to a reader only if their own seat would show it to them now. */
@@ -103,7 +106,7 @@ export function snagPinSource(repository: SnagRepository): PinRecordSource {
               reference: row.ref,
               titleEn: row.title,
               titleAr: row.title,
-              closed: row.status === 'accepted',
+              closed: CLOSED.has(row.status),
             },
           ]),
       );
@@ -141,7 +144,7 @@ export function snagAttachments(
       const { partyOrgId } = scope;
       return (
         row !== null &&
-        row.status !== 'accepted' &&
+        !CLOSED.has(row.status) &&
         (row.ownerOrgId === partyOrgId || row.fixingOrgId === partyOrgId)
       );
     },

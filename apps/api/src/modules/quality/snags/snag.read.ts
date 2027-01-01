@@ -15,6 +15,7 @@ import type { InstantPosition } from '../../../platform/http/cursor/instant-posi
 import { companyNames, lookup, projectNodes } from '../inspections/inspection.names.js';
 import type { Caller, OpenStepOf } from '../inspections/inspection.read.js';
 import type { InspectionRepository } from '../inspections/inspection.repository.js';
+import type { NcrRepository } from '../ncr/ncr.repository.js';
 import { mayOnSnag, seesSnag, snagReachOf } from './snag.access.js';
 import { snagActionsFor } from './snag.actions.js';
 import { snagNotFound } from './snag.errors.js';
@@ -60,7 +61,7 @@ const listRecord = (row: SnagListRow, location: SnagListRecord['location']): Sna
   location,
 });
 
-const FINISHED: ReadonlySet<string> = new Set(['accepted']);
+const FINISHED: ReadonlySet<string> = new Set(['accepted', 'waived']);
 
 /** Open and logged counts at the end of each day, from the moves in order. */
 export function burndown(
@@ -92,6 +93,7 @@ export class SnagReads {
     private readonly repository: SnagRepository,
     private readonly places: Pick<InspectionRepository, 'places' | 'appointedDisciplines'>,
     private readonly openStepOf: OpenStepOf,
+    private readonly parties: Pick<NcrRepository, 'party'>,
   ) {}
 
   /** A snag the caller may see; else `404`. */
@@ -149,11 +151,12 @@ export class SnagReads {
       snag.workflowInstanceId === null
         ? null
         : await this.openStepOf(tx, snag.workflowInstanceId, orgId, userId);
+    const own = await this.parties.party(tx, projectId, orgId);
     return {
       ...of(snag),
       ownerName: company(snag.ownerOrgId),
       fixingName: named(snag.fixingOrgId),
-      actions: snagActionsFor(principal, snag, (permission) =>
+      actions: snagActionsFor({ principal, partyType: own?.partyType }, snag, (permission) =>
         mayOnSnag(principal, projectId, permission, snag),
       ),
       description: snag.description,
@@ -164,6 +167,8 @@ export class SnagReads {
       rectifiedAt: iso(snag.rectifiedAt),
       verifiedAt: iso(snag.verifiedAt),
       acceptedAt: iso(snag.acceptedAt),
+      waivedAt: iso(snag.waivedAt),
+      waivedReason: snag.waivedReason,
       history: history.map((move) => ({
         from: move.fromStatus as SnagDetail['status'] | null,
         to: move.toStatus as SnagDetail['status'],

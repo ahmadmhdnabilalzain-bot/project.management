@@ -26,8 +26,15 @@ export const isEditableNow = (snag: ActionableSnag): boolean => EDITABLE.has(sna
 export const isAssigner = (principal: Principal): boolean => principal.partyType === 'contractor';
 export const isAssignableNow = (snag: ActionableSnag): boolean => snag.status === 'open';
 
+/**
+ * Only the client waives. Consultants hold the same permission to accept repairs, and a PMC is not
+ * the client.
+ */
+export const isClient = (partyType: string | undefined): boolean => partyType === 'developer';
+export const isWaivableNow = (snag: ActionableSnag): boolean => snag.status === 'open';
+
 export function snagActionsFor(
-  principal: Principal,
+  { principal, partyType }: { principal: Principal; partyType: string | undefined },
   snag: ActionableSnag,
   may: (permission: Permission) => boolean,
 ): SnagAction[] {
@@ -37,6 +44,9 @@ export function snagActionsFor(
       : []),
     ...(isAssigner(principal) && isAssignableNow(snag) && may('snag:assign')
       ? (['assign'] as const)
+      : []),
+    ...(isClient(partyType) && isWaivableNow(snag) && may('snag:close')
+      ? (['waive'] as const)
       : []),
   ];
 }

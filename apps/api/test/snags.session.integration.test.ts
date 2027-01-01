@@ -479,4 +479,104 @@ describe('what the pages are given', () => {
     const rounds = snagListsSchema.strict().parse((await ok(get(developer, '/snag-lists'))).json());
     expect(rounds.items.find((item) => item.id === list)?.location.code).toBe('B1');
   });
+
+  it('offers waiving to the client alone, while the snag is open', async () => {
+    const id = await log();
+    expect((await read(developer, id)).actions).toContain('waive');
+    for (const other of [manager, resident]) {
+      expect((await read(other, id)).actions).not.toContain('waive');
+    }
+    await ok(assign(manager, id, manager.organisationId));
+    expect((await read(developer, id)).actions).not.toContain('waive');
+  });
+});
+
+describe('a snag the client waives', () => {
+  const REASON = 'Left as built: the finish is covered by the ceiling.';
+  const waive = async (person: Person, id: string, reason = REASON, version?: number) =>
+    send(person, 'POST', `/snags/${id}/waive`, { reason }, version ?? (await versionOf(id)));
+
+  it('shows as waived with its reason, never as repaired, and takes nothing more', async () => {
+    // Returned once, so a round of its steps is behind it.
+    const id = await log(siteEngineer);
+    await ok(assign(manager, id, manager.organisationId));
+    await photo(siteEngineer, id);
+    await ok(decide(siteEngineer, id));
+    await ok(decide(contractorQa, id, 'revise_and_resubmit'));
+    const openBefore = (
+      (await ok(get(developer, `/snag-lists/${list}/burndown`))).json() as SnagBurndown
+    ).days.at(-1)?.open;
+
+    await ok(waive(developer, id));
+
+    const waived = await read(manager, id);
+    expect(waived).toMatchObject({
+      status: 'waived',
+      waivedReason: REASON,
+      rectifiedAt: null,
+      verifiedAt: null,
+      acceptedAt: null,
+      openStep: null,
+    });
+    expect(waived.waivedAt).not.toBeNull();
+    expect(waived.history.at(-1)).toMatchObject({ from: 'open', to: 'waived' });
+    const after = (await ok(get(developer, `/snag-lists/${list}/burndown`))).json() as SnagBurndown;
+    expect(after.days.at(-1)?.open).toBe((openBefore ?? 0) - 1);
+    const { rows } = await run(
+      `select actor_id from audit_event where record_id = $1 and action = 'snag.waived'`,
+      [id],
+    );
+    expect(rows).toEqual([{ actor_id: developer.userId }]);
+
+    await refused(assign(manager, id, manager.organisationId), 422, 'SNAG_NOT_OPEN');
+    await refused(waive(developer, id), 422, 'SNAG_NOT_OPEN');
+    const edit = send(siteEngineer, 'PUT', `/snags/${id}`, fields(), await versionOf(id));
+    await refused(edit, 422, 'SNAG_NOT_EDITABLE');
+    const late = send(siteEngineer, 'POST', '/attachments', {
+      recordType: 'snag',
+      recordId: id,
+      filename: 'late.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 1000,
+    });
+    await refused(late, 422);
+  });
+
+  it('is waived by the client alone', async () => {
+    const id = await log();
+    const pmc = await company('pmc', 'developer_representative');
+    // The contractor lacks the right; the consultant holds it to accept repairs; a PMC is no client.
+    for (const other of [manager, contractorQa, siteEngineer, resident, pmc]) {
+      await refused(waive(other, id), 403);
+    }
+    expect((await read(developer, id)).status).toBe('open');
+  });
+
+  it('is refused while in repair, without a reason, with money, or on an old version', async () => {
+    const id = await log();
+    await refused(waive(developer, id, ' '), 400);
+    await refused(waive(developer, id, 'Deduct AED 5,000 instead.'), 422, 'MONEY_IN_TEXT');
+    await refused(waive(developer, id, REASON, 99), 409);
+    await ok(assign(manager, id, manager.organisationId));
+    await refused(waive(developer, id), 422, 'SNAG_NOT_OPEN');
+  });
+
+  it('is unknown to a representative whose trade does not cover it', async () => {
+    const id = await log(resident, { disciplineCode: 'ELEC' });
+    const civilOnly = await colleague(developer, 'developer_representative');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":["CIVIL"],"locations":"all"}'
+         where project_member_id in (select id from project_members where user_id = $1)`,
+      [civilOnly.userId],
+    );
+    await refused(waive(civilOnly, id), 404);
+    expect((await read(developer, id)).status).toBe('open');
+  });
+
+  it('cannot be marked waived without who, when and why, by a direct write either', async () => {
+    const id = await log();
+    await expect(run(`update snags set status = 'waived' where id = $1`, [id])).rejects.toThrow(
+      /snags_waived_whole/,
+    );
+  });
 });

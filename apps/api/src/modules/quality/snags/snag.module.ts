@@ -51,6 +51,7 @@ import { SnagService } from './snag.service.js';
           new InspectionRepository(),
           (tx, instanceId, organisationId, userId) =>
             engine.openStepFor(tx, instanceId, { organisationId, userId }),
+          new NcrRepository(),
         ),
     },
     {

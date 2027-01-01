@@ -415,6 +415,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SnagController.create',
   'SnagController.createList',
   'SnagController.edit',
+  'SnagController.waive',
   // Submittals are submissions: from award, or from design with early works (tender design 2.2).
   // Contacts and sends belong to the submissions of a project.
   'SubcontractorSendController.addContact',

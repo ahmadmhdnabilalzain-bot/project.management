@@ -24,6 +24,9 @@ import {
   type SnagListRecord,
   type SnagLists,
   type SnagPage,
+  waiveSnagRequestSchema,
+  waiveSnagRoute,
+  type WaiveSnagRequest,
 } from '@pm/contracts';
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -246,6 +249,35 @@ export class SnagController {
           // Read inside the work: a replay returns the stored answer and checks no version.
           const expectedRowVersion = parseIfMatch(request.headers['if-match']);
           await this.snags.assign(tx, { caller, actor, id: snagId, expectedRowVersion }, body);
+          return snagId;
+        },
+      }),
+    );
+  }
+
+  @Route(waiveSnagRoute)
+  @RequirePermission('snag:close', onProject('snag:close'))
+  async waive(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('snagId', idPipe) snagId: string,
+    @Body(new ZodValidationPipe(waiveSnagRequestSchema)) body: WaiveSnagRequest,
+  ): Promise<SnagDetail> {
+    const { caller, scope } = callerOf(request, projectId);
+    return answer(
+      reply,
+      await this.commands.run({
+        caller,
+        scope,
+        keyHeader: keyOf(request),
+        route: { template: waiveSnagRoute.path, params: { snagId } },
+        body,
+        status: 200,
+        authorise: (tx) => this.reads.visible(tx, caller, snagId),
+        work: async (tx) => {
+          const expectedRowVersion = parseIfMatch(request.headers['if-match']);
+          await this.snags.waive(tx, { caller, id: snagId, expectedRowVersion }, body);
           return snagId;
         },
       }),
