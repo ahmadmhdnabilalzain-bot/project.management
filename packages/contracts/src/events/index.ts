@@ -102,7 +102,6 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   blockerRaisedV1,
   ptwStatusChangedV1,
   blockerStatusChangedV1,
-  ptwStatusChangedV1,
   documentCanonicalCopyRequestedV1,
   drawingRevisionSharedV1,
   documentDrawingConversionRequestedV1,
