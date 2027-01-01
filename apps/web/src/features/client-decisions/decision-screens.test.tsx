@@ -1,5 +1,6 @@
 import {
   answerDecisionRoute,
+  createDecisionFileRoute,
   createDecisionOptionRoute,
   createDecisionRoute,
   listDecisionsRoute,
@@ -8,7 +9,7 @@ import {
 } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { TEST_PROJECT } from '../../test/fake-api';
 import { decision, fakeDecisions, type FakeDecisions } from '../../test/fake-decisions';
 import { attachment } from '../../test/fake-submittals';
@@ -162,6 +163,35 @@ describe('one decision', () => {
     }
     // A file with no role is not part of the decision, so a reader is not shown it.
     expect(screen.queryByText('stone.pdf')).not.toBeInTheDocument();
+  });
+
+  it('asks_before_saying_that_a_file_holds_no_prices', async () => {
+    const { sent } = await open(RECORD, {
+      records: [decision({ status: 'draft', actions: ['edit'] })],
+      files: [attachment({ filename: 'stone.pdf' })],
+    });
+    const attach = await screen.findByRole('button', { name: 'Add stone.pdf to the decision' });
+    expect(attach).toBeDisabled();
+    // The first box belongs to the waiting upload, the second to the upload form.
+    const [onFile, onForm] = screen.getAllByRole('checkbox', {
+      name: 'This file holds no prices or amounts',
+    });
+    assert(onFile && onForm);
+
+    // The tick of the upload form does not carry over to the next file chosen.
+    const input = document.querySelector<HTMLInputElement>('input[type=file]');
+    assert(input);
+    await userEvent.upload(input, new File(['a'], 'first.pdf'));
+    await userEvent.click(onForm);
+    await userEvent.upload(input, new File(['b'], 'second.pdf'));
+    expect(onForm).not.toBeChecked();
+    expect(sent(createDecisionFileRoute)).toEqual([]);
+
+    await userEvent.click(onFile);
+    await userEvent.click(attach);
+    await waitFor(() => {
+      expect(sent(createDecisionFileRoute)[0]?.body).toMatchObject({ role: 'decision_support' });
+    });
   });
 
   it('says_not_found_for_what_the_company_cannot_see', async () => {
