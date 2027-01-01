@@ -568,6 +568,19 @@ describe('the code on a printed copy', () => {
     expect(await scanned(revisionId)).toEqual([]);
   });
 
+  it('opens nothing for a role that may scan codes and may not see drawings', async () => {
+    const author = await signedIn();
+    const officer = await signedIn('hse_officer');
+    // The officer's company holds the revision, so only the role stands in the way.
+    const { at, revisionId } = await issued(author, officer);
+    const token = await codeOnPrint(author, at);
+
+    const answer = await scan(officer, token);
+
+    expect(answer.statusCode, answer.body).toBe(404);
+    expect(await scanned(revisionId)).toEqual([]);
+  });
+
   it('tells a signed-out phone nothing', async () => {
     const author = await signedIn();
     const reviewer = await signedIn();
