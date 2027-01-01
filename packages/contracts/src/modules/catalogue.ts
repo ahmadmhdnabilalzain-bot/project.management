@@ -117,6 +117,7 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
+  exports: core('Platform: every list is exported through it.'),
   forms: {
     kind: 'switchable',
     requires: [],

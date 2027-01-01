@@ -86,6 +86,7 @@ describe('module switches', () => {
       'auth-session',
       'contracts',
       'dashboards',
+      'exports',
       'health',
       'module-switches',
       'notifications',

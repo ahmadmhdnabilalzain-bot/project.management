@@ -212,6 +212,7 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { documentExportJobs } from '../../../modules/exports/export.schema.js';
 export {
   drawingNoteDrafts,
   drawingNotes,
