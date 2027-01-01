@@ -5,8 +5,10 @@ import {
   submitSubmittalRoute,
   updateSubmittalRoute,
   type RouteContract,
+  getStageRoute,
 } from '@pm/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { projectQueryKeys } from '../../api/query-keys';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
@@ -108,8 +110,49 @@ describe('submittal register', () => {
     expect(screen.queryByRole('button', { name: 'New submittal' })).not.toBeInTheDocument();
   });
 
+  const DESIGN_STAGE = {
+    stage: 'design',
+    earlyWorks: false,
+    mayOpen: false,
+    mayMarkEarlyWorks: false,
+    submissionsOpen: false,
+  } as const;
+
   it('offers_a_new_submittal_at_a_stage_that_takes_them', async () => {
     await open(REGISTER, {}, [...PERMISSIONS, 'project_stage:view']);
+
+    expect(await screen.findByRole('button', { name: 'New submittal' })).toBeInTheDocument();
+    expect(screen.queryByText(/Submittals open when/)).not.toBeInTheDocument();
+  });
+
+  it('leaves_the_decision_to_the_server_where_the_stage_cannot_be_read', async () => {
+    const failOnce = {
+      [getStageRoute.operationId]: [refusal(403, 'FORBIDDEN', getStageRoute.operationId)],
+    };
+    const { sent } = await open(REGISTER, { stage: DESIGN_STAGE, failOnce }, [
+      ...PERMISSIONS,
+      'project_stage:view',
+    ]);
+
+    expect(await screen.findByRole('button', { name: 'New submittal' })).toBeInTheDocument();
+    expect(sent(getStageRoute)).toHaveLength(1);
+    expect(screen.queryByText(/Submittals open when/)).not.toBeInTheDocument();
+  });
+
+  it('forgets_the_closed_stage_of_somebody_who_may_no_longer_read_it', async () => {
+    const { queryClient } = await open(REGISTER, { stage: DESIGN_STAGE }, [
+      ...PERMISSIONS,
+      'project_stage:view',
+    ]);
+    await screen.findByText(/Submittals open when/);
+
+    // The project is read again and no longer grants it; the stage that was read stays cached.
+    act(() => {
+      queryClient.setQueriesData<{ permissions?: readonly string[] }>(
+        { queryKey: projectQueryKeys.all },
+        (held) => (held?.permissions ? { ...held, permissions: PERMISSIONS } : held),
+      );
+    });
 
     expect(await screen.findByRole('button', { name: 'New submittal' })).toBeInTheDocument();
     expect(screen.queryByText(/Submittals open when/)).not.toBeInTheDocument();

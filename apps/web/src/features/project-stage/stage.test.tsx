@@ -17,6 +17,7 @@ const view = (changes: Partial<StageView> = {}): StageView => ({
   earlyWorks: false,
   mayOpen: false,
   mayMarkEarlyWorks: false,
+  submissionsOpen: false,
   ...changes,
 });
 const refused = (status: number, code: string) =>
