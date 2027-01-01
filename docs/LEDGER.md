@@ -53,7 +53,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "4- always check the sub sessions every 5 mins so nothing stalls."
 - **Interpretation:** The leader checks the progress of every running worker about every 5 minutes, then steers, re-briefs or takes over any that has stalled.
 - **Enforced in:** `docs/AGENT_PLAYBOOK.md` › Monitoring; ADR-0002
-- **Status:** active
+- **Status:** superseded by L-106
 
 ### L-005 — 2026-12-07 — Full authority to proceed
 
@@ -253,7 +253,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "you can change sub sessions limit to 20. we wanna finish quicker"
 - **Interpretation:** At most 20 workers run at once, counting in-process agents and remote sub-sessions together. This replaces the cap of 10 in L-003. The goal is speed, so the leader fills the extra capacity with independent tasks that have disjoint file ownership, and scales review the same way with parallel reviewer agents. The 5-minute checks (L-004) still apply.
 - **Enforced in:** `CLAUDE.md` › Operating rules; ADR-0002; `docs/AGENT_PLAYBOOK.md`
-- **Status:** active
+- **Status:** superseded by L-105
 
 ### L-030 — 2026-12-07 — Government entities are likely clients
 
@@ -1119,7 +1119,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - At each check, a session that is idle gets its answer or its next task at once, and one that hangs is interrupted and restarted.
   - The owner hears of it when something was stuck, was decided, or changes a plan.
 - **Enforced in:** a five-minute job in the session of the leader. It lives in that session only: a new leader sets up its own (`docs/HANDOVER.md`).
-- **Status:** active
+- **Status:** superseded by L-106
 
 ### L-094 — 2026-12-23 — A brochure for clients, with everything shown as on
 
@@ -1197,4 +1197,96 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 
 - **Interpretation:** a list of what is missing is not enough. The handover says in which order it is built: six steps for release 1, with lanes that run side by side, the order inside each lane, and when a step is done. Every pending slice has exactly one place in it. The later releases follow after that.
 - **Enforced in:** `docs/product/pending-builds.md` ("The plan to finish it") and `docs/HANDOVER.md` ("The plan to continue all pending builds").
+- **Status:** active
+
+### L-100 — 2027-01-01 — Check the handover, audit the plan, and open the sub sessions needed to finish
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:20 UTC.
+- **Verbatim:**
+
+  > check the handover of the project properly, audit the plan, open as many sub sessions needed to proceed and fully finish the project perfectly
+
+- **Interpretation:** the pause of L-098 is over. The leader checks the handover and the plan against the code, corrects them, and runs as many workers side by side as the plan allows, within L-029. Deployment to the hosted demo is not part of this ask.
+- **Enforced in:** `docs/product/pending-builds.md` and `docs/AGENT_PLAYBOOK.md` §10.
+- **Status:** active
+
+### L-101 — 2027-01-01 — Remove sub sessions that are done or irrelevant
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:25 UTC.
+- **Verbatim:**
+
+  > there are many sub sessions opened here. whatever is done or irrelavant then remove it
+
+- **Interpretation:** a sub session of this project is archived, not deleted, once its work is on `main` or replaced. The sessions of other projects stay as they are. From now on the leader archives a worker as soon as its lane is finished.
+- **Enforced in:** the leader's loop.
+- **Status:** active
+
+### L-102 — 2027-01-01 — Take the project off Render until it is fully done
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:30 UTC.
+- **Verbatim:**
+
+  > and if this project is deployed on render you can remove that also. we will do that once the project is fully done
+
+- **Interpretation:** the demo on Render goes, and comes back only when the product is finished. This replaces the part of L-079 that keeps the demo between meetings. Only the parts of this project are touched; the owner's other projects on Render stay.
+- **Enforced in:** `docs/HANDOVER.md`, "The demo is off until the product is finished".
+- **Status:** active
+
+### L-103 — 2027-01-01 — Nothing is spent on Render until the project is fully done
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:33 UTC.
+- **Verbatim:**
+
+  > i dont wanna spend anything on render at the moment until the project is fully done
+
+- **Interpretation:** the approval of up to 50 USD a month (L-081, L-089) is suspended until the owner says that the project is done. No session switches a Render service on or creates one.
+- **Enforced in:** `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-104 — 2027-01-01 — As many sub sessions as needed, and finish soon
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:37 UTC, after the leader had given the number of pending pieces and the target of the project.
+- **Verbatim:**
+
+  > all good. open as many sub sessions as you need. we need to finish as soon as possible all those pendings
+
+- **Interpretation:** the target as told is confirmed. All twenty places of L-029 are used, and a place that becomes free gets the next lane at once. Quality and reviews stay as they are.
+- **Enforced in:** `docs/HANDOVER.md`, "Active work".
+- **Status:** active
+
+### L-105 — 2027-01-01 — No limit to the number of sub sessions
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:38 UTC.
+- **Verbatim:**
+
+  > i have no limit for amount of sessions. use as many as possible
+
+- **Interpretation:** the cap of 20 in L-029 is gone. Every lane that can start runs, up to what the platform allows. What limits it: lanes that wait for each other, the shared checks of GitHub, and reviews, which are never skipped.
+- **Enforced in:** `CLAUDE.md`, `docs/AGENT_PLAYBOOK.md`.
+- **Status:** active
+
+### L-106 — 2027-01-01 — The workers are checked every ten minutes
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:41 UTC.
+- **Verbatim:**
+
+  > change the check on workers into every 10 minutes instead of 5
+
+- **Interpretation:** replaces the five minutes of L-004 and L-093. What happens at each check stays: an idle session gets its answer or its next task at once.
+- **Enforced in:** a ten-minute job in the session of the leader, `CLAUDE.md`, `docs/AGENT_PLAYBOOK.md`.
+- **Status:** active
+
+### L-107 — 2027-01-01 — Built means tested, proven, and merged green on main
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:45 UTC.
+- **Verbatim:**
+
+  > So for you to consider you're doing your job correctly, once everything is built, it has to be tested, proven, and then merged in green on main. Otherwise, it's not built. So it has to be tested and proven, everything. We cannot keep on assuming stuff and then just once we wanna deploy a demo later when everything is done, we end up with many bugs. So it has to be that way.
+
+- **Interpretation:**
+  - A slice counts as built only when its tests pass, its story was walked in the running app on a real server with a real database, an independent reviewer approved that evidence, and it is merged with green checks. Until then every report calls it "not built".
+  - Nothing is assumed: what was not run is written down as not proven.
+  - Faults between modules are found while building, not at the end: one worker does nothing else than walk `main` as each party, again after every group of merges. A fault it finds comes before new slices.
+  - The slices that were counted as finished before this rule are proven again in the same way.
+- **Enforced in:** `CLAUDE.md` rule 4, `docs/AGENT_PLAYBOOK.md` §11, `docs/product/pending-builds.md`.
 - **Status:** active
