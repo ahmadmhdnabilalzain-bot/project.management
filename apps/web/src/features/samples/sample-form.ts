@@ -1,5 +1,6 @@
 import {
   materialSampleFieldsSchema,
+  MONEY_IN_TEXT_MESSAGE,
   type MaterialSample,
   type MaterialSampleFields,
 } from '@pm/contracts';
@@ -69,7 +70,14 @@ export function valuesOf(saved: MaterialSample['sample'] | undefined): SampleVal
 
 export type SampleErrorField =
   SampleTextField | 'categoryCode' | 'systemCode' | 'responsibleOrganisationId';
-export type SampleErrors = Partial<Record<SampleErrorField, 'required' | 'invalid'>>;
+export type SampleError = 'required' | 'money' | 'invalid';
+export type SampleErrors = Partial<Record<SampleErrorField, SampleError>>;
+
+/** Which of the form's words fits one refusal of the contract. */
+export function errorOf(issue: { readonly message: string }, typed: string): SampleError {
+  if (issue.message === MONEY_IN_TEXT_MESSAGE) return 'money';
+  return typed.trim() === '' ? 'required' : 'invalid';
+}
 
 const OPTIONAL: ReadonlySet<string> = new Set([
   'materialNameAr',
@@ -106,8 +114,9 @@ export function checkSample(
   const errors: SampleErrors = {};
   for (const issue of result.error.issues) {
     const field = issue.path[0] as SampleErrorField;
-    const isEmpty = !OPTIONAL.has(field) && values[field].trim() === '';
-    errors[field] ??= isEmpty ? 'required' : 'invalid';
+    const error = errorOf(issue, values[field]);
+    // An optional field is never asked for: left empty it is simply not sent.
+    errors[field] ??= error === 'required' && OPTIONAL.has(field) ? 'invalid' : error;
   }
   return { errors };
 }

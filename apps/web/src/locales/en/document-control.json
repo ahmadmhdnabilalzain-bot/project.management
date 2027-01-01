@@ -972,7 +972,8 @@
     "locationsTruncated": "The project holds more places than are listed here.",
     "formError": {
       "required": "Enter this.",
-      "invalid": "This is not valid."
+      "invalid": "This is not valid.",
+      "money": "Leave out prices and amounts."
     },
     "field": {
       "categoryCode": "Category",
@@ -1018,7 +1019,6 @@
     },
     "kind": {
       "physical_sample": "Physical sample",
-      "sample_board": "Sample board",
       "mock_up": "Mock-up",
       "finish_board": "Finish board"
     },

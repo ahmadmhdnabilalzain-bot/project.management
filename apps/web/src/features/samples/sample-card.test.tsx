@@ -122,6 +122,19 @@ describe('the sample on a submittal', () => {
     expect(sent(saveMaterialSampleRoute)).toEqual([]);
   });
 
+  it('says_that_an_amount_is_not_allowed_rather_than_that_a_field_is_empty', async () => {
+    const sent = await open({ records: [DRAFT], sample: SAMPLE });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Record a hand-in' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record a hand-in' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /^What/ }), 'AED 45 tile');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(within(dialog).getByText('Leave out prices and amounts.')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Enter this.')).toHaveLength(2);
+    expect(sent(addSampleLogEntryRoute)).toEqual([]);
+  });
+
   it('saves_the_whole_of_the_details_on_the_version_of_the_record', async () => {
     const sent = await open({ records: [DRAFT], sample: SAMPLE });
 

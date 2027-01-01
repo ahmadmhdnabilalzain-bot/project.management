@@ -1040,7 +1040,8 @@
     "locationsTruncated": "في المشروع مواقع أكثر من المعروضة هنا.",
     "formError": {
       "required": "هذا الحقل مطلوب.",
-      "invalid": "القيمة غير صالحة."
+      "invalid": "القيمة غير صالحة.",
+      "money": "لا تذكر أسعارا أو مبالغ."
     },
     "field": {
       "categoryCode": "الفئة",
@@ -1086,7 +1087,6 @@
     },
     "kind": {
       "physical_sample": "عينة فعلية",
-      "sample_board": "لوحة عينات",
       "mock_up": "نموذج مصغر",
       "finish_board": "لوحة تشطيبات"
     },

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Dialog, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from '../submittals/command-error';
+import { errorOf, type SampleError } from './sample-form';
 import { useAddLogEntry } from './sample-queries';
 
 const FIELDS = ['description', 'location', 'receivedOn'] as const;
@@ -23,16 +24,21 @@ export function LogDialog({
   const form = useId();
   const add = useAddLogEntry(user, projectId, submittalId);
   const [values, setValues] = useState({ description: '', location: '', receivedOn: '' });
-  const [wrong, setWrong] = useState<readonly string[]>([]);
+  const [errors, setErrors] = useState<Partial<Record<(typeof FIELDS)[number], SampleError>>>({});
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     const checked = sampleLogEntryRequestSchema.safeParse(values);
     if (!checked.success) {
-      setWrong(checked.error.issues.map((issue) => String(issue.path[0])));
+      const found: typeof errors = {};
+      for (const issue of checked.error.issues) {
+        const field = issue.path[0] as (typeof FIELDS)[number];
+        found[field] ??= errorOf(issue, values[field]);
+      }
+      setErrors(found);
       return;
     }
-    setWrong([]);
+    setErrors({});
     add.mutate(checked.data, { onSuccess: onClose });
   };
 
@@ -62,7 +68,7 @@ export function LogDialog({
             dir="auto"
             required
             value={values[field]}
-            error={wrong.includes(field) ? t('sample.formError.required') : undefined}
+            error={errors[field] && t(`sample.formError.${errors[field]}`)}
             onChange={(event) => {
               setValues({ ...values, [field]: event.target.value });
             }}
