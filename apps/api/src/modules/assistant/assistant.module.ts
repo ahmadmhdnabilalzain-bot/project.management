@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import { Module } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
@@ -7,6 +8,7 @@ import { Database } from '../../platform/database/database.js';
 import { AiBudgetRepository } from './budget/budget.repository.js';
 import { AiBudgetService } from './budget/budget.service.js';
 import { AssistantChatController } from './chat/chat.controller.js';
+import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
 import { AssistantAskService } from './chat/ask.service.js';
 import { ConversationRepository } from './chat/conversation.repository.js';
 import { AssistantConversationService } from './chat/conversation.service.js';
@@ -36,7 +38,15 @@ import { AssistantSettingsService } from './settings/settings.service.js';
     },
     {
       provide: AssistantAskService,
-      inject: [Database, AuditWriter, AssistantTools, AssistantModelSource, PinoLogger, APP_CONFIG],
+      inject: [
+        Database,
+        AuditWriter,
+        AssistantTools,
+        AssistantModelSource,
+        PinoLogger,
+        APP_CONFIG,
+        MODULE_SWITCHES,
+      ],
       useFactory: (
         database: Database,
         audit: AuditWriter,
@@ -44,6 +54,7 @@ import { AssistantSettingsService } from './settings/settings.service.js';
         models: AssistantModelSource,
         logger: PinoLogger,
         config: AppConfig,
+        switches: ModuleSwitches,
       ): AssistantAskService => {
         logger.setContext(AssistantAskService.name);
         const usage = new AiBudgetRepository();
@@ -58,6 +69,7 @@ import { AssistantSettingsService } from './settings/settings.service.js';
           audit,
           logger,
           sector: config.aiClientSector,
+          switches,
         });
       },
     },

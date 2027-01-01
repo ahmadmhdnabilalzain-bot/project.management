@@ -7,6 +7,8 @@ import { ASSISTANT_STATEMENT_VERSION, type AssistantTurnResponse } from '@pm/con
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeModelAdapter } from '../../../src/modules/assistant/model/fake-model.adapter.js';
 import { AssistantModelSource } from '../../../src/modules/assistant/model/model-source.js';
+import { MODULE_SWITCHES } from '../../../src/platform/modules/module-switches.token.js';
+import { switchesWithOff } from '../../support/module-switches.js';
 import {
   Browser,
   closeAuthApps,
@@ -163,6 +165,30 @@ describe('asking with a session', () => {
       expect(turn.answer?.parts.map((part) => part.kind)).toEqual(['nothing_recorded']);
     },
   );
+
+  it('reads nothing of a module the installation has switched off', async () => {
+    await raiseBlocker(stranger, 'Kept out of the answer');
+    const withOff = await startAuthApp(
+      { AI_CLIENT_SECTOR: 'commercial' },
+      undefined,
+      fixture.createAppDatabase(2),
+      [],
+      (builder) => {
+        builder.overrideProvider(MODULE_SWITCHES).useValue(switchesWithOff('blockers'));
+      },
+    );
+    withOff.app.get(AssistantModelSource).use(MODEL);
+    const browser = new Browser(withOff);
+    await browser.signIn(asker.subject);
+
+    const answered = await askRaw(browser, { question: 'Which blockers are open?' });
+
+    expect(answered.statusCode, answered.body).toBe(201);
+    const turn = answered.json<AssistantTurnResponse>();
+    expect(recordsOf(turn)).toEqual([]);
+    // Not "nothing recorded" either: nothing was looked at.
+    expect(turn.answer?.parts).toMatchObject([{ kind: 'notice', code: 'dont_know' }]);
+  });
 
   it('says that it does not know a question no tool answers', async () => {
     const turn = await ask(asker, 'What is the weather on Mars?');
