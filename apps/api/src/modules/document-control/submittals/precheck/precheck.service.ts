@@ -137,10 +137,16 @@ export class PrecheckService {
     return checkedDraft({
       rowVersion: plan.draft.rowVersion,
       fileIds: plan.draft.files.map((file) => file.attachmentId),
-      // A drawing whose copy was not made yet has not been looked at.
+      // A PDF whose copy was not made yet has not been looked at. No other file gets a copy:
+      // its checks say that it is not checkable.
       unread:
         needsSheets(plan.settings) &&
-        plan.files.some((file) => file.role === 'primary' && file.copyKey === null),
+        plan.files.some(
+          (file) =>
+            file.role === 'primary' &&
+            file.contentType === 'application/pdf' &&
+            file.copyKey === null,
+        ),
       findings,
     });
   }
@@ -257,7 +263,11 @@ export class PrecheckService {
         registered:
           draft.drawingRef === null
             ? null
-            : await repository.registeredMarking(tx, target.projectId, draft.drawingRef),
+            : await repository.registeredMarking(tx, {
+                projectId: target.projectId,
+                drawingRef: draft.drawingRef,
+                ownRevisionId: draft.revisionId,
+              }),
         previous: await repository.previousMarking(tx, draft.id, draft.revisionNo),
         codes: await repository.codesOf(tx, target.projectId, draft.ownerOrgId),
       };
@@ -326,13 +336,13 @@ export class PrecheckService {
     if (role !== 'primary' || copyKey === null || !needsSheets(plan.settings)) return [];
     // Covers the wait for a turn as well as the work of it.
     const deadline = AbortSignal.timeout(READ_DEADLINE_MS);
-    const { sheets, fault } = await this.deps.slots
+    const { sheets, fault, error } = await this.deps.slots
       .run(deadline, async () => {
         const bytes = await this.deps.storage
           .readBytes(copyKey, MAX_CHECKED_BYTES, deadline)
           .catch(tooLargeIsUnread);
         return bytes === null
-          ? { sheets: [], fault: null }
+          ? { sheets: [], fault: null, error: undefined }
           : sheetsOf(bytes, this.deps.reader, deadline);
       })
       .catch((error: unknown) => {
@@ -340,7 +350,7 @@ export class PrecheckService {
       });
     if (fault !== null) {
       this.deps.logger.warn(
-        { attachmentId: file.id, fault },
+        { attachmentId: file.id, fault, err: error },
         'A drawing could not be read for its checks',
       );
     }
