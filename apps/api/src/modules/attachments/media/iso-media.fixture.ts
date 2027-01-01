@@ -23,15 +23,40 @@ const words = (...values: readonly number[]) => {
 const header = (type: 'mvhd' | 'mdhd', seconds: number) =>
   box(type, words(0, 0, 0, TIMESCALE, seconds * TIMESCALE));
 
-function track(handler: string, seconds: number, offset: number, length: number, extra: Buffer[]) {
+interface Track {
+  readonly handler: string;
+  readonly seconds: number;
+  readonly offset: number;
+  readonly length: number;
+  readonly extra?: readonly Buffer[];
+  readonly twice?: FixtureOptions['twice'] | undefined;
+  readonly samples?: number | undefined;
+  readonly emptyChunks?: number | undefined;
+}
+
+function track({
+  handler,
+  seconds,
+  offset,
+  length,
+  extra = [],
+  twice,
+  samples = 1,
+  emptyChunks,
+}: Track) {
+  const twin = (type: string, child: Buffer) => (twice === type ? [child, child] : [child]);
   const stbl = box(
     'stbl',
-    box('stsz', words(0, 0, 1, length)),
-    box('stsc', words(0, 1, 1, 1, 1)),
-    box('stco', words(0, 1, offset)),
+    box('stsz', words(0, length, emptyChunks === undefined ? samples : 0)),
+    box('stsc', words(0, 1, 1, emptyChunks === undefined ? 1 : 0, 1)),
+    emptyChunks === undefined
+      ? box('stco', words(0, 1, offset))
+      : box('stco', words(0, emptyChunks), Buffer.alloc(emptyChunks * 4)),
   );
   const hdlr = box('hdlr', words(0, 0), Buffer.from(handler, 'latin1'), words(0, 0, 0));
-  return box('trak', box('mdia', header('mdhd', seconds), hdlr, box('minf', stbl)), ...extra);
+  const minf = box('minf', ...twin('stbl', stbl));
+  const mdia = box('mdia', header('mdhd', seconds), hdlr, ...twin('minf', minf));
+  return box('trak', ...twin('mdia', mdia), ...extra);
 }
 
 export interface FixtureOptions {
@@ -40,31 +65,54 @@ export interface FixtureOptions {
   readonly handler?: 'vide' | 'soun' | 'text';
   readonly placeIn?: 'movieUserData' | 'trackUserData' | 'movieMeta' | 'topUuid' | 'topMeta';
   readonly extraTrack?: 'meta';
+  /** The picture's own sample table points outside the media data. */
   readonly badOffset?: boolean;
+  /** Bytes in the media data that no sample table points to. */
+  readonly leftover?: string;
+  /** A second box of this type beside the one the track already has. */
+  readonly twice?: 'mdia' | 'minf' | 'stbl';
+  /** The sample count the picture's table states, which has one chunk of one sample. */
+  readonly statedSamples?: number;
+  readonly moreInMovie?: readonly Buffer[];
+  /** A picture table of this many chunks that hold no sample. */
+  readonly emptyChunks?: number;
 }
 
 export function fixture(options: FixtureOptions): Buffer {
   const { seconds = 12, handler = 'vide', placeIn, extraTrack, badOffset = false } = options;
   const place = Buffer.from(PLACE, 'latin1');
   const ftyp = box('ftyp', Buffer.from('isom', 'latin1'), words(0));
-  const mdat = box('mdat', Buffer.from(PICTURE + TRACK_SAMPLE, 'latin1'));
+  const held = PICTURE + (extraTrack ? TRACK_SAMPLE : '') + (options.leftover ?? '');
+  const mdat = box('mdat', Buffer.from(held, 'latin1'));
   const pictureAt = ftyp.length + 8;
-  const sampleAt = badOffset ? 5 : pictureAt + PICTURE.length;
 
   const tracks = [
-    track(
+    track({
       handler,
-      options.trackSeconds ?? seconds,
-      pictureAt,
-      PICTURE.length,
-      placeIn === 'trackUserData' ? [box('udta', box('\u00a9xyz', place))] : [],
-    ),
-    ...(extraTrack ? [track(extraTrack, seconds, sampleAt, TRACK_SAMPLE.length, [])] : []),
+      seconds: options.trackSeconds ?? seconds,
+      offset: badOffset ? 5 : pictureAt,
+      length: PICTURE.length,
+      extra: placeIn === 'trackUserData' ? [box('udta', box('\u00a9xyz', place))] : [],
+      twice: options.twice,
+      samples: options.statedSamples,
+      emptyChunks: options.emptyChunks,
+    }),
+    ...(extraTrack
+      ? [
+          track({
+            handler: extraTrack,
+            seconds,
+            offset: pictureAt + PICTURE.length,
+            length: TRACK_SAMPLE.length,
+          }),
+        ]
+      : []),
   ];
   const moov = box(
     'moov',
     header('mvhd', seconds),
     ...tracks,
+    ...(options.moreInMovie ?? []),
     ...(placeIn === 'movieUserData' ? [box('udta', box('\u00a9xyz', place))] : []),
     ...(placeIn === 'movieMeta' ? [box('meta', box('ilst', place))] : []),
   );

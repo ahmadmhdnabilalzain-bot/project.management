@@ -15,11 +15,14 @@ export interface Box {
   readonly end: number;
 }
 
+/** Far above what a recording holds; keeps a file of tiny boxes from filling the memory. */
+const MAX_BOXES = 4096;
+
 /** The boxes between two places. They must fill it exactly, so nothing can hide between them. */
 export function boxesIn(file: Buffer, from: number, to: number): Box[] {
   const found: Box[] = [];
   for (let start = from; start < to;) {
-    if (to - start < 8) throw new UnreadableMediaError();
+    if (found.length >= MAX_BOXES || to - start < 8) throw new UnreadableMediaError();
     let size = file.readUInt32BE(start);
     let header = 8;
     if (size === 1) {
@@ -39,9 +42,10 @@ export function boxesIn(file: Buffer, from: number, to: number): Box[] {
 
 export const childrenOf = (file: Buffer, box: Box): Box[] => boxesIn(file, box.body, box.end);
 
+/** The one child of a type: with two, the checks could read one and a player the other. */
 export function childOf(file: Buffer, box: Box, type: string): Box {
-  const child = childrenOf(file, box).find((one) => one.type === type);
-  if (child === undefined) throw new UnreadableMediaError();
+  const [child, ...others] = childrenOf(file, box).filter((one) => one.type === type);
+  if (child === undefined || others.length > 0) throw new UnreadableMediaError();
   return child;
 }
 

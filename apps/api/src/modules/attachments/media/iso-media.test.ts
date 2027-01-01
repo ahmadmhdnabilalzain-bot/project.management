@@ -35,6 +35,13 @@ describe('cleanIsoMedia: the place of recording', () => {
     expect(text(result.bytes)).toContain('PICTURE!');
   });
 
+  it('empties media data that no picture or sound sample points to', () => {
+    const result = cleaned(fixture({ leftover: PLACE }));
+
+    expect(text(result.bytes)).not.toContain(PLACE);
+    expect(text(result.bytes)).toContain('PICTURE!');
+  });
+
   it('leaves a file that holds nothing else unchanged', () => {
     const input = fixture({});
 
@@ -91,7 +98,16 @@ describe('cleanIsoMedia: what cannot be checked is refused', () => {
     ['a movie with no length', fixture({ seconds: 0 })],
     ['a movie with no picture or sound', fixture({ handler: 'text' })],
     ['two movie headers', Buffer.concat([fixture({}), box('moov')])],
-    ['samples outside the media data', fixture({ extraTrack: 'meta', badOffset: true })],
+    ['samples outside the media data', fixture({ badOffset: true })],
+    // Each of these would let a second, unchecked copy pass beside the checked one.
+    ['a track with two media boxes', fixture({ twice: 'mdia' })],
+    ['a track with two media information boxes', fixture({ twice: 'minf' })],
+    ['a track with two sample tables', fixture({ twice: 'stbl' })],
+    // Each of these would cost far more work than the size of the file.
+    ['a sample count far beyond the file', fixture({ statedSamples: 0xffffffff })],
+    ['a sample table with samples left over', fixture({ statedSamples: 2 })],
+    ['a table of more chunks than anything records', fixture({ emptyChunks: 200_001 })],
+    ['thousands of boxes', fixture({ moreInMovie: Array<Buffer>(5000).fill(box('free')) })],
   ])('%s', (_name, input) => {
     expect(cleanIsoMedia(input, 'video')).toEqual(refused);
   });
