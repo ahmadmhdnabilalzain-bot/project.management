@@ -56,3 +56,41 @@ export const VARIATION_ACTIONS = [
   'withdraw',
 ] as const;
 export type VariationAction = (typeof VARIATION_ACTIONS)[number];
+
+/** Where a departure from the specification was found (design variations §4.1). */
+export const DEVIATION_SOURCE_KINDS = [
+  'submittal_review',
+  'substitution_request',
+  'value_engineering',
+  'technical_query',
+  'sample_mismatch',
+  'unapproved_site',
+] as const;
+export type DeviationSourceKind = (typeof DEVIATION_SOURCE_KINDS)[number];
+
+export const DEVIATION_CATEGORIES = [
+  'material_substitution',
+  'dimension_or_tolerance',
+  'method',
+  'performance',
+  'finish_or_appearance',
+  'quality_grade',
+  'other',
+] as const;
+export type DeviationCategory = (typeof DEVIATION_CATEGORIES)[number];
+
+export const DEVIATION_SEVERITIES = ['minor', 'major', 'critical'] as const;
+export type DeviationSeverity = (typeof DEVIATION_SEVERITIES)[number];
+
+export const DEVIATION_STATUSES = [
+  'raised',
+  'under_assessment',
+  'awaiting_owner',
+  'accepted',
+  'rejected',
+  'ratified_as_variation',
+  'closed',
+  'withdrawn',
+  'superseded',
+] as const;
+export type DeviationStatus = (typeof DEVIATION_STATUSES)[number];
