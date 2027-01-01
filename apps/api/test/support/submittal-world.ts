@@ -221,7 +221,7 @@ export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   return response.json<SubmittalDetail>();
 }
 
-async function uploaded(revisionId: string): Promise<string> {
+export async function uploaded(revisionId: string): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
