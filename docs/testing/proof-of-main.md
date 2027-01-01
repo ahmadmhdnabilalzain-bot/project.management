@@ -129,8 +129,8 @@ All corrected in `docs/runbooks/first-administrator.md` on this branch.
 | F-4 | A drawing whose file the virus check refused stayed numbered, with no file and no reason. | Corrected in #572, waiting for review. Seen working in the running app. |
 | F-5 | No screen gives a company role (HR officer, timekeeper). | With the worker of the set-up screens. |
 | F-6 | `GET /api/health/details` refused every real sign-in. | Corrected in #554, waiting for review. |
-| F-7 | A person who may not see a page is told it "could not be loaded" and to contact support, in place of "Page not found": an inspection request, the meetings page, the two set-up pages. The refusal itself is right. | Open. Seen on the package `572b9ebf`. |
-| F-8 | On an Arabic page, free text written in English has no `dir="auto"`: its full stop shows on the left. Seen on the inspection request. | Open. Seen on the package `572b9ebf`. |
+| F-7 | A person who may not see a page is told it "could not be loaded" and to contact support, in place of "Page not found": an inspection request, the meetings page, the two set-up pages. The refusal itself is right. | Corrected in #578 at `d39dc27e`: seen on that build in English at 1440 and Arabic at 390, tab title included. Seen first on the package `572b9ebf`. |
+| F-8 | Recorded: English free text on an Arabic page shows its full stop on the left. | Withdrawn: not a fault. On the live page the text is isolated and reads left to right, full stop at its end. |
 
 ## Walk of the package `572b9ebf`
 
