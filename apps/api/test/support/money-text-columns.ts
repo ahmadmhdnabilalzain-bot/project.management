@@ -507,6 +507,33 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'eot_claims.status': { notFreeText: 'CHECK list' },
   'eot_claims.title_ar': { guardedBy: 'EotService.create and edit: MoneyGuard.checkAll' },
   'eot_claims.title_en': { guardedBy: 'EotService.create and edit: MoneyGuard.checkAll' },
+  'deviation_owner_rules.reserved_severities': {
+    notFreeText: 'a list of severities (CHECK constraint), copied from the policy by trigger',
+  },
+  'deviations.category': { notFreeText: 'CHECK list' },
+  'deviations.conditions': {
+    notFreeText: 'nothing writes it: the insert trigger keeps it NULL, no UPDATE grant',
+  },
+  'deviations.contract_kind': { notFreeText: 'CHECK keeps it main' },
+  'deviations.decision': { notFreeText: 'CHECK list' },
+  'deviations.description': { guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll' },
+  'deviations.discipline_code': {
+    guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll',
+  },
+  'deviations.end_reason': { guardedBy: 'DeviationService.end: MoneyGuard.checkAll' },
+  'deviations.lang': { notFreeText: 'CHECK list' },
+  'deviations.no_adjustment_reason': {
+    notFreeText: 'nothing writes it: the insert trigger keeps it NULL, no UPDATE grant',
+  },
+  'deviations.ref': { notFreeText: 'issued by NumberingService' },
+  'deviations.severity': { notFreeText: 'CHECK list' },
+  'deviations.source_kind': { notFreeText: 'CHECK list' },
+  'deviations.spec_section_ref': {
+    guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll',
+  },
+  'deviations.status': { notFreeText: 'CHECK list' },
+  'deviations.title_ar': { guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll' },
+  'deviations.title_en': { guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll' },
   'variations.cause': { notFreeText: 'CHECK list' },
   'variations.contract_kind': { notFreeText: 'CHECK keeps it main' },
   'variations.discipline_code': {

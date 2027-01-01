@@ -19,6 +19,13 @@ import { EotController } from './eot/eot.controller.js';
 import { EotReads } from './eot/eot.reads.js';
 import { EotRecords } from './eot/eot.records.js';
 import { EotService } from './eot/eot.service.js';
+import { DeviationCostController } from './deviation/deviation-cost.controller.js';
+import { DeviationCostService } from './deviation/deviation-cost.service.js';
+import { DeviationController } from './deviation/deviation.controller.js';
+import { DeviationService } from './deviation/deviation.service.js';
+import { deviationRegistration } from './deviation/deviation.registration.js';
+import { DeviationAssessmentService } from './deviation/deviation-assessment.service.js';
+import { DeviationWorkflow } from './deviation/deviation.workflow.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -36,7 +43,13 @@ import { VariationService } from './variation.service.js';
 /** Variations of a main contract (design `docs/design/variations-and-deviations.md`). */
 @Module({
   imports: [IdempotencyModule, WorkflowModule],
-  controllers: [VariationController, VariationMoneyController, EotController],
+  controllers: [
+    VariationController,
+    VariationMoneyController,
+    DeviationController,
+    DeviationCostController,
+    EotController,
+  ],
   providers: [
     VariationPriceStore,
     {
@@ -147,6 +160,45 @@ import { VariationService } from './variation.service.js';
       ) => new VariationMoneyService({ decisions, records, prices }),
     },
     {
+      provide: DeviationService,
+      inject: [VariationDecisions, VariationRecords, MoneyGuard, WorkflowEngineService],
+      useFactory: (
+        decisions: VariationDecisions,
+        records: VariationRecords,
+        moneyGuard: MoneyGuard,
+        engine: WorkflowEngineService,
+      ) => new DeviationService({ decisions, records, moneyGuard, engine }),
+    },
+    {
+      provide: DeviationAssessmentService,
+      inject: [
+        DeviationService,
+        VariationRecords,
+        MoneyGuard,
+        NumberingService,
+        WorkflowEngineService,
+      ],
+      useFactory: (
+        register: DeviationService,
+        records: VariationRecords,
+        moneyGuard: MoneyGuard,
+        numbering: NumberingService,
+        engine: WorkflowEngineService,
+      ) => new DeviationAssessmentService({ register, records, moneyGuard, numbering, engine }),
+    },
+    {
+      provide: DeviationWorkflow,
+      inject: [VariationReviewers, VariationRecords],
+      useFactory: (reviewers: VariationReviewers, records: VariationRecords) =>
+        new DeviationWorkflow(reviewers, records, systemClock),
+    },
+    {
+      provide: DeviationCostService,
+      inject: [VariationDecisions, VariationRecords],
+      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
+        new DeviationCostService({ decisions, records }),
+    },
+    {
       provide: VariationReads,
       inject: [VariationDecisions],
       useFactory: (decisions: VariationDecisions) => new VariationReads(decisions),
@@ -163,9 +215,11 @@ export class VariationsModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(VariationWorkflow) private readonly variations: VariationWorkflow,
+    @Inject(DeviationWorkflow) private readonly deviations: DeviationWorkflow,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(variationRegistration(this.variations));
+    this.workflows.register(deviationRegistration(this.deviations));
   }
 }

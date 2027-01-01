@@ -8,4 +8,7 @@ export const tableClasses: AreaTableClasses = {
   contract_approval_policies: 'CON',
   eot_claims: 'WSH',
   eot_claim_variation_links: 'WSH',
+  deviations: 'WSH',
+  deviation_commercial: 'CON',
+  deviation_owner_rules: 'WSH',
 };

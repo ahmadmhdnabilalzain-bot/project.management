@@ -43,6 +43,7 @@ export {
   activeContractorOf,
   activeEmployerOf,
   activeReviewerOf,
+  callerIsActive,
   conContractParty,
   conMoneySide,
   pmApp,

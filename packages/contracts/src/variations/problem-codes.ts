@@ -10,6 +10,10 @@ export const VARIATION_PROBLEM_CODES = {
   eotNotEditable: 'EOT_NOT_EDITABLE',
   eotNoticeKept: 'EOT_NOTICE_KEPT',
   weatherGroundNotConfigured: 'WEATHER_GROUND_NOT_CONFIGURED',
+  deviationAlreadyDecided: 'DEVIATION_ALREADY_DECIDED',
+  deviationLocationRequired: 'DEVIATION_LOCATION_REQUIRED',
+  deviationBaselineRequired: 'DEVIATION_BASELINE_REQUIRED',
+  deviationReviewerMissing: 'DEVIATION_REVIEWER_MISSING',
 } as const;
 
 export type VariationProblemCode =

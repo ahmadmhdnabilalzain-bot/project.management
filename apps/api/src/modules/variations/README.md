@@ -2,7 +2,7 @@
 
 The register of changes to a main contract and what each one costs (design
 [variations and deviations](../../../../../docs/design/variations-and-deviations.md),
-slices M13-1a and M13-2a).
+slices M13-1a, M13-2a and part of M13-3a).
 
 ## Money wall (L-086, L-090)
 
@@ -51,6 +51,29 @@ is recorded or it is submitted; a draft is the raising company's alone. It holds
   it yet (rule R-EOT-7).
 - Not built: delay event links (they need M04-5a), the determination and acceptance chain and the
   entry in the contract-date ledger (part 2).
+## The deviation register (`deviation/`)
+
+Departures from the specification. The register row (`deviations`, WSH) is read
+by every party; its cost effect (`deviation_commercial`, CON) by the employer and
+the contractor alone, and stated by the contractor while the row is `raised`.
+
+- The consultant and the contractor raise any kind; the owner's side and the
+  subcontractors only a mismatch with an approved sample
+  (`domain/raisable.ts`).
+- The raiser changes or withdraws its finding. A consultant on the contract
+  marks a duplicate.
+- A consultant on the contract starts the assessment (`deviation-assessment.service.ts`):
+  it states the gravity and the clause, the record is numbered `DEV-…`, and the
+  chain `05.deviation` begins. The design manager of the lead consultant decides;
+  the person who raised the finding does not.
+- The database sets `owner_approval_required` (trigger `deviations_keep_history`):
+  any cost, `critical`, an authority approval, value engineering, or the contract's
+  policy. The consultant cannot read the policy, so its two flags without money are
+  mirrored into `deviation_owner_rules`.
+- The owner's step needs a signature that cannot be made yet, so such a deviation
+  stays at `awaiting_owner`.
+- Conversion to a variation, closing, conditions of an acceptance and baseline
+  links are not built. `closingBlock` is the closing rule, tested and not yet called.
 
 ## Where to look
 
@@ -68,6 +91,5 @@ and every response carries a request id that the logs repeat.
 
 ## Not here yet
 
-Prior approval and the emergency path, deviations (M13-3a), extensions of time
-(M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
+Prior approval and the emergency path, closing a deviation, extensions of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
 clarification pause wait for the engine work (P-ENG2).

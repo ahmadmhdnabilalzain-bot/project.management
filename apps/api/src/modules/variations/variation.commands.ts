@@ -43,10 +43,10 @@ export class VariationCommands {
     private readonly decisions: Pick<VariationDecisions, 'may'>,
   ) {}
 
-  run(
+  run<T extends { readonly rowVersion: number }>(
     { caller, scope, headers }: VariationCommand,
     route: VariationRoute,
-    work: (tx: TenantTransaction) => Promise<{ readonly rowVersion: number }>,
+    work: (tx: TenantTransaction) => Promise<T>,
   ): Promise<VariationCommandResult> {
     if (!this.decisions.may(caller, route.permission)) throw variationForbidden();
     const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');

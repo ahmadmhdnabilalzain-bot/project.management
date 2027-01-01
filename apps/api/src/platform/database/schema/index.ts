@@ -213,3 +213,8 @@ export {
   eotClaim,
   eotClaimVariationLink,
 } from '../../../modules/variations/eot/persistence/schema.js';
+export {
+  deviation,
+  deviationCommercial,
+  deviationOwnerRule,
+} from '../../../modules/variations/deviation/persistence/schema.js';
