@@ -17,6 +17,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  unique,
 } from 'drizzle-orm/pg-core';
 import { grtDefinerPolicy, grtWritePolicies } from '../../grants/grt-table.js';
 import { currentPartyOrgId, currentProjectId } from './current-scope.js';
@@ -211,6 +212,8 @@ export const grtAttachments = pgTable(
         .on(table.createdAt)
         .where(sql`${table.status} = 'pending_upload'`),
       index('grt_attachments_record_idx').on(table.tenantId, table.recordType, table.recordId),
+      // Lets a module's table of file roles name a file of that very record, never another's.
+      unique('grt_attachments_parent_uq').on(table.tenantId, table.recordId, table.id),
       uniqueIndex('grt_attachments_storage_key_uq').on(table.storageKey),
       check('grt_attachments_status_valid', sql`${table.status} in (${statusList})`),
       check('grt_attachments_origin_valid', sql`${table.origin} in (${originList})`),

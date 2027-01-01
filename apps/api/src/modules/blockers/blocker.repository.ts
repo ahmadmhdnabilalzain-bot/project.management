@@ -1,5 +1,6 @@
-import { and, asc, count, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import type { BlockerCauseClass } from '@pm/contracts';
+import { distinctDisciplines } from '@pm/policy';
+import { and, asc, count, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -387,7 +388,10 @@ export class BlockerRepository extends BlockerProjectReads {
     };
   }
 
-  /** The discipline codes among the visible blockers, for the register's trade filter. */
+  /**
+   * The disciplines among the visible blockers, for the register's trade filter: one entry each,
+   * in one of the spellings that stand on the records.
+   */
   async disciplines(
     tx: TenantTransaction,
     projectId: string,
@@ -398,7 +402,7 @@ export class BlockerRepository extends BlockerProjectReads {
       .from(blockers)
       .where(and(visible(projectId, visibility), isNotNull(blockers.discipline)))
       .orderBy(asc(blockers.discipline));
-    return rows.flatMap((row) => row.discipline ?? []);
+    return distinctDisciplines(rows.flatMap((row) => row.discipline ?? []));
   }
 
   /**
