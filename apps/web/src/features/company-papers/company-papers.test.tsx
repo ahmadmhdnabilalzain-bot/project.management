@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { seriousViolations } from '../../test/axe';
@@ -76,6 +76,14 @@ describe('staff papers', () => {
     await userEvent.type(dialog.getByRole('textbox', { name: /Name/ }), 'Sami Haddad');
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Company' }), SUB_ID);
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: /Job/ }), 'Site engineer');
+    // Neither set of rules is guessed for a person: both have to be chosen.
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(server.sent('createPersonRecord')).toHaveLength(0);
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: /Emirate rules/ }), 'dubai');
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: /Residency/ }),
+      'expatriate',
+    );
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
 
     expect(server.sent('createPersonRecord')[0]?.body).toMatchObject({
@@ -135,7 +143,38 @@ describe('staff papers', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save and submit' }));
 
     expect(await dialog.findByText(/renewal is already open/)).toBeVisible();
+    expect(dialog.getByText('Nothing was saved.')).toBeVisible();
+    expect(dialog.queryByText(/page could not be shown/i)).toBeNull();
     expect(dialog.getByRole('textbox', { name: /Number/ })).toHaveValue('Y1234567');
+  });
+
+  it('leaves_focus_on_the_papers_when_the_renewed_row_loses_its_button', async () => {
+    await open(PERSON, { papersAfterSubmit: [passport({ state: 'superseded' })] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew Passport' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox', { name: /Number/ }), 'Y1234567');
+    await userEvent.type(dialog.getByLabelText(/Expiry date/), '2031-05-01');
+    dialog.getByRole('button', { name: 'Save and submit' }).focus();
+    await userEvent.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Papers' })).toHaveFocus();
+    });
+  });
+
+  it('draws_no_footer_under_a_table_with_nothing_more_to_show', async () => {
+    await open('/company/people');
+    const table = await screen.findByRole('table', { name: 'Staff papers' });
+
+    expect(table.parentElement?.querySelector(':scope > .border-t')).toBeNull();
+  });
+
+  it('says_the_names_could_not_be_loaded_instead_of_leaving_them_blank', async () => {
+    await open('/company/people', {
+      refuses: { operationId: 'listHeldCompanies', status: 500, code: 'INTERNAL_ERROR' },
+    });
+
+    expect(await screen.findByText('This could not be loaded')).toBeVisible();
   });
 
   it('offers_no_change_to_somebody_who_may_only_read', async () => {
@@ -170,6 +209,32 @@ describe('company papers', () => {
       expiryDate: '2031-05-01',
     });
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('a subcontractor that left the project', () => {
+  it('keeps_its_name_and_takes_no_new_records', async () => {
+    await open('/company/papers', {
+      subcontractorHasLeft: true,
+      company: [licence({ companyOrganisationId: SUB_ID, referenceNo: 'DED-2002' })],
+    });
+
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Company' }), SUB_ID);
+
+    expect(await screen.findByText('DED-2002')).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Delta Steel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add a company paper|Renew/ })).toBeNull();
+  });
+
+  it('is_named_for_its_people_and_not_offered_for_a_new_one', async () => {
+    await open('/company/people', { subcontractorHasLeft: true });
+    expect(await screen.findByText('Delta Steel')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add a person' }));
+
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('combobox', { name: 'Company' }),
+    ).toBeNull();
   });
 });
 

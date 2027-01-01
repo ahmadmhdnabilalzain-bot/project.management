@@ -83,6 +83,10 @@ export const licence = (
 export interface FakePapers {
   readonly people?: readonly PersonRecordResponse[];
   readonly papers?: readonly PersonDocumentResponse[];
+  /** The person's papers once something was submitted. */
+  readonly papersAfterSubmit?: readonly PersonDocumentResponse[];
+  /** The held subcontractor has left the project. */
+  readonly subcontractorHasLeft?: boolean;
   readonly company?: readonly CompanyDocumentResponse[];
   readonly expiry?: readonly ExpiryItem[];
   /** Refuses the call of this operation. */
@@ -128,7 +132,13 @@ export function fakePapers(server: FakePapers = {}) {
       case 'createPersonRecord':
         return answer(201, person());
       case 'listPersonDocuments':
-        return answer(200, page(server.papers ?? [passport()]));
+        return answer(
+          200,
+          page(
+            (sent('submitPersonDocument').length > 0 ? server.papersAfterSubmit : undefined) ??
+              server.papers ?? [passport()],
+          ),
+        );
       case 'listCompanyDocuments':
         return answer(
           200,
@@ -143,8 +153,20 @@ export function fakePapers(server: FakePapers = {}) {
       case 'listHeldCompanies':
         return answer(200, {
           data: [
-            { organisationId: TEST_ORGANISATION_ID, name: 'Gulf Build', nameAr: null, own: true },
-            { organisationId: SUB_ID, name: 'Delta Steel', nameAr: 'دلتا للحديد', own: false },
+            {
+              organisationId: TEST_ORGANISATION_ID,
+              name: 'Gulf Build',
+              nameAr: null,
+              own: true,
+              current: true,
+            },
+            {
+              organisationId: SUB_ID,
+              name: 'Delta Steel',
+              nameAr: 'دلتا للحديد',
+              own: false,
+              current: server.subcontractorHasLeft !== true,
+            },
           ],
         });
       case 'listDocumentTypes':

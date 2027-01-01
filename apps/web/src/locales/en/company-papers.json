@@ -93,5 +93,6 @@
   "choose": "Choose one",
   "required": "Fill in this field.",
   "failed": "This could not be saved",
+  "notSaved": "Nothing was saved.",
   "loadFailed": "This could not be loaded"
 }

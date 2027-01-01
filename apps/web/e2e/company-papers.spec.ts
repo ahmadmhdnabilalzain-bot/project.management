@@ -93,8 +93,14 @@ async function open(page: Page) {
     const json = path.endsWith('/held-companies')
       ? {
           data: [
-            { organisationId: COMPANY.organisationId, name: COMPANY.name, nameAr: null, own: true },
-            { ...SUB, own: false },
+            {
+              organisationId: COMPANY.organisationId,
+              name: COMPANY.name,
+              nameAr: null,
+              own: true,
+              current: true,
+            },
+            { ...SUB, own: false, current: true },
           ],
         }
       : path.endsWith('/document-types')

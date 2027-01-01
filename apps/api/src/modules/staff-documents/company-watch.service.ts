@@ -47,14 +47,24 @@ export class CompanyWatchService {
     });
   }
 
-  /** The caller's company, and the record-only ones a main contractor holds papers for. */
+  /**
+   * The caller's company, the record-only ones a main contractor holds papers for, and any other
+   * company its own records still name, so that a company that left a project keeps its name.
+   */
   async held(actor: CompanyActor): Promise<HeldCompanies> {
     return this.database.withScope(companyScope(actor), async (tx) => {
       // The holder rule of the database (`company_document_rules`), read instead of enforced.
+      // The two record tables are read in the caller's scope: row security keeps them to its own.
       const { rows } = await tx.execute(sql`
-        select o.id, o.legal_name_en as name, o.legal_name_ar as name_ar
+        with named as (
+          select employer_org_id as id from person_record
+           union
+          select company_org_id from company_document where deleted_at is null
+        )
+        select o.id, o.legal_name_en as name, o.legal_name_ar as name_ar,
+               held.current
           from organisations o
-         where o.id = ${actor.orgId}
+         cross join lateral (select o.id = ${actor.orgId}
             or (exists (
                   select 1 from participants holder
                     join participants company on company.tenant_id = holder.tenant_id
@@ -67,15 +77,22 @@ export class CompanyWatchService {
                 and not exists (
                   select 1 from participants p
                    where p.organisation_id = o.id and p.access_mode <> 'record_only'
-                     and p.status <> 'removed' and p.deleted_at is null))
+                     and p.status <> 'removed' and p.deleted_at is null)) as current) held
+         where held.current or o.id in (select id from named)
          order by (o.id = ${actor.orgId}) desc, o.legal_name_en, o.id`);
-      const found = rows as { id: string; name: string; name_ar: string | null }[];
+      const found = rows as {
+        id: string;
+        name: string;
+        name_ar: string | null;
+        current: boolean;
+      }[];
       return {
         data: found.map((row) => ({
           organisationId: row.id,
           name: row.name,
           nameAr: row.name_ar,
           own: row.id === actor.orgId,
+          current: row.current,
         })),
       };
     });

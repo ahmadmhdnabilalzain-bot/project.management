@@ -1,8 +1,4 @@
-import {
-  PERSON_EMIRATE_PROFILES,
-  RESIDENCY_REGIMES,
-  type PersonRecordResponse,
-} from '@pm/contracts';
+import type { PersonRecordResponse } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +9,7 @@ import { FormDialog } from './form-dialog';
 import { JobFields, type Job, isComplete } from './job-fields';
 import { PaperDialog, type PaperRequest } from './paper-dialog';
 import { PaperTable } from './paper-table';
-import { ShowMore, Stack } from './parts';
+import { NamesError, ShowMore, Stack, useFocusWhenOpenerGone } from './parts';
 import { PEOPLE_PATH } from './paths';
 import {
   useChangePerson,
@@ -40,6 +36,7 @@ function Person({ personId }: { readonly personId: string }) {
   const words = usePaperWords();
   const [request, setRequest] = useState<PaperRequest>();
   const [isEditing, setEditing] = useState(false);
+  const list = useFocusWhenOpenerGone(request !== undefined);
   useDocumentTitle(person.data?.fullName ?? t('people.title'));
 
   if (person.isPending) return <Skeleton />;
@@ -92,6 +89,7 @@ function Person({ personId }: { readonly personId: string }) {
           </>
         }
       />
+      <NamesError />
       {papers.isPending ? (
         <Skeleton />
       ) : papers.data === undefined ? (
@@ -103,7 +101,13 @@ function Person({ personId }: { readonly personId: string }) {
       ) : papers.rows.length === 0 ? (
         <EmptyState headingLevel={2} title={t('person.none')} />
       ) : (
-        <>
+        <div
+          ref={list}
+          role="group"
+          aria-label={t('person.papers')}
+          tabIndex={-1}
+          className="flex flex-col gap-4"
+        >
           <PaperTable
             caption={t('person.papers')}
             papers={papers.rows}
@@ -116,7 +120,7 @@ function Person({ personId }: { readonly personId: string }) {
             }}
           />
           <ShowMore list={papers} />
-        </>
+        </div>
       )}
       {request && (
         <PaperDialog
@@ -151,8 +155,8 @@ function EditJob({
   const change = useChangePerson(record.id);
   const [job, setJob] = useState<Job>({
     staffRoleId: record.staffRoleId ?? '',
-    emirateProfile: record.emirateProfile ?? PERSON_EMIRATE_PROFILES[0],
-    residencyRegime: record.residencyRegime ?? RESIDENCY_REGIMES[0],
+    emirateProfile: record.emirateProfile ?? '',
+    residencyRegime: record.residencyRegime ?? '',
   });
   const [isMissing, setMissing] = useState(false);
   return (

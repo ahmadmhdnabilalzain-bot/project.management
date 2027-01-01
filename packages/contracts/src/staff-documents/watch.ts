@@ -39,6 +39,8 @@ export const heldCompanySchema = z.object({
   nameAr: z.string().nullable(),
   /** The caller's own company; the others have no login and are held by it. */
   own: z.boolean(),
+  /** Records can be added for it. `false`: only named by records made before it left. */
+  current: z.boolean(),
 });
 export type HeldCompany = z.infer<typeof heldCompanySchema>;
 export const heldCompaniesSchema = z.object({ data: z.array(heldCompanySchema) });

@@ -94,7 +94,12 @@ export function PaperTable({
         ]}
       />
       {changes.submit.error !== null && (
-        <ErrorState title={t('failed')} error={changes.submit.error} headingLevel={3} />
+        <ErrorState
+          title={t('failed')}
+          description={t('notSaved')}
+          error={changes.submit.error}
+          headingLevel={3}
+        />
       )}
     </>
   );

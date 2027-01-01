@@ -2,6 +2,9 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ACTIVITY, HOLDER, PLACE, newFake, server, type Fake } from './blockers-server';
 import { PROJECT, seriousViolations } from './support';
 
+/** A week ahead: the form refuses a date that has passed. */
+const NEEDED_BY = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+
 /**
  * A blocker written where there is no signal (docs/design/offline-drafts.md): a real browser, the
  * network cut under it, and IndexedDB as it is on a phone.
@@ -18,7 +21,7 @@ async function fill(page: Page, title: string) {
   await page.getByLabel('Activity').selectOption(ACTIVITY);
   await page.getByLabel(/^Reason/).selectOption('preceding_work');
   await page.getByLabel('Impact').selectOption('stopped');
-  await page.getByLabel(/^Needed by/).fill('2026-12-30');
+  await page.getByLabel(/^Needed by/).fill(NEEDED_BY);
 }
 
 const waiting = (page: Page) => page.getByRole('region', { name: 'Waiting to be sent' });
@@ -61,7 +64,7 @@ test('a person limited to places names one, and who holds it where no activity s
   await page.getByLabel('Title in English').fill('No access to the level');
   await page.getByLabel(/^Reason/).selectOption('third_party');
   await page.getByLabel('Impact').selectOption('stopped');
-  await page.getByLabel(/^Needed by/).fill('2026-12-30');
+  await page.getByLabel(/^Needed by/).fill(NEEDED_BY);
   await raise(page);
   // The place and the company are both asked for.
   await expect(page.getByText('Choose a place or an activity')).toBeVisible();

@@ -6,7 +6,7 @@ import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { PaperDialog, type PaperRequest } from './paper-dialog';
 import { PaperTable } from './paper-table';
-import { ShowMore, Stack } from './parts';
+import { NamesError, ShowMore, Stack, useFocusWhenOpenerGone } from './parts';
 import { useCompany, useCompanyPapers, usePaperChanges } from './queries';
 import { usePaperWords } from './words';
 
@@ -26,7 +26,10 @@ function Papers() {
   const papers = useCompanyPapers(company);
   const changes = usePaperChanges('company');
   const [request, setRequest] = useState<PaperRequest>();
-  const mayCreate = may('company_document:create');
+  // Nothing new is recorded for a company that left the project; what is held stays readable.
+  const hasLeft = words.companies.some((each) => each.organisationId === company && !each.current);
+  const mayCreate = may('company_document:create') && !hasLeft;
+  const list = useFocusWhenOpenerGone(request !== undefined);
   return (
     <Stack>
       <PageHeader
@@ -61,6 +64,7 @@ function Papers() {
           }}
         />
       )}
+      <NamesError />
       {papers.isPending ? (
         <Skeleton />
       ) : papers.data === undefined ? (
@@ -72,7 +76,13 @@ function Papers() {
       ) : papers.rows.length === 0 ? (
         <EmptyState headingLevel={2} title={t('company.none')} />
       ) : (
-        <>
+        <div
+          ref={list}
+          role="group"
+          aria-label={t('company.title')}
+          tabIndex={-1}
+          className="flex flex-col gap-4"
+        >
           <PaperTable
             caption={t('company.title')}
             papers={papers.rows}
@@ -85,7 +95,7 @@ function Papers() {
             }}
           />
           <ShowMore list={papers} />
-        </>
+        </div>
       )}
       {request && (
         <PaperDialog

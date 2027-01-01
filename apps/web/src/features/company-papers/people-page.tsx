@@ -1,4 +1,3 @@
-import { PERSON_EMIRATE_PROFILES, RESIDENCY_REGIMES } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +15,7 @@ import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { FormDialog } from './form-dialog';
 import { JobFields, type Job, isComplete } from './job-fields';
-import { ShowMore, Stack } from './parts';
+import { NamesError, ShowMore, Stack } from './parts';
 import { PERSON_PATH } from './paths';
 import { useAddPerson, useCompany, usePeople } from './queries';
 import { usePaperWords } from './words';
@@ -51,6 +50,7 @@ function People() {
           )
         }
       />
+      <NamesError />
       {people.isPending ? (
         <Skeleton />
       ) : people.data === undefined ? (
@@ -123,7 +123,7 @@ function People() {
               },
             },
           ]}
-          footer={<ShowMore list={people} />}
+          footer={people.hasNextPage && <ShowMore list={people} />}
         />
       )}
       {isAdding && (
@@ -145,8 +145,8 @@ function AddPerson({ onClose }: { readonly onClose: () => void }) {
   const [employer, setEmployer] = useState(organisationId);
   const [job, setJob] = useState<Job>({
     staffRoleId: '',
-    emirateProfile: PERSON_EMIRATE_PROFILES[0],
-    residencyRegime: RESIDENCY_REGIMES[0],
+    emirateProfile: '',
+    residencyRegime: '',
   });
   const [isMissing, setMissing] = useState(false);
   return (

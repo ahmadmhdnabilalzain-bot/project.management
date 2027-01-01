@@ -51,7 +51,12 @@ export function FormDialog({
       >
         {children}
         {error !== null && error !== undefined && (
-          <ErrorState title={t('failed')} error={error} headingLevel={3} />
+          <ErrorState
+            title={t('failed')}
+            description={t('notSaved')}
+            error={error}
+            headingLevel={3}
+          />
         )}
       </form>
     </Dialog>

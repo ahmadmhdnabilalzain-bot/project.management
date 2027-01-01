@@ -20,7 +20,17 @@ export function usePaperWords() {
   return {
     types: types.data ?? [],
     roles: roles.data ?? [],
+    /** Every company a record names, the ones that left the project included. */
     companies: companies.data ?? [],
+    /** The ones a new record can be made for. */
+    currentCompanies: (companies.data ?? []).filter((company) => company.current),
+    /** A read behind the names failed: say so, rather than show blanks. */
+    failure: types.error ?? roles.error ?? companies.error,
+    retry: () => {
+      void types.refetch();
+      void roles.refetch();
+      void companies.refetch();
+    },
     named,
     typeName: (id: string) => named(types.data?.find((type) => type.id === id)),
     typeByCode: (code: string) => named(types.data?.find((type) => type.code === code)),

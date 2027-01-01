@@ -356,6 +356,39 @@ describe('what the screens read across a company’s papers', () => {
     const plain = (await enabling.get('held-companies')).body.data as unknown as { own: boolean }[];
     expect(plain.map((row) => row.own)).toEqual([true]);
   });
+
+  it('still names a company it holds records of, after that company leaves the project', async () => {
+    const holder = await world.signedIn(['hr_officer']);
+    const withPerson = await world.recordOnlySubcontractor();
+    const withPaper = await world.recordOnlySubcontractor();
+    const withNothing = await world.recordOnlySubcontractor();
+    await world.newPerson(holder, { employerOrganisationId: withPerson });
+    const paper = await holder.post('company-documents', {
+      documentTypeId: await world.typeId('O-CLASS-DM'),
+      companyOrganisationId: withPaper,
+      expiryDate: '2030-01-01',
+    });
+    expect(paper.status, paper.text).toBe(201);
+    await world.run(
+      `update participants set status = 'removed' where organisation_id = any($1::uuid[])`,
+      [[withPerson, withPaper, withNothing]],
+    );
+
+    const listed = (await holder.get('held-companies')).body.data as unknown as {
+      organisationId: string;
+      current: boolean;
+    }[];
+    const current = new Map(listed.map((row) => [row.organisationId, row.current]));
+
+    expect(current.get(holder.who.organisationId)).toBe(true);
+    expect(current.get(withPerson)).toBe(false);
+    expect(current.get(withPaper)).toBe(false);
+    // Nothing is held of it, so there is nothing to name.
+    expect(current.has(withNothing)).toBe(false);
+    // Another company's records name nobody to this one.
+    const stranger = await world.signedIn(['hr_officer']);
+    expect((await stranger.get('held-companies')).text).not.toContain(withPerson);
+  });
 });
 
 describe('company documents', () => {

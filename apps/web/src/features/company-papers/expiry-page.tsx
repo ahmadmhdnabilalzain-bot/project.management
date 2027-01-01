@@ -12,7 +12,7 @@ import {
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { daysUntil } from './paper-state';
-import { ShowMore, Stack } from './parts';
+import { NamesError, ShowMore, Stack } from './parts';
 import { PAPERS_PATH, PERSON_PATH } from './paths';
 import { useCompany, useExpiryWatch } from './queries';
 import { usePaperWords } from './words';
@@ -45,6 +45,7 @@ function Expiry() {
   return (
     <Stack>
       <PageHeader isMain title={t('expiry.title')} description={t('expiry.description')} />
+      <NamesError />
       {watch.isPending ? (
         <Skeleton />
       ) : watch.data === undefined ? (

@@ -7,13 +7,15 @@ import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui';
 import { usePaperWords } from './words';
 
+/** What the form holds: a rule set not chosen yet is `''`, never a guess. */
 export interface Job {
   readonly staffRoleId: string;
-  readonly emirateProfile: NonNullable<PersonRecordResponse['emirateProfile']>;
-  readonly residencyRegime: NonNullable<PersonRecordResponse['residencyRegime']>;
+  readonly emirateProfile: NonNullable<PersonRecordResponse['emirateProfile']> | '';
+  readonly residencyRegime: NonNullable<PersonRecordResponse['residencyRegime']> | '';
 }
 
-export const isComplete = (job: Job) => job.staffRoleId !== '';
+export const isComplete = (job: Job) =>
+  job.staffRoleId !== '' && job.emirateProfile !== '' && job.residencyRegime !== '';
 
 /** What only the holder knows of a person: the job, and the rules that follow from it. */
 export function JobFields({
@@ -31,11 +33,11 @@ export function JobFields({
   const words = usePaperWords();
   return (
     <>
-      {employer && words.companies.length > 1 && (
+      {employer && words.currentCompanies.length > 1 && (
         <Select
           label={t('people.company')}
           value={employer.value}
-          options={words.companies.map((company) => ({
+          options={words.currentCompanies.map((company) => ({
             value: company.organisationId,
             label: words.companyName(company.organisationId),
           }))}
@@ -57,7 +59,10 @@ export function JobFields({
       />
       <Select
         label={t('person.profile')}
+        required
+        placeholder={t('choose')}
         value={job.emirateProfile}
+        error={isMissing && job.emirateProfile === '' ? t('required') : undefined}
         options={PERSON_EMIRATE_PROFILES.map((value) => ({
           value,
           label: t(`person.profiles.${value}`),
@@ -68,7 +73,10 @@ export function JobFields({
       />
       <Select
         label={t('person.regime')}
+        required
+        placeholder={t('choose')}
         value={job.residencyRegime}
+        error={isMissing && job.residencyRegime === '' ? t('required') : undefined}
         options={RESIDENCY_REGIMES.map((value) => ({
           value,
           label: t(`person.regimes.${value}`),
