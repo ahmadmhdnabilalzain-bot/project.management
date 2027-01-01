@@ -38,7 +38,6 @@ export class IssueService {
     expectedRowVersion: number,
   ): Promise<Tender> {
     const { tenders, repository } = this.deps;
-    await tenders.lock(tx, tenderId);
     const draft = await tenders.requireEditable(
       tx,
       caller,
