@@ -43,7 +43,8 @@
       "assigned": "Assigned",
       "rectified": "Repaired",
       "verified": "Checked",
-      "accepted": "Accepted"
+      "accepted": "Accepted",
+      "waived": "Waived by the client"
     }
   },
   "round": {
@@ -287,5 +288,12 @@
     "rectified": "Reported repaired",
     "closed": "Closed",
     "verified": "Prevention confirmed"
+  },
+  "waive": {
+    "open": "Waive",
+    "title": "Waive this snag",
+    "reason": "Why it is accepted as it is",
+    "save": "Waive snag",
+    "fact": "Waived by the client on {{date}}"
   }
 }

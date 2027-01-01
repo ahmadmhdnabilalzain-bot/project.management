@@ -12,6 +12,7 @@ import { disciplineOf } from '../document-control/disciplines';
 import { useNames } from '../quality/names';
 import { NodePath } from '../quality/node-path';
 import { Fact } from './fact';
+import { NoteDialog } from './ncr-step-dialogs';
 import { AssignDialog } from './assign-dialog';
 import { CommandError } from './command-error';
 import { DecisionCard } from './decision-card';
@@ -56,16 +57,17 @@ function Record({ snag, projectId }: { readonly snag: SnagDetail; readonly proje
   const can = useCan();
   const choices = useSnagChoices(user, projectId);
   const command = useSnagCommand(user, projectId, snag.id);
-  const [asking, setAsking] = useState<'edit' | 'assign'>();
+  const [asking, setAsking] = useState<'edit' | 'assign' | 'waive'>();
   const discipline = disciplineOf(snag.disciplineCode);
+  const isFinished = snag.status === 'accepted' || snag.status === 'waived';
   const mayAddPhoto =
-    snag.status !== 'accepted' &&
+    !isFinished &&
     (can('snag:fix') || can('snag:create')) &&
     [snag.ownerOrgId, snag.fixingOrgId].includes(user.organisationId);
   const close = () => {
     setAsking(undefined);
   };
-  const ask = (next: 'edit' | 'assign') => {
+  const ask = (next: 'edit' | 'assign' | 'waive') => {
     command.reset();
     setAsking(next);
   };
@@ -94,6 +96,16 @@ function Record({ snag, projectId }: { readonly snag: SnagDetail; readonly proje
                 }}
               >
                 {t('snag.edit')}
+              </Button>
+            )}
+            {snag.actions.includes('waive') && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  ask('waive');
+                }}
+              >
+                {t('waive.open')}
               </Button>
             )}
             {snag.actions.includes('assign') && choices.data && (
@@ -134,6 +146,11 @@ function Record({ snag, projectId }: { readonly snag: SnagDetail; readonly proje
         </Fact>
         <Fact label={t('snag.priority')}>{t('snag.priorityValue', { value: snag.priority })}</Fact>
         <Fact label={t('snag.criticality')}>{t(`snag.criticalityOption.${snag.criticality}`)}</Fact>
+        {snag.waivedReason !== null && snag.waivedAt !== null && (
+          <Fact label={t('waive.fact', { date: format.date(new Date(snag.waivedAt)) })}>
+            <bdi>{snag.waivedReason}</bdi>
+          </Fact>
+        )}
         {snag.description && (
           <Fact label={t('snag.details')}>
             <bdi>{snag.description}</bdi>
@@ -149,22 +166,25 @@ function Record({ snag, projectId }: { readonly snag: SnagDetail; readonly proje
           mayAdd={mayAddPhoto}
         />
         <div className="flex min-w-0 flex-col gap-4">
-          {snag.openStep && snag.status !== 'open' && snag.status !== 'accepted' && (
-            <DecisionCard
-              key={snag.status}
-              title={t(`decision.${snag.status}.title`)}
-              body={t(`decision.${snag.status}.body`)}
-              passLabel={t(`decision.${snag.status}.pass`)}
-              commentHint={t('decision.commentHint')}
-              canReturn={snag.status !== 'assigned'}
-              isBusy={command.isPending}
-              onDecide={(body) => {
-                if (snag.openStep) run({ kind: 'decide', step: snag.openStep, body });
-              }}
-            >
-              <CommandError error={decided} />
-            </DecisionCard>
-          )}
+          {snag.openStep &&
+            snag.status !== 'open' &&
+            snag.status !== 'accepted' &&
+            snag.status !== 'waived' && (
+              <DecisionCard
+                key={snag.status}
+                title={t(`decision.${snag.status}.title`)}
+                body={t(`decision.${snag.status}.body`)}
+                passLabel={t(`decision.${snag.status}.pass`)}
+                commentHint={t('decision.commentHint')}
+                canReturn={snag.status !== 'assigned'}
+                isBusy={command.isPending}
+                onDecide={(body) => {
+                  if (snag.openStep) run({ kind: 'decide', step: snag.openStep, body });
+                }}
+              >
+                <CommandError error={decided} />
+              </DecisionCard>
+            )}
           <History history={snag.history} />
         </div>
       </div>
@@ -184,6 +204,19 @@ function Record({ snag, projectId }: { readonly snag: SnagDetail; readonly proje
           onClose={close}
           onSave={(body) => {
             run({ kind: 'edit', body });
+          }}
+        />
+      )}
+      {asking === 'waive' && (
+        <NoteDialog
+          title={t('waive.title')}
+          label={t('waive.reason')}
+          saveLabel={t('waive.save')}
+          isBusy={command.isPending}
+          error={command.error}
+          onClose={close}
+          onSave={(reason) => {
+            run({ kind: 'waive', body: { reason } });
           }}
         />
       )}

@@ -19,6 +19,8 @@ import {
   type SnagLists,
   type SnagPage,
   type SnagStatus,
+  type WaiveSnagRequest,
+  waiveSnagRoute,
   type StepDecisionBody,
 } from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -120,6 +122,7 @@ export function useSnag(scope: ProjectScope, projectId: string, snagId: string) 
 export type SnagCommand =
   | { readonly kind: 'edit'; readonly body: EditSnagRequest }
   | { readonly kind: 'assign'; readonly body: AssignSnagRequest }
+  | { readonly kind: 'waive'; readonly body: WaiveSnagRequest }
   | {
       readonly kind: 'decide';
       readonly step: { readonly stepId: string; readonly rowVersion: number };
@@ -145,6 +148,14 @@ export function useSnagCommand(scope: ProjectScope, projectId: string, snagId: s
           return;
         case 'assign':
           await client.call(assignSnagRoute, {
+            params,
+            ifMatch: rowVersion,
+            body: command.body,
+            idempotencyKey: keyFor([snagId, rowVersion, command]),
+          });
+          return;
+        case 'waive':
+          await client.call(waiveSnagRoute, {
             params,
             ifMatch: rowVersion,
             body: command.body,

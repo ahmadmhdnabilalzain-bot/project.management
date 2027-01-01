@@ -157,6 +157,40 @@ describe('one snag', () => {
     });
   });
 
+  it('waives_only_with_a_reason', async () => {
+    const user = userEvent.setup();
+    const { client, call } = server(snag({ actions: ['waive'] }));
+    await renderApp({ path: ONE, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Waive' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Waive snag' }));
+    expect(sent(call, 'waiveSnag')).toHaveLength(0);
+    await user.type(
+      within(dialog).getByLabelText('Why it is accepted as it is'),
+      'Hidden by the ceiling.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Waive snag' }));
+    await waitFor(() => {
+      expect(sent(call, 'waiveSnag')[0]).toMatchObject({
+        ifMatch: 1,
+        body: { reason: 'Hidden by the ceiling.' },
+      });
+    });
+  });
+
+  it('shows_a_waived_snag_as_the_clients_decision_not_a_repair', async () => {
+    const waived = snag({
+      status: 'waived',
+      waivedAt: '2026-03-02T08:00:00.000Z',
+      waivedReason: 'Hidden by the ceiling.',
+    });
+    await renderApp({ path: ONE, apiClient: server(waived).client });
+    expect(await screen.findByText('Hidden by the ceiling.')).toBeInTheDocument();
+    expect(screen.getByText(/Waived by the client on/)).toBeInTheDocument();
+    expect(screen.queryByText('Repaired')).not.toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it('offers_only_what_the_server_says_the_reader_may_do', async () => {
     await renderApp({ path: ONE, apiClient: server().client });
     // The photos load with the choices: what they would offer has had its chance to show.
