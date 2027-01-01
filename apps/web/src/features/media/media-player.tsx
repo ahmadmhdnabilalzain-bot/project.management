@@ -91,7 +91,7 @@ function Player({ url, kind, contentType, name, onRetry }: MediaPlayerProps) {
     <div className="flex w-full flex-col gap-2">
       {/* A recording taken on site has no captions to offer. */}
       {kind === 'video' ? (
-        <video {...shown} playsInline className="max-h-[70vh] w-full rounded-card bg-black" />
+        <video {...shown} playsInline className="max-h-[70vh] w-full rounded-card bg-surface-2" />
       ) : (
         <audio {...shown} className="w-full" />
       )}
