@@ -10,12 +10,15 @@ import type { DeploymentProfile } from '../../config/index.js';
 /** Counting goes through definer functions: row-level security hides other tenants from us. */
 const INSTALLATION_QUERY = `
   select public.installation_tenant_state() as tenants,
-         public.installation_allows_many_tenants() as accepts_many
+         public.installation_allows_many_tenants() as accepts_many,
+         public.installation_has_demo_gates()
+           or exists (select 1 from pg_roles where rolname = 'pm_attendance_demo') as demo
 `;
 
 const installationRow = z.object({
   tenants: z.enum(['none', 'one', 'many']),
   accepts_many: z.boolean(),
+  demo: z.boolean(),
 });
 
 /** Every profile but `local` and `demo`, so that a new profile is guarded until someone says otherwise. */
@@ -31,6 +34,10 @@ const REFUSALS = {
     'Refusing to serve: this database accepts more than one tenant, which only local and demo ' +
     'databases may. Connected as the schema owner, run: ' +
     'update installation set multiple_tenants_allowed = false',
+  INSTALLATION_HOLDS_DEMO_DATA:
+    'Refusing to serve: this database holds the demo’s simulated attendance gates (or the role ' +
+    'pm_attendance_demo), which only a demo database may. Check that DATABASE_URL points at this ' +
+    'client’s own database, not at a copy of the demo.',
 } as const;
 
 export type InstallationRefusalCode = keyof typeof REFUSALS;
@@ -72,5 +79,8 @@ export async function assertSingleTenantInstallation(pool: pg.Pool): Promise<voi
   }
   if (row.accepts_many) {
     throw new InstallationRefusedError('INSTALLATION_ACCEPTS_MANY_TENANTS');
+  }
+  if (row.demo) {
+    throw new InstallationRefusedError('INSTALLATION_HOLDS_DEMO_DATA');
   }
 }

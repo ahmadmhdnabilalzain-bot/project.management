@@ -100,6 +100,8 @@ export const VERIFICATION_METHODS = ['device_verified', 'card', 'qr', 'manual'] 
 /** Opaque worker reference as a device reports it: never a name, never an identity document number. */
 export const WORKER_REF_REGEX = '^[A-Za-z0-9._:-]{1,64}$';
 
+const pmInstallationDefiner = pgRole('pm_installation_definer').existing();
+
 /** `bytea` as a Node `Buffer`. */
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -251,6 +253,12 @@ export const attendanceDevices = pgTable(
       for: 'select',
       to: pmGrantDefiner,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    // The start-up check of a production installation, which has no tenant: demo gates only.
+    pgPolicy('installation_demo_gates', {
+      for: 'select',
+      to: pmInstallationDefiner,
+      using: sql`${table.isSimulated}`,
     }),
   ],
 ).enableRLS();

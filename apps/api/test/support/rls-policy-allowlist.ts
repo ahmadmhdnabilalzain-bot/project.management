@@ -6,6 +6,12 @@ import type { RlsPolicyAllowlist } from './rls-fitness.js';
  * Adding an entry is a security decision.
  */
 export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
+  'public.attendance_devices.installation_demo_gates': {
+    roles: ['pm_installation_definer'],
+    command: 'SELECT',
+    reason:
+      'AM-15: the start-up check of a production installation has no tenant. The NOLOGIN owner sees simulated demo gates only, one column is granted to it, and its function answers yes or no. Mutation-tested in attendance-simulator.integration.test.ts.',
+  },
   'public.tenants.installation_count': {
     roles: ['pm_installation_definer'],
     command: 'SELECT',

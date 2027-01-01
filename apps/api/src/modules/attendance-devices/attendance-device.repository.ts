@@ -35,6 +35,7 @@ export interface NewDevice {
   readonly clientId: string;
   readonly enrolFingerprint: string;
   readonly enrolledBy: string;
+  readonly isSimulated: boolean;
   /** Set by the service from its clock. */
   readonly createdAt: Date;
   readonly updatedAt: Date;

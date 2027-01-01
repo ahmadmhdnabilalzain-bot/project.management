@@ -69,6 +69,8 @@ export class AttendanceDeviceService {
     caller: DeviceCaller,
     projectId: string,
     input: EnrolDeviceRequest,
+    /** Set by the demo simulator alone; no route passes it (design 06 section 13). */
+    options: { readonly simulated?: boolean } = {},
   ): Promise<EnrolResult> {
     // `partyOrgId` is the acting organisation the database checks before a device write.
     const result = await this.database.withScope(
@@ -124,6 +126,7 @@ export class AttendanceDeviceService {
           name: input.name,
           ownerOrgId,
           clientId: input.clientId,
+          isSimulated: options.simulated ?? false,
           enrolFingerprint: fingerprint,
           enrolledBy: caller.userId,
           createdAt: now,
