@@ -71,6 +71,20 @@ describe('the register row of a deviation', () => {
     );
   });
 
+  it('starts without the words that only a later step may write', async () => {
+    for (const column of ['conditions', 'no_adjustment_reason', 'end_reason']) {
+      const id = randomUUID();
+      const insert = sql`
+        insert into deviations (id, tenant_id, project_id, contract_id, source_kind, title_en,
+                                lang, category, severity, raised_by_org_id,
+                                raised_by_participant_id, created_by, ${sql.raw(column)})
+        values (${id}, ${TENANT}, ${PROJECT}, ${ids.main}, 'substitution_request', 'Tile', 'en',
+                'material_substitution', 'minor', ${PARTY.mainContractor},
+                ${PARTY.mainContractor}, ${randomUUID()}, 'AED 4,000')`;
+      expect(await refused('mainContractor', insert), column).toBe(CHECK);
+    }
+  });
+
   it('keeps the finding and its gravity to its raiser', async () => {
     const id = await raised('leadConsultant');
     for (const change of [sql`title_en = 'Reworded'`, sql`severity = 'critical'`]) {
