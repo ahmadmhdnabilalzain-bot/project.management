@@ -1,0 +1,61 @@
+# Variations
+
+The register of changes to a main contract and what each one costs (design
+[variations and deviations](../../../../../docs/design/variations-and-deviations.md),
+slices M13-1a and M13-2a).
+
+## Money wall (L-086, L-090)
+
+| Table                                            | Class | Read by                                                                                          |
+| ------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------ |
+| `variations`                                     | WSH   | every party of the project, once served or submitted; a draft only by the company that raised it |
+| `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                      |
+| `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                        |
+
+The register row holds no amount, only `has_cost`. A consultant, the cost
+consultant included, learns that there is a price and nothing else. A refused
+read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
+
+## Life of a variation
+
+`draft` → `notified` (early warning served) → `under_assessment` → `awaiting_owner`
+→ `approved`, `rejected` or `returned`. The raising company may also end at
+`withdrawn`, or take an undecided submission back to `draft` (recall).
+
+| Step (template `05.variation`) | Taken by                                 | Skipped when             |
+| ------------------------------ | ---------------------------------------- | ------------------------ |
+| `consultantAssessment`         | the engineer or PMC on the contract      | the contract has neither |
+| `ownerApproval`                | the employer on the contract, **signed** | never                    |
+
+- No variation is approved without a signature, and the consultant, who reads no amount (L-086),
+  approves none: its agreement moves the variation to the owner.
+- Delegating approval (`ownerApprovalAlways: false`) is refused with
+  `APPROVAL_DELEGATION_UNAVAILABLE`. Once a variation can be signed it will let the consultant sign
+  within the authority the employer delegates, on the employer's rule, with no amount in any
+  answer. `domain/owner-rule.ts` holds that rule.
+- The owner's step needs a signature and fails closed. Signing a variation
+  waits for the signature evidence tables of records read by every party, so on
+  a real server the owner's step cannot be completed yet.
+- Only `approval/variation.workflow.ts` moves the status after a submission.
+  The database refuses the other moves (triggers `variations_keep_history` and
+  `variations_guard_review`).
+
+## Where to look
+
+| Question                            | File                                                                |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| Who may do what, and in which state | `domain/lifecycle.ts`, `variation.decisions.ts`                     |
+| When the owner must approve         | `domain/owner-rule.ts`                                              |
+| Register commands                   | `variation.service.ts`                                              |
+| The approval chain                  | `approval/`, `domain/approval.ts`                                   |
+| Price and approval policy           | `variation-money.service.ts`, `variation-price.store.ts`            |
+| Audit entries and events            | `variation.records.ts` (`variation.changed.v1`: id and status only) |
+
+Each refusal has a problem code in `@pm/contracts` (`variations/problem-codes.ts`)
+and every response carries a request id that the logs repeat.
+
+## Not here yet
+
+Prior approval and the emergency path, deviations (M13-3a), extensions of time
+(M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
+clarification pause wait for the engine work (P-ENG2).

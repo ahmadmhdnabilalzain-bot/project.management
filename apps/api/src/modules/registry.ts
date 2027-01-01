@@ -27,6 +27,7 @@ import { SigningModule } from './signatures/signing.module.js';
 import { SiteModule } from './site/site.module.js';
 import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
+import { VariationsModule } from './variations/variations.module.js';
 
 export interface RegisteredModule {
   /** The product module this Nest module belongs to (`PRODUCT_MODULES` in `@pm/contracts`). */
@@ -74,6 +75,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },
   { id: 'tendering', module: TenderingModule },
+  { id: 'variations', module: VariationsModule },
   { id: 'workflow', module: WorkflowModule },
 ];
 
