@@ -48,20 +48,13 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'calendar.kind': { notFreeText: 'CHECK list' },
   'calendar.name': { guardedBy: 'programmeCalendarSchema.name' },
   'programme.lag_calendar': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint_type': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint2_type': { notFreeText: 'CHECK list' },
   'programme_activity.code': { guardedBy: 'programmeActivityInputSchema.code' },
   'programme_activity.kind': { notFreeText: 'CHECK list' },
   'programme_activity.name_ar': { guardedBy: 'programmeActivityInputSchema.nameAr' },
   'programme_activity.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
   'programme_activity.status': { notFreeText: 'CHECK list' },
-  'programme_import.format': { notFreeText: 'CHECK list' },
-  'programme_import.status': { notFreeText: 'CHECK list' },
-  'programme_import.report': {
-    guardedBy:
-      'fromFileProgramme and shownRef: a file value is repeated only if it passes the code schema',
-  },
-  'programme_import.mapping': {
-    notFreeText: 'ids, file ids matching FILE_KEY and dates, written by the server',
-  },
   'programme_link.type': { notFreeText: 'CHECK list' },
   'progress_entry.correction_reason': {
     guardedBy: 'recordProgressEntrySchema.correctionReason',
