@@ -101,6 +101,21 @@ export interface WorkQuery {
 }
 
 /**
+ * Something a company holds. Whether the viewer may see it is for the record's describer to say,
+ * as for every other row of work.
+ */
+export interface HeldCandidate extends WorkItemPosition {
+  readonly projectId: string;
+  readonly recordType: string;
+  readonly recordId: string;
+  readonly kind: WorkKind;
+  /** When it began to wait, UTC with microseconds. */
+  readonly createdAt: string;
+  /** The companies it waits for; none while nobody is assigned. */
+  readonly holderOrgIds: readonly string[];
+}
+
+/**
  * Work that waits for a person on one project and is no open step of the approval engine, such as
  * a record sent back to their company. The module that owns the record type supplies it. It answers
  * in the order of My Work: due date first and none last, then id. It runs in the seat's own scope.
@@ -112,4 +127,13 @@ export interface WorkSource {
     seat: SeatPrincipal,
     query: WorkQuery,
   ): Promise<readonly WorkCandidate[]>;
+  /**
+   * The same records whoever holds them, for the ball in court, with the company each one waits
+   * for. Same order and scope as {@link waiting}.
+   */
+  held(
+    tx: TenantTransaction,
+    seat: SeatPrincipal,
+    query: WorkQuery,
+  ): Promise<readonly HeldCandidate[]>;
 }

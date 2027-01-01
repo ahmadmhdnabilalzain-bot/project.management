@@ -4,15 +4,14 @@ import {
   principalFor,
   type SeatPrincipal,
 } from '../../../auth-session/index.js';
+import { inArray } from 'drizzle-orm';
 import type { Database } from '../../../../platform/database/database.js';
-import {
-  openCompanyWorkItems,
-  openWorkItems,
-  type OpenWorkItem,
-  type WorkItemPosition,
-} from '../../workflow/index.js';
+import { organisations } from '../../../../platform/database/schema/index.js';
+import { openRecordSteps, openWorkItems, type WorkItemPosition } from '../../workflow/index.js';
+import { firstVisible } from './first-visible.js';
 import { presentationOf, type PresentDependencies, visibleRecords } from '../feed/present.js';
 import type {
+  HeldCandidate,
   NotificationViewer,
   RecordPresentation,
   WorkCandidate,
@@ -40,6 +39,11 @@ export interface MyWorkItem {
   readonly record: RecordPresentation & { readonly type: string; readonly id: string };
 }
 
+/** An item of the ball in court: the names of the companies that hold it, never a person. */
+export interface CourtItem extends MyWorkItem {
+  readonly holders: readonly string[];
+}
+
 export interface MyWorkPage {
   readonly items: readonly MyWorkItem[];
   /** Pass as `after` for the next page; `null` when there is none. */
@@ -63,14 +67,17 @@ const KIND_OF_STEP: ReadonlyMap<string, WorkKind> = new Map<string, WorkKind>([
   ['consultantReview', 'consultantReview'],
 ]);
 
-const asCandidate = ({ stepKey, ...item }: OpenWorkItem): WorkCandidate => ({
-  ...item,
-  kind: KIND_OF_STEP.get(stepKey) ?? 'step',
-  actionable: true,
+/** What a row of an open step says, whoever asks for it. */
+const asStep = <T extends { readonly stepKey: string }>({ stepKey, ...step }: T) => ({
+  ...step,
+  kind: KIND_OF_STEP.get(stepKey) ?? ('step' as const),
 });
 
+/** The presenter drops what the reader may not act on; a holder's work is not the reader's. */
+const asShown = (item: HeldCandidate): WorkCandidate => ({ ...item, actionable: true });
+
 /** Due date first and none last, then the id: the order the database gives within a project. */
-function inWorkingOrder(a: WorkCandidate, b: WorkCandidate): number {
+function inWorkingOrder(a: WorkItemPosition, b: WorkItemPosition): number {
   if (a.dueAt !== b.dueAt) {
     if (a.dueAt === null) return 1;
     if (b.dueAt === null) return -1;
@@ -106,23 +113,90 @@ export class MyWork {
   }
 
   /**
-   * What waits for anybody of the viewer's company on one project (the ball is with the company),
-   * each record once, and only those the viewer may open themselves.
+   * The ball in court on one project: the first `want` records that wait for any company and that
+   * the viewer may open, each with the companies it waits for.
    */
-  async companyCourt(
+  async ballInCourt(
     viewer: NotificationViewer,
     projectId: string,
-    limit: number,
-  ): Promise<readonly MyWorkItem[]> {
+    want: number,
+  ): Promise<readonly CourtItem[]> {
     const now = this.deps.clock.now();
-    const filters = { project: projectId };
-    const found = await this.candidates(viewer, filters, now, limit, undefined, 'company');
-    const once = new Map(
-      found.map((item) => [`${item.recordType}:${item.recordId}:${item.kind}`, item]),
+    const seats = await this.seats(viewer, projectId);
+    const held = await firstVisible(
+      want,
+      async (after, limit) => {
+        const found = await this.held(seats, after, limit);
+        const last = found.at(-1);
+        const shown = await this.visible(viewer, found.map(asShown), now);
+        const holders = new Map(found.map((item) => [item.id, item.holderOrgIds]));
+        return {
+          items: shown.map((item) => ({ ...item, holderOrgIds: holders.get(item.id) ?? [] })),
+          next: found.length === limit && last ? { dueAt: last.dueAt, id: last.id } : null,
+        };
+      },
+      (item) => `${item.record.type}:${item.record.id}`,
     );
-    // A step that is a colleague's to take still waits for the company.
-    const waiting = [...once.values()].map((item) => ({ ...item, actionable: true }));
-    return this.visible(viewer, waiting, now);
+    const names = await this.companyNames(
+      viewer,
+      seats,
+      held.flatMap((item) => item.holderOrgIds),
+    );
+    return held.map(({ holderOrgIds, ...item }) => ({
+      ...item,
+      holders: holderOrgIds.flatMap((id) => names.get(id) ?? []),
+    }));
+  }
+
+  /** One page of what any company holds, in working order. */
+  private async held(
+    seats: readonly SeatPrincipal[],
+    after: WorkItemPosition | undefined,
+    limit: number,
+  ): Promise<readonly HeldCandidate[]> {
+    const recordTypes = this.recordTypes();
+    const sources = this.deps.workSources.filter((source) =>
+      recordTypes.includes(source.recordType),
+    );
+    const found: HeldCandidate[] = [];
+    for (const seat of seats) {
+      await this.deps.database.withScope(seat.scope, async (tx) => {
+        const query = { recordTypes, after, limit };
+        const steps = await openRecordSteps(tx, query);
+        found.push(...steps.map(asStep));
+        for (const source of sources) {
+          found.push(...(await source.held(tx, seat, query)));
+        }
+      });
+    }
+    return found.sort(inWorkingOrder).slice(0, limit);
+  }
+
+  /** The names of companies, in the reader's language. */
+  private async companyNames(
+    viewer: NotificationViewer,
+    seats: readonly SeatPrincipal[],
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const [seat] = seats;
+    if (seat === undefined || ids.length === 0) return new Map();
+    const rows = await this.deps.database.withScope(seat.scope, (tx) =>
+      tx
+        .select({
+          id: organisations.id,
+          en: organisations.legalNameEn,
+          ar: organisations.legalNameAr,
+        })
+        .from(organisations)
+        .where(inArray(organisations.id, [...new Set(ids)])),
+    );
+    return new Map(rows.map(({ id, en, ar }) => [id, viewer.locale === 'ar' ? (ar ?? en) : en]));
+  }
+
+  private recordTypes(): string[] {
+    return [...this.deps.describers.keys()].filter((type) =>
+      this.deps.switches.isRecordTypeEnabled(type),
+    );
   }
 
   /** Counts exactly what the list could show, so a number never reveals a hidden record. */
@@ -142,12 +216,9 @@ export class MyWork {
     now: Date,
     limit: number,
     after?: WorkItemPosition,
-    holder: 'person' | 'company' = 'person',
   ): Promise<readonly WorkCandidate[]> {
-    const recordTypes = [...this.deps.describers.keys()].filter(
-      (type) =>
-        this.deps.switches.isRecordTypeEnabled(type) &&
-        (filters.recordType === undefined || type === filters.recordType),
+    const recordTypes = this.recordTypes().filter(
+      (type) => filters.recordType === undefined || type === filters.recordType,
     );
     const dueBy = [filters.dueBy, filters.overdueOnly ? now.toISOString() : undefined]
       .filter((at) => at !== undefined)
@@ -159,11 +230,8 @@ export class MyWork {
     for (const seat of await this.seats(viewer, filters.project)) {
       await this.deps.database.withScope(seat.scope, async (tx) => {
         const query = { recordTypes, after, dueBy, limit };
-        const steps =
-          holder === 'person'
-            ? await openWorkItems(tx, { ...query, userId: viewer.userId })
-            : await openCompanyWorkItems(tx, query);
-        found.push(...steps.map(asCandidate));
+        const steps = await openWorkItems(tx, { ...query, userId: viewer.userId });
+        found.push(...steps.map((step) => ({ ...asStep(step), actionable: true })));
         for (const source of sources) {
           found.push(...(await source.waiting(tx, seat, { after, dueBy, limit })));
         }

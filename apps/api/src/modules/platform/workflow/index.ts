@@ -4,11 +4,11 @@ export { TemplateRepository, type StoredTemplate } from './persistence/template-
 export { WorkItemGateway } from './persistence/work-item-gateway.js';
 export { conWorkItem, workItem } from './persistence/schema/work-item-tables.js';
 export {
-  openCompanyWorkItems,
   openWorkItems,
   type OpenWorkItem,
   type WorkItemPosition,
 } from './persistence/work-item-reader.js';
+export { openRecordSteps, type OpenRecordStep } from './persistence/open-step-reader.js';
 export type * from './ports.js';
 export {
   WorkflowEngineService,

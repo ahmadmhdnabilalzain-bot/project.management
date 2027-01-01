@@ -1,30 +1,44 @@
-import { WORK_LIST_WIDGET_LIMIT, type WidgetId, type WorkListWidget } from '@pm/contracts';
+import {
+  WORK_LIST_TEXT_LIMITS,
+  WORK_LIST_WIDGET_LIMIT,
+  type BallInCourtWidget,
+  type WidgetId,
+  type WorkListWidget,
+} from '@pm/contracts';
 import type { WidgetProvider, WidgetRequest } from '../../../dashboards/widget-provider.js';
 import type { NotificationFeed } from '../feed/notification-feed.js';
 import type { NotificationViewer } from '../ports.js';
+import { firstVisible } from './first-visible.js';
 import type { MyWork, MyWorkItem } from './my-work.service.js';
 
-/** What a card reads: the most one description call takes, and far more than it lists. */
-const SCAN_LIMIT = 100;
+/** One more than the card lists, to know whether more of what the caller may see waits. */
+const WANTED = WORK_LIST_WIDGET_LIMIT + 1;
 
-const card = (items: readonly MyWorkItem[]): WorkListWidget => ({
-  items: items.slice(0, WORK_LIST_WIDGET_LIMIT).map(({ kind, dueAt, overdue, record }) => ({
-    recordId: record.id,
-    recordType: record.type,
-    kind,
-    typeLabel: record.typeLabel,
-    reference: record.reference,
-    title: record.title,
-    status: record.status,
-    dueAt,
-    overdue,
-    link: record.deepLink,
-  })),
-  // Of what the caller may see only, so that it never says a hidden record waits.
-  hasMore: items.length > WORK_LIST_WIDGET_LIMIT,
+/** A record's words are as long as its module allows; a long one is shortened, never refused. */
+const fit = (text: string, limit: number): string =>
+  text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
+
+const row = ({ kind, dueAt, overdue, record }: MyWorkItem): WorkListWidget['items'][number] => ({
+  recordId: record.id,
+  recordType: record.type,
+  kind,
+  typeLabel: fit(record.typeLabel, WORK_LIST_TEXT_LIMITS.typeLabel),
+  reference: fit(record.reference, WORK_LIST_TEXT_LIMITS.reference),
+  title: fit(record.title, WORK_LIST_TEXT_LIMITS.title),
+  status: fit(record.status, WORK_LIST_TEXT_LIMITS.status),
+  dueAt,
+  overdue,
+  link: record.deepLink,
 });
 
-/** W01 (what waits for me) and W02 (what waits for my company), on one project. */
+/** The card of `found`, which holds at most one item more than a card lists. */
+const card = <T extends MyWorkItem, R>(found: readonly T[], item: (one: T) => R) => ({
+  items: found.slice(0, WORK_LIST_WIDGET_LIMIT).map(item),
+  // Of what the caller may see only, so that it never says a hidden record waits.
+  hasMore: found.length > WORK_LIST_WIDGET_LIMIT,
+});
+
+/** W01 (what waits for me) and W02 (the ball in court), on one project. */
 export function workWidgets(work: MyWork, feed: NotificationFeed): readonly WidgetProvider[] {
   const viewer = async ({ principal, language }: WidgetRequest): Promise<NotificationViewer> => {
     const stored = await feed.viewerFor(principal);
@@ -32,17 +46,28 @@ export function workWidgets(work: MyWork, feed: NotificationFeed): readonly Widg
   };
   const source = (
     widgetId: WidgetId,
-    read: (who: NotificationViewer, projectId: string) => Promise<readonly MyWorkItem[]>,
+    read: (who: NotificationViewer, projectId: string) => Promise<WorkListWidget>,
   ): WidgetProvider => ({
     widgetId,
     accepts: [],
-    read: async (request) => card(await read(await viewer(request), request.projectId)),
+    read: async (request) => read(await viewer(request), request.projectId),
   });
   return [
     source('W01', async (who, project) => {
-      const { items } = await work.list(who, { project }, { limit: SCAN_LIMIT });
-      return items;
+      const mine = await firstVisible(
+        WANTED,
+        (after, limit) => work.list(who, { project }, { limit, after }),
+        (item) => item.id,
+      );
+      return card(mine, row);
     }),
-    source('W02', (who, project) => work.companyCourt(who, project, SCAN_LIMIT)),
+    source('W02', async (who, project): Promise<BallInCourtWidget> => {
+      const court = await work.ballInCourt(who, project, WANTED);
+      return card(court, (item) => ({
+        ...row(item),
+        holders: item.holders.map((name) => fit(name, WORK_LIST_TEXT_LIMITS.holder)),
+        since: item.since.toISOString(),
+      }));
+    }),
   ];
 }

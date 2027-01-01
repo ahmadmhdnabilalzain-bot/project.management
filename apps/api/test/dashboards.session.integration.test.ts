@@ -4,13 +4,21 @@
  * contractor that must learn nothing.
  */
 import { randomUUID } from 'node:crypto';
-import type { DefaultDashboard, WidgetData, WorkListWidget } from '@pm/contracts';
+import type {
+  BallInCourtWidget,
+  DefaultDashboard,
+  RfiDetail,
+  WidgetData,
+  WorkListWidget,
+} from '@pm/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { IDS } from './grants/grants-fixture.js';
 import {
   BASE,
   browsers,
   call,
   decide,
+  deliver,
   join,
   run,
   sent,
@@ -25,15 +33,27 @@ beforeAll(async () => {
   await join('manager');
   await join('rivalManager');
   await join('designManager');
+  await join('director');
 });
 afterAll(stopWorld);
 
 beforeEach(async () => {
   // Every test starts with nothing waiting: neither a step nor a record sent back.
   await run(`update work_item set status = 'cancelled', closed_at = now() where status = 'open'`);
+  // Submittals keep their steps in the restricted tables; every class is cleared.
+  for (const table of ['workflow_step', 'grt_workflow_step', 'con_workflow_step']) {
+    await run(`update ${table} set status = 'cancelled' where status = 'open'`);
+  }
   await run(
     `update submittal_revisions set state = 'approved' where state in ('returned', 'rejected')`,
   );
+  // A request's state is guarded by company; the clean-up between tests is no company.
+  await run(`alter table rfis disable trigger user`);
+  await run(
+    `update rfis set state = 'voided', void_reason = 'Between tests'
+      where state not in ('draft', 'voided')`,
+  );
+  await run(`alter table rfis enable trigger user`);
 });
 
 /** The client, the consultant and both contractors, in the roles that hold "ball in court". */
@@ -50,7 +70,7 @@ const widget = (who: Person, id: string, query = '') =>
 
 async function workList(who: Person, id: 'W01' | 'W02', query = ''): Promise<WorkListWidget> {
   const response = await widget(who, id, query);
-  expect(response.statusCode, response.body).toBe(200);
+  expect(response.statusCode, `${who}: ${response.body}`).toBe(200);
   const answer = response.json<WidgetData>();
   if (answer.status !== 'ready') throw new Error(`${id} is ${answer.status}`);
   return answer.data as unknown as WorkListWidget;
@@ -144,32 +164,98 @@ describe('what is not there for the caller', () => {
   });
 });
 
-describe('My Work and ball in court', () => {
-  it('shows a step to those who hold it and to their company, and to nobody else', async () => {
+/** Whether the record's own screen opens for this person: what every widget must agree with. */
+const opens = async (who: Person, path: 'submittals' | 'rfis', id: string) =>
+  (await call(who, 'GET', `${BASE}/${path}/${id}`)).statusCode === 200;
+
+async function court(who: Person, query = ''): Promise<BallInCourtWidget> {
+  return (await workList(who, 'W02', query)) as unknown as BallInCourtWidget;
+}
+
+const holdersOf = async (who: Person, id: string) =>
+  (await court(who)).items.find((item) => item.recordId === id)?.holders;
+
+async function companyName(id: string): Promise<string | undefined> {
+  const { rows } = await run<{ legal_name_en: string }>(
+    'select legal_name_en from organisations where id = $1',
+    [id],
+  );
+  return rows[0]?.legal_name_en;
+}
+
+/** A submittal the consultant sent back: work of the contractor, and no open step. */
+async function returned(): Promise<string> {
+  const id = await sent();
+  await decide('checker', id, { outcome: 'approved' });
+  await decide('resident', id, { outcome: 'revise_and_resubmit', comment: 'Resubmit the data.' });
+  await deliver();
+  return id;
+}
+
+/** A request for information the contractor put to the consultant. */
+async function asked(): Promise<string> {
+  const draft = await call('engineer', 'POST', `${BASE}/rfis`, {
+    body: {
+      subject: 'Ceiling height, corridor L7',
+      question: 'Which height governs?',
+      lang: 'en',
+      disciplineCode: 'ARC',
+      addressedOrganisationId: IDS.consultant,
+    },
+  });
+  expect(draft.statusCode, draft.body).toBe(201);
+  const { id, rowVersion } = draft.json<RfiDetail>();
+  const issued = await call('engineer', 'POST', `${BASE}/rfis/${id}/issue`, {
+    version: rowVersion,
+  });
+  expect(issued.statusCode, issued.body).toBe(200);
+  await deliver();
+  return id;
+}
+
+/**
+ * Open steps and work items on records that nobody may open, all due before the real one: copies
+ * of it that point at no record. The steps go where the whole project reads them, so that nothing
+ * but the record's describer hides them.
+ */
+async function bury(recordId: string, holder: Person, count: number): Promise<void> {
+  const inserted = await run(
+    `with copies as (
+       select gen_random_uuid() as instance_id, gen_random_uuid() as step_id,
+              gen_random_uuid() as record_id
+         from generate_series(1, $2::int)
+     ), instances as (
+       insert into workflow_instance
+       select (jsonb_populate_record(null::workflow_instance, to_jsonb(w) || jsonb_build_object(
+                 'id', c.instance_id, 'record_id', c.record_id))).*
+         from grt_workflow_instance w, copies c where w.record_id = $1
+     ), steps as (
+       insert into workflow_step
+       select (jsonb_populate_record(null::workflow_step, to_jsonb(s) || jsonb_build_object(
+                 'id', c.step_id, 'instance_id', c.instance_id,
+                 'due_at', '2000-01-01T00:00:00Z'))).*
+         from grt_workflow_step s join grt_workflow_instance w on w.id = s.instance_id, copies c
+        where w.record_id = $1 and s.status = 'open'
+     )
+     insert into work_item
+     select (jsonb_populate_record(i, jsonb_build_object(
+               'id', gen_random_uuid(), 'step_id', c.step_id, 'record_id', c.record_id,
+               'due_at', '2000-01-01T00:00:00Z'))).*
+       from work_item i, copies c
+      where i.record_id = $1 and i.status = 'open' and i.owner_user_id = $3`,
+    [recordId, count, userOf(holder)],
+  );
+  // A copy of nothing would make the test pass without proving anything.
+  expect(inserted.rowCount).toBe(count);
+}
+
+describe('My Work', () => {
+  it('shows a step to the person who holds it, and to nobody else', async () => {
     const id = await sent();
 
     expect(await records('checker', 'W01')).toEqual([id]);
-    expect(await records('manager', 'W02')).toEqual([id]);
-    for (const who of ['developer', 'resident', 'designManager', 'rivalManager'] as const) {
-      expect(await records(who, 'W02'), who).toEqual([]);
-    }
-  });
-
-  it('moves the ball with the decision, and shows it to a colleague who holds nothing', async () => {
-    const id = await sent();
-    await decide('checker', id, { outcome: 'approved' });
-    // The design manager holds the review too: without its own step the resident holds nothing.
-    await run(
-      `update work_item set status = 'cancelled', closed_at = now()
-        where record_id = $1 and status = 'open' and owner_user_id = $2`,
-      [id, userOf('resident')],
-    );
-
-    expect(await records('manager', 'W02')).toEqual([]);
-    expect(await records('resident', 'W01')).toEqual([]);
-    expect(await records('resident', 'W02')).toEqual([id]);
-    // Same company, another trade: the record is not theirs to open.
-    expect(await records('mechanical', 'W02')).toEqual([]);
+    expect(await records('developer', 'W01')).toEqual([]);
+    expect(await records('rival', 'W01')).toEqual([]);
   });
 
   it('describes the record in the language asked for', async () => {
@@ -188,13 +274,127 @@ describe('My Work and ball in court', () => {
     });
   });
 
-  it('counts a record held by two colleagues once', async () => {
-    const id = await sent();
-    const held = await run(`select 1 from work_item where record_id = $1 and status = 'open'`, [
-      id,
-    ]);
+  it('holds a submittal sent back, and a request for information to answer', async () => {
+    const back = await returned();
+    const rfi = await asked();
 
-    expect(held.rowCount).toBeGreaterThan(1);
+    expect(await records('manager', 'W01')).toContain(back);
+    expect(await records('resident', 'W01')).toEqual([rfi]);
+  });
+
+  it('is not emptied by more than a hundred rows the person may not open', async () => {
+    const id = await sent();
+    await bury(id, 'checker', 120);
+
+    const { items, hasMore } = await workList('checker', 'W01');
+
+    expect(items.map((item) => item.recordId)).toEqual([id]);
+    expect(hasMore).toBe(false);
+  });
+});
+
+describe('ball in court', () => {
+  it('lists an open step for everyone who may open the record, with the company that holds it', async () => {
+    const id = await sent();
+
+    for (const who of [...WITH_BALL, 'director', 'designManager'] as const) {
+      const listed = (await records(who, 'W02')).includes(id);
+      expect(listed, who).toBe(await opens(who, 'submittals', id));
+    }
+    expect(await records('rivalManager', 'W02')).toEqual([]);
+    expect(await holdersOf('manager', id)).toHaveLength(1);
+    const [item] = (await court('manager')).items;
+    expect(Date.parse(item?.since ?? '')).not.toBeNaN();
+  });
+
+  it('moves to the consultant with the decision, and the contractor sees who holds it', async () => {
+    const id = await sent();
+    const before = await holdersOf('manager', id);
+    await decide('checker', id, { outcome: 'approved' });
+
+    const after = await holdersOf('manager', id);
+
+    expect(after).toHaveLength(1);
+    expect(after).not.toEqual(before);
+    expect(await holdersOf('resident', id)).toEqual(after);
+    // The consultant of another trade may not open it, so it is not there at all.
+    expect(await records('designManager', 'W02')).toEqual([id]);
+  });
+
+  it('names a company and never a person', async () => {
+    await sent();
+    const names = await run<{ display_name: string }>(`select display_name from users`);
+
+    const response = await widget('resident', 'W02');
+    const managers = await widget('manager', 'W02');
+
+    for (const { display_name: name } of names.rows) {
+      expect(response.body + managers.body).not.toContain(name);
+    }
+  });
+
+  it('keeps a submittal that was sent back, held by the company that must resubmit', async () => {
+    const id = await returned();
+
+    for (const who of ['manager', 'director', 'developer', 'resident'] as const) {
+      const listed = (await records(who, 'W02')).includes(id);
+      expect(listed, who).toBe(await opens(who, 'submittals', id));
+    }
+    expect(await records('director', 'W02')).toEqual([id]);
+    expect(await holdersOf('director', id)).toEqual([await companyName(IDS.contractor)]);
+    expect(await records('rivalManager', 'W02')).toEqual([]);
+  });
+
+  it('drops a submittal that was withdrawn after it came back', async () => {
+    const id = await returned();
+    const read = await call('manager', 'GET', `${BASE}/submittals/${id}`);
+    const withdrawn = await call('manager', 'POST', `${BASE}/submittals/${id}/withdraw`, {
+      version: read.json<{ rowVersion: number }>().rowVersion,
+      body: { reason: 'The product is no longer used.' },
+    });
+    expect(withdrawn.statusCode, withdrawn.body).toBe(200);
+
+    expect(await records('manager', 'W02')).not.toContain(id);
+    expect(await records('manager', 'W01')).not.toContain(id);
+  });
+
+  it('shortens a long title instead of failing', async () => {
+    const id = await sent();
+    // A sent revision is frozen; the long title stands for what a module may allow.
+    await run(`alter table submittal_revisions disable trigger user`);
+    await run(`update submittal_revisions set title_en = $2 where submittal_id = $1`, [
+      id,
+      'x'.repeat(1200),
+    ]);
+    await run(`alter table submittal_revisions enable trigger user`);
+
+    const [item] = (await court('manager')).items;
+
+    expect(item?.recordId).toBe(id);
+    expect(item?.title.length).toBeLessThanOrEqual(1000);
+  });
+
+  it('lists a request for information held by the company asked', async () => {
+    const id = await asked();
+
+    for (const who of ['manager', 'director', 'developer', 'resident', 'rivalManager'] as const) {
+      const listed = (await records(who, 'W02')).includes(id);
+      expect(listed, who).toBe(await opens(who, 'rfis', id));
+    }
     expect(await records('manager', 'W02')).toEqual([id]);
+    // Open: the ball is with the company asked, whoever reads it.
+    const consultant = await companyName(IDS.consultant);
+    expect(await holdersOf('manager', id)).toEqual([consultant]);
+    expect(await holdersOf('resident', id)).toEqual([consultant]);
+  });
+
+  it('is not emptied by more than a hundred rows the person may not open', async () => {
+    const id = await sent();
+    await bury(id, 'checker', 120);
+
+    const { items, hasMore } = await court('manager');
+
+    expect(items.map((item) => item.recordId)).toEqual([id]);
+    expect(hasMore).toBe(false);
   });
 });
