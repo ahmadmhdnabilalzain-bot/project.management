@@ -344,6 +344,8 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as the company of its signed event, to read the text of a file that company added.
+  'platform/documents/jobs/document-text.consumer.ts',
   // Acts as the company of its signed event, to make the PDF of a drawing that company added.
   'platform/documents/jobs/dxf-conversion.consumer.ts',
   // Acts as the company of its signed event, which asked for the document in its own act.

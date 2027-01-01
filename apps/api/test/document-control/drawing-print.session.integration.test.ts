@@ -1,4 +1,5 @@
 /** The controlled print of a drawing for signed-in people: real session, tables and row security. */
+import { Outbox } from '../../src/platform/events/outbox.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { documentCanonicalCopyRequestedV1 } from '@pm/contracts';
@@ -195,6 +196,7 @@ async function makeCopyAsTheWorker(attachmentId: string) {
   const job = rows[0] as { id: string; requested_org_id: string };
   const canonical = await sheet();
   const consumer = canonicalCopyConsumer({
+    outbox: new Outbox(),
     compositor: {
       canonicalize: () =>
         Promise.resolve({ canonical, hiddenLayers: 0, omittedMarks: 0, pageCount: 1 }),

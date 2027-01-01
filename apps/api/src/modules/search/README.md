@@ -35,7 +35,8 @@ its separators.
 
 - The module is switched off, or the person's role cannot open the record: open its page as them.
 - The words are in a field the source does not read: see the module's `*.search.ts`.
-- The words are inside a file: file text is not read here yet.
+- The words are inside a file: drawings and submittals only, and see
+  `platform/documents/text/README.md` for a file whose text was not read.
 - `Search` log lines give the project, kinds, total and duration, never the words.
 
 ## Limits
@@ -43,3 +44,7 @@ its separators.
 Every row a company holds is checked against its stored words, and each candidate's readable text
 is then matched again at about 0.2 ms a record. A word that thousands of records hold is therefore
 the slow case. An index cannot serve the prefilter under row security (ADR-0016, F10).
+
+Accepted gap: inside one company, the time a search takes can differ when a record limited to
+another trade holds the word, although the answer does not. Between companies there is no such
+difference: row security never hands their rows to the query.

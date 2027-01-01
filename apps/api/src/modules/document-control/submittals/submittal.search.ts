@@ -1,8 +1,14 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { newestSeen, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { fileText, fileTextWords } from '../../../platform/documents/jobs/file-text.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
-import { SUBMITTAL_RECORD_TYPE, submittalRevisions, submittals } from './submittal.schema.js';
+import {
+  SUBMITTAL_RECORD_TYPE,
+  SUBMITTAL_REVISION_RECORD_TYPE,
+  submittalRevisions,
+  submittals,
+} from './submittal.schema.js';
 
 /**
  * Submittals in search. A record is found by what the register shows of it to this company: the
@@ -20,7 +26,15 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
         .where(
           and(
             eq(submittals.projectId, projectId),
-            match(submittals.ref, storedWords(submittals), storedWords(submittalRevisions)),
+            match(
+              submittals.ref,
+              storedWords(submittals),
+              storedWords(submittalRevisions),
+              fileTextWords(
+                SUBMITTAL_REVISION_RECORD_TYPE,
+                sql`select r.id from ${submittalRevisions} r where r.submittal_id = ${submittals.id}`,
+              ),
+            ),
           ),
         )
         .orderBy(desc(submittals.updatedAt));
@@ -36,12 +50,35 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
           return items.filter((row) => access.mayView(row));
         },
       );
+      if (seen.length === 0) return [];
+      const revisions = await tx
+        .select({ id: submittalRevisions.id, submittalId: submittalRevisions.submittalId })
+        .from(submittalRevisions)
+        .where(
+          inArray(
+            submittalRevisions.submittalId,
+            seen.map((row) => row.id),
+          ),
+        );
+      const pages = await fileText(
+        tx,
+        SUBMITTAL_REVISION_RECORD_TYPE,
+        revisions.map((revision) => revision.id),
+        match,
+      );
       return seen.map((row) => ({
         id: row.id,
         reference: row.ref,
         titleEn: row.titleEn,
         titleAr: row.titleAr,
-        body: [row.specSection, row.drawingRef, row.countryOfOrigin],
+        body: [
+          row.specSection,
+          row.drawingRef,
+          row.countryOfOrigin,
+          ...revisions
+            .filter((revision) => revision.submittalId === row.id)
+            .flatMap((revision) => pages.get(revision.id) ?? []),
+        ],
         updatedAt: row.updatedAt,
       }));
     },

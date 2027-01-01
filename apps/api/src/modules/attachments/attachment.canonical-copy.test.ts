@@ -32,6 +32,20 @@ describe('what is asked for when a file turns clean', () => {
       false,
     ],
     ['a picture', both, true, 'image/png', false],
+    [
+      'the text of a Word file on a type that wants copies',
+      both,
+      false,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      true,
+    ],
+    [
+      'a spreadsheet on a type that wants none',
+      {},
+      false,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      false,
+    ],
   ])('%s', (_what, wants, converts, type, asked) => {
     expect(hook(wants, converts).for(file(type)) !== undefined).toBe(asked);
   });

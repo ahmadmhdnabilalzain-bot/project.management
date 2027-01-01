@@ -426,6 +426,91 @@ const conditionsOf = (who: Person, conditions: object) =>
     [userOf(who), JSON.stringify(conditions)],
   );
 
+/** Files a page of text for one file of a record, as the text job does. */
+async function page(recordType: string, revisionsOf: string, body: string): Promise<void> {
+  const { rows } = await run<{ id: string }>(
+    `with file as (
+       select a.* from grt_attachments a join ${revisionsOf} = a.record_id
+       where a.record_type = $1 and a.status = 'clean' order by a.created_at, a.id limit 1),
+     job as (
+       insert into grt_text_jobs (id, tenant_id, project_id, record_type, record_id, attachment_id,
+         requested_org_id, source_sha256)
+       select gen_random_uuid(), tenant_id, project_id, record_type, record_id, id,
+         uploaded_org_id, sha256 from file returning attachment_id)
+     select attachment_id as id from job`,
+    [recordType],
+  );
+  expect(rows).toHaveLength(1);
+  await run(
+    `insert into grt_document_pages (tenant_id, project_id, record_type, record_id,
+       attachment_id, requested_org_id, page_no, body)
+     select tenant_id, project_id, record_type, record_id, attachment_id, requested_org_id, 1, $2
+     from grt_text_jobs where attachment_id = $1`,
+    [rows[0]?.id, body],
+  );
+}
+
+/** A clean PDF on the drawing's revision, as one uploaded and scanned. */
+async function fileOfDrawing(): Promise<void> {
+  const revised = await call('checker', 'POST', `${BASE}/drawings/${drawing}/revisions`, {
+    body: { reasonForIssue: 'Issue' },
+  });
+  expect(revised.statusCode, revised.body).toBe(201);
+  const id = randomUUID();
+  const key = `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`;
+  await run(
+    `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
+       uploaded_org_id, original_filename, declared_content_type, size_bytes, storage_key)
+     select $1, r.tenant_id, r.project_id, 'drawing_revision', r.id, $3, $4, 'plan.pdf',
+       'application/pdf', 10, $5
+     from drawing_revisions r where r.drawing_id = $2`,
+    [id, drawing, userOf('checker'), IDS.contractor, key.replace('stored', 'pending')],
+  );
+  await run(
+    `update grt_attachments set status = 'quarantined', sha256 = repeat('a', 64), storage_key = $2
+     where id = $1`,
+    [id, key],
+  );
+  await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
+}
+
+describe('the words of a file', () => {
+  const holders = async (q: string, kind: SearchKind) => {
+    const found: Person[] = [];
+    for (const who of EVERYONE) {
+      if (idsOf(await search(who, q), kind).length > 0) found.push(who);
+    }
+    return found;
+  };
+
+  it('find a submittal for those who find it by its title, with the words shown', async () => {
+    await page(
+      'submittal_revision',
+      `submittal_revisions r on r.submittal_id = '${submittal}' and r.id`,
+      'Honed travertine of twenty millimetres, fixed on a screed.',
+    );
+
+    expect(await holders('travertine', 'submittal')).toEqual(await holders('lobby', 'submittal'));
+    const [hit] = (await search('engineer', 'travertine')).groups[0]?.items ?? [];
+    expect(JSON.stringify(hit?.snippet)).toContain('travertine');
+  });
+
+  it('of a file not yet shared find the drawing only for the company that holds the file', async () => {
+    await fileOfDrawing();
+    await page(
+      'drawing_revision',
+      `drawing_revisions r on r.drawing_id = '${drawing}' and r.id`,
+      'Shadow gap detail at the bulkhead.',
+    );
+
+    // Everyone here finds the drawing by its title; the draft revision's file is the contractor's.
+    expect((await holders('reflected ceiling', 'drawing')).length).toBeGreaterThan(1);
+    expect(await holders('bulkhead', 'drawing')).toEqual(['engineer']);
+    // Words spread over the title and a page still find it, for those who read both.
+    expect(await holders('reflected bulkhead', 'drawing')).toEqual(['engineer']);
+  });
+});
+
 describe('a right that is lost', () => {
   it('is lost to search at once, for a trade', async () => {
     const before = await expectSearchToFollowThePages('resident');

@@ -10,6 +10,7 @@ import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
+import { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
@@ -62,6 +63,7 @@ export { documentGeneratedV1 } from './documents/document-generated.v1.js';
 export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 export { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
+export { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 export { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
@@ -107,6 +109,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   documentSendRequestedV1,
+  documentTextRequestedV1,
   participantActivatedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,

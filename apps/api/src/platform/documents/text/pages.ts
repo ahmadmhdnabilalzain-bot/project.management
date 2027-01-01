@@ -29,7 +29,7 @@ export async function readPages(
       const { items } = await page.getTextContent();
       // Marked-content entries carry no text.
       const text = plainText(items.flatMap((item) => ('str' in item ? [item] : [])));
-      const kept = text.slice(0, Math.min(maxPageChars, left));
+      const kept = text.slice(0, Math.min(maxPageChars, left)).toWellFormed();
       truncated ||= kept.length < text.length;
       left -= kept.length;
       if (kept !== '') pages.push({ pageNo, text: kept });

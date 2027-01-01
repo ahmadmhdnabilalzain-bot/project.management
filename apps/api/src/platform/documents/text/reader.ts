@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { confined, programFolder } from '../../process/confine.js';
+import { createTurns, type Turns } from '../../process/turns.js';
 import { permissionFlags, readablePaths } from '../overlay/permissions.js';
 import type {
   DocumentText,
@@ -46,6 +47,8 @@ export interface TextReaderOptions {
   readonly limits?: TextLimits;
   /** The built entry by default. */
   readonly entry?: URL;
+  /** One file at a time, however many ask: each run may take the whole memory limit. */
+  readonly turns?: Turns;
 }
 
 /** How the process ended, when it did not answer. */
@@ -58,16 +61,8 @@ function unanswered(code: number | null, signal: NodeJS.Signals | null): TextRea
 export function createTextReader({
   limits = DEFAULT_TEXT_LIMITS,
   entry = new URL('./text-child.js', import.meta.url),
+  turns = createTurns(),
 }: TextReaderOptions = {}): TextReader {
-  // One file at a time, however many ask: each run may take the whole memory limit.
-  let last: Promise<unknown> = Promise.resolve();
-  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
-    const mine = last.then(run);
-    // A failure is its caller's alone: the next run starts all the same.
-    last = mine.catch(() => undefined);
-    return mine;
-  };
-
   async function readNow(
     source: Uint8Array,
     type: TextSourceType,
@@ -122,6 +117,6 @@ export function createTextReader({
   }
 
   return {
-    read: (source, { type = 'pdf', signal } = {}) => inTurn(() => readNow(source, type, signal)),
+    read: (source, { type = 'pdf', signal } = {}) => turns(() => readNow(source, type, signal)),
   };
 }

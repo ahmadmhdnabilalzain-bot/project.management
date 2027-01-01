@@ -1,4 +1,5 @@
 /** The recurring jobs inside the worker process: what a stop of the process does to them. */
+import { Outbox } from '../src/platform/events/outbox.js';
 import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadWorkerConfig } from '../src/config/process-config.js';
@@ -91,6 +92,7 @@ describe('a worker on a server that cannot confine what reads uploads', () => {
       { withRelay: false },
     );
     const reader = canonicalCopyConsumer({
+      outbox: new Outbox(),
       compositor: { canonicalize: () => Promise.reject(new Error('not run')) },
       storage: new InMemoryObjectStorage(),
       maxSourceBytes: 1,

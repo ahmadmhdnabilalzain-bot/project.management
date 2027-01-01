@@ -1,14 +1,15 @@
 import { decide } from '@pm/policy';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   childWords,
   SEARCH_LIMITS,
   type SearchSource,
   storedWords,
 } from '../../../platform/search/index.js';
+import { fileText, fileTextWords } from '../../../platform/documents/jobs/file-text.js';
 import * as repository from './drawing.repository.js';
 import { registerContext } from './drawing.resource.js';
-import { drawingRevisions, drawings } from './drawings.schema.js';
+import { DRAWING_REVISION_RECORD_TYPE, drawingRevisions, drawings } from './drawings.schema.js';
 
 /**
  * Drawings in search, decided as on the register and the drawing's page: the register permission,
@@ -33,6 +34,11 @@ export function drawingSearchSource(): SearchSource {
               drawings.ref,
               storedWords(drawings),
               childWords(drawingRevisions, eq(drawingRevisions.drawingId, drawings.id)),
+              fileTextWords(
+                DRAWING_REVISION_RECORD_TYPE,
+                sql`select ${drawingRevisions.id} from ${drawingRevisions}
+                  where ${drawingRevisions.drawingId} = ${drawings.id}`,
+              ),
             ),
           ),
         )
@@ -45,7 +51,11 @@ export function drawingSearchSource(): SearchSource {
       });
       if (seen.length === 0) return [];
       const revisions = await tx
-        .select({ id: drawingRevisions.drawingId, sheet: drawingRevisions.sheetNumber })
+        .select({
+          id: drawingRevisions.drawingId,
+          revisionId: drawingRevisions.id,
+          sheet: drawingRevisions.sheetNumber,
+        })
         .from(drawingRevisions)
         .where(
           inArray(
@@ -53,6 +63,12 @@ export function drawingSearchSource(): SearchSource {
             seen.map(({ drawing }) => drawing.id),
           ),
         );
+      const pages = await fileText(
+        tx,
+        DRAWING_REVISION_RECORD_TYPE,
+        revisions.map((revision) => revision.revisionId),
+        match,
+      );
       return seen.map(({ drawing }) => ({
         id: drawing.id,
         reference: drawing.ref,
@@ -62,6 +78,9 @@ export function drawingSearchSource(): SearchSource {
           ...new Set(
             revisions.filter((revision) => revision.id === drawing.id).map((r) => r.sheet),
           ),
+          ...revisions
+            .filter((revision) => revision.id === drawing.id)
+            .flatMap((revision) => pages.get(revision.revisionId) ?? []),
         ],
         updatedAt: drawing.updatedAt,
       }));

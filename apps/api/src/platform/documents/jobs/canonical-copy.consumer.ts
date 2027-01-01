@@ -12,10 +12,12 @@ import {
 } from '../../events/consumers/outside-effect.js';
 import type { ConsumedEvent } from '../../events/consumers/handler.js';
 import { markSystemWriter } from '../../grants/system-writer.js';
+import type { Outbox } from '../../events/outbox.js';
 import type { ObjectStorage } from '../../storage/index.js';
 import { OverlayError, type OverlayErrorCode } from '../overlay/errors.js';
 import type { OverlayCompositor } from '../overlay/sandbox.js';
 import { grtDocumentJobs } from './document-job.schema.js';
+import { requestDocumentText } from './request-document-text.js';
 import { readSource, sha256Of, SOURCE_FAILURES, sourceFailure } from './job-source.js';
 
 export const CANONICAL_COPY_CONSUMER = 'documents.canonical-copy';
@@ -34,6 +36,7 @@ export interface CanonicalCopyDependencies {
   readonly storage: Pick<ObjectStorage, 'readBytes' | 'put'>;
   /** The largest upload that is read into memory. */
   readonly maxSourceBytes: number;
+  readonly outbox: Outbox;
 }
 
 interface Source {
@@ -95,7 +98,12 @@ async function makeCopy(
 }
 
 /** Files the copy beside its source and notes it on the job, in the job's last transaction. */
-async function fileCopy(tx: TenantTransaction, jobId: string, copy: Copy): Promise<void> {
+async function fileCopy(
+  tx: TenantTransaction,
+  outbox: Outbox,
+  jobId: string,
+  copy: Copy,
+): Promise<void> {
   // Held until commit, so a removal of the source comes either before the copy or after it.
   const { job, file } = await readJob(tx, jobId, { holdSource: true });
   await markSystemWriter(tx, 'file_generator');
@@ -125,6 +133,15 @@ async function fileCopy(tx: TenantTransaction, jobId: string, copy: Copy): Promi
       pageCount: copy.pageCount,
     })
     .where(eq(grtDocumentJobs.id, jobId));
+  // The text is read from the copy, which holds no active content, not from the upload.
+  await requestDocumentText(tx, outbox, {
+    projectId: job.projectId,
+    recordType: job.recordType,
+    recordId: job.recordId,
+    attachmentId: jobId,
+    orgId: job.requestedOrgId,
+    sourceSha256: copy.sha256,
+  });
 }
 
 const payloadOf = (event: ConsumedEvent) =>
@@ -160,6 +177,6 @@ export function canonicalCopyConsumer(
       };
     },
     effect: ({ input, signal }) => makeCopy(deps, input, signal),
-    record: ({ tx, jobId, result }) => fileCopy(tx, jobId, result),
+    record: ({ tx, jobId, result }) => fileCopy(tx, deps.outbox, jobId, result),
   });
 }
