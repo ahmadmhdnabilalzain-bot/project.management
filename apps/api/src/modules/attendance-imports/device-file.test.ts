@@ -91,6 +91,7 @@ describe('a file of a terminal', () => {
     ['there is no row', HEADER, 'EMPTY', undefined],
     ['a row is short', file('1,B,02/03/2026 07:15'), 'ROW_SHAPE', 2],
     ['a quote is never closed', file('1,"B,02/03/2026 07:15,IN'), 'QUOTING', 2],
+    ['a person is written as a name', file('1,Ali Hassan,02/03/2026 07:15,IN'), 'PERSON', 2],
     ['nobody is named', file('1, ,02/03/2026 07:15,IN'), 'PERSON', 2],
     ['a name is too long', file(`1,${'x'.repeat(65)},02/03/2026 07:15,IN`), 'PERSON', 2],
     ['the record number is no number', file('A,B,02/03/2026 07:15,IN'), 'RECORD_NUMBER', 2],
@@ -112,7 +113,7 @@ describe('a file of a terminal', () => {
 
   it('is refused when it holds more rows than one import takes', () => {
     const rows = Array.from(
-      { length: 20_001 },
+      { length: 5_001 },
       (_, at) => `${String(at + 1)},B,02/03/2026 07:15,IN`,
     );
 

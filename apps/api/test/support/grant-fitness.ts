@@ -78,6 +78,10 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(acting_org_id)',
     // For `pm_grants.record_manual_attendance`: a correction names an event of the same worker.
     'SELECT(worker_id)',
+    // For `pm_grants.decide_attendance_import`: only the verification of a file's rows.
+    'SELECT(unverified_reason)',
+    'UPDATE(verification)',
+    'UPDATE(unverified_reason)',
   ],
   // For `pm_grants.record_manual_attendance`: the typist is an active member of the holder.
   'public.memberships': [
@@ -87,7 +91,21 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(status)',
     'SELECT(deleted_at)',
   ],
+  // For `pm_grants.decide_attendance_import`: one pending file of the caller, and its decision.
+  'public.attendance_import': [
+    'SELECT(tenant_id)',
+    'SELECT(project_id)',
+    'SELECT(id)',
+    'SELECT(device_id)',
+    'SELECT(owner_org_id)',
+    'SELECT(status)',
+    'SELECT(uploaded_by)',
+    'UPDATE(status)',
+    'UPDATE(cosigned_by)',
+    'UPDATE(cosigned_at)',
+  ],
   'public.attendance_ingest': [
+    'SELECT(import_id)',
     'SELECT(tenant_id)',
     'SELECT(project_id)',
     'SELECT(device_id)',

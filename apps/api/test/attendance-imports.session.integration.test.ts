@@ -1,0 +1,366 @@
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
+import {
+  Browser,
+  closeAuthApps,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from './support/auth-session-harness.js';
+import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { type Person, seatsOn } from './support/seats.js';
+
+/** A terminal's file through real sign-ins: taken in by one person, decided by another. */
+let fixture: MigratedPostgres;
+let app: StartedAuthApp;
+let people: ReturnType<typeof seatsOn>;
+let manager: Person;
+let typist: Person;
+let security: Person;
+let consultant: Person;
+let client: Person;
+let otherContractor: Person;
+
+const storage = new InMemoryObjectStorage();
+const TENANT = randomUUID();
+const PROJECT = randomUUID();
+const LOCATION = randomUUID();
+const DEVICE = randomUUID();
+const WORKER = randomUUID();
+const BASE = `/api/v1/projects/${PROJECT}/attendance`;
+const IMPORTS = `${BASE}/imports`;
+
+const MAPPING = {
+  columns: { person: 'Badge', record: 'No', time: 'Punch', direction: 'Way' },
+  timeFormat: 'day-month-year',
+  timeZone: 'Asia/Dubai',
+  directionValues: { in: 'IN', out: 'OUT' },
+} as const;
+
+const file = (...rows: string[]) => ['No,Badge,Punch,Way', ...rows].join('\n');
+
+const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
+
+beforeAll(async () => {
+  fixture = await startMigratedPostgres();
+  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
+  await run(`insert into projects (id, tenant_id, name) values ($1, $2, 'Tower')`, [
+    PROJECT,
+    TENANT,
+  ]);
+  people = seatsOn(run, TENANT);
+  app = await startAuthApp({}, undefined, fixture.createAppDatabase(4), [], (builder) => {
+    builder.overrideProvider(ObjectStorage).useValue(storage);
+  });
+  manager = await people.seat(PROJECT);
+  typist = await people.colleague(PROJECT, manager, 'timekeeper_hr');
+  security = await people.colleague(PROJECT, manager, 'security_supervisor');
+  consultant = await people.seat(PROJECT, { partyType: 'lead_consultant' });
+  client = await people.seat(PROJECT, { partyType: 'developer', role: 'client_representative' });
+  otherContractor = await people.seat(PROJECT);
+  await run(
+    `insert into location_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+     values ($1, $2, $3, 'plot', 'GATE', 'Gate', '/GATE', 0, $4, $4)`,
+    [LOCATION, TENANT, PROJECT, manager.userId],
+  );
+  await run(
+    `insert into attendance_devices (id, tenant_id, project_id, location_id, kind, status, name,
+       owner_org_id, client_id, enrol_fingerprint, enrolled_by, approved_by, approved_at)
+     values ($1, $2, $3, $4, 'turnstile', 'active', 'Gate', $5, $6, 'x', $7, $8, now())`,
+    [
+      DEVICE,
+      TENANT,
+      PROJECT,
+      LOCATION,
+      manager.organisationId,
+      randomUUID(),
+      security.userId,
+      manager.userId,
+    ],
+  );
+  await run(
+    `insert into worker (id, tenant_id, owner_org_id, employer_org_id, full_name)
+     values ($1, $2, $3, $3, 'Synthetic Person')`,
+    [WORKER, TENANT, manager.organisationId],
+  );
+  await run(
+    `insert into trade (id, tenant_id, code, name_en, name_ar) values (gen_random_uuid(), $1, 'mason', 'Mason', 'بنّاء')
+     on conflict do nothing`,
+    [TENANT],
+  );
+  await run(
+    `insert into project_person (tenant_id, project_id, owner_org_id, employer_org_id, worker_id,
+       trade_id, from_date, status)
+     select $1, $2, $3, $3, $4, t.id, '2020-01-01', 'active' from trade t where t.tenant_id = $1 limit 1`,
+    [TENANT, PROJECT, manager.organisationId, WORKER],
+  );
+}, 120_000);
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+async function signedIn(person: Person): Promise<Browser> {
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return browser;
+}
+
+const headers = () => ({
+  'x-pm-csrf': '1',
+  origin: ORIGIN,
+  'idempotency-key': `"${randomUUID()}"`,
+});
+
+async function setMapping(browser: Browser): Promise<string> {
+  const response = await browser.request(
+    'PUT',
+    `${BASE}/devices/${DEVICE}/column-mapping`,
+    headers(),
+    undefined,
+    MAPPING,
+  );
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<{ id: string }>().id;
+}
+
+const upload = (browser: Browser, mappingId: string, text: string) =>
+  browser.request(
+    'POST',
+    `${IMPORTS}?deviceId=${DEVICE}&columnMappingId=${mappingId}`,
+    { ...headers(), 'content-type': 'text/csv' },
+    undefined,
+    Buffer.from(text),
+  );
+
+const decide = (browser: Browser, id: string, action: 'cosign' | 'reject') =>
+  browser.request('POST', `${IMPORTS}/${id}/${action}`, headers());
+
+const eventsOf = async (seqs: number[]) =>
+  (
+    await fixture.adminPool.query<{ verification: string; reason: string | null }>(
+      `select verification, unverified_reason as reason from attendance_event
+        where tenant_id = $1 and device_seq = any($2) order by device_seq`,
+      [TENANT, seqs],
+    )
+  ).rows;
+
+describe('importing a terminal’s file', () => {
+  it('counts the known rows only after a second person approves', async () => {
+    const admin = await signedIn(security);
+    const mappingId = await setMapping(admin);
+    const map = await admin.request(
+      'PUT',
+      `${BASE}/devices/${DEVICE}/worker-map`,
+      headers(),
+      undefined,
+      { entries: [{ externalPersonId: 'B-1', workerId: WORKER }] },
+    );
+    expect(map.statusCode, map.body).toBe(200);
+
+    const uploaded = await upload(
+      await signedIn(typist),
+      mappingId,
+      file('1,B-1,02/03/2026 07:00,IN', '2,B-9,02/03/2026 07:01,IN'),
+    );
+
+    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    expect(uploaded.json()).toMatchObject({
+      status: 'pending_cosign',
+      rowCount: 2,
+      unknownPeople: 1,
+      uploadedByCaller: true,
+    });
+    expect(await eventsOf([1, 2])).toEqual([
+      { verification: 'unverified', reason: 'IMPORT_PENDING_COSIGN' },
+      { verification: 'unverified', reason: 'WORKER_UNMAPPED' },
+    ]);
+    // The scanned copy is gone.
+    expect((await storage.list({ prefix: 'pending/', limit: 10 })).objects).toEqual([]);
+
+    const { id } = uploaded.json<{ id: string }>();
+    const approver = await signedIn(manager);
+    const approved = await decide(approver, id, 'cosign');
+    const again = await decide(approver, id, 'cosign');
+
+    expect(approved.statusCode, approved.body).toBe(200);
+    expect(approved.json()).toMatchObject({ status: 'approved', uploadedByCaller: false });
+    expect(again.statusCode, again.body).toBe(409);
+    expect(await eventsOf([1, 2])).toEqual([
+      { verification: 'verified', reason: null },
+      { verification: 'unverified', reason: 'WORKER_UNMAPPED' },
+    ]);
+  });
+
+  it('lets no one outside the upload role send a file', async () => {
+    const mappingId = await setMapping(await signedIn(security));
+
+    const response = await upload(
+      await signedIn(manager),
+      mappingId,
+      file('11,B-1,03/03/2026 07:00,IN'),
+    );
+
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
+  // No built role may both upload and approve, so the database is asked directly: it is the last
+  // word for a company whose own roles hold both.
+  it('refuses the uploader and an outsider in the database itself', async () => {
+    const mappingId = await setMapping(await signedIn(security));
+    const uploaded = await upload(
+      await signedIn(typist),
+      mappingId,
+      file('12,B-1,03/03/2026 07:00,IN'),
+    );
+    const { id } = uploaded.json<{ id: string }>();
+    const database = fixture.createAppDatabase(2);
+    const decideAs = (userId: string) =>
+      database.withScope(
+        { tenantId: TENANT, projectId: PROJECT, partyOrgId: manager.organisationId },
+        (tx) =>
+          tx.execute(
+            sql`select pm_grants.decide_attendance_import(${id}::uuid, 'approved', ${userId}::uuid)`,
+          ),
+      );
+    const write = () =>
+      database.withScope(
+        { tenantId: TENANT, projectId: PROJECT, partyOrgId: manager.organisationId },
+        (tx) => tx.execute(sql`update attendance_import set status = 'approved' where id = ${id}`),
+      );
+
+    await expect(decideAs(typist.userId)).rejects.toMatchObject({
+      cause: { constraint: 'attendance_import_second_person' },
+    });
+    await expect(decideAs(consultant.userId)).rejects.toMatchObject({
+      cause: { constraint: 'attendance_import_outsider' },
+    });
+    await expect(write()).rejects.toMatchObject({ cause: { code: '42501' } });
+    await expect(
+      run(
+        `update attendance_import set status = 'approved', cosigned_by = uploaded_by,
+             cosigned_at = now() where id = $1`,
+        [id],
+      ),
+    ).rejects.toMatchObject({ constraint: 'attendance_import_second_person' });
+    expect(await eventsOf([12])).toEqual([
+      { verification: 'unverified', reason: 'IMPORT_PENDING_COSIGN' },
+    ]);
+  });
+
+  it('rejects every row of a refused file', async () => {
+    const mappingId = await setMapping(await signedIn(security));
+    const uploaded = await upload(
+      await signedIn(typist),
+      mappingId,
+      file('21,B-1,04/03/2026 07:00,IN'),
+    );
+    const { id } = uploaded.json<{ id: string }>();
+
+    const rejected = await decide(await signedIn(manager), id, 'reject');
+
+    expect(rejected.json()).toMatchObject({ status: 'rejected' });
+    expect(await eventsOf([21])).toEqual([
+      { verification: 'unverified', reason: 'IMPORT_REJECTED' },
+    ]);
+  });
+
+  it('refuses the same file twice, a known record number and a bad row, storing nothing', async () => {
+    const mappingId = await setMapping(await signedIn(security));
+    const browser = await signedIn(typist);
+    const first = file('31,B-1,05/03/2026 07:00,IN');
+    expect((await upload(browser, mappingId, first)).statusCode).toBe(201);
+    const count = async () =>
+      (await run(`select 1 from attendance_ingest where tenant_id = $1`, [TENANT])) as unknown as {
+        rowCount: number;
+      };
+    const before = (await count()).rowCount;
+
+    const twice = await upload(browser, mappingId, first);
+    const known = await upload(
+      browser,
+      mappingId,
+      file('32,B-1,05/03/2026 08:00,IN', '31,B-1,05/03/2026 09:00,IN'),
+    );
+    const bad = await upload(browser, mappingId, file('41,B-1,31/02/2026 07:00,IN'));
+    const ahead = await upload(browser, mappingId, file('42,B-1,01/01/2099 07:00,IN'));
+
+    expect(twice.json(), twice.body).toMatchObject({ code: 'IMPORT_DUPLICATE_FILE' });
+    expect(known.json(), known.body).toMatchObject({
+      code: 'IMPORT_MAPPING_INVALID',
+      params: { fault: 'RECORD_NUMBER_KNOWN', row: 3 },
+    });
+    expect(bad.json(), bad.body).toMatchObject({ params: { fault: 'TIME', row: 2 } });
+    expect(ahead.json(), ahead.body).toMatchObject({ params: { fault: 'TIME', row: 2 } });
+    expect((await count()).rowCount).toBe(before);
+  });
+
+  it('refuses another device’s mapping and a worker who is not on the project', async () => {
+    const admin = await signedIn(security);
+    const unknownMapping = await upload(
+      await signedIn(typist),
+      randomUUID(),
+      file('51,B-1,06/03/2026 07:00,IN'),
+    );
+    const unknownWorker = await admin.request(
+      'PUT',
+      `${BASE}/devices/${DEVICE}/worker-map`,
+      headers(),
+      undefined,
+      { entries: [{ externalPersonId: 'B-1', workerId: randomUUID() }] },
+    );
+
+    expect(unknownMapping.json(), unknownMapping.body).toMatchObject({
+      code: 'IMPORT_MAPPING_INVALID',
+    });
+    expect(unknownWorker.json(), unknownWorker.body).toMatchObject({ code: 'REFERENCE_INVALID' });
+  });
+
+  it('refuses an infected file and another content type', async () => {
+    const mappingId = await setMapping(await signedIn(security));
+    const browser = await signedIn(typist);
+    // The harmless test string every scanner flags, put together so this file is not flagged.
+    const eicar = [
+      'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR',
+      '-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*',
+    ].join('');
+
+    const infected = await upload(browser, mappingId, eicar);
+    const json = await browser.request(
+      'POST',
+      `${IMPORTS}?deviceId=${DEVICE}&columnMappingId=${mappingId}`,
+      headers(),
+      undefined,
+      { text: 'no' },
+    );
+
+    expect(infected.json(), infected.body).toMatchObject({ code: 'IMPORT_FILE_REFUSED' });
+    expect(json.statusCode, json.body).toBe(415);
+    expect((await storage.list({ prefix: 'pending/', limit: 10 })).objects).toEqual([]);
+  });
+
+  it.each([
+    ['a consultant', () => consultant],
+    ['the client', () => client],
+    ['another contractor', () => otherContractor],
+  ])('shows %s nothing of it', async (_, who) => {
+    const browser = await signedIn(who());
+    const mapping = await browser.request('GET', `${BASE}/devices/${DEVICE}/column-mapping`);
+    const map = await browser.request('GET', `${BASE}/devices/${DEVICE}/worker-map`);
+    const list = await browser.request('GET', IMPORTS);
+    const { rows } = await fixture.adminPool.query<{ id: string }>(
+      `select id from attendance_import where tenant_id = $1 limit 1`,
+      [TENANT],
+    );
+    const cosign = await decide(browser, rows[0]?.id ?? '', 'cosign');
+
+    expect([403, 404]).toContain(mapping.statusCode);
+    expect([403, 404]).toContain(map.statusCode);
+    expect([403, 404]).toContain(cosign.statusCode);
+    if (list.statusCode === 200) expect(list.json()).toEqual({ data: [] });
+    else expect([403, 404]).toContain(list.statusCode);
+  });
+});

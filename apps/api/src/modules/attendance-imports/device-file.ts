@@ -5,10 +5,14 @@
  */
 import { civilDate } from '../../platform/calendar/civil-date.js';
 import { CsvFault, readCsv, type CsvRecord } from '../../platform/csv/read-csv.js';
-import { EARLIEST_ATTENDANCE_YEAR } from '../../platform/database/schema/index.js';
+import {
+  EARLIEST_ATTENDANCE_YEAR,
+  WORKER_REF_REGEX,
+} from '../../platform/database/schema/attendance-devices.js';
 
-export const MAX_IMPORT_ROWS = 20_000;
-const MAX_PERSON_ID = 64;
+export const MAX_IMPORT_ROWS = 5_000;
+/** The same shape a device may send: never a name, which would need a space. */
+const PERSON_ID = new RegExp(WORKER_REF_REGEX);
 
 export interface ColumnMapping {
   /** The header of each column in the file, as the terminal writes it. */
@@ -126,7 +130,7 @@ function rowOf(
   const cell = (at: number): string => (fields[at] ?? '').trim();
 
   const externalPersonId = cell(columns.person);
-  if (externalPersonId === '' || externalPersonId.length > MAX_PERSON_ID) throw fault('PERSON');
+  if (!PERSON_ID.test(externalPersonId)) throw fault('PERSON');
 
   const recordNumber = Number(cell(columns.record));
   if (

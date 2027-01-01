@@ -111,6 +111,11 @@ export {
   attendanceEventDecisions,
   attendanceEvents,
 } from '../../../modules/attendance-events/attendance-event.schema.js';
+export {
+  attendanceColumnMappings,
+  attendanceDeviceWorkerMap,
+  attendanceImports,
+} from '../../../modules/attendance-imports/import.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
   contract,

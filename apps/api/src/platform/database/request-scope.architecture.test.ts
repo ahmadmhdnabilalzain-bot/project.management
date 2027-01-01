@@ -32,6 +32,9 @@ const WITH_SCOPE_CALLERS = [
   // principal's organisation.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // An imported file and its mappings: private to the device's owner, the principal's company.
+  'modules/attendance-imports/import.controller.ts',
+  'modules/attendance-imports/import.resource.ts',
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
@@ -246,6 +249,9 @@ const PARTY_BINDING_FILES = [
   // Entries typed by hand and their co-signing: the principal's organisation, never a request value.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // Imports: the principal's organisation, which owns the device.
+  'modules/attendance-imports/import.resource.ts',
+  'modules/attendance-imports/import.scope.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a

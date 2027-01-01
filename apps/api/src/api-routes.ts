@@ -225,6 +225,16 @@ import {
   recordEntryRoute,
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
+import {
+  cosignImportRoute,
+  getColumnMappingRoute,
+  getWorkerMapRoute,
+  listImportsRoute,
+  putColumnMappingRoute,
+  putWorkerMapRoute,
+  rejectImportRoute,
+  uploadImportRoute,
+} from './modules/attendance-imports/import.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
 import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
@@ -365,6 +375,14 @@ export const API_ROUTES: readonly RouteContract[] = [
   listEventsRoute,
   recordEntryRoute,
   cosignEntryRoute,
+  getColumnMappingRoute,
+  putColumnMappingRoute,
+  getWorkerMapRoute,
+  putWorkerMapRoute,
+  listImportsRoute,
+  uploadImportRoute,
+  cosignImportRoute,
+  rejectImportRoute,
   reviewQueueRoute,
   listResponsibilityRoute,
   resolveResponsibilityRoute,

@@ -357,6 +357,8 @@ export const attendanceIngest = pgTable(
     quarantined: boolean('quarantined').notNull().default(false),
     /** The device's employer had no active participation on the project: kept as evidence, flagged. */
     employerInactive: boolean('employer_inactive').notNull().default(false),
+    /** The imported file this row came from; null for what a device sent itself. */
+    importId: uuid('import_id'),
   },
   (table) => [
     primaryKey({
@@ -372,6 +374,9 @@ export const attendanceIngest = pgTable(
         attendanceDevices.id,
       ],
     }).onDelete('restrict'),
+    index('attendance_ingest_import_idx')
+      .on(table.tenantId, table.importId)
+      .where(sql`${table.importId} is not null`),
     index('attendance_ingest_project_received_idx').on(
       table.tenantId,
       table.projectId,

@@ -6,6 +6,12 @@ import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AttendanceEventController } from '../attendance-events/attendance-event.controller.js';
 import { AttendanceEntryService } from '../attendance-events/attendance-entry.service.js';
 import { setEventDatabase } from '../attendance-events/attendance-event.resource.js';
+import { AttendanceImportController } from '../attendance-imports/import.controller.js';
+import { setImportDatabase } from '../attendance-imports/import.resource.js';
+import { DeviceMappings } from '../attendance-imports/device-mappings.js';
+import { AttendanceImportService } from '../attendance-imports/import.service.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { UploadScreen } from '../attachments/upload-screen.js';
 import { HeadcountController } from '../attendance-headcount/headcount.controller.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { SECRET_SEALER, type SecretSealer } from '../../platform/crypto/secret-sealer.js';
@@ -39,12 +45,13 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
  * Valkey-backed platform limiter.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [AttachmentsModule, IdempotencyModule],
   // Headcount and events live in their own directories: neither is the devices' data.
   controllers: [
     AttendanceDeviceController,
     AttendanceIngestController,
     AttendanceEventController,
+    AttendanceImportController,
     HeadcountController,
   ],
   providers: [
@@ -58,6 +65,26 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
       },
     },
     { provide: CLOCK, useValue: systemClock },
+    {
+      provide: DeviceMappings,
+      inject: [AuditWriter],
+      useFactory: (audit: AuditWriter): DeviceMappings => new DeviceMappings(audit),
+    },
+    {
+      provide: AttendanceImportService,
+      inject: [Database, AuditWriter, UploadScreen, CLOCK, DeviceMappings],
+      useFactory: (
+        database: Database,
+        audit: AuditWriter,
+        screen: UploadScreen,
+        clock: Clock,
+        mappings: DeviceMappings,
+      ): AttendanceImportService => {
+        // The decision routes' resolver reads the import it targets.
+        setImportDatabase(database);
+        return new AttendanceImportService(audit, screen, clock, mappings);
+      },
+    },
     attendanceSecretSealer,
     {
       provide: AttendanceDeviceRepository,

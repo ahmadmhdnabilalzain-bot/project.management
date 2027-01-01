@@ -279,6 +279,12 @@ export const PROBLEM_CODES = {
   baselineNotLocked: 'BASELINE_NOT_LOCKED',
   /** 422: the company has already recorded its receipt. */
   baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
+  /** 422: the file does not match the column mapping of its device; `params` name the row. */
+  importMappingInvalid: 'IMPORT_MAPPING_INVALID',
+  /** 422: this file has been imported for the device already. */
+  importDuplicateFile: 'IMPORT_DUPLICATE_FILE',
+  /** 422: the virus scan refused the file to import. */
+  importFileRefused: 'IMPORT_FILE_REFUSED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',
