@@ -15,9 +15,11 @@ interface Props {
   /** Absent for a person who may not change entries. */
   readonly actions: RowActions | undefined;
   readonly footer: ReactNode;
+  /** The view of retired entries, where each says why. */
+  readonly showsReasons: boolean;
 }
 
-export function ResponsibilityTable({ rows, names, actions, footer }: Props) {
+export function ResponsibilityTable({ rows, names, actions, footer, showsReasons }: Props) {
   const { t } = useTranslation('responsibility');
   const text = (
     key: string,
@@ -28,9 +30,10 @@ export function ResponsibilityTable({ rows, names, actions, footer }: Props) {
     header,
     cell: (row: ResponsibilityRowResponse) => <bdi>{value(row)}</bdi>,
   });
+  const zone = (row: ResponsibilityRowResponse) => names.zone(row) ?? t('option.anyZone');
   const buttons = (row: ResponsibilityRowResponse, on: RowActions) => {
     if (row.status !== 'active') return t('retired');
-    const about = { work: names.work(row) };
+    const about = { work: names.work(row), zone: zone(row), kind: t(`kind.${row.kind}`) };
     return (
       <div className="flex flex-wrap gap-2">
         <Button
@@ -64,10 +67,13 @@ export function ResponsibilityTable({ rows, names, actions, footer }: Props) {
       footer={footer}
       columns={[
         text('work', t('field.work'), names.work),
-        text('zone', t('field.zone'), names.zone),
+        text('zone', t('field.zone'), zone),
         text('kind', t('field.kind'), (row) => t(`kind.${row.kind}`)),
         text('company', t('field.company'), names.company),
         text('note', t('field.note'), (row) => row.note ?? '—'),
+        ...(showsReasons
+          ? [text('reason', t('field.reason'), (row) => row.retiredReason ?? '—')]
+          : []),
         ...(actions
           ? [
               {

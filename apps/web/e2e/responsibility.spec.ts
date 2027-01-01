@@ -45,6 +45,7 @@ const row = (n: number, extra: Partial<ResponsibilityRowResponse>): Responsibili
   responsibleOrgId: id(101),
   note: null,
   status: 'active',
+  retiredReason: null,
   createdAt: '2026-12-01T08:00:00.000Z',
   updatedAt: '2026-12-01T08:00:00.000Z',
   rowVersion: 1,

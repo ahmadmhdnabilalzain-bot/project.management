@@ -8,6 +8,7 @@ import {
 } from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
+import { useRef } from 'react';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { useOperationKey } from '../../api/use-operation-key';
@@ -73,7 +74,12 @@ export function useResponsibilityChange(scope: ProjectScope, projectId: string) 
   const client = useApiClient();
   const queryClient = useQueryClient();
   const keyFor = useOperationKey();
+  // What was done is done: the same entry asked for again afterwards is a new operation.
+  const done = useRef(0);
   return useMutation({
+    onSuccess: () => {
+      done.current += 1;
+    },
     mutationFn: async (change: Change): Promise<void> => {
       const ok = (status: number, operation: string) => {
         if (status >= 300) throw unexpectedAnswer(operation, status);
@@ -83,7 +89,7 @@ export function useResponsibilityChange(scope: ProjectScope, projectId: string) 
           const { status } = await client.call(createResponsibilityRoute, {
             params: { projectId },
             body: change.body,
-            idempotencyKey: keyFor([projectId, change]),
+            idempotencyKey: keyFor([projectId, done.current, change]),
           });
           ok(status, createResponsibilityRoute.operationId);
           return;
@@ -102,7 +108,7 @@ export function useResponsibilityChange(scope: ProjectScope, projectId: string) 
             params: { projectId, rowId: change.rowId },
             body: { reason: change.reason },
             ifMatch: change.rowVersion,
-            idempotencyKey: keyFor([projectId, change]),
+            idempotencyKey: keyFor([projectId, done.current, change]),
           });
           ok(status, retireResponsibilityRoute.operationId);
         }

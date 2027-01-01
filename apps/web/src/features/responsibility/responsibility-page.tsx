@@ -58,23 +58,22 @@ export function ResponsibilityPage() {
     />
   );
 
-  if (!directory.data || !list.data) {
-    const error = directory.error ?? list.error;
+  const failure = (error: unknown) => (
+    <ErrorState
+      title={t('failed')}
+      error={error}
+      onRetry={() => {
+        void directory.refetch();
+        void list.refetch();
+      }}
+    />
+  );
+
+  if (!directory.data) {
     return (
       <>
         {header}
-        {error ? (
-          <ErrorState
-            title={t('failed')}
-            error={error}
-            onRetry={() => {
-              void directory.refetch();
-              void list.refetch();
-            }}
-          />
-        ) : (
-          <Skeleton />
-        )}
+        {directory.error ? failure(directory.error) : <Skeleton />}
       </>
     );
   }
@@ -126,33 +125,47 @@ export function ResponsibilityPage() {
           }}
         />
       </div>
-      <ResponsibilityTable
-        rows={list.data.pages.flatMap((page) => page.data)}
-        names={names}
-        actions={
-          mayEdit
-            ? {
-                onChange: (row) => {
-                  open({ type: 'edit', row });
-                },
-                onRetire: (row) => {
-                  open({ type: 'retire', row });
-                },
-              }
-            : undefined
-        }
-        footer={
-          list.hasNextPage ? (
-            <Button
-              variant="secondary"
-              isLoading={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              {t('more')}
-            </Button>
-          ) : undefined
-        }
-      />
+      {list.data ? (
+        <ResponsibilityTable
+          rows={list.data.pages.flatMap((page) => page.data)}
+          names={names}
+          showsReasons={view.status === 'retired'}
+          actions={
+            mayEdit
+              ? {
+                  onChange: (row) => {
+                    open({ type: 'edit', row });
+                  },
+                  onRetire: (row) => {
+                    open({ type: 'retire', row });
+                  },
+                }
+              : undefined
+          }
+          footer={
+            list.hasNextPage ? (
+              <div className="flex flex-wrap items-center gap-3">
+                {list.isFetchNextPageError && (
+                  <p role="alert" className="text-critical">
+                    {t('moreFailed')}
+                  </p>
+                )}
+                <Button
+                  variant="secondary"
+                  isLoading={list.isFetchingNextPage}
+                  onClick={() => void list.fetchNextPage()}
+                >
+                  {t('more')}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
+      ) : list.error ? (
+        failure(list.error)
+      ) : (
+        <Skeleton />
+      )}
       {asked?.type === 'add' && <AddDialog {...dialog} />}
       {asked?.type === 'edit' && <ChangeDialog {...dialog} row={asked.row} names={names} />}
       {asked?.type === 'retire' && (

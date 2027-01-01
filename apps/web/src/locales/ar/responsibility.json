@@ -7,6 +7,7 @@
   "ownOnly": "تظهر فقط السجلات التي تذكر شركتك.",
   "truncated": "المشروع كبير: بعض الأسماء غير معروضة في القوائم.",
   "more": "عرض المزيد",
+  "moreFailed": "تعذّر تحميل مزيد من السجلات.",
   "actions": "الإجراءات",
   "retired": "منتهٍ",
   "filter": {
@@ -47,13 +48,13 @@
   },
   "change": {
     "action": "تعديل",
-    "label": "تعديل {{work}}",
+    "label": "تغيير {{work}}، {{zone}}، {{kind}}",
     "title": "تعديل: {{work}}",
     "submit": "حفظ"
   },
   "retire": {
     "action": "إنهاء",
-    "label": "إنهاء {{work}}",
+    "label": "إنهاء {{work}}، {{zone}}، {{kind}}",
     "title": "إنهاء: {{work}}",
     "submit": "إنهاء"
   },

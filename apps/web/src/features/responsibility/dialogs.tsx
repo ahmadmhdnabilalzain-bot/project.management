@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Select, TextArea } from '../../components/ui';
 import type { Change } from './changes';
 import { FormDialog } from './form-dialog';
-import { nameOf, type Names } from './names';
+import { nameOf, type Names, placeOf } from './names';
 
 const NOTE_LENGTH = 280;
 
@@ -37,6 +37,7 @@ export function AddDialog({ directory, isArabic, onSave, ...state }: DialogProps
   const [isTried, setTried] = useState(false);
   const missing = (value: string) => (isTried && value === '' ? t('form.choose') : undefined);
 
+  const place = placeOf(directory.locations, isArabic);
   const submit = () => {
     setTried(true);
     const purpose = RESPONSIBILITY_KINDS.find((one) => one === kind);
@@ -96,7 +97,7 @@ export function AddDialog({ directory, isArabic, onSave, ...state }: DialogProps
         value={zone}
         options={chosen(directory.locations).map((location) => ({
           value: location.id,
-          label: nameOf(location, isArabic),
+          label: place(location.id) ?? nameOf(location, isArabic),
         }))}
         onChange={(event) => {
           setZone(event.target.value);

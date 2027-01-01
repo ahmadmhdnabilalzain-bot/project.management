@@ -8,11 +8,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type CastKey,
   NODES,
+  OTHER_PROJECT,
   type PlanWorld,
   PROJECT,
   startPlanWorld,
   TENANT,
 } from './support/plan-world.js';
+import { Browser } from './support/auth-session-harness.js';
+import { seatsOn } from './support/seats.js';
 
 const TRADE = { used: randomUUID(), second: randomUUID(), unused: randomUUID() };
 const ZONE = { tower: randomUUID(), level: randomUUID(), other: randomUUID() };
@@ -131,5 +134,54 @@ describe('GET responsibility-rows/directory', () => {
     });
 
     expect(response.statusCode).toBe(401);
+  });
+});
+
+describe('what does not belong to this project, or no longer acts on it', () => {
+  let outsider: Browser;
+  let outsiderParticipant: string;
+  let gone: string;
+
+  beforeAll(async () => {
+    const people = seatsOn(world.run, TENANT);
+    const elsewhere = await people.seat(OTHER_PROJECT);
+    outsiderParticipant = elsewhere.participantId;
+    outsider = new Browser(world.app);
+    await outsider.signIn(elsewhere.subject);
+    gone = (await people.seat(PROJECT)).participantId;
+    await world.run(`update participants set status = 'suspended' where id = $1`, [gone]);
+  });
+
+  it('answers a member of another project as if the project did not exist', async () => {
+    const response = await outsider.request(
+      'GET',
+      `/api/v1/projects/${PROJECT}/responsibility-rows/directory`,
+    );
+
+    expect(response.statusCode, response.body).toBe(404);
+  });
+
+  it('offers an editor no company of another project and none that is not active', async () => {
+    const offered = named(await directory('planner'));
+
+    expect(offered).toContain(world.members.planner.participantId);
+    expect(offered).not.toContain(outsiderParticipant);
+    expect(offered).not.toContain(gone);
+  });
+
+  it('still names an inactive company that is on a row, and lets nobody choose it', async () => {
+    const { participantId } = world.members.otherPlanner;
+    const setStatus = (status: string) =>
+      world.run(`update participants set status = $2 where id = $1`, [participantId, status]);
+    await setStatus('suspended');
+    try {
+      const found = await directory('planner');
+
+      expect(found.companies.find((one) => one.participantId === participantId)).toMatchObject({
+        canBeNamed: false,
+      });
+    } finally {
+      await setStatus('active');
+    }
   });
 });

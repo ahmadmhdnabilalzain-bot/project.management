@@ -59,6 +59,7 @@ const row = (n: number, extra: Record<string, unknown> = {}) => ({
   responsibleOrgId: id(101),
   note: null,
   status: 'active' as const,
+  retiredReason: null,
   createdAt: '2026-12-01T08:00:00.000Z',
   updatedAt: '2026-12-01T08:00:00.000Z',
   rowVersion: 4,
@@ -83,6 +84,9 @@ interface FakeOptions {
   readonly rows?: readonly ReturnType<typeof row>[];
   readonly listFails?: boolean;
   readonly writeFails?: ApiError;
+  /** Answers the list itself, per call, in place of `rows`. */
+  readonly list?: (query: Record<string, unknown>) => Promise<unknown>;
+  readonly locations?: ResponsibilityDirectory['locations'];
 }
 
 function fakeApi({
@@ -91,14 +95,21 @@ function fakeApi({
   rows = ROWS,
   listFails = false,
   writeFails,
+  list,
+  locations,
 }: FakeOptions = {}) {
   const calls: { route: RouteContract; options: CallOptions }[] = [];
   const call = vi.fn((route: RouteContract, options: CallOptions = {}) => {
     calls.push({ route, options });
     if (route === getResponsibilityDirectoryRoute) {
-      return Promise.resolve({ status: 200, data: directory(mayEdit, oversees) });
+      const names = directory(mayEdit, oversees);
+      return Promise.resolve({
+        status: 200,
+        data: locations ? { ...names, locations } : names,
+      });
     }
     if (route === listResponsibilityRoute) {
+      if (list) return list(options.query ?? {});
       return listFails
         ? Promise.reject(
             new ApiError({ code: 'INTERNAL', message: 'no', status: 500, operation: 'list' }),
@@ -285,5 +296,154 @@ describe('who answers for what', () => {
     expect(await screen.findByText('التكييف')).toBeInTheDocument();
     expect(within(rowOf('التكييف')).getByText('أيرونبارك للمقاولات')).toBeInTheDocument();
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+const page = (data: readonly unknown[], nextCursor: string | null = null) =>
+  Promise.resolve({ status: 200, data: { data, page: { limit: 50, nextCursor } } });
+
+const down = () =>
+  Promise.reject(new ApiError({ code: 'INTERNAL', message: 'no', status: 500, operation: 'list' }));
+
+const place = (n: number, nameEn: string, parent: number | null) => ({
+  ...item(n, `L${String(n)}`, nameEn, nameEn),
+  parentId: parent === null ? null : id(parent),
+});
+
+describe('telling entries apart', () => {
+  const locations = [
+    place(40, 'Tower A', null),
+    place(41, 'Tower B', null),
+    place(42, 'Level 3', 40),
+    place(43, 'Level 3', 41),
+  ];
+  const rows = [row(1, { lbsNodeId: id(42) }), row(2, { lbsNodeId: id(43) }), row(3)];
+
+  it('writes a place with what it stands in, in the list and when choosing', async () => {
+    await open({ rows, locations });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('Tower A / Level 3')).toBeInTheDocument();
+    expect(screen.getByText('Tower B / Level 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add an entry' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('option', { name: 'Tower B / Level 3' })).toBeInTheDocument();
+  });
+
+  it('calls the zone of an entry for the whole project by its name', async () => {
+    await open({ rows: [row(3)] });
+
+    expect(await screen.findByText('Every zone')).toBeInTheDocument();
+  });
+
+  it('gives the buttons of each entry their own name', async () => {
+    await open({ rows, locations });
+    await screen.findByText('Tower A / Level 3');
+
+    const names = screen
+      .getAllByRole('button', { name: /^Change / })
+      .map((button) => button.getAttribute('aria-label'));
+
+    expect(new Set(names).size).toBe(rows.length);
+    expect(names).toContain('Change Air conditioning, Tower A / Level 3, Takes the blockers');
+  });
+
+  it('shows why a retired entry was retired', async () => {
+    const retired = row(4, { status: 'retired', retiredReason: 'Package closed' });
+    await open({ list: (query) => page(query['status'] === 'retired' ? [retired] : ROWS) });
+    const user = userEvent.setup();
+    await screen.findByText('Facade');
+
+    await user.selectOptions(screen.getByLabelText('Entries'), 'retired');
+
+    expect(await screen.findByText('Package closed')).toBeInTheDocument();
+  });
+});
+
+describe('while a list is read', () => {
+  it('keeps the filters while another view loads and when it fails', async () => {
+    let fail: () => void = () => undefined;
+    await open({
+      list: (query) =>
+        query['status'] === 'retired'
+          ? new Promise((_resolve, reject) => {
+              fail = () => {
+                reject(
+                  new ApiError({ code: 'INTERNAL', message: 'no', status: 400, operation: 'list' }),
+                );
+              };
+            })
+          : page(ROWS),
+    });
+    const user = userEvent.setup();
+    await screen.findByText('Facade');
+
+    await user.selectOptions(screen.getByLabelText('Entries'), 'retired');
+    expect(screen.getByLabelText('Entries')).toHaveValue('retired');
+    fail();
+
+    expect(await screen.findByText('The entries could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Entries')).toHaveValue('retired');
+  });
+
+  it('says so when the next page cannot be read', async () => {
+    await open({ list: (query) => (query['cursor'] ? down() : page(ROWS, 'next')) });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Show more' }));
+
+    expect(await screen.findByText('No more entries could be loaded.')).toBeInTheDocument();
+    expect(screen.getByText('Facade')).toBeInTheDocument();
+  });
+});
+
+describe('after a change', () => {
+  const add = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Add an entry' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText(/Purpose/), 'blocker_holder');
+    await user.selectOptions(dialog.getByLabelText(/Trade or work package/), `trade:${id(10)}`);
+    await user.selectOptions(dialog.getByLabelText(/Company/), id(2));
+    await user.click(dialog.getByRole('button', { name: 'Add' }));
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  };
+
+  it('reads the list again, and adds the same entry once more under a new key', async () => {
+    const { calls } = await open();
+    const user = userEvent.setup();
+    await screen.findByText('Facade');
+    const reads = written(calls, listResponsibilityRoute).length;
+
+    await add(user);
+    await vi.waitFor(() => {
+      expect(written(calls, listResponsibilityRoute).length).toBeGreaterThan(reads);
+    });
+    await add(user);
+
+    const [first, second] = written(calls, createResponsibilityRoute);
+    expect(second?.idempotencyKey).toBeTruthy();
+    expect(second?.idempotencyKey).not.toBe(first?.idempotencyKey);
+  });
+
+  it('does not let an overtaken edit be saved again', async () => {
+    const stale = new ApiError({
+      code: 'STALE_VERSION',
+      message: 'moved',
+      operation: 'change',
+      status: 412,
+    });
+    await open({ writeFails: stale });
+    const user = userEvent.setup();
+    await screen.findByText('Facade');
+    await user.click(within(rowOf('Facade')).getByRole('button', { name: /Change/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText(/Company/), id(1));
+
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/Somebody changed this entry first/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 });

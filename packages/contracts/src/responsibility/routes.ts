@@ -76,6 +76,8 @@ export const responsibilityRowSchema = z.object({
   responsibleOrgId: z.uuid(),
   note: z.string().nullable(),
   status: z.enum(RESPONSIBILITY_STATUSES),
+  /** Why a retired row was retired; `null` while it is in use. */
+  retiredReason: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   rowVersion: z.number().int(),

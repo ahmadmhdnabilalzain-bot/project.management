@@ -7,6 +7,7 @@
   "ownOnly": "Only the entries that name your company are shown.",
   "truncated": "The project is large: some names are not offered in the lists.",
   "more": "Show more",
+  "moreFailed": "No more entries could be loaded.",
   "actions": "Actions",
   "retired": "Retired",
   "filter": {
@@ -47,13 +48,13 @@
   },
   "change": {
     "action": "Change",
-    "label": "Change {{work}}",
+    "label": "Change {{work}}, {{zone}}, {{kind}}",
     "title": "Change: {{work}}",
     "submit": "Save"
   },
   "retire": {
     "action": "Retire",
-    "label": "Retire {{work}}",
+    "label": "Retire {{work}}, {{zone}}, {{kind}}",
     "title": "Retire: {{work}}",
     "submit": "Retire"
   },
