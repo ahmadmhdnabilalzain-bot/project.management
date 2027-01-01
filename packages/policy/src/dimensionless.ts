@@ -69,7 +69,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'attachment:add',
     ],
     reason:
-      'A gate, and the visit or penalty behind it, concerns the whole project: narrowed to a trade or a place it would hide why.',
+      'Gates concern the whole project. A visit names a place, yet a seat limited to one reaches it too, as ruled for M12.',
   },
   form_template: {
     permissions: ['form_template:view'],

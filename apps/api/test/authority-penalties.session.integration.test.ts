@@ -9,9 +9,17 @@ import {
   type AuthorityPenalty,
   authorityPenaltySchema,
   authorityVisitDetailSchema,
+  participantActivatedV1,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { penaltyAmountReadersConsumer } from '../src/modules/authority-approvals/penalties/amount-readers.consumer.js';
+import { AuditWriter } from '../src/platform/audit/audit-writer.js';
+import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
+import { RecordGrantService } from '../src/platform/grants/record-grant.service.js';
+import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
+import { signedEnvelopeFor } from './events/support.js';
+import { recordingLogger } from './events/support.js';
 import { authorityPenaltyNotification } from '../src/modules/authority-approvals/penalties/penalty.notifications.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -570,5 +578,90 @@ describe('a seat limited to one trade and one place', () => {
     const typist = await limited(liaison, 'permits_liaison');
     expect(await status(record(typist, penalty.id))).toBe(200);
     expect(await status(amountOf(typist, penalty.id))).toBe(200);
+  });
+});
+
+describe('a company that becomes active after the amount was typed', () => {
+  /** The event of an activation, delivered to the consumer that grants amounts. */
+  async function activate(person: Person): Promise<void> {
+    await run(`update participants set status = 'active' where id = $1`, [person.participantId]);
+    const eventId = randomUUID();
+    const payload = {
+      participant_id: person.participantId,
+      organisation_id: person.organisationId,
+    };
+    const keys = new InMemoryEventKeys();
+    keys.rotateTo('k1');
+    const audit = new AuditWriter();
+    const consumer = penaltyAmountReadersConsumer({
+      database,
+      grants: new RecordGrantService(audit),
+    });
+    const envelope = await signedEnvelopeFor(consumer.name, keys, {
+      eventId,
+      eventType: participantActivatedV1.type,
+      tenantId: TENANT,
+      projectId: PROJECT,
+      aggregateType: 'participant',
+      aggregateId: person.participantId,
+      payload,
+      actor: { type: 'organisation', id: person.organisationId },
+    });
+    await runConsumerDelivery(
+      {
+        database,
+        keys: keys.verifyOnly(),
+        clock: { now: () => new Date() },
+        logger: recordingLogger(),
+      },
+      consumer,
+      envelope,
+    );
+  }
+
+  const invited = async (partyType: string, role: string): Promise<Person> => {
+    const person = await company(partyType, role);
+    await run(`update participants set status = 'invited' where id = $1`, [person.participantId]);
+    return person;
+  };
+
+  it('grants it to a client, and never to a consultant or another contractor', async () => {
+    const visitId = await decidedVisit();
+    const developer = await invited('developer', 'project_director');
+    const reviewer = await invited('lead_consultant', 'resident_engineer');
+    const other = await invited('enabling_contractor', 'permits_liaison');
+    const penalty = await penaltyOf(create(liaison, visitId, input(await noticeFor(visitId))));
+    await ok(record(liaison, penalty.id, AMOUNT));
+
+    for (const person of [developer, reviewer, other]) await activate(person);
+
+    expect(await status(amountOf(developer, penalty.id))).toBe(200);
+    expect(await status(amountOf(reviewer, penalty.id))).toBe(404);
+    expect(await status(amountOf(other, penalty.id))).toBe(404);
+    // The same event again changes nothing and fails nothing.
+    await activate(developer);
+    expect(await status(amountOf(developer, penalty.id))).toBe(200);
+  });
+
+  it('grants what was typed while it was suspended, once the typist is active again', async () => {
+    const visitId = await decidedVisit();
+    const penalty = await penaltyOf(
+      create(
+        liaison,
+        visitId,
+        input(await noticeFor(visitId), { issuedToOrgId: enabling.organisationId }),
+      ),
+    );
+    await run(`update participants set status = 'suspended' where id = $1`, [client.participantId]);
+    await ok(record(enabling, penalty.id, AMOUNT));
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      enabling.participantId,
+    ]);
+    // Only the company that typed the amount may pass it on, so nothing happens yet.
+    await activate(client);
+    expect(await status(amountOf(client, penalty.id))).toBe(404);
+
+    await activate(enabling);
+    expect(await status(amountOf(client, penalty.id))).toBe(200);
   });
 });
