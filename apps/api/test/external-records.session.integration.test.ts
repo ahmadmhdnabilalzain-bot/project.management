@@ -19,6 +19,8 @@ import { type Person, seatsOn } from './support/seats.js';
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
+/** Still at appointment: nothing is inspected yet. */
+const early = randomUUID();
 const BASE = `/api/v1/projects/${PROJECT}`;
 const URL = '/external-inspection-records';
 
@@ -111,11 +113,10 @@ beforeAll(async () => {
   fixture = await startMigratedPostgres();
   database = fixture.createAppDatabase(4);
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  const other = randomUUID();
   await run(
     `insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR'),
        ($3, $2, 'Villa', 'VIL')`,
-    [PROJECT, TENANT, other],
+    [PROJECT, TENANT, early],
   );
   await run(
     `insert into project_stage_transitions
@@ -129,7 +130,7 @@ beforeAll(async () => {
   consultant = await company('lead_consultant', 'resident_engineer');
   developer = await company('developer', 'developer_representative');
   rival = await company('enabling_contractor', 'project_manager');
-  outsider = await company('main_contractor', 'project_manager', other);
+  outsider = await company('main_contractor', 'project_manager', early);
   minio = await startMinio('pm-external-records');
   app = await startAuthApp(
     {
@@ -203,6 +204,19 @@ describe('certificates and reports of outside bodies', () => {
       const response = await send(engineer, 'POST', URL, body);
       expect(response.statusCode, `${JSON.stringify(body)}: ${response.body}`).toBe(422);
     }
+  });
+
+  it('is not written before the project takes inspections, though the route only reads', async () => {
+    const response = await (
+      await as(outsider)
+    ).request(
+      'POST',
+      `/api/v1/projects/${early}/external-inspection-records`,
+      { 'x-pm-csrf': '1', origin: ORIGIN, 'idempotency-key': `"${randomUUID()}"` },
+      undefined,
+      report('lab_report'),
+    );
+    expect(response.json<{ code: string }>().code, response.body).toBe('STAGE_GATE_CLOSED');
   });
 
   it('answers the same for a repeated send and records once', async () => {

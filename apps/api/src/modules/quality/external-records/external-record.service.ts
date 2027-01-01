@@ -17,7 +17,7 @@ import { visibilityOf } from '../inspections/inspection.access.js';
 import { projectNodes } from '../inspections/inspection.names.js';
 import type { InspectionRepository } from '../inspections/inspection.repository.js';
 import type { QualityNumbering } from '../quality.numbering.js';
-import { mayRecord } from './external-record.access.js';
+import { assertStageTakesRecords, mayRecord } from './external-record.access.js';
 import {
   externalRecordForbidden,
   externalRecordNotFound,
@@ -63,6 +63,7 @@ export class ExternalRecordService {
     kind: ExternalRecordKind,
   ): Promise<void> {
     if (!(await mayRecord(tx, principal, projectId, kind))) throw externalRecordForbidden();
+    await assertStageTakesRecords(tx, principal, projectId);
   }
 
   async get(

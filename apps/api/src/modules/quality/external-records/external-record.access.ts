@@ -1,7 +1,9 @@
 /** Who records what an outside body issued (design 04 §2.5, interim `wir:*` rights of §9.3). */
 import type { ExternalRecordKind } from '@pm/contracts';
-import { decide, type Permission, type Principal } from '@pm/policy';
+import { decide, type Permission, type Principal, stageAllows } from '@pm/policy';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { StageGateClosedError } from '../../../platform/authz/stage-gate-closed.error.js';
+import { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
 import { participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { anywhereResource } from '../inspections/inspection.access.js';
@@ -46,4 +48,19 @@ export async function mayRecord(
     )
     .limit(1);
   return rows.length > 0;
+}
+
+/**
+ * The routes ask `wir:view`, a read the guard never holds against the project's stage, so a write
+ * asks here: these records are written in the stages that take inspections.
+ */
+export async function assertStageTakesRecords(
+  tx: TenantTransaction,
+  { tenantId }: Principal,
+  projectId: string,
+): Promise<void> {
+  const state = await readProjectStage(tx, { tenantId, projectId });
+  if (state === undefined || !stageAllows('wir:create', state.stage, state.earlyWorks)) {
+    throw new StageGateClosedError('wir', state?.stage ?? 'appointment');
+  }
 }
