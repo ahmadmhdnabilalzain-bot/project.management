@@ -44,6 +44,16 @@ export function ProgrammePage() {
     setOpen(undefined);
   };
 
+  // The server hides the programme from such a person, which would read as "not started".
+  if (!can(PROGRAMME_PERMISSIONS.view)) {
+    return (
+      <>
+        <PageHeader title={t('title')} />
+        <EmptyState headingLevel={2} title={t('noAccess.title')} description={t('noAccess.body')} />
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -183,7 +193,13 @@ function NotStarted({
   return (
     <>
       {start.error && (
-        <ErrorState title={t('saveFailed')} error={start.error} className="mb-4" headingLevel={2} />
+        <ErrorState
+          title={t('saveFailed')}
+          description={t('saveFailedBody')}
+          error={start.error}
+          className="mb-4"
+          headingLevel={2}
+        />
       )}
       <EmptyState
         headingLevel={2}

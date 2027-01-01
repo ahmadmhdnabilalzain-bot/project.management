@@ -99,6 +99,7 @@ export function ActivityDialog({
         {save.error && (
           <ErrorState
             title={t('saveFailed')}
+            description={t('saveFailedBody')}
             error={save.error}
             headingLevel={3}
             className="sm:col-span-2"

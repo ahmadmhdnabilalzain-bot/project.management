@@ -105,7 +105,7 @@
     "xml": "Microsoft Project (XML)",
     "downloadFailed": "The file was not downloaded",
     "import": "Import a file",
-    "importHint": "The file replaces all activities, links and calendars of this programme.",
+    "importHint": "The file replaces all activities, links and calendars of this programme. Arabic names and responsible companies are not in these files, so they are cleared.",
     "file": "Primavera XER or Project XML file",
     "defaultNode": "Node for unmatched activities",
     "defaultNodeHint": "Used when a node code in the file matches no node of the project.",
@@ -129,6 +129,20 @@
     "invalid": "The programme was not changed. The file has faults.",
     "refusal": "Reason:",
     "warnings_one": "{{count}} warning",
-    "warnings_other": "{{count}} warnings"
+    "warnings_other": "{{count}} warnings",
+    "reason": {
+      "FILE_TOO_LARGE": "The file is too large.",
+      "FILE_NOT_RECOGNISED": "This is not a Primavera XER or a Project XML file.",
+      "FILE_UNSAFE": "The file asks the reader to do something unsafe, so it was not read.",
+      "FILE_MALFORMED": "The file is damaged or incomplete.",
+      "FILE_ROW_INVALID": "Some rows of the file cannot be read.",
+      "FILE_NO_PROJECT": "The file holds no project.",
+      "FILE_SEVERAL_PROJECTS": "The file holds more than one project. Export one project at a time."
+    }
+  },
+  "saveFailedBody": "Check the programme as it now stands, then try again.",
+  "noAccess": {
+    "title": "The programme is not open to you",
+    "body": "Your role on this project does not include the programme. Ask your company's administrator."
   }
 }

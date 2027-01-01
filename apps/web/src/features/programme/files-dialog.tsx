@@ -13,6 +13,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { useName } from './names';
 import { PROGRAMME_PERMISSIONS } from './permissions';
 import { useProgrammeImports, useProgrammeNodes } from './queries';
+import { reasonKey } from './report-reason';
 import { useDownload } from './use-download';
 import { ScanFailedError, useImportFile } from './use-import';
 
@@ -127,7 +128,12 @@ function Import({ programme }: { readonly programme: Programme }) {
         <ErrorState title={t(`files.scan.${run.error.outcome}`)} headingLevel={3} />
       ) : (
         run.error && (
-          <ErrorState title={t('files.importFailed')} error={run.error} headingLevel={3} />
+          <ErrorState
+            title={t('files.importFailed')}
+            description={t('saveFailedBody')}
+            error={run.error}
+            headingLevel={3}
+          />
         )
       )}
       {run.data && <Report result={run.data} />}
@@ -147,11 +153,7 @@ function Report({ result }: { readonly result: ProgrammeImport }) {
           ? t('report.applied', { activities: report.activities, links: report.links })
           : t('report.invalid')}
       </p>
-      {report.refusal !== null && (
-        <p>
-          {t('report.refusal')} <bdi dir="ltr">{report.refusal}</bdi>
-        </p>
-      )}
+      {report.refusal !== null && <Reason refusal={report.refusal} />}
       {report.faults.length > 0 && (
         <ul className="list-disc ps-5">
           {report.faults.slice(0, REPORT_SHOWN).map((fault, index) => (
@@ -174,6 +176,16 @@ function Report({ result }: { readonly result: ProgrammeImport }) {
         </>
       )}
     </div>
+  );
+}
+
+function Reason({ refusal }: { readonly refusal: string }) {
+  const { t } = useTranslation('programme');
+  const key = reasonKey(refusal);
+  return (
+    <p>
+      {t('report.refusal')} {key === undefined ? <bdi dir="ltr">{refusal}</bdi> : t(key)}
+    </p>
   );
 }
 

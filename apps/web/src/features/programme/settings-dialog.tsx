@@ -48,7 +48,14 @@ export function SettingsDialog({
       }
     >
       <form id={form} onSubmit={submit} className="grid gap-4">
-        {save.error && <ErrorState title={t('saveFailed')} error={save.error} headingLevel={3} />}
+        {save.error && (
+          <ErrorState
+            title={t('saveFailed')}
+            description={t('saveFailedBody')}
+            error={save.error}
+            headingLevel={3}
+          />
+        )}
         <TextField
           type="date"
           required

@@ -71,6 +71,13 @@ describe('the programme screen', () => {
     });
   });
 
+  it('tells_a_person_without_the_right_that_the_page_is_not_open_to_them', async () => {
+    await open({ programme: null }, []);
+
+    expect(await screen.findByText('The programme is not open to you')).toBeInTheDocument();
+    expect(screen.queryByText('No programme yet')).not.toBeInTheDocument();
+  });
+
   it('tells_a_reader_that_nothing_is_started', async () => {
     await open({ programme: null }, READER);
 
@@ -111,7 +118,10 @@ describe('the programme screen', () => {
     const dialog = screen.getByRole('dialog', { name: 'Edit activity' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
-    expect(await within(dialog).findByText('The change was not saved')).toBeInTheDocument();
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('The change was not saved');
+    expect(alert).toHaveTextContent('depend on each other in a circle');
+    expect(alert).not.toHaveTextContent('The page could not be shown');
   });
 
   it('asks_twice_before_an_activity_is_deleted', async () => {
