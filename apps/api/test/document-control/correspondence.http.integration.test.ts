@@ -8,6 +8,7 @@ import type {
   CorrespondenceDetail,
   CorrespondenceListResponse,
   CorrespondenceParties,
+  UploadSlotResponse,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
