@@ -171,6 +171,25 @@ describe('typed text in a dialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('saves_nothing_when_the_person_keeps_editing', async () => {
+    await typeSomething();
+    await userEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+
+    await userEvent.click(openDialog().getByRole('button', { name: 'Keep editing' }));
+
+    // A footer button reused as the submit button would have sent the form with that click.
+    expect(openDialog().queryByText('Fill in this field.')).toBeNull();
+  });
+
+  it('puts_focus_on_keeping_the_text', async () => {
+    await typeSomething();
+
+    await userEvent.keyboard('{Tab}');
+    await userEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+
+    expect(openDialog().getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+  });
+
   it('holds_back_a_reload', async () => {
     await typeSomething();
 

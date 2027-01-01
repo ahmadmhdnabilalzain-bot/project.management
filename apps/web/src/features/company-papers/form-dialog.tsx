@@ -32,7 +32,7 @@ export function FormDialog({
   const form = useId();
   const [isTyped, setTyped] = useState(false);
   const [isAsking, setAsking] = useState(false);
-  const question = useRef<HTMLParagraphElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isTyped) return;
@@ -45,7 +45,7 @@ export function FormDialog({
     };
   }, [isTyped]);
   useEffect(() => {
-    if (isAsking) question.current?.focus();
+    if (isAsking) keepEditing.current?.focus();
   }, [isAsking]);
 
   /** Escape, the backdrop, the close button and Cancel all come here. */
@@ -63,10 +63,12 @@ export function FormDialog({
       footer={
         isAsking ? (
           <>
-            <Button variant="secondary" onClick={onClose}>
+            <Button key="discard" variant="secondary" onClick={onClose}>
               {t('paper.discard')}
             </Button>
             <Button
+              key="keep"
+              ref={keepEditing}
               onClick={() => {
                 setAsking(false);
               }}
@@ -76,10 +78,10 @@ export function FormDialog({
           </>
         ) : (
           <>
-            <Button variant="secondary" onClick={leave}>
+            <Button key="cancel" variant="secondary" onClick={leave}>
               {t('paper.cancel')}
             </Button>
-            <Button type="submit" form={form} disabled={isSaving || isBlocked}>
+            <Button key="save" type="submit" form={form} disabled={isSaving || isBlocked}>
               {submitLabel}
             </Button>
           </>
@@ -108,7 +110,7 @@ export function FormDialog({
         )}
       </form>
       {isAsking && (
-        <p ref={question} tabIndex={-1} className="font-medium">
+        <p role="alert" className="font-medium">
           {t('paper.discardAsk')}
         </p>
       )}
