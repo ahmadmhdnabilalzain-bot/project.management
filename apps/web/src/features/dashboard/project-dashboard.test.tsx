@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { seriousViolations } from '../../test/axe';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
-import { dashboardClient, fakeDashboard, testWidget, testWorkRow } from '../../test/fake-dashboard';
+import {
+  dashboardClient,
+  fakeDashboard,
+  testCourtRow,
+  testWidget,
+  testWorkRow,
+} from '../../test/fake-dashboard';
 import { renderApp } from '../../test/render-app';
 
 const PATH = `/projects/${TEST_PROJECT.projectId}/dashboard`;
@@ -43,7 +49,32 @@ describe("a project's dashboard", () => {
     expect(link).toHaveAttribute('href', expect.stringContaining('/document-control/submittals/'));
     expect(mine.queryByText(TEST_PROJECT.name)).toBeNull();
     const court = await region('Ball in court');
-    expect(await court.findByText('Nothing waits for your company')).toBeVisible();
+    expect(await court.findByText('Nothing is waiting')).toBeVisible();
+  });
+
+  it('says who holds each item and since when, and asks nothing of the reader', async () => {
+    const fake = story();
+    fake.lists['W02'] = {
+      items: [testCourtRow(2, { holders: ['Gulf Build Contracting', 'Gulf Design Consultants'] })],
+      hasMore: false,
+    };
+    await open(fake);
+
+    const court = await region('Ball in court');
+    const link = await court.findByRole('link', { name: 'Stone sample 2' });
+    expect(link).toHaveAccessibleDescription(
+      /With Gulf Build Contracting and Gulf Design Consultants · since\s10\sDec\s2026/,
+    );
+    expect(court.queryByText(/Review:/)).toBeNull();
+  });
+
+  it('says so when a step names no company', async () => {
+    const fake = story();
+    fake.lists['W02'] = { items: [testCourtRow(2, { holders: [] })], hasMore: false };
+    await open(fake);
+
+    const court = await region('Ball in court');
+    expect(await court.findByText(/No company named/)).toBeVisible();
   });
 
   it('is in the menu of the project', async () => {
@@ -86,7 +117,7 @@ describe("a project's dashboard", () => {
 
     delete fake.failures['W02'];
     await userEvent.click(retry);
-    expect(await court.findByText('Nothing waits for your company')).toBeVisible();
+    expect(await court.findByText('Nothing is waiting')).toBeVisible();
   });
 
   it('says so when the page itself cannot be read', async () => {

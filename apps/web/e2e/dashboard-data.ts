@@ -30,7 +30,9 @@ const row = (number: number, title: string, dueAt: string | null, overdue = fals
   link: `/projects/${PROJECT.projectId}/document-control/submittals/0190c7a1-0000-7000-8000-${String(number).padStart(12, '0')}`,
 });
 
-const LISTS: Record<string, { items: ReturnType<typeof row>[]; hasMore: boolean }> = {
+type Row = ReturnType<typeof row> & { holders?: string[]; since?: string };
+
+const LISTS: Record<string, { items: Row[]; hasMore: boolean }> = {
   W01: {
     items: [
       row(1, 'Lobby floor stone', '2000-01-01T06:00:00.000000Z', true),
@@ -38,7 +40,16 @@ const LISTS: Record<string, { items: ReturnType<typeof row>[]; hasMore: boolean 
     ],
     hasMore: true,
   },
-  W02: { items: [row(3, 'Chilled water pipe supports', null)], hasMore: false },
+  W02: {
+    items: [
+      {
+        ...row(3, 'Chilled water pipe supports', null),
+        holders: ['Gulf Design Consultants'],
+        since: '2026-12-10T06:00:00.000000Z',
+      },
+    ],
+    hasMore: false,
+  },
 };
 
 /** Answers the dashboard's routes. Call it after `signIn`: the later route wins. */

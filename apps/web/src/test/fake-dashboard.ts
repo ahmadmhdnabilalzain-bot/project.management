@@ -1,4 +1,5 @@
 import {
+  type BallInCourtWidget,
   getDefaultDashboardRoute,
   getWidgetDataRoute,
   type DashboardWidget,
@@ -37,9 +38,21 @@ export function testWorkRow(
   };
 }
 
+export function testCourtRow(
+  number: number,
+  changes: Partial<BallInCourtWidget['items'][number]> = {},
+): BallInCourtWidget['items'][number] {
+  return {
+    ...testWorkRow(number),
+    holders: ['Gulf Design Consultants'],
+    since: '2026-12-10T06:00:00.000000Z',
+    ...changes,
+  };
+}
+
 export interface FakeDashboard {
   widgets: DashboardWidget[];
-  lists: Partial<Record<string, WorkListWidget>>;
+  lists: Partial<Record<string, WorkListWidget | BallInCourtWidget>>;
   /** By operation id, or by widget id for one widget's data. */
   failures: Partial<Record<string, Error>>;
 }

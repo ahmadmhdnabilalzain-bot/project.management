@@ -19,6 +19,7 @@ test('the dashboard is reached from the menu and leads to a record by keyboard',
   const mine = page.getByRole('region', { name: 'My Work' });
   const court = page.getByRole('region', { name: 'Ball in court' });
   await expect(court.getByText('Chilled water pipe supports')).toBeVisible();
+  await expect(court.getByText(/With Gulf Design Consultants/)).toBeVisible();
   const [left, right] = [await mine.boundingBox(), await court.boundingBox()];
   expect(right?.x).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
   await expect(

@@ -1,4 +1,10 @@
-import { workListWidgetSchema, type DashboardWidget, type WorkListWidget } from '@pm/contracts';
+import {
+  ballInCourtWidgetSchema,
+  workListWidgetSchema,
+  type BallInCourtWidget,
+  type DashboardWidget,
+  type WorkListWidget,
+} from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
@@ -7,15 +13,31 @@ import { useLanguage } from '../../i18n/use-language';
 import { useNow } from '../../i18n/use-now';
 import { useSignedInUser } from '../auth/session-context';
 import { useOpensScreen } from '../notifications/opens-screen';
+import { CourtRow } from './court-row';
 import { groupOf } from './work-groups';
 import { WorkRow } from './work-row';
 import { useWidgetData } from './widget-queries';
 
 /** What differs between the two lists of work. */
 const WORK_LISTS = {
-  W01: { empty: 'work.emptyTitle', waitsForReader: true, allAt: '/my-work' },
-  W02: { empty: 'board.companyEmpty', waitsForReader: false, allAt: undefined },
+  W01: {
+    schema: workListWidgetSchema,
+    empty: 'work.emptyTitle',
+    waitsForReader: true,
+    allAt: '/my-work',
+  },
+  W02: {
+    schema: ballInCourtWidgetSchema,
+    empty: 'board.courtEmpty',
+    waitsForReader: false,
+    allAt: undefined,
+  },
 } as const;
+
+type CourtItem = BallInCourtWidget['items'][number];
+
+const isCourtItem = (item: WorkListWidget['items'][number] | CourtItem): item is CourtItem =>
+  'holders' in item;
 
 export type WorkListId = keyof typeof WORK_LISTS;
 
@@ -26,7 +48,7 @@ export interface WorkListWidgetCardProps {
   readonly projectId: string;
 }
 
-/** My Work, or the ball in the company's court. It loads, fails and is tried again on its own. */
+/** My Work, or who holds each open record. It loads, fails and is tried again on its own. */
 export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProps) {
   const { t } = useTranslation('dashboard');
   const language = useLanguage();
@@ -34,13 +56,13 @@ export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProp
   const now = useNow();
   const opensScreen = useOpensScreen();
   const read = useWidgetData(useSignedInUser(), projectId, widget.id, language);
-  const { empty, waitsForReader, allAt } = WORK_LISTS[widget.id];
+  const { schema, empty, waitsForReader, allAt } = WORK_LISTS[widget.id];
   const title = widget.title[language];
   const retry = () => void read.retry();
 
   // The server held the answer against this schema; the type is all that is taken from it here.
-  const list: WorkListWidget | undefined =
-    read.data?.status === 'ready' ? workListWidgetSchema.safeParse(read.data.data).data : undefined;
+  const list: WorkListWidget | BallInCourtWidget | undefined =
+    read.data?.status === 'ready' ? schema.safeParse(read.data.data).data : undefined;
 
   if (!list) {
     return read.isPending ? (
@@ -79,24 +101,28 @@ export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProp
     >
       <div className="@container">
         <ul>
-          {list.items.map((item) => (
-            <WorkRow
-              key={`${item.recordId}:${item.kind}`}
-              item={{
-                id: `${item.recordId}:${item.kind}`,
-                kind: item.kind,
-                dueAt: item.dueAt,
-                record: {
-                  title: item.title,
-                  typeLabel: item.typeLabel,
-                  reference: item.reference,
-                  deepLink: item.link,
-                },
-              }}
-              group={groupOf(item, now)}
-              canOpen={opensScreen(item.link)}
-            />
-          ))}
+          {list.items.map((item) => {
+            const id = `${item.recordId}:${item.kind}`;
+            const shown = { group: groupOf(item, now), canOpen: opensScreen(item.link) };
+            if (isCourtItem(item)) return <CourtRow key={id} item={item} {...shown} />;
+            return (
+              <WorkRow
+                key={id}
+                item={{
+                  id,
+                  kind: item.kind,
+                  dueAt: item.dueAt,
+                  record: {
+                    title: item.title,
+                    typeLabel: item.typeLabel,
+                    reference: item.reference,
+                    deepLink: item.link,
+                  },
+                }}
+                {...shown}
+              />
+            );
+          })}
         </ul>
       </div>
       {list.hasMore && (
