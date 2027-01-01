@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
+import { ServiceBusyError } from '../concurrency/index.js';
 import { DomainError } from '../errors/domain-error.js';
 import { ProblemDetailsFilter } from './problem-details.filter.js';
 
@@ -10,16 +11,17 @@ function setup() {
   const send = vi.fn();
   const header = vi.fn().mockReturnValue({ send });
   const status = vi.fn().mockReturnValue({ header });
+  const replyHeader = vi.fn();
   const logger = { warn: vi.fn(), error: vi.fn() };
   const request = createStub<FastifyRequest>({ id: 'req-9', url: '/boom?secretish=1' });
-  const reply = createStub<FastifyReply>({ status });
+  const reply = createStub<FastifyReply>({ status, header: replyHeader });
   const http = createStub<HttpArgumentsHost>({
     getRequest: () => request,
     getResponse: () => reply,
   });
   const host = createStub<ArgumentsHost>({ switchToHttp: () => http });
   const filter = new ProblemDetailsFilter(createStub<PinoLogger>(logger));
-  return { filter, host, status, header, send, logger };
+  return { filter, host, status, header, replyHeader, send, logger };
 }
 
 describe('ProblemDetailsFilter', () => {
@@ -33,6 +35,17 @@ describe('ProblemDetailsFilter', () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'NOT_FOUND', requestId: 'req-9', instance: '/boom' }),
     );
+  });
+
+  it('says when to come back after a busy refusal, and only then', () => {
+    const { filter, host, status, replyHeader } = setup();
+
+    filter.catch(new DomainError('NOT_FOUND', 404, 'Project not found.'), host);
+    expect(replyHeader).not.toHaveBeenCalled();
+    filter.catch(new ServiceBusyError(2), host);
+
+    expect(status).toHaveBeenLastCalledWith(503);
+    expect(replyHeader).toHaveBeenCalledWith('retry-after', '2');
   });
 
   it('strips the query string from `instance`', () => {

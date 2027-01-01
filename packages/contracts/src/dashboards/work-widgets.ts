@@ -47,6 +47,8 @@ export const ballInCourtWidgetSchema = listOf(
   workRow.extend({
     /** The companies the record waits for; none while nobody is assigned. */
     holders: z.array(words(WORK_LIST_TEXT_LIMITS.holder)).max(50),
+    /** Who holds it in the reader's own company; another company's people are never named. */
+    people: z.array(words(WORK_LIST_TEXT_LIMITS.holder)).max(50),
     /** When it began to wait. */
     since: s0(z.iso.datetime()),
   }),

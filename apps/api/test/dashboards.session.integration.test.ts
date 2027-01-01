@@ -7,13 +7,16 @@ import { randomUUID } from 'node:crypto';
 import type {
   BallInCourtWidget,
   DefaultDashboard,
+  ModuleSwitches,
   RfiDetail,
   WidgetData,
   WorkListWidget,
 } from '@pm/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MyWork } from '../src/modules/platform/notifications/my-work/my-work.service.js';
 import { IDS } from './grants/grants-fixture.js';
 import {
+  application,
   BASE,
   browsers,
   call,
@@ -294,6 +297,97 @@ describe('My Work', () => {
 });
 
 describe('ball in court', () => {
+  const peopleOf = async (who: Person, id: string) =>
+    (await court(who)).items.find((item) => item.recordId === id)?.people;
+
+  const personName = async (who: Person) =>
+    (
+      await run<{ display_name: string }>('select display_name from users where id = $1', [
+        userOf(who),
+      ])
+    ).rows[0]?.display_name;
+
+  it('names the person to their own company, and to every other company only the company', async () => {
+    const id = await sent();
+
+    // The step is assigned to both of the contractor's own checkers.
+    expect(await peopleOf('manager', id)).toEqual(
+      [await personName('checker'), await personName('manager')].sort(),
+    );
+
+    await decide('checker', id, { outcome: 'approved' });
+    await deliver();
+    expect(await peopleOf('resident', id)).toContain(await personName('resident'));
+    // The client and the contractor see who holds it now, and no person's name.
+    for (const who of ['developer', 'manager'] as const) {
+      expect(await peopleOf(who, id), who).toEqual([]);
+    }
+  });
+
+  it('shows a request that waits to be sent again as held by the company that asked', async () => {
+    const id = await asked();
+    await run(
+      `delete from record_party_grant
+        where record_type = 'rfi' and record_id = $1 and grant_role = 'addressee'`,
+      [id],
+    );
+
+    const item = (await court('manager')).items.find((entry) => entry.recordId === id);
+    expect(item?.kind).toBe('rfiResend');
+    expect(item?.holders).toEqual([await companyName(IDS.contractor)]);
+  });
+
+  it('names the holder in the language asked for', async () => {
+    const id = await sent();
+    await run(`update organisations set legal_name_ar = 'شركة المقاول' where id = $1`, [
+      IDS.contractor,
+    ]);
+
+    const named = (await court('manager', '?language=ar')).items.find(
+      (item) => item.recordId === id,
+    );
+    expect(named?.holders).toEqual(['شركة المقاول']);
+    expect(await holdersOf('manager', id)).toEqual([await companyName(IDS.contractor)]);
+  });
+
+  it('lists a record once when it is both a step and something a module holds', async () => {
+    const id = await returned();
+    // One step left open on a submittal that was sent back, so that both reads find it.
+    const reopened = await run(
+      `update grt_workflow_step set status = 'open', outcome = null
+        where id = (select s.id from grt_workflow_step s
+                      join grt_workflow_instance i on i.id = s.instance_id
+                     where i.record_id = $1 order by s.stage_index desc limit 1)`,
+      [id],
+    );
+    expect(reopened.rowCount).toBe(1);
+
+    expect((await records('manager', 'W02')).filter((record) => record === id)).toEqual([id]);
+  });
+
+  it('can never list a deleted submittal: a sent one has a number and cannot be deleted', async () => {
+    const id = await returned();
+
+    await expect(
+      run('update submittals set deleted_at = now() where id = $1', [id]),
+    ).rejects.toThrow('submittals_numbered_not_deleted');
+  });
+
+  it.each(['submittal', 'rfi'])('reads no %s while its module is switched off', async (type) => {
+    const ids = { submittal: await sent(), rfi: await asked() };
+    // The switches are frozen, so the reader of work is given others for this one read.
+    const deps = Reflect.get(application().get(MyWork), 'deps') as { switches: ModuleSwitches };
+    const { switches } = deps;
+    deps.switches = { ...switches, isRecordTypeEnabled: (recordType) => recordType !== type };
+    try {
+      const listed = await records('manager', 'W02');
+      expect(listed).not.toContain(ids[type as keyof typeof ids]);
+      expect(listed).toHaveLength(1);
+    } finally {
+      deps.switches = switches;
+    }
+  });
+
   it('lists an open step for everyone who may open the record, with the company that holds it', async () => {
     const id = await sent();
 
@@ -321,15 +415,16 @@ describe('ball in court', () => {
     expect(await records('designManager', 'W02')).toEqual([id]);
   });
 
-  it('names a company and never a person', async () => {
+  it('never sends a person of another company', async () => {
     await sent();
     const names = await run<{ display_name: string }>(`select display_name from users`);
 
-    const response = await widget('resident', 'W02');
-    const managers = await widget('manager', 'W02');
+    // The one open step is the contractor's; no name may reach the consultant or the client.
+    const consultants = await widget('resident', 'W02');
+    const clients = await widget('developer', 'W02');
 
     for (const { display_name: name } of names.rows) {
-      expect(response.body + managers.body).not.toContain(name);
+      expect(consultants.body + clients.body).not.toContain(name);
     }
   });
 

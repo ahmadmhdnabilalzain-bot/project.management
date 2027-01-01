@@ -113,6 +113,8 @@ export interface HeldCandidate extends WorkItemPosition {
   readonly createdAt: string;
   /** The companies it waits for; none while nobody is assigned. */
   readonly holderOrgIds: readonly string[];
+  /** The people assigned, where a step assigns them; a company's own record names none. */
+  readonly holderUsers?: readonly { readonly organisationId: string; readonly userId: string }[];
 }
 
 /**

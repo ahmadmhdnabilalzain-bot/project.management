@@ -8,7 +8,11 @@ export {
   type OpenWorkItem,
   type WorkItemPosition,
 } from './persistence/work-item-reader.js';
-export { openRecordSteps, type OpenRecordStep } from './persistence/open-step-reader.js';
+export {
+  openRecordSteps,
+  type OpenRecordStep,
+  type StepHolder,
+} from './persistence/open-step-reader.js';
 export type * from './ports.js';
 export {
   WorkflowEngineService,

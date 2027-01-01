@@ -22,7 +22,10 @@ Both are in `platform/notifications/my-work`.
 
 - W01 is what waits for the reader: their work items and the work sources' `waiting`.
 - W02 is who holds each open record (ADR-0014 D7, design 02 §7.3): open `workflow_step` rows and
-  the work sources' `held`. It names companies, never a person.
+  the work sources' `held`. It names companies; it names a person only when that person is of
+  the reader's own company (design 02 §7.3). Only a step assigns people.
+- W01 and W02 share a gate of three reads at a time in one process (`platform/concurrency`). A
+  read that waits five seconds is refused with 503 `SERVICE_UNAVAILABLE` and `Retry-After`.
 - A record is listed only if its describer shows it to the reader. Row security narrows first;
   the describer is the one visibility rule.
 - Both read page after page (`first-visible.ts`) until eleven visible records are found, so
