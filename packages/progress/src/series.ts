@@ -1,4 +1,5 @@
 import { addDays, dayOfWeek, type IsoDate } from './dates.js';
+import { inputInvalid } from './errors.js';
 import { assertIntInRange, roundHalfUpDiv } from './int.js';
 import { PPM_FULL } from './leaf-methods.js';
 import { reportedBp, varianceBp } from './reporting.js';
@@ -43,8 +44,11 @@ export interface SeriesLeaf {
   readonly nano: number;
   readonly claimed: readonly WeekValue[];
   readonly certified: readonly WeekValue[];
-  /** Planned ppm on a date, `null` when the locked baseline has no plan for the leaf. */
-  readonly planned: (date: IsoDate) => number | null;
+  /**
+   * Planned ppm on each of the series' dates, in their order; `null` when the locked baseline has
+   * no plan for the leaf.
+   */
+  readonly planned: readonly number[] | null;
 }
 
 export interface SeriesPoint {
@@ -107,7 +111,10 @@ export function seriesDates(range: {
   for (let date = weekEndingOf(start); date <= last; date = addDays(date, DAYS_PER_WEEK)) {
     dates.add(date);
   }
-  return [...dates].sort().slice(-SERIES_MAX_POINTS);
+  // A series too long is cut at its far end: a date typed years ahead must not hide the history.
+  const kept = [...dates].sort().slice(0, SERIES_MAX_POINTS);
+  if (!kept.includes(dataDate)) kept[kept.length - 1] = dataDate;
+  return kept;
 }
 
 /**
@@ -118,50 +125,83 @@ export function seriesDates(range: {
 export function rollSeries(
   leaves: readonly SeriesLeaf[],
   options: {
+    /** Strictly increasing. */
     readonly dates: readonly IsoDate[];
     readonly dataDate: IsoDate;
-    /** The scope's own weekly curve, which takes the place of the leaves' plan (design §3.7). */
-    readonly scopePlannedPpm?: ((date: IsoDate) => number | null) | undefined;
+    /** The scope's own weekly curve on the same dates, in the place of the leaves' plan (§3.7). */
+    readonly scopePlanned?: readonly number[] | undefined;
   },
 ): SeriesPoint[] {
-  let wsub = 0;
-  for (const { nano } of leaves) {
-    assertIntInRange(nano, 'nano', 0, Number.MAX_SAFE_INTEGER);
-    wsub += nano;
+  const { dates, dataDate, scopePlanned } = options;
+  if (dates.some((date, i) => date <= (dates[i - 1] ?? ''))) {
+    throw inputInvalid('dates', 'must strictly increase');
   }
-  const claimed = leaves.map((leaf) => cursor(leaf.claimed));
-  const certified = leaves.map((leaf) => cursor(leaf.certified));
+  const sums = weightedSums(leaves, dates);
+  const ppmOf = (num: number): number => Number(roundHalfUpDiv(BigInt(num), BigInt(sums.wsub)));
 
-  return [...options.dates].sort().map((date) => {
-    const week = weekEndingOf(date);
-    let claimedNum = 0;
-    let certifiedNum = 0;
-    let plannedNum = 0;
-    let unplanned = 0;
-    for (const [i, leaf] of leaves.entries()) {
-      claimedNum += leaf.nano * (claimed[i]?.(week) ?? 0);
-      certifiedNum += leaf.nano * (certified[i]?.(week) ?? 0);
-      const ppm = leaf.planned(date);
-      if (ppm === null) unplanned += 1;
-      else plannedNum += leaf.nano * ppm;
-    }
-    if (wsub === 0) {
+  return dates.map((date, i) => {
+    if (sums.wsub === 0) {
       return { date, certifiedBp: null, claimedBp: null, plannedBp: null, svPoints: null };
     }
-    const ppmOf = (num: number): number => Number(roundHalfUpDiv(BigInt(num), BigInt(wsub)));
-    const own = options.scopePlannedPpm?.(date) ?? null;
-    const plannedPpm = own ?? (unplanned === 0 ? ppmOf(plannedNum) : null);
-    const happened = date <= options.dataDate;
-    const certifiedPpm = happened ? ppmOf(certifiedNum) : null;
+    const own = scopePlanned?.[i] ?? null;
+    const plannedPpm = own ?? (sums.unplanned ? null : ppmOf(sums.planned[i] ?? 0));
+    const happened = date <= dataDate;
+    const certifiedPpm = happened ? ppmOf(sums.certified[i] ?? 0) : null;
     return {
       date,
       certifiedBp: certifiedPpm === null ? null : reportedBp(certifiedPpm),
-      claimedBp: happened ? reportedBp(ppmOf(claimedNum)) : null,
+      claimedBp: happened ? reportedBp(ppmOf(sums.claimed[i] ?? 0)) : null,
       plannedBp: plannedPpm === null ? null : reportedBp(plannedPpm),
       svPoints:
         certifiedPpm === null || plannedPpm === null ? null : varianceBp(certifiedPpm, plannedPpm),
     };
   });
+}
+
+/**
+ * The numerators of every date, summed leaf by leaf: one pass over each leaf's changes and values,
+ * which keeps the roll of thousands of leaves over hundreds of weeks short.
+ */
+function weightedSums(leaves: readonly SeriesLeaf[], dates: readonly IsoDate[]) {
+  const weeks = dates.map(weekEndingOf);
+  const zeros = (): number[] => weeks.map(() => 0);
+  const sums = {
+    wsub: 0,
+    unplanned: false,
+    claimed: zeros(),
+    certified: zeros(),
+    planned: zeros(),
+  };
+  for (const leaf of leaves) {
+    assertIntInRange(leaf.nano, 'nano', 0, Number.MAX_SAFE_INTEGER);
+    sums.wsub += leaf.nano;
+    addChanges(sums.claimed, weeks, leaf.nano, leaf.claimed);
+    addChanges(sums.certified, weeks, leaf.nano, leaf.certified);
+    if (leaf.planned === null) {
+      sums.unplanned = true;
+      continue;
+    }
+    if (leaf.planned.length !== dates.length) {
+      throw inputInvalid('planned', 'must hold one value for each date');
+    }
+    for (let i = 0; i < weeks.length; i += 1) {
+      sums.planned[i] = (sums.planned[i] ?? 0) + leaf.nano * (leaf.planned[i] ?? 0);
+    }
+  }
+  return sums;
+}
+
+function addChanges(
+  into: number[],
+  weeks: readonly IsoDate[],
+  nano: number,
+  changes: readonly WeekValue[],
+): void {
+  if (changes.length === 0) return;
+  const valueOn = cursor(changes);
+  for (let i = 0; i < weeks.length; i += 1) {
+    into[i] = (into[i] ?? 0) + nano * valueOn(weeks[i] ?? '');
+  }
 }
 
 /** Reads a leaf's changes for weeks asked in ascending order, in one pass over them. */

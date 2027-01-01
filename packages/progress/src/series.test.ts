@@ -89,10 +89,21 @@ describe('seriesDates', () => {
     );
   });
 
-  it('never gives more than 520 points: the oldest weeks go first', () => {
-    const dates = seriesDates({ start: '2000-01-07', end: '2030-01-04', dataDate: '2026-03-11' });
+  it('never gives more than 520 points: the far end goes, the history stays', () => {
+    // A finish typed as 2062 must not push the weeks already worked off the curve.
+    const dates = seriesDates({ start: '2026-01-02', end: '2062-01-06', dataDate: '2026-03-11' });
+
     expect(dates).toHaveLength(520);
-    expect(dates.at(-1)).toBe('2030-01-04');
+    expect(dates.slice(0, 2)).toEqual(['2026-01-02', '2026-01-09']);
+    expect(dates).toContain('2026-03-11');
+  });
+
+  it('keeps the data date when more than 520 weeks lie before it', () => {
+    const dates = seriesDates({ start: '2000-01-07', end: '2030-01-04', dataDate: '2026-03-11' });
+
+    expect(dates).toHaveLength(520);
+    expect(dates[0]).toBe('2000-01-07');
+    expect(dates.at(-1)).toBe('2026-03-11');
   });
 });
 
@@ -101,7 +112,7 @@ describe('rollSeries: design WE-10', () => {
     nano,
     claimed: claimed.map((pct, i) => ({ weekEnding: week(i), ppm: pct * 10_000 })),
     certified: [],
-    planned: (date) => (planned[weeks.indexOf(date)] ?? 0) * 10_000,
+    planned: weeks.map((_, i) => (planned[i] ?? 0) * 10_000),
   });
   const weeks = ['2026-03-06', '2026-03-13', '2026-03-20', '2026-03-27'];
   const week = (i: number): string => weeks[i] ?? '';
@@ -131,7 +142,7 @@ describe('rollSeries: design WE-10', () => {
 
   it('withholds the plan where one weighted leaf has none', () => {
     const [first, second] = leaves as [SeriesLeaf, SeriesLeaf];
-    const points = rollSeries([first, { ...second, planned: () => null }], {
+    const points = rollSeries([first, { ...second, planned: null }], {
       dates: weeks,
       dataDate: '2026-03-27',
     });
@@ -143,7 +154,7 @@ describe('rollSeries: design WE-10', () => {
     const points = rollSeries(leaves, {
       dates: weeks,
       dataDate: '2026-03-27',
-      scopePlannedPpm: () => 500_000,
+      scopePlanned: weeks.map(() => 500_000),
     });
     expect(points.map((p) => p.plannedBp)).toEqual([5000, 5000, 5000, 5000]);
   });
@@ -172,7 +183,7 @@ describe('rollSeries: design WE-10', () => {
               nano,
               claimed: [{ weekEnding: week(0), ppm }],
               certified: [],
-              planned: () => null,
+              planned: null,
             })),
             { dates: [week(0)], dataDate: week(0) },
           );

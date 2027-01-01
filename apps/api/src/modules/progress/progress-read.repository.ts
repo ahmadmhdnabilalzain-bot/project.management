@@ -1,5 +1,5 @@
 import type { CurvePoint, LeafPlan } from '@pm/progress';
-import { and, desc, eq, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, lte, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   baselineProgramme,
@@ -333,6 +333,7 @@ export class ProgressReadRepository {
           eq(progressVerification.entryId, progressEntry.id),
         )}
         where ${upTo} and ${progressVerification.verifiedPpm} is not null
+          and ${takenBy(asOf)}
         order by ${newest(progressEntry.asOfDate)}, ${newest(progressEntry.entrySeq)},
                  ${newest(progressVerification.verifiedAt)}
         limit 1
@@ -344,4 +345,9 @@ export class ProgressReadRepository {
       ]),
     );
   }
+}
+
+/** A decision taken by the end of `date`, on the clock of Dubai. */
+function takenBy(date: string): SQL {
+  return sql`${progressVerification.verifiedAt} < (${date}::date + 1)::timestamp at time zone 'Asia/Dubai'`;
 }
