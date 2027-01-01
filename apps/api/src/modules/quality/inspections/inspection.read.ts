@@ -211,7 +211,9 @@ export class InspectionReads {
     const current = await this.repository.attempt(tx, request);
     const isRequester = principal.orgId === request.ownerOrgId;
     const lastSent =
-      !isRequester && current.submittedAt === null ? await this.lastSent(tx, request.id) : undefined;
+      !isRequester && current.submittedAt === null
+        ? await this.lastSent(tx, request.id)
+        : undefined;
     const { sent, hidesRedraft, attempt, showsAttempt } = readingOf(
       principal,
       request,
