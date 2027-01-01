@@ -68,7 +68,10 @@ async function submitted(): Promise<string> {
   await rows('mainContractor', insertPrice(id, 'mainContractor'));
   await rows(
     'mainContractor',
-    set(id, sql`status = 'proposal_submitted', ref = ${`VAR-${id}`}, shared_at = now()`),
+    set(
+      id,
+      sql`status = 'proposal_submitted', ref = ${`VAR-${id}`}, shared_at = now(), submitted_at = now()`,
+    ),
   );
   return id;
 }
@@ -143,6 +146,7 @@ describe('the price rows', () => {
     }
     await rows('mainContractor', insertPrice(id, 'mainContractor'));
     await rows('mainContractor', insertEntry(id, 'mainContractor'));
+    await rows('mainContractor', set(id, sql`status = 'proposal_submitted', submitted_at = now()`));
     for (const table of ['variation_commercial', 'variation_cost_entries']) {
       const find = sql.raw(`select 1 from ${table} where variation_id = '${id}'`);
       expect(await rows('developer', find), table).toHaveLength(1);
@@ -187,5 +191,95 @@ describe('the approval policy', () => {
     for (const who of CONSULTANTS) expect(await rows(who, find), who).toEqual([]);
     const raise = sql`update contract_approval_policies set engineer_authority_minor = 5 returning 1`;
     expect(await rows('mainContractor', raise)).toEqual([]);
+  });
+});
+
+describe('the course of a variation', () => {
+  const to = (id: string, status: string) => set(id, sql`status = ${status}`);
+
+  async function notified(): Promise<string> {
+    const id = await draft();
+    await rows('mainContractor', set(id, sql`status = 'notified', shared_at = now()`));
+    return id;
+  }
+
+  it('never goes back', async () => {
+    const warned = await notified();
+    expect(await refused('mainContractor', to(warned, 'draft'))).toBe(CHECK);
+    const sent = await submitted();
+    for (const status of ['draft', 'notified']) {
+      expect(await refused('mainContractor', to(sent, status)), status).toBe(CHECK);
+    }
+    expect(await rows('mainContractor', to(sent, 'withdrawn'))).toHaveLength(1);
+  });
+
+  it('keeps, once submitted, what the submission fixed', async () => {
+    const id = await submitted();
+    for (const change of [
+      sql`owner_approval_required = false`,
+      sql`submitted_at = now() + interval '1 day'`,
+      sql`awareness_date = '2026-01-01'`,
+      sql`early_warning_served_on = '2026-01-01'`,
+      sql`early_warning_served_to = 'both'`,
+      sql`title_en = 'Other'`,
+    ]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
+    }
+  });
+
+  it('starts as a draft without a price', async () => {
+    for (const [column, value] of [
+      ['has_cost', sql`true`],
+      ['status', sql`'notified'`],
+    ] as const) {
+      const insert = sql`
+        insert into variations (id, tenant_id, project_id, contract_id, title_en, lang, origin,
+                                cause, raised_by_org_id, raised_by_participant_id, created_by,
+                                ${sql.raw(column)})
+        values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${ids.main}, 'Wall', 'en',
+                'contractor_request', 'scope_change', ${PARTY.mainContractor},
+                ${PARTY.mainContractor}, ${randomUUID()}, ${value})`;
+      expect(await refused('mainContractor', insert), column).toBe(CHECK);
+    }
+  });
+});
+
+describe('the cost ledger', () => {
+  it('is not changed or removed even by the owner of the table', async () => {
+    const id = await draft();
+    await rows('mainContractor', insertPrice(id, 'mainContractor'));
+    await rows('mainContractor', insertEntry(id, 'mainContractor'));
+    for (const statement of [
+      'update variation_cost_entries set amount_minor = 1',
+      'delete from variation_cost_entries',
+    ]) {
+      await expect(world.postgres.adminPool.query(statement)).rejects.toMatchObject({
+        code: CHECK,
+      });
+    }
+  });
+
+  it('is written in the writer’s own name', async () => {
+    const id = await draft();
+    const forged = sql`
+      insert into variation_cost_entries (tenant_id, project_id, contract_id, variation_id,
+        cycle_no, kind, amount_minor, currency, entered_by_participant_id)
+      values (${TENANT}, ${PROJECT}, ${ids.main}, ${id}, 1, 'quotation', 100, 'AED',
+              ${PARTY.developer})`;
+    expect(await refused('mainContractor', forged)).toBe(DENIED);
+  });
+
+  it('shows the other side only the estimate until the submission', async () => {
+    const id = await draft();
+    await rows('mainContractor', insertPrice(id, 'mainContractor'));
+    await rows('mainContractor', insertEntry(id, 'mainContractor'));
+    await rows('mainContractor', set(id, sql`status = 'notified', shared_at = now()`));
+    const price = sql`select 1 from variation_commercial where variation_id = ${id}`;
+    const entries = sql`select kind from variation_cost_entries where variation_id = ${id}`;
+    expect(await rows('developer', price)).toEqual([]);
+    expect(await rows('developer', entries)).toEqual([]);
+    await rows('mainContractor', set(id, sql`status = 'proposal_submitted', submitted_at = now()`));
+    expect(await rows('developer', price)).toHaveLength(1);
+    expect(await rows('developer', entries)).toHaveLength(1);
   });
 });

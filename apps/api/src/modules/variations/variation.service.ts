@@ -117,6 +117,16 @@ export class VariationService {
     ifMatch: number,
   ): Promise<VariationDetail> {
     const row = await this.step(tx, caller, id, 'serve_early_warning', ifMatch);
+    // The other side keeps this figure until the submission, whatever the draft price becomes.
+    const price = row.hasCost ? await this.deps.prices.find(tx, id) : undefined;
+    if (price?.estimatedMinor != null) {
+      const { estimatedMinor: amountMinor, currency } = price;
+      await this.deps.prices.appendEntry(tx, caller, row, {
+        kind: 'estimate',
+        amountMinor,
+        currency,
+      });
+    }
     const stored = await repository.updateVariation(tx, id, {
       status: 'notified',
       awarenessDate: input.awarenessDate,

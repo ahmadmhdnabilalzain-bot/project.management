@@ -143,7 +143,7 @@ export class VariationPriceStore {
     contractId: string,
     input: ApprovalPolicyInput,
     current: StoredPolicy | undefined,
-  ): Promise<number> {
+  ): Promise<number | undefined> {
     const rowVersion = (current?.rowVersion ?? 0) + 1;
     const values = {
       currency: input.currency,
@@ -153,21 +153,26 @@ export class VariationPriceStore {
       setByParticipantId: caller.participantId,
       rowVersion,
     };
-    await redacted(async () => {
+    return redacted(async () => {
       if (current === undefined) {
-        await tx.insert(contractApprovalPolicy).values({
-          ...values,
-          tenantId: caller.principal.tenantId,
-          projectId: caller.projectId,
-          contractId,
-        });
-      } else {
-        await tx
-          .update(contractApprovalPolicy)
-          .set({ ...values, updatedAt: sql`now()` })
-          .where(eq(contractApprovalPolicy.contractId, contractId));
+        // Two first entries race for one row: the second is told it has changed.
+        const inserted = await tx
+          .insert(contractApprovalPolicy)
+          .values({
+            ...values,
+            tenantId: caller.principal.tenantId,
+            projectId: caller.projectId,
+            contractId,
+          })
+          .onConflictDoNothing()
+          .returning({ contractId: contractApprovalPolicy.contractId });
+        return inserted.length === 0 ? undefined : rowVersion;
       }
+      await tx
+        .update(contractApprovalPolicy)
+        .set({ ...values, updatedAt: sql`now()` })
+        .where(eq(contractApprovalPolicy.contractId, contractId));
+      return rowVersion;
     });
-    return rowVersion;
   }
 }

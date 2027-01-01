@@ -87,6 +87,11 @@ export class VariationMoneyService {
     caller: ContractCaller,
     { variationId }: PriceAddress,
   ): Promise<VariationPrice> {
+    const row = await repository.findVariation(tx, variationId);
+    if (row === undefined) throw variationNotFound();
+    if (row.raisedByOrgId !== caller.principal.orgId && row.submittedAt === null) {
+      return this.warningEstimate(tx, caller, variationId);
+    }
     const stored = await this.deps.prices.find(tx, variationId);
     if (stored === undefined) throw priceNotEntered();
     await this.deps.records.note(tx, caller, 'variation.price_read', variationId);
@@ -97,6 +102,28 @@ export class VariationMoneyService {
       valuationBasis: stored.valuationBasis as VariationPrice['valuationBasis'],
       justification: stored.justification,
       rowVersion: stored.rowVersion,
+    };
+  }
+
+  /** What the other side is given before submission: the estimate of the early warning alone. */
+  private async warningEstimate(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    variationId: string,
+  ): Promise<VariationPrice> {
+    const estimate = (await this.deps.prices.entries(tx, variationId)).findLast(
+      (entry) => entry.kind === 'estimate',
+    );
+    if (estimate === undefined) throw priceNotEntered();
+    await this.deps.records.note(tx, caller, 'variation.price_read', variationId);
+    return {
+      currency: estimate.currency,
+      estimatedMinor: Number(estimate.amountMinor),
+      quotedMinor: null,
+      valuationBasis: null,
+      justification: '',
+      // Nothing here is theirs to change, so there is no version to hold.
+      rowVersion: 1,
     };
   }
 
@@ -178,6 +205,7 @@ export class VariationMoneyService {
     const current = await this.deps.prices.storedPolicy(tx, contractId, { lock: true });
     if (current?.rowVersion !== ifMatch) throw staleVariation();
     const rowVersion = await this.deps.prices.savePolicy(tx, caller, contractId, input, current);
+    if (rowVersion === undefined) throw staleVariation();
     await this.deps.records.note(tx, caller, 'approval_policy.set', contractId);
     return { ...input, pricingBasis, rowVersion };
   }

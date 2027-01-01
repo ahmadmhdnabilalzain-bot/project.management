@@ -43,6 +43,9 @@ import {
   draftIsPrivate,
   employerPolicyWrites,
   onVisibleVariation,
+  ownNameOnEntry,
+  workingEntriesArePrivate,
+  workingPriceIsPrivate,
 } from './policies.js';
 
 const createdAt = (name = 'created_at') =>
@@ -164,6 +167,7 @@ export const variationCommercial = pgTable(
     conContractParty(table),
     conMoneySide(table),
     onVisibleVariation(table),
+    workingPriceIsPrivate(table),
     contractorPriceInsert(table),
     contractorPriceUpdate(table),
   ],
@@ -198,6 +202,8 @@ export const variationCostEntry = pgTable(
     conContractParty(table),
     conMoneySide(table),
     onVisibleVariation(table),
+    workingEntriesArePrivate(table),
+    ownNameOnEntry(table),
     contractorPriceInsert(table),
   ],
 ).enableRLS();
