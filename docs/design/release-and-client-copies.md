@@ -6,7 +6,7 @@ Status: proposed design. The tools for a release, a client copy, an upgrade and 
 
 - **Version.** `vMAJOR.MINOR.PATCH`. MAJOR needs a manual step, MINOR adds features or migrations, PATCH is a fix. One regular release a month; fixes any time.
 - **Cut.** One manual workflow on a green commit builds the four images, then creates the tag and release notes. MAJOR and MINOR come from `main` and open `release/X.Y`. A PATCH is cut from that branch, so it ships no unreleased feature, and the fix is then carried to `main`.
-- **Manifest** (`release.json`): version, commit, first and last migration, `minUpgradeFrom`, `codeRollbackSafe`, new settings. It lists no image digests and no SBOM: each copy builds its own images, and records their digests and SBOM when it deploys them (not built).
+- **Manifest** (`release.json`): version, commit, first and last migration, `minUpgradeFrom`, `codeRollbackSafe`, new settings. It lists no image digests and no SBOM: each copy builds its own images, and records their digests and SBOM when it deploys them (not built). **The release record is therefore not complete:** the SBOM, the image builds and a `deploy` command follow in their own slice.
 - **Notes** list changes, migrations, settings and hand steps. Tags never move.
 - **Security fixes** are described neutrally in the public master. Details are published only after every copy is patched.
 
