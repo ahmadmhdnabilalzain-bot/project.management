@@ -1,6 +1,6 @@
 -- M16-1a (design material samples 2): what a material sample adds to its submittal. Three tables,
 -- each a part of a submittal revision (class GRT).
--- Restore: while the three tables are empty, drop them and "sample_follows_its_revision"().
+-- Restore: while the three tables are empty, drop them and the two functions below.
 CREATE TABLE "sample_log_entries" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -306,6 +306,24 @@ FOR EACH ROW EXECUTE FUNCTION "sample_follows_its_revision"();
 --> statement-breakpoint
 CREATE TRIGGER "sample_usage_locations_follow_revision" BEFORE INSERT OR UPDATE OR DELETE ON "sample_usage_locations"
 FOR EACH ROW EXECUTE FUNCTION "sample_follows_its_revision"();
+--> statement-breakpoint
+-- The log takes entries until the review of its revision ends.
+CREATE FUNCTION "sample_log_follows_its_review"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_state text;
+BEGIN
+	SELECT r.state INTO v_state FROM public.submittal_revisions r
+	WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.submittal_revision_id FOR SHARE;
+	IF v_state IS NULL OR v_state NOT IN ('draft', 'submitted', 'in_review') THEN
+		RAISE EXCEPTION 'the sample log of a closed revision takes no entry' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "sample_log_entries_follow_review" BEFORE INSERT ON "sample_log_entries"
+FOR EACH ROW EXECUTE FUNCTION "sample_log_follows_its_review"();
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "sample_revision_details" TO "pm_app";
 --> statement-breakpoint

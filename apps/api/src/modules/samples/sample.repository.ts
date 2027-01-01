@@ -2,6 +2,7 @@ import type { MaterialSample, MaterialSampleFields, SampleLogEntry } from '@pm/c
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { participants } from '../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { submittals } from '../document-control/index.js';
 import { sampleLogEntries, sampleRevisionDetails, sampleUsageLocations } from './sample.schema.js';
 
 /** Which revision a row belongs to, and who writes it. */
@@ -111,6 +112,18 @@ export class SampleRepository {
       location: row.location,
       recordedAt: row.createdAt.toISOString(),
     }));
+  }
+
+  /**
+   * Holds the submittal's row, which every change of its state takes first, so what is read after
+   * this stays true until the transaction ends.
+   */
+  async lockSubmittal(tx: TenantTransaction, submittalId: string): Promise<void> {
+    await tx
+      .select({ id: submittals.id })
+      .from(submittals)
+      .where(eq(submittals.id, submittalId))
+      .for('update');
   }
 
   async addLogEntry(

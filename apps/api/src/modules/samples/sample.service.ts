@@ -114,6 +114,8 @@ export class SampleService {
     entry: SampleLogEntryRequest,
   ): Promise<MaterialSample> {
     const { samples, audit, clock, logger } = this.dependencies;
+    // Before the state and the count are read: a decision and a second entry wait.
+    await samples.lockSubmittal(tx, id);
     const submittal = await this.assertMayLog(tx, request, id);
     if (!TAKES_LOG.has(submittal.state)) throw sampleClosed();
     if ((await samples.log(tx, submittal.revisionId)).length >= MAX_SAMPLE_LOG_ENTRIES) {

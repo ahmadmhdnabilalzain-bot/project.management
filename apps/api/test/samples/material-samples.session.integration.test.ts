@@ -4,7 +4,7 @@
  * identity provider, the uploaded bytes and the copy job are stand-ins.
  */
 import { randomUUID } from 'node:crypto';
-import type { MaterialSample, MaterialSampleFieldsInput } from '@pm/contracts';
+import { MAX_SAMPLE_LOG_ENTRIES, type MaterialSample } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addFile,
@@ -13,16 +13,27 @@ import {
   command,
   create,
   decided,
+  fixture,
   read,
   run,
   startStory,
   stopStory,
   userOf,
-  type Person,
 } from '../document-control/submittal-story.fixture.js';
 import { IDS } from '../grants/grants-fixture.js';
-
-const location = randomUUID();
+import {
+  codeOf,
+  complete,
+  creation,
+  fields,
+  get,
+  location,
+  log,
+  sampleOf,
+  save,
+  started,
+  waitingForALock,
+} from './material-samples.fixture.js';
 
 beforeAll(async () => {
   await startStory();
@@ -34,65 +45,6 @@ beforeAll(async () => {
   );
 });
 afterAll(stopStory);
-
-const fields = (changed: Partial<MaterialSampleFieldsInput> = {}): MaterialSampleFieldsInput => ({
-  categoryCode: 'tiles',
-  systemCode: 'architectural_finishes',
-  sampleKind: 'physical_sample',
-  responsibleOrganisationId: IDS.contractor,
-  materialNameEn: 'Porcelain floor tile',
-  manufacturer: 'Gulf Ceramics',
-  model: 'GC-600 Matt',
-  photosPriceFreeConfirmed: true,
-  usageLocationNodeIds: [location],
-  ...changed,
-});
-
-const creation = (sample: MaterialSampleFieldsInput) => ({
-  submittal: {
-    kind: 'material_sample',
-    titleEn: 'Lobby tile sample',
-    disciplineCode: 'ARC',
-    specSection: '09 30 00',
-  },
-  sample,
-});
-
-async function started(changed: Partial<MaterialSampleFieldsInput> = {}): Promise<MaterialSample> {
-  const response = await call('engineer', 'POST', '/material-samples', {
-    body: creation(fields(changed)),
-  });
-  expect(response.statusCode, response.body).toBe(201);
-  return response.json<MaterialSample>();
-}
-
-const get = (who: Person, id: string) => call(who, 'GET', `/material-samples/${id}`);
-
-async function sampleOf(who: Person, id: string): Promise<MaterialSample> {
-  const response = await get(who, id);
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<MaterialSample>();
-}
-
-async function save(who: Person, id: string, sample: MaterialSampleFieldsInput, version?: number) {
-  return call(who, 'PUT', `/material-samples/${id}`, {
-    body: sample,
-    version: version ?? (await read('engineer', id)).rowVersion,
-  });
-}
-
-const log = (who: Person, id: string, key?: string) =>
-  call(who, 'POST', `/submittals/${id}/sample-log`, {
-    body: { description: 'Two tiles', receivedOn: '2027-01-01', location: 'Site office' },
-    ...(key === undefined ? {} : { key }),
-  });
-
-const codeOf = (response: { json: <T>() => T }) => response.json<{ code: string }>().code;
-
-async function complete(id: string): Promise<void> {
-  await addFile(id, 'sample_submitted');
-  await addFile(id, 'datasheet');
-}
 
 describe('a draft sample', () => {
   it('is created with its submittal in one request, once', async () => {
@@ -261,6 +213,51 @@ describe('a sample that was sent', () => {
         [seen.revisionId],
       ),
     ).rejects.toThrow(/cannot change/);
+    await expect(
+      run(
+        `insert into sample_log_entries
+           (tenant_id, project_id, submittal_revision_id, created_by, description, received_on,
+            location)
+         values ($1, $2, $3, $4, 'Late', '2027-01-01', 'Store')`,
+        [IDS.tenantA, IDS.projectA1, seen.revisionId, userOf('engineer')],
+      ),
+    ).rejects.toThrow(/takes no entry/);
+  });
+
+  it('counts its log again after whoever holds the record has finished', async () => {
+    const { submittalId, revisionId } = await started();
+    const fill = `insert into sample_log_entries
+        (tenant_id, project_id, submittal_revision_id, created_by, description, received_on,
+         location)
+      select $1, $2, $3, $4, 'Earlier', '2027-01-01', 'Store' from generate_series(1, $5)`;
+    const values = (count: number) => [
+      IDS.tenantA,
+      IDS.projectA1,
+      revisionId,
+      userOf('engineer'),
+      count,
+    ];
+    await run(fill, values(MAX_SAMPLE_LOG_ENTRIES - 1));
+    // Another writer takes the last place and has not committed yet.
+    const other = await fixture.postgres.adminPool.connect();
+    try {
+      await other.query('begin');
+      await other.query('select 1 from submittals where id = $1 for update', [submittalId]);
+      await other.query(fill, values(1));
+      let answered = false;
+      const mine = log('engineer', submittalId).then((response) => {
+        answered = true;
+        return response;
+      });
+      await expect
+        .poll(async () => answered || (await waitingForALock()), { timeout: 10_000 })
+        .toBe(true);
+      await other.query('commit');
+
+      expect((await mine).statusCode).toBe(422);
+    } finally {
+      other.release();
+    }
   });
 
   it('carries its details to the next revision, which stays private until it is sent', async () => {
