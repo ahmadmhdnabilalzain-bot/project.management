@@ -33,6 +33,25 @@ export async function engineer(): Promise<Person> {
   return person;
 }
 
+/** An engineer of another consultant company, appointed to nothing on the certificate. */
+export async function otherConsultant(): Promise<Person> {
+  const person = await seatsOn(run, TENANT).seat(PROJECT);
+  await run(
+    `update organisations set party_types = array['design_subconsultant'] where id = $1`,
+    [person.organisationId],
+  );
+  await run(`update participants set party_type = 'design_subconsultant' where id = $1`, [
+    person.participantId,
+  ]);
+  await run(
+    `update project_member_roles set role_key = 'resident_engineer',
+       abac_conditions = '{"disciplines": "all", "locations": "all"}'
+      where project_member_id = (select id from project_members where user_id = $1)`,
+    [person.userId],
+  );
+  return person;
+}
+
 /** The primary main contract: the developer employs the contractor, the consultant is Engineer. */
 export async function mainContract(form: 'fidic_red' | 'fidic_silver_epc'): Promise<void> {
   const id = randomUUID();

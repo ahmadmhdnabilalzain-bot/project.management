@@ -19,6 +19,7 @@ import {
   decide,
   decided,
   engineer,
+  otherConsultant,
   get,
   mainContract,
   TOCS,
@@ -32,9 +33,11 @@ useHandoverProject('director', {
 });
 
 let resident: Person;
+let outsider: Person;
 
 beforeAll(async () => {
   resident = await engineer();
+  outsider = await otherConsultant();
   await mainContract('fidic_silver_epc');
   // Nothing is left for the gate to hold: the employer answers for each population.
   for (const kind of ['quality_records', 'package_not_required', 'authority_outputs']) {
@@ -49,6 +52,20 @@ const post = (person: Person, id: string, action: 'requests' | 'withdrawals') =>
   ok<TocDetail>(200, person, 'POST', `${TOCS}/${id}/${action}`);
 
 describe('a certificate', () => {
+  it('is moved only by the company that requested it, whoever else may prepare one', async () => {
+    // The rival's project manager holds `toc:create` and `toc:submit`, and prepared none of this.
+    const draft = await create();
+    const url = `${TOCS}/${draft.id}`;
+    const edit = await call(who.rival, 'PATCH', url, {
+      body: { conditions: 'Mine.' },
+      version: draft.rowVersion,
+    });
+    expect(edit.statusCode, edit.body).toBe(403);
+    await refused(403, 'FORBIDDEN', who.rival, 'POST', `${url}/requests`);
+    await refused(403, 'FORBIDDEN', who.rival, 'POST', `${url}/withdrawals`);
+    await post(who.contractor, draft.id, 'withdrawals');
+  });
+
   it('is withdrawn before the inspection begins, and another takes its place', async () => {
     const draft = await create();
     expect((await post(who.contractor, draft.id, 'withdrawals')).status).toBe('withdrawn');
@@ -90,6 +107,9 @@ describe('a certificate', () => {
 
   it('is certified by the employer under the Silver Book, not by an engineer', async () => {
     await decided(resident, id);
+    // Another company's engineer does not date a certificate it is not the consultant of.
+    const seen = await get(outsider, id);
+    expect((await dated(outsider, seen, TODAY)).statusCode).toBe(403);
     await refused(422, 'TOC_NOT_WITHDRAWABLE', who.contractor, 'POST', `${TOCS}/${id}/withdrawals`);
     const inspected = await get(resident, id);
     expect(inspected).toMatchObject({
