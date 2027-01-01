@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 14 of the 174 slices of release 1.**
+**Proven: 18 of the 174 slices of release 1.**
 
-**Rows:** 16 passed, 0 failed, 46 not proven.
+**Rows:** 20 passed, 0 failed, 42 not proven.
 
 ## How the product is run
 
@@ -50,8 +50,8 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-CAT | Policy package tests pass (1538), which hold the permission and role catalogue; refusals seen per party in the walk | not proven | `6c61d5f` | - |
 | P-WEB2 | Nine people sign in through the identity provider, English and Arabic, 390 and 1440. The project picker moves between two projects. Sign-out works; a second open tab is told the session ended and offers to carry on where it was; a signed-out visit goes to the sign-in page. Expiry by time was not waited for | passed | `2b20d87c` | yes |
 | P-NUM | The main contractor document controller sets the inspection number pattern; the next request takes it, the earlier keeps its number, the sequence goes on. Client, consultant and other contractor roles are refused. Left: preview, scopes | not proven | `6c61d5f` | - |
-| P-NTF1 | The bell and My work show the notices of the submittal story to the right person. Left: unread counts, other parties | not proven | `6c61d5f` | - |
-| P-NTF2 | My work lists the waiting review and the waiting answer. Left: every other source | not proven | `6c61d5f` | - |
+| P-NTF1 | The submittal story puts notices on the right people; the bell shows the unread count, mark one and mark all lower it; another person marking a notice gets not found; client and outsider have none; English and Arabic | passed | `2b20d87c` | yes |
+| P-NTF2 | My work shows what waits, what is coming up with its date, and opens the record; English and Arabic at 390. Submittals are the only source seen in it; other modules are covered in their own rows | passed | `2b20d87c` | yes |
 | P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` | - |
 | P-GRT | Grant service and architecture tests pass; the walk reads records through grants (submittals, claims, meetings) | not proven | `6c61d5f` | - |
 | P-CON | Client writes a main contract and a consultancy, the contractor a subcontract. What each party is sent, over the register and every record: client its two sums, contractor project manager and quantity surveyor their two, consultants, document controllers and site engineer none, a person without a seat sees no register. EN 1440. Left: AR and 390 with contracts on screen, contract parties and dates | not proven | `6c61d5f` | - |
@@ -81,7 +81,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M04-3a | Through the routes: the project manager imports a programme file, weights activate, the contractor planner submits, the consultant design manager gives no objection on the hash shown, the planner locks, client and resident engineer acknowledge. Others find no plan. No screen. Left: weekly import, return, revised baseline, planned curve after the start date. On `2b20d87c` the planned curve of a package rises after the start date; weekly import, return and a revised baseline are still not walked | not proven | `2b20d87c` | - |
 | M05-1a | Raised on a phone without a signal with two photos, kept on the device and sent when the signal returned; a draft survives a reload. Seen, dated, cleared, sent back, cleared again and confirmed; escalated; handed to another company. Each party opens it as its role allows; outsiders are told it is not found. English, and Arabic at 390. Open: F-10; a person without the right to see blockers reads "could not be loaded" on the record (corrected in #578) | passed | `2b20d87c` | yes |
 | M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` | - |
-| M06-1a | Site settings changed and read back; the weather month shows. Left: saving a weather day, AR with saved values | not proven | `6c61d5f` | - |
+| M06-1a | Contractor project manager changes the settings (others read only; a write by the site engineer is refused); site engineer types a weather day with its reason; the limit marks it; client and consultant read it in Arabic at 390; an outsider has no menu entry. The day is typed by hand: the weather feed is not set up | passed | `2b20d87c` | yes |
 | M06-2a | Consultant makes a weekly series; the meeting is numbered; invited client and contractor managers see it; document controllers without the right see none. EN 1440. Left: agenda, move, cancel, holiday shift, .ics file | not proven | `6c61d5f` | - |
 | M07-1 | Through the routes: site engineer raises, answers the checklist, sends with a time; consultant accepts, answers their items and approves. A draft is read by the contractor alone; the client reads status and result with no free text; document controllers and quantity surveyor are refused. No screen yet. Left: rejection and new attempt, comment actions, cancel, proposed times. Screens walked draft to result on the package `572b9ebf`. Stays not proven until the follow-up (W2) of the automatic reviewer's faults on #559 is merged. Arabic 390: register, new request and record | not proven | `6c61d5f` | - |
 | M09-1 | A library: widget definitions and catalogue lint. Package tests pass (93); no screen or route of the running app uses it yet | not proven | `6c61d5f` | - |
@@ -91,7 +91,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M11-1a | Catalogue of document types and staff roles is read; requirements are refused to client and roles without the right. Left: changing types and requirements | not proven | `6c61d5f` | - |
 | M11-2a | HR role given in the company by its administrator; company document created by HR, refused to the administrator without that role, and not found for every other party. Left: submit, renew, archive | not proven | `6c61d5f` | - |
 | M11-4a | HR adds a person and a document and submits it; the number is answered masked; nobody else, client and consultant included, reaches the person or the document. Left: health documents, renewals, archive | not proven | `6c61d5f` | - |
-| M11-6a | Organisation chart answered to every party on the project; not found for a company administrator without a seat. Screens swept. Left: seats added and filled | not proven | `6c61d5f` | - |
+| M11-6a | Seat added by the contractor project manager, filled, shown to consultant and client, holding ended, seat removed; consultant and client refused removing it, an outsider and an administrator without a seat get not found; chart and table, English and Arabic at 390 | passed | `2b20d87c` | yes |
 | M12-1a | Rules and a generator job with no route or screen in this build, so nothing to walk in the app. Not run | not proven | - | - |
 | M18-1 | The definition language runs in the app through the form library: lint names what is wrong in English and Arabic, publish refuses it. Package tests: 709 passed. Left: every field type published and filled | not proven | `6c61d5f` | - |
 | M18-2 | A standalone template is created and published by a company administrator; a critical form needs a second person. Others find no library. Left: fill a published form (no route yet), export, versions of the same key | not proven | `6c61d5f` | - |
