@@ -344,9 +344,9 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     {
       provide: SubmittalFileService,
-      inject: [SubmittalDraftService, RetiredObjects],
-      useFactory: (drafts: SubmittalDraftService, objects: RetiredObjects) =>
-        new SubmittalFileService(drafts, new SubmittalFileRepository(), objects),
+      inject: [SubmittalDraftService, RetiredObjects, AuditWriter],
+      useFactory: (drafts: SubmittalDraftService, objects: RetiredObjects, audit: AuditWriter) =>
+        new SubmittalFileService(drafts, new SubmittalFileRepository(), objects, audit),
     },
     {
       provide: SubmittalReviewersRepository,
