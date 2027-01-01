@@ -194,9 +194,15 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/rfis/rfi.describe.ts',
   'modules/document-control/rfis/rfi.notifications.ts',
   'modules/document-control/rfis/rfi.service.ts',
-  // Shares requests with a company that became active: each active company passes on only what
-  // it asked itself.
-  'modules/document-control/rfis/readers-on-activation.consumer.ts',
+  // Instructions and letters: each binds the company that acts or reads, under its grants; a notice
+  // binds the acting company named by the signed event, and only reads.
+  'modules/document-control/correspondence/correspondence.attachments.ts',
+  'modules/document-control/correspondence/correspondence.describe.ts',
+  'modules/document-control/correspondence/correspondence.notifications.ts',
+  'modules/document-control/correspondence/correspondence.reader.ts',
+  // Gives a company that became active the records of a kind: one scope per active company of the
+  // project the signed event names, each only passing on what that company originated.
+  'modules/document-control/share-on-activation.ts',
   'modules/document-control/submittals/demo-seed.ts',
   // An operator restarting one stuck copy: the scope of the company that asked for it, read from
   // the outbox. Once that is purged the operator, who holds both database logins, names project and
@@ -329,8 +335,13 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/rfis/rfi.attachments.ts',
   'modules/document-control/rfis/rfi.notifications.ts',
   'modules/document-control/rfis/rfi.service.ts',
-  // Acts as each active company of the project: only the company that asked may pass a request on.
-  'modules/document-control/rfis/readers-on-activation.consumer.ts',
+  // Instructions and letters: the principal's organisation (files, reads) or, for a notice, the
+  // acting organisation of the signed event. Never a request value.
+  'modules/document-control/correspondence/correspondence.attachments.ts',
+  'modules/document-control/correspondence/correspondence.notifications.ts',
+  'modules/document-control/correspondence/correspondence.reader.ts',
+  // Acts as each active company of the project: only the originator of a record may pass it on.
+  'modules/document-control/share-on-activation.ts',
   'modules/document-control/submittals/demo-seed.ts',
   // A send acts as the company the signed event names, as the other document jobs do.
   'modules/document-control/sends/send.consumer.ts',
