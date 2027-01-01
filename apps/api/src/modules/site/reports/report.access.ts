@@ -40,12 +40,18 @@ export const mayOnReport = (
 
 /**
  * A line of work has a place and, where it says so, a discipline: both limits count for it. One that
- * names no discipline is nobody's who is limited by one.
+ * names no discipline is nobody's who is limited by one. A line already there keeps its author, for
+ * a role limited to its own records; a new one is the caller's.
  */
 export const mayOnLine = (
   principal: Principal,
   projectId: string,
-  line: { ownerOrgId: string; locationPath: string; disciplineCode?: string | null | undefined },
+  line: {
+    ownerOrgId: string;
+    locationPath: string;
+    disciplineCode?: string | null | undefined;
+    createdBy?: string | null;
+  },
 ): boolean =>
   decide({
     principal,
@@ -55,7 +61,8 @@ export const mayOnLine = (
       projectId,
       ownerOrgId: line.ownerOrgId,
       resourceType: 'daily_site_report',
-      createdBy: principal.userId,
+      // A line whose author is gone is nobody's own.
+      createdBy: line.createdBy === undefined ? principal.userId : (line.createdBy ?? ''),
       locationPath: line.locationPath,
       ...(line.disciplineCode ? { discipline: line.disciplineCode } : {}),
     },

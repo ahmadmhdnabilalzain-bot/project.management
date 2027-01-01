@@ -67,6 +67,11 @@ export class ReportSectionService extends ReportCommandBase {
       const found = await this.writable(tx, target, 'dsr:create', {
         compilerOnly: organisationId !== principal.orgId,
       });
+      // A company reads another's report only once it was sent. Were it then to open a section of
+      // its own, the compiling company could not send the report again.
+      if (found.report.ownerOrgId !== principal.orgId && !found.ownSection) {
+        throw new ReportForbiddenError();
+      }
       const [eligible] = await this.settings.eligibleReporters(
         tx,
         projectId,
@@ -311,7 +316,11 @@ export class ReportSectionService extends ReportCommandBase {
   private async assertMayWrite(
     tx: TenantTransaction,
     { principal, projectId }: SectionTarget,
-    line: { locationId: string; disciplineCode?: string | null | undefined },
+    line: {
+      locationId: string;
+      disciplineCode?: string | null | undefined;
+      createdBy?: string | null;
+    },
   ): Promise<void> {
     const place = await this.reports.location(tx, projectId, line.locationId);
     const allowed =
@@ -320,6 +329,7 @@ export class ReportSectionService extends ReportCommandBase {
         ownerOrgId: principal.orgId,
         locationPath: place.path,
         disciplineCode: line.disciplineCode,
+        ...(line.createdBy === undefined ? {} : { createdBy: line.createdBy }),
       });
     if (!allowed) throw new ReportForbiddenError();
   }
