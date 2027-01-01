@@ -27,6 +27,9 @@ import {
   DSR_WEATHER_BASES,
   MAX_DSR_TEXT_LENGTH,
   WEATHER_EVENTS,
+  DSR_EQUIPMENT_STATUSES,
+  MAX_DSR_EQUIPMENT_QUANTITY,
+  PLANT_CATEGORIES,
 } from '@pm/contracts';
 import { actorForeignKeys } from './actor-keys.js';
 import { actorColumns, inList, tenantIdColumn } from './common.js';
@@ -59,6 +62,9 @@ const compilesReport = (reportId: AnyPgColumn) =>
 
 const textWithin = (column: AnyPgColumn): SQL =>
   sql`${column} is null or (length(${column}) between 1 and ${sql.raw(String(MAX_DSR_TEXT_LENGTH))} and ${column} ~ '[^[:space:]]')`;
+
+const hoursColumn = (name: string) =>
+  numeric(name, { precision: 7, scale: 1, mode: 'number' }).notNull().default(0);
 
 const stamps = () => ({
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -345,6 +351,68 @@ export const dsrWorkLines = pgTable(
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
     pgPolicy('dsr_work_lines_own_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
+
+/** The machines a company had on site, by kind and state, with their hours. */
+export const dsrEquipmentLines = pgTable(
+  'dsr_equipment_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The offline replay id: the same one twice in a section is the same line. */
+    clientId: uuid('client_id'),
+    plantCategory: text('plant_category').notNull(),
+    quantity: integer('quantity').notNull(),
+    status: text('status').notNull(),
+    hoursWorking: hoursColumn('hours_working'),
+    hoursIdle: hoursColumn('hours_idle'),
+    hoursBreakdown: hoursColumn('hours_breakdown'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_equipment_lines_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'dsr_equipment_lines'),
+    uniqueIndex('dsr_equipment_lines_client_uq')
+      .on(table.tenantId, table.sectionId, table.clientId)
+      .where(sql`${table.clientId} is not null`),
+    index('dsr_equipment_lines_section_idx').on(table.tenantId, table.sectionId, table.id),
+    check('dsr_equipment_lines_category_valid', inList(table.plantCategory, PLANT_CATEGORIES)),
+    check('dsr_equipment_lines_status_valid', inList(table.status, DSR_EQUIPMENT_STATUSES)),
+    check(
+      'dsr_equipment_lines_quantity',
+      sql`${table.quantity} between 1 and ${sql.raw(String(MAX_DSR_EQUIPMENT_QUANTITY))}`,
+    ),
+    check(
+      'dsr_equipment_lines_hours',
+      sql`${table.hoursWorking} >= 0 and ${table.hoursIdle} >= 0 and ${table.hoursBreakdown} >= 0 and ${table.hoursWorking} + ${table.hoursIdle} + ${table.hoursBreakdown} <= 24 * ${table.quantity}`,
+    ),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_equipment_lines_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+    pgPolicy('dsr_equipment_lines_own_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',

@@ -117,7 +117,7 @@ const principalFor = ({ userId, orgId, partyType, role }: Seated): Principal => 
 });
 
 const call = (
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   payload?: object,
   version?: number,

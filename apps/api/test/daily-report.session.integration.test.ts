@@ -36,6 +36,7 @@ interface Ids {
   readonly own: string;
   readonly theirs: string;
   readonly line: string;
+  readonly machine: string;
 }
 
 const LINE = {
@@ -44,6 +45,8 @@ const LINE = {
   workTypeText: 'Blockwork',
   description: 'Partitions',
 };
+
+const MACHINE = { plantCategory: 'excavator', quantity: 1, status: 'working', hoursWorking: 8 };
 
 /** Every route but `ensure`, on the compiler's report and section. */
 const ROUTES: Readonly<Record<string, (ids: Ids) => readonly [Method, string, object?]>> = {
@@ -67,6 +70,16 @@ const ROUTES: Readonly<Record<string, (ids: Ids) => readonly [Method, string, ob
   addLine: ({ own }) => ['POST', `dsr-sections/${own}/work-lines`, LINE],
   updateLine: ({ own, line }) => ['PUT', `dsr-sections/${own}/work-lines/${line}`, LINE],
   removeLine: ({ own, line }) => ['DELETE', `dsr-sections/${own}/work-lines/${line}`],
+  addEquipment: ({ own }) => ['POST', `dsr-sections/${own}/equipment-lines`, MACHINE],
+  updateEquipment: ({ own, machine }) => [
+    'PUT',
+    `dsr-sections/${own}/equipment-lines/${machine}`,
+    MACHINE,
+  ],
+  removeEquipment: ({ own, machine }) => [
+    'DELETE',
+    `dsr-sections/${own}/equipment-lines/${machine}`,
+  ],
   addEvidence: ({ own }) => [
     'POST',
     `dsr-sections/${own}/evidence`,
@@ -99,6 +112,9 @@ const DRAFT: Readonly<Record<string, Expected>> = {
   addLine: row(403, 404, 403, 403, 404),
   updateLine: row(403, 404, 403, 403, 404),
   removeLine: row(403, 404, 403, 403, 404),
+  addEquipment: row(403, 404, 403, 403, 404),
+  updateEquipment: row(403, 404, 403, 403, 404),
+  removeEquipment: row(403, 404, 403, 403, 404),
   addEvidence: row(403, 404, 403, 403, 404),
 };
 
@@ -117,6 +133,9 @@ const SENT: Readonly<Record<string, Expected>> = {
   addLine: row(403, 403, 403, 403, 404),
   updateLine: row(403, 403, 403, 403, 404),
   removeLine: row(403, 403, 403, 403, 404),
+  addEquipment: row(403, 403, 403, 403, 404),
+  updateEquipment: row(403, 403, 403, 403, 404),
+  removeEquipment: row(403, 403, 403, 403, 404),
   addEvidence: row(403, 403, 403, 403, 404),
 };
 
@@ -129,8 +148,15 @@ const ids = (): Ids => {
   const own = report.sections.find((section) => section.isCompilerSection);
   const theirs = report.sections.find((section) => !section.isCompilerSection);
   const line = own?.workLines[0];
-  if (!own || !theirs || !line) throw new Error('The report is not seeded.');
-  return { report: report.id, own: own.id, theirs: theirs.id, line: line.id };
+  const machine = own?.equipmentLines[0];
+  if (!own || !theirs || !line || !machine) throw new Error('The report is not seeded.');
+  return {
+    report: report.id,
+    own: own.id,
+    theirs: theirs.id,
+    line: line.id,
+    machine: machine.id,
+  };
 };
 
 const nowhere = (): Ids => ({
@@ -138,6 +164,7 @@ const nowhere = (): Ids => ({
   own: randomUUID(),
   theirs: randomUUID(),
   line: randomUUID(),
+  machine: randomUUID(),
 });
 
 const ask = async (who: Party, route: string, on: Ids) => {
@@ -206,6 +233,7 @@ beforeAll(async () => {
   const opened = dsr(await w.call('engineer', 'PUT', `daily-reports/by-key/${TODAY}`, {}));
   const own = opened.sections[0]?.id ?? '';
   dsr(await w.call('engineer', 'POST', `dsr-sections/${own}/work-lines`, LINE));
+  dsr(await w.call('engineer', 'POST', `dsr-sections/${own}/equipment-lines`, MACHINE));
   const withSection = dsr(
     await w.call('engineer', 'POST', `daily-reports/${opened.id}/sections`, {
       organisationId: w.members.sectionWriter.organisationId,

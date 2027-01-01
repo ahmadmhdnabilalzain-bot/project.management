@@ -373,17 +373,20 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'ProgressController.verify',
   // The daily report is a site record, as blockers are. `putWeather` writes the report's own
   // weather, so it is gated with the report.
+  'ReportController.addEquipmentLine',
   'ReportController.addEvidence',
   'ReportController.addLine',
   'ReportController.amend',
   'ReportController.ensure',
   'ReportController.openSection',
   'ReportController.putWeather',
+  'ReportController.removeEquipmentLine',
   'ReportController.removeLine',
   'ReportController.returnSection',
   'ReportController.submit',
   'ReportController.submitSection',
   'ReportController.update',
+  'ReportController.updateEquipmentLine',
   'ReportController.updateLine',
   'ReportController.updateSection',
   // Requests for information are submissions too.

@@ -94,6 +94,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
       'updateDsrRequestSchema.typedManpower.tradeCode (moneyFreeText); the rest is numbers',
   },
   'daily_site_reports.weather_basis': { notFreeText: 'set by the server, from a fixed list' },
+  'dsr_equipment_lines.plant_category': { notFreeText: 'CHECK list' },
+  'dsr_equipment_lines.status': { notFreeText: 'CHECK list' },
   'dsr_manpower_lines.trade_code': {
     notFreeText: "a trade code the service found in the tenant's list",
   },

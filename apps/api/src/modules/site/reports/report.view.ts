@@ -1,6 +1,8 @@
 import type { Dsr, DsrSummary } from '@pm/contracts';
 import type { ListedReport, ReportFamily, ReportRow } from './report.repository.js';
 
+type EquipmentLine = Dsr['sections'][number]['equipmentLines'][number];
+
 const iso = (value: Date | null): string | null => value?.toISOString() ?? null;
 /** `time` comes back with seconds; the contract speaks in hours and minutes. */
 const hours = (value: string | null): string | null => value?.slice(0, 5) ?? null;
@@ -28,7 +30,8 @@ export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
  * that company only: once sent, the numbers that count are in `manpower`, whoever reads.
  */
 export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
-  const { report, weather, sections, workLines, evidence, manpower, amendments } = family;
+  const { report, weather, sections, workLines, equipmentLines } = family;
+  const { evidence, manpower, amendments } = family;
   return {
     ...toSummary(report),
     stopReason: report.stopReason,
@@ -90,6 +93,19 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
           lang: line.lang as 'en',
           quantityDone: line.quantityDone,
           uom: line.uom,
+          rowVersion: line.rowVersion,
+        })),
+      equipmentLines: equipmentLines
+        .filter((line) => line.sectionId === section.id)
+        .map((line) => ({
+          id: line.id,
+          clientId: line.clientId,
+          plantCategory: line.plantCategory as EquipmentLine['plantCategory'],
+          quantity: line.quantity,
+          status: line.status as EquipmentLine['status'],
+          hoursWorking: line.hoursWorking,
+          hoursIdle: line.hoursIdle,
+          hoursBreakdown: line.hoursBreakdown,
           rowVersion: line.rowVersion,
         })),
       evidence: evidence
