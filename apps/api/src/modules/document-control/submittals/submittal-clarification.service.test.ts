@@ -18,8 +18,7 @@ describe('answering a question on a record one may read and not send', () => {
         repository: { find: () => Promise.resolve(createStub<Submittal>({})) },
         engine: { reply },
         idempotency: {
-          execute: async (_key, run) =>
-            run(createStub<Parameters<typeof run>[0]>({ insert })) as never,
+          execute: (_key, run) => run(createStub<Parameters<typeof run>[0]>({ insert })) as never,
         },
       }),
     );
