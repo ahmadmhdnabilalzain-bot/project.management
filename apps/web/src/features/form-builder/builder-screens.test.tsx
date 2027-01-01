@@ -131,6 +131,22 @@ describe('building a template', () => {
     expect(await screen.findByRole('heading', { name: 'Published versions' })).toBeTruthy();
   });
 
+  it('publishes_a_second_version_without_a_reload', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(TEMPLATE);
+    const title = await screen.findByRole('textbox', { name: 'Form title (English)' });
+    const publish = async () => {
+      await user.click(screen.getByRole('button', { name: 'Publish' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Publish this template?' });
+      await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+      expect(await screen.findByText('Published')).toBeTruthy();
+    };
+    await publish();
+    await user.type(title, ' 2');
+    await publish();
+    expect(sent(publishDraftRoute).map((options) => options?.ifMatch)).toEqual([1, 3]);
+  });
+
   it('shows_what_the_checks_found_and_does_not_offer_to_publish', async () => {
     const user = userEvent.setup();
     const issue = {

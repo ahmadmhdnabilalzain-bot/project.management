@@ -115,8 +115,11 @@ export function fakeTemplates(server: FakeTemplates = {}) {
     [getVersionRoute.operationId, () => answer(versions[0])],
     [
       saveDraftRoute.operationId,
-      ({ body }) => {
+      ({ body, ifMatch }) => {
         const { document } = body as { document: Record<string, unknown> };
+        if (ifMatch !== draft.rowVersion) {
+          return Promise.reject(refusal(409, 'STALE_VERSION', saveDraftRoute.operationId));
+        }
         draft = { ...draft, document, rowVersion: draft.rowVersion + 1 };
         return answer(draft);
       },
@@ -128,7 +131,9 @@ export function fakeTemplates(server: FakeTemplates = {}) {
     [
       publishDraftRoute.operationId,
       () => {
-        versions.unshift(templateVersion());
+        versions.unshift(templateVersion({ number: versions.length + 1 }));
+        // As the server does: publishing moves the draft on.
+        draft = { ...draft, rowVersion: draft.rowVersion + 1 };
         return answer(versions[0], 201);
       },
     ],

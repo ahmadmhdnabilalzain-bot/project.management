@@ -151,6 +151,18 @@ describe('the library of a company', () => {
     expect((await row())?.latestVersion).toEqual({ number: 1, status: 'retired' });
   });
 
+  it('moves_the_draft_on_by_one_when_it_is_published', async () => {
+    const made = await created(host, 'Twice');
+    const url = `${DEFINITIONS}/${made.id}`;
+    const version = async () =>
+      formDraftSchema.parse((await get(host, `${url}/draft`)).json()).rowVersion;
+    const before = await version();
+    const published = await write(host, 'POST', `${url}/versions`, {}, before);
+    expect(published.statusCode, published.body).toBe(201);
+    // The editor on screen relies on this to save and publish again without reading the draft anew.
+    expect(await version()).toBe(before + 1);
+  });
+
   it('takes_the_title_of_the_draft_once_it_differs_from_the_published_one', async () => {
     const made = await created(host, 'First title');
     await write(host, 'POST', `${DEFINITIONS}/${made.id}/versions`, {}, 1);

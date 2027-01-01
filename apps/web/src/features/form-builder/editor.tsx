@@ -77,6 +77,8 @@ function useEditor(definitionId: string, draft: FormDraftResponse, initial: Edit
     publish: () => {
       run(async () => {
         await publish.mutateAsync(saved.rowVersion);
+        // Publishing moves the draft on by one: the next save is built on that.
+        setSaved((held) => ({ ...held, rowVersion: held.rowVersion + 1 }));
         setNotice('published');
         setConfirming(false);
       });
