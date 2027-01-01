@@ -4,6 +4,8 @@ import type { RaiseBlocker } from '../src/modules/blockers/blocker.model.js';
 import { BlockerReading } from '../src/modules/blockers/blocker.reading.js';
 import { BlockerRepository } from '../src/modules/blockers/blocker.repository.js';
 import { may } from '../src/modules/blockers/blocker.visibility.js';
+import { notInDisciplines } from '../src/platform/database/discipline-key.sql.js';
+import { blockers } from '../src/platform/database/schema/index.js';
 import {
   type BlockerFixture,
   type Company,
@@ -51,6 +53,21 @@ afterAll(async () => {
 type Roles = ReturnType<typeof role>[];
 const raise = (input: RaiseBlocker, roles?: Roles) =>
   f.as(main, (tx, viewer) => f.service.raise(tx, viewer, input), roles ? { roles } : {});
+
+const storedDiscipline = async (blockerId: string) => {
+  const { rows } = await f.db.postgres.adminPool.query<{ discipline: string | null }>(
+    `select discipline from blockers where id = $1`,
+    [blockerId],
+  );
+  return rows[0]?.discipline;
+};
+
+/** A record from before codes were written in upper case: only a direct write makes one now. */
+const storeAsTyped = (blockerId: string, discipline: string) =>
+  f.db.postgres.adminPool.query(`update blockers set discipline = $2 where id = $1`, [
+    blockerId,
+    discipline,
+  ]);
 
 const listed = (roles: Roles) =>
   f.as(
@@ -214,6 +231,7 @@ describe('a discipline typed in another case', () => {
   it('is found by the register filter, and offered once', async () => {
     const roles = [role('project_manager')];
     const { blockerId } = await raise(f.raiseInput(main, other, { discipline: 'mep' }));
+    await storeAsTyped(blockerId, 'mep');
 
     const found = await idsOf('Mep', roles);
     expect(found).toContain(blockerId);
@@ -225,12 +243,35 @@ describe('a discipline typed in another case', () => {
     expect(disciplines.map((code) => code.toUpperCase())).toEqual(['ARC', 'CIV', 'MEP']);
   });
 
-  it('is the discipline of the source record', async () => {
-    f.sources.register('permit', () => Promise.resolve({ discipline: 'CIV' }));
+  it('is written in upper case', async () => {
+    const { blockerId } = await raise(f.raiseInput(main, other, { discipline: 'Mep' }));
+
+    await expect(storedDiscipline(blockerId)).resolves.toBe('MEP');
+  });
+
+  it('is the discipline of the source record, written in upper case', async () => {
+    f.sources.register('permit', () => Promise.resolve({ discipline: 'Civ' }));
     const source = { kind: 'inspection', refType: 'permit', refId: randomUUID() } as const;
 
-    await expect(
-      raise(f.raiseInput(main, other, { source, discipline: 'civ' }), [engineer(['civ'])]),
-    ).resolves.toMatchObject({ created: true });
+    const { blockerId } = await raise(f.raiseInput(main, other, { source, discipline: 'civ' }), [
+      engineer(['civ']),
+    ]);
+
+    await expect(storedDiscipline(blockerId)).resolves.toBe('CIV');
+  });
+
+  it('is left out by "none of these disciplines" however it is stored', async () => {
+    const { blockerId } = await raise(f.raiseInput(main, other, { discipline: 'MEP' }));
+    await storeAsTyped(blockerId, 'Mep');
+
+    const outside = await f.as(main, (tx) =>
+      tx
+        .select({ id: blockers.id, discipline: blockers.discipline })
+        .from(blockers)
+        .where(notInDisciplines(blockers.discipline, ['mep'])),
+    );
+
+    expect(outside.map((row) => row.id)).not.toContain(blockerId);
+    expect(outside.map((row) => row.discipline)).toContain('CIV');
   });
 });

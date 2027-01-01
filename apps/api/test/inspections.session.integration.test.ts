@@ -696,6 +696,9 @@ describe('a work inspection, from draft to result', () => {
   it('reads a limit and a request typed in another case as one discipline', async () => {
     const tower = await node('location_nodes', 'building', 'CASE');
     const typed = await draft({ locationNodeId: tower, disciplineCode: 'Mep' });
+    await expect(read(engineer, typed)).resolves.toMatchObject({ disciplineCode: 'MEP' });
+    // A record from before codes were written in upper case.
+    await run(`update inspection_requests set discipline_code = 'Mep' where id = $1`, [typed]);
     const limited = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'site_engineer');
     await run(
       `update project_member_roles
