@@ -107,6 +107,16 @@ describe('the reference over HTTP', () => {
       person.participantId,
       partyType,
     ]);
+    // The consultant is limited to one trade, as an engineer on site usually is.
+    const limits =
+      role === 'resident_engineer'
+        ? '{"disciplines":["STR"],"locations":"all"}'
+        : '{"disciplines":"all","locations":"all"}';
+    await run(
+      `update project_member_roles set abac_conditions = $2
+        where project_member_id in (select id from project_members where participant_id = $1)`,
+      [person.participantId, limits],
+    );
     await run(
       `update project_member_roles set role_key = $2
         where project_member_id in (select id from project_members where participant_id = $1)`,
