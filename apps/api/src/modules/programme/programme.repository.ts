@@ -87,6 +87,19 @@ export class ProgrammeRepository {
       .where(eq(programme.projectId, receipt.projectId));
   }
 
+  async nodeNames(tx: TenantTransaction, projectId: string) {
+    return tx
+      .select({
+        id: wbsNodes.id,
+        parentId: wbsNodes.parentId,
+        code: wbsNodes.code,
+        nameEn: wbsNodes.nameEn,
+      })
+      .from(wbsNodes)
+      .where(eq(wbsNodes.projectId, projectId))
+      .orderBy(asc(wbsNodes.depth), asc(wbsNodes.sortOrder), asc(wbsNodes.code));
+  }
+
   async activities(tx: TenantTransaction, projectId: string): Promise<ProgrammeActivity[]> {
     const rows = await tx
       .select()

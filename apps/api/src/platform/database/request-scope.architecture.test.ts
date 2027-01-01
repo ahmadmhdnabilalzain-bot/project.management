@@ -137,6 +137,7 @@ const WITH_SCOPE_CALLERS = [
   // therefore checked that the organisation takes part before the read service runs.
   // The programme: one project's, opened by its controller for the read; the route has already
   // decided that the caller may see it.
+  'modules/programme/programme-export.controller.ts',
   'modules/programme/programme.controller.ts',
   'modules/progress/baseline/baseline.controller.ts',
   'modules/progress/baseline/import.controller.ts',

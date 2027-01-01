@@ -232,6 +232,23 @@ describe('the programme through a real session', () => {
     }
   });
 
+  it.each([
+    ['main', 200],
+    ['consultant', 200],
+    ['developer', 200],
+    ['otherContractor', 404],
+    ['outsider', 404],
+  ] as const)('gives the %s the files of the programme or nothing', async (party, status) => {
+    const session = await signedIn(party);
+    const xer = await session.request('GET', `${BASE}/export.xer`);
+    const xml = await session.request('GET', `${BASE}/export.xml`);
+    expect([xer.statusCode, xml.statusCode], xer.body).toEqual([status, status]);
+    if (status !== 200) return;
+    expect(xer.headers['content-disposition']).toBe('attachment; filename="programme.xer"');
+    expect(xer.body.startsWith('ERMHDR\t')).toBe(true);
+    expect(xml.body).toContain('<Project');
+  });
+
   it('does not tell a company outside the project that there is one', async () => {
     const browser = await signedIn('outsider');
     expect((await browser.request('GET', BASE)).statusCode).toBe(404);

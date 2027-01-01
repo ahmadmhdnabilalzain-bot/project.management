@@ -7,18 +7,16 @@ import {
   type CreateProgramme,
   createProgrammeSchema,
   getProgrammeRoute,
-  PROBLEM_CODES,
   type Programme,
   type ProgrammeReceipt,
   type RouteContract,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { getRequestPrincipal, RequirePermission } from '../../platform/authz/index.js';
+import { RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
@@ -28,6 +26,7 @@ import {
   parseIdempotencyKey,
 } from '../../platform/idempotency/index.js';
 import { planResource } from '../progress/plan.resource.js';
+import { callerOf } from './programme.caller.js';
 import { type ProgrammeCaller, ProgrammeService } from './programme.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -141,14 +140,4 @@ export class ProgrammeController {
     if (replayed) reply.header('idempotent-replayed', 'true');
     return response.body;
   }
-}
-
-function callerOf(request: FastifyRequest): ProgrammeCaller {
-  const principal = getRequestPrincipal(request);
-  if (principal === undefined) {
-    // The guard answers 401 first; this only protects against a route wired without it.
-    throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
-  }
-  const { tenantId, userId, orgId } = principal;
-  return { tenantId, userId, orgId };
 }

@@ -49,6 +49,14 @@ export class ProgrammeService {
     };
   }
 
+  /** The programme with the names of the breakdown, for a file of it. */
+  async forExport(tx: TenantTransaction, projectId: string) {
+    return {
+      programme: await this.get(tx, projectId),
+      nodes: await this.deps.repository.nodeNames(tx, projectId),
+    };
+  }
+
   /** An empty programme with one calendar: the company's working week and holidays of today. */
   async create(
     tx: TenantTransaction,

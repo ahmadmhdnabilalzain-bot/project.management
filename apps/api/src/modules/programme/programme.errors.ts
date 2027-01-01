@@ -15,6 +15,7 @@ export const PROGRAMME_REFUSALS = {
   calendarInUse: { code: PROBLEM_CODES.programmeCalendarInUse, status: UNPROCESSABLE },
   outOfRange: { code: PROBLEM_CODES.programmeOutOfRange, status: UNPROCESSABLE },
   tooLarge: { code: PROBLEM_CODES.programmeTooLarge, status: UNPROCESSABLE },
+  fileCannotHold: { code: PROBLEM_CODES.programmeFileCannotHold, status: UNPROCESSABLE },
   referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },
   readOnlyParty: { code: PROBLEM_CODES.forbidden, status: 403 },
   notFound: { code: PROBLEM_CODES.notFound, status: 404 },

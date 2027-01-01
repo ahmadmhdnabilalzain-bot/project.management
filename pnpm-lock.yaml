@@ -307,6 +307,9 @@ importers:
       '@pm/schedule':
         specifier: workspace:*
         version: link:../../packages/schedule
+      '@pm/schedule-files':
+        specifier: workspace:*
+        version: link:../../packages/schedule-files
       '@pm/signature-core':
         specifier: workspace:*
         version: link:../../packages/signature-core
