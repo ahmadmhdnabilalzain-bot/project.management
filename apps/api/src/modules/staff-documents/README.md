@@ -82,6 +82,20 @@ Every `nameAr` in the three seed files needs a check. The 12 person document nam
 research (itself unreviewed). The 24 certificate names, the 13 company document names and the 26
 role names were drafted in slice M11-1a and have no source.
 
+## Expiry warnings
+
+`expiry/` holds them (design section 5). The job `staff-documents.expiry-warnings` looks at each
+company in that company's own scope, writes one `expiry_notice` for each step a current document
+has newly reached, and one `compliance.expiry_alert_due.v1` event with it. `alert-step.ts` is the
+rule: the type's days (or the tenant's) before the date, the date itself, then weekly. The people
+told are the holder's `hr_officer` and `timekeeper_hr`, each only if they may view the document.
+A title never says whose paper it is, and a health paper is not named. It is a note: nothing is
+blocked.
+
+To find out why nobody was warned: the run's log line (`companies`, `warnings`, `failed`), then
+`EXPIRY_WARNING_FAILED` with the company, then the company's `expiry_notice` rows. A company with
+no one in those two roles is warned of nothing.
+
 ## What "blocking" means
 
 `severity` is about eligibility for work only. A missing document never blocks an upload: it gives

@@ -127,6 +127,7 @@ export {
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
+export { expiryNotices } from '../../../modules/staff-documents/expiry/expiry-notice.schema.js';
 export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
 export {
   complianceSettings,

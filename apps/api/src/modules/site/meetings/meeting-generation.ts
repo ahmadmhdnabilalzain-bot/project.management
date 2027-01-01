@@ -3,11 +3,11 @@
  * still gets its next one. It works in the scope of the company that runs the series, so row
  * security decides what it sees and writes, and no login or definer of its own is needed.
  */
-import { sql } from 'drizzle-orm';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { CalendarService } from '../../../platform/calendar/calendar.service.js';
 import { DrizzleCalendarSettings } from '../../../platform/calendar/drizzle-calendar-settings.js';
 import type { Database } from '../../../platform/database/database.js';
+import { installationTenant } from '../../../platform/database/installation-tenant.js';
 import { errorClassName } from '../../../platform/events/consumers/error-sanitiser.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
@@ -28,14 +28,6 @@ interface Counts {
 }
 
 const keyOf = ({ projectId, organisationId }: Runner): string => `${projectId}/${organisationId}`;
-
-/** `undefined` when the installation holds no tenant, or more than one. */
-async function tenantOfInstallation(database: Database): Promise<string | undefined> {
-  const found = await database.client.execute<{ id: string | null }>(
-    sql`select public.installation_tenant_id() as id`,
-  );
-  return found.rows[0]?.id ?? undefined;
-}
 
 function seriesService(now: () => Date): MeetingSeriesService {
   const repository = new MeetingRepository();
@@ -94,7 +86,7 @@ export function meetingGenerationRun(
 
   return async ({ signal, state }: JobContext) => {
     const counts: Counts = { companies: 0, series: 0, generated: 0, failed: 0 };
-    const tenantId = await tenantOfInstallation(database);
+    const tenantId = await installationTenant(database);
     if (tenantId === undefined) {
       logger.warn({ job: 'site.meeting-generation' }, 'no single tenant: nothing generated');
       return { ...counts };

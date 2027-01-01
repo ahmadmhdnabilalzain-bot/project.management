@@ -71,6 +71,10 @@ const WITH_SCOPE_CALLERS = [
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',
+  // The expiry warnings job binds each company of the register in turn, from the database.
+  'modules/staff-documents/expiry/expiry-warning.ts',
+  // A notification reader's papers: the company they were told as, after its roles allowed them.
+  'modules/staff-documents/expiry/expiry.notifications.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -309,6 +313,10 @@ const PARTY_BINDING_FILES = [
   'modules/staff-documents/company-actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.
   'modules/staff-documents/demo-seed.ts',
+  // The expiry warnings job: each company of the register in turn, never one from a request.
+  'modules/staff-documents/expiry/expiry-warning.ts',
+  // A notification reader's papers: the company of the membership the notice was made for.
+  'modules/staff-documents/expiry/expiry.notifications.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
