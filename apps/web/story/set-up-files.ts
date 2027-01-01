@@ -63,6 +63,11 @@ export async function importByKeyboard(page: Page, file: ReturnType<typeof csvFi
   await expect(page.getByRole('region', { name: 'What the file would do' })).toBeVisible();
   await expect(page.locator(':focus')).toContainText('What the file would do');
   await page.keyboard.press('Tab');
+  // The table of codes can be a stop of its own, so that the keyboard can scroll it.
+  if (!(await confirm.evaluate((button) => button === document.activeElement))) {
+    await expect(page.locator(':focus')).toContainText('Codes as they will be stored');
+    await page.keyboard.press('Tab');
+  }
   await expect(confirm).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toBeFocused();
