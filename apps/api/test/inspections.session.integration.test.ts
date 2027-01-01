@@ -891,6 +891,18 @@ describe('the inspections widget (W07)', () => {
     }
   });
 
+  it('is not offered to a seat that may view material inspections only', async () => {
+    const storekeeper = await company('main_contractor', 'storekeeper');
+    const browser = await as(storekeeper);
+
+    expect((await browser.request('GET', `${BASE}/inspection-requests`)).statusCode).toBe(404);
+    const board = await browser.request('GET', `${BASE}/dashboards/default`);
+    expect(board.statusCode, board.body).toBe(200);
+    const offered = board.json<{ widgets: { id: string }[] }>().widgets.map((one) => one.id);
+    expect(offered).not.toContain('W07');
+    expect((await browser.request('GET', `${BASE}/widgets/W07/data`)).statusCode).toBe(404);
+  });
+
   it('is not there for a company that is not on the project', async () => {
     const elsewhere = randomUUID();
     await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Other', 'OTH')`, [
