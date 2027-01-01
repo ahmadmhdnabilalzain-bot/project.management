@@ -39,3 +39,36 @@ SELECT public.grt_declare_table('inspection_attempt_files'::regclass, 'wir');
 --> statement-breakpoint
 -- The row says nothing and never changes.
 GRANT SELECT, INSERT ON "inspection_attempt_files" TO "pm_app";
+--> statement-breakpoint
+-- Data. Attempts made before this migration get their set, and the grants the create and the send
+-- would have given. The tables are FORCE ROW LEVEL SECURITY and their owner has no BYPASSRLS, so
+-- FORCE is lifted and put back in this same transaction (as in 0084): do not split this file.
+ALTER TABLE "record_party_grant" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "participants" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "inspection_requests" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "inspection_attempts" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "inspection_attempt_files" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+INSERT INTO "inspection_attempt_files" ("id", "tenant_id", "project_id")
+SELECT "id", "tenant_id", "project_id" FROM "inspection_attempts";--> statement-breakpoint
+INSERT INTO "record_party_grant"
+  ("tenant_id", "project_id", "record_type", "record_id", "org_id", "grant_role", "granted_by_org_id")
+SELECT a.tenant_id, a.project_id, 'wir', a.id, r.owner_org_id, 'originator', r.owner_org_id
+FROM "inspection_attempts" a
+JOIN "inspection_requests" r ON r.tenant_id = a.tenant_id AND r.id = a.request_id;--> statement-breakpoint
+-- A sent attempt: the inspecting consultant reviews, the other main consultants read.
+INSERT INTO "record_party_grant"
+  ("tenant_id", "project_id", "record_type", "record_id", "org_id", "grant_role", "granted_by_org_id")
+SELECT DISTINCT a.tenant_id, a.project_id, 'wir', a.id, p.organisation_id,
+  CASE WHEN p.organisation_id = r.counterpart_org_id THEN 'reviewer' ELSE 'copy' END, r.owner_org_id
+FROM "inspection_attempts" a
+JOIN "inspection_requests" r ON r.tenant_id = a.tenant_id AND r.id = a.request_id
+JOIN "participants" p ON p.tenant_id = a.tenant_id AND p.project_id = a.project_id
+  AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+  AND (p.organisation_id = r.counterpart_org_id OR p.party_type = ANY (ARRAY['lead_consultant', 'supervision_consultant']))
+WHERE a.submitted_at IS NOT NULL AND p.organisation_id <> r.owner_org_id;--> statement-breakpoint
+SET CONSTRAINTS ALL IMMEDIATE;--> statement-breakpoint
+ALTER TABLE "record_party_grant" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "participants" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "inspection_requests" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "inspection_attempts" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "inspection_attempt_files" FORCE ROW LEVEL SECURITY;
