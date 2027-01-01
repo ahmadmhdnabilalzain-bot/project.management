@@ -1,0 +1,260 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "checkId": "R1-01",
+      "researchNo": 1,
+      "class": "a",
+      "title": {
+        "en": "The title block is complete and agrees with the submittal",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "title_block",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": true
+    },
+    {
+      "checkId": "R1-02",
+      "researchNo": 2,
+      "class": "a",
+      "title": {
+        "en": "The revision table agrees with the revision sent",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "revision",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": true
+    },
+    {
+      "checkId": "R1-03",
+      "researchNo": 3,
+      "class": "a",
+      "title": {
+        "en": "The sheet index lists the sheets that are there",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "cross_sheet_reference",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-04",
+      "researchNo": 4,
+      "class": "a",
+      "title": {
+        "en": "Section and detail callouts point to sheets that exist",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "cross_sheet_reference",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": true
+    },
+    {
+      "checkId": "R1-05",
+      "researchNo": 5,
+      "class": "a",
+      "title": {
+        "en": "The legend explains the symbols used",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "other",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-06",
+      "researchNo": 6,
+      "class": "a",
+      "title": {
+        "en": "Material notes agree with the specification sections they name",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "specification_mismatch",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-07",
+      "researchNo": 7,
+      "class": "a",
+      "title": {
+        "en": "Notes cite a code that has been superseded",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "code_requirement",
+      "claimKind": "code_requirement",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "high",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-08",
+      "researchNo": 8,
+      "class": "a",
+      "title": {
+        "en": "The approval stamps and signature boxes are present",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "other",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-09",
+      "researchNo": 9,
+      "class": "a",
+      "title": {
+        "en": "The structural design basis notes are complete",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "code_requirement",
+      "claimKind": "code_requirement",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "high",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-10",
+      "researchNo": 10,
+      "class": "a",
+      "title": {
+        "en": "Facade and cladding fire ratings are stated",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "code_requirement",
+      "claimKind": "code_requirement",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "high",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-11",
+      "researchNo": 11,
+      "class": "b",
+      "title": {
+        "en": "Door, window and room schedules agree with the plans",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "schedule_mismatch",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-12",
+      "researchNo": 12,
+      "class": "b",
+      "title": {
+        "en": "Device counts agree with the schedule and the legend",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "schedule_mismatch",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-13",
+      "researchNo": 13,
+      "class": "b",
+      "title": {
+        "en": "The reinforcement schedule agrees with the sections",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "schedule_mismatch",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-14",
+      "researchNo": 14,
+      "class": "b",
+      "title": {
+        "en": "One symbol has one meaning",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "other",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "medium",
+      "releaseStage": "R1",
+      "demo": false
+    },
+    {
+      "checkId": "R1-15",
+      "researchNo": 15,
+      "class": "b",
+      "title": {
+        "en": "Fire-rated walls are continuous and penetrations are marked",
+        "ar": null
+      },
+      "disciplines": ["all"],
+      "category": "other",
+      "claimKind": "practice",
+      "clauseIds": [],
+      "input": ["text_layer", "page_image"],
+      "severity": "high",
+      "releaseStage": "R1",
+      "demo": false
+    }
+  ]
+}
