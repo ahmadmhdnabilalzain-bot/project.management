@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from '../../../platform/database/schema/actor-keys.js';
@@ -22,6 +23,7 @@ import { currentTenantId } from '../../../platform/database/schema/current-tenan
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import { grtWritePolicies } from '../../../platform/grants/grt-table.js';
+import { sectionKeySql } from './section-key.js';
 
 export const specSections = pgTable(
   'spec_sections',
@@ -46,7 +48,11 @@ export const specSections = pgTable(
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
     return [
       unique('spec_sections_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
-      unique('spec_sections_number_uq').on(table.tenantId, table.projectId, table.sectionNo),
+      uniqueIndex('spec_sections_number_uq').on(
+        table.tenantId,
+        table.projectId,
+        sectionKeySql(table.sectionNo),
+      ),
       foreignKey({
         name: 'spec_sections_project_fk',
         columns: [table.tenantId, table.projectId],
@@ -59,6 +65,7 @@ export const specSections = pgTable(
       }),
       ...actorForeignKeys(table, 'spec_sections'),
       check('spec_sections_number_length', sql`length(${table.sectionNo}) between 1 and 32`),
+      check('spec_sections_number_written', sql`${sectionKeySql(table.sectionNo)} <> ''`),
       check('spec_sections_title_present', sql`btrim(${table.titleEn}) <> ''`),
       check('spec_sections_status_valid', inList(table.status, SPEC_SECTION_STATUSES)),
       check('spec_sections_source_valid', inList(table.source, SPEC_SECTION_SOURCES)),

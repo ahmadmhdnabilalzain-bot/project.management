@@ -20,14 +20,16 @@ CREATE TABLE "spec_sections" (
 	"created_by" uuid,
 	"updated_by" uuid,
 	CONSTRAINT "spec_sections_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
-	CONSTRAINT "spec_sections_number_uq" UNIQUE("tenant_id","project_id","section_no"),
 	CONSTRAINT "spec_sections_number_length" CHECK (length("spec_sections"."section_no") between 1 and 32),
+	CONSTRAINT "spec_sections_number_written" CHECK (regexp_replace("spec_sections"."section_no", '[\s\u00a0.]', '', 'g') <> ''),
 	CONSTRAINT "spec_sections_title_present" CHECK (btrim("spec_sections"."title_en") <> ''),
 	CONSTRAINT "spec_sections_status_valid" CHECK ("spec_sections"."status" in ('active', 'retired')),
 	CONSTRAINT "spec_sections_source_valid" CHECK ("spec_sections"."source" in ('imported', 'manual'))
 );
 --> statement-breakpoint
 ALTER TABLE "spec_sections" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+-- One number however it is written: without spaces and dots.
+CREATE UNIQUE INDEX "spec_sections_number_uq" ON "spec_sections" USING btree ("tenant_id","project_id",regexp_replace("section_no", '[\s\u00a0.]', '', 'g'));--> statement-breakpoint
 ALTER TABLE "submittal_files" DROP CONSTRAINT "submittal_files_role_valid";--> statement-breakpoint
 ALTER TABLE "submittals" DROP CONSTRAINT "submittals_kind_valid";--> statement-breakpoint
 ALTER TABLE "submittal_revisions" ADD COLUMN "activity_node_id" uuid;--> statement-breakpoint

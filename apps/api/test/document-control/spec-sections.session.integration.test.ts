@@ -236,3 +236,25 @@ describe('a specification submittal', () => {
     expect(sent.json()).toMatchObject({ code: 'SPEC_SECTION_UNKNOWN' });
   });
 });
+
+describe('a section number written another way', () => {
+  it('is the same number: not added twice, updated by a file, found by a submittal', async () => {
+    const body = { sectionNo: '31 10 00', titleEn: 'Site clearing' };
+    const added = await call('librarian', 'POST', '/spec-sections', { body });
+    expect(added.statusCode, added.body).toBe(201);
+
+    const twice = await call('librarian', 'POST', '/spec-sections', {
+      body: { ...body, sectionNo: '31.10.00' },
+    });
+    expect(twice.json()).toMatchObject({ code: 'SPEC_SECTION_DUPLICATE' });
+
+    const csv = 'section_no,title_en\n311000,Clearing and grubbing\n';
+    const imported = await call('librarian', 'POST', '/spec-sections/import', { body: { csv } });
+    expect(imported.json(), imported.body).toMatchObject({ added: 0, updated: 1 });
+
+    const id = await specification('31.1000');
+    const section = `filter[specSectionId]=${added.json<SpecSection>().id}`;
+    const found = await call('engineer', 'GET', `/submittals?${section}`);
+    expect(found.json<{ data: { id: string }[] }>().data.map((row) => row.id)).toEqual([id]);
+  });
+});
