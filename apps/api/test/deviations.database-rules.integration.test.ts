@@ -220,6 +220,20 @@ describe('the chain of a deviation', () => {
     expect(await refused('mainContractor', insertCost(late, 'mainContractor'))).toBe(DENIED);
   });
 
+  it('takes no cost that arrives after the start, even past the row policy', async () => {
+    const id = await raised();
+    await rows('supervision', start(id));
+    // A cost saved while the assessment starts passes the policy on the older row. The owner rule
+    // has been applied by then, so the flag's own guard has to refuse it.
+    const late = world.postgres.adminPool.query(
+      `insert into deviation_commercial (tenant_id, project_id, contract_id, deviation_id, currency,
+                                         cost_impact_minor, updated_by_participant_id)
+       values ($1, $2, $3, $4, 'AED', -100, $5)`,
+      [TENANT, PROJECT, ids.main, id, PARTY.mainContractor],
+    );
+    await expect(late).rejects.toMatchObject({ code: CHECK });
+  });
+
   it('is accepted by the consultant where the owner need not, and by nobody else', async () => {
     const id = await raised();
     await rows('supervision', start(id));
