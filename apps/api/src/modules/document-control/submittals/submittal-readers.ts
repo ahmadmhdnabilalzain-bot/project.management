@@ -12,6 +12,7 @@ import type {
 } from '../../../platform/grants/record-grant.service.js';
 import { READS_EVERY_SUBMITTAL, READS_ITS_TRADES } from './domain/reader-rule.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
+import { sameDiscipline } from '../../../platform/database/discipline-key.sql.js';
 
 export type ReaderGrants = Pick<RecordGrantService, 'grant'>;
 
@@ -36,7 +37,7 @@ export async function readerCompanies(
           eq(responsibilityRows.responsibleParticipantId, participants.id),
           eq(responsibilityRows.status, 'active'),
           isNull(responsibilityRows.deletedAt),
-          eq(trades.code, (disciplineCode ?? '').toLowerCase()),
+          sameDiscipline(trades.code, disciplineCode ?? ''),
         ),
       ),
   );
