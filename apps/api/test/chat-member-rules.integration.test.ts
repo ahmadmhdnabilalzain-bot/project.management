@@ -96,6 +96,21 @@ describe.each([
     });
   });
 
+  it('neither adds nor brings back anyone to a channel its person administers', async () => {
+    const id = await channel('tpi_agency', ['testing_lab', 'main_contractor']);
+    await leave('testing_lab', id);
+
+    await whileCompany('tpi_agency', change, async () => {
+      expect(await outcome(add('tpi_agency', id, 'contractor_two'))).toBe(
+        'chat_party_not_reachable',
+      );
+      // The guard of the row answers first, before the reach trigger.
+      expect(await outcome(comeBack('tpi_agency', id, 'testing_lab'))).toBe(
+        'chat_member_not_yours',
+      );
+    });
+  });
+
   it('still marks what its person has read', async () => {
     const id = await channel('lead_consultant', ['tpi_agency']);
 
