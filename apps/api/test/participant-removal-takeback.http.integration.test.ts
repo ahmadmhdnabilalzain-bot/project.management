@@ -240,8 +240,8 @@ describe('a lead consultant that hosts', () => {
       both.map(({ statusCode }) => statusCode).sort(),
       both.map(({ body }) => body).join('\n'),
     ).toEqual([200, 409]);
-    const done = both.find(({ statusCode }) => statusCode === 200)!;
-    expect(done.json<RemovalResult>().takenBack).toMatchObject([{ recordId: id }]);
+    const done = both.find(({ statusCode }) => statusCode === 200);
+    expect(done?.json<RemovalResult>().takenBack).toMatchObject([{ recordId: id }]);
     expect(await read('host', id)).toMatchObject({ state: 'draft' });
     expect((await call('engineer', 'GET', `/submittals/${id}`)).statusCode).not.toBe(200);
   });
