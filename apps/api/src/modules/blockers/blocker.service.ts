@@ -79,7 +79,8 @@ export class BlockerService extends Blockers {
       description: input.description,
     });
     this.checkNeededBy(input.neededBy);
-    const discipline = await this.disciplineOf(tx, viewer, input, path);
+    const declared = await this.disciplineOf(tx, viewer, input, path);
+    const discipline = declared === null ? null : disciplineKey(declared);
     // A repeat from the same source answers with its blocker, whatever the matrix says now.
     if (input.blockingOrgId === undefined) {
       const earlier = await this.converged(tx, viewer, standing, input);
