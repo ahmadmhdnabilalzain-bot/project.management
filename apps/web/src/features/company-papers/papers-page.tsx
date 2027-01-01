@@ -84,6 +84,7 @@ function Papers() {
           className="flex flex-col gap-4"
         >
           <PaperTable
+            owner="company"
             caption={t('company.title')}
             papers={papers.rows}
             changes={changes}

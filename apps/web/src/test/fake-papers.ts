@@ -3,6 +3,7 @@ import {
   type ExpiryItem,
   type PersonDocumentResponse,
   type PersonRecordResponse,
+  type ScanResponse,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -101,6 +102,8 @@ export interface FakePapers {
   readonly subcontractorHasLeft?: boolean;
   readonly company?: readonly CompanyDocumentResponse[];
   readonly expiry?: readonly ExpiryItem[];
+  /** The files of a paper. */
+  readonly scans?: readonly ScanResponse[];
   /** Refuses the call of this operation. */
   readonly refuses?: {
     readonly operationId: string;
@@ -128,6 +131,19 @@ const type = (
   hasNumber: true,
   numberRequired: subjectKind === 'person',
   hasExpiry: true,
+});
+
+const LATER = '2030-01-01T00:00:00.000Z';
+
+export const scan = (changes: Partial<ScanResponse> = {}): ScanResponse => ({
+  id: paperId('0f100'),
+  filename: 'visa.pdf',
+  contentType: 'application/pdf',
+  sizeBytes: 12,
+  status: 'clean',
+  refusalReason: null,
+  createdAt: '2026-06-01T06:00:00.000Z',
+  ...changes,
 });
 
 /** The server of the company's papers, at the client's edge. */
@@ -233,6 +249,27 @@ export function fakePapers(server: FakePapers = {}) {
       case 'submitPersonDocument':
       case 'submitCompanyDocument':
         return answer(200, passport());
+      case 'listPersonDocumentScans':
+      case 'listCompanyDocumentScans':
+        return answer(200, { items: server.scans ?? [] });
+      case 'createPersonDocumentScan':
+      case 'createCompanyDocumentScan':
+        return answer(201, {
+          scan: scan({ status: 'pending_upload' }),
+          upload: { url: 'https://files.test/slot', method: 'PUT', headers: {}, expiresAt: LATER },
+        });
+      case 'completePersonDocumentScan':
+      case 'completeCompanyDocumentScan':
+        return answer(200, scan());
+      case 'openPersonDocumentScan':
+      case 'openCompanyDocumentScan':
+        return answer(200, {
+          filename: 'visa.pdf',
+          download: { url: 'https://files.test/get', method: 'GET', headers: {}, expiresAt: LATER },
+        });
+      case 'removePersonDocumentScan':
+      case 'removeCompanyDocumentScan':
+        return answer(200, { scanId: options.params?.['scanId'] });
       default:
         return Promise.reject(new Error(`No fake for ${operationId}`));
     }

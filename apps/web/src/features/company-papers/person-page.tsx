@@ -107,6 +107,7 @@ function Person({ personId }: { readonly personId: string }) {
           className="flex flex-col gap-4"
         >
           <PaperTable
+            owner={{ personId }}
             caption={t('person.papers')}
             papers={papers.rows}
             changes={changes}
