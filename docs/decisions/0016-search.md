@@ -354,6 +354,31 @@ These rows are for the leader to add to `docs/security/threat-model.md`. They ar
   - The offboarding checklist (D-14) lists the search tables.
 - **Revisit when:** any trigger in decision 1 fires, PostgreSQL 17 or 18 changes the Arabic stems the golden tests pin, or the policy service gains conditions that cannot be compiled to entry attributes.
 
+## Amendment 1 (2027-01-01): release 1 searches the records' own tables
+
+Accepted by the leader at the review of the first search slice. It replaces decisions 3 and 4 of
+this record for release 1; the sections above stay as the design to return to.
+
+**Decision.** There are no search entry tables, no definer function, no search roles and no indexer.
+Each searched table keeps a stored generated `search_words` vector, under the table's own row
+security. The module that owns a kind of record reads its candidates, decides what the caller may
+open with the same rules as its register, and ranks, counts and quotes only that text.
+
+**Reason.** A second copy of every record needs its own rules of who reads it, kept equal to nine
+modules' rules, and an indexer that applies every later change of a right. Reading the records
+themselves has one rule per kind and no delay: a right that is lost is lost to search at once.
+
+**Obligations of a searched kind.** Its prefilter holds the reader's visibility wherever row security
+does not, matches only the reference of a record whose words the caller cannot read, and leaves out
+the query's negations. A query that only leaves words out finds nothing by words.
+
+**Bounds.** 30 searches a minute for a person, 4 at once for a tenant (429), and the 2,000 most
+recently changed matches of each kind; a total counts no further than that.
+
+**Look at it again** when one project holds 100,000 records of the searched kinds, when a search of
+the seeded benchmark (decision 5) takes more than 500 ms at the 95th percentile, or when the text of
+attached files is searched and does not meet the same figure.
+
 ## Implementation plan
 
 Each slice is one PR of about 400 changed lines or fewer, non-generated.

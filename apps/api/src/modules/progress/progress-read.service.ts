@@ -5,20 +5,14 @@ import {
   PROBLEM_CODES,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import {
-  addDays,
-  type CurvePoint,
-  overrideCurvePpm,
-  plannedPpmByNode,
-  type WorkCalendar,
-} from '@pm/progress';
-import { type CalendarRules, civilDate, WorkingCalendar } from '../../platform/calendar/index.js';
+import { plannedPpmByNode } from '@pm/progress';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { CursorScope, CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { weeklyPlannedPpm, workCalendar } from './plan-values.js';
 import { isAfterCursor, NODE_CURSOR } from './progress-cursor.js';
 import type { LeafValue, ProgressReadRepository } from './progress-read.repository.js';
 import { siteDate } from './progress-rules.js';
@@ -201,36 +195,6 @@ export class ProgressReadService {
   ): Promise<T> {
     return this.deps.database.withScope({ tenantId: principal.tenantId, projectId }, work);
   }
-}
-
-/** Each weekly curve on `date`, linear between week endings, from nothing a week before the first. */
-function weeklyPlannedPpm(
-  curves: ReadonlyMap<string, readonly CurvePoint[]> | undefined,
-  date: string,
-): Map<string, number> {
-  return new Map(
-    [...(curves ?? [])].map(([nodeId, points]) => {
-      const [first] = points;
-      const start = { date: addDays(first?.date ?? date, -7), ppm: 0 };
-      return [nodeId, overrideCurvePpm([start, ...points], date)];
-    }),
-  );
-}
-
-/**
- * The calendar a locked baseline is planned with: the copy stored when it was locked, never the
- * tenant's calendar of today (RULINGS §29).
- */
-function workCalendar(stored: CalendarRules | null): WorkCalendar {
-  if (stored === null) {
-    return {
-      isWorkingDay: () => {
-        throw new Error('A locked baseline with programme dates has no stored calendar.');
-      },
-    };
-  }
-  const calendar = new WorkingCalendar(stored);
-  return { isWorkingDay: (day) => calendar.isWorkingDay(civilDate(day)) };
 }
 
 /** The leaves of the tree the caller may see. */
