@@ -310,6 +310,35 @@ describe('the structure file from the set-up screens', () => {
     ]);
   });
 
+  // The screen looks up a lost answer by checking the file again: that check must not answer
+  // while the import it asks about is still running.
+  it('makes an import and a check wait for one of the same project that is still running', async () => {
+    const running = await admin.connect();
+    const csv = file([HEADER, 'HELD,,Plot,,plot,'].join('\n'));
+    let answered = 0;
+    try {
+      await running.query('begin');
+      await running.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `pm.install.structure:${projectId}`,
+      ]);
+      const calls = [run(host, csv), preview(host, csv)].map(async (call) => {
+        const answer = await call;
+        answered += 1;
+        return answer.statusCode;
+      });
+      const waiting = async () =>
+        (await rows(`select 1 from pg_locks where locktype = 'advisory' and not granted`)).length;
+      await expect.poll(waiting, { timeout: 10_000 }).toBe(2);
+      expect(answered).toBe(0);
+      await running.query('commit');
+
+      expect((await Promise.all(calls)).toSorted()).toEqual([200, 201]);
+    } finally {
+      await running.query('rollback');
+      running.release();
+    }
+  });
+
   it('checks and imports the largest file in the time the screen waits', async () => {
     const big = (
       await made<{ id: string }>(host, '/project-register', { name: 'Big', code: 'BIG' })
