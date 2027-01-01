@@ -4,11 +4,9 @@ import {
   type DecisionDetail,
   type DecisionFileRole,
 } from '@pm/contracts';
-import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
-import { projectQueryKeys } from '../../api/query-keys';
 import { Button, buttonStyles, ErrorState, Select } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { useRecordUpload } from '../submittals/file-queries';
@@ -58,7 +56,6 @@ export function Upload({
 }) {
   const { t } = useTranslation('decisions');
   const user = useSignedInUser();
-  const queries = useQueryClient();
   const pick = useBilingual();
   const add = useDecisionPart(user, projectId, decision);
   const refresh = useRefreshDecisions(user, projectId);
@@ -82,13 +79,7 @@ export function Upload({
           containsPrices: false,
         },
       }),
-    async () => {
-      await refresh();
-      // The list of files is kept under the key the submittal screens use for theirs.
-      await queries.invalidateQueries({
-        queryKey: [...projectQueryKeys.detail(user, projectId), 'submittals', 'files'],
-      });
-    },
+    refresh,
   );
   const needsOption = isOptionRole(role) && optionId === '';
   const isLocked =

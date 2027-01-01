@@ -3,6 +3,7 @@ import {
   createDecisionFileRoute,
   createDecisionOptionRoute,
   createDecisionRoute,
+  listAttachmentsRoute,
   listDecisionsRoute,
   returnDecisionRoute,
   type RouteContract,
@@ -192,6 +193,35 @@ describe('one decision', () => {
     await userEvent.click(attach);
     await waitFor(() => {
       expect(sent(createDecisionFileRoute)[0]?.body).toMatchObject({ role: 'decision_support' });
+    });
+  });
+
+  it('reads_the_files_again_once_one_is_taken_off', async () => {
+    const file = attachment({ filename: 'wrong.pdf' });
+    const { sent } = await open(RECORD, {
+      records: [
+        decision({
+          status: 'draft',
+          actions: ['edit'],
+          files: [
+            {
+              id: '0190c7a1-0000-7000-8000-000000000f11',
+              optionId: null,
+              attachmentId: file.id,
+              role: 'decision_support',
+            },
+          ],
+        }),
+      ],
+      files: [file],
+    });
+    const remove = await screen.findByRole('button', { name: 'Remove wrong.pdf' });
+    const before = sent(listAttachmentsRoute).length;
+
+    await userEvent.click(remove);
+
+    await waitFor(() => {
+      expect(sent(listAttachmentsRoute).length).toBeGreaterThan(before);
     });
   });
 

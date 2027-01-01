@@ -30,6 +30,7 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { useOperationKey } from '../../api/use-operation-key';
+import { filesKey } from '../submittals/file-queries';
 import type { RegisterView } from './register-view';
 
 /** The attachment record type of the files of a decision. */
@@ -114,10 +115,17 @@ export function useDecisionParties(scope: ProjectScope, projectId: string) {
   });
 }
 
-/** Whatever a change answers, the register, the record and its history are read again. */
+/** Whatever a change answers, the register, the record, its history and its files are read again. */
 export function useRefreshDecisions(scope: ProjectScope, projectId: string) {
   const queries = useQueryClient();
-  return () => queries.invalidateQueries({ queryKey: decisionsKey(scope, projectId) });
+  return async () => {
+    // A file taken off a decision is also taken out of the list of its uploads.
+    await Promise.all(
+      [decisionsKey(scope, projectId), filesKey(scope, projectId)].map((queryKey) =>
+        queries.invalidateQueries({ queryKey }),
+      ),
+    );
+  };
 }
 
 const answered = (data: object, operationId: string, status: number): DecisionDetail => {
