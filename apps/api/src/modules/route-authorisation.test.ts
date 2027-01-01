@@ -75,7 +75,7 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
   'TenderController.create':
-    'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
+    'TenderService.assertMayCreate: tender_package:create and the party type that runs the kind.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
   'PaymentClaimController.list':

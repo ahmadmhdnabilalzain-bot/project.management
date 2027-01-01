@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { PartyType } from '@pm/contracts';
 import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import {
@@ -116,11 +117,12 @@ export class TenderRepository {
     }
   }
 
-  /** Whether the participant is an active main contractor with a login. */
-  async isMainContractor(
+  /** Whether the participant is an active company of this party type, with a login. */
+  async isActiveParty(
     tx: TenantTransaction,
     projectId: string,
     participantId: string,
+    partyType: PartyType,
   ): Promise<boolean> {
     const rows = await tx
       .select({ id: participants.id })
@@ -129,7 +131,7 @@ export class TenderRepository {
         and(
           eq(participants.projectId, projectId),
           eq(participants.id, participantId),
-          eq(participants.partyType, 'main_contractor'),
+          eq(participants.partyType, partyType),
           eq(participants.status, 'active'),
           eq(participants.accessMode, 'user'),
           isNull(participants.deletedAt),
