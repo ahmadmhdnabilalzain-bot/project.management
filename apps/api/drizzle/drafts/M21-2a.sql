@@ -326,6 +326,14 @@ BEGIN
        AND m.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid
        AND m.role = 'admin' AND m.left_at IS NULL);
 
+  -- Only an administrator undoes a removal, and never for their own row. OLD is the row as it
+  -- stands after any wait, so an update that began while still a member is refused here too.
+  -- (A direct message is never left at all: the first rule above.)
+  IF own AND OLD.left_at IS NOT NULL AND NEW.left_at IS NULL THEN
+    RAISE EXCEPTION 'Only an administrator of the conversation does this'
+      USING ERRCODE = '42501', CONSTRAINT = 'chat_member_not_admin';
+  END IF;
+
   IF NOT own THEN
     IF NEW.last_read_seq IS DISTINCT FROM OLD.last_read_seq
        OR NEW.receipts_visible IS DISTINCT FROM OLD.receipts_visible

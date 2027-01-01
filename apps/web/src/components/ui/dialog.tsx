@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from './class-names';
 import { DIALOG_OPENING } from './dialog-events';
+import { DiscardQuestion } from './discard-question';
 import { CloseIcon } from './icons';
 import { IconButton } from './icon-button';
+import { useDiscardGuard } from './use-discard-guard';
 
 export interface DialogProps {
   readonly isOpen: boolean;
@@ -23,12 +25,28 @@ export interface DialogProps {
    * backdrop do nothing. Say in the dialog what is happening, and give a way out if it stalls.
    */
   readonly isDismissible?: boolean;
+  /**
+   * Its fields take effect as they change (filters), so closing loses nothing. Otherwise Escape, the
+   * backdrop and the close button ask before what was entered is thrown away.
+   */
+  readonly appliesAtOnce?: boolean;
+  /** Something the person entered is held outside this dialog's fields, by an earlier step. */
+  readonly hasEntries?: boolean;
   /** `wide` is for a picture or a drawing. */
   readonly size?: 'normal' | 'wide';
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Focus goes to what the dialog marks for it, and otherwise to its first control. */
+function focusInside(dialog: HTMLDialogElement) {
+  const wanted = dialog.querySelector<HTMLElement>('[data-autofocus]');
+  if (wanted) wanted.focus();
+  else if (!dialog.contains(document.activeElement)) {
+    dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+  }
+}
 
 /**
  * A modal built on the native `<dialog>`: `showModal()` makes the rest of the page inert (the
@@ -43,12 +61,16 @@ export function Dialog({
   children,
   footer,
   isDismissible = true,
+  appliesAtOnce = false,
+  hasEntries = false,
   size = 'normal',
 }: DialogProps) {
   const { t } = useTranslation('ui');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const guard = useDiscardGuard({ isOpen, isOn: !appliesAtOnce, hasEntries, onClose });
+  const wasAsking = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -56,16 +78,26 @@ export function Dialog({
     document.dispatchEvent(new CustomEvent(DIALOG_OPENING, { detail: dialog }));
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.showModal();
-    const wanted = dialog.querySelector<HTMLElement>('[data-autofocus]');
-    if (wanted) wanted.focus();
-    else if (!dialog.contains(document.activeElement)) {
-      dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    }
+    focusInside(dialog);
     return () => {
       dialog.close();
       opener?.focus();
     };
   }, [isOpen]);
+
+  // The question took the focus with it: with no field to go back to, it stays in the dialog.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (
+      wasAsking.current &&
+      !guard.isAsking &&
+      dialog &&
+      !dialog.contains(document.activeElement)
+    ) {
+      focusInside(dialog);
+    }
+    wasAsking.current = guard.isAsking;
+  }, [guard.isAsking]);
 
   return (
     <dialog
@@ -79,15 +111,19 @@ export function Dialog({
       onCancel={(event) => {
         // Keep `isOpen` the single source of truth instead of letting the browser close it.
         event.preventDefault();
-        if (isDismissible) onClose();
+        if (isDismissible) guard.dismiss();
       }}
+      onChange={guard.note}
       // A browser closes the dialog on a repeated Escape without asking: put it back.
       onClose={() => {
         const dialog = dialogRef.current;
-        if (!isDismissible && isOpen && dialog && !dialog.open) dialog.showModal();
+        if (!isOpen || !dialog || dialog.open) return;
+        if (isDismissible && !guard.holdsEntries()) return;
+        dialog.showModal();
+        if (isDismissible) guard.ask();
       }}
       onClick={(event) => {
-        if (isDismissible && event.target === dialogRef.current) onClose();
+        if (isDismissible && event.target === dialogRef.current) guard.dismiss();
       }}
     >
       {isOpen && (
@@ -101,7 +137,7 @@ export function Dialog({
               <IconButton
                 label={t('close')}
                 icon={<CloseIcon />}
-                onClick={onClose}
+                onClick={guard.dismiss}
                 className="-my-2 -me-2 shrink-0"
               />
             )}
@@ -112,10 +148,14 @@ export function Dialog({
             </p>
           )}
           {children}
-          {footer && (
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-              {footer}
-            </div>
+          {guard.isAsking && isDismissible ? (
+            <DiscardQuestion onKeep={guard.keep} onDiscard={guard.discard} />
+          ) : (
+            footer && (
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                {footer}
+              </div>
+            )
           )}
         </div>
       )}
