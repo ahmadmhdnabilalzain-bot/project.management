@@ -99,6 +99,7 @@ export const editChatMessageRoute = defineRoute({
     409: problem('The message changed, or the window closed'),
     422: problem('The conversation is read only'),
     428: problem('If-Match is required'),
+    429: problem('Too many edits'),
     ...COMMON,
   },
 });

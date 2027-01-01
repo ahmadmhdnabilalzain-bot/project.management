@@ -1,5 +1,9 @@
-/** Writing a message once for each `Idempotency-Key` (docs/api/conventions.md section 4). */
-import { type ChatMessage, postChatMessageRoute, type PostMessageRequest } from '@pm/contracts';
+/**
+ * Writing a message once for each `Idempotency-Key` (docs/api/conventions.md section 4). The key's
+ * row holds the message's id only: its text stays in the conversation, behind its membership, and
+ * a removed message is not given out again by a repeat.
+ */
+import { postChatMessageRoute, type PostMessageRequest } from '@pm/contracts';
 import {
   fingerprintRequest,
   type IdempotencyService,
@@ -11,7 +15,7 @@ import type { ChatViewer } from './chat.model.js';
 export interface PostResult {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: ChatMessage;
+  readonly messageId: string;
 }
 
 const HTTP_CREATED = 201;
@@ -46,14 +50,14 @@ export class ChatCommands {
       async (tx) => ({
         status: HTTP_CREATED,
         headers: { 'content-type': 'application/json' },
-        body: await this.messages.post(tx, viewer, conversationId, body),
+        body: { messageId: (await this.messages.post(tx, viewer, conversationId, body)).id },
       }),
       (tx) => this.messages.assertMember(tx, viewer, conversationId),
     );
     return {
       status: response.status,
       headers: replayed ? { ...response.headers, 'idempotent-replayed': 'true' } : response.headers,
-      body: response.body as ChatMessage,
+      messageId: (response.body as { messageId: string }).messageId,
     };
   }
 }

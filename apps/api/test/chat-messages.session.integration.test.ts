@@ -36,6 +36,7 @@ const ROLE_OF: Readonly<Record<string, string>> = {
   developer: 'developer_representative',
   lead_consultant: 'lead_consultant_design_manager',
   main_contractor: 'project_manager',
+  supervision_consultant: 'consultant_document_controller',
 };
 
 async function signedIn(name: string, partyType: string, project = PROJECT): Promise<Signed> {
@@ -184,6 +185,21 @@ describe('who can be written to (L-055 j)', () => {
   });
 });
 
+describe('a role held to no particular discipline or place', () => {
+  it('chats like any other', async () => {
+    const everywhere = await signedIn('Everywhere', 'supervision_consultant');
+    await run(
+      `update project_member_roles set role_key = 'resident_engineer',
+              abac_conditions = '{"disciplines": "all", "locations": "all"}'
+        where project_member_id in (select id from project_members where user_id = $1)`,
+      [everywhere.person.userId],
+    );
+    await everywhere.browser.signIn(everywhere.person.subject);
+
+    expect((await open(everywhere, client)).statusCode).toBe(201);
+  });
+});
+
 describe('messages', () => {
   it('numbers them without gaps and counts what the other has not read', async () => {
     const id = await conversationOf(consultant, client);
@@ -329,6 +345,44 @@ describe('messages', () => {
     expect(sent[10]?.statusCode).toBe(429);
     expect(sent[10]?.headers['retry-after']).toBe('20');
     expect((await read(busy, id)).json<{ items: unknown[] }>().items).toHaveLength(10);
+  });
+
+  it('limits edits as it limits sending, since each one is kept', async () => {
+    const editor = await signedIn('Editor', 'lead_consultant');
+    const id = await conversationOf(editor, client);
+    vi.useFakeTimers({ toFake: ['Date'], now: Math.ceil(Date.now() / 20_000) * 20_000 });
+    const message = idOf(await post(editor, id, 'v0'));
+    const edits = [];
+    for (let v = 1; v <= 10; v += 1) edits.push(await edit(editor, message, v, `v${v}`));
+    const removal = await remove(editor, message, 10);
+    vi.useRealTimers();
+
+    expect(edits.map((r) => r.statusCode)).toEqual([...Array<number>(9).fill(200), 429]);
+    expect(edits[9]?.headers['retry-after']).toBe('20');
+    // Taking a message back is never held up.
+    expect(removal.statusCode, removal.body).toBe(200);
+  });
+
+  it('keeps no text outside the conversation, and replays nothing that was removed', async () => {
+    const id = await conversationOf(consultant, client);
+    const key = randomUUID();
+    const body = { body: 'pin 4417 on the gate', clientMsgId: randomUUID() };
+    const send = () =>
+      call(consultant, 'POST', `/conversations/${id}/messages`, body, {
+        'idempotency-key': `"${key}"`,
+      });
+    const message = idOf(await send());
+
+    const kept = await run(
+      `select 1 from idempotency_key k where row_to_json(k)::text like '%4417%'`,
+    );
+    await remove(consultant, message, 1);
+    const replay = await send();
+
+    expect(kept.rowCount).toBe(0);
+    expect(replay.statusCode, replay.body).toBe(201);
+    expect(replay.json()).toMatchObject({ id: message, body: null, rowVersion: 2 });
+    expect(replay.headers['idempotent-replayed']).toBe('true');
   });
 
   it('close for writing when the other person leaves, and stay readable', async () => {

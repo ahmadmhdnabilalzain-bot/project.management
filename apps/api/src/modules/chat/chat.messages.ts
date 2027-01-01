@@ -128,7 +128,7 @@ export class ChatMessages {
     });
     await appendEntry(tx, conversation, entry, sealed, seq);
     await markRead(tx, viewer, conversationId, seq);
-    return this.stored(tx, messageId);
+    return this.get(tx, messageId);
   }
 
   async edit(
@@ -148,6 +148,13 @@ export class ChatMessages {
     expectedRowVersion: number,
   ): Promise<ChatMessage> {
     return this.change(tx, viewer, messageId, expectedRowVersion, null);
+  }
+
+  /** A message of a conversation the caller is in, as it reads now. */
+  async get(tx: TenantTransaction, messageId: string): Promise<ChatMessage> {
+    const message = await findMessage(tx, messageId);
+    if (message === undefined) throw chatNotFound();
+    return toMessage(message);
   }
 
   /** An edit (`body`) or a removal (`null`) of one's own message, within the window. */
@@ -171,6 +178,10 @@ export class ChatMessages {
     if (now.getTime() - message.createdAt.getTime() > CHAT_EDIT_WINDOW_MINUTES * 60_000) {
       throw editWindowClosed();
     }
+    // Every edit is kept for good, so it counts as a message sent. A removal happens once.
+    if (body !== null) {
+      await takeFromLimits(tx, viewer, sendLimits(viewer.userId, found.conversationId), now);
+    }
     const key = await this.deps.keys.current(tx, viewer.tenantId);
     await this.writeChange(tx, conversation, key, message, body, now);
     await this.deps.audit.record(tx, {
@@ -181,7 +192,7 @@ export class ChatMessages {
       recordId: messageId,
       before: { bodyMac: message.bodyMac, currentRev: message.currentRev },
     });
-    return this.stored(tx, messageId);
+    return this.get(tx, messageId);
   }
 
   private async writeChange(
@@ -226,11 +237,5 @@ export class ChatMessages {
     const described = await this.deps.conversations.get(tx, viewer, conversationId);
     if (described.readOnly) throw conversationReadOnly();
     return conversation;
-  }
-
-  private async stored(tx: TenantTransaction, messageId: string): Promise<ChatMessage> {
-    const message = await findMessage(tx, messageId);
-    if (message === undefined) throw chatNotFound();
-    return toMessage(message);
   }
 }

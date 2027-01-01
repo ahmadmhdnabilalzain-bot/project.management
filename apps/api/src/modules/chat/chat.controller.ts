@@ -137,8 +137,11 @@ export class ChatController {
     );
     reply.status(result.status);
     void reply.headers(result.headers);
-    reply.header('etag', formatRowVersionEtag(result.body.rowVersion));
-    return result.body;
+    // Read again, as a repeat of the key must: the message as it is now, for a member.
+    const message = await this.database.withScope(viewer.scope, (tx) =>
+      this.messages.get(tx, result.messageId),
+    );
+    return this.tagged(reply, message);
   }
 
   @Route(editChatMessageRoute)
@@ -154,8 +157,10 @@ export class ChatController {
     const version = parseIfMatch(ifMatch);
     return this.tagged(
       reply,
-      await this.scoped(request, projectId, (tx, viewer) =>
-        this.messages.edit(tx, viewer, messageId, version, body.body),
+      await limited(reply, () =>
+        this.scoped(request, projectId, (tx, viewer) =>
+          this.messages.edit(tx, viewer, messageId, version, body.body),
+        ),
       ),
     );
   }
