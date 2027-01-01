@@ -29,7 +29,12 @@ const PEOPLE = {
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   developer: { org: IDS.client, role: 'developer_representative' },
   stranger: { org: OTHER_CONTRACTOR, role: 'project_manager' },
+  // Not seated by `startStory`: a session that needs them calls `join`.
+  librarian: { org: IDS.consultant, role: 'consultant_document_controller' },
+  structural: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['STR'] },
+  outsider: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
 } as const;
+const CAST = ['engineer', 'checker', 'manager', 'resident', 'developer', 'stranger'] as const;
 export type Person = keyof typeof PEOPLE;
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
@@ -46,7 +51,9 @@ export const run = (text: string, values: unknown[]) =>
 export const userOf = (who: Person): string => users.get(who) ?? '';
 
 async function seat(name: Person): Promise<void> {
-  const { org, role } = PEOPLE[name];
+  const person: { org: string; role: string; disciplines?: readonly string[] } = PEOPLE[name];
+  const { org, role } = person;
+  const conditions = { disciplines: person.disciplines ?? 'all', locations: 'all' };
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
   users.set(name, userId);
   await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
@@ -75,9 +82,17 @@ async function seat(name: Person): Promise<void> {
   );
   await run(
     `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
-     values ($1, $2, $3, '{"disciplines": "all", "locations": "all"}')`,
-    [IDS.tenantA, memberId, role],
+     values ($1, $2, $3, $4)`,
+    [IDS.tenantA, memberId, role, JSON.stringify(conditions)],
   );
+}
+
+/** Seats a person on the project and signs them in. */
+export async function join(name: Person): Promise<void> {
+  await seat(name);
+  const browser = new Browser(app);
+  await browser.signIn(name);
+  browsers.set(name, browser);
 }
 
 export async function startStory(): Promise<void> {
@@ -112,12 +127,7 @@ export async function startStory(): Promise<void> {
     }),
   );
   app = await startAuthApp({}, undefined, fixture.database);
-  for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    await browser.signIn(name);
-    browsers.set(name, browser);
-  }
+  for (const name of CAST) await join(name);
 }
 
 export async function stopStory(): Promise<void> {

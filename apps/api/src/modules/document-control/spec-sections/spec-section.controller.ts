@@ -28,7 +28,7 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { RequirePermission } from '../../../platform/authz/index.js';
+import { getRequestPrincipal, RequirePermission } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -38,13 +38,19 @@ import { registerResource } from '../register/drawing.resource.js';
 import { contextOf } from '../submittals/submittal.controller.js';
 import type { SubmittalCaller } from '../submittals/submittal.model.js';
 import { submittalRouteResource } from '../submittals/submittal.resource.js';
+import { assertMayMaintainIndex } from './spec-section.maintainers.js';
 import { SpecSectionService } from './spec-section.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
+function maintainerOf(request: FastifyRequest, projectId: string): SubmittalCaller {
+  assertMayMaintainIndex(getRequestPrincipal(request));
+  return contextOf(request, projectId).caller;
+}
+
 /**
- * HTTP transport of the specification index. Whoever reads submittals reads it; whoever manages
- * the drawing register manages it (client request CR-14).
+ * HTTP transport of the specification index. Whoever reads submittals reads it; a manager of the
+ * drawing register (client request CR-14) of a maintaining company changes it.
  */
 @Controller()
 export class SpecSectionController {
@@ -73,7 +79,7 @@ export class SpecSectionController {
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(createSpecSectionRequestSchema)) body: CreateSpecSectionRequest,
   ): Promise<SpecSection> {
-    const { caller } = contextOf(request, projectId);
+    const caller = maintainerOf(request, projectId);
     return this.scoped(caller, projectId, (tx) =>
       this.sections.create(tx, caller, projectId, body),
     );
@@ -89,7 +95,7 @@ export class SpecSectionController {
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(updateSpecSectionRequestSchema)) body: UpdateSpecSectionRequest,
   ): Promise<SpecSection> {
-    const { caller } = contextOf(request, projectId);
+    const caller = maintainerOf(request, projectId);
     const expected = parseIfMatch(ifMatch);
     const section = await this.scoped(caller, projectId, (tx) =>
       this.sections.update(tx, caller, projectId, sectionId, body, expected),
@@ -106,7 +112,7 @@ export class SpecSectionController {
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(importSpecSectionsRequestSchema)) body: ImportSpecSectionsRequest,
   ): Promise<SpecSectionImport> {
-    const { caller } = contextOf(request, projectId);
+    const caller = maintainerOf(request, projectId);
     return this.scoped(caller, projectId, (tx) =>
       this.sections.import(tx, caller, projectId, body.csv),
     );

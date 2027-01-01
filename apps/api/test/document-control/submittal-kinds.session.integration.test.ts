@@ -14,6 +14,7 @@ import {
   commanded,
   create,
   decided,
+  join,
   read,
   run,
   startStory,
@@ -26,10 +27,11 @@ let trade: string;
 
 beforeAll(async () => {
   await startStory();
+  await join('librarian');
   const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
   activity = await seedWorkPackage(run, owner, { nodeType: 'activity' });
   trade = await seedWorkPackage(run, owner);
-  const added = await call('checker', 'POST', '/spec-sections', {
+  const added = await call('librarian', 'POST', '/spec-sections', {
     body: { sectionNo: '09 30 00', titleEn: 'Tiling' },
   });
   expect(added.statusCode, added.body).toBe(201);
@@ -102,5 +104,23 @@ describe('the activity a method statement is written for', () => {
     const [first, second] = kept.rows as { spec_section_id: string | null }[];
     expect(first?.spec_section_id).not.toBeNull();
     expect(second?.spec_section_id).toBe(first?.spec_section_id);
+  });
+});
+
+describe('a shop drawing', () => {
+  it('is not sent before the canonical copy of its sheet is made', async () => {
+    const id = await create({
+      kind: 'shop_drawing',
+      drawingRef: 'S-201',
+      wbsNodeId: trade,
+      countryOfOrigin: undefined,
+    });
+    await addFile(id, 'primary', false);
+
+    const refused = await command('engineer', id, 'submit');
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json<{ code: string }>().code).toMatch(/^SUBMITTAL_COPY_/);
+    expect((await read('engineer', id)).state).toBe('draft');
   });
 });
