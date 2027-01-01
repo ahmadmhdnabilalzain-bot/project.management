@@ -27,9 +27,8 @@ async function open(server: FakeSetup = {}, path = OWN, user = HOST_ADMINISTRATO
   await screen.findByRole('cell', { name: 'Huda Karim' });
   return fake;
 }
-const button = () => screen.queryByRole('button', { name: 'Company roles of Huda Karim' });
 const ask = async () => {
-  await userEvent.click(button() as HTMLElement);
+  await userEvent.click(screen.getByRole('button', { name: 'Company roles of Huda Karim' }));
   return screen.getByRole('dialog');
 };
 const box = (dialog: HTMLElement, name: string) => within(dialog).findByRole('checkbox', { name });
@@ -59,7 +58,7 @@ describe('the company roles of a colleague', () => {
 
     expect(screen.getByText(/seat on a project with the same name does not/)).toBeVisible();
     await ask();
-    expect(await seriousViolations(document.body)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 
   it('offers only what the server allows, and still takes away what is held', async () => {
@@ -92,7 +91,7 @@ describe('the company roles of a colleague', () => {
   it.each([
     [
       'oneself',
-      { members: [{ ...colleague, userId: testUser().userId }] },
+      { members: [{ ...colleague, userId: HOST_ADMINISTRATOR.userId ?? '' }] },
       OWN,
       HOST_ADMINISTRATOR,
     ],
