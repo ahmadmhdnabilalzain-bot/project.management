@@ -238,6 +238,60 @@ describe('issuing', () => {
   });
 });
 
+/** Resolves once this many database sessions are waiting for a lock. */
+const waitingForALock = (sessions: number) =>
+  expect
+    .poll(async () => {
+      const [row] = await world.run<{ waiting: number }>(
+        `select count(*)::int as waiting from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      return row?.waiting;
+    })
+    .toBe(sessions);
+
+describe('a save and an issue at the same moment', () => {
+  it.each([
+    ['the settings', 'PATCH', '', () => ({ bidValidityDays: 120 })],
+    ['the criteria', 'PUT', '/criteria', () => ({ criteria: COMPLETE().criteria })],
+    ['the bill', 'PUT', '/boq-items', () => ({ items: COMPLETE().boqItems })],
+    ['the drawings', 'PUT', '/items', () => ({ items: [{ drawingRevisionId: drawing }] })],
+  ] as const)(
+    'of %s: the issue goes through and the save is told',
+    async (_, method, part, body) => {
+      const tender = await prepared();
+      const holder = await world.fixture.adminPool.connect();
+      const both = await (async () => {
+        try {
+          // The issue queues first for the tender's row, the save behind it.
+          await holder.query('begin');
+          await holder.query('select id from tenders where id = $1 for update', [tender.id]);
+          const issuing = issue(consultant, tender.id, tender.rowVersion).then((answer) => answer);
+          await waitingForALock(1);
+          const saving = call(
+            consultant,
+            method,
+            one(tender.id, part),
+            body(),
+            ifMatch(tender.rowVersion),
+          ).then((answer) => answer);
+          await waitingForALock(2);
+          await holder.query('commit');
+          return { issuing, saving };
+        } finally {
+          holder.release();
+        }
+      })();
+
+      const [issued, saved] = await Promise.all([both.issuing, both.saving]);
+
+      expect(issued.statusCode, issued.body).toBe(200);
+      expect(saved.statusCode, saved.body).toBe(422);
+      expect(saved.json()).toMatchObject({ code: 'TENDER_NOT_DRAFT' });
+    },
+  );
+});
+
 describe('an issued tender', () => {
   let tender: Tender;
   beforeAll(async () => {

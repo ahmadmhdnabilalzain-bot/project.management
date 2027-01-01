@@ -70,11 +70,6 @@ export class TenderService {
     return this.requireReadable(tx, caller, id, 'tender_package:view');
   }
 
-  /** Takes the tender's row lock. A tender the caller is not on is not found and not locked. */
-  async lock(tx: TenantTransaction, id: string): Promise<void> {
-    await this.deps.repository.lock(tx, id);
-  }
-
   /** Also asked before a stored answer is replayed. */
   async assertMayCreate(
     tx: TenantTransaction,
@@ -138,6 +133,11 @@ export class TenderService {
   /**
    * The draft the caller may change now: `404`, `403`, `422 TENDER_NOT_DRAFT` or
    * `422 STAGE_GATE_CLOSED` otherwise. A caller that will move the stage asks for its lock now.
+   *
+   * Every writer passes here, and this is where the locks are taken, always in one order: the
+   * tender's row (held to the end, so that no write crosses an issue), then the project's stage.
+   * Two writers that took them the other way round would deadlock. A tender the caller is not on
+   * is not found and not locked.
    */
   async requireEditable(
     tx: TenantTransaction,
@@ -146,6 +146,7 @@ export class TenderService {
     permission: Permission = 'tender_package:edit',
     lock: StageLock = 'share',
   ): Promise<Tender> {
+    await this.deps.repository.lock(tx, id);
     const tender = await this.requireReadable(tx, caller, id, permission);
     if (tender.status !== 'draft') throw tenderNotDraft();
     await this.deps.access.requireStage(tx, caller, permission, tender.kind, lock);
