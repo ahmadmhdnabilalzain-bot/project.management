@@ -1,4 +1,11 @@
 export {
+  AI_RESERVATION_STATES,
+  aiBudgetPeriods,
+  aiBudgetReservations,
+  aiFeatureSettings,
+  aiProjectFeatureSettings,
+} from './assistant.js';
+export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,
   ATTACHMENT_STATUSES,
@@ -10,6 +17,7 @@ export {
   type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
+export * from './chat.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
@@ -205,3 +213,11 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export {
+  closeoutItem,
+  closeoutItemDueChange,
+  closeoutItemRound,
+  closeoutItemRoundFile,
+  handoverAttestation,
+  handoverSettings,
+} from '../../../modules/handover/persistence/schema.js';
