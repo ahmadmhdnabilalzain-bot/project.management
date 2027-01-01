@@ -112,9 +112,15 @@ const headersOf = (version: number | undefined, key: string) => ({
   ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
 });
 
+/** One session per person: signing in again for every request runs into the sign-in limit. */
+const sessions = new Map<string, Browser>();
+
 async function as(person: Person): Promise<Browser> {
+  const known = sessions.get(person.subject);
+  if (known !== undefined) return known;
   const browser = new Browser(app);
   await browser.signIn(person.subject);
+  sessions.set(person.subject, browser);
   return browser;
 }
 
@@ -634,5 +640,70 @@ describe('who sees and writes a report', () => {
     );
     await ok(send(engineer, 'POST', '/ncrs', fields({ disciplineCode: 'MEP' })), 201);
     await refused(send(engineer, 'POST', '/ncrs', fields()), 403);
+  });
+
+  it('writes a trade one way, however it is typed', async () => {
+    const id = await issued({ disciplineCode: 'mep' });
+    const limited = await colleague(manager, 'project_manager');
+    await run(
+      `update project_member_roles set
+         abac_conditions = '{"disciplines":["MEP"],"locations":"all"}' where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [limited.userId],
+    );
+    expect(await read(limited, id)).toMatchObject({ disciplineCode: 'MEP' });
+    expect(await listed(limited)).toContain(id);
+  });
+
+  it('takes no further round once it is closed', async () => {
+    const id = await rectified();
+    const again = await inspection();
+    await ok(act(manager, id, 'reinspection', { inspectionRequestId: again }));
+    await result(again, 'approved');
+    await ok(act(secondResident, id, 'close'));
+    await expect(
+      run(
+        `insert into ncr_responses
+         select (jsonb_populate_record(r, jsonb_build_object('id', gen_random_uuid(),
+           'cycle_no', r.cycle_no + 1, 'capa_ref', r.capa_ref || '-late'))).*
+           from ncr_responses r where r.ncr_id = $1`,
+        [id],
+      ),
+    ).rejects.toThrow('takes no further round');
+  });
+
+  it('lets the writer choose which of two main contractors answers for a subcontractor', async () => {
+    const other = await company('main_contractor', 'project_manager');
+    const unnamed = await draft(resident, { responsibleOrgId: subcontractorOrg });
+    await refused(act(resident, unnamed, 'issue'), 422, 'REFERENCE_INVALID');
+    const named = await issued({
+      responsibleOrgId: subcontractorOrg,
+      respondingOrgId: other.organisationId,
+    });
+    expect(await read(resident, named)).toMatchObject({
+      respondingOrgId: other.organisationId,
+    });
+    const own = await ok(
+      send(contractorQa, 'POST', '/ncrs', fields({ responsibleOrgId: subcontractorOrg })),
+      201,
+    );
+    await ok(act(resident, (own.json() as NcrDetail).id, 'issue'));
+    expect(await read(resident, (own.json() as NcrDetail).id)).toMatchObject({
+      respondingOrgId: manager.organisationId,
+    });
+    // A company that signs in answers for itself, and only a main contractor can be named.
+    await refused(
+      send(resident, 'POST', '/ncrs', fields({ respondingOrgId: other.organisationId })),
+      422,
+    );
+    await refused(
+      send(
+        resident,
+        'POST',
+        '/ncrs',
+        fields({ responsibleOrgId: subcontractorOrg, respondingOrgId: rival.organisationId }),
+      ),
+      422,
+    );
   });
 });

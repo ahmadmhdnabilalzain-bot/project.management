@@ -141,6 +141,21 @@ ALTER TABLE "ncrs" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "ncr_responses" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 -- A closed or withdrawn report does not change, apart from its effectiveness check.
+CREATE FUNCTION "ncr_history_ends_at_close"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM public.ncrs n
+		 WHERE n.tenant_id = NEW.tenant_id AND n.id = NEW.ncr_id
+		   AND n.status IN ('closed', 'effectiveness_checked', 'void')
+	) THEN
+		RAISE EXCEPTION 'a finished report takes no further round' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "ncr_responses_open_report" BEFORE INSERT ON "ncr_responses"
+	FOR EACH ROW EXECUTE FUNCTION "ncr_history_ends_at_close"();--> statement-breakpoint
 CREATE FUNCTION "ncr_closed_is_final"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN

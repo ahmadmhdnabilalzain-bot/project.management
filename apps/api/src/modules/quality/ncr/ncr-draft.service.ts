@@ -12,7 +12,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
-import { actingMainContractor } from '../../../platform/parties/acting-main-contractor.js';
+import { signingMainContractors } from '../../../platform/parties/acting-main-contractor.js';
 import { contractsForParticipant } from '../../contracts/index.js';
 import { anywhereResource, visibilityOf } from '../inspections/inspection.access.js';
 import type { Caller } from '../inspections/inspection.read.js';
@@ -114,6 +114,7 @@ export class NcrDraftService {
       ...input,
       wbsNodeId: input.wbsNodeId ?? null,
       delayDaysEstimate: input.delayDaysEstimate ?? null,
+      respondingOrgId: input.respondingOrgId ?? null,
       affectedWbsNodeId: input.affectedWbsNodeId ?? null,
       affectedLocationNodeId: input.affectedLocationNodeId ?? null,
     });
@@ -128,12 +129,11 @@ export class NcrDraftService {
       from: ['draft'],
       otherwise: ncrNotDraft,
     });
-    const { principal, projectId } = change.caller;
+    const { projectId } = change.caller;
     const party = await this.responsible(tx, projectId, ncr.responsibleOrgId);
     const respondingOrgId = party.signsIn
       ? ncr.responsibleOrgId
-      : await actingMainContractor(tx, projectId, principal.orgId);
-    if (respondingOrgId === null) throw referenceInvalid('responsibleOrgId');
+      : await this.answering(tx, projectId, ncr);
     const at = clock.now();
     const days = DAYS_TO_ANSWER[ncr.severity as NcrSeverity];
     await writes.touch(tx, change.caller, ncr.id, {
@@ -158,6 +158,24 @@ export class NcrDraftService {
     moneyGuard.checkAll({ reason });
     await writes.touch(tx, change.caller, ncr.id, { status: 'void', voidReason: reason });
     await writes.record(tx, change.caller, ncr.id, 'ncr.voided');
+  }
+
+  /**
+   * Who answers for a company without a sign-in: the main contractor the writer named, the writer's
+   * own company, or the only one there is. With several and none of these, nobody is picked.
+   */
+  private async answering(
+    tx: TenantTransaction,
+    projectId: string,
+    ncr: Pick<StoredNcr, 'respondingOrgId' | 'issuerOrgId'>,
+  ): Promise<string> {
+    const mains = await signingMainContractors(tx, projectId);
+    const [only, ...more] = mains;
+    if (only === undefined) throw referenceInvalid('responsibleOrgId');
+    const chosen = ncr.respondingOrgId ?? mains.find((orgId) => orgId === ncr.issuerOrgId);
+    if (chosen !== undefined && mains.includes(chosen)) return chosen;
+    if (chosen === undefined && more.length === 0) return only;
+    throw referenceInvalid('respondingOrgId');
   }
 
   /** What a draft names must be the project's own, inside the writer's scope, and free of money. */
@@ -187,7 +205,12 @@ export class NcrDraftService {
         throw referenceInvalid(field);
       }
     }
-    await this.responsible(tx, projectId, input.responsibleOrgId);
+    const party = await this.responsible(tx, projectId, input.responsibleOrgId);
+    const named = input.respondingOrgId;
+    if (named !== undefined) {
+      const mains = party.signsIn ? [] : await signingMainContractors(tx, projectId);
+      if (!mains.includes(named)) throw referenceInvalid('respondingOrgId');
+    }
     moneyGuard.checkAll({ category: input.category, description: input.description });
   }
 

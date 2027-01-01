@@ -51,8 +51,12 @@ export const NCR_LIMITS = { text: 2_000, category: 64, page: 100, delayDays: 3_6
 export const NCR_MIN_NARRATIVE = 10;
 
 const words = visibleTextSchema(NCR_LIMITS.text);
-// A trade code: accepts 'CIVIL' or 'MEP-2', rejects 'civil works' (a space).
-const disciplineCode = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
+// A trade code: accepts 'CIVIL' or 'MEP-2', rejects 'civil works' (a space). Stored in capitals, so
+// that 'civil' does not slip past a person's limit to 'CIVIL'.
+const disciplineCode = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,32}$/)
+  .toUpperCase();
 const lang = z.enum(['en', 'ar']);
 const instant = z.iso.datetime();
 const day = z.iso.date();
@@ -69,6 +73,11 @@ const ncrFields = z.strictObject({
   wbsNodeId: z.uuid().optional(),
   locationNodeId: z.uuid(),
   responsibleOrgId: z.uuid(),
+  /**
+   * The main contractor that answers for a company without a sign-in (L-061). Needed only when the
+   * project has more than one and the writer's own company is not among them.
+   */
+  respondingOrgId: z.uuid().optional(),
   causesDelay: z.boolean(),
   delayDaysEstimate: z.number().int().min(0).max(NCR_LIMITS.delayDays).optional(),
   affectedWbsNodeId: z.uuid().optional(),
