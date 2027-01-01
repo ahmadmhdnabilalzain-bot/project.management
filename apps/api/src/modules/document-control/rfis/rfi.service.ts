@@ -506,9 +506,15 @@ export class RfiService {
         { userId: caller.userId },
         { recordType: RFI_ANSWER_RECORD_TYPE, recordId: holder, orgId, grantRole },
       );
-    await give(rfi.ownerOrgId, 'addressee');
+    // A suspended company is given nothing new: the company that asked gets the files when it is
+    // active again (the consumer for activations).
+    const authors = await repository.authorsOf(tx, rfi.id);
+    for (const orgId of authors) {
+      const { signsIn } = await repository.isWorkingParty(tx, projectId, orgId);
+      if (signsIn && orgId !== caller.orgId) await give(orgId, 'addressee');
+    }
     for (const orgId of await readerCompanies(tx, projectId, rfi.disciplineCode)) {
-      if (orgId !== rfi.ownerOrgId && orgId !== caller.orgId) await give(orgId, 'copy');
+      if (!authors.includes(orgId) && orgId !== caller.orgId) await give(orgId, 'copy');
     }
     return holder;
   }
