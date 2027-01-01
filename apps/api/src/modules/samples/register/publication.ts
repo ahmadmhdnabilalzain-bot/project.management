@@ -11,6 +11,7 @@ import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { SubmittalReviewRepository } from '../../document-control/index.js';
 import { mayTakeThePlaceOf } from '../domain/sample-rules.js';
+import { lineOfEntry } from './replacement.js';
 import type { SampleRepository } from '../sample.repository.js';
 import type { ApprovedRevision, EntryRow, RegisterRepository } from './register.repository.js';
 
@@ -169,7 +170,10 @@ export class SamplePublication {
       old?.status !== 'current' ||
       old.id === entryId ||
       replacement === null ||
-      !mayTakeThePlaceOf(old, replacement)
+      !mayTakeThePlaceOf(
+        await lineOfEntry(register, tx, old),
+        await lineOfEntry(register, tx, replacement),
+      )
     ) {
       logger.warn(
         { approvedSampleId: entryId, replacedSubmittalId },

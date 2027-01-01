@@ -189,6 +189,15 @@ export class RegisterRepository {
     );
   }
 
+  async pathsOf(tx: TenantTransaction, locationNodeIds: readonly string[]): Promise<string[]> {
+    if (locationNodeIds.length === 0) return [];
+    const rows = await tx
+      .select({ path: locationNodes.path })
+      .from(locationNodes)
+      .where(inArray(locationNodes.id, [...locationNodeIds]));
+    return rows.map((row) => row.path);
+  }
+
   /** One page of entries by reference, with one more to tell whether there is a next page. */
   async page(tx: TenantTransaction, query: ApprovedSampleQuery): Promise<EntryRow[]> {
     return tx

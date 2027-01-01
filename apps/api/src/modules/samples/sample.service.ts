@@ -20,7 +20,7 @@ import {
   type SubmittalRepository,
 } from '../document-control/index.js';
 import { approvedSampleNotCurrent } from './register/register.errors.js';
-import type { RegisterRepository } from './register/register.repository.js';
+import { lineOfDraft, lineOfEntry, type ReplacementReader } from './register/replacement.js';
 import {
   badSampleReference,
   sampleClosed,
@@ -49,7 +49,7 @@ export interface SampleServiceDependencies {
   readonly drafts: Pick<SubmittalDraftService, 'createIn' | 'changeDraft' | 'viewIn'>;
   readonly submittals: Pick<SubmittalRepository, 'locationPath' | 'isWorkingParty' | 'find'>;
   readonly samples: SampleRepository;
-  readonly register: Pick<RegisterRepository, 'findBySubmittal'>;
+  readonly register: ReplacementReader;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
@@ -230,8 +230,9 @@ export class SampleService {
     tx: TenantTransaction,
     access: SubmittalAccess,
     submittal: Submittal,
-    { replacesSubmittalId, categoryCode }: MaterialSampleFields,
+    fields: MaterialSampleFields,
   ): Promise<void> {
+    const { replacesSubmittalId } = fields;
     if (replacesSubmittalId === null) return;
     const replaced = await this.dependencies.submittals.find(
       tx,
@@ -244,12 +245,9 @@ export class SampleService {
         : null;
     if (entry === null) throw badSampleReference('replacesSubmittalId', 'approved sample');
     if (entry.status !== 'current') throw approvedSampleNotCurrent();
-    const line = {
-      submittedByOrgId: submittal.ownerOrgId,
-      disciplineCode: submittal.disciplineCode,
-      categoryCode,
-    };
-    if (!mayTakeThePlaceOf(entry, line)) {
+    const { register } = this.dependencies;
+    const replacedLine = await lineOfEntry(register, tx, entry);
+    if (!mayTakeThePlaceOf(replacedLine, await lineOfDraft(register, tx, submittal, fields))) {
       throw badSampleReference('replacesSubmittalId', 'approved sample');
     }
   }

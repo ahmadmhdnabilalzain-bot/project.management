@@ -2,7 +2,7 @@
 import { type MaterialSamples, noMaterialSamples } from '../document-control/index.js';
 import { mayAnswerFor, mayTakeThePlaceOf, missingForSample } from './domain/sample-rules.js';
 import { approvedSampleNotCurrent } from './register/register.errors.js';
-import type { RegisterRepository } from './register/register.repository.js';
+import { lineOfDraft, lineOfEntry, type ReplacementReader } from './register/replacement.js';
 import { badSampleReference, submitterNotResponsible } from './sample.errors.js';
 import type { SamplePublication } from './register/publication.js';
 import type { SampleRepository } from './sample.repository.js';
@@ -11,7 +11,7 @@ import type { Clock } from '../../platform/events/clock.js';
 export function sampleHooks(
   samples: SampleRepository,
   publication: Pick<SamplePublication, 'publish'>,
-  register: Pick<RegisterRepository, 'findBySubmittal'>,
+  register: ReplacementReader,
   clock: Clock,
 ): MaterialSamples {
   return {
@@ -26,13 +26,9 @@ export function sampleHooks(
       }
       if (sample.replacesSubmittalId !== null) {
         const replaced = await register.findBySubmittal(tx, sample.replacesSubmittalId);
-        const line = {
-          submittedByOrgId: draft.ownerOrgId,
-          disciplineCode: draft.disciplineCode,
-          categoryCode: sample.categoryCode,
-        };
         if (replaced?.status !== 'current') throw approvedSampleNotCurrent();
-        if (!mayTakeThePlaceOf(replaced, line)) {
+        const replacedLine = await lineOfEntry(register, tx, replaced);
+        if (!mayTakeThePlaceOf(replacedLine, await lineOfDraft(register, tx, draft, sample))) {
           throw badSampleReference('replacesSubmittalId', 'approved sample');
         }
       }

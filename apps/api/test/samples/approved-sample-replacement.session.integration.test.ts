@@ -163,3 +163,39 @@ describe('what may take the place of an approval', () => {
     expect(codeOf(refused), refused.body).toBe('REFERENCE_INVALID');
   });
 });
+
+describe('the places a replacement covers', () => {
+  const towerC = randomUUID();
+  beforeAll(() => addPlace(towerC, 'TC', 'Tower C'));
+
+  const replacing = async (
+    oldSample: Parameters<typeof fields>[0],
+    newSample: Parameters<typeof fields>[0],
+  ) => {
+    const oldId = await answered('approved', oldSample);
+    const { submittalId } = await started();
+    return save('engineer', submittalId, fields({ ...newSample, replacesSubmittalId: oldId }));
+  };
+
+  it('take in every place of the approval it replaces', async () => {
+    const both = { usageLocationNodeIds: [location, towerC] };
+    const one = { usageLocationNodeIds: [location] };
+    const wide = { appliesProjectWide: true, usageLocationNodeIds: [] };
+
+    for (const [old, next] of [
+      [both, one],
+      [wide, both],
+    ] as const) {
+      const refused = await replacing(old, next);
+      expect(codeOf(refused), refused.body).toBe('REFERENCE_INVALID');
+    }
+    for (const [old, next] of [
+      [both, both],
+      [both, wide],
+      [wide, wide],
+    ] as const) {
+      const saved = await replacing(old, next);
+      expect(saved.statusCode, saved.body).toBe(200);
+    }
+  });
+});

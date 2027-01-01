@@ -73,3 +73,4 @@ export {
   type StageFamily,
   stageAllows,
 } from './stage-gate.js';
+export { isWithinPrefix } from './location.js';
