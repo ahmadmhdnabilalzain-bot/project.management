@@ -388,6 +388,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'RfiController.void',
   // A material sample is a submittal: preparing and logging one follow its stages.
   'SamplesController.addLogEntry',
+  // A read under `submittal:create`: at a stage that accepts no sample there is none to prepare.
+  'SamplesController.choices',
   'SamplesController.create',
   'SamplesController.save',
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts

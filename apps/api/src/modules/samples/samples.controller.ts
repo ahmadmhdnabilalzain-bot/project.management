@@ -3,6 +3,8 @@ import {
   addSampleLogEntryRoute,
   createMaterialSampleRequestSchema,
   createMaterialSampleRoute,
+  getMaterialSampleChoicesRoute,
+  type MaterialSampleChoices,
   type CreateMaterialSampleRequest,
   getMaterialSampleRoute,
   type MaterialSample,
@@ -55,6 +57,15 @@ export class SamplesController {
   ): Promise<MaterialSample> {
     const context = { ...contextOf(request, projectId), projectId };
     return answer(reply, await this.commands.create(context, key, body));
+  }
+
+  @Route(getMaterialSampleChoicesRoute)
+  @RequirePermission('submittal:create', submittalRouteResource('submittal:create'))
+  async choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', id) projectId: string,
+  ): Promise<MaterialSampleChoices> {
+    return this.samples.choices({ ...contextOf(request, projectId), projectId });
   }
 
   @Route(getMaterialSampleRoute)

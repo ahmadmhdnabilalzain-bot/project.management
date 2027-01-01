@@ -94,6 +94,12 @@ export const sampleLogEntrySchema = z.object({
 });
 export type SampleLogEntry = z.infer<typeof sampleLogEntrySchema>;
 
+const nameSchema = z.object({ nameEn: z.string(), nameAr: z.string().nullable() });
+const placeSchema = nameSchema.extend({ id: z.uuid(), code: z.string() });
+
+/** What the caller may do with the sample as it stands. */
+export const SAMPLE_ACTIONS = ['edit', 'log'] as const;
+
 export const materialSampleSchema = z.object({
   submittalId: z.uuid(),
   /** The latest revision the caller's company may read. */
@@ -120,6 +126,12 @@ export const materialSampleSchema = z.object({
     appliesProjectWide: z.boolean(),
     usageLocationNodeIds: z.array(z.uuid()),
   }),
+  /** The company and the places the details name, so that every reader can read them. */
+  names: z.object({
+    responsibleOrganisation: nameSchema,
+    usageLocations: z.array(placeSchema),
+  }),
+  actions: z.array(z.enum(SAMPLE_ACTIONS)),
   /** Oldest first. */
   log: z.array(sampleLogEntrySchema),
 });
@@ -192,7 +204,30 @@ export const addSampleLogEntryRoute = defineRoute({
   },
 });
 
+export const materialSampleChoicesSchema = z.object({
+  /** The caller's company, and those on the project as a record only, which it enters for. */
+  organisations: z.array(nameSchema.extend({ id: z.uuid() })),
+  /** The places of the project, each before what lies under it. */
+  locations: z.array(placeSchema.extend({ depth: z.number().int() })),
+  /** The project holds more places than are listed. */
+  truncated: z.boolean(),
+});
+export type MaterialSampleChoices = z.infer<typeof materialSampleChoicesSchema>;
+
+export const getMaterialSampleChoicesRoute = defineRoute({
+  operationId: 'getMaterialSampleChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/material-sample-choices',
+  summary: 'What the sample form offers to choose from',
+  tags,
+  responses: {
+    200: { description: 'The companies and places', schema: materialSampleChoicesSchema },
+    403: forbidden,
+  },
+});
+
 export const MATERIAL_SAMPLE_ROUTES = [
+  getMaterialSampleChoicesRoute,
   createMaterialSampleRoute,
   getMaterialSampleRoute,
   saveMaterialSampleRoute,

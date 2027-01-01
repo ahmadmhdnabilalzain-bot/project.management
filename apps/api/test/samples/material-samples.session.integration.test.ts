@@ -4,7 +4,11 @@
  * identity provider, the uploaded bytes and the copy job are stand-ins.
  */
 import { randomUUID } from 'node:crypto';
-import { MAX_SAMPLE_LOG_ENTRIES, type MaterialSample } from '@pm/contracts';
+import {
+  MAX_SAMPLE_LOG_ENTRIES,
+  type MaterialSample,
+  type MaterialSampleChoices,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addFile,
@@ -124,6 +128,41 @@ describe('a draft sample', () => {
     expect((await get('engineer', id)).statusCode).toBe(404);
     expect((await save('engineer', id, fields())).statusCode).toBe(404);
     expect((await log('engineer', id)).statusCode).toBe(404);
+  });
+});
+
+describe('what every reader is told', () => {
+  it('names the company and the places, and what the caller may do', async () => {
+    const { submittalId } = await started({ responsibleOrganisationId: IDS.subcontractor });
+    const mine = await sampleOf('engineer', submittalId);
+    expect(mine.actions).toEqual(['edit', 'log']);
+    expect(mine.names.responsibleOrganisation.nameEn).toBe('Subcontractor');
+    expect(mine.names.usageLocations).toEqual([
+      { id: location, code: 'TA', nameEn: 'Tower A', nameAr: null },
+    ]);
+
+    await complete(submittalId);
+    await commanded('engineer', submittalId, 'submit');
+    expect((await sampleOf('engineer', submittalId)).actions).toEqual(['log']);
+    await decided('checker', submittalId, { outcome: 'approved' });
+    const theirs = await sampleOf('resident', submittalId);
+    expect(theirs.actions).toEqual([]);
+    expect(theirs.names).toEqual(mine.names);
+  });
+
+  it('offers a sender its own company and the record-only ones, and the places', async () => {
+    const offered = await call('engineer', 'GET', '/material-sample-choices');
+
+    expect(offered.statusCode, offered.body).toBe(200);
+    const choices = offered.json<MaterialSampleChoices>();
+    expect(choices.organisations.map((company) => company.id).sort()).toEqual(
+      [IDS.contractor, IDS.subcontractor].sort(),
+    );
+    expect(choices.locations.map((place) => place.code)).toEqual(['TA']);
+    expect(choices.truncated).toBe(false);
+    for (const who of ['resident', 'developer'] as const) {
+      expect((await call(who, 'GET', '/material-sample-choices')).statusCode, who).toBe(403);
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 import type {
   CreateMaterialSampleRequest,
   MaterialSample,
+  MaterialSampleChoices,
   MaterialSampleFields,
   SampleLogEntryRequest,
 } from '@pm/contracts';
@@ -32,6 +33,13 @@ import { MAX_SAMPLE_LOG_ENTRIES } from '@pm/contracts';
 const TAKES_LOG: ReadonlySet<Submittal['state']> = new Set(['draft', 'submitted', 'in_review']);
 
 const SAMPLE_RECORD_TYPE = 'submittal';
+
+function actionsOn(submittal: Submittal, access: SubmittalAccess): MaterialSample['actions'] {
+  if (!access.mayEdit(submittal)) return [];
+  const edit = submittal.state === 'draft' ? (['edit'] as const) : [];
+  const log = TAKES_LOG.has(submittal.state) ? (['log'] as const) : [];
+  return [...edit, ...log];
+}
 
 export interface SampleServiceDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -68,11 +76,21 @@ export class SampleService {
       body.submittal,
     );
     await this.write(tx, request, created, body.sample, null);
-    return this.bodyOf(tx, created);
+    return this.bodyOf(tx, request, created);
   }
 
   get(request: SampleRequest, id: string): Promise<MaterialSample> {
-    return this.inScope(request, async (tx) => this.bodyOf(tx, await this.sample(tx, request, id)));
+    return this.inScope(request, async (tx) =>
+      this.bodyOf(tx, request, await this.sample(tx, request, id)),
+    );
+  }
+
+  /** What the form of a sample offers: the companies the caller enters for, and the places. */
+  choices(request: SampleRequest): Promise<MaterialSampleChoices> {
+    const { caller, projectId } = request;
+    return this.inScope(request, (tx) =>
+      this.dependencies.samples.choices(tx, projectId, caller.orgId),
+    );
   }
 
   /** Replaces the sample details of the draft, and moves the submittal's version. */
@@ -93,7 +111,7 @@ export class SampleService {
         await this.write(tx, request, draft, fields, before);
       },
     );
-    return this.inScope(request, (tx) => this.bodyOf(tx, changed));
+    return this.inScope(request, (tx) => this.bodyOf(tx, request, changed));
   }
 
   /** May this caller add to the log? Asked before a stored answer is replayed to them. */
@@ -137,7 +155,7 @@ export class SampleService {
       after: { entryId, revisionNo: submittal.revisionNo, ...entry },
     });
     logger.info({ projectId: request.projectId, submittalId: id }, 'Sample log entry recorded');
-    return this.bodyOf(tx, submittal);
+    return this.bodyOf(tx, request, submittal);
   }
 
   private key(request: SampleRequest, submittal: Submittal): PartKey {
@@ -201,7 +219,11 @@ export class SampleService {
     }
   }
 
-  private async bodyOf(tx: TenantTransaction, submittal: Submittal): Promise<MaterialSample> {
+  private async bodyOf(
+    tx: TenantTransaction,
+    { access }: SampleRequest,
+    submittal: Submittal,
+  ): Promise<MaterialSample> {
     const { samples } = this.dependencies;
     const sample = await samples.find(tx, submittal.revisionId);
     if (sample === null) throw sampleNotFound();
@@ -211,6 +233,8 @@ export class SampleService {
       revisionNo: submittal.revisionNo,
       rowVersion: submittal.rowVersion,
       sample,
+      names: await samples.names(tx, sample),
+      actions: actionsOn(submittal, access),
       log: await samples.log(tx, submittal.revisionId),
     };
   }
