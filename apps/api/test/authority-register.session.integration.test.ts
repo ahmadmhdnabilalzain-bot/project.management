@@ -3,6 +3,10 @@
  * §5), with real sessions: the host sets the facts and the list derives itself, the companies file
  * certificates, the gates follow, and the developer decides a waiver.
  */
+import { type MinioFixture, startMinio } from './support/minio.js';
+import { seatReader } from '../src/modules/platform/notifications/seat-reader.js';
+import { AuthorityRegisterReads } from '../src/modules/authority-approvals/register/authority-register.read.js';
+import { developerApprovers } from '../src/modules/authority-approvals/register/developer-approvers.js';
 import {
   type AuthorityGateResult,
   authorityGateListSchema,
@@ -38,6 +42,7 @@ const PROFILE = {
 
 let fixture: MigratedPostgres;
 let database: Database;
+let minio: MinioFixture;
 let app: StartedAuthApp;
 /** The developer's project director: a senior seat of the host, who also decides waivers. */
 let host: Person;
@@ -161,6 +166,14 @@ async function file(person: Person, slug: string, extra: object = {}) {
   );
 }
 
+/** Names the company that is to obtain an item, as the host may. */
+const obtains = (person: Person, slug: string) =>
+  run(
+    `update authority_requirements set obtained_by_org_id = $3
+       where project_id = $1 and requirement_key = $2`,
+    [PROJECT, slug, person.organisationId],
+  );
+
 async function ok(response: Promise<{ statusCode: number; body: string }>, status = 200) {
   const got = await response;
   expect(got.statusCode, got.body).toBe(status);
@@ -201,11 +214,26 @@ beforeAll(async () => {
   rival = await company('enabling_contractor', 'permits_liaison');
   bystander = await company('enabling_contractor', 'foreman');
   stranger = await company('main_contractor', 'permits_liaison', OTHER_PROJECT);
-  app = await startAuthApp({}, undefined, database);
+  minio = await startMinio('pm-authority-files');
+  app = await startAuthApp(
+    {
+      S3_ENDPOINT: minio.config.endpoint ?? '',
+      S3_REGION: minio.config.region,
+      S3_BUCKET: minio.config.bucket,
+      S3_ACCESS_KEY_ID: minio.config.accessKeyId,
+      S3_SECRET_ACCESS_KEY: minio.config.secretAccessKey,
+      S3_UPLOAD_ACCESS_KEY_ID: minio.config.upload.accessKeyId,
+      S3_UPLOAD_SECRET_ACCESS_KEY: minio.config.upload.secretAccessKey,
+      S3_FORCE_PATH_STYLE: 'true',
+    },
+    undefined,
+    database,
+  );
 });
 
 afterAll(async () => {
   await closeAuthApps();
+  await minio.stop();
   await fixture.stop();
 });
 
@@ -310,6 +338,7 @@ describe('the project facts and the derived list', () => {
 
 describe('certificates', () => {
   it('are refused from a company that has nothing to do with the item', async () => {
+    await obtains(contractor, 'demo_site_registration');
     const row = await item(contractor, 'demo_site_registration');
     const attachmentId = await attach(rival, row.id);
     const url = `/authority-requirements/${row.id}/documents`;
@@ -317,7 +346,11 @@ describe('certificates', () => {
       422,
       'UPLOADER_NOT_RESPONSIBLE_PARTY',
     ]);
-    await ok(send(consultant, 'POST', url, certificate(attachmentId)), 403);
+    // A consultant that neither obtains the item nor hosts is no more its uploader than a rival.
+    expect(await code(send(consultant, 'POST', url, certificate(attachmentId)))).toEqual([
+      422,
+      'UPLOADER_NOT_RESPONSIBLE_PARTY',
+    ]);
     await ok(send(bystander, 'POST', url, certificate(attachmentId)), 404);
     await ok(send(stranger, 'POST', url, certificate(attachmentId)), 404);
   });
@@ -342,6 +375,7 @@ describe('certificates', () => {
   });
 
   it('move the item’s version with every file, so a stale screen cannot act', async () => {
+    await obtains(contractor, 'demo_site_registration');
     const before = await item(contractor, 'demo_site_registration');
     await ok(file(contractor, 'demo_site_registration'));
     const after = await item(contractor, 'demo_site_registration');
@@ -349,6 +383,7 @@ describe('certificates', () => {
   });
 
   it('keeps every file, the newest as the current one', async () => {
+    await obtains(contractor, 'demo_site_registration');
     const row = await item(contractor, 'demo_site_registration');
     await ok(file(contractor, 'demo_site_registration'));
     const response = await get(consultant, `/authority-requirements/${row.id}/documents`);
@@ -357,17 +392,31 @@ describe('certificates', () => {
   });
 
   it('refuses a reference twice, a file of another record, and a price in words', async () => {
+    await obtains(contractor, 'demo_site_registration');
     const row = await item(contractor, 'demo_site_registration');
     const url = `/authority-requirements/${row.id}/documents`;
     const taken = certificate(await attach(contractor, row.id), { referenceNo: 'SAME-1' });
     await ok(send(contractor, 'POST', url, taken));
     const again = { ...taken, attachmentId: await attach(contractor, row.id) };
-    expect(await code(send(contractor, 'POST', url, again))).toEqual([
-      422,
-      'DUPLICATE_AUTHORITY_REFERENCE',
-    ]);
+    expect(await code(send(contractor, 'POST', url, again))).toEqual([400, 'VALIDATION_FAILED']);
+    // The same item may file it again as a correction, which says what it corrects and why.
+    const corrected = { ...again, correctionReason: 'The wrong file was chosen.' };
+    await ok(send(contractor, 'POST', url, corrected));
+    const [newest, before] = (await get(contractor, url.replace(BASE, ''))).json<{
+      items: { supersedesDocumentId: string | null; id: string }[];
+    }>().items;
+    expect(newest?.supersedesDocumentId).toBe(before?.id);
+    // Another item never takes it.
+    const other = await item(contractor, 'demo_site_safety_notice');
+    const theirs = certificate(await attach(contractor, other.id), {
+      referenceNo: 'SAME-1',
+      correctionReason: 'Mine.',
+    });
+    expect(
+      await code(send(contractor, 'POST', `/authority-requirements/${other.id}/documents`, theirs)),
+    ).toEqual([422, 'DUPLICATE_AUTHORITY_REFERENCE']);
 
-    const elsewhere = await item(contractor, 'demo_building_permit');
+    const elsewhere = await item(contractor, 'demo_site_safety_notice');
     const foreign = certificate(await attach(contractor, elsewhere.id));
     expect(await code(send(contractor, 'POST', url, foreign))).toEqual([422, 'REFERENCE_INVALID']);
     const infected = certificate(await attach(contractor, row.id, 'infected'));
@@ -406,6 +455,7 @@ describe('acceptance', () => {
   it('is by the consultant, of the file they were shown', async () => {
     // No entry of the demo pack asks for acceptance, so one row is told to.
     const slug = 'demo_civil_protection_design_approval';
+    await obtains(contractor, slug);
     await run(
       `update authority_requirements set needs_acceptance = true
          where project_id = $1 and requirement_key = $2`,
@@ -442,10 +492,10 @@ describe('acceptance', () => {
     );
   };
 
-  it('starts again with a newer file', async () => {
+  it('waits again for a newer file, and the accepted one counts on', async () => {
     await ok(file(contractor, SLUG));
     const again = await item(consultant, SLUG);
-    expect(again).toMatchObject({ state: 'awaiting_acceptance', may: { accept: true } });
+    expect(again).toMatchObject({ state: 'met', may: { accept: true } });
     expect(again.currentDocument?.acceptedAt).toBeNull();
   });
 
@@ -501,7 +551,7 @@ describe('acceptance', () => {
         consultant.participantId,
       ]);
     }
-    expect((await item(contractor, SLUG)).state).toBe('awaiting_acceptance');
+    expect((await item(contractor, SLUG)).currentDocument?.acceptedAt).toBeNull();
   });
 
   it('takes a file only from a company that may file the certificate', async () => {
@@ -867,5 +917,239 @@ describe('a waiver', () => {
       'demo_utility_final_connection',
     ]);
     authorityRequirementSchema.strict().parse(filtered.items[0]);
+  });
+});
+
+describe('a document in force (what the review of the register asked for)', () => {
+  const SLUG = 'demo_civil_protection_design_approval';
+  const fileAs = async (person: Person, slug: string, status: string, extra: object = {}) => {
+    const row = await item(contractor, slug);
+    const attachmentId = await attach(person, row.id, status);
+    const url = `/authority-requirements/${row.id}/documents`;
+    await ok(send(person, 'POST', url, certificate(attachmentId, extra)));
+    return attachmentId;
+  };
+
+  it('stays in force until the newer one is scanned and accepted; an infected one is said', async () => {
+    await obtains(contractor, SLUG);
+    // The tests above left a newer filing waiting: the consultant accepts one to start from.
+    await fileAs(contractor, SLUG, 'clean');
+    const first = await item(consultant, SLUG);
+    await ok(
+      send(
+        consultant,
+        'POST',
+        `/authority-requirements/${first.id}/accept`,
+        undefined,
+        first.rowVersion,
+      ),
+    );
+    const inForce = (await item(contractor, SLUG)).documentInForce;
+
+    const newer = await fileAs(contractor, SLUG, 'quarantined');
+    let row = await item(contractor, SLUG);
+    expect(row).toMatchObject({ state: 'met', currentDocument: { fileState: 'checking' } });
+    expect(row.documentInForce?.id).toBe(inForce?.id);
+
+    await run(`update attachments set status = 'infected' where id = $1`, [newer]);
+    row = await item(contractor, SLUG);
+    expect(row).toMatchObject({ state: 'met', currentDocument: { fileState: 'refused' } });
+    expect(row.documentInForce?.id).toBe(inForce?.id);
+  });
+
+  it('leaves an item with only an infected file as not filed', async () => {
+    await obtains(contractor, 'demo_utility_connection_noc');
+    const attachmentId = await fileAs(contractor, 'demo_utility_connection_noc', 'quarantined');
+    await run(`update attachments set status = 'infected' where id = $1`, [attachmentId]);
+    const row = await item(contractor, 'demo_utility_connection_noc');
+    expect(row).toMatchObject({ documentInForce: null, currentDocument: { fileState: 'refused' } });
+    expect(row.state).not.toBe('in_progress');
+  });
+
+  it('lets a consultant that obtains an item file it, and another person accept it', async () => {
+    const row = await item(host, SLUG);
+    await run(`update authority_requirements set obtained_by_org_id = $2 where id = $1`, [
+      row.id,
+      consultant.organisationId,
+    ]);
+    await fileAs(consultant, SLUG, 'clean');
+    const mine = await item(consultant, SLUG);
+    expect(mine.may).toMatchObject({ upload: true, accept: false });
+    await ok(
+      send(
+        consultant,
+        'POST',
+        `/authority-requirements/${row.id}/accept`,
+        undefined,
+        mine.rowVersion,
+      ),
+      403,
+    );
+    // The database holds the rule too.
+    await expect(
+      run(
+        `update authority_documents set accepted_by = uploaded_by_user_id, accepted_at = now()
+             where requirement_id = $1 and status = 'current'`,
+        [row.id],
+      ),
+    ).rejects.toThrow(/authority_documents_two_people/);
+
+    // The main contractor files for others, and replaces only its own company's items.
+    const attachmentId = await attach(contractor, row.id);
+    expect(
+      await code(
+        send(
+          contractor,
+          'POST',
+          `/authority-requirements/${row.id}/documents`,
+          certificate(attachmentId),
+        ),
+      ),
+    ).toEqual([422, 'UPLOADER_NOT_RESPONSIBLE_PARTY']);
+  });
+
+  it('reads the register and its gates from a seat limited to one trade and place', async () => {
+    const limited = await seatsOn(run, TENANT).colleague(PROJECT, contractor, 'permits_liaison');
+    await run(
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [limited.userId, JSON.stringify({ disciplines: ['MEP'], locations: 'all' })],
+    );
+    expect((await list(limited)).items.length).toBeGreaterThan(0);
+    await gate(limited, 'handover');
+  });
+
+  it('refuses an issue date in the future, a file on a waived item and a waiver of a met one', async () => {
+    const row = await item(contractor, 'demo_site_registration');
+    const url = `/authority-requirements/${row.id}/documents`;
+    const future = certificate(await attach(contractor, row.id), { issueDate: '2098-01-01' });
+    await ok(send(contractor, 'POST', url, future), 400);
+
+    const waived = await item(contractor, 'demo_shoring_permit');
+    const late = certificate(await attach(contractor, waived.id));
+    expect(
+      await code(send(contractor, 'POST', `/authority-requirements/${waived.id}/documents`, late)),
+    ).toEqual([422, 'REQUIREMENT_NOT_OPEN']);
+
+    await fileAs(host, 'demo_site_registration', 'clean');
+    const met = await item(host, 'demo_site_registration');
+    expect(met.state).toBe('met');
+    const ask = (reason: string, id: string, version: number) =>
+      send(host, 'POST', `/authority-requirements/${id}/request-waiver`, { reason }, version);
+    expect(await code(ask('Not needed.', met.id, met.rowVersion))).toEqual([
+      422,
+      'REQUIREMENT_NOT_OPEN',
+    ]);
+
+    const open = await item(host, 'demo_third_party_inspection_record');
+    expect(await code(ask('It saves AED 5,000.', open.id, open.rowVersion))).toEqual([
+      422,
+      'MONEY_IN_TEXT',
+    ]);
+  });
+
+  it('refuses a company that is not active on the project as the one to obtain', async () => {
+    const gone = await company('enabling_contractor', 'permits_liaison');
+    await run(`update participants set status = 'suspended' where id = $1`, [gone.participantId]);
+    const row = await item(host, 'demo_site_registration');
+    expect(
+      await code(
+        send(
+          host,
+          'PATCH',
+          `/authority-requirements/${row.id}`,
+          {
+            obtainedByOrgId: gone.organisationId,
+            obtainedByReason: 'They applied.',
+          },
+          row.rowVersion,
+        ),
+      ),
+    ).toEqual([422, 'REFERENCE_INVALID']);
+  });
+
+  it('counts the expiry day by the calendar of the UAE', async () => {
+    const row = await item(host, 'demo_site_registration');
+    await run(
+      `update authority_documents set expiry_date = '2099-03-10'
+         where requirement_id = $1 and status = 'current'`,
+      [row.id],
+    );
+    const stateAt = async (instant: string) => {
+      const reads = new AuthorityRegisterReads(
+        new AuthorityRegisterRepository(),
+        () => Promise.resolve(null),
+        {
+          now: () => new Date(instant),
+        },
+      );
+      const judged = await database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
+        reads.judged(tx, PROJECT),
+      );
+      return judged.find((one) => one.row.id === row.id)?.state;
+    };
+    expect(await stateAt('2099-03-10T19:00:00Z')).toBe('met');
+    // Already the next day in Dubai.
+    expect(await stateAt('2099-03-10T22:00:00Z')).toBe('expired');
+  });
+
+  it('neither counts a suspended approver nor lets whoever asked decide', async () => {
+    const second = await seatsOn(run, TENANT).colleague(PROJECT, host, 'project_director');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":"all","locations":"all"}'
+         where project_member_id in (select id from project_members where user_id = $1)`,
+      [second.userId],
+    );
+    const slug = 'demo_third_party_inspection_record';
+    const row = await item(host, slug);
+    const url = `/authority-requirements/${row.id}/request-waiver`;
+    await ok(send(host, 'POST', url, { reason: 'Covered elsewhere.' }, row.rowVersion));
+    expect((await item(host, slug)).waiverStep).toBeNull();
+    expect((await item(second, slug)).waiverStep).not.toBeNull();
+
+    // A director of a company whose participation is suspended decides nothing and is not told.
+    const director = await company('developer', 'project_director');
+    const told = () =>
+      database.withScope({ tenantId: TENANT, projectId: PROJECT }, async (tx) => {
+        const approvers = await developerApprovers(tx, seatReader({ warn: () => undefined }), {
+          tenantId: TENANT,
+          projectId: PROJECT,
+        });
+        return approvers.map((one) => one.userId);
+      });
+    expect(await told()).toContain(director.userId);
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      director.participantId,
+    ]);
+    expect(await told()).not.toContain(director.userId);
+  });
+});
+
+describe('a certificate uploaded through the attachment routes, by each party', () => {
+  const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
+  const slot = async (person: Person, recordId: string) =>
+    (await as(person)).csrfJson('POST', `${BASE}/attachments`, {
+      recordType: 'authority_requirement',
+      recordId,
+      filename: 'certificate.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: PDF.length,
+    });
+
+  it('is taken from the company that may file and the host, and from nobody else', async () => {
+    await obtains(contractor, 'demo_building_permit');
+    const row = await item(contractor, 'demo_building_permit');
+    for (const [who, status] of [
+      [contractor, 201],
+      [host, 201],
+      [consultant, 422],
+      [rival, 422],
+      // A seat with no view of the register cannot tell the record exists; nor can an outsider.
+      [bystander, 422],
+      [stranger, 404],
+    ] as const) {
+      const got = await slot(who, row.id);
+      expect([who.userId, got.statusCode], got.body).toEqual([who.userId, status]);
+    }
   });
 });

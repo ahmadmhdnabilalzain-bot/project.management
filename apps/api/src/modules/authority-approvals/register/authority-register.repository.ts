@@ -110,7 +110,12 @@ export class AuthorityRegisterRepository {
       .where(eq(authorityRequirements.id, id));
   }
 
-  currentDocuments(tx: TenantTransaction, projectId: string): Promise<CurrentDocument[]> {
+  /** Every filed document of the project with the scan of its file, newest first. */
+  documents(
+    tx: TenantTransaction,
+    projectId: string,
+    requirementId?: string,
+  ): Promise<CurrentDocument[]> {
     return tx
       .select({
         document: authorityDocuments,
@@ -120,28 +125,16 @@ export class AuthorityRegisterRepository {
       .from(authorityDocuments)
       .innerJoin(attachments, eq(attachments.id, authorityDocuments.attachmentId))
       .where(
-        and(eq(authorityDocuments.projectId, projectId), eq(authorityDocuments.status, 'current')),
-      );
-  }
-
-  documentsOf(
-    tx: TenantTransaction,
-    projectId: string,
-    requirementId: string,
-  ): Promise<DocumentRow[]> {
-    return tx
-      .select()
-      .from(authorityDocuments)
-      .where(
         and(
           eq(authorityDocuments.projectId, projectId),
-          eq(authorityDocuments.requirementId, requirementId),
+          requirementId === undefined
+            ? undefined
+            : eq(authorityDocuments.requirementId, requirementId),
         ),
       )
       .orderBy(desc(authorityDocuments.createdAt), desc(authorityDocuments.id));
   }
 
-  /** The scan state of a file attached to this requirement; `null` for any other file. */
   async fileOf(
     tx: TenantTransaction,
     projectId: string,

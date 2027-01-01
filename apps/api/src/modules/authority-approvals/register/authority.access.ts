@@ -11,7 +11,11 @@ export interface Caller {
   readonly projectId: string;
 }
 
-/** A requirement names no trade and no place, so the caller's own company stands as its owner. */
+/**
+ * A requirement concerns the whole project and names no trade and no place (RULINGS §15, the list
+ * in `@pm/policy`), so a seat limited to one still reads the register and its gates. The caller's
+ * own company stands as its owner.
+ */
 export function registerResource(principal: Principal, projectId: string): ResourceContext {
   return {
     tenantId: principal.tenantId,
@@ -19,6 +23,8 @@ export function registerResource(principal: Principal, projectId: string): Resou
     ownerOrgId: principal.orgId,
     assignedOrgId: principal.orgId,
     makerUserIds: [],
+    resourceType: 'authority_requirement',
+    dimensions: 'none',
   };
 }
 
@@ -44,11 +50,10 @@ export const isResponsibleParty = (caller: Caller, obtainedByOrgId: string | nul
   obtainedByOrgId === caller.principal.orgId;
 
 /**
- * May this seat file certificates at all. A seat that may accept them files as the host only: the
- * consultant who is not the host checks a certificate and does not also supply it.
+ * May this seat file certificates at all. Whether its company may is `isResponsibleParty`. Who
+ * checks a certificate is a different person from who filed it, whatever their roles.
  */
-export const mayFile = (caller: Caller): boolean =>
-  may(caller, 'noc:create') && (caller.principal.hostTenant === true || !may(caller, 'noc:accept'));
+export const mayFile = (caller: Caller): boolean => may(caller, 'noc:create');
 
 /**
  * Two people stand behind every accepted certificate: whoever filed it and whoever put the file

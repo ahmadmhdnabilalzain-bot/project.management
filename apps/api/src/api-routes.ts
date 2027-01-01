@@ -18,6 +18,7 @@ import {
   ALL_ROUTES,
   AUTHORITY_INSPECTION_ROUTES,
   AUTHORITY_ROUTES,
+  healthDetailsRoute,
   INSPECTION_ROUTES,
   getSiteSettingsRoute,
   getEditableSiteSettingsRoute,
@@ -34,6 +35,12 @@ import {
   meetingInvitationRoute,
   meetingChoicesRoute,
   myMeetingsRoute,
+  startMinutesRoute,
+  putMinutesDraftRoute,
+  issueMinutesRoute,
+  getMinutesRoute,
+  giveMinutesCopyRoute,
+  getMeetingMinutesRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,
@@ -221,8 +228,8 @@ import {
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
-import { COMPANY_PEOPLE_ROUTES } from './modules/tenancy/company.contract.js';
-import { PROJECT_SETUP_ROUTES } from './modules/tenancy/project-setup.contract.js';
+import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
+import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
 import {
   getStageRoute,
   markEarlyWorksRoute,
@@ -263,6 +270,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   listRegisterLocationsRoute,
   appointRoleRoute,
   removeRoleRoute,
+  healthDetailsRoute,
 ];
 
 /**
@@ -325,6 +333,12 @@ export const API_ROUTES: readonly RouteContract[] = [
   meetingInvitationRoute,
   meetingChoicesRoute,
   myMeetingsRoute,
+  startMinutesRoute,
+  putMinutesDraftRoute,
+  issueMinutesRoute,
+  getMinutesRoute,
+  giveMinutesCopyRoute,
+  getMeetingMinutesRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,
