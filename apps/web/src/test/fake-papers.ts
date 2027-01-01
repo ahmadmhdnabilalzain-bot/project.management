@@ -3,6 +3,7 @@ import {
   type ExpiryItem,
   type PersonDocumentResponse,
   type PersonRecordResponse,
+  type DocumentCheck,
   type ScanResponse,
 } from '@pm/contracts';
 import { vi } from 'vitest';
@@ -105,6 +106,7 @@ export interface FakePapers {
   readonly expiry?: readonly ExpiryItem[];
   /** The files of a paper. */
   readonly scans?: readonly ScanResponse[];
+  readonly check?: DocumentCheck | null;
   /** Refuses the call of this operation. */
   readonly refuses?: {
     readonly operationId: string;
@@ -262,7 +264,7 @@ export function fakePapers(server: FakePapers = {}) {
         return answer(200, passport());
       case 'listPersonDocumentScans':
       case 'listCompanyDocumentScans':
-        return answer(200, { items: server.scans ?? [] });
+        return answer(200, { items: server.scans ?? [], check: server.check ?? null });
       case 'createPersonDocumentScan':
       case 'createCompanyDocumentScan':
         return answer(201, {

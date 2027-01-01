@@ -159,6 +159,18 @@
     "progress": "Upload progress",
     "failed": "The file was not added",
     "failedBody": "Nothing was added. Choose the file and try again.",
-    "close": "Close"
+    "close": "Close",
+    "check": {
+      "pending": "Comparing the files with what was entered…",
+      "done": "The files show what was entered. This is an automatic reading, not a verification.",
+      "notRun": "The files could not be compared with what was entered. Please look at them.",
+      "differs": "These were entered but not found in the files. Please check them:",
+      "fields": {
+        "number": "Number",
+        "numberEnding": "Number (last four characters)",
+        "issue_date": "Issue date",
+        "expiry_date": "Expiry date"
+      }
+    }
   }
 }

@@ -10,6 +10,9 @@ import type {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { requestPrivateCheck } from '../../platform/documents/jobs/request-private-check.js';
+import { Outbox } from '../../platform/events/outbox.js';
+import { checkOf } from './document-check/check-state.js';
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
@@ -44,12 +47,14 @@ export class ScanCommands {
     @Inject(PrivateFiles) private readonly files: PrivateFiles,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(Outbox) private readonly outbox: Outbox,
   ) {}
 
   list(actor: CompanyActor, document: ScannedDocument): Promise<ScanListResponse> {
     return this.inCompany(actor, async (tx) => {
       await document.authorise(tx, 'view');
-      return { items: (await this.files.list(tx, document.record)).map(responseOf) };
+      const items = (await this.files.list(tx, document.record)).map(responseOf);
+      return { items, check: await checkOf(tx, document.record.recordId, items) };
     });
   }
 
@@ -123,6 +128,8 @@ export class ScanCommands {
       await document.authorise(tx, 'edit');
       await this.files.remove(tx, document.record, scanId);
       await this.record(tx, actor, document, 'scan_removed', scanId);
+      // What the remaining files show is compared again.
+      await requestPrivateCheck(tx, this.outbox, { orgId: actor.orgId, ...document.record });
     });
     await this.files.purgeRemoved(holderOf(actor));
     return { scanId };

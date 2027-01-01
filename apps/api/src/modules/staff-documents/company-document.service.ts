@@ -1,3 +1,5 @@
+import { requestPrivateCheck } from '../../platform/documents/jobs/request-private-check.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
@@ -58,6 +60,7 @@ export class CompanyDocumentService {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(Outbox) private readonly outbox: Outbox,
     @InjectPinoLogger(CompanyDocumentService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -154,7 +157,14 @@ export class CompanyDocumentService {
     return answeringRefusals(() =>
       this.database.withScope(companyScope(actor), async (tx) => {
         await this.lock(tx, documentId, expected);
-        return this.write(tx, actor, documentId, columnsOf(patch), 'company_document.changed');
+        const changed = await this.write(tx, actor, documentId, columnsOf(patch), 'company_document.changed');
+        // A changed field is compared with the files again.
+        await requestPrivateCheck(tx, this.outbox, {
+          orgId: actor.orgId,
+          recordType: 'company_document',
+          recordId: documentId,
+        });
+        return changed;
       }),
     );
   }

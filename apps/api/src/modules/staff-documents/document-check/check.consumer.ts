@@ -93,8 +93,9 @@ async function writeNotes(
   deps: DocumentCheckDependencies,
   tx: TenantTransaction,
   jobId: string,
-  { text, partial }: FileTexts,
+  { files, text, partial }: FileTexts,
 ): Promise<void> {
+  if (files === 0) return;
   const job = await readJob(tx, jobId);
   const entered = await enteredFields(tx, job);
   if (entered === undefined) return;

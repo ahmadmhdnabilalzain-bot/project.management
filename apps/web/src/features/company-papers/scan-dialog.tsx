@@ -1,4 +1,9 @@
-import { REVEAL_REASONS, type RevealReason, type ScanResponse } from '@pm/contracts';
+import {
+  type DocumentCheck,
+  REVEAL_REASONS,
+  type RevealReason,
+  type ScanResponse,
+} from '@pm/contracts';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -63,7 +68,7 @@ export function ScanDialog({
       { onSuccess: saveFile },
     );
   };
-  const files = scans.list.data;
+  const files = scans.list.data?.items;
   const hasClean = files?.some((file) => file.status === 'clean') === true;
 
   return (
@@ -165,6 +170,7 @@ export function ScanDialog({
           ))}
         </ul>
       )}
+      {scans.list.data?.check && <CheckNote check={scans.list.data.check} isPerson={isPerson} />}
       {isPerson && mayOpen && hasClean && (
         <>
           <Select
@@ -192,6 +198,38 @@ export function ScanDialog({
       )}
       {mayAdd && isCurrent && <AddScan scans={scans} />}
     </Dialog>
+  );
+}
+
+/** What the automatic comparison found. A note only: nothing here stops anyone (L-057). */
+function CheckNote({
+  check,
+  isPerson,
+}: {
+  readonly check: DocumentCheck;
+  readonly isPerson: boolean;
+}) {
+  const { t } = useTranslation('company-papers');
+  return (
+    <div role="status" className="rounded-md border border-divider p-3 text-sm">
+      {check.differs.length > 0 ? (
+        <>
+          <p className="font-medium">{t('scan.check.differs')}</p>
+          <ul className="list-inside list-disc">
+            {check.differs.map((field) => (
+              <li key={field}>
+                {/* Of a sealed number only the ending is compared, and the words say so. */}
+                {t(`scan.check.fields.${field === 'number' && isPerson ? 'numberEnding' : field}`)}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-text-muted">
+          {t(`scan.check.${check.state === 'not_run' ? 'notRun' : check.state}`)}
+        </p>
+      )}
+    </div>
   );
 }
 

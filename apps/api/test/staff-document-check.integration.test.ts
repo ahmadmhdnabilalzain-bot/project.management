@@ -200,3 +200,48 @@ describe('the automatic check of a paper', () => {
     expect(await countAs(other)).toBe(0);
   });
 });
+
+describe('what the person who holds the paper is shown', () => {
+  const shown = async (base: string) =>
+    (await employer.get(`${base}/scans`)).body as unknown as {
+      items: { id: string }[];
+      check: { state: string; differs: string[] } | null;
+    };
+
+  it('follows the check from asked for to its notes, and again after a file is removed', async () => {
+    const { id, base } = await paper(employer);
+    expect((await shown(base)).check).toBeNull();
+
+    await addScan(employer, base, await pdfOf([...LINES.slice(0, 2), 'Issued 01/01/2026']));
+    expect((await shown(base)).check).toEqual({ state: 'pending', differs: [] });
+    await runCheck(id);
+    expect((await shown(base)).check).toEqual({ state: 'done', differs: ['expiry_date'] });
+
+    // The back of the card carries the date.
+    await addScan(employer, base, await pdfOf(['Expires 01/01/2028 for the holder']));
+    await runCheck(id);
+    const both = await shown(base);
+    expect(both.check).toEqual({ state: 'done', differs: [] });
+
+    const removed = await employer.call(
+      'DELETE',
+      employer.path(`${base}/scans/${both.items[1]?.id ?? ''}`),
+    );
+    expect(removed.status, removed.text).toBe(200);
+    expect((await shown(base)).check?.state).toBe('pending');
+    await runCheck(id);
+    expect((await shown(base)).check).toEqual({ state: 'done', differs: ['expiry_date'] });
+  });
+
+  it('is checked again when a draft is changed', async () => {
+    const { id, base } = await paper(employer);
+    await addScan(employer, base, await pdfOf(LINES));
+    await runCheck(id);
+
+    const changed = await employer.patch(base, 1, { expiryDate: '2029-01-01' });
+    expect(changed.status, changed.text).toBe(200);
+    await runCheck(id);
+
+    expect((await shown(base)).check).toEqual({ state: 'done', differs: ['expiry_date'] });
+  });
+});

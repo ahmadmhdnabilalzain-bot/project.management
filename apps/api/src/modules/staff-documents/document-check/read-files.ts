@@ -29,7 +29,15 @@ export interface CheckedFile {
   readonly contentType: string;
 }
 
+/** What was read of one file. */
+interface FileText {
+  readonly text: string;
+  readonly partial: boolean;
+}
+
 export interface FileTexts {
+  /** How many files there were: a paper without one has nothing to be compared with. */
+  readonly files: number;
   /** The words of every file that could be read. Held in memory only, never stored. */
   readonly text: string;
   /** Some file, or some of one, could not be read: a field not found may stand in it. */
@@ -44,7 +52,7 @@ async function recognised(
   bytes: Uint8Array,
   pages: number,
   signal: AbortSignal,
-): Promise<FileTexts> {
+): Promise<FileText> {
   const texts: string[] = [];
   let partial = false;
   for (let pageNo = 1; pageNo <= pages; pageNo += 1) {
@@ -66,7 +74,7 @@ async function textOfFile(
   deps: FileReaderDependencies,
   file: CheckedFile,
   signal: AbortSignal,
-): Promise<FileTexts> {
+): Promise<FileText> {
   const bytes = await readSource(deps, file, signal);
   if (file.contentType.startsWith('image/')) return recognised(deps, bytes, 1, signal);
   const type = textSourceTypeOf(file.contentType);
@@ -93,9 +101,10 @@ export async function readFiles(
   files: readonly CheckedFile[],
   signal: AbortSignal,
 ): Promise<FileTexts> {
-  const read: FileTexts[] = [];
+  const read: FileText[] = [];
   for (const file of files.slice(0, MOST_FILES)) read.push(await textOfFile(deps, file, signal));
   return {
+    files: files.length,
     text: read.map((file) => file.text).join('\n'),
     partial: files.length > MOST_FILES || read.some((file) => file.partial),
   };

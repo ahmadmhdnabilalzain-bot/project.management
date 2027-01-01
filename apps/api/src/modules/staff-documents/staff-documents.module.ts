@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { CompanyDocumentController } from './company-document.controller.js';
 import { CompanyWatchController } from './company-watch.controller.js';
@@ -54,6 +55,7 @@ import { StaffRoleService } from './staff-role.service.js';
     CompanyWatchService,
     ScanCommands,
     ScanDocuments,
+    Outbox,
   ],
 })
 export class StaffDocumentsModule {}
