@@ -84,6 +84,7 @@ export class ReportAmendmentService extends ReportCommandBase {
     if (own.some((line) => !this.mayOnEntry(principal, projectId, found, line))) {
       throw new ReportForbiddenError();
     }
+    await this.assertMayCorrectHindrances(tx, principal, found, family, changes);
     const corrected = new Set(
       changes.filter((one) => one.target === 'work_line').map((one) => one.id),
     );
@@ -105,5 +106,26 @@ export class ReportAmendmentService extends ReportCommandBase {
         });
       if (!allowed) throw new ReportForbiddenError();
     }
+  }
+
+  private async assertMayCorrectHindrances(
+    tx: TenantTransaction,
+    principal: Principal,
+    found: ListedReport,
+    family: ReportFamily,
+    changes: ReturnType<typeof amendmentChanges>,
+  ): Promise<void> {
+    const { projectId } = found.report;
+    const named = new Set(changes.filter((one) => one.target === 'hindrance').map((one) => one.id));
+    const own = family.hindrances.filter((one) => named.has(one.id));
+    const places = own.flatMap((one) => (one.locationId === null ? [] : [one.locationId]));
+    const paths = await this.reports.locationPaths(tx, projectId, places);
+    const allowed = own.every((one) =>
+      this.mayOnEntry(principal, projectId, found, {
+        ...one,
+        locationPath: one.locationId === null ? undefined : paths.get(one.locationId),
+      }),
+    );
+    if (!allowed) throw new ReportForbiddenError();
   }
 }

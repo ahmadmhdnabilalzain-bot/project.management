@@ -49,37 +49,19 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RequirePermission } from '../../../platform/authz/index.js';
 import { nextLink } from '../../../platform/http/next-link.js';
-import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
+import { parseIfMatch } from '../../../platform/concurrency/index.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { dailyReportResource } from '../site.resource.js';
 import { principalOf } from '../site-request.js';
 import { ReportAmendmentService } from './report-amendment.service.js';
-import { ReportSectionService, type SectionTarget } from './report-section.service.js';
+import { ReportSectionService } from './report-section.service.js';
+import { answer, id, sectionOf } from './report.http.js';
 import { ReportSubmitService } from './report-submit.service.js';
 import { ReportService } from './report.service.js';
-import type { ReportFamily } from './report.repository.js';
-import { toDsr, toSummaries } from './report.view.js';
+import { toSummaries } from './report.view.js';
 
-const id = new ZodValidationPipe(z.uuid());
 const day = new ZodValidationPipe(z.iso.date());
-
-const answer = (
-  request: FastifyRequest,
-  reply: FastifyReply,
-  family: ReportFamily,
-  created?: boolean,
-): Dsr => {
-  if (created !== undefined) reply.status(created ? 201 : 200);
-  reply.header('etag', formatRowVersionEtag(family.report.rowVersion));
-  return toDsr(family, principalOf(request).orgId);
-};
-
-const sectionOf = (
-  request: FastifyRequest,
-  projectId: string,
-  sectionId: string,
-): SectionTarget => ({ principal: principalOf(request), projectId, sectionId });
 
 /** HTTP transport of the daily report: identify the caller, parse, call, shape. */
 @Controller()

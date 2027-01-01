@@ -12,6 +12,7 @@ const family = (status: string, equipment: object): ReportFamily =>
     sections: [],
     workLines: [],
     equipmentLines: [equipment],
+    hindrances: [],
     evidence: [],
     manpower: [],
   }) as unknown as ReportFamily;

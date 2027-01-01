@@ -7,6 +7,7 @@ export const tableClasses: AreaTableClasses = {
   dsr_amendments: 'WSH',
   dsr_equipment_lines: 'WSH',
   dsr_evidence: 'WSH',
+  dsr_hindrances: 'WSH',
   dsr_manpower_lines: 'WSH',
   dsr_sections: 'WSH',
   dsr_weather_summaries: 'WSH',

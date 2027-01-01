@@ -1,5 +1,26 @@
 import type { Dsr, DsrSummary } from '@pm/contracts';
+import type { DsrHindrance } from '@pm/contracts';
 import type { ListedReport, ReportFamily, ReportRow } from './report.repository.js';
+import type { HindranceRow } from './report.repository.js';
+
+const toHindrance = (row: HindranceRow): DsrHindrance => ({
+  id: row.id,
+  clientId: row.clientId,
+  category: row.category as DsrHindrance['category'],
+  description: row.description,
+  lang: row.lang as DsrHindrance['lang'],
+  startAt: row.startAt.toISOString(),
+  endAt: row.endAt?.toISOString() ?? null,
+  hoursLost: row.hoursLost,
+  crewIdleCount: row.crewIdleCount,
+  causeClass: row.causeClass as DsrHindrance['causeClass'],
+  neutralCause: row.neutralCause as DsrHindrance['neutralCause'],
+  causeAuthorityKind: row.causeAuthorityKind as DsrHindrance['causeAuthorityKind'],
+  weatherEvent: row.weatherEvent as DsrHindrance['weatherEvent'],
+  locationId: row.locationId,
+  tradeCodes: row.tradeCodes,
+  rowVersion: row.rowVersion,
+});
 
 type EquipmentLine = Dsr['sections'][number]['equipmentLines'][number];
 
@@ -30,7 +51,7 @@ export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
  * that company only: once sent, the numbers that count are in `manpower`, whoever reads.
  */
 export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
-  const { report, weather, sections, workLines, equipmentLines } = family;
+  const { report, weather, sections, workLines, equipmentLines, hindrances } = family;
   const { evidence, manpower, amendments } = family;
   return {
     ...toSummary(report),
@@ -108,6 +129,7 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
           hoursBreakdown: line.hoursBreakdown,
           rowVersion: line.rowVersion,
         })),
+      hindrances: hindrances.filter((one) => one.sectionId === section.id).map(toHindrance),
       evidence: evidence
         .filter((item) => item.sectionId === section.id)
         .map((item) => ({

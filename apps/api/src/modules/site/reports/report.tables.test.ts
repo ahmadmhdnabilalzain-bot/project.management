@@ -19,7 +19,7 @@ const MAY_NAME_THE_TABLES = [
 ];
 
 const NAMES_A_TABLE =
-  /\b(dailySiteReports|dsr(Sections|WorkLines|EquipmentLines|WeatherSummaries|ManpowerLines|Evidence)|daily_site_reports|dsr_(sections|work_lines|equipment_lines|weather_summaries|manpower_lines|evidence))\b/;
+  /\b(dailySiteReports|dsr(Sections|WorkLines|EquipmentLines|Hindrances|WeatherSummaries|ManpowerLines|Evidence)|daily_site_reports|dsr_(sections|work_lines|equipment_lines|hindrances|weather_summaries|manpower_lines|evidence))\b/;
 
 /** A comment may name a table: only code reads one. */
 const code = (source: string): string => source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');

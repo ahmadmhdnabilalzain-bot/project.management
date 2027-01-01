@@ -7,15 +7,18 @@ import {
   type UpdateDsrSectionRequest,
   type UpdateDsrWorkLineRequest,
 } from '@pm/contracts';
-import type { Permission, Principal } from '@pm/policy';
-import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
-import type { Database } from '../../../platform/database/database.js';
+import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import { findSharedRecordUploaders } from '../../attachments/record-files.js';
-import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import { ProjectReadOnlyError } from '../site.errors.js';
-import { ReportCommandBase, type OpenReport } from './report.base.js';
+import {
+  assertRoom,
+  type Found,
+  isOpen,
+  SectionCommandBase,
+  type SectionTarget,
+} from './report-section.base.js';
 import { mayOnLine } from './report.access.js';
 import {
   ReportForbiddenError,
@@ -23,7 +26,7 @@ import {
   ReportNotFoundError,
   SectionEmptyError,
 } from './report.errors.js';
-import type { ReportFamily, ReportRepository, SectionRow } from './report.repository.js';
+import type { ReportFamily } from './report.repository.js';
 
 export const DSR_SECTION_RECORD_TYPE = 'dsr_section';
 
@@ -33,44 +36,12 @@ export const DSR_SECTION_RECORD_TYPE = 'dsr_section';
  */
 const SECTION_CLASSES = ['contractor', 'subcontractor'];
 
-export interface SectionTarget {
-  readonly principal: Principal;
-  readonly projectId: string;
-  readonly sectionId: string;
-}
-
-interface Found {
-  readonly open: OpenReport;
-  readonly section: SectionRow;
-  readonly family: ReportFamily;
-}
-
-export const isOpen = (status: string): boolean => status === 'draft' || status === 'returned';
-
 /** A section says what was done when it holds a line of work or of equipment (design 03, 4.3). */
 export const hasLines = ({ workLines, equipmentLines }: ReportFamily, sectionId: string): boolean =>
   [...workLines, ...equipmentLines].some((line) => line.sectionId === sectionId);
 
-/** A report is read and hashed as a whole, so what it takes has an end. */
-function assertRoom(path: string, held: number, most: number, what: string): void {
-  if (held >= most) {
-    throw new RequestValidationError([
-      { path, message: `the report already holds ${String(most)} ${what}` },
-    ]);
-  }
-}
-
 /** A company's part of a report: its narrative, work lines and evidence (design 03 section 3.1). */
-export class ReportSectionService extends ReportCommandBase {
-  constructor(
-    database: Pick<Database, 'withScope'>,
-    reports: ReportRepository,
-    settings: SiteSettingsRepository,
-    private readonly audit: Pick<AuditWriter, 'record'>,
-  ) {
-    super(database, reports, settings);
-  }
-
+export class ReportSectionService extends SectionCommandBase {
   /** The compiler opens a company's section; a company with a login may also open its own. */
   open(
     principal: Principal,
@@ -347,46 +318,6 @@ export class ReportSectionService extends ReportCommandBase {
     return { created, family };
   }
 
-  private async sectionOf(tx: TenantTransaction, target: SectionTarget): Promise<Found> {
-    const { principal, projectId, sectionId } = target;
-    const reportId = await this.reports.reportIdOfSection(tx, sectionId);
-    if (reportId === undefined) throw new ReportNotFoundError();
-    const open = await this.readable(tx, { principal, projectId, reportId }, { lock: true });
-    const family = await this.reports.family(tx, open);
-    const section = family.sections.find((one) => one.id === sectionId);
-    if (section === undefined) throw new ReportNotFoundError();
-    return { open, section, family };
-  }
-
-  /**
-   * Runs a write on the caller's own section while it and its report are open, and records it.
-   * `work` answers the audited action, or nothing when it changed nothing.
-   */
-  private ownOpenSection(
-    target: SectionTarget,
-    permission: Permission,
-    work: (tx: TenantTransaction, found: Found) => Promise<string | undefined>,
-  ): Promise<ReportFamily> {
-    const { principal, projectId } = target;
-    return this.inScope(principal, projectId, async (tx) => {
-      const found = await this.sectionOf(tx, target);
-      const { open, section } = found;
-      if (!open.active) throw new ProjectReadOnlyError();
-      if (
-        section.ownerOrgId !== principal.orgId ||
-        !this.mayOnSection(principal, permission, projectId, open, principal.orgId)
-      ) {
-        throw new ReportForbiddenError();
-      }
-      if (!isOpen(section.status) || !isOpen(open.report.status)) {
-        throw new ReportNotEditableError();
-      }
-      const action = await work(tx, found);
-      if (action !== undefined) await this.record(tx, principal, action, open.report.id);
-      return this.familyOf(tx, projectId, principal, open.report.id);
-    });
-  }
-
   private assertLine({ family, section }: Found, lineId: string, expected: number) {
     const line = family.workLines.find((one) => one.id === lineId && one.sectionId === section.id);
     if (line === undefined) throw new ReportNotFoundError();
@@ -454,20 +385,5 @@ export class ReportSectionService extends ReportCommandBase {
     if ((quantityDone ?? null) === null ? Boolean(uom) : !uom) {
       throw new RequestValidationError([{ path: 'body.uom', message: 'a quantity has a unit' }]);
     }
-  }
-
-  private record(
-    tx: TenantTransaction,
-    principal: Principal,
-    action: string,
-    reportId: string,
-  ): Promise<unknown> {
-    return this.audit.record(tx, {
-      actorType: 'user',
-      actorId: principal.userId,
-      action,
-      recordType: 'daily_site_report',
-      recordId: reportId,
-    });
   }
 }

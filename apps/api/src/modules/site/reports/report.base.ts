@@ -93,13 +93,15 @@ export class ReportCommandBase {
     });
   }
 
-  /** A line with no trade and no place of its own: judged by its report's place and its author. */
+  /** An entry with no trade: judged by its place, else its report's, and by its author. */
   protected mayOnEntry(
     principal: Principal,
     projectId: string,
-    { locationPath }: ListedReport,
-    { ownerOrgId, createdBy }: { ownerOrgId: string; createdBy: string | null },
+    report: ListedReport,
+    entry: { ownerOrgId: string; createdBy: string | null; locationPath?: string | undefined },
   ): boolean {
+    const { ownerOrgId, createdBy } = entry;
+    const locationPath = entry.locationPath ?? report.locationPath;
     return mayOnReport(principal, 'dsr:edit', projectId, {
       ownerOrgId,
       // A line whose author is gone is nobody's own.

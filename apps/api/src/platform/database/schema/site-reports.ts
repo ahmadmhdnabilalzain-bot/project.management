@@ -30,6 +30,11 @@ import {
   DSR_EQUIPMENT_STATUSES,
   MAX_DSR_EQUIPMENT_QUANTITY,
   PLANT_CATEGORIES,
+  AUTHORITY_KINDS,
+  BLOCKER_CAUSE_CLASSES,
+  HINDRANCE_CATEGORIES,
+  HINDRANCE_NEUTRAL_CAUSES,
+  HINDRANCE_WEATHER_EVENTS,
 } from '@pm/contracts';
 import { actorForeignKeys } from './actor-keys.js';
 import { actorColumns, inList, tenantIdColumn } from './common.js';
@@ -413,6 +418,102 @@ export const dsrEquipmentLines = pgTable(
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
     pgPolicy('dsr_equipment_lines_own_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
+
+/** What held the work up that day: evidence with its hours, crews and cause, and no money. */
+export const dsrHindrances = pgTable(
+  'dsr_hindrances',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The offline replay id: the same one twice in a section is the same hindrance. */
+    clientId: uuid('client_id'),
+    category: text('category').notNull(),
+    description: text('description').notNull(),
+    lang: text('lang').notNull(),
+    startAt: timestamp('start_at', { withTimezone: true }).notNull(),
+    endAt: timestamp('end_at', { withTimezone: true }),
+    hoursLost: numeric('hours_lost', { precision: 4, scale: 1, mode: 'number' }),
+    crewIdleCount: integer('crew_idle_count').notNull().default(0),
+    causeClass: text('cause_class').notNull(),
+    neutralCause: text('neutral_cause'),
+    causeAuthorityKind: text('cause_authority_kind'),
+    weatherEvent: text('weather_event'),
+    locationId: uuid('location_id'),
+    /** Codes the service found in the host's trade list. */
+    tradeCodes: text('trade_codes')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_hindrances_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_hindrances_location_fk',
+      columns: [table.tenantId, table.projectId, table.locationId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'dsr_hindrances'),
+    uniqueIndex('dsr_hindrances_client_uq')
+      .on(table.tenantId, table.sectionId, table.clientId)
+      .where(sql`${table.clientId} is not null`),
+    index('dsr_hindrances_section_idx').on(table.tenantId, table.sectionId, table.id),
+    check('dsr_hindrances_category_valid', inList(table.category, HINDRANCE_CATEGORIES)),
+    check('dsr_hindrances_lang_valid', inList(table.lang, ['en', 'ar'])),
+    check('dsr_hindrances_cause_valid', inList(table.causeClass, BLOCKER_CAUSE_CLASSES)),
+    check('dsr_hindrances_neutral_valid', inList(table.neutralCause, HINDRANCE_NEUTRAL_CAUSES)),
+    check('dsr_hindrances_authority_valid', inList(table.causeAuthorityKind, AUTHORITY_KINDS)),
+    check('dsr_hindrances_event_valid', inList(table.weatherEvent, HINDRANCE_WEATHER_EVENTS)),
+    check(
+      'dsr_hindrances_times',
+      sql`${table.endAt} is null or ${table.endAt} >= ${table.startAt}`,
+    ),
+    check(
+      'dsr_hindrances_hours',
+      sql`${table.hoursLost} is null or ${table.hoursLost} between 0 and 24`,
+    ),
+    check('dsr_hindrances_idle', sql`${table.crewIdleCount} >= 0`),
+    check(
+      'dsr_hindrances_neutral',
+      sql`(${table.causeClass} = 'neutral') = (${table.neutralCause} is not null)`,
+    ),
+    check(
+      'dsr_hindrances_authority',
+      sql`(${table.causeClass} = 'authority') = (${table.causeAuthorityKind} is not null) and (${table.category} <> 'authority' or ${table.causeClass} = 'authority')`,
+    ),
+    // `is not distinct from`: an unnamed neutral cause must fail, and a null comparison would pass.
+    check(
+      'dsr_hindrances_weather',
+      sql`${table.category} <> 'weather' or (${table.weatherEvent} is not null and ${table.hoursLost} is not null and ${table.neutralCause} is not distinct from 'weather')`,
+    ),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_hindrances_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+    pgPolicy('dsr_hindrances_own_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',

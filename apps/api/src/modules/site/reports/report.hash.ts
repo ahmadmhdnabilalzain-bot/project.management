@@ -47,7 +47,7 @@ export interface EvidenceFile {
  * count, and what is recorded of every evidence file. A verifier gets the same value from the rows.
  */
 export function reportHash(family: ReportFamily, files: ReadonlyMap<string, EvidenceFile>): string {
-  const { report, weather, sections, workLines, equipmentLines } = family;
+  const { report, weather, sections, workLines, equipmentLines, hindrances } = family;
   const { evidence, manpower } = family;
   const body = {
     report: content(report),
@@ -61,6 +61,7 @@ export function reportHash(family: ReportFamily, files: ReadonlyMap<string, Evid
       ...(content(line) as Record<string, Value>),
       status: line.status,
     })),
+    hindrances: byId(hindrances).map((one) => content(one)),
     evidence: byId(evidence).map((item) => ({
       ...(content(item) as Record<string, Value>),
       file: plain(files.get(item.attachmentId)),

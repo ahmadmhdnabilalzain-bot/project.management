@@ -17,6 +17,8 @@ import { ReportSubmitService } from './reports/report-submit.service.js';
 import { reportRegistration, ReportWorkflow } from './reports/report.workflow.js';
 import { ReportAmendmentService } from './reports/report-amendment.service.js';
 import { ReportSectionService } from './reports/report-section.service.js';
+import { ReportHindranceService } from './reports/report-hindrance.service.js';
+import { ReportHindranceController } from './reports/report-hindrance.controller.js';
 import { ReportController } from './reports/report.controller.js';
 import { ReportRepository } from './reports/report.repository.js';
 import { ReportService } from './reports/report.service.js';
@@ -67,6 +69,7 @@ import { WeatherService } from './weather/weather.service.js';
     MyMeetingsController,
     MinutesController,
     ReportController,
+    ReportHindranceController,
   ],
   providers: [
     { provide: ReportRepository, useFactory: () => new ReportRepository() },
@@ -169,6 +172,16 @@ import { WeatherService } from './weather/weather.service.js';
         settings: SiteSettingsRepository,
         audit: AuditWriter,
       ): ReportSectionService => new ReportSectionService(database, reports, settings, audit),
+    },
+    {
+      provide: ReportHindranceService,
+      inject: [Database, ReportRepository, SiteSettingsRepository, AuditWriter],
+      useFactory: (
+        database: Database,
+        reports: ReportRepository,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+      ): ReportHindranceService => new ReportHindranceService(database, reports, settings, audit),
     },
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
     { provide: WeatherRepository, useFactory: () => new WeatherRepository() },
