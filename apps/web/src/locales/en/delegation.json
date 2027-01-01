@@ -1,0 +1,23 @@
+{
+  "title": "Delegation",
+  "description": "Hand your review steps to a colleague of your company while you are away.",
+  "notAllowed": "You cannot hand over steps on this project",
+  "failed": "That did not work",
+  "handOver": "Hand over my steps",
+  "explain": "Your colleague decides with their own permissions. The record shows whom it was for.",
+  "colleague": "Colleague",
+  "choose": "Choose…",
+  "colleagueNeeded": "Choose a colleague.",
+  "from": "First day",
+  "to": "Last day",
+  "toNeeded": "Give the last day.",
+  "send": "Hand over",
+  "cancel": "Cancel",
+  "none": "You have handed your steps to nobody",
+  "given": "Handed to colleagues",
+  "received": "Handed to you",
+  "period": "From {{from}} to {{to}}",
+  "end": "End now",
+  "endTitle": "End this hand-over",
+  "endExplain": "{{name}} no longer decides your steps. Your steps come back to you at once."
+}
