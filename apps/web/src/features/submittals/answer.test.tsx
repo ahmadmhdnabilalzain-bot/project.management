@@ -171,6 +171,43 @@ describe('the answer of a submittal', () => {
     expect(answer()).not.toHaveTextContent('Northern Builders');
   });
 
+  it('is_the_worse_of_two_answers_given_side_by_side_and_keeps_the_stamped_document', async () => {
+    const consultant = reviewStep({
+      ...decided,
+      outcome: 'approved',
+      outcomeCode: 'A',
+      comment: null,
+    });
+    const adviser = reviewStep({
+      ...decided,
+      stepId: id('0e002'),
+      stepKey: 'hseReview',
+      outcome: 'approved_with_comments',
+      outcomeCode: 'B',
+      comment: 'Add a rescue plan.',
+    });
+    await open({
+      records: [
+        returned({
+          kind: 'method_statement',
+          state: 'approved_with_comments',
+          outcome: 'approved_with_comments',
+          outcomeCode: 'B',
+          reviewSteps: [consultant, adviser],
+        }),
+      ],
+    });
+
+    expect(within(answer()).getByRole('heading', { level: 2 })).toHaveTextContent(
+      /approved with comments/i,
+    );
+    expect(answer()).toHaveTextContent('Add a rescue plan.');
+    // Only the consultant's step stamps; the answer being the adviser's does not hide it.
+    expect(
+      await screen.findByRole('button', { name: 'Stamped document', pressed: true }),
+    ).toBeInTheDocument();
+  });
+
   it('never_shows_the_stamped_file_to_a_role_whose_file_list_is_refused', async () => {
     // The server refuses every time, however often the page asks.
     const refused = refusal(403, 'FORBIDDEN', 'listAttachments');
