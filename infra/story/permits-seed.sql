@@ -1,5 +1,5 @@
 -- A third project for the walk of permits to work (apps/web/story/permits-api.spec.ts): the
--- client, the lead consultant, the main contractor with a holder, an issuer and an authoriser, and
+-- client, the lead consultant (two advisers), the main contractor with a holder, an issuer and an authoriser, and
 -- a second contractor that has no part in the permits. Run after contracts-seed.sql, which makes
 -- the companies. No permit: the walk writes them through the product. Synthetic data only.
 \set ON_ERROR_STOP on
@@ -37,7 +37,9 @@ INSERT INTO story_person VALUES
   ('70000000-0000-4000-8000-000000000025', 'Faris Nabil',
    '30000000-0000-4000-8000-000000000003', 'developer_representative'),
   ('70000000-0000-4000-8000-000000000026', 'Rami Aziz',
-   '30000000-0000-4000-8000-000000000004', 'hse_officer');
+   '30000000-0000-4000-8000-000000000004', 'hse_officer'),
+  ('70000000-0000-4000-8000-000000000027', 'Dana Khalil',
+   '30000000-0000-4000-8000-000000000002', 'consultant_hse_adviser');
 
 INSERT INTO identity (identity_id, issuer, subject)
 SELECT subject::uuid, 'https://127.0.0.1:8443/realms/pm-story', subject FROM story_person;

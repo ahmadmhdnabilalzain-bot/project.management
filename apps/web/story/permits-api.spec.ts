@@ -18,7 +18,16 @@ const ISSUER = {
 const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const HOUR = 3_600_000;
 
-type Party = 'holder' | 'issuer' | 'authoriser' | 'adviser' | 'client' | 'rival';
+const PARTIES = [
+  'holder',
+  'issuer',
+  'authoriser',
+  'adviser',
+  'reviewer',
+  'client',
+  'rival',
+] as const;
+type Party = (typeof PARTIES)[number];
 type Method = 'POST' | 'PATCH' | 'PUT';
 interface Permit {
   readonly id: string;
@@ -26,6 +35,8 @@ interface Permit {
   readonly status: string;
   readonly rowVersion: number;
   readonly team: unknown;
+  readonly limited: boolean;
+  readonly description: string | null;
   readonly openStep: { readonly stepId: string; readonly rowVersion: number } | null;
   readonly history: readonly { readonly to: string; readonly cause: string }[];
 }
@@ -160,7 +171,7 @@ async function decide(party: Party, id: string) {
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ browser }) => {
-  for (const party of ['holder', 'issuer', 'authoriser', 'adviser', 'client', 'rival'] as const) {
+  for (const party of PARTIES) {
     seats.set(party, await signIn(browser, party));
     seen(`permits.${party} signed in at the identity provider`);
   }
@@ -199,9 +210,15 @@ test('a_hot_works_permit_from_request_to_closing', async () => {
 
   await done('adviser', id, '/suspend', { reason: 'Sparks near stored timber.' });
   await expectStatus(await act('adviser', id, '/lift-suspension'), 403, 'own stop');
+  await expectStatus(await act('authoriser', id, '/lift-suspension'), 403, 'contractor lifts');
+  await done('holder', id, '/readings', { kind: 'hot_work_area_cleared' });
+  await done('reviewer', id, '/lift-suspension');
+  seen('stopped by the consultant; own lift and the contractor’s lift refused 403');
+  seen('lifted by a second person of the consultant');
+  await done('holder', id, '/suspend', { reason: 'Extinguisher missing.' });
   await done('holder', id, '/readings', { kind: 'hot_work_area_cleared' });
   await done('authoriser', id, '/lift-suspension');
-  seen('stopped by the consultant (own lift refused 403); lifted by the authoriser');
+  seen('stopped by the holder’s company and lifted by its authoriser');
 
   const validTo = new Date(Date.now() + 20 * HOUR).toISOString();
   const renewal = { validTo, conditionsConfirmed: true };
@@ -209,14 +226,19 @@ test('a_hot_works_permit_from_request_to_closing', async () => {
   await done('issuer', id, '/renew', renewal);
   seen('renewed by the issuer (the holder refused 403)');
 
-  // A sent permit is a project-wide record (design 04, WSH): every company sees it, so that
-  // work beside it can be planned. Who is in the team stays with the parties of the permit.
-  for (const party of ['adviser', 'client', 'rival'] as const) {
+  // A sent permit is a project-wide record (design 04, WSH), so that work beside it can be
+  // planned. Named team lists stay with the holder (named-people privacy).
+  for (const party of ['adviser', 'client'] as const) {
     const permit = await read(party, id);
-    expect(permit.team, `${party} is sent no team`).toBeNull();
-    expect(permit.openStep, `${party} is offered no step`).toBeNull();
-    seen(`${party} reads ${ref} (${permit.status}) without its team and with no step`);
+    expect(permit, `${party} reads the whole`).toMatchObject({ limited: false, team: null });
+    expect(permit.description).not.toBeNull();
+    seen(`${party} reads all of ${ref} (${permit.status}) except the named team`);
   }
+  const other = await read('rival', id);
+  expect(other).toMatchObject({ limited: true, description: null, team: null, history: [] });
+  const files = await of('rival').request.get(`${API}/attachments?recordType=ptw&recordId=${id}`);
+  expect(files.status(), 'rival lists the documents').toBe(404);
+  seen(`the other contractor reads only what safety needs of ${ref}; its documents answer 404`);
   await expectStatus(await act('rival', id, '/accept'), 403, 'rival takes over');
   await expectStatus(
     await act('rival', id, '/close', { handbackNote: 'Done.', siteLeftSafe: true }),

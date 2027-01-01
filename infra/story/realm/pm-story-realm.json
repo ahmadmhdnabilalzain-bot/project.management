@@ -214,6 +214,22 @@
       ]
     },
     {
+      "id": "70000000-0000-4000-8000-000000000027",
+      "username": "permits.reviewer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Dana",
+      "lastName": "Khalil",
+      "email": "permits.reviewer@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "id": "70000000-0000-4000-8000-000000000025",
       "username": "permits.client",
       "enabled": true,
