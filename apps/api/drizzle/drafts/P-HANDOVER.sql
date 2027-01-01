@@ -26,7 +26,8 @@
 -- GR022 it holds a record type that is not on the list of types a hand-over moves.
 --
 -- Rollback: DROP FUNCTION pm_grants.hand_over_records(uuid, uuid), records_held_alone(uuid),
--- hand_over_types(), held_alone(uuid), require_host(), public.workflow_standing_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
+-- hand_over_types(), held_alone(uuid), require_host(), public.workflow_standing_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer;
+-- REVOKE SELECT (contract_id) ON payment_claim FROM pm_timer.
 -- A hand-over already made stays: it is ordinary grant rows. The audit log keeps hashes only, so it
 -- proves a hand-over and its counts to whoever holds them and does not list the records; restore
 -- the pre-migration backup to undo one.
@@ -34,6 +35,8 @@
 -- 0041 has them; a series handed over meanwhile is then run by nobody.
 
 GRANT SELECT ("is_host") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
+-- The reminder of a late claim finds the employer through the contract once the claimant has left.
+GRANT SELECT ("contract_id") ON "payment_claim" TO "pm_timer";--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 -- The calling company, when it is the active host of the transaction's project. Not a definer.
 CREATE FUNCTION "pm_grants"."require_host"() RETURNS uuid

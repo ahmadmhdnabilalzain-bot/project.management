@@ -166,6 +166,18 @@ export async function readersOfProject(tx: TenantTransaction, projectId: string)
     );
 }
 
+/** The host of the project, which reads what is the whole project's. */
+export async function hostCompany(
+  tx: TenantTransaction,
+  projectId: string,
+): Promise<string | undefined> {
+  const [host] = await tx
+    .select({ organisationId: participants.organisationId })
+    .from(participants)
+    .where(and(eq(participants.projectId, projectId), eq(participants.isHost, true)));
+  return host?.organisationId;
+}
+
 export async function activeCompanies(
   tx: TenantTransaction,
   projectId: string,

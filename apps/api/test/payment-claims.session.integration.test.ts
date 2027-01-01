@@ -831,3 +831,44 @@ describe('a list too long to show', () => {
     expect(list.items[0]?.id).toBe(id);
   });
 });
+
+// Last: it ends the contractor's appointment for good.
+describe('a contractor that left the project', () => {
+  it('has its claim decided, read and told of by the others, and no longer itself', async () => {
+    // The host mark is set when a participant is created; the seats of this file came without one.
+    const client = await fixture.adminPool.connect();
+    try {
+      await client.query(`set session_replication_role = replica`);
+      await client.query(`update participants set is_host = true where id = $1`, [
+        who.finance.participantId,
+      ]);
+    } finally {
+      await client.query(`set session_replication_role = default`);
+      client.release();
+    }
+    const director = await seatsOn(run, TENANT).colleague(PROJECT, who.finance, 'project_director');
+    const { id } = await raise(who.surveyor, contractId);
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(3) });
+
+    const removed = await call(
+      director,
+      'POST',
+      `/api/v1/projects/${PROJECT}/participants/${who.surveyor.participantId}/removal`,
+      { body: { reason: 'Left the project.', handOverTo: who.finance.organisationId } },
+    );
+    expect(removed.statusCode, removed.body).toBe(200);
+    await deliverNotices();
+
+    await remindOn(10);
+    await deliverNotices();
+    expect(await titlesFor(who.representative, id)).toContain('commercial.claim_late');
+    expect(await titlesFor(who.surveyor, id)).not.toContain('commercial.claim_late');
+
+    await step(who.certifier, id, { action: 'accept' });
+    await step(who.certifier, id, { action: 'certify' });
+    await deliverNotices();
+    expect((await read(who.representative, id)).stage).toBe('certified');
+    expect(await titlesFor(who.representative, id)).toContain('commercial.claim_moved');
+    expect((await call(who.surveyor, 'GET', `${CLAIMS}/${id}`)).statusCode).not.toBe(200);
+  });
+});

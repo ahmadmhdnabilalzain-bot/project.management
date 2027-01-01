@@ -23,6 +23,7 @@ export interface DueClaim {
   readonly tenant_id: string;
   readonly project_id: string;
   readonly owner_org_id: string;
+  readonly contract_id: string;
   readonly due_on: string;
   readonly reminder: 'due_soon' | 'late';
 }
@@ -30,7 +31,7 @@ export interface DueClaim {
 /** $1 today, $2 the last date to remind of, $3 the batch, $4 and $5 the last one looked at. */
 export const DUE_CLAIMS_SQL = `
   select due.* from (
-    select id, tenant_id, project_id, owner_org_id, due_on::text as due_on,
+    select id, tenant_id, project_id, owner_org_id, contract_id, due_on::text as due_on,
            case when due_on < $1::date then 'late' else 'due_soon' end as reminder
       from payment_claim
      where stage not in ('draft', 'paid') and due_on is not null and due_on <= $2::date
@@ -60,20 +61,36 @@ export interface ReminderDependencies {
   readonly batch?: number;
 }
 
+/**
+ * Who writes the notice: the contractor while it is active, else the employer, who must still hear
+ * of a late claim. A suspended contractor reads the contract itself. One that left the project
+ * reads nothing any more, and the host finds the employer for it.
+ */
+async function actingCompany(
+  database: ReminderDependencies['database'],
+  claim: DueClaim,
+): Promise<string | undefined> {
+  const scope = { tenantId: claim.tenant_id, projectId: claim.project_id };
+  const { active, host } = await database.withScope(scope, async (tx) => ({
+    active: await repository.activeCompanies(tx, claim.project_id),
+    host: await repository.hostCompany(tx, claim.project_id),
+  }));
+  if (active.includes(claim.owner_org_id)) return claim.owner_org_id;
+  for (const partyOrgId of [claim.owner_org_id, host]) {
+    if (partyOrgId === undefined) continue;
+    const contracts = await database.withScope({ ...scope, partyOrgId }, (tx) =>
+      repository.contractsOf(tx, [claim.contract_id]),
+    );
+    const employer = contracts.get(claim.contract_id)?.employer?.organisationId;
+    if (employer !== undefined) return active.includes(employer) ? employer : undefined;
+  }
+  return undefined;
+}
+
 /** Writes the notice and its event once; `false` when it was written before. */
 async function remind(deps: ReminderDependencies, claim: DueClaim): Promise<boolean> {
   const scope = { tenantId: claim.tenant_id, projectId: claim.project_id };
-  const asContractor = { ...scope, partyOrgId: claim.owner_org_id };
-  // A suspended contractor writes nothing: its employer, who must hear of a late claim, acts then.
-  const acting = await deps.database.withScope(asContractor, async (tx) => {
-    const stored = await repository.findClaim(tx, claim.id);
-    if (stored === undefined) return undefined;
-    const active = await repository.activeCompanies(tx, claim.project_id);
-    if (active.includes(claim.owner_org_id)) return claim.owner_org_id;
-    const contracts = await repository.contractsOf(tx, [stored.contractId]);
-    const employer = contracts.get(stored.contractId)?.employer?.organisationId;
-    return employer !== undefined && active.includes(employer) ? employer : undefined;
-  });
+  const acting = await actingCompany(deps.database, claim);
   if (acting === undefined) return false;
   return deps.database.withScope({ ...scope, partyOrgId: acting }, async (tx) => {
     const stored = await repository.findClaim(tx, claim.id, { lock: true });
