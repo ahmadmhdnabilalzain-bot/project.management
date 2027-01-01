@@ -13,6 +13,8 @@ import {
   listChatConversationsRoute,
   listChatMessagesRoute,
   listChatRecipientsRoute,
+  type ListConversationsQuery,
+  listConversationsQuerySchema,
   listMessagesQuerySchema,
   type ListMessagesQuery,
   markChatReadRoute,
@@ -35,17 +37,21 @@ import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/r
 import { Database } from '../../platform/database/database.js';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../platform/idempotency/index.js';
 import { ChatCommands } from './chat.commands.js';
 import { ChatConversations } from './chat.conversations.js';
+import { asChatAnswer } from './chat.database-errors.js';
 import { chatForbidden, ChatRateLimitedError } from './chat.errors.js';
 import { ChatMessages } from './chat.messages.js';
 import type { ChatViewer } from './chat.model.js';
 import { chatResource } from './chat.resource.js';
 
 const idPipe = new ZodValidationPipe(idParamSchema);
+const CONVERSATIONS = instantList('chat-conversations', 'activity desc,id asc');
 
 /** HTTP transport of chat: identify the caller, open the scope, call the service. */
 @Controller()
@@ -55,6 +61,7 @@ export class ChatController {
     @Inject(ChatConversations) private readonly conversations: ChatConversations,
     @Inject(ChatMessages) private readonly messages: ChatMessages,
     @Inject(ChatCommands) private readonly commands: ChatCommands,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
 
   @Route(listChatRecipientsRoute)
@@ -75,11 +82,21 @@ export class ChatController {
   async list(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(listConversationsQuerySchema)) query: ListConversationsQuery,
   ): Promise<ChatConversationListResponse> {
+    // Bound to the tenant, the project and the person: another's cursor is refused.
+    const viewer = this.viewer(request, projectId);
+    const scope = listScope(viewer.tenantId, { ...query, projectId, userId: viewer.userId });
+    const after =
+      query.cursor === undefined
+        ? undefined
+        : this.cursors.decode(CONVERSATIONS, scope, query.cursor);
+    const page = await this.database.withScope(viewer.scope, (tx) =>
+      this.conversations.list(tx, viewer, { limit: query.limit, after }),
+    );
     return {
-      items: await this.scoped(request, projectId, (tx, viewer) =>
-        this.conversations.list(tx, viewer),
-      ),
+      items: page.items,
+      nextCursor: page.next === null ? null : this.cursors.encode(CONVERSATIONS, scope, page.next),
     };
   }
 
@@ -133,7 +150,7 @@ export class ChatController {
   ): Promise<ChatMessage> {
     const viewer = this.viewer(request, projectId);
     const result = await limited(reply, () =>
-      this.commands.post(viewer, conversationId, body, key),
+      asChatAnswer(() => this.commands.post(viewer, conversationId, body, key)),
     );
     reply.status(result.status);
     void reply.headers(result.headers);
@@ -233,7 +250,7 @@ export class ChatController {
     work: (tx: TenantTransaction, viewer: ChatViewer) => Promise<T>,
   ): Promise<T> {
     const viewer = this.viewer(request, projectId);
-    return this.database.withScope(viewer.scope, (tx) => work(tx, viewer));
+    return asChatAnswer(() => this.database.withScope(viewer.scope, (tx) => work(tx, viewer)));
   }
 }
 
