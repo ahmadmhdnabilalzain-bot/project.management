@@ -168,4 +168,5 @@ Walked on 1 January 2027 between 20:05 and 20:40 UTC. Nothing serious was found.
 | Progress curves | The consultant reads an empty overview and curve; the other four people are refused. No baseline was imported. | Figures not proven |
 | Assistant switch | Off by default. Only the host administrator reads it; another company's administrator is refused the change. On this installation (a government client) it cannot be switched on, and data of class S3 is refused. | Passed for off; switching on not proven |
 | A submittal at a stage that takes none (#564) | Refused by the server; the page says why, English 1440 and Arabic 390. | Passed |
-| Handover items, chat tables | Not walked. | Not proven |
+| Handover items (M15-1a) | A contractor's project manager (role given by the company's administrator) creates the 8 standard items; the consultant reads them and cannot change them; the client's and the contractor's users without a handover role are refused, people outside the project are told it is not found. Submitting files, "does not apply" and attestations by an approver were not walked. Routes only. | Passed for create and read; the rest not proven |
+| Chat tables | No route yet. | Not proven |
