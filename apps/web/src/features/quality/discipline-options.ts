@@ -30,3 +30,13 @@ export function offeredDisciplines(
     return { value, label: isShared ? `${name(key)} (${value})` : name(key) };
   });
 }
+
+/** The places that take a request of this discipline; every one while none is chosen. */
+export function placesFor(
+  locations: InspectionChoices['locations'],
+  disciplineCode: string,
+): InspectionChoices['locations'] {
+  // The server names the codes as it stores them, in upper case.
+  const code = disciplineCode.toUpperCase();
+  return code === '' ? locations : locations.filter((place) => place.only?.includes(code) ?? true);
+}

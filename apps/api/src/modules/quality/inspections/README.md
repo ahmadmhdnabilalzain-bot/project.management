@@ -28,7 +28,8 @@ package are fixed once a request has been sent.
 The screens offer only what the server names: `actions` on the request and on
 each comment action, and the results an open step takes. `GET
 .../inspection-choices` says whether the caller may raise a request and lists the
-places and work packages to name.
+places and work packages to name. A place carries `only` where not every discipline may be raised
+there, judged as the save judges it; a code the create request would refuse is not offered.
 
 ## Photos and files
 
