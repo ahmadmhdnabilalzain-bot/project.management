@@ -22,6 +22,15 @@ export interface NewNode {
   readonly actorUserId: string;
 }
 
+export type NewNodeWithId = NewNode & { readonly id: string };
+
+export interface NodeNames {
+  readonly id: string;
+  readonly nameEn: string;
+  readonly nameAr: string | null;
+  readonly expectedRowVersion: number;
+}
+
 export interface NodeUpdate {
   readonly id: string;
   /** When set the write also requires this `row_version`, so a stale writer changes nothing (defence in depth behind the service's check). */
@@ -58,6 +67,15 @@ export interface TreeStore {
   countChildren(tx: TenantTransaction, parentId: string): Promise<number>;
   deepestDepthInSubtree(tx: TenantTransaction, node: NodeRecord): Promise<number>;
   insert(tx: TenantTransaction, node: NewNode): Promise<NodeRecord>;
+  findByProject(tx: TenantTransaction, projectId: string): Promise<NodeRecord[]>;
+  /** Many nodes in one statement, ids given; a parent stands before its children. */
+  insertMany(tx: TenantTransaction, nodes: readonly NewNodeWithId[]): Promise<void>;
+  /** Names only, each at the version read. Says how many rows it changed. */
+  renameMany(
+    tx: TenantTransaction,
+    renames: readonly NodeNames[],
+    actorUserId: string,
+  ): Promise<number>;
   /** Rewrites path and depth of every live node strictly below `fromPath`. */
   shiftDescendants(tx: TenantTransaction, shift: SubtreeShift): Promise<number>;
   /** `null` when `expectedRowVersion` was given and the stored row has moved on (or is gone). */
@@ -224,6 +242,45 @@ export class TreeRepository implements TreeStore {
           returning ${this.columns}`,
     );
     return this.mapOne(result.rows);
+  }
+
+  findByProject(tx: TenantTransaction, projectId: string): Promise<NodeRecord[]> {
+    return this.select(tx, sql`project_id = ${projectId}`);
+  }
+
+  async insertMany(tx: TenantTransaction, nodes: readonly NewNodeWithId[]): Promise<void> {
+    const costCode =
+      this.kind === 'wbs'
+        ? { columns: sql`, cost_code_id`, values: sql`, v."costCodeId"` }
+        : { columns: sql``, values: sql`` };
+    await tx.execute(
+      sql`insert into ${this.table}
+            (id, tenant_id, project_id, parent_id, node_type, code, name_en, name_ar, sort_order,
+             path, depth, created_by, updated_by${costCode.columns})
+          select v.id, v."tenantId", v."projectId", v."parentId", v."nodeType", v.code, v."nameEn",
+                 v."nameAr", v."sortOrder", v.path, v.depth, v."actorUserId",
+                 v."actorUserId"${costCode.values}
+          from jsonb_to_recordset(${JSON.stringify(nodes)}::jsonb) as v(
+            id uuid, "tenantId" uuid, "projectId" uuid, "parentId" uuid, "nodeType" text,
+            code text, "nameEn" text, "nameAr" text, "sortOrder" int, path text, depth int,
+            "costCodeId" uuid, "actorUserId" uuid)`,
+    );
+  }
+
+  async renameMany(
+    tx: TenantTransaction,
+    renames: readonly NodeNames[],
+    actorUserId: string,
+  ): Promise<number> {
+    const result = await tx.execute(
+      sql`update ${this.table} as t
+          set name_en = v."nameEn", name_ar = v."nameAr", updated_at = now(),
+              updated_by = ${actorUserId}
+          from jsonb_to_recordset(${JSON.stringify(renames)}::jsonb) as v(
+            id uuid, "nameEn" text, "nameAr" text, "expectedRowVersion" int)
+          where t.id = v.id and t.deleted_at is null and t.row_version = v."expectedRowVersion"`,
+    );
+    return result.rowCount ?? 0;
   }
 
   async shiftDescendants(tx: TenantTransaction, shift: SubtreeShift): Promise<number> {

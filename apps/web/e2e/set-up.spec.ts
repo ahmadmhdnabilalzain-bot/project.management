@@ -84,6 +84,8 @@ const PREVIEW = {
   leavesWithoutCompany: 0,
   notInFile: 0,
   faultCount: 2,
+  entries: [],
+  exampleRows: 0,
   faults: [
     { row: 7, column: 'responsible_org', code: 'UNKNOWN_COMPANY', params: {} },
     { row: 12, column: 'parent_code', code: 'UNKNOWN_PARENT', params: { node: 'STR/COLS' } },

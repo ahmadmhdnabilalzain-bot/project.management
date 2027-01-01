@@ -26,6 +26,9 @@ const MAX_NAME_LENGTH = 200;
 /** How many column names a fault about the header repeats, and how much of each. */
 const NAMES_SHOWN = 5;
 const NAME_SHOWN_LENGTH = 40;
+/** A row of the template that shows the shape: its English name starts with this. */
+export const EXAMPLE_MARK = '(example)';
+const CODE_COLUMNS = ['code', 'parent_code'] as const;
 
 export interface Fault {
   readonly line: number;
@@ -64,6 +67,8 @@ export interface StructureRow {
 export interface StructureFile {
   readonly rows: readonly StructureRow[];
   readonly faults: readonly Fault[];
+  /** Rows of the template left in the file: they are not part of it. */
+  readonly exampleRows: number;
 }
 
 const kindOf = (nodeType: string): TreeKind | null => {
@@ -179,13 +184,15 @@ export function readStructureRecords(read: () => readonly CsvRecord[]): Structur
   const refused = (line: number, found: readonly Found[]): StructureFile => ({
     rows: [],
     faults: found.map((one) => ({ line, ...one })),
+    exampleRows: 0,
   });
   let records;
   try {
     records = read();
   } catch (error) {
     if (!(error instanceof CsvFault)) throw error;
-    return refused(error.line, [fault('UNREADABLE', null, error.message)]);
+    const found = fault('UNREADABLE', null, error.message, { reason: error.reason });
+    return refused(error.line, [found]);
   }
   const [first, ...data] = records;
   if (first === undefined) return refused(1, [fault('EMPTY_FILE', null, 'The file is empty.')]);
@@ -200,13 +207,26 @@ export function readStructureRecords(read: () => readonly CsvRecord[]): Structur
   const rows: StructureRow[] = [];
   const faults: Fault[] = [];
   const seen = new Map<string, number>();
-  for (const { line, fields } of data) {
+  let exampleRows = 0;
+  for (const { line, fields, numeric } of data) {
     if (fields.length !== header.length) {
       const message = `${String(header.length)} values are expected.`;
       faults.push({ line, ...fault('VALUE_COUNT', null, message) });
       continue;
     }
-    const read = readRow(line, (column) => (fields[header.indexOf(column)] ?? '').trim());
+    const cell = (column: Column) => (fields[header.indexOf(column)] ?? '').trim();
+    if (cell('name_en').toLowerCase().startsWith(EXAMPLE_MARK)) {
+      exampleRows += 1;
+      continue;
+    }
+    // Before the rules of a code: a number that looks like one is not what was typed.
+    const converted = CODE_COLUMNS.filter((column) => numeric?.has(header.indexOf(column)));
+    if (converted.length > 0) {
+      const message = 'A number or a date, not text: format the column as text and type it again.';
+      faults.push(...converted.map((column) => ({ line, ...fault('NOT_TEXT', column, message) })));
+      continue;
+    }
+    const read = readRow(line, cell);
     if ('faults' in read) {
       faults.push(...read.faults.map((one) => ({ line, ...one })));
       continue;
@@ -221,5 +241,5 @@ export function readStructureRecords(read: () => readonly CsvRecord[]): Structur
     seen.set(identity, line);
     rows.push(read.row);
   }
-  return { rows, faults };
+  return { rows, faults, exampleRows };
 }

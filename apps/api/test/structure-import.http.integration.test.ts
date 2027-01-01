@@ -175,6 +175,15 @@ describe('the structure file from the set-up screens', () => {
 
     expect(answer.statusCode, answer.body).toBe(200);
     expect(answer.json()).toMatchObject({ added: 4, companiesSet: 1, faultCount: 0 });
+    // The codes as they will be stored: an import never removes, so they are read before it.
+    expect(answer.json()).toMatchObject({
+      entries: [
+        { row: 2, kind: 'location', code: 'B1', change: 'added' },
+        { row: 3, kind: 'location', code: 'B1/L01', change: 'added' },
+        { row: 4, kind: 'wbs', code: 'STR', change: 'added' },
+        { row: 5, kind: 'wbs', code: 'STR/RAFT', change: 'added' },
+      ],
+    });
     expect(await nodes()).toEqual([]);
   });
 
@@ -207,6 +216,8 @@ describe('the structure file from the set-up screens', () => {
 
     expect([first.statusCode, again.statusCode], first.body).toEqual([201, 201]);
     expect(first.json()).toMatchObject({ added: 4, companiesSet: 1 });
+    // The first answer, not a second run that finds nothing to do.
+    expect(again.json()).toEqual(first.json());
     expect(await nodes()).toEqual(['/B1', '/B1/L01', '/T1', '/T1/STR', '/T1/STR/RAFT']);
     expect(
       await rows(`select actor_type from audit_event where action = 'project.structure_imported'`),
@@ -235,6 +246,112 @@ describe('the structure file from the set-up screens', () => {
     expect(answer.json()).toMatchObject({ faults: [{ code: 'UNREADABLE' }], faultCount: 1 });
   });
 
+  it('says that a file in another encoding is not UTF-8', async () => {
+    const answer = await preview(
+      host,
+      file(Buffer.from(`${HEADER}\nP9,,Caf\u00e9,,plot,`, 'latin1')),
+    );
+
+    expect(answer.json()).toMatchObject({
+      faults: [{ code: 'UNREADABLE', params: { reason: 'notUtf8' } }],
+    });
+  });
+
+  it('gives work to two main contractors from one file', async () => {
+    const second = (
+      await made<{ id: string }>(host, '/companies', {
+        legalNameEn: 'Second Contracting',
+        partyTypes: ['main_contractor'],
+      })
+    ).id;
+    await made(host, `/project-register/${projectId}/participants`, {
+      organisationId: second,
+      partyType: 'main_contractor',
+    });
+
+    const answer = await run(
+      host,
+      file(
+        [
+          HEADER,
+          'MEP,,Services,,package,Second Contracting',
+          'CIV,,Civil,,package,Example Contracting',
+        ].join('\n'),
+      ),
+    );
+
+    expect(answer.statusCode, answer.body).toBe(201);
+    expect(answer.json()).toMatchObject({ added: 2, companiesSet: 2 });
+    expect(
+      await rows(
+        `select n.code, o.legal_name_en as company from wbs_progress_config c
+           join wbs_nodes n on n.id = c.wbs_node_id
+           join organisations o on o.id = c.responsible_org_id
+          where n.code in ('MEP', 'CIV') order by n.code`,
+      ),
+    ).toEqual([
+      { code: 'CIV', company: 'Example Contracting' },
+      { code: 'MEP', company: 'Second Contracting' },
+    ]);
+  });
+
+  it('lets two imports of one project take turns', async () => {
+    const csv = file(
+      [HEADER, ...Array.from({ length: 200 }, (_, at) => `TW${String(at)},,Plot,,plot,`)].join(
+        '\n',
+      ),
+    );
+
+    const answers = await Promise.all([run(host, csv), run(host, csv)]);
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([201, 201]);
+    expect(answers.map((answer) => answer.json<{ added: number }>().added).sort()).toEqual([
+      0, 200,
+    ]);
+  });
+
+  it('checks and imports the largest file in the time the screen waits', async () => {
+    const big = (
+      await made<{ id: string }>(host, '/project-register', { name: 'Big', code: 'BIG' })
+    ).id;
+    // A company of its own: one on two projects is refused elsewhere with another status.
+    const builder = await made<{ id: string }>(host, '/companies', {
+      legalNameEn: 'Big Contracting',
+      partyTypes: ['main_contractor'],
+    });
+    await made(host, `/project-register/${big}/participants`, {
+      organisationId: builder.id,
+      partyType: 'main_contractor',
+    });
+    const table = [HEADER];
+    for (let group = 0; group < 100; group += 1) {
+      table.push(`K${String(group)},,Package ${String(group)},حزمة,package,Big Contracting`);
+      for (let at = 1; at < 50; at += 1) {
+        table.push(`A${String(group)}.${String(at)},K${String(group)},Activity,,activity,`);
+      }
+    }
+    const content = file(table.join('\n'));
+    const timed = async (send: () => ReturnType<typeof preview>) => {
+      const started = performance.now();
+      const answer = await send();
+      return { answer, ms: performance.now() - started };
+    };
+
+    const checked = await timed(() => preview(host, content, big));
+    const imported = await timed(() =>
+      host.request('POST', path(big), headers(), undefined, content),
+    );
+
+    process.stdout.write(
+      `5,000 rows: check ${String(Math.round(checked.ms))} ms, import ${String(Math.round(imported.ms))} ms\n`,
+    );
+    expect(checked.answer.json()).toMatchObject({ added: 5000, companiesSet: 4900, faultCount: 0 });
+    expect(imported.answer.statusCode, imported.answer.body).toBe(201);
+    expect(imported.answer.json()).toMatchObject({ added: 5000, companiesSet: 4900 });
+    // The page gives up at 60 s. Far under it here, so that a slower machine is under it too.
+    expect(Math.max(checked.ms, imported.ms)).toBeLessThan(30_000);
+  }, 120_000);
+
   it('is for the host alone: a main contractor neither previews nor imports', async () => {
     const before = await nodes();
 
@@ -243,7 +360,10 @@ describe('the structure file from the set-up screens', () => {
       await run(contractorAdmin, file(`${CSV}\nZ,,Z,,plot,`)),
     ];
 
-    expect(answers.map((answer) => answer.statusCode)).toEqual([403, 403]);
+    expect(
+      answers.map((answer) => answer.statusCode),
+      answers[0]?.body,
+    ).toEqual([403, 403]);
     expect(await nodes()).toEqual(before);
   });
 

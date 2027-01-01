@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { TreeKind } from '@pm/contracts';
 import type {
   NewNode,
+  NewNodeWithId,
+  NodeNames,
   NodeRecord,
   NodeUpdate,
   TreeStore,
@@ -82,10 +84,29 @@ export class InMemoryTreeStore implements TreeStore {
     return Promise.resolve(Math.max(node.depth, ...depths));
   }
 
-  insert(_tx: unknown, node: NewNode): Promise<NodeRecord> {
+  findByProject(_tx: unknown, projectId: string): Promise<NodeRecord[]> {
+    return Promise.resolve(this.all().filter((node) => node.projectId === projectId));
+  }
+
+  async insertMany(_tx: unknown, nodes: readonly NewNodeWithId[]): Promise<void> {
+    for (const node of nodes) await this.insert(_tx, node, node.id);
+  }
+
+  renameMany(_tx: unknown, renames: readonly NodeNames[]): Promise<number> {
+    let changed = 0;
+    for (const { id, nameEn, nameAr, expectedRowVersion } of renames) {
+      const current = this.nodes.get(id);
+      if (current?.rowVersion !== expectedRowVersion) continue;
+      this.nodes.set(id, { ...current, nameEn, nameAr, rowVersion: current.rowVersion + 1 });
+      changed += 1;
+    }
+    return Promise.resolve(changed);
+  }
+
+  insert(_tx: unknown, node: NewNode, id: string = randomUUID()): Promise<NodeRecord> {
     const now = new Date().toISOString();
     const record: NodeRecord = {
-      id: randomUUID(),
+      id,
       projectId: node.projectId,
       parentId: node.parentId,
       kind: this.kind,

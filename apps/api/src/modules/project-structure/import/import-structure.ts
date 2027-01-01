@@ -7,11 +7,11 @@
  * The responsible company is kept where progress reads it: the measurement of each leaf, taken from
  * the row itself or the nearest package above it. Weights are not touched.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isNestingAllowed, type StructureFaultCode, type TreeKind } from '@pm/contracts';
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
-import { TreeRepository } from '../tree.repository.js';
-import { TreeService } from '../tree.service.js';
+import { type NodeNames, TreeRepository } from '../tree.repository.js';
+import { type PlannedNode, TreeService } from '../tree.service.js';
 import { type AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import {
@@ -63,6 +63,12 @@ interface Existing {
   readonly nameAr: string | null;
   readonly path: string;
   readonly rowVersion: number;
+}
+
+/** The report, and the rows behind it for the screen. The command prints the report alone. */
+export interface ImportOutcome extends StructureReport {
+  readonly entries: readonly Entry[];
+  readonly exampleRows: number;
 }
 
 /** What the file is checked against and applied to. */
@@ -315,11 +321,28 @@ interface Change {
   after: object;
 }
 
+/** One node as it will be stored: what the person checks before an import that removes nothing. */
+export interface Entry {
+  readonly row: number;
+  readonly kind: TreeKind;
+  /** The codes from the top of the tree, as stored. */
+  readonly code: string;
+  readonly nameEn: string;
+  /** Null for a row that changes nothing. */
+  readonly change: 'added' | 'renamed' | 'company' | null;
+}
+
+/** How many rows that change nothing are shown beside every change. */
+const UNCHANGED_SHOWN = 20;
+
+/** In sets, never a query per row: a file holds 5,000 rows and the screen waits for the answer. */
 async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
   const context = { tenantId: project.tenantId, actorUserId: project.actorUserId };
   const changes: Change[] = [];
   const counts = { added: 0, renamed: 0, companiesSet: 0 };
   const ids = new Map<string, string>();
+  const entries = new Map<string, Entry>();
+  const unchanged: Entry[] = [];
   const depthOf = (row: StructureRow) => row.key.split('/').length;
 
   for (const kind of ['location', 'wbs'] as const) {
@@ -329,15 +352,18 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
       new TreeRepository(kind),
       QUIET,
     );
-    const table = TABLES[kind];
-    const recordType = `${table === wbsNodes ? 'wbs' : 'location'}_node`;
+    const recordType = `${kind}_node`;
     for (const [key, node] of plan.trees[kind].byKey) ids.set(`${kind}:${key}`, node.id);
     let root = plan.trees[kind].root?.id ?? null;
     const rows = plan.rows
       .filter((row) => row.kind === kind)
       .toSorted((a, b) => depthOf(a) - depthOf(b) || a.line - b.line);
+    const creates: PlannedNode[] = [];
+    const renames: NodeNames[] = [];
     if (kind === 'wbs' && root === null && rows.length > 0) {
-      const made = await service.createNodeIn(tx, context, project.id, {
+      root = randomUUID();
+      creates.push({
+        id: root,
         code: project.code,
         parentId: null,
         nodeType: 'project',
@@ -346,12 +372,16 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
         sortOrder: 0,
         costCodeId: null,
       });
-      root = made.id;
     }
+    const added: StructureRow[] = [];
     for (const row of rows) {
+      const identity = `${kind}:${row.key}`;
+      const entry = { row: row.line, kind, code: row.key, nameEn: row.nameEn };
       const existing = plan.trees[kind].byKey.get(row.key);
       if (existing === undefined) {
-        const node = await service.createNodeIn(tx, context, project.id, {
+        const id = randomUUID();
+        creates.push({
+          id,
           code: row.code,
           parentId: row.parentKey === '' ? root : (ids.get(`${kind}:${row.parentKey}`) ?? null),
           nodeType: row.nodeType,
@@ -360,27 +390,24 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
           sortOrder: row.line,
           costCodeId: null,
         });
-        ids.set(`${kind}:${row.key}`, node.id);
-        counts.added += 1;
-        changes.push({
-          action: `${recordType}.created`,
-          recordType,
-          recordId: node.id,
-          after: { projectId: project.id, path: node.path, nameEn: row.nameEn, nameAr: row.nameAr },
-        });
+        ids.set(identity, id);
+        added.push(row);
+        entries.set(identity, { ...entry, change: 'added' });
         continue;
       }
       // An empty Arabic name in the file is no name given, not an order to remove one.
       const nameAr = row.nameAr ?? existing.nameAr;
-      if (row.nameEn === existing.nameEn && nameAr === existing.nameAr) continue;
-      await service.renameNodeIn(
-        tx,
-        context,
-        existing.id,
-        { nameEn: row.nameEn, nameAr },
-        { projectId: project.id, expectedRowVersion: existing.rowVersion },
-      );
-      counts.renamed += 1;
+      if (row.nameEn === existing.nameEn && nameAr === existing.nameAr) {
+        unchanged.push({ ...entry, change: null });
+        continue;
+      }
+      renames.push({
+        id: existing.id,
+        nameEn: row.nameEn,
+        nameAr,
+        expectedRowVersion: existing.rowVersion,
+      });
+      entries.set(identity, { ...entry, change: 'renamed' });
       changes.push({
         action: `${recordType}.renamed`,
         recordType,
@@ -388,19 +415,34 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
         after: { projectId: project.id, nameEn: row.nameEn, nameAr },
       });
     }
+
+    const made = await service.createManyIn(tx, context, project.id, creates);
+    await service.renameManyIn(tx, context, project.id, renames);
+    const paths = new Map(made.map((node) => [node.id, node.path]));
+    for (const row of added) {
+      const id = ids.get(`${kind}:${row.key}`) ?? '';
+      changes.push({
+        action: `${recordType}.created`,
+        recordType,
+        recordId: id,
+        after: {
+          projectId: project.id,
+          path: paths.get(id),
+          nameEn: row.nameEn,
+          nameAr: row.nameAr,
+        },
+      });
+    }
+    counts.added += added.length;
+    counts.renamed += renames.length;
   }
 
-  // The table takes no write from the runtime role: the function checks and makes the change.
-  const setCompany = (nodeId: string, organisationId: string | null) =>
-    tx.execute(
-      sql`select installation_set_work_package_company(${nodeId}, ${organisationId}, ${project.actorUserId})`,
-    );
-
+  const companies: { node: string; organisation: string | null }[] = [];
   // A node that now has something under it is no longer measured by itself. None has progress.
   const leaves = new Set(plan.leaves);
   for (const [key, node] of plan.trees.wbs.byKey) {
     if (leaves.has(key) || !plan.configs.has(node.id) || plan.measured.has(node.id)) continue;
-    await setCompany(node.id, null);
+    companies.push({ node: node.id, organisation: null });
     changes.push({
       action: 'work_package.company_removed',
       recordType: 'wbs_node',
@@ -408,10 +450,10 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
       after: { projectId: project.id },
     });
   }
-  for (const [key, { organisationId }] of plan.responsible) {
+  for (const [key, { organisationId, line }] of plan.responsible) {
     const nodeId = ids.get(`wbs:${key}`);
     if (nodeId === undefined || plan.configs.get(nodeId) === organisationId) continue;
-    await setCompany(nodeId, organisationId);
+    companies.push({ node: nodeId, organisation: organisationId });
     counts.companiesSet += 1;
     changes.push({
       action: 'work_package.company_set',
@@ -419,13 +461,37 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
       recordId: nodeId,
       after: { projectId: project.id, organisationId },
     });
+    // A work package the file does not name can still be given a company, from one above it.
+    if (!entries.has(`wbs:${key}`)) {
+      const nameEn = plan.trees.wbs.byKey.get(key)?.nameEn;
+      const own = unchanged.findIndex((one) => one.kind === 'wbs' && one.code === key);
+      const [row] = own === -1 ? [] : unchanged.splice(own, 1);
+      entries.set(`wbs:${key}`, {
+        row: row?.row ?? line,
+        kind: 'wbs',
+        code: key,
+        nameEn: row?.nameEn ?? nameEn ?? key,
+        change: 'company',
+      });
+    }
   }
-  return { changes, counts };
+  // The table takes no write from the runtime role: the function checks and makes each change.
+  if (companies.length > 0) {
+    await tx.execute(
+      sql`select installation_set_work_package_company(c.node, c.organisation, ${project.actorUserId})
+          from jsonb_to_recordset(${JSON.stringify(companies)}::jsonb)
+            as c(node uuid, organisation uuid)`,
+    );
+  }
+  const shown = [...entries.values(), ...unchanged.slice(0, UNCHANGED_SHOWN)].toSorted(
+    (a, b) => a.row - b.row,
+  );
+  return { changes, counts, entries: shown };
 }
 
 /** Carries the result of a dry run out of the transaction it rolls back. */
 class DryRun extends Error {
-  constructor(readonly report: StructureReport) {
+  constructor(readonly report: ImportOutcome) {
     super('Dry run: rolled back.');
     this.name = 'DryRun';
   }
@@ -447,7 +513,7 @@ export async function importInto(
   project: Project,
   read: StructureFile,
   { execute, sha256, audit, isCommand = false }: ImportOptions,
-): Promise<StructureReport> {
+): Promise<ImportOutcome> {
   // The command acts for an administrator; on the screen the administrator acts.
   const actor = isCommand
     ? ({ actorType: 'system', actingForId: project.actorUserId } as const)
@@ -460,27 +526,24 @@ export async function importInto(
   const { plan, faults: against } = await check(tx, project, rows);
   const all = [...faults, ...against].toSorted((a, b) => a.line - b.line);
   if (all.length > 0) throw new StructureRefused('FILE_FAULTS', all);
-  const { changes, counts } = await apply(tx, project, plan);
-  for (const change of changes) {
-    await audit.record(tx, {
-      ...actor,
-      ...change,
-      after: { ...change.after },
-    });
-  }
-  if (changes.length > 0) {
-    await audit.record(tx, {
+  const { changes, counts, entries } = await apply(tx, project, plan);
+  const events = changes.map((change) => ({ ...actor, ...change, after: { ...change.after } }));
+  if (events.length > 0) {
+    events.push({
       ...actor,
       action: 'project.structure_imported',
       recordType: 'project',
       recordId: project.id,
       after: { ...counts, fileSha256: sha256 },
     });
+    await audit.recordMany(tx, events);
   }
   const inFile = new Set(rows.map((row) => `${row.kind}:${row.key}`));
   return {
     executed: execute,
     projectId: project.id,
+    entries,
+    exampleRows: read.exampleRows,
     ...counts,
     leavesWithoutCompany: plan.leaves.filter((key) => {
       const id = plan.trees.wbs.byKey.get(key)?.id;
@@ -501,7 +564,7 @@ export async function previewStructure(
   project: Project,
   read: StructureFile,
   options: Omit<ImportOptions, 'execute'>,
-): Promise<StructureReport> {
+): Promise<ImportOutcome> {
   try {
     return await app.withScope(
       { tenantId: project.tenantId, projectId: project.id },

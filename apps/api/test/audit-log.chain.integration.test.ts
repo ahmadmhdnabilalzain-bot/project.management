@@ -23,6 +23,7 @@ const TENANT_D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const TENANT_E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const TENANT_F = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 const TENANT_G = '99999999-9999-4999-8999-999999999999';
+const TENANT_H = '77777777-7777-4777-8777-777777777777';
 const CONCURRENT_WRITERS = 50;
 
 let harness: AuditHarness;
@@ -63,6 +64,21 @@ describe('audit chain', () => {
     const result = await database.withTenant(TENANT_B, (tx) => verifyChain(tx, upper));
 
     expect(result).toMatchObject({ ok: true });
+  });
+
+  it('appends many events at once, in the order given, and the chain verifies', async () => {
+    await appendEvents(TENANT_H, 2);
+    // More than one statement's worth, so that the chain crosses from one to the next.
+    const events = Array.from({ length: 1_200 }, () => userEvent());
+
+    await database.withTenant(TENANT_H, (tx) => writer.recordMany(tx, events));
+    await appendEvents(TENANT_H, 1);
+
+    const rows = await database.withTenant(TENANT_H, (tx) =>
+      tx.select().from(auditEvents).orderBy(asc(auditEvents.seq)),
+    );
+    expect(rows.slice(2, -1).map((row) => row.recordId)).toEqual(events.map((e) => e.recordId));
+    expect(await verify(TENANT_H)).toMatchObject({ ok: true, headSeq: 1_203 });
   });
 
   it('verifies across page boundaries with a small page size', async () => {

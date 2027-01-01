@@ -21,6 +21,8 @@ export interface AuditRecorded {
 
 const LOCK_NAMESPACE = 'pm.audit.chain:';
 const LOCK_KEY_OFFSET = 0;
+/** Far under the 65,535 values one statement can carry. */
+const ROWS_PER_INSERT = 500;
 
 /**
  * A stable signed 64-bit key for the per-tenant advisory lock: the first eight
@@ -55,7 +57,25 @@ export class AuditWriter {
   constructor(readonly now: () => Date = () => new Date()) {}
 
   async record(transaction: TenantTransaction, input: AuditEventInput): Promise<AuditRecorded> {
-    const event = parseAuditEvent(input);
+    const [recorded] = await this.append(transaction, [input]);
+    if (recorded === undefined) throw new Error('The audit event was not appended.');
+    return recorded;
+  }
+
+  /** The same events `record` would append one by one, in this order, in a few statements. */
+  async recordMany(
+    transaction: TenantTransaction,
+    inputs: readonly AuditEventInput[],
+  ): Promise<void> {
+    await this.append(transaction, inputs);
+  }
+
+  private async append(
+    transaction: TenantTransaction,
+    inputs: readonly AuditEventInput[],
+  ): Promise<AuditRecorded[]> {
+    if (inputs.length === 0) return [];
+    const events = inputs.map((input) => parseAuditEvent(input));
     const tenantId = await currentTenant(transaction);
     await transaction.execute(
       sql`select pg_advisory_xact_lock(${chainLockKey(tenantId).toString()}::bigint)`,
@@ -68,30 +88,38 @@ export class AuditWriter {
       .orderBy(desc(auditEvents.seq))
       .limit(1);
 
-    const fields: AuditChainFields = {
-      id: randomUUID(),
-      tenantId,
-      seq: (head?.seq ?? 0) + 1,
-      prevHash: head?.hash ?? AUDIT_GENESIS_HASH,
-      // Millisecond precision, explicitly, so the hashed ISO string equals what timestamptz returns.
-      occurredAt: new Date(Math.trunc(this.now().getTime())),
-      actorType: event.actorType,
-      actorId: event.actorId,
-      actingForId: event.actingForId,
-      action: event.action,
-      recordType: event.recordType,
-      recordId: event.recordId,
-      // Always null: the client IP never goes in the audit log (ADR-0018 O6, T11). The column and
-      // the key in the hash body stay so rows written before this change still verify.
-      ip: null,
-      deviceId: event.deviceId,
-      appVersion: event.appVersion,
-      beforeHash: event.before === undefined ? null : hashState(event.before),
-      afterHash: event.after === undefined ? null : hashState(event.after),
-    };
-    const hash = computeEventHash(fields);
-    await transaction.insert(auditEvents).values({ ...fields, hash });
-    return { seq: fields.seq, hash };
+    let seq = head?.seq ?? 0;
+    let prevHash = head?.hash ?? AUDIT_GENESIS_HASH;
+    const rows = events.map((event) => {
+      seq += 1;
+      const fields: AuditChainFields = {
+        id: randomUUID(),
+        tenantId,
+        seq,
+        prevHash,
+        // Millisecond precision, explicitly, so the hashed ISO string equals what timestamptz returns.
+        occurredAt: new Date(Math.trunc(this.now().getTime())),
+        actorType: event.actorType,
+        actorId: event.actorId,
+        actingForId: event.actingForId,
+        action: event.action,
+        recordType: event.recordType,
+        recordId: event.recordId,
+        // Always null: the client IP never goes in the audit log (ADR-0018 O6, T11). The column and
+        // the key in the hash body stay so rows written before this change still verify.
+        ip: null,
+        deviceId: event.deviceId,
+        appVersion: event.appVersion,
+        beforeHash: event.before === undefined ? null : hashState(event.before),
+        afterHash: event.after === undefined ? null : hashState(event.after),
+      };
+      prevHash = computeEventHash(fields);
+      return { ...fields, hash: prevHash };
+    });
+    for (let from = 0; from < rows.length; from += ROWS_PER_INSERT) {
+      await transaction.insert(auditEvents).values(rows.slice(from, from + ROWS_PER_INSERT));
+    }
+    return rows.map((row) => ({ seq: row.seq, hash: row.hash }));
   }
 }
 

@@ -8,8 +8,17 @@ places"): CSV or Excel, up to 700 KB, with a preview before anything is written.
 is for an operator, and for larger files.
 
 An Excel file is read from its first sheet, as stored values: a formula gives its last result, and a
-cell with a formula error or with more than 1,000 characters refuses the file. A code typed as a number
-loses its leading zeros.
+cell with a formula error or with more than 1,000 characters refuses the file.
+
+**Codes must be text.** A spreadsheet keeps `001` as 1, `1.10` as 1.1 and a date as a day number, so
+a number or a date in `code` or `parent_code` is refused by row. Use the screen's Excel template,
+whose two code columns are formatted as text. A CSV saved from a spreadsheet that has already
+converted a code cannot be told from one that was typed so: read the codes in the preview.
+
+The screen also reads a CSV separated by semicolons, which Excel writes where the decimal mark is a
+comma. A row whose English name starts with `(example)` is not imported. The preview lists every
+node that would change, with its codes as stored. When an import gets no answer, the screen looks up
+whether it was done.
 
 ## Before
 

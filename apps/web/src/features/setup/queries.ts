@@ -4,8 +4,6 @@ import {
   assignProjectRoleRoute,
   createCompanyRoute,
   createProjectRoute,
-  importStructureRoute,
-  previewStructureImportRoute,
   inviteMemberRoute,
   listCompaniesRoute,
   listAssignableRolesRoute,
@@ -35,8 +33,6 @@ import {
   type Participation,
   type Project,
   type SeatCompany,
-  type StructureImported,
-  type StructurePreview,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
@@ -123,7 +119,7 @@ export function useInvitations(scope: ProjectScope, companyId: string, isAllowed
 }
 
 /** Whatever a change answers, what is shown is read again: a refusal may mean it moved on. */
-function useRefresh(scope: ProjectScope) {
+export function useRefresh(scope: ProjectScope) {
   const queries = useQueryClient();
   return () => queries.invalidateQueries({ queryKey: setupKey(scope) });
 }
@@ -388,40 +384,4 @@ export function useLocations(scope: ProjectScope, projectId: string, isWanted: b
       }),
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
-}
-
-/** A large file is checked row by row: longer than an ordinary call. */
-const IMPORT_TIMEOUT_MS = 60_000;
-
-export function useStructureImport(scope: ProjectScope, projectId: string) {
-  const client = useApiClient();
-  const keyFor = useOperationKey();
-  const refresh = useRefresh(scope);
-  const preview = useMutation({
-    mutationFn: async (content: string): Promise<StructurePreview> => {
-      const { data, status } = await client.call(previewStructureImportRoute, {
-        params: { projectId },
-        body: { content },
-        timeoutMs: IMPORT_TIMEOUT_MS,
-      });
-      if (!('faults' in data)) {
-        throw unexpectedAnswer(previewStructureImportRoute.operationId, status);
-      }
-      return data;
-    },
-  });
-  const confirm = useMutation({
-    mutationFn: async (content: string): Promise<StructureImported> => {
-      const { data, status } = await client.call(importStructureRoute, {
-        params: { projectId },
-        body: { content },
-        idempotencyKey: keyFor(['structure', projectId, content]),
-        timeoutMs: IMPORT_TIMEOUT_MS,
-      });
-      if (!('added' in data)) throw unexpectedAnswer(importStructureRoute.operationId, status);
-      return data;
-    },
-    onSettled: refresh,
-  });
-  return { preview, confirm };
 }

@@ -18,6 +18,7 @@ export const STRUCTURE_FAULT_CODES = [
   'REPEATED_COLUMN',
   'TOO_MANY_ROWS',
   'VALUE_COUNT',
+  'NOT_TEXT',
   'DUPLICATE_ROW',
   'BAD_CODE',
   'BAD_PARENT',
@@ -66,11 +67,27 @@ export type StructureFault = z.infer<typeof structureFaultSchema>;
 
 export const MAX_FAULTS_SHOWN = 200;
 
+/** One node as it will be stored, so that a changed code is seen before it is written. */
+export const structureEntrySchema = z.object({
+  row: z.number().int(),
+  kind: z.enum(['wbs', 'location']),
+  /** The codes from the top of the tree, as stored. */
+  code: z.string(),
+  nameEn: z.string(),
+  /** Null for a row that changes nothing. */
+  change: z.enum(['added', 'renamed', 'company']).nullable(),
+});
+export type StructureEntry = z.infer<typeof structureEntrySchema>;
+
 export const structurePreviewSchema = z.object({
   ...counts,
   /** The first faults; `faultCount` says how many there are. With any, nothing can be imported. */
   faults: z.array(structureFaultSchema).max(MAX_FAULTS_SHOWN),
   faultCount: z.number().int(),
+  /** Every node that changes, and the first rows that do not, in the order of the file. */
+  entries: z.array(structureEntrySchema),
+  /** Rows of the template left in the file, which are not imported. */
+  exampleRows: z.number().int(),
 });
 export type StructurePreview = z.infer<typeof structurePreviewSchema>;
 
