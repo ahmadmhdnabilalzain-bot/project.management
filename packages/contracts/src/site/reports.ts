@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { scanForMoney } from '../money-guard/scan.js';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../routes.js';
@@ -187,12 +188,25 @@ const workLineFields = {
   uom: moneyFreeText(z.string().trim().min(1).max(20)).nullish(),
 };
 
-export const addDsrWorkLineRequestSchema = z.strictObject({
-  clientId: z.uuid().optional(),
-  ...workLineFields,
-});
+/** Each field is guarded alone; together they could still say a price (`5000` and `AED`). */
+const isNoPrice = (
+  {
+    quantityDone,
+    uom,
+  }: { quantityDone?: number | null | undefined; uom?: string | null | undefined },
+  context: z.RefinementCtx,
+): void => {
+  if (quantityDone === null || quantityDone === undefined || !uom) return;
+  if (!scanForMoney(`${String(quantityDone)} ${uom}`).clean) {
+    context.addIssue({ code: 'custom', path: ['uom'], message: 'A unit of work, not of money.' });
+  }
+};
 
-export const updateDsrWorkLineRequestSchema = z.strictObject(workLineFields);
+export const addDsrWorkLineRequestSchema = z
+  .strictObject({ clientId: z.uuid().optional(), ...workLineFields })
+  .superRefine(isNoPrice);
+
+export const updateDsrWorkLineRequestSchema = z.strictObject(workLineFields).superRefine(isNoPrice);
 
 export const addDsrEvidenceRequestSchema = z.strictObject({
   attachmentId: z.uuid(),
