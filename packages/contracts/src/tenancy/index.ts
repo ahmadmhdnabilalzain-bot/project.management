@@ -9,6 +9,7 @@ import {
   partyTypeSchema,
   specialismSchema,
 } from './party-catalogue.js';
+import { EMIRATES } from './register-values.js';
 
 /**
  * Tenancy contracts (spec 01 §3, §4.2, §5.5): organisations, users, memberships,
@@ -16,6 +17,7 @@ import {
  */
 
 export * from './party-catalogue.js';
+export * from './register-values.js';
 
 export const PARTICIPANT_STATUSES = ['invited', 'active', 'suspended', 'removed'] as const;
 export const participantStatusSchema = z.enum(PARTICIPANT_STATUSES);
@@ -33,15 +35,6 @@ export const LOCALES = ['en', 'ar'] as const;
 export const localeSchema = z.enum(LOCALES);
 export type Locale = z.infer<typeof localeSchema>;
 
-export const EMIRATES = [
-  'abu_dhabi',
-  'dubai',
-  'sharjah',
-  'ajman',
-  'umm_al_quwain',
-  'ras_al_khaimah',
-  'fujairah',
-] as const;
 export const emirateSchema = z.enum(EMIRATES);
 export type Emirate = z.infer<typeof emirateSchema>;
 

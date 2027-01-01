@@ -10,7 +10,7 @@ attendance_review:view	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ball_in_court:read	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
 client_decision:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:close	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-client_decision:create	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+client_decision:create	x	x	-	x	x	-	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:edit	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:submit	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:view	x	x	-	x	x	x	x	x	x	-	-	-	-	-	x	x	-	-	-	-	-	-
@@ -220,10 +220,10 @@ taxinvoice:issue	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 taxinvoice:review	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 taxinvoice:view	x	x	-	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 tender_package:cancel	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-tender_package:create	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-tender_package:edit	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:create	.	.	.	x	-	-	-	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:edit	.	.	.	x	-	-	-	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 tender_package:issue	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-tender_package:view	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:view	x	x	-	x	x	x	x	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:certify	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:create	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.

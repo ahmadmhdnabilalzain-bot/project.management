@@ -471,6 +471,49 @@ describe('the options of a decision', () => {
   });
 });
 
+describe('what holds under a second request', () => {
+  const marble = (id: string, key: string = randomUUID()) =>
+    call('manager', 'POST', `${BASE}/${id}/options`, {
+      body: { labelEn: 'Marble', lang: 'en' },
+      key,
+    });
+
+  it('asks for the right again when a key is repeated', async () => {
+    const { id } = await draft('manager', { disciplineCode: 'ARC', category: 'scope_choice' });
+    const key = randomUUID();
+    expect((await marble(id, key)).statusCode).toBe(201);
+    await limit('["MEP"]');
+    try {
+      const again = await marble(id, key);
+      expect(again.statusCode, again.body).toBeGreaterThanOrEqual(400);
+    } finally {
+      await limit('"all"');
+    }
+  });
+
+  it('numbers options added at the same time one after the other', async () => {
+    const { id } = await draft();
+
+    const answers = await Promise.all([1, 2, 3, 4, 5].map(() => marble(id)));
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([201, 201, 201, 201, 201]);
+    const { options } = await read('manager', id);
+    expect(options.map((option) => option.optionNo)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('does not name a company that is suspended on the project', async () => {
+    const status = (value: string) =>
+      run(`update participants set status = $2 where organisation_id = $1`, [IDS.client, value]);
+    await status('suspended');
+    try {
+      const response = await create('manager');
+      expect(response.statusCode, response.body).toBe(422);
+    } finally {
+      await status('active');
+    }
+  });
+});
+
 describe('the links of a decision', () => {
   const rfi = async () => {
     const response = await call('engineer', 'POST', '/rfis', {
@@ -623,6 +666,26 @@ describe('the files of a decision', () => {
 
     const removed = await call('manager', 'DELETE', `${BASE}/${id}/options/${option?.id}`);
     expect(removed.json<DecisionDetail>().files).toEqual([]);
+  });
+
+  it('cannot be given a role, by any writer, for a file or an option of another decision', async () => {
+    const mine = await draft();
+    const other = await draft();
+    const foreignFile = await uploaded(other.id);
+    const [foreignOption] = (await withOption(other.id)).options;
+    const insert = (attachmentId: string, optionId: string | null) =>
+      run(
+        `insert into client_decision_files
+           (tenant_id, project_id, decision_id, attachment_id, role, option_id, created_by)
+         select tenant_id, project_id, id, $2, 'decision_support', $3, created_by
+           from client_decisions where id = $1`,
+        [mine.id, attachmentId, optionId],
+      );
+
+    await expect(insert(foreignFile, null)).rejects.toThrow('client_decision_files_attachment_fk');
+    await expect(insert(await uploaded(mine.id), foreignOption?.id ?? null)).rejects.toThrow(
+      'client_decision_files_option_fk',
+    );
   });
 
   it('refuse a file that hangs on another decision', async () => {

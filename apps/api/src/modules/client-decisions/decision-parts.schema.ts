@@ -23,6 +23,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { grtAttachments } from '../../platform/database/schema/attachments.js';
 import { inList, tenantIdColumn } from '../../platform/database/schema/common.js';
 import { currentProjectId } from '../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../platform/database/schema/current-tenant.js';
@@ -66,6 +67,7 @@ export const clientDecisionOptions = pgTable(
     ...createdColumns(),
   },
   (table) => [
+    unique('client_decision_options_decision_id_uq').on(table.tenantId, table.decisionId, table.id),
     foreignKey({
       name: 'client_decision_options_decision_fk',
       columns: [table.tenantId, table.projectId, table.decisionId],
@@ -171,9 +173,18 @@ export const clientDecisionFiles = pgTable(
       foreignColumns: [clientDecisions.tenantId, clientDecisions.projectId, clientDecisions.id],
     }),
     foreignKey({
+      name: 'client_decision_files_attachment_fk',
+      columns: [table.tenantId, table.decisionId, table.attachmentId],
+      foreignColumns: [grtAttachments.tenantId, grtAttachments.recordId, grtAttachments.id],
+    }),
+    foreignKey({
       name: 'client_decision_files_option_fk',
-      columns: [table.optionId],
-      foreignColumns: [clientDecisionOptions.id],
+      columns: [table.tenantId, table.decisionId, table.optionId],
+      foreignColumns: [
+        clientDecisionOptions.tenantId,
+        clientDecisionOptions.decisionId,
+        clientDecisionOptions.id,
+      ],
     }),
     foreignKey({
       name: 'client_decision_files_created_by_fk',
