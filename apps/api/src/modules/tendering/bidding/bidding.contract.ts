@@ -81,3 +81,36 @@ export const getBidderTenderRoute = defineRoute({
     404: problem('Not found, or a tender the caller’s company is not invited to.'),
   },
 });
+
+export const invitationAnswerSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(['acknowledged', 'declined']),
+  respondedAt: instant,
+});
+export type InvitationAnswerResponse = z.infer<typeof invitationAnswerSchema>;
+
+const answerRoute = <const Id extends string>(operationId: Id, word: string, summary: string) =>
+  defineRoute({
+    operationId,
+    method: 'post',
+    path: `${BASE}/{tenderId}/invitation/${word}`,
+    summary,
+    tags,
+    responses: {
+      200: { description: 'The answer on record.', schema: invitationAnswerSchema },
+      ...common,
+      404: problem('Not found, or no open invitation of the caller’s company.'),
+      422: problem('INVITATION_ALREADY_ANSWERED or BID_DEADLINE_PASSED.'),
+    },
+  });
+
+export const acknowledgeInvitationRoute = answerRoute(
+  'acknowledgeTenderInvitation',
+  'acknowledge',
+  'Acknowledge the invitation to a tender',
+);
+export const declineInvitationRoute = answerRoute(
+  'declineTenderInvitation',
+  'decline',
+  'Decline the invitation to a tender',
+);

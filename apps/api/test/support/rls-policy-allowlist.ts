@@ -282,6 +282,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §3, tender design 7.2: the definer functions of the bidder routes read within the transaction tenant and choose their own rows.',
   },
+  'public.tender_invitations.definer_write': {
+    roles: ['pm_tender_party'],
+    command: 'UPDATE',
+    reason:
+      "RULINGS §3, tender design 5.3: `answer_bidder_invitation` records an answer within the transaction tenant, on the caller company's own row.",
+  },
   'public.tender_party.definer_scope': {
     roles: ['pm_tender_party'],
     command: 'ALL',

@@ -8,6 +8,13 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { MAX_BOQ_ITEMS } from '../package/package.contract.js';
 import { PackageRepository } from '../package/package.repository.js';
 
+export interface InvitationAnswer extends Record<string, unknown> {
+  readonly id: string;
+  readonly status: string;
+  readonly respondedAt: string | Date | null;
+  readonly outcome: 'answered' | 'unchanged' | 'already' | 'late';
+}
+
 export interface MyInvitation extends Record<string, unknown> {
   readonly invitationId: string;
   readonly tenderId: string;
@@ -26,6 +33,17 @@ export interface MyInvitation extends Record<string, unknown> {
  */
 export class BiddingRepository {
   constructor(private readonly packages = new PackageRepository()) {}
+
+  /** Under `withBidderScope`: the company's own invitation to the tender of the scope. */
+  async answer(
+    tx: TenantTransaction,
+    answer: 'acknowledged' | 'declined',
+  ): Promise<InvitationAnswer | undefined> {
+    const { rows } = await tx.execute<InvitationAnswer>(sql`
+      select invitation_id as "id", answer as "status", answered_at as "respondedAt", outcome
+        from answer_bidder_invitation(${answer})`);
+    return rows[0];
+  }
 
   async invitations(tx: TenantTransaction): Promise<readonly MyInvitation[]> {
     const result = await tx.execute<MyInvitation>(sql`

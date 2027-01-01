@@ -151,6 +151,10 @@ const BIDDER_ROUTES: Readonly<Record<string, string>> = {
     'bidder_invitations(): the tenant and the company of the session, never of the request.',
   'BiddingController.tender':
     'withBidderScope: the transaction runs as pm_bidder, whose grants and policies are the check.',
+  'BiddingController.acknowledge':
+    'answer_bidder_invitation(): only the open invitation of the session’s company can be answered.',
+  'BiddingController.decline':
+    'answer_bidder_invitation(): only the open invitation of the session’s company can be answered.',
 };
 
 /** Routes whose answer holds a link through which no file leaves, each with why. */
@@ -187,7 +191,7 @@ function routesOf(controller: Type<unknown>): Route[] {
       name: `${controller.name}.${key}`,
       isPublic: Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true,
       inService: Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) === true,
-      isBidder: Reflect.getMetadata(BIDDER_ROUTE_KEY, handler) === true,
+      isBidder: Reflect.getMetadata(BIDDER_ROUTE_KEY, handler) !== undefined,
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||

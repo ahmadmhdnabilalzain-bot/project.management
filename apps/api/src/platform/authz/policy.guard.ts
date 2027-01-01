@@ -24,7 +24,7 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
 import { ALLOWED_WHILE_SUSPENDED_KEY } from './allowed-while-suspended.decorator.js';
-import { BIDDER_ROUTE_KEY } from './bidder-route.decorator.js';
+import { BIDDER_ROUTE_KEY, type BidderWrite } from './bidder-route.decorator.js';
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
@@ -119,8 +119,11 @@ export class PolicyGuard implements CanActivate {
       REFUSAL_VISIBILITY_KEY,
       context.getHandler(),
     );
-    const bidder =
-      this.reflector.get<boolean | undefined>(BIDDER_ROUTE_KEY, context.getHandler()) === true;
+    const bidderRoute = this.reflector.get<true | BidderWrite | undefined>(
+      BIDDER_ROUTE_KEY,
+      context.getHandler(),
+    );
+    const bidder = bidderRoute !== undefined;
     await this.source?.authenticate(request, {
       bidder,
       ownData: requirement === undefined && ownData !== undefined,
@@ -160,10 +163,14 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     if (bidder) {
-      // Writing comes with the routes that need it, each with its own checks.
-      if (!SAFE_METHODS.has(request.method)) throw this.misconfigured(context);
-      this.assertModuleOn(principal, BIDDER_MODULE_PERMISSION);
-      this.logDecision(principal, BIDDER_MODULE_PERMISSION, {
+      // A write opens only where the route names what it writes.
+      const write = bidderRoute === true ? undefined : bidderRoute;
+      if (!SAFE_METHODS.has(request.method) && write === undefined) {
+        throw this.misconfigured(context);
+      }
+      const permission = write ?? BIDDER_MODULE_PERMISSION;
+      this.assertModuleOn(principal, permission);
+      this.logDecision(principal, permission, {
         effect: 'allow',
         visibility: 'visible',
         reason: ReasonCode.Allowed,

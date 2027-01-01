@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import type { DecideOptions } from '@pm/policy';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { Database } from '../../platform/database/database.js';
 import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -11,6 +12,7 @@ import { NumberingService } from '../../platform/numbering/index.js';
 import { ProjectStages } from '../../platform/project-stages/project-stages.js';
 import { BiddingController } from './bidding/bidding.controller.js';
 import { BiddingRepository } from './bidding/bidding.repository.js';
+import { InvitationAnswerService } from './bidding/invitation-answer.service.js';
 import { InvitationController } from './invitations/invitation.controller.js';
 import { InvitationRepository } from './invitations/invitation.repository.js';
 import { InvitationService } from './invitations/invitation.service.js';
@@ -43,6 +45,12 @@ import { TenderService } from './tendering.service.js';
   ],
   providers: [
     { provide: BiddingRepository, useFactory: () => new BiddingRepository() },
+    {
+      provide: InvitationAnswerService,
+      inject: [Database, BiddingRepository, AuditWriter],
+      useFactory: (database: Database, repository: BiddingRepository, audit: AuditWriter) =>
+        new InvitationAnswerService(database, repository, audit),
+    },
     { provide: TenderRepository, useFactory: () => new TenderRepository() },
     {
       provide: TenderAccess,

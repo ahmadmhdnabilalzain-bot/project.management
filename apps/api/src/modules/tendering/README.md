@@ -32,6 +32,9 @@ company from the session, never from the request.
 - `GET .../tenders/{tenderId}/bidding` runs `withBidderScope`: the transaction switches to the role
   `pm_bidder`, whose grants in the migration are the whole list of what a bidder can reach. It sees
   its own invitation, never another company's.
+- `POST .../invitation/acknowledge` and `/decline` call `answer_bidder_invitation()` in that scope,
+  then leave the bidder's role (`leaveBidderRole`) to write the audit event. A write route names its
+  permission in `@BidderRoute`; without one the guard opens reads only.
 
 To give a bidder something new, grant the columns and add a `bidder_scope` policy in
 `bidder-policies.ts`. `tendering-bidder-database.integration.test.ts` fails on any table the role

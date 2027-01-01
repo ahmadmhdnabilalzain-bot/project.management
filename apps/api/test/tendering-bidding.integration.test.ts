@@ -25,6 +25,7 @@ let desertUser: Browser;
 let uninvitedUser: Browser;
 let tenderId: string;
 let draftId: string;
+let issuing: ReturnType<typeof issuedTender>;
 
 beforeAll(async () => {
   world = await provisionTenderWorld('design');
@@ -39,9 +40,9 @@ beforeAll(async () => {
   gulfUser = await signedIn(gulf);
   desertUser = await signedIn(desert);
   uninvitedUser = await signedIn(await people.organisation('Coast Works'));
-  const prepare = issuedTender(world);
-  tenderId = await prepare.issued([gulf, desert]);
-  draftId = await prepare.drafted([gulf]);
+  issuing = issuedTender(world);
+  tenderId = await issuing.issued([gulf, desert]);
+  draftId = await issuing.drafted([gulf]);
 });
 
 afterAll(async () => {
@@ -176,6 +177,83 @@ describe('an invited company', () => {
     expect((await desertUser.request('GET', bidding(tenderId))).statusCode).toBe(404);
     expect(await mine(desertUser)).toEqual([]);
     await set('invited');
+  });
+});
+
+describe('an invited company answers its invitation', () => {
+  const answer = (browser: Browser, id: string, word: 'acknowledge' | 'decline') =>
+    browser.csrf('POST', `${tendersUrl()}/${id}/invitation/${word}`);
+  const audited = (recordId: string) =>
+    world.run<{ action: string }>(
+      `select action from audit_event where record_id = $1 and action <> 'tender.invited'`,
+      [recordId],
+    );
+  const answered = (response: Awaited<ReturnType<typeof answer>>) => {
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<{ id: string; status: string; respondedAt: string }>();
+  };
+  const refused = (response: Awaited<ReturnType<typeof answer>>) => [
+    response.statusCode,
+    response.json<{ code: string }>().code,
+  ];
+  let open: string;
+
+  beforeAll(async () => {
+    open = await issuing.issued([gulf, desert]);
+  });
+
+  it('acknowledges it, once and on record, and says so when asked again', async () => {
+    const first = answered(await answer(gulfUser, open, 'acknowledge'));
+    const again = answered(await answer(gulfUser, open, 'acknowledge'));
+
+    expect(first.status).toBe('acknowledged');
+    expect(again).toEqual(first);
+    expect(await audited(first.id)).toEqual([{ action: 'tender.invitation_acknowledged' }]);
+    const read = await gulfUser.request('GET', bidding(open));
+    expect(read.json()).toMatchObject({ invitation: { status: 'acknowledged' } });
+    const other = await desertUser.request('GET', bidding(open));
+    expect(other.json()).toMatchObject({ invitation: { status: 'invited' } });
+  });
+
+  it('does not take the other answer afterwards', async () => {
+    const response = await answer(gulfUser, open, 'decline');
+
+    expect(refused(response)).toEqual([422, 'INVITATION_ALREADY_ANSWERED']);
+  });
+
+  it('declines it, and then no longer reads the tender', async () => {
+    const declined = answered(await answer(desertUser, open, 'decline'));
+
+    expect(declined.status).toBe('declined');
+    expect(await audited(declined.id)).toEqual([{ action: 'tender.invitation_declined' }]);
+    expect((await desertUser.request('GET', bidding(open))).statusCode).toBe(404);
+    expect((await mine(desertUser)).map((row) => row.tenderId)).not.toContain(open);
+    expect((await answer(desertUser, open, 'acknowledge')).statusCode).toBe(404);
+  });
+
+  it('cannot answer after the deadline', async () => {
+    const late = await issuing.issued([gulf]);
+    // An issued tender does not change (a trigger), so the clock is moved past it this way.
+    await world.run(`begin; set local session_replication_role = replica;
+      update tenders set bid_deadline = now() - interval '1 second' where id = '${late}'; commit`);
+
+    const response = await answer(gulfUser, late, 'acknowledge');
+
+    expect(refused(response)).toEqual([422, 'BID_DEADLINE_PASSED']);
+  });
+
+  it('is the only one who can: nobody else has an invitation to answer', async () => {
+    const strangers = [
+      uninvitedUser,
+      world.members.consultant.browser,
+      world.members.developer.browser,
+      world.members.runner.browser,
+    ];
+    for (const browser of strangers) {
+      expect((await answer(browser, open, 'acknowledge')).statusCode).toBe(404);
+    }
+    expect((await answer(gulfUser, draftId, 'acknowledge')).statusCode).toBe(404);
+    expect((await answer(new Browser(world.app), open, 'decline')).statusCode).toBe(401);
   });
 });
 

@@ -189,6 +189,8 @@ export const tenderInvitations = pgTable(
     status: text('status', { enum: INVITATION_STATUSES }).notNull().default('invited'),
     invitedBy: uuid('invited_by').notNull(),
     invitedAt: timestamp('invited_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    // When the company acknowledged or declined.
+    respondedAt: timestamp('responded_at', { withTimezone: true, precision: 3 }),
   },
   (table) => [
     // One organisation bids once per tender; a joint venture is one organisation.
@@ -211,6 +213,13 @@ export const tenderInvitations = pgTable(
     check('tender_invitations_status_valid', inList(table.status, INVITATION_STATUSES)),
     ...tenderChildPolicies(table),
     bidderReadsOwnInvitation(table),
+    // `answer_invitation` records the company's acknowledgement or refusal.
+    pgPolicy('definer_write', {
+      for: 'update',
+      to: pmTenderParty,
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
     pgPolicy('definer_read', {
       for: 'select',
       to: pmTenderParty,

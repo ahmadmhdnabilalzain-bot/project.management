@@ -137,6 +137,8 @@ const WITH_SCOPE_CALLERS = [
   // An invited company: the tenant and the company of the session, the project and tender of the
   // path. A bidder's read switches to `pm_bidder`, whose policies check the invitation.
   'modules/tendering/bidding/bidding.controller.ts',
+  // The same bidder scope, handed on by that controller, for the company's answer to its invitation.
+  'modules/tendering/bidding/invitation-answer.service.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
@@ -236,6 +238,8 @@ const PARTY_BINDING_FILES = [
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal, never one from the request.
   'modules/tendering/bidding/bidding.controller.ts',
+  // Passes on the scope that controller built.
+  'modules/tendering/bidding/invitation-answer.service.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/forms/idempotent-create.ts',
   // Gives the idempotency service the principal's organisation, never one from the request.
@@ -398,7 +402,9 @@ function filesMatching(pattern: RegExp): string[] {
 
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
-    expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+    expect(filesMatching(/\bwith(Bidder)?Scope(<[^(]*)?\(/)).toEqual(
+      [...WITH_SCOPE_CALLERS].sort(),
+    );
   });
 
   // The list of writers, and the worker's job that files a generated file.

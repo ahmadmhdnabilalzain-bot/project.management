@@ -72,6 +72,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.stageGateClosed]: 'Stage Gate Closed',
   [PROBLEM_CODES.stageTransitionBlocked]: 'Stage Change Not Allowed',
   [PROBLEM_CODES.tenderNotDraft]: 'Tender Is Not a Draft',
+  [PROBLEM_CODES.invitationAlreadyAnswered]: 'Invitation Already Answered',
+  [PROBLEM_CODES.bidDeadlinePassed]: 'Bid Deadline Passed',
   [PROBLEM_CODES.tenderPackageEmpty]: 'Tender Package Incomplete',
   [PROBLEM_CODES.itemNotIssuedForTender]: 'Item Not Issued for Tender',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
