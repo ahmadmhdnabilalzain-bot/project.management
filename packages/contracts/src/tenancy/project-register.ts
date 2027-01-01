@@ -103,6 +103,7 @@ export const participationSchema = z.object({
   participantId: z.uuid(),
   organisationId: z.uuid(),
   organisationName: z.string(),
+  organisationNameAr: z.string().nullable(),
   partyType: z.enum(PARTY_TYPES),
   status: z.enum(PARTICIPANT_STATUSES),
   isHost: z.boolean(),

@@ -76,6 +76,7 @@ const toParticipation = (
   participantId: row.id,
   organisationId: row.organisationId,
   organisationName: row.organisationName,
+  organisationNameAr: row.organisationNameAr,
   partyType: row.partyType as Participation['partyType'],
   status: row.status as Participation['status'],
   isHost: row.isHost,

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { testUser } from '../../test/fake-api';
 import {
+  company,
   fakeSetup,
   GUEST_ID,
   HOST_ADMINISTRATOR,
@@ -50,6 +51,69 @@ describe('projects', () => {
         body: { organisationId: GUEST_ID, partyType: 'main_contractor' },
       },
     ]);
+  });
+
+  it('offers no part that the company already holds', async () => {
+    await open(
+      projectPage,
+      fakeSetup({
+        companies: [
+          company(),
+          company({
+            id: GUEST_ID,
+            legalNameEn: 'Gulf Build',
+            isHost: false,
+            partyTypes: ['main_contractor', 'enabling_contractor'],
+          }),
+        ],
+        participations: [participation()],
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Appoint a company' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Company/), GUEST_ID);
+
+    const part = within(dialog).getByLabelText(/part on the project/);
+    expect(within(part).queryByRole('option', { name: 'Main contractor' })).toBeNull();
+    expect(part).toHaveValue('enabling_contractor');
+  });
+
+  it('says so when the company holds every part it has', async () => {
+    const server = fakeSetup({ participations: [participation()] });
+    await open(projectPage, server);
+    await userEvent.click(await screen.findByRole('button', { name: 'Appoint a company' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Company/), GUEST_ID);
+
+    expect(within(dialog).getByText(/already holds every part/)).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(server.sent('appointCompany')).toEqual([]);
+  });
+
+  it('offers a part again once the appointment was removed', async () => {
+    await open(
+      projectPage,
+      fakeSetup({ participations: [participation({ status: 'removed', waitingFor: null })] }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Appoint a company' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Company/), GUEST_ID);
+
+    expect(within(dialog).getByLabelText(/part on the project/)).toHaveValue('main_contractor');
+  });
+
+  it.each([
+    ['the list', projectPage, 'link'],
+    ["one company's page", `${projectPage}/companies/${participation().participantId}`, 'heading'],
+  ] as const)('names a company in Arabic on %s', async (_, path, role) => {
+    const server = fakeSetup({ participations: [participation()] });
+    await renderApp({
+      path,
+      user: HOST_ADMINISTRATOR,
+      apiClient: server.client,
+      language: 'ar',
+    });
+    expect(await screen.findByRole(role, { name: 'الخليج للبناء' })).toBeInTheDocument();
   });
 
   it('activates a company only when it is ready', async () => {

@@ -27,6 +27,10 @@ screen offers only what the signed-in person was told they may do.
   in no cache and no address.
 - The invited address is not stored, so "send again" asks for it.
 - Every step that takes something away opens a dialog with one plain sentence saying what happens.
+- Escape, the backdrop and the close button ask before they throw away what was entered. This is the
+  shared dialog's behaviour, so every form has it; filter dialogs, which apply at once, do not.
+- Appointing offers only the parts a company does not hold yet. Send again shows on another company's
+  page for an administrator's invitation only.
 - A refusal shows the words of its problem code. The server's own English text is not shown.
 - English and Arabic; Arabic addresses people in the plural. Widths 834 and 1440.
 - Colours, type and spacing come from the tokens of the current look, by name.

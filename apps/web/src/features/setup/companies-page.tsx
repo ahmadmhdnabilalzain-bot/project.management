@@ -83,12 +83,13 @@ export function CompaniesPage() {
           emptyState={<EmptyState title={t('companies.empty')} headingLevel={2} />}
         />
       )}
-      <CompanyDialog
-        isOpen={isAdding}
-        onClose={() => {
-          setAdding(false);
-        }}
-      />
+      {isAdding && (
+        <CompanyDialog
+          onClose={() => {
+            setAdding(false);
+          }}
+        />
+      )}
     </>
   );
 }

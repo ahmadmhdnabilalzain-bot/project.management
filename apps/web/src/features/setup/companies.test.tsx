@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { refusal, testUser } from '../../test/fake-api';
+import { refusal, TEST_ORGANISATION_ID, testUser } from '../../test/fake-api';
 import { fakeSetup, GUEST_ID, HOST_ADMINISTRATOR, invitation, member } from '../../test/fake-setup';
 import { seriousViolations } from '../../test/axe';
 import { renderApp } from '../../test/render-app';
@@ -29,6 +29,32 @@ describe('the register of companies', () => {
       { body: { legalNameEn: 'New Works', partyTypes: ['main_contractor'], legalNameAr: null } },
     ]);
     expect(server.sent('createCompany')[0]?.idempotencyKey).toBeDefined();
+  });
+
+  it('is not left stuck when closed while it saves', async () => {
+    const server = fakeSetup({ holds: 'createCompany' });
+    await open('/set-up/companies', server);
+    const add = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a company' }));
+      return screen.getByRole('dialog');
+    };
+    const save = async (dialog: HTMLElement) => {
+      await userEvent.type(within(dialog).getByLabelText(/Name in English/), 'New Works');
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Main contractor' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    };
+    const first = await add();
+    await save(first);
+
+    // Escape does nothing while the request is on its way, and there is no close button.
+    fireEvent(first, new Event('cancel', { cancelable: true }));
+    expect(first).toHaveAttribute('open');
+    expect(within(first).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await userEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+
+    const again = await add();
+    expect(within(again).getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(within(again).getByLabelText(/Name in English/)).toHaveValue('');
   });
 
   it('offers no new company to a person without that permission', async () => {
@@ -88,7 +114,9 @@ describe('one company', () => {
   });
 
   it('asks for the address again to send a new link', async () => {
-    const server = fakeSetup({ invitations: [invitation()] });
+    const server = fakeSetup({
+      invitations: [invitation({ companyRoles: ['organisation_admin'] })],
+    });
     await open(guestPage, server);
     await userEvent.click(await screen.findByRole('button', { name: 'Send again' }));
     const dialog = screen.getByRole('dialog');
@@ -99,6 +127,35 @@ describe('one company', () => {
     expect(server.sent('renewCompanyInvitation')).toMatchObject([
       { params: { invitationId: invitation().invitationId }, body: { email: 'sara@example.test' } },
     ]);
+  });
+
+  it("offers a new link only for the administrator's invitation on another company's page", async () => {
+    const server = fakeSetup({
+      invitations: [
+        invitation({ companyRoles: ['organisation_admin'] }),
+        invitation({
+          invitationId: '0190c7a1-0000-7000-8000-0000000000d9',
+          displayName: 'Hadi Karim',
+        }),
+      ],
+    });
+    await open(guestPage, server);
+    const row = (name: string) => screen.getByText(name).closest('tr') ?? document.body;
+    await screen.findByText('Hadi Karim');
+
+    expect(within(row('Sara Nasser')).getByRole('button', { name: 'Send again' })).toBeVisible();
+    expect(
+      within(row('Hadi Karim')).queryByRole('button', { name: 'Send again' }),
+    ).not.toBeInTheDocument();
+    expect(within(row('Hadi Karim')).getByRole('button', { name: 'Withdraw' })).toBeVisible();
+  });
+
+  it("offers a new link for every open invitation on the person's own company", async () => {
+    await open(
+      `/set-up/companies/${TEST_ORGANISATION_ID}`,
+      fakeSetup({ invitations: [invitation()] }),
+    );
+    expect(await screen.findByRole('button', { name: 'Send again' })).toBeVisible();
   });
 
   it('says what a removal takes before it is made', async () => {

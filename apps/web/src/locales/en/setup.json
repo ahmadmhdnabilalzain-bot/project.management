@@ -132,7 +132,8 @@
     "part": "Their part on the project",
     "contract": "Contract reference (optional)",
     "choose": "Choose…",
-    "missing": "Choose the company and their part."
+    "missing": "Choose the company and their part.",
+    "allHeld": "This company already holds every part it has on this project."
   },
   "seats": {
     "caption": "People of this company on the project",
