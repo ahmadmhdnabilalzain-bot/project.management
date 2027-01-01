@@ -93,7 +93,7 @@ def build(request: ImagesRequest, publish: Publisher, tool: Tool) -> None:
 
 def _bake(checkout: Path, request: ImagesRequest) -> list[str]:
     """Bake runs from wherever this does, so it is told the checkout's file and its context."""
-    command = ["docker", "buildx", "bake"]
+    command = ["docker", "buildx", "bake", "--allow", f"fs.read={checkout}"]
     for file in (checkout / BAKE_FILE, *request.overrides):
         command += ["--file", str(file)]
     command.append("--load")

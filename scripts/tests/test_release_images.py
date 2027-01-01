@@ -87,6 +87,8 @@ class ImagesTests(unittest.TestCase):
         files = [bake[i + 1] for i, word in enumerate(bake) if word == "--file"]
         context = next(word for word in bake if word.startswith("*.context=")).split("=", 1)[1]
         self.assertEqual(files, [f"{context}/scripts/ci/docker-bake.hcl", "/mirror.hcl"])
+        # Bake refuses a folder outside the one it runs in unless it is named.
+        self.assertIn(f"fs.read={context}", bake)
 
     def test_the_images_are_built_from_the_commit_alone(self) -> None:
         # Ignored files do not make a checkout dirty, and would still travel into an image.
