@@ -213,7 +213,9 @@
     "NOT_ACCEPTED": "The company's administrator has not signed in yet.",
     "COMPANY_DECIDES_ITSELF": "This company's own administrators do this.",
     "SEATS_HELD": "This person has seats on projects. End the seats first, then send again.",
-    "PROJECT_CODE_TAKEN": "Another project already has this code."
+    "PROJECT_CODE_TAKEN": "Another project already has this code.",
+    "SECURITY_ENDED": "This record has ended and can no longer be changed.",
+    "SECURITY_EXTENSION_NOT_LATER": "The new expiry date has to be after the present one."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",

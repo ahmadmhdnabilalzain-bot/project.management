@@ -4,6 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { DEMO_CLAIMS } from '../src/modules/payment-claims/demo-claims.js';
 import { seedDemoPaymentClaims } from '../src/modules/payment-claims/demo-seed.js';
+import { DEMO_BONDS, DEMO_POLICIES } from '../src/modules/securities/demo-securities.js';
+import { seedDemoSecurities } from '../src/modules/securities/demo-seed.js';
+import { systemClock } from '../src/platform/events/clock.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { CalendarService } from '../src/platform/calendar/calendar.service.js';
 import { DrizzleCalendarSettings } from '../src/platform/calendar/drizzle-calendar-settings.js';
@@ -120,6 +123,7 @@ interface SeedContract {
 
 let world: Awaited<ReturnType<typeof startContractApp>>;
 let seed: () => Promise<void>;
+let organisations: ReadonlyMap<string, string>;
 let companyOfParticipant: ReadonlyMap<string, string>;
 
 /** The numbers the register would have given them in this order, on the project's code. */
@@ -150,6 +154,7 @@ beforeAll(async () => {
       [id, TENANT, PROJECT, partyType, accessMode],
     );
   }
+  organisations = organisationIds;
   companyOfParticipant = new Map([...organisationIds].map(([reference, id]) => [id, reference]));
   seed = () =>
     seedDemoContracts(
@@ -362,5 +367,41 @@ describe('the demo payment claims', () => {
       'select count(*)::int as n from payment_claim_amount',
     );
     expect(amounts?.n).toBe(DEMO_CLAIMS.length);
+  });
+});
+
+describe('the demo bonds and insurance', () => {
+  it('are seeded once, each under its contractor’s contract, with their amounts', async () => {
+    const seedSecurities = () =>
+      seedDemoSecurities(
+        {
+          database: world.database,
+          audit: new AuditWriter(),
+          moneyGuard: new MoneyGuard({ warn: () => undefined }),
+          clock: systemClock,
+        },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: organisations,
+        },
+      );
+
+    await seedSecurities();
+    await seedSecurities();
+
+    const [counts] = await world.rows<Record<string, number>>(
+      `select (select count(*) from bond)::int as bonds,
+              (select count(*) from bond_value)::int as bond_values,
+              (select count(*) from insurance_policy)::int as policies,
+              (select count(*) from insurance_value)::int as premiums`,
+    );
+    expect(counts).toEqual({
+      bonds: DEMO_BONDS.length,
+      bond_values: DEMO_BONDS.length,
+      policies: DEMO_POLICIES.length,
+      premiums: DEMO_POLICIES.length,
+    });
   });
 });

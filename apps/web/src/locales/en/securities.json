@@ -1,0 +1,118 @@
+{
+  "bonds": {
+    "title": "Bonds",
+    "new": "Record a bond",
+    "intro": "The bonds held under your contracts, the nearest expiry first.",
+    "caption": "Bonds",
+    "by": "Issued by",
+    "type": "Kind of bond",
+    "emptyTitle": "No bonds yet",
+    "emptyBody": "Bonds appear here once one is recorded under a contract your company is a party to.",
+    "errorTitle": "The bonds could not be loaded"
+  },
+  "insurance": {
+    "title": "Insurance",
+    "new": "Record a policy",
+    "intro": "The insurance held under your contracts, the nearest expiry first.",
+    "caption": "Insurance policies",
+    "by": "Insurer",
+    "type": "Class of insurance",
+    "emptyTitle": "No policies yet",
+    "emptyBody": "Policies appear here once one is recorded under a contract your company is a party to.",
+    "errorTitle": "The policies could not be loaded"
+  },
+  "truncated": "Only the first {{count}} are shown.",
+  "field": {
+    "contract": "Contract",
+    "kind": "Kind of bond",
+    "class": "Class of insurance",
+    "issuer": "Issued by",
+    "insurer": "Insurer",
+    "insuredParties": "Who is insured",
+    "issuedOn": "Issued on",
+    "startsOn": "Starts on",
+    "expiresOn": "Expires on",
+    "newExpiry": "New expiry date",
+    "requiredUntil": "Needed until",
+    "status": "State",
+    "reason": "Reason",
+    "ending": "How it ended",
+    "endReason": "Why it ended",
+    "lastWarningOn": "Latest warning"
+  },
+  "kind": {
+    "bid": "Bid bond",
+    "performance": "Performance bond",
+    "advance_payment": "Advance payment guarantee",
+    "retention": "Retention bond",
+    "other": "Other bond"
+  },
+  "class": {
+    "contractors_all_risks": "Contractor's all risks",
+    "third_party_liability": "Third party liability",
+    "workmens_compensation": "Workmen's compensation",
+    "professional_indemnity": "Professional indemnity",
+    "plant_and_equipment": "Plant and equipment",
+    "other": "Other insurance"
+  },
+  "status": {
+    "active": "In force",
+    "released": "Released",
+    "called": "Called",
+    "cancelled": "Cancelled",
+    "expired": "Expired",
+    "expiresIn_one": "Expires in {{count}} day",
+    "expiresIn_other": "Expires in {{count}} days",
+    "short": "Ends before it is needed",
+    "expiresToday": "Expires today"
+  },
+  "detail": {
+    "title": "Details",
+    "history": "Extensions",
+    "extended": "Moved from {{from}} to {{to}}",
+    "extend": "Extend",
+    "end": "Record the end",
+    "errorTitle": "This record could not be loaded"
+  },
+  "form": {
+    "record": "Record",
+    "save": "Save",
+    "cancel": "Cancel",
+    "choose": "Choose",
+    "required": "Fill this in.",
+    "noAmounts": "Every party of the contract reads this. Write no amounts.",
+    "seenByParties": "Every party of the contract will see this record. Amounts and numbers are added afterwards and stay with the two contracting parties.",
+    "requiredUntilHint": "Leave empty to compare with the contract's completion date.",
+    "endsBeforeStart": "The expiry date is before the start.",
+    "mustBeLater": "Choose a date after the present expiry.",
+    "endIsFinal": "An ended record cannot be changed again."
+  },
+  "command": {
+    "failed": "Not saved",
+    "refused": "The server did not accept this change.",
+    "overtaken": "This record changed while you were working. Close the form and look again.",
+    "unconfirmed": "Not confirmed",
+    "unconfirmedBody": "The answer did not arrive, so the change may or may not be saved. Try again."
+  },
+  "value": {
+    "bondsTitle": "Value",
+    "insuranceTitle": "Amounts",
+    "bondNumber": "Bond number",
+    "policyNumber": "Policy number",
+    "valueMinor": "Value",
+    "limitMinor": "Limit",
+    "deductibleMinor": "Deductible",
+    "premiumMinor": "Premium",
+    "valueMinorIn": "Value ({{currency}})",
+    "limitMinorIn": "Limit ({{currency}})",
+    "deductibleMinorIn": "Deductible ({{currency}})",
+    "premiumMinorIn": "Premium ({{currency}})",
+    "none": "Nothing entered yet.",
+    "onlyParties": "Only the two contracting parties see this. Each reading is logged.",
+    "record": "Enter the amounts",
+    "change": "Change the amounts",
+    "preview": "This is {{amount}}.",
+    "badAmount": "Enter an amount in figures.",
+    "errorTitle": "The amounts could not be loaded"
+  }
+}
