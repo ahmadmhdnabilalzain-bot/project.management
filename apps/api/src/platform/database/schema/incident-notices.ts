@@ -87,7 +87,8 @@ export const incidentAuthorityNotices = pgTable(
     ),
     check(
       'incident_notices_not_required_has_reason',
-      sql`(${table.status} = 'not_required') = (${table.notRequiredReason} is not null)`,
+      // A superseded row keeps the reason it was once given.
+      sql`case ${table.status} when 'not_required' then ${table.notRequiredReason} is not null when 'superseded' then true else ${table.notRequiredReason} is null end`,
     ),
     check(
       'incident_notices_text_length',

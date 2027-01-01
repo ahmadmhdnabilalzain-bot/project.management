@@ -14,7 +14,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { Caller } from '../hse.commands.js';
-import { hseNotFound } from '../hse.errors.js';
+import { hseForbidden, hseNotFound } from '../hse.errors.js';
 import { displayState } from './domain/notice.js';
 import { assertHandles, handles } from './incident.access.js';
 import { identifierInText, noticeNotPending, sentOutOfRange } from './incident.errors.js';
@@ -77,6 +77,10 @@ export class IncidentNoticeService {
     input: NoticeNotRequired,
   ): Promise<IncidentNoticeList> {
     const { incident, notice } = await this.pending(tx, command);
+    // Nobody alone both reports a death and decides that an authority is not told of it.
+    if (incident.class === 'fatality' && incident.reportedBy === command.caller.principal.userId) {
+      throw hseForbidden();
+    }
     this.guard('reason', input.reason);
     const now = this.deps.clock.now();
     await this.answer(tx, command, notice, {

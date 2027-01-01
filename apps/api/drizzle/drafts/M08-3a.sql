@@ -30,7 +30,7 @@ CREATE TABLE "incident_authority_notices" (
 	CONSTRAINT "incident_notices_method_valid" CHECK ("incident_authority_notices"."method" in ('phone', 'website', 'app', 'service_centre', 'email', 'form', 'in_person')),
 	CONSTRAINT "incident_notices_mark_valid" CHECK ("incident_authority_notices"."mark" in ('official_source_named', 'unverified')),
 	CONSTRAINT "incident_notices_sent_complete" CHECK (("incident_authority_notices"."status" = 'sent') = ("incident_authority_notices"."sent_at" is not null and "incident_authority_notices"."method" is not null)),
-	CONSTRAINT "incident_notices_not_required_has_reason" CHECK (("incident_authority_notices"."status" = 'not_required') = ("incident_authority_notices"."not_required_reason" is not null)),
+	CONSTRAINT "incident_notices_not_required_has_reason" CHECK (case "incident_authority_notices"."status" when 'not_required' then "incident_authority_notices"."not_required_reason" is not null when 'superseded' then true else "incident_authority_notices"."not_required_reason" is null end),
 	CONSTRAINT "incident_notices_text_length" CHECK (coalesce(char_length("reference_no"), 0) <= 100 and coalesce(char_length("not_required_reason"), 0) <= 500)
 );
 --> statement-breakpoint

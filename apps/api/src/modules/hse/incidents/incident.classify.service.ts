@@ -64,7 +64,7 @@ export class IncidentClassifyService {
     if (!CLASSIFIABLE.has(incident.status)) throw notClassifiable('Its stage takes no new class.');
     assertRowVersionMatches(expectedRowVersion, incident.rowVersion);
     const cases = await this.deps.incidents.cases(tx, id);
-    const area = this.checked(incident, cases, input);
+    const { area, changes } = this.checked(incident, cases, input);
     const now = this.deps.clock.now();
 
     for (const one of input.cases) {
@@ -83,15 +83,21 @@ export class IncidentClassifyService {
     // Lost the race after the check above: the version moved on while this call ran.
     if (!saved) throw new StaleVersionError(expectedRowVersion, expectedRowVersion + 1);
     await this.deps.notices.history(tx, changedClasses(principal, incident, cases, input, now));
-    await this.replaceNotices(tx, incident, input, area, now);
+    await this.replaceNotices(tx, incident, input, { area, changes, now });
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
       action: 'incident.classified',
       recordType: 'incident',
       recordId: id,
-      before: { class: incident.class },
+      before: {
+        class: incident.class,
+        emirate: incident.siteEmirate,
+        authorityArea: incident.siteAuthorityArea,
+      },
       after: { class: input.class, emirate: input.emirate, authorityArea: area },
+      // Screened above for money and identity numbers.
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
     });
   }
 
@@ -100,7 +106,7 @@ export class IncidentClassifyService {
     incident: StoredIncident,
     cases: readonly CaseRow[],
     input: ClassifyIncident,
-  ): Area | null {
+  ): { readonly area: Area | null; readonly changes: Changes } {
     const given = new Set(input.cases.map((one) => one.caseId));
     if (
       given.size !== input.cases.length ||
@@ -130,28 +136,25 @@ export class IncidentClassifyService {
     if (input.authorityArea !== undefined && area === null) {
       throw referenceInvalid('authorityArea');
     }
-    const changes =
-      incident.class !== null &&
-      (incident.class !== input.class ||
-        input.cases.some(
-          (one) =>
-            cases.find((stored) => stored.id === one.caseId)?.injuryClass !== one.injuryClass,
-        ));
-    if (changes && input.reason === undefined) throw reasonRequired();
+    const changes = changesFacts(incident, cases, input, area);
+    if ((changes.picture || changes.days) && input.reason === undefined) throw reasonRequired();
     if (input.reason !== undefined) {
       if (containsPersonalIdentifier(input.reason)) throw identifierInText('reason');
       this.deps.moneyGuard.checkAll({ reason: input.reason });
     }
-    return area;
+    return { area, changes };
   }
 
-  /** What a person answered stays; a pending notice the new facts do not name is superseded. */
+  /**
+   * A notice that was sent stays. A pending one the new facts do not name is superseded. A
+   * judgement that none was needed was made on the old facts: it is superseded with its reason,
+   * and the rule is asked again.
+   */
   private async replaceNotices(
     tx: TenantTransaction,
     incident: StoredIncident,
     input: ClassifyIncident,
-    area: Area | null,
-    now: Date,
+    { area, changes, now }: { area: Area | null; changes: Changes; now: Date },
   ): Promise<void> {
     const clocks = incidentClocks(this.deps.registry, {
       classes: [input.class, ...input.cases.map((one) => one.injuryClass)],
@@ -167,16 +170,19 @@ export class IncidentClassifyService {
     const live = (await this.deps.notices.list(tx, incident.id)).filter(
       (notice) => notice.status !== 'superseded',
     );
-    for (const notice of live) {
-      if (notice.status === 'pending' && !planned.has(key(notice))) {
-        await this.supersede(tx, notice, now);
-      }
-    }
-    const answered = new Set(live.map(key));
+    const stale = new Set(
+      live.filter(
+        (notice) =>
+          (notice.status === 'pending' && !planned.has(key(notice))) ||
+          (notice.status === 'not_required' && changes.picture),
+      ),
+    );
+    for (const notice of stale) await this.supersede(tx, notice, now);
+    const kept = new Set(live.filter((notice) => !stale.has(notice)).map(key));
     await this.deps.notices.insert(
       tx,
       [...planned.values()]
-        .filter((one: PlannedNotice) => !answered.has(key(one)))
+        .filter((one: PlannedNotice) => !kept.has(key(one)))
         .map((one) => ({
           ...one,
           tenantId: incident.tenantId,
@@ -195,6 +201,32 @@ export class IncidentClassifyService {
     });
     if (!done) throw new StaleVersionError(notice.rowVersion, notice.rowVersion + 1);
   }
+}
+
+interface Changes {
+  /** A class, the kind of occurrence or the place: what decides which notices apply. */
+  readonly picture: boolean;
+  readonly days: boolean;
+}
+
+/** What a second classification changes. The first one changes nothing. */
+function changesFacts(
+  incident: StoredIncident,
+  cases: readonly CaseRow[],
+  input: ClassifyIncident,
+  area: Area | null,
+): Changes {
+  if (incident.class === null) return { picture: false, days: false };
+  const before = (id: string) => cases.find((stored) => stored.id === id);
+  return {
+    picture:
+      incident.class !== input.class ||
+      incident.occurrenceType !== (input.occurrenceType ?? null) ||
+      incident.siteEmirate !== input.emirate ||
+      incident.siteAuthorityArea !== area ||
+      input.cases.some((one) => before(one.caseId)?.injuryClass !== one.injuryClass),
+    days: input.cases.some((one) => before(one.caseId)?.lostDays !== one.lostDays),
+  };
 }
 
 function changedClasses(

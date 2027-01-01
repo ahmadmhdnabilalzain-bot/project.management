@@ -176,6 +176,25 @@ describe('classifying', () => {
     );
   });
 
+  it('wants a reason for a new place or new lost days too', async () => {
+    const incident = await classified();
+    for (const changed of [
+      classification(incident, 'lost_time', { emirate: 'sharjah', authorityArea: undefined }),
+      {
+        ...classification(incident),
+        cases: classification(incident).cases.map((one) => ({ ...one, lostDays: 9 })),
+      },
+    ]) {
+      await refused(
+        classify(holder, incident, changed),
+        422,
+        'INCIDENT_RECLASSIFY_REASON_REQUIRED',
+      );
+    }
+    const same = await classify(holder, incident, classification(incident));
+    expect(same.statusCode, same.body).toBe(200);
+  });
+
   it('refuses a version that somebody else moved on', async () => {
     const incident = await reported();
     expect((await classify(holder, incident, classification(incident))).statusCode).toBe(200);
@@ -335,6 +354,54 @@ describe('the authority notices', () => {
       409,
       'INCIDENT_NOTICE_NOT_PENDING',
     );
+  });
+
+  it('asks again about a waived notice when the facts change, and keeps the reason', async () => {
+    const incident = await classified();
+    const notice = federalTimed(await notices(manager, incident.id));
+    const reason = 'Treated on site and back at work.';
+    await put(
+      manager,
+      `/incidents/${incident.id}/notices/${notice.id}/not-required`,
+      { reason },
+      notice.rowVersion,
+    );
+
+    const worse = await classify(holder, incident, {
+      ...classification(incident, 'fatality'),
+      reason: 'The injured person died in hospital.',
+    });
+
+    expect(worse.statusCode, worse.body).toBe(200);
+    const after = (await notices(manager, incident.id)).items.filter(
+      (one) => one.ruleKey === notice.ruleKey && one.step === 1,
+    );
+    expect(after.map((one) => [one.status, one.notRequiredReason]).sort()).toEqual([
+      ['pending', null],
+      ['superseded', reason],
+    ]);
+  });
+
+  it('does not let the person who reported a death waive its notice', async () => {
+    const response = await send(manager, 'POST', '/incidents', {
+      reportedKind: 'injury',
+      occurredAt: new Date(Date.now() - 60_000).toISOString(),
+      locationNodeId: await newPlace(),
+      summary: 'A worker fell from a scaffold.',
+      sharedSummary: 'A serious fall.',
+      summaryLanguage: 'en',
+      workStopped: true,
+      injured: [{ employerOrgId: holder.organisationId }],
+    });
+    const mine = incidentDetailSchema.parse(response.json());
+    expect((await classify(holder, mine, classification(mine, 'fatality'))).statusCode).toBe(200);
+    const notice = federalTimed(await notices(manager, mine.id));
+    const url = `/incidents/${mine.id}/notices/${notice.id}/not-required`;
+    const reason = 'No notice is owed.';
+
+    await refused(put(manager, url, { reason }, notice.rowVersion), 403);
+    const other = await colleague(holder, 'hse_manager');
+    expect((await put(other, url, { reason }, notice.rowVersion)).statusCode).toBe(200);
   });
 
   it('cannot have its rule rewritten by the application', async () => {
