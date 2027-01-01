@@ -22,7 +22,7 @@ const WORKER = {
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   // These tests are about the sweep's identity; the document jobs have their own file.
   ...TEST_SCAN_READER,
-  MODULES_DISABLED: 'quality,document-control',
+  MODULES_DISABLED: 'quality,client-decisions,document-control',
 };
 const STORAGE = {
   S3_REGION: 'me-central-1',

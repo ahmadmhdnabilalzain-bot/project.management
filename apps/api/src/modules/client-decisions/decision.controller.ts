@@ -47,16 +47,16 @@ import {
   getRequestPrincipal,
   getRequestScope,
   RequirePermission,
-} from '../../../platform/authz/index.js';
-import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { DomainError } from '../../../platform/errors/domain-error.js';
-import type { Clock } from '../../../platform/events/clock.js';
-import { listScope } from '../../../platform/http/cursor/instant-position.js';
-import { type CursorList, CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
-import { Route } from '../../../platform/http/route.decorator.js';
-import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
-import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
+} from '../../platform/authz/index.js';
+import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { DomainError } from '../../platform/errors/domain-error.js';
+import type { Clock } from '../../platform/events/clock.js';
+import { listScope } from '../../platform/http/cursor/instant-position.js';
+import { type CursorList, CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { Route } from '../../platform/http/route.decorator.js';
+import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
+import { IDEMPOTENCY_KEY_HEADER } from '../../platform/idempotency/index.js';
 import { DecisionPartsService } from './decision-parts.service.js';
 import { decisionAccess, decisionRouteResource } from './decision.access.js';
 import { type DecisionAnswer, DecisionCommands } from './decision.commands.js';

@@ -65,17 +65,22 @@ function target(request: Parameters<ResourceResolver>[0]) {
     : { principal, projectId, drawingId, revisionId };
 }
 
+/** The register as a whole, as one person asks for it. Reading it has no trade and no place. */
+export const registerReading = (
+  principal: Pick<RequestPrincipal, 'tenantId' | 'orgId'>,
+  projectId: string,
+): ResourceContext => ({
+  tenantId: principal.tenantId,
+  projectId,
+  ownerOrgId: principal.orgId,
+  dimensions: 'none',
+  resourceType: 'drawing_register',
+});
+
 /** The register as a whole: decision of the leader, on the list `TYPES_WITHOUT_DIMENSIONS`. */
 export const registerResource: ResourceResolver = (request) => {
   const at = target(request);
-  if (at === null) return undefined;
-  return {
-    tenantId: at.principal.tenantId,
-    projectId: at.projectId,
-    ownerOrgId: at.principal.orgId,
-    dimensions: 'none',
-    resourceType: 'drawing_register',
-  };
+  return at === null ? undefined : registerReading(at.principal, at.projectId);
 };
 
 /** The choices of the form that adds or sends a drawing: they belong to no trade and no area. */

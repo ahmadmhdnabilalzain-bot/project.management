@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+  CLIENT_DECISION_PROBLEM_CODES,
+  CLIENT_DECISION_PROBLEM_STATUS,
+} from './client-decisions/problem-codes.js';
 import { CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS } from './contract/problem-codes.js';
 import {
   DOCUMENT_CONTROL_PROBLEM_CODES,
@@ -16,6 +20,7 @@ const NOT_422: Readonly<Record<string, number>> = {
 };
 
 describe.each([
+  ['client decisions', CLIENT_DECISION_PROBLEM_CODES, CLIENT_DECISION_PROBLEM_STATUS],
   ['contract', CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS],
   ['document control', DOCUMENT_CONTROL_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_STATUS],
   ['payment claims', PAYMENT_CLAIM_PROBLEM_CODES, PAYMENT_CLAIM_PROBLEM_STATUS],

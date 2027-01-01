@@ -30,7 +30,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   chat_dm
   chat_hold
   chat_message
-  client_decision
   closeout
   cobie
   code_basis

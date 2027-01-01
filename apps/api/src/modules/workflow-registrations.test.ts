@@ -17,9 +17,9 @@ const registryWithout = (...disabled: ProductModuleId[]) =>
 describe('the record modules of the worker', () => {
   it('knows a submittal, and refuses it once document control is switched off', () => {
     expect(registryWithout().forRecordType('submittal')).toBeInstanceOf(SubmittalWorkflow);
-    expect(() => registryWithout('quality', 'document-control').forRecordType('submittal')).toThrow(
-      ModuleDisabledError,
-    );
+    expect(() =>
+      registryWithout('quality', 'client-decisions', 'document-control').forRecordType('submittal'),
+    ).toThrow(ModuleDisabledError);
   });
 
   it('registers every declared record type, with every module switched on', () => {

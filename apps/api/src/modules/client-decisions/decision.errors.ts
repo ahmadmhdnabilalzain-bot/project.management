@@ -1,5 +1,5 @@
-import { DOCUMENT_CONTROL_PROBLEM_CODES as CODES, PROBLEM_CODES } from '@pm/contracts';
-import { DomainError } from '../../../platform/errors/domain-error.js';
+import { CLIENT_DECISION_PROBLEM_CODES as CODES, PROBLEM_CODES } from '@pm/contracts';
+import { DomainError } from '../../platform/errors/domain-error.js';
 
 export const notFound = () =>
   new DomainError(PROBLEM_CODES.notFound, 404, 'The decision does not exist.');

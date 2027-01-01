@@ -1,11 +1,11 @@
 import { and, eq } from 'drizzle-orm';
-import type { Database } from '../../../platform/database/database.js';
-import { clientDecisions, locationNodes } from '../../../platform/database/schema/index.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Database } from '../../platform/database/database.js';
+import { clientDecisions, locationNodes } from '../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type {
   AttachableRecordType,
   RecordScope,
-} from '../../attachments/attachable-record-registry.js';
+} from '../attachments/attachable-record-registry.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
 
 /** The decision a file hangs on, as far as row security lets the bound company see it. */

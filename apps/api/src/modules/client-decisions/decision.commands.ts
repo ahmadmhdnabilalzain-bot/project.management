@@ -8,16 +8,16 @@ import {
   type CreateDecisionRequest,
   type DecisionDetail,
 } from '@pm/contracts';
-import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
-import type { RequestScope } from '../../../platform/database/scope-transaction.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { Clock } from '../../../platform/events/clock.js';
+import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
+import type { RequestScope } from '../../platform/database/scope-transaction.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../platform/events/clock.js';
 import {
   fingerprintRequest,
   IDEMPOTENCY_KEY_HEADER,
   parseIdempotencyKey,
   type IdempotencyService,
-} from '../../../platform/idempotency/index.js';
+} from '../../platform/idempotency/index.js';
 import { toDecisionDetail } from './decision.mapper.js';
 import type {
   DecisionScope,

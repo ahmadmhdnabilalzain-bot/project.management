@@ -24,6 +24,7 @@ import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
 import { tableClasses as projectStages } from '../project-stages/project-stages.table-classes.js';
+import { tableClasses as clientDecisions } from '../../modules/client-decisions/client-decisions.table-classes.js';
 import { tableClasses as paymentClaims } from '../../modules/payment-claims/payment-claims.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
 
@@ -74,6 +75,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'authz', tableClasses: authz },
   { area: 'blockers', tableClasses: blockers },
   { area: 'calendar', tableClasses: calendar },
+  { area: 'client-decisions', tableClasses: clientDecisions },
   { area: 'contracts', tableClasses: contracts },
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },

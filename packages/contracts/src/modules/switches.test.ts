@@ -65,11 +65,12 @@ describe('module switches', () => {
     );
   });
 
-  it('refuses document control alone because quality needs it', () => {
+  it('refuses document control alone because other modules need it', () => {
     expect(findSwitchProblems(['document-control'])).toEqual([
+      expect.stringContaining('"client-decisions" requires "document-control"'),
       expect.stringContaining('"quality" requires "document-control"'),
     ]);
-    expect(findSwitchProblems(['document-control', 'quality'])).toEqual([]);
+    expect(findSwitchProblems(['document-control', 'quality', 'client-decisions'])).toEqual([]);
   });
 
   it('keeps forms on while quality is on, for its checklists', () => {

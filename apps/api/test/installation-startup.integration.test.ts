@@ -113,7 +113,7 @@ const workerConfig = (profile: Profile) => {
       S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret-value',
       // No store and no timers here: the sweep, the document jobs and the timers have their own tests.
       ATTACHMENT_ORPHAN_SWEEP: 'off',
-      MODULES_DISABLED: 'quality,document-control',
+      MODULES_DISABLED: 'quality,client-decisions,document-control',
       WORKFLOW_TIMERS: 'off',
       EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
       HOST: '127.0.0.1',

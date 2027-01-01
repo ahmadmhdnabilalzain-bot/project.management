@@ -13,8 +13,8 @@ import {
   organisations,
   participants,
   wbsNodes,
-} from '../../../platform/database/schema/index.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+} from '../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Decision } from './decision.model.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
 

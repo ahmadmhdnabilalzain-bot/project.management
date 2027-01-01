@@ -1,12 +1,13 @@
 import { type DecisionLinkKind, DECISION_LINK_KINDS, type DecisionSourceKind } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import { decide, type Principal } from '@pm/policy';
-import { drawingRevisions } from '../../../platform/database/schema/index.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { rfiAccess } from '../rfis/rfi.access.js';
-import { RfiRepository } from '../rfis/rfi.repository.js';
-import { submittalAccess } from '../submittals/submittal.access.js';
-import { SubmittalRepository } from '../submittals/submittal.repository.js';
+import { drawingRevisions } from '../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { registerReading } from '../document-control/register/drawing.resource.js';
+import { rfiAccess } from '../document-control/rfis/rfi.access.js';
+import { RfiRepository } from '../document-control/rfis/rfi.repository.js';
+import { submittalAccess } from '../document-control/submittals/submittal.access.js';
+import { SubmittalRepository } from '../document-control/submittals/submittal.repository.js';
 import { badReference, linkKindInvalid, sourceKindInvalid } from './decision.errors.js';
 import type { DecisionCaller } from './decision.model.js';
 import type { DecisionRepository } from './decision.repository.js';
@@ -36,12 +37,10 @@ const READABLE: Readonly<Record<string, Readable>> = {
   },
   // The register is read without a trade or a place (design 02 §2.3); row security does the rest.
   drawing_revision: async (tx, principal, projectId, id) => {
-    const { tenantId, orgId: ownerOrgId } = principal;
-    const resource = { tenantId, projectId, ownerOrgId, dimensions: 'none' as const };
     const { effect } = decide({
       principal,
       permission: 'drawing:view',
-      resource: { ...resource, resourceType: 'drawing_register' },
+      resource: registerReading(principal, projectId),
     });
     if (effect !== 'allow') return false;
     const [row] = await tx

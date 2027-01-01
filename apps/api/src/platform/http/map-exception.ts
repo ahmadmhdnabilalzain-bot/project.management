@@ -8,6 +8,7 @@ import {
   type ProblemDetails,
   problemTypeUri,
   PAYMENT_CLAIM_PROBLEM_CODES,
+  CLIENT_DECISION_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError, type DomainProblemCode } from '../errors/domain-error.js';
@@ -25,6 +26,11 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [CLIENT_DECISION_PROBLEM_CODES.decisionNotOpen]: 'Decision Not Open',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionSourceKindInvalid]: 'Source Kind Invalid',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionLinkKindInvalid]: 'Link Kind Invalid',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionDueReasonRequired]: 'Due Date Reason Required',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionAttachmentRoleNotAllowed]: 'File Role Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',
@@ -160,11 +166,6 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused]: 'File Cannot Be Reviewed',
   [DOCUMENT_CONTROL_PROBLEM_CODES.pinAlreadyPlaced]: 'Already Pinned',
   [DOCUMENT_CONTROL_PROBLEM_CODES.pinNotCurrentRevision]: 'Not The Current Revision',
-  [DOCUMENT_CONTROL_PROBLEM_CODES.decisionNotOpen]: 'Decision Not Open',
-  [DOCUMENT_CONTROL_PROBLEM_CODES.decisionSourceKindInvalid]: 'Source Kind Invalid',
-  [DOCUMENT_CONTROL_PROBLEM_CODES.decisionLinkKindInvalid]: 'Link Kind Invalid',
-  [DOCUMENT_CONTROL_PROBLEM_CODES.decisionDueReasonRequired]: 'Due Date Reason Required',
-  [DOCUMENT_CONTROL_PROBLEM_CODES.decisionAttachmentRoleNotAllowed]: 'File Role Not Allowed',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
   [PROBLEM_CODES.drawingPrintNotReady]: 'Print Copy Not Ready',
   [PROBLEM_CODES.drawingConversionNotConfirmed]: 'Converted Drawing Not Confirmed',

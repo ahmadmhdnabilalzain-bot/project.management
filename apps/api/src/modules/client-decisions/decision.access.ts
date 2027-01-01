@@ -3,7 +3,7 @@ import {
   getRequestPrincipal,
   type PrincipalRequest,
   type ResourceResolver,
-} from '../../../platform/authz/index.js';
+} from '../../platform/authz/index.js';
 import type { DecisionAccess, DecisionAttributes } from './decision.model.js';
 
 function resourceOf(

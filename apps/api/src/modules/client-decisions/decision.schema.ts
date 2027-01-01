@@ -25,12 +25,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { actorForeignKeys } from '../../../platform/database/schema/actor-keys.js';
-import { actorColumns, inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
-import { organisations } from '../../../platform/database/schema/organisations.js';
-import { locationNodes, wbsNodes } from '../../../platform/database/schema/project-structure.js';
-import { projects } from '../../../platform/database/schema/projects.js';
-import { grtCopyReadsOnlyPolicies, grtPolicies } from '../../../platform/grants/grt-table.js';
+import { actorForeignKeys } from '../../platform/database/schema/actor-keys.js';
+import { actorColumns, inList, tenantIdColumn } from '../../platform/database/schema/common.js';
+import { organisations } from '../../platform/database/schema/organisations.js';
+import { locationNodes, wbsNodes } from '../../platform/database/schema/project-structure.js';
+import { projects } from '../../platform/database/schema/projects.js';
+import { grtCopyReadsOnlyPolicies, grtPolicies } from '../../platform/grants/grt-table.js';
 
 /**
  * The client decisions and selections log (design §2), class GRT: only the companies holding a

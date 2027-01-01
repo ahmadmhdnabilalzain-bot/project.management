@@ -9,5 +9,3 @@ export * from './markup-api.js';
 export * from './points-api.js';
 export * from './rfis.js';
 export * from './pins.js';
-export * from './client-decisions.values.js';
-export * from './client-decisions.js';

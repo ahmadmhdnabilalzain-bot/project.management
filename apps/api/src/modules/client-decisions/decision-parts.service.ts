@@ -14,8 +14,8 @@ import {
   clientDecisionFiles,
   clientDecisionLinks,
   clientDecisionOptions,
-} from '../../../platform/database/schema/index.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+} from '../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { badReference, invalidField, notFound, pricedFileRefused } from './decision.errors.js';
 import type { Decision } from './decision.model.js';
 import { assertReadable, linkKindOf } from './decision.references.js';

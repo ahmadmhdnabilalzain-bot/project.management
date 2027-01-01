@@ -19,7 +19,7 @@ import {
   stopStory,
   userOf,
   type Person,
-} from './submittal-story.fixture.js';
+} from '../document-control/submittal-story.fixture.js';
 
 beforeAll(startStory);
 afterAll(stopStory);

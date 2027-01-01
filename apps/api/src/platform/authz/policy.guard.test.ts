@@ -258,7 +258,7 @@ describe('PolicyGuard over HTTP', () => {
   });
 
   it('answers 404 MODULE_DISABLED for a permission of a module that is off', async () => {
-    const server = await start(auditor, ['quality', 'document-control']);
+    const server = await start(auditor, ['quality', 'client-decisions', 'document-control']);
     const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
     expect(response.statusCode).toBe(HTTP.notFound);
     expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
@@ -518,7 +518,11 @@ describe('a suspended party taking a copy of something', () => {
   afterEach(() => recordSuspendedRead.mockClear());
 
   it('refuses a module that is off before the suspended-party path, and records nothing', async () => {
-    const response = await get('/documents/rfi-1/rfi', true, ['document-control', 'quality']);
+    const response = await get('/documents/rfi-1/rfi', true, [
+      'document-control',
+      'quality',
+      'client-decisions',
+    ]);
 
     expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
     expect(recordSuspendedRead).not.toHaveBeenCalled();

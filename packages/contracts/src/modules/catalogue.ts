@@ -69,6 +69,18 @@ export const PRODUCT_MODULES = {
     resources: ['blocker'],
     recordTypes: ['blocker'],
   },
+  'client-decisions': {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'document-control',
+        because:
+          'a decision starts from, and links, a request for information, a submittal or a drawing',
+      },
+    ],
+    resources: ['client_decision'],
+    recordTypes: ['client_decision'],
+  },
   'document-control': {
     kind: 'switchable',
     requires: [],

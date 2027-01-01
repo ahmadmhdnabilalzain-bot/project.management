@@ -20,7 +20,7 @@ import {
   MAX_DECISION_LIST_LIMIT,
   MAX_DECISION_TEXT_LENGTH,
   MAX_SLIP_DAYS_PER_DAY_LATE,
-} from './client-decisions.values.js';
+} from './values.js';
 
 /**
  * The client decisions and selections log (design `client-decisions-and-owner-brief.md` §2, §6).
