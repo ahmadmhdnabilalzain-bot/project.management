@@ -210,6 +210,7 @@ const WITH_SCOPE_CALLERS = [
   // Variations: each route binds the scope the seat factory built for the caller.
   'modules/variations/variation.controller.ts',
   'modules/variations/variation-money.controller.ts',
+  'modules/variations/variation.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   'modules/payment-claims/payment-claim.controller.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.

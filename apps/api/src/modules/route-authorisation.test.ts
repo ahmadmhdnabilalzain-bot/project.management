@@ -89,6 +89,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'VariationService.serveEarlyWarning: variation:edit, and the company that raised it.',
   'VariationController.submit':
     'VariationService.submit: variation:submit, and the company that raised it.',
+  'VariationController.recall':
+    'VariationService.recall: variation:submit, and the company that raised it.',
   'VariationController.withdraw':
     'VariationService.withdraw: variation:edit, and the company that raised it.',
   'VariationMoneyController.price':
