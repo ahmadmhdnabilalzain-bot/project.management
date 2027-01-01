@@ -1,5 +1,18 @@
 import type { ListDecisionsQuery } from '@pm/contracts';
-import { and, asc, eq, getTableColumns, gt, gte, inArray, isNull, lte, not, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  not,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   clientDecisionFiles,
@@ -189,9 +202,7 @@ export class DecisionRepository {
     const linked = tx
       .select({ id: clientDecisionLinks.decisionId })
       .from(clientDecisionLinks)
-      .where(
-        and(eq(clientDecisionLinks.linkedKind, kind), eq(clientDecisionLinks.linkedId, id)),
-      );
+      .where(and(eq(clientDecisionLinks.linkedKind, kind), eq(clientDecisionLinks.linkedId, id)));
     return this.rows(tx)
       .where(
         and(

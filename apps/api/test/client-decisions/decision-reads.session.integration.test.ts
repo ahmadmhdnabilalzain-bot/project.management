@@ -109,10 +109,9 @@ beforeAll(async () => {
   await answered(await sent({}));
   const longAgo = await sent({ dueDate: '2020-01-06' });
   await answered(longAgo);
-  await run(
-    `update client_decisions set decided_at = now() - interval '40 days' where id = $1`,
-    [longAgo.id],
-  );
+  await run(`update client_decisions set decided_at = now() - interval '40 days' where id = $1`, [
+    longAgo.id,
+  ]);
   await ready({ dueDate: '2020-01-06' });
 });
 afterAll(stopStory);
