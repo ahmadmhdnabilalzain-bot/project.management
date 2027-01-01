@@ -93,6 +93,8 @@
     "FORM_DEFINITION_INVALID": "The form cannot be published yet. Fix the problems listed and try again.",
     "FORM_KEY_TAKEN": "Another form already uses this key.",
     "FORM_VERSION_NOT_PUBLISHED": "Only a published version can be retired.",
+    "FORM_SUBMISSION_LOCKED": "This form has been submitted and no longer changes.",
+    "FORM_VERSION_RETIRED": "This version of the form is no longer in use.",
     "FORM_VERSION_REVOKED": "This version is revoked, and a revoked version cannot change again.",
     "RATE_LIMITED": "Too many requests. Wait a moment and try again.",
     "ACTING_AS_CHANGED": "You are signed in as somebody else now. Nothing was sent.",
