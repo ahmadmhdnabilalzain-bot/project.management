@@ -181,6 +181,33 @@ export class CompanyDocumentService {
     return this.write(tx, actor, documentId, { state: 'archived' }, 'company_document.archived');
   }
 
+  /** Only a draft is removed: what was submitted is evidence, and stays. */
+  async remove(
+    actor: CompanyActor,
+    documentId: string,
+    expected: number,
+  ): Promise<{ documentId: string }> {
+    return answeringRefusals(() =>
+      this.database.withScope(companyScope(actor), async (tx) => {
+        const before = await this.lock(tx, documentId, expected);
+        if (before.state !== 'draft') throw stateInvalid(undefined);
+        await tx
+          .update(companyDocuments)
+          .set({
+            deletedAt: new Date(),
+            updatedAt: new Date(),
+            updatedBy: actor.userId,
+            rowVersion: before.rowVersion + 1,
+          })
+          .where(eq(companyDocuments.id, documentId));
+        await this.record(tx, actor, 'company_document.removed', documentId, {
+          rowVersion: before.rowVersion + 1,
+        });
+        return { documentId };
+      }),
+    );
+  }
+
   /** Throws 404 unless the company holds the document. */
   async find(tx: TenantTransaction, documentId: string): Promise<Found> {
     const [found] = await tx

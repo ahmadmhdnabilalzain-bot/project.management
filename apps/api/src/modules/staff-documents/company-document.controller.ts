@@ -153,6 +153,17 @@ export class CompanyDocumentController {
     );
   }
 
+  @Route(routes.remove)
+  @CompanyRoute()
+  @RequirePermission('company_document:edit', companyPapers)
+  async remove(
+    @Req() request: FastifyRequest,
+    @Param('documentId', record) documentId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<{ documentId: string }> {
+    return this.service.remove(companyActorOf(request), documentId, parseIfMatch(ifMatch));
+  }
+
   @Route(routes.renew)
   @CompanyRoute()
   @RequirePermission('company_document:create', companyPapers)

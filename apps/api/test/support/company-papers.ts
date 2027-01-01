@@ -36,7 +36,7 @@ export interface Body {
   readonly data: readonly Body[];
 }
 
-export type Method = 'GET' | 'POST' | 'PATCH';
+export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 /** One signed-in company and the paths of its papers. */
 export class Company {
@@ -56,7 +56,7 @@ export class Company {
       status: reply.statusCode,
       headers: reply.headers,
       text: reply.body,
-      body: reply.json<Body>(),
+      body: reply.body === '' ? ({} as Body) : reply.json<Body>(),
     };
   }
 

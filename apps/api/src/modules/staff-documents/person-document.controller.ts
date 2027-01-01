@@ -174,6 +174,23 @@ export class PersonDocumentController {
     );
   }
 
+  @Route(routes.remove)
+  @CompanyRoute()
+  @RequirePermission('worker:view', companyPapers)
+  async remove(
+    @Req() request: FastifyRequest,
+    @Param('personId', record) personId: string,
+    @Param('documentId', record) documentId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<{ documentId: string }> {
+    return this.service.remove(
+      companyActorOf(request),
+      personId,
+      documentId,
+      parseIfMatch(ifMatch),
+    );
+  }
+
   @Route(routes.renew)
   @CompanyRoute()
   @RequirePermission('worker:view', companyPapers)
