@@ -63,6 +63,10 @@ export const PRODUCT_MODULES = {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
     resources: ['contract'],
   },
+  dashboards: {
+    ...core('The landing page of every party (L-038).'),
+    resources: ['ball_in_court', 'dashboard'],
+  },
   blockers: {
     kind: 'switchable',
     requires: [],
