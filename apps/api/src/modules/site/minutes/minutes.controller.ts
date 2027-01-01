@@ -1,5 +1,6 @@
 import { Body, Controller, Headers, Inject, Param, Req, Res } from '@nestjs/common';
 import {
+  getLatestMinutesRoute,
   getMeetingMinutesRoute,
   getMinutesRoute,
   type GiveMinutesCopyRequest,
@@ -7,6 +8,7 @@ import {
   giveMinutesCopyRoute,
   issueMinutesRoute,
   type IssuedMinutesResponse,
+  type LatestMinutesResponse,
   type MeetingMinutesResponse,
   type PutMinutesDraftRequest,
   putMinutesDraftRequestSchema,
@@ -49,6 +51,15 @@ export class MinutesController {
     const page = await this.minutes.page(principalOf(request), projectId, meetingId);
     tag(reply, page);
     return page;
+  }
+
+  @Route(getLatestMinutesRoute)
+  @RequirePermission('minutes:view', meetingResource)
+  async latest(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<LatestMinutesResponse> {
+    return this.minutes.latest(principalOf(request), projectId);
   }
 
   @Route(getMinutesRoute)

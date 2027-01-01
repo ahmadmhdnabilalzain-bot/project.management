@@ -218,6 +218,27 @@ export const issueMinutesRoute = defineRoute({
   tags: ['site'],
   responses: { 200: minutes, ...COMMAND_ERRORS },
 });
+export const latestMinutesSchema = z.object({
+  /**
+   * The issued minutes of the latest held meeting among those the caller's company was given an
+   * item of; null when there are none, whatever else was issued.
+   */
+  latest: issuedMinutesSchema.nullable(),
+});
+export type LatestMinutesResponse = z.infer<typeof latestMinutesSchema>;
+
+export const getLatestMinutesRoute = defineRoute({
+  operationId: 'getLatestMinutes',
+  method: 'get',
+  path: `${BASE}/minutes/latest`,
+  summary: 'The latest issued minutes the caller may read, also for a company that was not invited',
+  tags: ['site'],
+  responses: {
+    200: { description: 'The minutes, or null.', schema: latestMinutesSchema },
+    404: problem('No such project for this caller.'),
+  },
+});
+
 export const getMinutesRoute = defineRoute({
   operationId: 'getMinutes',
   method: 'get',

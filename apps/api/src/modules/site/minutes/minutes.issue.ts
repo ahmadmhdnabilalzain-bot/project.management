@@ -11,6 +11,7 @@ import {
   READS_ISSUED_MINUTES,
 } from './domain/audience.js';
 import { type CheckedItem, checkForIssue } from './domain/issue-rules.js';
+import { whoCame } from './domain/attendance.js';
 import { type Company, companiesOf, isReader, splitByStanding } from './domain/standing.js';
 import { actingMainContractor } from '../../../platform/parties/acting-main-contractor.js';
 import type { MinutesDependencies } from './minutes.service.js';
@@ -65,9 +66,7 @@ export class MinutesIssue {
     const issuer = principal.orgId;
     const companies = companiesOf(await this.deps.minutes.places(tx, projectId));
     const attendees = await this.deps.meetings.attendees(tx, meeting.id);
-    const came = attendees.filter(
-      ({ attendance }) => attendance !== null && !attendance.startsWith('absent'),
-    );
+    const came = whoCame(attendees);
     const { timeZone } = await this.deps.settings.find(tx, projectId);
     const heldOn = siteDate(meeting.heldAt, timeZone);
     const items = checkForIssue(draft, {
@@ -86,11 +85,7 @@ export class MinutesIssue {
         projectId,
         rolesHolding('meeting_action:close'),
       ),
-      attended: new Set(
-        came.flatMap(({ organisationId, userId }) =>
-          userId === null ? [] : [`${organisationId} ${userId}`],
-        ),
-      ),
+      attended: new Set(came.map(({ organisationId, userId }) => `${organisationId} ${userId}`)),
     });
     const invited = [...new Set(attendees.map((attendee) => attendee.organisationId))].filter(
       (id) => companies.get(id)?.hasLogin === true,

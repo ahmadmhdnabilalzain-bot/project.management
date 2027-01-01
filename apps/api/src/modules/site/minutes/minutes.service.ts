@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   IssuedMinutesResponse,
+  LatestMinutesResponse,
   MeetingMinutesResponse,
   MinutesCommand,
   PutMinutesDraftRequest,
@@ -30,6 +31,7 @@ import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import { MinutesIssue } from './minutes.issue.js';
 import { companiesOf } from './domain/standing.js';
 import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
+import { draftView } from './minutes.draft-view.js';
 import { presentMinutes } from './minutes.view.js';
 
 export interface MinutesDependencies {
@@ -88,6 +90,16 @@ export class MinutesService {
       const row = await this.deps.minutes.issued(tx, projectId, { minutesId });
       if (row === undefined) throw new ProjectNotFoundError();
       return this.present(tx, caller, projectId, row);
+    });
+  }
+
+  async latest(caller: Principal, projectId: string): Promise<LatestMinutesResponse> {
+    const scope = { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId };
+    return this.deps.database.withScope(scope, async (tx) => {
+      await assertProject(this.deps.settings, tx, projectId);
+      await assertTakesPart(tx, projectId, caller.orgId);
+      const row = await this.deps.minutes.latest(tx, projectId);
+      return { latest: row ? await this.present(tx, caller, projectId, row) : null };
     });
   }
 
@@ -292,6 +304,7 @@ export class MinutesService {
       (await this.deps.meetings.originates(tx, meeting.seriesId, principal.orgId));
     const draft =
       writes && row === undefined ? await this.deps.minutes.draft(tx, meetingId) : undefined;
+    const page = draft && (await draftView(this.deps, tx, meeting, draft));
     const today = await this.today(tx, projectId);
     const carried = await this.deps.actions.carried(tx, principal.orgId, meeting);
     const names = await this.deps.minutes.companyNames(
@@ -311,7 +324,7 @@ export class MinutesService {
     }
     return {
       meetingId,
-      draft: draft === undefined ? null : { rowVersion: draft.rowVersion, items: draft.items },
+      draft: page ?? null,
       issued: row === undefined ? null : await this.present(tx, principal, projectId, row),
       carriedActions: carried.map((action) => toAction(action, names, today)),
       actions,
