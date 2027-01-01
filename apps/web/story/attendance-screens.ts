@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 // The attendance screens in the running product (M10-6b): each party, both languages, a phone and a
 // desktop. Called by the attendance walk once the day has its people.
@@ -142,6 +142,12 @@ const DEVICES = {
     close: 'Close',
     approve: 'Approve',
     working: 'Working',
+    suspended: 'Suspended',
+    revoked: 'Revoked',
+    // `typed` is what a person types into the focused list to reach the reason.
+    suspend: { send: 'Suspend', typed: 'Being' },
+    resume: { send: 'Resume' },
+    revoke: { send: 'Revoke', typed: 'Taken' },
   },
   ar: { title: 'أجهزة البوابات' },
 } as const;
@@ -183,6 +189,68 @@ export async function walkDevices(enroller: Page, approver: Page, refused: Page)
     window.localStorage.removeItem('pm.language');
   });
 
+  await stopByKeyboard(enroller, approver, path, added);
+
   await refused.goto(path);
   await expect(refused).toHaveURL(/\/attendance$/);
+}
+
+/** Moves with Tab, as a person without a mouse does, until the control has the focus. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let presses = 0; presses < 60; presses += 1) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error(`Tab never reached ${String(target)}`);
+}
+
+/** Opens a step's dialog by keyboard, chooses a reason where asked, and sends it. */
+async function takeStep(
+  page: Page,
+  path: string,
+  device: string,
+  step: { send: string; typed?: string },
+): Promise<void> {
+  await opened(page, path, DEVICES.en.title);
+  const opener = page.getByRole('button', { name: `${step.send} ${device}` });
+  await tabTo(page, opener);
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // Escape closes it and gives the focus back to the button that opened it.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await page.keyboard.press('Enter');
+  if (step.typed !== undefined) {
+    await tabTo(page, dialog.getByRole('combobox'));
+    await page.keyboard.type(step.typed);
+  }
+  await tabTo(page, dialog.getByRole('button', { name: step.send, exact: true }));
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+}
+
+/** Suspended by security, resumed by another person, then revoked for good. */
+async function stopByKeyboard(
+  security: Page,
+  manager: Page,
+  path: string,
+  device: string,
+): Promise<void> {
+  const words = DEVICES.en;
+  const row = (page: Page) => page.getByRole('listitem').filter({ hasText: device });
+
+  await takeStep(security, path, device, words.suspend);
+  await expect(row(security)).toContainText(words.suspended);
+  await shot(security, 'security-en-1440-suspended');
+
+  await takeStep(manager, path, device, words.resume);
+  await expect(row(manager)).toContainText(words.working);
+
+  await takeStep(security, path, device, words.revoke);
+  await expect(row(security)).toContainText(words.revoked);
+  // Nothing more can be done to a revoked device.
+  await expect(row(security).getByRole('button')).toHaveCount(0);
+  await shot(security, 'security-en-1440-revoked');
 }
