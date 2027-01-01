@@ -27,7 +27,9 @@ describe('module of each page', () => {
     for (const { id, moduleId, requiredPermission } of navEntries) {
       if (requiredPermission === undefined) continue;
       const owned: readonly string[] = PRODUCT_MODULES[moduleId].resources;
-      expect(owned, id).toContain(requiredPermission.split(':')[0]);
+      for (const permission of [requiredPermission].flat()) {
+        expect(owned, id).toContain(permission.split(':')[0]);
+      }
     }
   });
 });

@@ -82,6 +82,24 @@ export function SubmittalIcon({ className = small }: IconProps) {
   );
 }
 
+export function ContractIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 3h10l4 4v14H5z" />
+      <path d="M9 9h4M9 13h6M9 17c1-2 2 1 3-.5s2 .5 3 0" />
+    </Svg>
+  );
+}
+
+export function RfiIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M10 9.5a2 2 0 1 1 2.7 1.9c-.5.2-.7.6-.7 1.1M12 14.5v.01" />
+    </Svg>
+  );
+}
+
 export function BellIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
@@ -191,6 +209,23 @@ export function AlertIcon({ className = large }: IconProps) {
     <Svg className={className}>
       <path d="M12 3 2 20h20z" />
       <path d="M12 10v4M12 17h.01" />
+    </Svg>
+  );
+}
+
+export function WeatherIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M7 19h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 10.5 4.3 4.3 0 0 0 7 19z" />
+    </Svg>
+  );
+}
+
+export function SlidersIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <path d="M16 5v4M8 15v4" />
     </Svg>
   );
 }

@@ -14,7 +14,7 @@ export const dueAtEndOfDay = (day: string): string =>
  * sorts as the day does.
  */
 export function placedWithin(
-  day: SQL.Aliased<string | null> | AnyColumn,
+  day: SQL<string | null> | SQL.Aliased<string | null> | AnyColumn,
   id: AnyColumn | SQL.Aliased<string>,
   { after, dueBy }: Pick<WorkQuery, 'after' | 'dueBy'>,
 ): SQL | undefined {

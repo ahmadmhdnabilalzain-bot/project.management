@@ -8,6 +8,8 @@
 # Runtime configuration (environment variables, read when Caddy starts):
 #   PORT               listen port; Render sets 10000
 #   KEYCLOAK_UPSTREAM  private Keycloak address, host:port (Render `hostport`)
+#   DEMO_ACCESS_KEY    the key of the demo's private link, the same as on the web edge
+#   DEMO_WEB_ORIGIN    https://<web host>, where the link leads after the key is remembered
 #
 # Keycloak runs with KC_PROXY_HEADERS=xforwarded and a full-URL KC_HOSTNAME, so the
 # forwarded headers only identify the request origin; every URL it builds comes from
@@ -27,37 +29,82 @@
 	}
 }
 
+(keycloak) {
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy http://{$KEYCLOAK_UPSTREAM} {
+		header_up X-Forwarded-Proto https
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 35s
+		}
+	}
+}
+
 :{$PORT:10000} {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
 
-	handle /healthz {
-		respond "ok" 200
-	}
-
-	# The master realm is the admin realm: never public. Matched before the allow-list.
-	@master path /realms/master /realms/master/*
-	handle @master {
-		respond "Not found" 404
-	}
-
-	@public path /realms/* /resources/* /.well-known/*
-	handle @public {
-		request_body {
-			max_size 1MB
+	# In the written order: what is open first, then the gate, then what it closes.
+	route {
+		handle /healthz {
+			respond "ok" 200
 		}
-		reverse_proxy http://{$KEYCLOAK_UPSTREAM} {
-			header_up X-Forwarded-Proto https
-			transport http {
-				dial_timeout 5s
-				response_header_timeout 35s
-			}
-		}
-	}
 
-	handle {
-		respond "Not found" 404
+		# The master realm is the admin realm: never public. Matched before the allow-list.
+		@master path /realms/master /realms/master/*
+		handle @master {
+			respond "Not found" 404
+		}
+
+		# The API's own calls carry no cookie. None of these gives out a password: the token and
+		# logout endpoints need the client's secret, the keys and the discovery document are public.
+		@server_post {
+			method POST
+			path /realms/pm-demo/protocol/openid-connect/token /realms/pm-demo/protocol/openid-connect/logout
+		}
+		@server_get {
+			method GET
+			path /realms/pm-demo/protocol/openid-connect/certs /realms/pm-demo/.well-known/openid-configuration
+		}
+		handle @server_post {
+			import keycloak
+		}
+		handle @server_get {
+			import keycloak
+		}
+
+		# The login page holds the demo's passwords, so everything else needs the key of the private
+		# link (gates/demo/gate.caddy sends the browser here). No key set: closed.
+		@nokey expression `{env.DEMO_ACCESS_KEY} == ""`
+		handle @nokey {
+			respond "Not found" 404
+		}
+		@enter {
+			path /.well-known/pm-demo-enter
+			query key={$DEMO_ACCESS_KEY}
+		}
+		handle @enter {
+			header Set-Cookie "pm_demo_key={$DEMO_ACCESS_KEY}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax"
+			header Cache-Control "no-store"
+			header Referrer-Policy "no-referrer"
+			redir {$DEMO_WEB_ORIGIN}/ 303
+		}
+		@locked expression `{http.request.cookie.pm_demo_key} != {env.DEMO_ACCESS_KEY}`
+		handle @locked {
+			respond "Not found" 404
+		}
+
+		@public path /realms/* /resources/* /.well-known/*
+		handle @public {
+			import keycloak
+		}
+
+		handle {
+			respond "Not found" 404
+		}
 	}
 }

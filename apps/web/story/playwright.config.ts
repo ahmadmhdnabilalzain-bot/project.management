@@ -7,6 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: '.',
+  testMatch: 'submittal-story.spec.ts',
   workers: 1,
   retries: 0,
   timeout: 4 * 60_000,

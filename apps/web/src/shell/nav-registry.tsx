@@ -37,8 +37,11 @@ interface NavEntryBase {
   readonly icon: IconComponent;
   /** Where the entry links. A plain path: feature routes are registered from route entries, so the router has no static list of paths to type against. */
   readonly to: string;
-  /** Permission name from the catalogue in spec 01 §3.3, e.g. `rfi:read`. Omit for an entry everyone sees. */
-  readonly requiredPermission?: string;
+  /**
+   * Permission name from the catalogue in spec 01 §3.3, e.g. `rfi:read`, or several of which one
+   * is enough. Omit for an entry everyone sees.
+   */
+  readonly requiredPermission?: string | readonly string[];
   /** Lower numbers come first; ties sort by `id`. */
   readonly order: number;
   /** Match the route exactly for the current-page marker (needed for `/`). */

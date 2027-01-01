@@ -11,10 +11,10 @@ a tag can move, and these images are deployed.
 
   * Node:     apps/api/Dockerfile, apps/web/Dockerfile; the version also equals .nvmrc
   * Keycloak: infra/docker/docker-compose.yml, infra/render/keycloak/Dockerfile
-  * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts
+  * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts, render.yaml
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job images)
-  * Gotenberg: infra/renderer/compose.yaml, the chart's values.yaml
+  * Gotenberg: infra/renderer/compose.yaml, the chart's values.yaml, render.yaml
   * OpenBao:   infra/key-store/compose.yaml, the chart's values.yaml,
                apps/api/test/support/openbao.ts
 
@@ -50,7 +50,7 @@ IMAGES = {
     ),
     "valkey": (
         "valkey/valkey",
-        ("infra/docker/docker-compose.yml", "apps/api/test/support/infrastructure.ts"),
+        ("infra/docker/docker-compose.yml", "apps/api/test/support/infrastructure.ts", "render.yaml"),
     ),
     "caddy": (
         "caddy",
@@ -68,10 +68,11 @@ IMAGES = {
         "clamav/clamav",
         ("infra/docker/docker-compose.yml", "infra/helm/pm-platform/values.yaml"),
     ),
-    # The dev stack extends the compose file and the tests start what it says; the chart runs it.
+    # The dev stack extends the compose file and the tests start what it says; the chart and the
+    # blueprint of the hosted demo run it.
     "gotenberg": (
         "gotenberg/gotenberg",
-        ("infra/renderer/compose.yaml", "infra/helm/pm-platform/values.yaml"),
+        ("infra/renderer/compose.yaml", "infra/helm/pm-platform/values.yaml", "render.yaml"),
     ),
 }
 # Where an unlisted pin would matter (anything that names an image to run or build).

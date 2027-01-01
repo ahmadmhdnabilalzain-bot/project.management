@@ -1,0 +1,56 @@
+# Over infra/story/compose.yaml: the story stack as the hosted demo is set up, for the browser test
+# of its one-click entry (scripts/story/run.py demo-test). The demo's realm and login theme, the web
+# image with its gate, and the sign-in edge in front of the identity provider. Paths are relative to
+# infra/story, the folder of the first file.
+
+services:
+  keycloak:
+    environment:
+      DEMO_OIDC_CLIENT_SECRET: ${STORY_OIDC_CLIENT_KEY:?}
+      DEMO_WEB_ORIGIN: https://127.0.0.1:10443
+      # The API listens on loopback only, so the back-channel logout finds nothing: signing out
+      # does not wait for it.
+      DEMO_API_HOSTPORT: host.docker.internal:3000
+      DEMO_PASSWORD_CONSULTANT: ${DEMO_PASSWORD_CONSULTANT:?}
+      DEMO_PASSWORD_CONTRACTOR: ${DEMO_PASSWORD_CONTRACTOR:?}
+      DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER:?}
+      DEMO_PASSWORD_CLIENT: ${DEMO_PASSWORD_CLIENT:?}
+    volumes: !override
+      - ../docker/keycloak/demo/pm-demo-realm.json:/opt/keycloak/data/import/pm-demo-realm.json:ro
+      - ../render/demo/theme/mubinflow-demo:/opt/keycloak/themes/mubinflow-demo:ro
+
+  api:
+    environment:
+      OIDC_ISSUER_URL: https://127.0.0.1:8443/realms/pm-demo
+
+  web:
+    build:
+      args:
+        EDGE_GATE: demo
+    environment:
+      DEMO_ACCESS_KEY: ${DEMO_ACCESS_KEY:?}
+      DEMO_AUTH_ORIGIN: https://127.0.0.1:8443
+
+  auth-edge:
+    build:
+      context: ../..
+      dockerfile: infra/render/auth-edge/Dockerfile
+    image: pm-story-auth-edge
+    network_mode: host
+    command:
+      - sh
+      - -c
+      - >-
+        sed 's/^:{\$$PORT:10000} {$$/&\n\tbind 127.0.0.1/' /etc/caddy/Caddyfile > /tmp/Caddyfile &&
+        grep -q 'bind 127.0.0.1' /tmp/Caddyfile &&
+        exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+    environment:
+      PORT: "8090"
+      KEYCLOAK_UPSTREAM: 127.0.0.1:8080
+      DEMO_ACCESS_KEY: ${DEMO_ACCESS_KEY:?}
+      DEMO_WEB_ORIGIN: https://127.0.0.1:10443
+
+  tls:
+    volumes: !override
+      - ./demo/tls.Caddyfile:/etc/caddy/story.Caddyfile:ro
+      - ${STORY_TLS_DIR:?}:/tls:ro

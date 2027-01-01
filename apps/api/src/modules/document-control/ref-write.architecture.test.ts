@@ -9,6 +9,11 @@ const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 /** The only files that may write a `ref`. A slice that stores a number adds its file here. */
 const ALLOWED = new Set([
   'document-control.numbering.ts',
+  // Stores the number NumberingService allocated when the request is sent.
+  'rfis/rfi.service.ts',
+  // Declare the column and copy it into the response; neither writes one.
+  'rfis/rfi.schema.ts',
+  'rfis/rfi.mapper.ts',
   // Stores what `NumberingService.allocateNumber` returned, at the first submit.
   'submittals/submittal-submit.service.ts',
   // Declares the column; it holds no logic that could write one.

@@ -343,6 +343,7 @@ CREATE POLICY "meeting_minute_no_copies_chair_inserter" ON "meeting_minute_no_co
 --> statement-breakpoint
 CREATE POLICY "meeting_minute_no_copies_chair_updater" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_minute_no_copies"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "meeting_minute_no_copies_chair_reader" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("meeting_minute_no_copies"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "meeting_minutes" AS PERMISSIVE FOR ALL TO "pm_app" USING ("meeting_minutes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minutes"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("meeting_minutes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minutes"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "meeting_minutes" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("meeting_minutes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid

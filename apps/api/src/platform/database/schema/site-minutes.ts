@@ -179,6 +179,13 @@ export const meetingMinuteNoCopies = pgTable(
     check('meeting_minute_no_copies_reason', inList(table.reason, NO_COPY_REASONS)),
     ...grtChildPolicies({ ...table, parentId: table.minutesId }, 'meeting_minutes'),
     ...chairWrites('meeting_minute_no_copies', table.ownerOrgId),
+    // A grant on the minutes is not enough: how another company stands is the chair's alone.
+    pgPolicy('meeting_minute_no_copies_chair_reader', {
+      as: 'restrictive',
+      for: 'select',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    }),
   ],
 ).enableRLS();
 

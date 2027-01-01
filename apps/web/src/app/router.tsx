@@ -2,11 +2,11 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   useRouterState,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { InvitationPage } from '../features/auth/invitation-page';
 import { LoginFailedPage } from '../features/auth/login-failed-page';
 import { SessionGate } from '../features/auth/session-gate';
 import { SignedOutPage } from '../features/auth/signed-out-page';
@@ -27,6 +27,12 @@ const PENDING_DELAY_MS = 200;
 const PENDING_MIN_MS = 300;
 
 const navRegistry = createAppNavRegistry();
+
+// Opened once, by a person who was invited: it stays out of everybody's first download.
+const InvitationPage = lazyRouteComponent(
+  () => import('../features/auth/invitation-page'),
+  'InvitationPage',
+);
 
 /** Pages a person without a session may see. Everything else is behind the gate. */
 const PUBLIC_PAGES = [

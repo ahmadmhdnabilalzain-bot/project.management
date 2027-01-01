@@ -16,6 +16,7 @@ import {
   outsider,
   parsed,
   read,
+  setStanding,
   task,
   write,
 } from './support/minutes-world.js';
@@ -37,6 +38,19 @@ describe('the draft of the minutes', () => {
     ]) {
       expect(answer.statusCode, answer.body).toBe(403);
     }
+  });
+
+  it('is_not_read_by_a_person_who_may_view_the_minutes_but_not_write_them', async () => {
+    const held = await meeting('VWR');
+    await drafted(held.id, [note('Not yet issued')]);
+    // A suspended company reads and writes nothing. The database still lets it read its own
+    // draft, so only the service stands in the way.
+    await setStanding(consultant, 'suspended');
+
+    const answer = await read(consultant, minutesUrl(held.id));
+    await setStanding(consultant, 'active');
+
+    expect(parsed(answer)).toMatchObject({ draft: null, issued: null, actions: [] });
   });
 
   it('does_not_exist_for_a_company_that_was_not_invited', async () => {

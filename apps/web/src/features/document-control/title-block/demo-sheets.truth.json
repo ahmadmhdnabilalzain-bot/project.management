@@ -1,0 +1,272 @@
+{
+  "ARC-SD-501-A": {
+    "number": "ARC-SD-501",
+    "revision": "A",
+    "title": "LEVEL 5 TOILET CORE PLAN, ELEVATIONS AND DETAILS",
+    "scale": "1:50 / 1:20 / 1:5"
+  },
+  "ARC-SD-501-B": {
+    "number": "ARC-SD-501",
+    "revision": "B",
+    "title": "LEVEL 5 TOILET CORE PLAN, ELEVATIONS AND DETAILS",
+    "scale": "1:50 / 1:20 / 1:5"
+  },
+  "ARC-GA-101-C": {
+    "number": "ARC-GA-101",
+    "revision": "C",
+    "title": "GENERAL ARRANGEMENT TYPICAL FLOOR, L2 TO L9",
+    "scale": "1:75 / 1:50 / 1:300"
+  },
+  "STR-SL-301-B": {
+    "number": "STR-SL-301",
+    "revision": "B",
+    "title": "PODIUM SLAB REINFORCEMENT AND BAR SCHEDULE",
+    "scale": "1:75 / 1:20 / 1:10"
+  },
+  "MEP-HV-220-A": {
+    "number": "MEP-HV-220",
+    "revision": "A",
+    "title": "HVAC CEILING VOID COORDINATION, LEVEL 7",
+    "scale": "1:75 / 1:10"
+  },
+  "ELV-CC-301-B": {
+    "number": "ELV-CC-301",
+    "revision": "B",
+    "title": "CCTV LAYOUT, L7 TO L9 SHOP DRAWING",
+    "scale": "1:75 / 1:10"
+  },
+  "ARC-RCP-210-C": {
+    "number": "ARC-RCP-210",
+    "revision": "C",
+    "title": "REFLECTED CEILING PLAN AND LIGHTING, L7 TO L9",
+    "scale": "1:75 / 1:10"
+  },
+  "ARC-RCP-210-D": {
+    "number": "ARC-RCP-210",
+    "revision": "D",
+    "title": "REFLECTED CEILING PLAN AND LIGHTING, L7 TO L9",
+    "scale": "1:75 / 1:10"
+  },
+  "ARC-LH-401-B": {
+    "number": "ARC-LH-401",
+    "revision": "B",
+    "title": "FACADE UNIT TYPES AND FIXINGS",
+    "scale": "1:25 / 1:5 / 1:2"
+  },
+  "STR-RF-501-A": {
+    "number": "STR-RF-501",
+    "revision": "A",
+    "title": "ROOF LEVEL FRAMING",
+    "scale": "1:75 / 1:10"
+  },
+  "ARC-SD-502-A": {
+    "number": "ARC-SD-502",
+    "revision": "A",
+    "title": "CEILING GRID LAYOUT LEVELS 5 AND 6",
+    "scale": "1:75 / 1:10"
+  },
+  "STR-SD-101-C": {
+    "number": "STR-SD-101",
+    "revision": "C",
+    "title": "ROOF PLANT PLINTH AND PARAPET REINFORCEMENT",
+    "scale": "1:75 / 1:10"
+  },
+  "MEP-EL-001-B": {
+    "number": "MEP-EL-001",
+    "revision": "B",
+    "title": "ELECTRICAL SINGLE LINE DIAGRAM, LV AND 11 kV",
+    "scale": "NTS"
+  },
+  "MEP-EL-002-B": {
+    "number": "MEP-EL-002",
+    "revision": "B",
+    "title": "SUBSTATION AND LV ROOM LAYOUT AND SECTION",
+    "scale": "1:40"
+  },
+  "MEP-EL-003-A": {
+    "number": "MEP-EL-003",
+    "revision": "A",
+    "title": "MAIN DISTRIBUTION BOARD ELEVATION AND SCHEDULE",
+    "scale": "1:20"
+  },
+  "MEP-EL-004-A": {
+    "number": "MEP-EL-004",
+    "revision": "A",
+    "title": "FLOOR DISTRIBUTION BOARD PANEL SCHEDULE, L1 TO L10",
+    "scale": "NTS"
+  },
+  "MEP-EL-005-A": {
+    "number": "MEP-EL-005",
+    "revision": "A",
+    "title": "STANDBY GENERATOR AND TRANSFER SWITCH",
+    "scale": "1:30"
+  },
+  "MEP-EL-101-A": {
+    "number": "MEP-EL-101",
+    "revision": "A",
+    "title": "LIGHTING LAYOUT TYPICAL FLOOR, L1 TO L10",
+    "scale": "1:75"
+  },
+  "MEP-EL-102-A": {
+    "number": "MEP-EL-102",
+    "revision": "A",
+    "title": "SMALL POWER LAYOUT TYPICAL FLOOR, L1 TO L10",
+    "scale": "1:75"
+  },
+  "MEP-EL-103-B": {
+    "number": "MEP-EL-103",
+    "revision": "B",
+    "title": "CABLE CONTAINMENT TYPICAL FLOOR",
+    "scale": "1:75 / 1:10"
+  },
+  "MEP-EL-201-A": {
+    "number": "MEP-EL-201",
+    "revision": "A",
+    "title": "EARTHING AND LIGHTNING PROTECTION",
+    "scale": "1:75"
+  },
+  "ELV-DA-301-A": {
+    "number": "ELV-DA-301",
+    "revision": "A",
+    "title": "DATA, INTERCOM AND ACCESS CONTROL",
+    "scale": "1:75 / NTS"
+  },
+  "ELV-FA-301-B": {
+    "number": "ELV-FA-301",
+    "revision": "B",
+    "title": "FIRE DETECTION AND ALARM RISER AND LAYOUT",
+    "scale": "1:75 / NTS"
+  },
+  "MEP-PL-001-B": {
+    "number": "MEP-PL-001",
+    "revision": "B",
+    "title": "COLD AND HOT WATER RISER DIAGRAM",
+    "scale": "NTS"
+  },
+  "MEP-PL-101-B": {
+    "number": "MEP-PL-101",
+    "revision": "B",
+    "title": "TYPICAL BATHROOM PLAN AND ISOMETRIC",
+    "scale": "1:20"
+  },
+  "MEP-PL-002-A": {
+    "number": "MEP-PL-002",
+    "revision": "A",
+    "title": "WATER PUMP ROOM AND GROUND TANK",
+    "scale": "1:50"
+  },
+  "MEP-PL-003-A": {
+    "number": "MEP-PL-003",
+    "revision": "A",
+    "title": "DRAINAGE RISER DIAGRAM",
+    "scale": "NTS"
+  },
+  "MEP-PL-201-A": {
+    "number": "MEP-PL-201",
+    "revision": "A",
+    "title": "ROOF DRAINAGE",
+    "scale": "1:75"
+  },
+  "MEP-AC-101-A": {
+    "number": "MEP-AC-101",
+    "revision": "A",
+    "title": "EXTRACT AND FRESH AIR DUCT LAYOUT",
+    "scale": "1:75"
+  },
+  "MEP-AC-001-B": {
+    "number": "MEP-AC-001",
+    "revision": "B",
+    "title": "CHILLED WATER RISER DIAGRAM",
+    "scale": "NTS"
+  },
+  "MEP-AC-002-B": {
+    "number": "MEP-AC-002",
+    "revision": "B",
+    "title": "ROOF PLANT LAYOUT",
+    "scale": "1:75"
+  },
+  "MEP-AC-601-A": {
+    "number": "MEP-AC-601",
+    "revision": "A",
+    "title": "SCHEDULE OF MECHANICAL EQUIPMENT",
+    "scale": "NTS"
+  },
+  "MEP-FF-101-B": {
+    "number": "MEP-FF-101",
+    "revision": "B",
+    "title": "SPRINKLER LAYOUT TYPICAL FLOOR",
+    "scale": "1:75"
+  },
+  "MEP-FF-001-A": {
+    "number": "MEP-FF-001",
+    "revision": "A",
+    "title": "WET RISER AND SPRINKLER RISER DIAGRAM",
+    "scale": "NTS"
+  },
+  "MEP-FF-002-A": {
+    "number": "MEP-FF-002",
+    "revision": "A",
+    "title": "FIRE PUMP ROOM",
+    "scale": "1:50"
+  },
+  "STR-FD-101-B": {
+    "number": "STR-FD-101",
+    "revision": "B",
+    "title": "FOUNDATION AND PILE PLAN",
+    "scale": "1:75"
+  },
+  "STR-CO-201-B": {
+    "number": "STR-CO-201",
+    "revision": "B",
+    "title": "COLUMN SCHEDULE",
+    "scale": "1:10"
+  },
+  "STR-SL-302-A": {
+    "number": "STR-SL-302",
+    "revision": "A",
+    "title": "TYPICAL FLOOR SLAB REINFORCEMENT",
+    "scale": "1:75"
+  },
+  "STR-CW-401-A": {
+    "number": "STR-CW-401",
+    "revision": "A",
+    "title": "CORE WALL PLAN AND DETAILS",
+    "scale": "1:40 / 1:10"
+  },
+  "STR-ST-402-A": {
+    "number": "STR-ST-402",
+    "revision": "A",
+    "title": "STAIRCASE PLAN AND SECTION",
+    "scale": "1:25"
+  },
+  "ARC-EL-201-A": {
+    "number": "ARC-EL-201",
+    "revision": "A",
+    "title": "SOUTH ELEVATION",
+    "scale": "1:100"
+  },
+  "ARC-SE-202-A": {
+    "number": "ARC-SE-202",
+    "revision": "A",
+    "title": "BUILDING SECTION",
+    "scale": "1:100 / 1:10"
+  },
+  "ARC-FL-220-A": {
+    "number": "ARC-FL-220",
+    "revision": "A",
+    "title": "FLOOR FINISH AND TILE SETTING OUT",
+    "scale": "1:75"
+  },
+  "ARC-SC-601-A": {
+    "number": "ARC-SC-601",
+    "revision": "A",
+    "title": "DOOR AND WINDOW SCHEDULE",
+    "scale": "1:25 / 1:50"
+  },
+  "ARC-LS-420-A": {
+    "number": "ARC-LS-420",
+    "revision": "A",
+    "title": "LIFT SHAFT PLAN AND SECTION",
+    "scale": "1:20 / 1:100"
+  }
+}

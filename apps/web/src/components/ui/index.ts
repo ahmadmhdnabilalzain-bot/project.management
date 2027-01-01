@@ -29,6 +29,7 @@ export {
   ChevronIcon,
   ClipboardCheckIcon,
   CloseIcon,
+  ContractIcon,
   ExpandIcon,
   HomeIcon,
   InboxIcon,
@@ -39,7 +40,10 @@ export {
   PersonIcon,
   PulseIcon,
   SheetIcon,
+  RfiIcon,
   SubmittalIcon,
+  SlidersIcon,
+  WeatherIcon,
   type IconComponent,
   type IconProps,
 } from './icons';

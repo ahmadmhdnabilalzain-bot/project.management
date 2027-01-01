@@ -17,7 +17,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   back_charge
   ball_in_court
   bank_profile
-  baseline
   bid_decision
   bim_link
   bond
@@ -68,8 +67,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   incident_action
   incident_cost
   insurance_policy
-  invitation
-  ipc
   journal
   jv_venture
   labtest
@@ -88,9 +85,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   my_work
   notification_pref
   operator_access
-  org_chart
-  organisation
-  participant
   payment
   payroll
   pdc
@@ -104,7 +98,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   plant_timesheet
   po
   portal_link
-  position
   pour
   progress_report
   project_stage
@@ -120,7 +113,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   rfq
   risk
   rulepack
-  schedule
   search
   shipment
   site_certified_item
@@ -147,7 +139,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   vendorinvoice
   warranty
   waste
-  wbs
   weather_hold
   weather_observation
   weather_rule
