@@ -105,6 +105,28 @@ describe('a file of a daily report', () => {
     ]).toEqual([400, 'body.workLineId']);
   });
 
+  it('is not named as evidence for a line of a discipline the person does not write', async () => {
+    dsr(
+      await w.call('manager', 'POST', `dsr-sections/${own}/work-lines`, {
+        ...LINE,
+        clientId: '5b0e9b52-9d5c-4a53-8a7e-0d1c3a2b4c5d',
+        disciplineCode: 'MEP',
+      }),
+    );
+    const body = { recordType: 'dsr_section', recordId: own, ...PHOTO };
+    const slot = await w.call('engineer', 'POST', 'attachments', body);
+    const attachmentId = slot.json<{ attachment: { id: string } }>().attachment.id;
+    const mechanical = (await read()).sections
+      .find((section) => section.id === own)
+      ?.workLines.find((line) => line.disciplineCode === 'MEP');
+    const named = await w.call('engineer', 'POST', `dsr-sections/${own}/evidence`, {
+      attachmentId,
+      workLineId: mechanical?.id,
+    });
+
+    expect([mechanical?.disciplineCode, named.statusCode]).toEqual(['MEP', 403]);
+  });
+
   it('is refused once the section is sent, to its own company too', async () => {
     const before = (await read()).sections.find((section) => section.id === theirs);
     const path = `dsr-sections/${theirs}/submit`;

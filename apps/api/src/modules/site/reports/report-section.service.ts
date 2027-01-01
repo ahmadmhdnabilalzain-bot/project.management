@@ -232,15 +232,16 @@ export class ReportSectionService extends ReportCommandBase {
         ]);
       }
       const workLineId = body.workLineId ?? null;
-      if (
-        workLineId !== null &&
-        !found.family.workLines.some(
-          (line) => line.id === workLineId && line.sectionId === section.id,
-        )
-      ) {
-        throw new RequestValidationError([
-          { path: 'body.workLineId', message: 'not a line of this section' },
-        ]);
+      if (workLineId !== null) {
+        const line = found.family.workLines.find(
+          (one) => one.id === workLineId && one.sectionId === section.id,
+        );
+        if (line === undefined) {
+          throw new RequestValidationError([
+            { path: 'body.workLineId', message: 'not a line of this section' },
+          ]);
+        }
+        await this.assertMayWrite(tx, target, line);
       }
       const { tenantId, projectId, ownerOrgId, id: sectionId } = section;
       created = await this.reports.insertEvidence(tx, {
