@@ -22,11 +22,7 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
   'modules/progress/plan.resource.ts':
     'the weights and the baseline programme are of the whole project, across every trade',
   'modules/site/reports/report.access.ts':
-    'A daily report of the whole site covers every trade and area; one of a place names it.',
-  'modules/site/reports/report.attachments.ts':
-    'Files of a section of a whole-site report: the report they belong to names no area.',
-  'modules/site/reports/report.workflow.ts':
-    'The same report, as the approval engine judges a decision on it.',
+    'A daily report of the whole site covers every trade and area, for the routes, the approval steps and the files alike; one of a place names it.',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
   'modules/tendering/tendering.access.ts':

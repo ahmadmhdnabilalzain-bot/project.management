@@ -1,4 +1,20 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import type { CursorList } from '../../../platform/http/cursor/signed-cursor.js';
+import { z } from 'zod';
 import {
   dailySiteReports,
   dsrEvidence,
@@ -59,14 +75,39 @@ const withPath = (orgId: string) => ({
   ownSection: sql<boolean>`exists (select 1 from dsr_sections s where s.report_id = daily_site_reports.id and s.owner_org_id = ${orgId})`,
 });
 
+/** Where a page of the list ends: its order is the newest day first, then the reference. */
+export interface ReportPosition {
+  readonly date: string;
+  readonly ref: string;
+  readonly id: string;
+}
+
+export const REPORT_LIST: CursorList<ReportPosition> = {
+  name: 'daily-reports',
+  sort: 'report_date-desc.ref.id',
+  position: z.strictObject({ date: z.iso.date(), ref: z.string().max(200), id: z.uuid() }),
+};
+
+const behind = ({ date, ref, id }: ReportPosition) =>
+  or(
+    lt(dailySiteReports.reportDate, date),
+    and(
+      eq(dailySiteReports.reportDate, date),
+      or(
+        gt(dailySiteReports.ref, ref),
+        and(eq(dailySiteReports.ref, ref), gt(dailySiteReports.id, id)),
+      ),
+    ),
+  );
+
 /** The only code that reads the daily report tables. Every method runs inside `withScope`. */
 export class ReportRepository {
   async list(
     tx: TenantTransaction,
     projectId: string,
     visibility: ReportVisibility,
-    { from, to }: { readonly from: string; readonly to: string },
-    limit: number,
+    { from, to, limit }: { readonly from: string; readonly to: string; readonly limit: number },
+    after?: ReportPosition,
   ): Promise<readonly ListedReport[]> {
     return tx
       .select(withPath(visibility.orgId))
@@ -78,9 +119,14 @@ export class ReportRepository {
           gte(dailySiteReports.reportDate, from),
           lte(dailySiteReports.reportDate, to),
           visibleTo(visibility),
+          after === undefined ? undefined : behind(after),
         ),
       )
-      .orderBy(desc(dailySiteReports.reportDate), asc(dailySiteReports.ref))
+      .orderBy(
+        desc(dailySiteReports.reportDate),
+        asc(dailySiteReports.ref),
+        asc(dailySiteReports.id),
+      )
       .limit(limit);
   }
 

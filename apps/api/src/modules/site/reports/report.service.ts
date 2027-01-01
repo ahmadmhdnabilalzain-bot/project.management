@@ -11,6 +11,8 @@ import { type CalendarService, civilDate } from '../../../platform/calendar/inde
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import { listScope } from '../../../platform/http/cursor/instant-position.js';
+import type { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import type { PartyShortCodes } from '../../../platform/numbering/index.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import { NotReportingOrganisationError, ProjectReadOnlyError } from '../site.errors.js';
@@ -23,7 +25,12 @@ import {
   ReportForbiddenError,
   WeatherMissingError,
 } from './report.errors.js';
-import type { ListedReport, ReportFamily, ReportRepository } from './report.repository.js';
+import {
+  type ListedReport,
+  REPORT_LIST,
+  type ReportFamily,
+  type ReportRepository,
+} from './report.repository.js';
 import { weatherOf } from './report.weather.js';
 
 export interface EnsureReport {
@@ -34,6 +41,7 @@ export interface EnsureReport {
 }
 
 export interface ReportServiceDependencies {
+  readonly cursors: CursorSigner;
   readonly database: Pick<Database, 'withScope'>;
   readonly reports: ReportRepository;
   readonly settings: SiteSettingsRepository;
@@ -45,15 +53,17 @@ export interface ReportServiceDependencies {
   readonly now?: () => Date;
 }
 
-/** Far above 93 days of a project's reporting companies and places. */
-const MAX_LISTED = 2_000;
-
 /** A place covers another when one is the other or lies below it; the whole site covers all. */
 const overlaps = (path: string | null, other: string | null): boolean =>
   path === null || other === null || isWithinPrefix(path, other) || isWithinPrefix(other, path);
 
 /** A place in a reference, from the top down: two zones may each have a level of the same code. */
 const inReference = (path: string): string => path.split('/').filter(Boolean).join('-');
+
+export interface ReportPage {
+  readonly rows: readonly ListedReport[];
+  readonly nextCursor: string | null;
+}
 
 /** The daily report's header and weather (design 03 sections 2.4 and 3.2). */
 export class ReportService extends ReportCommandBase {
@@ -64,14 +74,37 @@ export class ReportService extends ReportCommandBase {
     this.now = deps.now ?? (() => new Date());
   }
 
-  list(principal: Principal, projectId: string, query: ListDsrQuery): Promise<ListedReport[]> {
+  list(principal: Principal, projectId: string, query: ListDsrQuery): Promise<ReportPage> {
+    const scope = listScope(principal.tenantId, { ...query, projectId, orgId: principal.orgId });
+    const after =
+      query.cursor === undefined
+        ? undefined
+        : this.deps.cursors.decode(REPORT_LIST, scope, query.cursor);
     return this.inScope(principal, projectId, async (tx) => {
       await this.participation(tx, principal, projectId);
       const visibility = { orgId: principal.orgId };
-      const rows = await this.reports.list(tx, projectId, visibility, query, MAX_LISTED + 1);
-      // Never answer from part of the record.
-      if (rows.length > MAX_LISTED) throw new RangeError('Too many reports for one answer.');
-      return rows.filter((row) => this.may(principal, 'dsr:view', projectId, row));
+      // One more than the page, to know whether another follows.
+      const found = await this.reports.list(
+        tx,
+        projectId,
+        visibility,
+        { ...query, limit: query.limit + 1 },
+        after,
+      );
+      const page = found.slice(0, query.limit);
+      const last = page.at(-1)?.report;
+      return {
+        // A page may hold fewer than asked: what the caller may not see is left out of it.
+        rows: page.filter((row) => this.may(principal, 'dsr:view', projectId, row)),
+        nextCursor:
+          found.length > query.limit && last !== undefined
+            ? this.deps.cursors.encode(REPORT_LIST, scope, {
+                date: last.reportDate,
+                ref: last.ref,
+                id: last.id,
+              })
+            : null,
+      };
     });
   }
 

@@ -1,3 +1,4 @@
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
@@ -75,6 +76,7 @@ import { WeatherService } from './weather/weather.service.js';
         CalendarService,
         PartyShortCodes,
         WorkflowEngineService,
+        CursorSigner,
       ],
       useFactory: (
         database: Database,
@@ -85,8 +87,10 @@ import { WeatherService } from './weather/weather.service.js';
         calendar: CalendarService,
         shortCodes: PartyShortCodes,
         engine: WorkflowEngineService,
+        cursors: CursorSigner,
       ): ReportService =>
         new ReportService({
+          cursors,
           database,
           reports,
           settings,

@@ -4,6 +4,7 @@ import { scanForMoney } from '../money-guard/scan.js';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../routes.js';
+import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
 import {
   DSR_MANPOWER_SOURCES,
@@ -137,8 +138,19 @@ export const ensureDsrRequestSchema = z.strictObject({
   lateReason: words.nullish(),
 });
 
+/** Most of each that one report takes, over all its sections. */
+export const DSR_LIMITS = { workLines: 1_000, files: 500 } as const;
+
+/** Most reports one page holds. */
+export const DSR_LIST_PAGE = 200;
+
 export const listDsrQuerySchema = z
-  .strictObject({ from: z.iso.date(), to: z.iso.date() })
+  .strictObject({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    limit: z.coerce.number().int().min(1).max(DSR_LIST_PAGE).default(DSR_LIST_PAGE),
+    cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
+  })
   .refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) <= 92 * 86_400_000, {
     error: 'Ask for at most 93 days, from before to.',
     path: ['to'],
@@ -254,7 +266,10 @@ export const listDsrRoute = defineRoute({
   summary: 'Daily site reports of a period, newest day first. Another company sees no draft',
   tags,
   responses: {
-    200: { description: 'The reports.', schema: z.object({ items: z.array(dsrSummarySchema) }) },
+    200: {
+      description: 'One page of the reports; `nextCursor` is null on the last.',
+      schema: z.object({ items: z.array(dsrSummarySchema), nextCursor: z.string().nullable() }),
+    },
   },
 });
 
