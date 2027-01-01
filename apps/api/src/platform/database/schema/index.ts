@@ -51,6 +51,7 @@ export * from './progress-plan.js';
 export * from './calendar.js';
 export * from './programme.js';
 export * from './programme-version.js';
+export * from './programme-commitment.js';
 export * from './programme-import.js';
 export {
   PROGRESS_METHODS,

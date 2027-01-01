@@ -20,6 +20,9 @@ import { Blockers, BlockersModule } from '../blockers/index.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { LookAheadController } from './look-ahead.controller.js';
 import { LookAheadService } from './look-ahead.service.js';
+import { WeeklyPlanController } from './weekly-plan.controller.js';
+import { WeeklyPlanRepository } from './weekly-plan.repository.js';
+import { WeeklyPlanService } from './weekly-plan.service.js';
 import { ProgrammeVersionController } from './version.controller.js';
 import { ProgrammeVersionRepository } from './version.repository.js';
 import { ProgrammeVersionService } from './version.service.js';
@@ -33,9 +36,17 @@ import { ProgrammeVersionService } from './version.service.js';
     ProgrammeImportController,
     ProgrammeOwnerController,
     LookAheadController,
+    WeeklyPlanController,
     ProgrammeVersionController,
   ],
   providers: [
+    WeeklyPlanRepository,
+    {
+      provide: WeeklyPlanService,
+      inject: [ProgrammeService, WeeklyPlanRepository, AuditWriter],
+      useFactory: (programmes: ProgrammeService, plans: WeeklyPlanRepository, audit: AuditWriter) =>
+        new WeeklyPlanService({ programmes, plans, audit, clock: systemClock }),
+    },
     {
       provide: LookAheadService,
       inject: [ProgrammeService, Blockers],
