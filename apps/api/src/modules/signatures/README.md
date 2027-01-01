@@ -57,6 +57,27 @@ canonical copy. While a copy is missing the submittal accepts no signature. The 
 the default submittal chain asks for a signature. Without browser sessions the step-up check is
 `UNWIRED_STEP_UP`, which refuses every signature; without a key provider nothing can be sealed.
 
+### Which tables hold the evidence
+
+A table holds one access class (rulings R9, R9-GRT), so the evidence follows the signed record:
+
+| `recordClass` of the port | Record                             | Evidence tables                                                 |
+| ------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| `GRT`                     | Shared by grant (submittals)       | `grt_signature_*`, `grt_signed_subject`, `prv_signature_detail` |
+| `WSH`                     | Read by every party of the project | `signature_*`, `signed_subject`, `prv_wsh_signature_detail`     |
+
+Both sets come from one definition (`evidenceTables` in `signature-evidence.schema.ts`), so they
+cannot drift. A write takes the set of the port's class; a read by id asks both (`evidence-tables.ts`).
+A record type keeps its class for life: changing it would split one record's chain.
+
+To sign a new record type, a module registers a port and passes `signatureEventId` to the approval
+engine. Nothing in this module changes. The port says:
+
+- `recordClass`: the class of the record's own table;
+- `snapshot`: the bytes the signer was shown. Only the signer's company reads them, so amounts may
+  be in them;
+- `fullyVisible`: false when the caller may not read all of what they would sign.
+
 ## Reading signatures
 
 `SignatureHistory` lists the signatures of one record and verifies each from its stored rows as it

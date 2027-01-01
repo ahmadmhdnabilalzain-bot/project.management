@@ -39,6 +39,7 @@ beforeAll(async () => {
   const records = new SignableRecords();
   records.register({
     recordType: 'submittal',
+    recordClass: 'GRT',
     load: (_tx, { recordId }) => Promise.resolve(stored.get(recordId)),
   });
   service = new ChallengeService({
@@ -192,7 +193,7 @@ describe('asking for a signature challenge', () => {
 
   it('has one port per record type', () => {
     const records = new SignableRecords();
-    const port = { recordType: 'submittal', load: () => Promise.resolve(undefined) };
+    const port = { recordType: 'submittal', recordClass: 'GRT' as const, load: () => Promise.resolve(undefined) };
     records.register(port);
     expect(() => {
       records.register({ ...port });

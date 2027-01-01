@@ -312,6 +312,41 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'grt_signed_subject.record_type': { notFreeText: 'A record type a module registered in code.' },
   'grt_signed_subject.snapshot_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_challenge.context': {
+    notFreeText: 'Workflow ids and keys given by the record module.',
+  },
+  'signature_challenge.intent_code': {
+    notFreeText: 'An intent code from the registry in code.',
+  },
+  'signature_challenge.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
+  'signature_challenge.sid_hash': { notFreeText: 'A hash the server computes.' },
+  'signature_challenge.subject_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.acr': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.intent_code': { notFreeText: 'An intent code from the registry in code.' },
+  'signature_event.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.level': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.mark_kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.mark_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.prev_evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'signature_event.role_key': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'signature_event.seal_kid': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'signature_event.statement_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_supersession.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
+  'signed_subject.attachment_manifest': {
+    notFreeText: 'File ids, hashes and role keys given by the record module.',
+  },
+  'signed_subject.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'signed_subject.snapshot_sha256': { notFreeText: 'A hash the server computes.' },
   'grt_workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
