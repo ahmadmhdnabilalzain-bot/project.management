@@ -210,6 +210,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   'modules/payment-claims/payment-claim.controller.ts',
+  // Bonds and insurance: each route binds the scope the seat factory built for the caller.
+  'modules/securities/securities.http.ts',
+  // The expiry warnings: an active party of the contract, read from its party rows.
+  'modules/securities/securities.expiry.job.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
   'modules/payment-claims/payment-claim.describe-record.ts',
   // Who is told of a claim: the scope of the contractor the signed event names; only reads.
@@ -365,6 +369,8 @@ const PARTY_BINDING_FILES = [
   // passes the seat factory's scope on, so it is not listed here.
   'modules/payment-claims/payment-claim.notifications.ts',
   'modules/payment-claims/payment-claim.reminder.job.ts',
+  // The expiry warnings act as a party of the contract the timer listed.
+  'modules/securities/securities.expiry.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
 ];

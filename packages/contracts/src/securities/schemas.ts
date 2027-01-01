@@ -129,6 +129,8 @@ export type InsurancePolicy = z.infer<typeof policySchema>;
 const detail = {
   extensions: z.array(extension),
   endReason: z.string().nullable(),
+  /** The day the latest warning of the present expiry was raised; `null` when none was. */
+  lastWarningOn: z.iso.date().nullable(),
   /** What this person may do to it now. */
   canEdit: z.boolean(),
   canEnd: z.boolean(),
@@ -146,7 +148,7 @@ export type PolicyDetail = z.infer<typeof policyDetailSchema>;
 const contractChoice = z.strictObject({
   id: z.uuid(),
   reference: z.string(),
-  title: z.string(),
+  title: z.string().nullable(),
 });
 
 const list = <T extends z.ZodType>(item: T) =>

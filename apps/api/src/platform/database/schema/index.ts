@@ -120,6 +120,14 @@ export {
 } from '../../../modules/contracts/persistence/schema.js';
 export { contractDateEntries } from '../../../modules/contracts/persistence/date-schema.js';
 export {
+  bond,
+  bondValue,
+  expiryNotice,
+  insurancePolicy,
+  insuranceValue,
+  securityExtension,
+} from '../../../modules/securities/persistence/schema.js';
+export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,
   formDefinition,

@@ -360,6 +360,24 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'The reminder job leaves out what it has sent. SELECT on tenant, claim, kind and date only, and no write. Tested in payment-claims.session.integration.test.ts.',
   },
+  'public.bond.bond_due_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'Design commercial.md: the warning job lists bonds nearing expiry across companies. SELECT on ids, scope, expiry and status only; amounts are another table, and it writes nothing. Tested in securities.session.integration.test.ts.',
+  },
+  'public.insurance_policy.insurance_policy_due_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The same job, for policies: ids, scope, expiry and status only. Tested in securities.session.integration.test.ts.',
+  },
+  'public.expiry_notice.expiry_notice_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The warning job leaves out what it has sent. SELECT on tenant, record, warning and date only. Tested in securities.session.integration.test.ts.',
+  },
   'public.notification.prv_owner_org': {
     roles: ['pm_app'],
     command: 'SELECT',

@@ -19,7 +19,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   bank_profile
   bid_decision
   bim_link
-  bond
   booking
   boq
   budget
@@ -66,7 +65,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   incident_access
   incident_action
   incident_cost
-  insurance_policy
   journal
   jv_venture
   labtest
