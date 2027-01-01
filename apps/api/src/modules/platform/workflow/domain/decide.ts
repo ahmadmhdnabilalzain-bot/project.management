@@ -151,6 +151,7 @@ export async function decideStep(
       signatureEventId: input.signatureEventId,
       actorId: input.actorId,
       actorOrganisationId: input.actorOrganisationId,
+      actingForId: input.actingForId ?? null,
       instanceId: current.id,
       stepId: existing.id,
       cycle: current.cycle,
@@ -168,6 +169,8 @@ export async function decideStep(
   step.decidedBy = input.actorId;
   step.decidedAt = deps.now;
   step.rowVersion += 1;
+  // An open question does not hold back the person who asked it: deciding closes it.
+  step.awaitingSince = null;
   cancelTimers(state, step.id);
   const decisionId = deps.newId();
   state.decisions.push({

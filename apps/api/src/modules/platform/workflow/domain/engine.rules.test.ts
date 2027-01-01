@@ -101,6 +101,7 @@ describe('decision checks and their order', () => {
         stepId: target.id,
         cycle: 1,
         actorOrganisationId: 'org-a',
+        actingForId: null,
         outcome: 'approved',
       },
     ]);

@@ -192,6 +192,8 @@ export interface SignatureCheck {
   readonly actorId: string;
   /** The company the actor decides for: the signature must be made for the same one. */
   readonly actorOrganisationId: string;
+  /** Whom the decision is recorded for: the sealed statement must name the same person. */
+  readonly actingForId: string | null;
   readonly instanceId: string;
   readonly stepId: string;
   readonly cycle: number;

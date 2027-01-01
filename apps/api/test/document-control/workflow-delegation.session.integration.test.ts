@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IDS } from '../grants/grants-fixture.js';
 import {
   call,
   decide,
@@ -196,6 +197,27 @@ describe('handing your review to a colleague', () => {
     );
   });
 
+  it('gives the colleague nothing while their company is suspended', async () => {
+    const granted = await delegate('resident', userOf('deputy'));
+    expect(granted.statusCode, granted.body).toBe(201);
+    const step = await openStep('resident', submittal);
+    const setStatus = (status: string) =>
+      run(`update participants set status = $2 where organisation_id = $1`, [
+        IDS.consultant,
+        status,
+      ]);
+    await setStatus('suspended');
+    try {
+      const refused = await decide('deputy', submittal, APPROVE, step);
+      expect([403, 404], refused.body).toContain(refused.statusCode);
+    } finally {
+      await setStatus('active');
+    }
+    expect(await listed('deputy')).toBe(1);
+    const { id } = granted.json<{ id: string }>();
+    expect((await call('resident', 'DELETE', `/workflow/delegations/${id}`)).statusCode).toBe(204);
+  });
+
   it('lets the colleague decide, and records whom the decision was for', async () => {
     expect((await delegate('resident', userOf('deputy'))).statusCode).toBe(201);
     const step = await openStep('resident', submittal);
@@ -211,5 +233,20 @@ describe('handing your review to a colleague', () => {
     expect(rows).toEqual([{ actor_id: userOf('deputy'), acting_for_user_id: userOf('resident') }]);
     expect(await listed('deputy')).toBe(0);
     expect(await listed('resident')).toBe(0);
+  });
+
+  it('records one decision when the colleague and the person act at the same moment', async () => {
+    const other = await sentForReview();
+    expect((await decide('checker', other, APPROVE)).statusCode).toBe(200);
+    const step = await openStep('resident', other);
+    const both = await Promise.all([
+      decide('resident', other, APPROVE, step),
+      decide('deputy', other, APPROVE, step),
+    ]);
+    expect(both.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    const { rows } = await run(`select 1 from grt_workflow_decision where step_id = $1`, [
+      step.stepId,
+    ]);
+    expect(rows).toHaveLength(1);
   });
 });

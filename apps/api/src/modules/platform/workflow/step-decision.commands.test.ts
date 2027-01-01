@@ -52,6 +52,7 @@ const decidable = createStub<DecidableStep>({
   instanceId: 'instance',
   definition: createStub<DecidableStep['definition']>({ signatureMinAcr: undefined }),
   permission: 'submittal:approve',
+  actingForUserId: null,
 });
 const assertMayDecide = vi.fn(() => Promise.resolve(decidable));
 const assertMaySign = vi.fn(() => Promise.resolve(decidable));

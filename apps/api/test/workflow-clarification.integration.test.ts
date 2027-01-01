@@ -152,6 +152,27 @@ describe('a question to the submitter', () => {
     ).toEqual([]);
   });
 
+  it('lets the person who asked decide without an answer, which closes the question', async () => {
+    const ids = await submitted();
+    await ask(ids, 4);
+
+    harness.clock.at = at(5);
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        ...ids,
+        actor: actor.reviewer,
+        outcome: 'approved',
+      }),
+    );
+
+    expect(
+      await rows('select status, awaiting_since from workflow_step where id = $1', [ids.stepId]),
+    ).toEqual([{ status: 'decided', awaiting_since: null }]);
+    expect(await timers(ids)).toEqual([]);
+    expect(await openItems(ids)).toEqual([]);
+    await expect(answer(ids, 6)).rejects.toMatchObject({ status: 409 });
+  });
+
   it('refuses a second question past the limit and changes nothing', async () => {
     const ids = await submitted();
     await ask(ids, 1);
