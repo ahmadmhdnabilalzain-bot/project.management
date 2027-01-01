@@ -9,7 +9,8 @@ import {
   type Pin,
   type PlacePin,
 } from '@pm/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../../api/answers';
 import { useApiClient } from '../../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../../api/query-keys';
@@ -18,6 +19,8 @@ import { useOperationKey } from '../../../api/use-operation-key';
 /** The most each route gives at once. */
 const PAGE = 200;
 const BLOCKER_PAGE = 100;
+/** What the screen reads at most; past it the person searches. */
+export const MOST_BLOCKERS = BLOCKER_PAGE * 10;
 /** A sheet with more pins than ten pages cannot be read anyway; the screen says it was cut. */
 const MAX_PAGES = 10;
 
@@ -89,6 +92,8 @@ export function usePinChange(sheet: Sheet) {
   const client = useApiClient();
   const queries = useQueryClient();
   const keyFor = useOperationKey();
+  // The same words after a success are a new request: a pin removed and made again is a new pin.
+  const made = useRef(0);
   return useMutation({
     mutationFn: async (change: PinChange): Promise<void> => {
       const params = { projectId, drawingId };
@@ -97,8 +102,9 @@ export function usePinChange(sheet: Sheet) {
         await client.call(createPinRoute, {
           params,
           body,
-          idempotencyKey: keyFor([drawingId, body]),
+          idempotencyKey: keyFor([drawingId, body, made.current]),
         });
+        made.current += 1;
         return;
       }
       const pin = { params: { ...params, pinId: change.pin.id }, ifMatch: change.pin.rowVersion };
@@ -112,24 +118,41 @@ export function usePinChange(sheet: Sheet) {
   });
 }
 
+export interface PinnableBlockers {
+  readonly blockers: readonly BlockerResponse[];
+  readonly isCut: boolean;
+}
+
 /** The open blockers the caller may read; asked only once the person wants to place one. */
-export function usePinnableBlockers(scope: ProjectScope, projectId: string, isWanted: boolean) {
+export function usePinnableBlockers(
+  scope: ProjectScope,
+  projectId: string,
+  isWanted: boolean,
+  search: string,
+) {
   const client = useApiClient();
   const query = useQuery({
     // Under the blockers' key, so that a blocker raised meanwhile is offered.
-    queryKey: [...projectQueryKeys.detail(scope, projectId), 'blockers', 'pinnable'],
+    queryKey: [...projectQueryKeys.detail(scope, projectId), 'blockers', 'pinnable', search],
     enabled: isWanted,
-    queryFn: async ({ signal }): Promise<readonly BlockerResponse[]> => {
-      const { items } = await everyPage<BlockerResponse>(async (at) => {
+    // The choice stays on screen while a search is on its way.
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }): Promise<PinnableBlockers> => {
+      const { items, isCut } = await everyPage<BlockerResponse>(async (at) => {
         const { data, status } = await client.call(listBlockersRoute, {
           signal,
           params: { projectId },
-          query: { status: 'open', limit: String(BLOCKER_PAGE), ...at },
+          query: {
+            status: 'open',
+            limit: String(BLOCKER_PAGE),
+            ...(search !== '' && { q: search }),
+            ...at,
+          },
         });
         if (!('items' in data)) throw unexpectedAnswer(listBlockersRoute.operationId, status);
         return { items: data.items, next: data.nextCursor };
       });
-      return items;
+      return { blockers: items, isCut };
     },
   });
   return { ...query, data: unlessRefused(query.data, query.error) };

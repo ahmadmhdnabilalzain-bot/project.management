@@ -16,6 +16,14 @@ import { IDLE, usePinMode, type PinMode, type PinNotice } from './use-pin-mode';
 
 export const PIN_VIEW = 'drawing_pin:view';
 
+type Blocked = 'replaced' | 'changed';
+
+interface Asked {
+  readonly sheet: string;
+  readonly focus?: SheetLayer['focus'];
+  readonly keysWanted?: number;
+}
+
 interface Shown {
   readonly scope: ProjectScope;
   readonly projectId: string;
@@ -38,10 +46,13 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const can = useCan();
   const maySee = revision !== undefined && hasPins(revision) && can(PIN_VIEW);
   const isCurrent = takesPins(drawing, revision);
-  const state = usePinMode(`${drawing.id}:${revision?.id ?? ''}`);
+  const sheetKey = `${drawing.id}:${revision?.id ?? ''}`;
+  const state = usePinMode(sheetKey);
   const [showClosed, setShowClosed] = useState(false);
-  const [focus, setFocus] = useState<SheetLayer['focus']>();
-  const [keysWanted, setKeysWanted] = useState<number>();
+  // What is asked of the sheet, such as a place or the keys, is asked of this one only.
+  const [asked, setAsked] = useState<Asked>({ sheet: sheetKey });
+  if (asked.sheet !== sheetKey) setAsked({ sheet: sheetKey });
+  const { focus, keysWanted } = asked.sheet === sheetKey ? asked : {};
   const sheet = {
     scope,
     projectId,
@@ -60,8 +71,18 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const chosenId = mode.kind === 'selected' || mode.kind === 'moving' ? mode.pinId : undefined;
   const chosen = pins.find((pin) => pin.id === chosenId);
   const isPlacing = mode.kind === 'adding' || mode.kind === 'moving';
-  // Replaced or withdrawn while a place was being chosen: it can no longer be saved.
-  const isReplaced = isPlacing && !isCurrent;
+  // Why a place being chosen can no longer be saved, if it cannot.
+  const blocked: Blocked | undefined = !isPlacing
+    ? undefined
+    : !isCurrent
+      ? 'replaced'
+      : // While a save is on its way the newer version is our own.
+        mode.kind === 'moving' &&
+          chosen &&
+          chosen.rowVersion !== mode.rowVersion &&
+          !change.isPending
+        ? 'changed'
+        : undefined;
   const at = mode.kind === 'adding' || mode.kind === 'moving' ? mode.at : undefined;
 
   /** Another thing is being done: what went wrong before is not about it. */
@@ -70,7 +91,7 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     state.enter(next);
   };
   const takeKeys = () => {
-    setKeysWanted((nonce) => (nonce ?? 0) + 1);
+    setAsked((last) => ({ ...last, keysWanted: (last.keysWanted ?? 0) + 1 }));
   };
   const { put } = state;
   /** The button that was pressed is gone with the change: the sheet takes the keys. */
@@ -83,16 +104,16 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   };
 
   const save = () => {
-    if (!at || !revision || change.isPending) return;
+    if (!at || !revision || blocked || change.isPending) return;
     const place = { revisionId: revision.id, page: at.page, x: at.x, y: at.y };
     if (mode.kind === 'adding') {
       change.mutate(
         { kind: 'create', recordId: mode.recordId, place },
         { onSuccess: done(IDLE, 'saved') },
       );
-    } else if (chosen) {
+    } else if (chosen && mode.kind === 'moving') {
       change.mutate(
-        { kind: 'move', pin: chosen, place },
+        { kind: 'move', pin: { ...chosen, rowVersion: mode.rowVersion }, place },
         { onSuccess: done({ kind: 'selected', pinId: chosen.id }, 'saved') },
       );
     }
@@ -101,7 +122,7 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const onPlacingKey = (event: KeyboardEvent, centre: SheetPlace): boolean => {
     if (event.key === 'Escape') {
       cancel();
-    } else if (isReplaced) {
+    } else if (blocked) {
       return false;
     } else if (event.key === 'Enter') {
       // Without a pointer, the first press puts the pin in the middle of the view.
@@ -137,7 +158,7 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     chosen,
     at,
     isPlacing,
-    isReplaced,
+    blocked,
     showClosed,
     setShowClosed,
     mayAdd: isCurrent && can('drawing_pin:create') && can('blocker:view'),
@@ -149,11 +170,9 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     /** From a list: the sheet goes to it. */
     showOnSheet: (pin: Pin) => {
       go({ kind: 'selected', pinId: pin.id });
-      setFocus((last) => ({
-        page: pin.page,
-        x: pin.x,
-        y: pin.y,
-        nonce: (last?.nonce ?? 0) + 1,
+      setAsked((last) => ({
+        ...last,
+        focus: { page: pin.page, x: pin.x, y: pin.y, nonce: (last.focus?.nonce ?? 0) + 1 },
       }));
     },
     startAdding: (recordId: string, reference: string) => {
@@ -161,7 +180,7 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
       takeKeys();
     },
     startMoving: (pin: Pin) => {
-      go({ kind: 'moving', pinId: pin.id });
+      go({ kind: 'moving', pinId: pin.id, rowVersion: pin.rowVersion });
       takeKeys();
     },
     confirmPlace: (pin: Pin) => {
