@@ -4,6 +4,7 @@ import {
   listAttachmentsRoute,
   listDrawingsRoute,
   type DrawingDetail,
+  type DrawingRevision,
   type DrawingFile,
   type DrawingFileQuery,
   type DrawingPage,
@@ -169,27 +170,37 @@ export function useSheetLink(
 }
 
 /**
- * The name of a revision's newest upload, when the virus check refused it. Asked only for the
- * company that uploads the revision's files: nobody else is shown another company's upload.
+ * The newest upload of a work-in-progress revision, when the virus check refused it, and whether an
+ * earlier file still stands. Asked only by the company that uploads the revision's files: nobody
+ * else is told of another company's upload.
  */
 export function useRefusedFile(
-  scope: ProjectScope,
+  user: ProjectScope & { readonly organisationId: string | null },
   projectId: string,
-  revisionId: string | undefined,
-): string | undefined {
+  drawing: DrawingDetail,
+  revision: DrawingRevision | undefined,
+): { readonly name: string; readonly hasFile: boolean } | undefined {
   const client = useApiClient();
+  const asked =
+    drawing.originatorOrgId === user.organisationId &&
+    drawing.status !== 'void' &&
+    revision?.container === 'wip'
+      ? revision.id
+      : undefined;
   const query = useQuery({
-    queryKey: [...drawingsKey(scope, projectId), 'files', revisionId],
-    enabled: revisionId !== undefined,
+    queryKey: [...drawingsKey(user, projectId), 'files', asked],
+    enabled: asked !== undefined,
     queryFn: async ({ signal }) => {
       const { data, status } = await client.call(listAttachmentsRoute, {
         signal,
         params: { projectId },
-        query: { recordType: REVISION_RECORD_TYPE, recordId: revisionId ?? '', limit: '1' },
+        query: { recordType: REVISION_RECORD_TYPE, recordId: asked ?? '', limit: '10' },
       });
       if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
-      const [newest] = data.items;
-      return newest?.status === 'infected' ? newest.filename : null;
+      const [newest, ...earlier] = data.items;
+      return newest?.status === 'infected'
+        ? { name: newest.filename, hasFile: earlier.some((file) => file.status === 'clean') }
+        : null;
     },
   });
   return query.data ?? undefined;

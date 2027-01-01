@@ -185,6 +185,25 @@ describe('a file the virus check refused', () => {
     });
   });
 
+  it('offers nothing that needs a file while there is none', async () => {
+    const server = fakeServer(shown, undefined, [upload('plan-l3.pdf', 'infected')]);
+    await open(server, [...EVERY, 'drawing:download']);
+
+    await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(screen.getByText('This revision has no file yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Download|Print|Send for review/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add or replace the file' })).toBeNull();
+  });
+
+  it('keeps showing the earlier file when a later one was refused', async () => {
+    const files = [upload('plan-l3-v2.pdf', 'infected'), upload('plan-l3.pdf', 'clean')];
+    await open(fakeServer(shown, undefined, files));
+
+    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('v2');
+    expect(await button('Send for review')).toBeInTheDocument();
+    expect(screen.queryByText('This revision has no file yet.')).toBeNull();
+  });
+
   it('is said to a reader of the own company, without an offer to upload', async () => {
     const server = fakeServer(shown, undefined, [upload('plan-l3.pdf', 'infected')]);
     await open(server, ['drawing:view']);

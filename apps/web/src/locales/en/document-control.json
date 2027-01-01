@@ -912,7 +912,8 @@
   },
   "refused": {
     "body": "The virus check refused “{{name}}”. The file was not kept.",
-    "upload": "Upload another file"
+    "upload": "Upload another file",
+    "noFile": "This revision has no file yet."
   },
   "revise": {
     "next": "New revision",

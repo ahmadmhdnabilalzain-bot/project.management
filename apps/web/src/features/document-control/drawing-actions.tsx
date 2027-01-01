@@ -32,20 +32,21 @@ export function DrawingActions({
   const options = useDrawingOptions(user, projectId, mayAdd);
   const move = useMoveRevision(user, projectId, drawing.id);
   const [open, setOpen] = useState<Open>();
-  const refused = useRefusedFile(
-    user,
-    projectId,
-    isOwn && revision?.container === 'wip' ? revision.id : undefined,
-  );
+  const refused = useRefusedFile(user, projectId, drawing, revision);
 
   const inProgress = drawing.revisions.some(
     (entry) => entry.container === 'wip' || entry.container === 'shared',
   );
   const mayRevise = mayAdd && !inProgress;
   const mayFile = mayAdd && revision?.container === 'wip';
-  const mayShare = isOwn && can('drawing:submit') && revision?.actions.includes('share');
+  // Nothing goes out without a file.
+  const hasNoFile = refused?.hasFile === false;
+  const mayShare =
+    !hasNoFile && isOwn && can('drawing:submit') && revision?.actions.includes('share');
   const publishable =
-    isOwn && can('drawing:publish') && revision?.actions.includes('publish') ? revision : undefined;
+    !hasNoFile && isOwn && can('drawing:publish') && revision?.actions.includes('publish')
+      ? revision
+      : undefined;
   if (!mayRevise && !mayFile && !mayShare && !publishable && refused === undefined) {
     return null;
   }
@@ -61,7 +62,7 @@ export function DrawingActions({
           role="alert"
           className="flex flex-col items-start gap-3 rounded-card border border-critical-line bg-critical-tint p-4"
         >
-          <p>{t('refused.body', { name: refused })}</p>
+          <p>{t('refused.body', { name: refused.name })}</p>
           {mayFile && (
             <Button
               variant="secondary"
@@ -94,7 +95,7 @@ export function DrawingActions({
             {t('publish.open', { code: publishable.code })}
           </Button>
         )}
-        {mayFile && (
+        {mayFile && refused === undefined && (
           <Button
             variant="secondary"
             onClick={() => {
