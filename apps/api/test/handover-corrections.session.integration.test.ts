@@ -198,6 +198,80 @@ describe('an attestation sent twice', () => {
   });
 });
 
+describe('what a person may do with the package', () => {
+  it('is to say whether an item counts, with the right to approve and no right to edit', async () => {
+    const item = await add({});
+    const change = (body: object, version: number) =>
+      call(who.director, 'PATCH', `${ITEMS}/${item.id}`, { body, version });
+
+    const both = await change({ required: false, titleEn: 'Mine' }, item.rowVersion);
+    const counts = await change({ required: false }, item.rowVersion);
+
+    expect(both.statusCode, both.body).toBe(403);
+    expect(counts.statusCode, counts.body).toBe(200);
+    expect(counts.json<CloseoutItemDetail>().required).toBe(false);
+  });
+
+  it('is offered to a person limited to a discipline, but not the standard list', async () => {
+    const offered = () => ok<CloseoutItemList>(200, who.contractor, 'GET', ITEMS);
+    await limit(who.contractor, ['MEP']);
+    const limited = await offered();
+    await limit(who.contractor, 'all');
+
+    expect(limited).toMatchObject({ mayCreate: true, mayGenerate: false });
+    expect(await offered()).toMatchObject({ mayCreate: true, mayGenerate: true });
+    // Another contractor adds items of its own; the standard list is the main contractor's.
+    const rival = await ok<CloseoutItemList>(200, who.rival, 'GET', ITEMS);
+    expect(rival).toMatchObject({ mayCreate: true, mayGenerate: false });
+  });
+});
+
+describe('a change of the handover settings', () => {
+  it('is audited with what stood before it', async () => {
+    const body = {
+      weightAuthorityBps: 2000,
+      weightPackageBps: 5000,
+      weightQualityBps: 3000,
+      reviewSlaDays: 5,
+    };
+    await ok(200, who.director, 'PUT', `${BASE}/handover-settings`, { body });
+
+    const { rows } = await run<{ before_hash: string | null }>(
+      `select before_hash from audit_event where action = 'handover_settings.changed'`,
+    );
+    expect(rows[0]?.before_hash).toEqual(expect.any(String));
+  });
+});
+
+describe('an item with a very long history', () => {
+  it('is still submitted, and a repeated submission is answered again', async () => {
+    const item = await add({});
+    await run(
+      `insert into closeout_item_due_change
+         (id, tenant_id, project_id, item_id, from_on, to_on, changed_by, changed_org_id, changed_at)
+       select gen_random_uuid(), $1, $2, $3, '2027-01-01', '2027-02-01', $4, $5, now()
+       from generate_series(1, 600)`,
+      [TENANT, PROJECT, item.id, who.lead.userId, who.lead.organisationId],
+    );
+    const file = await cleanFile(item.id, who.contractor);
+    const sent = {
+      body: { attachmentIds: [file], drawingRevisionIds: [], priceFreeDeclared: true },
+      key: randomUUID(),
+    };
+    const url = `${ITEMS}/${item.id}/rounds`;
+
+    const first = await call(who.contractor, 'POST', url, sent);
+    const again = await call(who.contractor, 'POST', url, sent);
+
+    for (const response of [first, again]) {
+      expect(response.statusCode, response.body).toBe(201);
+      expect(response.json<CloseoutItemDetail>().dueChanges).toHaveLength(600);
+      expect(response.headers.etag).toBe(first.headers.etag);
+    }
+    expect(again.headers['idempotent-replayed']).toBe('true');
+  });
+});
+
 describe('a package longer than one page', () => {
   it('is read page by page, by reference, with nothing twice and nothing missed', async () => {
     const all = await ok<CloseoutItemList>(200, who.lead, 'GET', `${ITEMS}?limit=200`);

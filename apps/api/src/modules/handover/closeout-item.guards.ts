@@ -1,7 +1,8 @@
 /** What a change to an item must satisfy, beyond who may make it. Pure: no database. */
 import type { CreateCloseoutItem, UpdateCloseoutItem } from '@pm/contracts';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
-import type { ItemViewer } from './domain/item-rules.js';
+import { type ItemViewer, mayWriteItem } from './domain/item-rules.js';
+import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import { handoverForbidden } from './handover.errors.js';
 import type { ProjectCompanies } from './handover.parties.js';
 
@@ -58,4 +59,28 @@ export function isRepair(
   }
   if (reviewerOrgId === undefined || item.reviewerOrgId === null) return false;
   return !companies.mayReview(item.reviewerOrgId);
+}
+
+/** Whether the caller may add an item in at least one discipline, or in none. */
+export function mayCreateSomewhere(
+  access: Pick<HandoverAccess, 'may'>,
+  caller: HandoverCaller,
+): boolean {
+  const held = caller.principal.assignments.flatMap((a) =>
+    a.disciplines === 'all' ? [] : (a.disciplines ?? []),
+  );
+  return [undefined, ...held].some((disciplineCode) =>
+    access.may(caller, 'closeout:create', { disciplineCode }),
+  );
+}
+
+/** The standard list spans every discipline, and its items are the main contractor's. */
+export function mayGenerate(
+  access: Pick<HandoverAccess, 'may'>,
+  caller: HandoverCaller,
+  viewer: ItemViewer,
+  mainContractorOrgId: string | null,
+): boolean {
+  if (mainContractorOrgId === null || !access.may(caller, 'closeout:create')) return false;
+  return mayWriteItem(viewer, mainContractorOrgId);
 }
