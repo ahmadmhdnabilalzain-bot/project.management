@@ -5,7 +5,9 @@ export type FileErrorCode =
   | 'FILE_MALFORMED'
   | 'FILE_ROW_INVALID'
   | 'FILE_NO_PROJECT'
-  | 'FILE_SEVERAL_PROJECTS';
+  | 'FILE_SEVERAL_PROJECTS'
+  /** An export: the file's format cannot say what the programme says. */
+  | 'FILE_CANNOT_HOLD';
 
 /** Where a refused row is: its table or element, its id when it has one, and the field. */
 export interface RowFault {

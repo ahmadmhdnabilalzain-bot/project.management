@@ -35,6 +35,12 @@ const LINKS = new Map<string, LinkType>([
 const DEFAULT_HOURS = 8;
 
 export function readXer(bytes: Uint8Array): FileProgramme {
+  const all = readAll(bytes);
+  return { ...all, calendars: usedCalendars(all.calendars, all.activities) };
+}
+
+/** As {@link readXer}, with the calendars no activity uses: a writer must not add them again. */
+export function readAll(bytes: Uint8Array): FileProgramme {
   const { text, warnings } = decodeFile(bytes);
   const report = new Report();
   report.warnings.push(...warnings);
@@ -62,7 +68,7 @@ export function readXer(bytes: Uint8Array): FileProgramme {
     // A data date on or before the start says nothing has happened yet.
     dataDate: dataDate !== null && dataDate > projectStart ? dataDate : null,
     mustFinishBy,
-    calendars: usedCalendars(calendars, activities),
+    calendars: [...calendars.values()],
     wbs: readWbs(ofProject('PROJWBS')),
     activities,
     links,
@@ -118,11 +124,11 @@ function readCalendars(rows: readonly XerRow[], report: Report): Map<string, Fil
 }
 
 const usedCalendars = (
-  calendars: ReadonlyMap<string, FileCalendar>,
+  calendars: readonly FileCalendar[],
   activities: readonly FileActivity[],
 ): FileCalendar[] => {
   const used = new Set(activities.map((activity) => activity.calendarKey));
-  return [...calendars.values()].filter((calendar) => used.has(calendar.key));
+  return calendars.filter((calendar) => used.has(calendar.key));
 };
 
 function readWbs(rows: readonly XerRow[]): FileWbsNode[] {
