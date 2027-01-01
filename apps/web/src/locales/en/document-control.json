@@ -344,6 +344,7 @@
       "invalid": "This value is not accepted."
     },
     "files": {
+      "saveCad": "Download the CAD file",
       "role": "What the file is",
       "chooseRole": "Choose what this file is",
       "roleNeeded": "Choose what the file is.",

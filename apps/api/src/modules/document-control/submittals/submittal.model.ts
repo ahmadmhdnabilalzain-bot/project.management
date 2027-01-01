@@ -23,8 +23,11 @@ export interface SubmittalRevisionRecord {
 /** A named file, with how far its copy for review is. */
 export interface SubmittalFileRecord extends Omit<SubmittalFile, 'drawing'> {
   readonly uploadedOrgId: string;
-  /** `mayConfirm` depends on who reads. */
-  readonly drawing?: Omit<NonNullable<SubmittalFile['drawing']>, 'mayConfirm'>;
+  /** What the reader may do with it depends on who reads. */
+  readonly drawing?: Omit<
+    NonNullable<SubmittalFile['drawing']>,
+    'mayConfirm' | 'mayDownloadSource'
+  >;
 }
 
 /** A submittal with the latest revision the caller may read. */
@@ -63,6 +66,8 @@ export interface Submittal {
   readonly handlerUserId: string;
   /** Who prepared the revision shown: they never decide on it. */
   readonly contributorIds: readonly string[];
+  /** The companies besides the uploader's that read the CAD file of the revision's drawing. */
+  readonly cadReaderOrgIds: readonly string[];
   /** The opened steps of the revision shown. */
   readonly reviewSteps: readonly ReviewStepRecord[];
   /** The review sheets of every revision the caller may read. Who is told of each is decided later. */

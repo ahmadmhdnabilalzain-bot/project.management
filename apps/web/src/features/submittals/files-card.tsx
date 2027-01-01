@@ -17,6 +17,7 @@ import { generatedIds } from './answer';
 import { CommandError } from './command-error';
 import { ConversionPanel } from '../document-control/conversion-panel';
 import { isRefusal } from '../document-control/file-access';
+import { useSaveAttachment } from './document-queries';
 import { useConfirmDrawing, useFileRole, useRevisionFiles } from './file-queries';
 import { AddAs } from './add-as';
 import { UploadForm } from './upload-form';
@@ -81,6 +82,7 @@ export function FilesCard({
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const change = useFileRole(user, projectId, submittal);
   const confirm = useConfirmDrawing(user, projectId, submittal);
+  const save = useSaveAttachment(projectId);
   const settled = useSettledCopies(submittal.files);
   // The server lists `edit` only for a draft of the caller's own company.
   const canChange = submittal.actions.includes('edit');
@@ -144,6 +146,18 @@ export function FilesCard({
                       )
                     }
                   >
+                    {drawing?.mayDownloadSource && byId.get(attachmentId)?.status === 'clean' && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        isLoading={save.isPending && save.variables === attachmentId}
+                        onClick={() => {
+                          save.mutate(attachmentId);
+                        }}
+                      >
+                        {t('submittals.files.saveCad')}
+                      </Button>
+                    )}
                     {canChange && (
                       <Button
                         variant="secondary"
@@ -160,6 +174,11 @@ export function FilesCard({
                 ),
               )}
             </ul>
+          )}
+          {save.error && (
+            <p role="alert" className="text-sm text-critical">
+              {t('submittals.answer.saveFailed')}
+            </p>
           )}
           {others.length > 0 && (
             <div className="flex flex-col gap-1">

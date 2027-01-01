@@ -125,6 +125,9 @@ We keep the IFC as a file; a 3D viewer stays in R3 (design 02 §1.2).
   drawn. The uploader sees the list before the revision can go out.
 - A converted PDF is **marked as converted**. The person who uploaded the drawing confirms that they
   compared the PDF with it before the revision can go out for review, and the consultant sees the mark.
+- **Who takes the CAD file of a drawing under review:** the company that uploaded it, and the
+  consultant with a review step on that revision, from the moment the step opens. A client and other
+  contractors read the PDF.
 - No client drawing goes into the repository, not even as a test file: the tests write their own.
 
 The DXF converter is `apps/api/cad-converter`. The kernel filter refuses it sockets and new programs

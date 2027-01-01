@@ -32,6 +32,7 @@ const READY: Drawing = {
   confirmedAt: null,
   pdfAttachmentId: PDF,
   mayConfirm: true,
+  mayDownloadSource: true,
 };
 
 const draft = (drawing: Drawing | undefined) =>
@@ -111,6 +112,29 @@ describe('a DXF on a submittal', () => {
       params: { attachmentId: DXF },
       ifMatch: draft(READY).rowVersion,
     });
+  });
+
+  it('lets the CAD file be downloaded by who the server says may, and by nobody else', async () => {
+    const { sent } = await open({ records: [draft(READY)], files: [stored] });
+    await panel();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Download the CAD file' }));
+
+    await waitFor(() => {
+      expect(sent(downloadAttachmentRoute).map((call) => call?.params?.['attachmentId'])).toContain(
+        DXF,
+      );
+    });
+  });
+
+  it('offers no CAD download to who reads only its PDF', async () => {
+    await open({
+      records: [draft({ ...READY, mayConfirm: false, mayDownloadSource: false })],
+      files: [stored],
+    });
+    await panel();
+
+    expect(screen.queryByRole('button', { name: 'Download the CAD file' })).not.toBeInTheDocument();
   });
 
   it('says the PDF is being made, and why it could not be', async () => {

@@ -248,6 +248,8 @@ export const submittalFileSchema = z.object({
       /** The PDF, to read and to draw on. */
       pdfAttachmentId: z.uuid().nullable(),
       mayConfirm: z.boolean(),
+      /** Whether the reader may download the CAD file itself. */
+      mayDownloadSource: z.boolean(),
     })
     .optional(),
 });

@@ -31,6 +31,7 @@ import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import type { ReviewSheetRecord } from './domain/review-view.js';
 import { proposedResubmission } from './domain/resubmission-due.js';
+import { consultantReviewersOf } from './submittal-cad-readers.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
@@ -374,6 +375,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    const cadReaders = await consultantReviewersOf(
+      tx,
+      rows.map((row) => row.revision.id),
+    );
     // A register page lists no sheets, so it reads none.
     const sheets =
       only === undefined
@@ -402,6 +407,7 @@ export class SubmittalRepository {
         files: files.get(revisionId) ?? [],
         sharedOutside: shared.has(revisionId),
         reviewSteps: rounds.get(revisionId) ?? [],
+        cadReaderOrgIds: cadReaders.get(revisionId) ?? [],
         reviewSheets: (revisions.get(record.id) ?? []).flatMap(({ id }) => sheets.get(id) ?? []),
         id: record.id,
         projectId: record.projectId,

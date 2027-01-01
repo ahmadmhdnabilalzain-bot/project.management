@@ -284,7 +284,8 @@ describe('a shop drawing uploaded as DXF', () => {
     const seen = await fileOf('resident', made);
     await decided('resident', made.id, { outcome: 'approved' });
 
-    expect(cad.statusCode).toBe(404);
+    // The consultant who reviews it may take the CAD file too.
+    expect(cad.statusCode, cad.body).toBe(200);
     expect(shown.statusCode, shown.body).toBe(200);
     expect(own.statusCode).toBe(200);
     expect(seen).toMatchObject({
@@ -305,6 +306,51 @@ describe('a shop drawing uploaded as DXF', () => {
     expect(signed?.blobSha256[made.dxf]).toBe((stored.rows[0] as { sha256: string }).sha256);
     const stamped = (await read('engineer', made.id)).stampedFiles;
     expect(stamped.map((file) => file.sourceAttachmentId)).toEqual([made.dxf]);
+  });
+
+  it('gives its CAD file to its own company and to the consultant who reviews it', async () => {
+    const made = await sent();
+    const statusOf = async (who: Person) => (await download(who, made.dxf)).statusCode;
+
+    const offered = async (who: Person) => (await fileOf(who, made))?.drawing?.mayDownloadSource;
+    const beforeTheirStep = await statusOf('resident');
+    await decided('checker', made.id, { outcome: 'approved' });
+    const whileReviewing = await statusOf('resident');
+    await decided('resident', made.id, { outcome: 'approved' });
+
+    // The screen offers what the download gives.
+    expect([await offered('resident'), await offered('engineer')]).toEqual([true, true]);
+    expect({
+      beforeTheirStep,
+      whileReviewing,
+      afterTheirDecision: await statusOf('resident'),
+      author: await statusOf('engineer'),
+      client: await statusOf('developer'),
+      otherContractor: await statusOf('stranger'),
+    }).toEqual({
+      beforeTheirStep: 404,
+      whileReviewing: 200,
+      afterTheirDecision: 200,
+      author: 200,
+      client: 404,
+      otherContractor: 404,
+    });
+  });
+
+  // No chain of this story gives the client a step, so one is written as a step that opens would be.
+  it('keeps the CAD file from a client, also one that reviews the drawing', async () => {
+    const made = await sent();
+    await decided('checker', made.id, { outcome: 'approved' });
+    await run(
+      `insert into submittal_review_steps (tenant_id, project_id, submittal_revision_id,
+         workflow_step_id, step_key, stage_index, organisation_id)
+       values ($1, $2, $3, $4, 'client_review', 9, $5)`,
+      [IDS.tenantA, IDS.projectA1, made.revisionId, randomUUID(), IDS.client],
+    );
+
+    expect((await download('developer', made.dxf)).statusCode).toBe(404);
+    expect((await fileOf('developer', made))?.drawing?.mayDownloadSource).toBe(false);
+    expect((await download('developer', await pdfOf(made))).statusCode).toBe(200);
   });
 
   it('sends a supporting DXF as it is, and asks nobody to compare it', async () => {

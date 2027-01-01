@@ -15,6 +15,7 @@ import { DXF_CONTENT_TYPE } from '../../../platform/documents/jobs/request-drawi
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hasEnded, mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import { consultantReviewersOf } from './submittal-cad-readers.js';
 import { SubmittalReviewRepository } from './submittal-review.repository.js';
 import {
   SUBMITTAL_REVISION_RECORD_TYPE,
@@ -71,9 +72,10 @@ async function locationPathOf(tx: TenantTransaction, nodeId: string | null) {
   return node?.path ?? null;
 }
 
-async function isAnothersCadDrawing(tx: TenantTransaction, fileId: string, orgId: string) {
-  const rows = await tx
-    .select({ id: grtAttachments.id })
+/** True for a drawing under review, uploaded as CAD, that this company reads only as its PDF. */
+async function isCadKeptFrom(tx: TenantTransaction, fileId: string, orgId: string) {
+  const [anothers] = await tx
+    .select({ revisionId: submittalFiles.submittalRevisionId })
     .from(grtAttachments)
     .innerJoin(submittalFiles, eq(submittalFiles.attachmentId, grtAttachments.id))
     // Only where a PDF is made of it: without one, the CAD file is all there is to review.
@@ -86,7 +88,9 @@ async function isAnothersCadDrawing(tx: TenantTransaction, fileId: string, orgId
         ne(grtAttachments.uploadedOrgId, orgId),
       ),
     );
-  return rows.length > 0;
+  if (anothers === undefined) return false;
+  const consultants = await consultantReviewersOf(tx, [anothers.revisionId]);
+  return !(consultants.get(anothers.revisionId) ?? []).includes(orgId);
 }
 
 /**
@@ -127,8 +131,7 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
     mayReadFile: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileId) => {
       if (partyOrgId === undefined) return false;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
-        // The drawing under review is read by others as its PDF, not as the CAD file.
-        if (await isAnothersCadDrawing(tx, fileId, partyOrgId)) return false;
+        if (await isCadKeptFrom(tx, fileId, partyOrgId)) return false;
         const [sheet] = await tx
           .select({
             stepKey: submittalReviewSteps.stepKey,
