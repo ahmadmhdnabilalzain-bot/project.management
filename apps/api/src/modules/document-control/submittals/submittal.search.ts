@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { SEARCH_LIMITS, type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
@@ -13,8 +13,11 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
     kind: 'submittal',
     recordType: SUBMITTAL_RECORD_TYPE,
     find: async (tx, { principal, projectId }, match) => {
+      // A change to a draft is written on its revision alone, so that is the time that orders.
+      const changed = sql`(select max(r.updated_at) from ${submittalRevisions} r
+        where r.submittal_id = ${submittals.id} and r.state <> 'discarded')`;
       const candidates = await tx
-        .selectDistinct({ id: submittals.id, updatedAt: submittals.updatedAt })
+        .selectDistinct({ id: submittals.id, changed })
         .from(submittals)
         .innerJoin(submittalRevisions, eq(submittalRevisions.submittalId, submittals.id))
         .where(
@@ -23,7 +26,7 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
             match(submittals.ref, storedWords(submittals), storedWords(submittalRevisions)),
           ),
         )
-        .orderBy(desc(submittals.updatedAt))
+        .orderBy(desc(changed))
         .limit(SEARCH_LIMITS.candidatesReadPerKind);
       const access = submittalAccess(principal, projectId);
       return {

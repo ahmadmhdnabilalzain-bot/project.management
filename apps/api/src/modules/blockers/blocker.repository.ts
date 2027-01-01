@@ -278,7 +278,8 @@ export class BlockerRepository extends BlockerProjectReads {
     return tx
       .select({ blockerId: blockerUpdates.blockerId, note: blockerUpdates.note })
       .from(blockerUpdates)
-      .where(inArray(blockerUpdates.blockerId, [...ids]));
+      .where(inArray(blockerUpdates.blockerId, [...ids]))
+      .orderBy(asc(blockerUpdates.at), asc(blockerUpdates.id));
   }
 
   /** Serialises raises that share a key until the transaction ends. */

@@ -10,6 +10,10 @@ export const SEARCH_LIMITS = {
   perPersonPerMinute: 30,
   /** Searches of one tenant that run at the same moment, across every instance of the API. */
   perTenantAtOnce: 4,
-  /** PostgreSQL refuses a tsvector of 1 MB; this keeps far below it. */
+  /**
+   * The text of a record is matched in parts of this length, each far below the 1 MB PostgreSQL
+   * allows a search vector. Past `indexedParts` of them the middle of the text is not searched.
+   */
   indexedCharacters: 200_000,
+  indexedParts: 10,
 };

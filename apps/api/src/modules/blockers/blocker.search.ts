@@ -31,10 +31,7 @@ export function blockerSearchSource(repository: BlockerRepository): SearchSource
             reference: blocker.ref,
             titleEn: blocker.titleEn,
             titleAr: blocker.titleAr,
-            body: [
-              blocker.description,
-              ...(notes.get(blocker.id) ?? []).map((row) => row.note),
-            ],
+            body: [blocker.description, ...(notes.get(blocker.id) ?? []).map((row) => row.note)],
             updatedAt: blocker.updatedAt,
           }));
         },

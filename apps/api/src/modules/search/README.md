@@ -53,6 +53,12 @@ drawings and 5,000 blockers that all match, a search took about 0.45 s on a four
 machine (2027-01-01), and about 0.25 s when only one kind matched. An index cannot serve the
 prefilter under row security (ADR-0016, F10).
 
+A record's text longer than 200,000 characters is judged in ordered parts of that length
+(`textParts`). Single words, and words left out, are judged over all parts. A query with a phrase
+must be answered within one part. Past ten parts the middle of the text is not searched.
+
+The answer is sent with `Cache-Control: no-store`.
+
 A phrase (`"fire door"`) is prefiltered by its words and adjacency is checked only in step 3; a
 query whose records nearly all fail step 3 reads every candidate.
 

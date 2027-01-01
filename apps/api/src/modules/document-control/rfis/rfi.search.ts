@@ -49,7 +49,8 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
                 rfiEntries.rfiId,
                 seen.map((rfi) => rfi.id),
               ),
-            );
+            )
+            .orderBy(rfiEntries.createdAt, rfiEntries.id);
           const entries = Map.groupBy(answers, (entry) => entry.id);
           return seen.map((rfi) => ({
             id: rfi.id,
