@@ -199,3 +199,22 @@ describe('a record that goes', () => {
     await expect(move(hr, pending, 'quarantined')).rejects.toMatchObject(sqlState('AT003'));
   });
 });
+
+describe('the sweeper of abandoned uploads', () => {
+  it('closes a pending private file, and no confirmed one', async () => {
+    const pending = await addFile(hr);
+    const confirmed = await addFile(hr);
+    await move(hr, confirmed, 'quarantined');
+    const sweeper = world.fixture.createSweeperDatabase(1);
+
+    const close = (id: string) =>
+      sweeper.client.execute(
+        sql`update prv_attachments set status = 'deleted', row_version = row_version + 1
+          where id = ${id}`,
+      );
+
+    expect((await close(pending)).rowCount).toBe(1);
+    expect((await close(confirmed)).rowCount).toBe(0);
+    expect(await statusOf(pending)).toBe('deleted');
+  });
+});

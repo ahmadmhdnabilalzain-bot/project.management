@@ -117,10 +117,12 @@ BEGIN
 		RAISE EXCEPTION 'prv_attachments: status cannot move from % to %', OLD.status, NEW.status
 			USING ERRCODE = 'AT002';
 	END IF;
-	IF OLD.status = 'pending_upload' AND NEW.status = 'quarantined'
-		AND NOT public.prv_attachments_parent_open(NEW.record_type, NEW.record_id, NEW.tenant_id, NEW.owner_org_id) THEN
-		RAISE EXCEPTION 'prv_attachments: the record takes no file'
-			USING ERRCODE = 'AT003';
+	-- Nested, so that the call is not even prepared for the sweeper, which may not run it.
+	IF OLD.status = 'pending_upload' AND NEW.status = 'quarantined' THEN
+		IF NOT public.prv_attachments_parent_open(NEW.record_type, NEW.record_id, NEW.tenant_id, NEW.owner_org_id) THEN
+			RAISE EXCEPTION 'prv_attachments: the record takes no file'
+				USING ERRCODE = 'AT003';
+		END IF;
 	END IF;
 	RETURN NEW;
 END
