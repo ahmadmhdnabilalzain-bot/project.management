@@ -209,8 +209,7 @@ Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, class, occu
 | `incident_id`, `case_id` | `case_id` is set for `identity` and `medical`, NULL for `statement` and `notice_form` |
 | `scope` | `identity`, `medical`, `statement`, `notice_form` |
 | `principal_key` | `participant:<uuid>`, `user:<uuid>` or `role:<uuid>`: who the row grants to. A user grant names one person, a role grant every holder of that project role, a participant grant everyone in the participant |
-| `basis` | `employer` (the default row) or `grant` (a widening) |
-| `granted_by`, `granted_at`, `expires_on` NULL | A grant may expire. Revoking sets `revoked_at` and never deletes (audit) |
+| `granted_by`, `granted_at` | Who recorded the private row |
 
 Unique on `(incident_id, case_id, scope, principal_key)` where not revoked. The session carries `app.principal_keys`, a comma-separated list of the caller's participant key, user key and the keys of the project roles the caller holds, set by the session setup from the policy service (request T-8).
 
@@ -249,9 +248,9 @@ CREATE POLICY tenant_project_scope ON incident_persons
 
 The effective rule for `pm_app` is then: tenant and project (permissive) AND the caller's grant (restrictive). Writes by `pm_app` into the PRV tables are impossible twice over: `pm_app` has **no `INSERT`, `UPDATE` or `DELETE` policy** on the five tables (so the row-level check refuses them even if a grant were added by mistake), and it holds no `INSERT`, `UPDATE` or `DELETE` grant on them (only `SELECT`): the writes go through the function.
 
-**Default access is the employer only.** At creation the registered function writes one row per scope for the employer's participant (`participant:<employer>`, `basis employer`): `identity` and `medical` for each case, `statement` and `notice_form` for the incident. That is the employer's HSE manager and its medical or HR officer, further narrowed by the permissions below. **Nobody else gets a default row**, not the main contractor, not the consultant, not the investigator. The leader ruled this (review of PR #91); it replaces the earlier default grants to the main contractor and the consultant HSE adviser that spec 04 §3.5 suggests, which is a deviation from the spec (D-5).
+**The record stays with the company that holds it.** That is the employer, or the main contractor for an employer without a login. The registered function writes one access row for the holder's participant: `identity` and `medical` for each case. Inside the holder, the permission on top of the row decides who reads which part.
 
-**Widening.** The employer's HSE manager (permission request C-7) grants further access, per scope and per case, to a **user** (for example the investigator), to a **role** (for example the consultant HSE adviser role on the project, or the main contractor's HSE manager role) or to a whole participant, with an optional expiry and a recorded purpose. A grant is written by the same registered function in grant mode. When the investigator is not from the employer's organisation, nothing is readable by them until the employer's HSE manager grants it, and the investigation screen says so. A revoke is the same function.
+**No grants to another company** (leader ruling on M08-3a). The four private tables are class `PRV`, owned by the holder (RULINGS §2), so a policy refuses every other company even if a row named it, and the values are sealed under a key only the holder can open. The first version of this design let the employer's HSE manager grant a user or a role of another company; that is removed, with its routes, its expiry and revocation, and the catalogue request C-7. Whoever needs something from the record, an authority notice for example, gets it from the employer outside the record.
 
 Every grant, every unmasked read and every refusal is audited with the reader, purpose and time (spec 04 §3.5). The permission is checked on top of the row: reading identity needs `incident:view_person`, reading medical needs the medical action of request C-1, reading a statement needs `incident:investigate`, and A7 (S3 clearance) applies. The database policy is the enforcement, the permission is the application check.
 
@@ -309,8 +308,6 @@ The caller reads only the access rows that name one of its own keys. The predica
 **Caller check, inside the function** (every read below runs under `pm_hse` through its `hse_definer_select` policies, filtered by the tenant and project settings):
 
 - **Mode `record_person`.** The function re-reads the case in `incident_cases` and the incident in `incidents`, and checks: the incident is `reported` or `classified`, was reported by `app.user_id`, and `app.participant_id` is set (the request context only sets it for an active participant of the project). It then re-reads the **participant row** named by the case's `employer_participant_id` and checks that its organisation equals the case's `employer_org_id`. Only then does it write the person, medical, statement and form rows and the `participant:<employer>` access rows. A mismatch raises a fixed error, and nothing is written.
-- **Mode `grant` and `revoke`.** The caller holds an `employer` row for the scope on that incident, found under `pm_hse` with the function body filtering `principal_key = ANY (string_to_array(current_setting('app.principal_keys', true), ','))` itself, because the `own_keys` policy binds `pm_app` and not `pm_hse`. The application layer has already checked the grant permission of request C-7. A grantee participant is validated the same way as the employer participant.
-- **Mode `list`** (the employer's grants screen): returns the access rows of the incident, **only if** the caller holds an `employer` row, by the same filter. A caller without one gets nothing (the use case maps it to `404 NOT_FOUND`). It serves `GET /incidents/{id}/access-grants`.
 
 The function raises a fixed error code that the use case maps to `403 FORBIDDEN`, `404 NOT_FOUND` or `422 REFERENCE_INVALID`. It returns **ids and status only**: no personal field, no medical value, no key.
 
@@ -575,8 +572,6 @@ Paths omit the prefix.
 | `POST /incidents/{id}/actions/{actionId}/effectiveness` | `incident:investigate` | 200 | `INCIDENT_ACTION_NOT_VERIFIED` |
 | `POST /incidents/{id}/stoppage`, `POST /incidents/{id}/stoppage/resume` | `incident:edit`, then the resume action of request C-4 | 201, 200 | `REFERENCE_INVALID`, `INCIDENT_STOPPAGE_NOT_ACTIVE`, `INCIDENT_STOPPAGE_ALREADY_ACTIVE` |
 | `GET` and `PUT /incidents/{id}/cost-entries` | the cost actions of request C-5 | 200 | `NOT_FOUND` for a caller outside the contract chain (never `403`: the existence of an amount is hidden) |
-| `GET /incidents/{id}/access-grants` | the grant action of request C-7. Served through the definer (mode `list`), employer rows only | 200 | `NOT_FOUND` for a caller without an `employer` row |
-| `POST /incidents/{id}/access-grants`, `DELETE /incidents/{id}/access-grants/{grantId}` | the grant action of request C-7 | 201, 204 | `REFERENCE_INVALID`, `FORBIDDEN`, `STALE_VERSION`, `PRECONDITION_REQUIRED` |
 | `POST /incidents/{id}/links` | `incident:edit` | 201 | `REFERENCE_INVALID`. Creates a `record_link` to a permit, observation, NCR or blocker |
 | `POST /incidents/{id}/forms`, `GET /incidents/{id}/notices/{noticeId}/forms` | `incident:export` plus `incident:view_person`, and a `notice_form` access row | 202 with a job id (ADR-0017), 200 | `FORBIDDEN`, `INCIDENT_NOT_CLASSIFIED` |
 | `GET`, `POST`, `PATCH /man-hours` | `man_hours:view`, `man_hours:create` | 200, 201 | `STALE_VERSION`, `MAN_HOURS_PERIOD_DUPLICATE`, `MAN_HOURS_SOURCE_NOTE_REQUIRED`, `FORBIDDEN` (confirm own entry) |
@@ -707,7 +702,7 @@ The shared predicate `visibleIncidents(caller)` is used by every list, detail, s
 | HSE roles and the PM of the **main contractor**, the **consultant class** (RE, HSE adviser, PMC) and the **developer class** | Every incident of the project: class, status, date, location, employer organisation and trade of each case, lost days, notices (status and deadline), investigation status, actions, stoppage. No identity, no medical, no statement, no cost | Site status is visible up the chain (L-039). Spec 04 §3.2 gives all three `V` |
 | A subcontractor's roles | The incidents **involving** it: its organisation is the reporter's, the employer of a case, the owner of an action, or a party to the incident's stoppage blocker (leader ruling). Every blocker it is party to. The project figures of section 6.2 | A2. A subcontractor never sees an incident that does not involve it (matches spec 04 §3.2, "own") |
 | The injured person's employer (the default access row) | Identity, medical details, statements and forms of its own cases, with `incident:view_person`, the medical action and `incident:investigate` | Section 3.4 |
-| Anyone else (the main contractor, the investigator, the consultant HSE adviser) | Nothing private until the employer's HSE manager grants it by user or role, per scope, with an expiry and a purpose | Section 3.4, leader ruling |
+| Anyone else (the main contractor when another company is the employer, the client side, the consultants) | Nothing private, ever | Section 3.4, leader ruling |
 | Authorities, laboratories, record-only parties | Nothing. They never log in (L-040) | |
 | The party that bears a cost under a contract | Its own `incident_costs` rows | Section 3.9 |
 
@@ -723,7 +718,7 @@ The shared predicate `visibleIncidents(caller)` is used by every list, detail, s
 | AC-H4 | Closing with a pending notice returns `INCIDENT_NOTICE_PENDING` listing the notice ids. After the HSE manager records `sent` (or decides `not_required` with a reason) the close succeeds. A project rule with an empty UNVERIFIED entry never blocks close |
 | AC-H5 | Reclassifying a case from medical treatment to lost time appends history with the reason, supersedes the old notices, creates the new ones, and re-emits E-33. Nothing is deleted |
 | AC-H6 | The injured person's identity and medical rows are readable only through an `incident_private_access` row. A forged `participant_id`, a user of another project, and a user whose participant, user and roles have no grant row all read zero rows from the four PRV tables at the database level, and `GET .../person`, `.../statements` and `.../forms` return `404`. A revoked or expired grant stops reading on the next request |
-| AC-H7 | Right after the report only the employer's participant can read identity, medical, statements and forms. The employer's HSE manager grants identity to the consultant HSE adviser **role**, and the investigator, a **user**, gets the statements. Each then reads exactly the granted scope and nothing else. Every unmasked read and every grant writes an audit entry with the purpose |
+| AC-H7 | Only the company that holds the record can read identity, medical, statements and forms. No request, and no access row, gives them to another company |
 | AC-H8 | Every list, detail, search result, notification, event payload, export and log line for the incident carries no name, no medical value and no amount. A test greps the outputs of a seeded incident for the seeded person's name and amount |
 | AC-H9 | A report with `workStopped` raises one blocker with reason `safety_hold`, source the incident, and the same blocker is returned by a second report of the same stop (convergent under 20 parallel requests). The consultant and the client see the blocker with its time impact and no amount. Resume calls `Blockers.resolve`, the blocked side confirms, and the incident closes only after the resume |
 | AC-H10 | A linked active permit gets a "review the linked permit" work item at classification of a lost-time, fatality or dangerous occurrence incident. The permit's status is unchanged |
@@ -852,7 +847,6 @@ Dependencies from other slices: tenancy core, audit log, project structure, the 
 | C-4 | resource `incident`, action `resume_work` | Resuming work after a stoppage needs the main contractor HSE manager or PM, and should not ride on `incident:edit` | `incident:edit` |
 | C-5 | resource `incident_cost`, actions `view` and `edit` | Cost and claim entries are CON. The developer and contractor classes hold them, scoped by contract. The consultant class must not | None. The cost routes are not built until it lands |
 | C-6 | Ceiling check | The subcontractor class needs `incident:create` and `incident:view` for the incidents involving it under A2, and must not receive `incident:view_person` for another organisation's cases | None |
-| C-7 | resource `incident_access`, actions `grant` and `revoke` | The employer's HSE manager widens or withdraws access to the private tables by user, role or participant (section 3.4). Held by the HSE manager of any party class for its own employees' cases only | None. Grants cannot be built until it lands |
 
 New identifiers: template keys `04.incident` (exists in the integration map) and `04.incident_action`, `IACT` for the numbering type, and the rule keys of section 2.2. The `containsPersonalIdentifier` guard is a platform function next to `containsMonetaryAmount`.
 
