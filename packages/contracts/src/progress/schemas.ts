@@ -102,6 +102,34 @@ export const progressOverviewSchema = z.object({
 });
 export type ProgressOverview = z.infer<typeof progressOverviewSchema>;
 
+/** One week of the S-curve. A figure is null where it is not known, never a made-up zero. */
+export const progressSeriesWeekSchema = z.strictObject({
+  /** The Friday that closes the week; the point of the running week is the data date itself. */
+  weekEnding: z.iso.date(),
+  certifiedBp: bp.nullable(),
+  claimedBp: bp.nullable(),
+  plannedBp: bp.nullable(),
+  /** Certified minus planned, in hundredths of a percentage point of the scope. */
+  svPoints: z.number().int().min(-10_000).max(10_000).nullable(),
+});
+
+export const progressSeriesSchema = z.strictObject({
+  /** `project` or the code of a work package. */
+  scope: z.string(),
+  dataDate: z.iso.date(),
+  weightSetVersion: z.number().int().min(1).nullable(),
+  baselineVersion: z.number().int().min(1).nullable(),
+  /** When the newest stored row behind the curve was built. */
+  computedAt: z.iso.datetime().nullable(),
+  weeks: z.array(progressSeriesWeekSchema).max(520),
+});
+export type ProgressSeries = z.infer<typeof progressSeriesSchema>;
+
+export const progressSeriesQuerySchema = z.strictObject({
+  scope: z.string().min(1).max(64).optional(),
+});
+export type ProgressSeriesQuery = z.infer<typeof progressSeriesQuerySchema>;
+
 export const progressNodeSchema = z.object({
   ...nodeName,
   hasChildren: z.boolean(),
