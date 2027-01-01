@@ -1,7 +1,6 @@
 import { formDefinitionSchema, type FormDefinition } from '@pm/forms';
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { ChecklistTemplate } from '../quality/inspections/checklist.port.js';
 import { formDefinition, formVersion } from './persistence/schema/form-templates.schema.js';
 import {
   DEFAULT_WIR_KEY,
@@ -15,6 +14,12 @@ export interface InspectionItem {
   readonly textEn: string;
   readonly textAr: string;
   readonly mandatory: boolean;
+}
+
+/** What the inspection module's port asks for; quality.module checks that the two still fit. */
+export interface InspectionChecklist {
+  readonly versionId: string | null;
+  readonly items: readonly InspectionItem[];
 }
 
 /** The key of a host's own list for one discipline. */
@@ -56,7 +61,7 @@ export class InspectionFormChecklists {
     tx: TenantTransaction,
     projectId: string,
     disciplineCode: string,
-  ): Promise<ChecklistTemplate> {
+  ): Promise<InspectionChecklist> {
     // A discipline may be coded like the shipped list's key; that list is still the last one.
     const own = disciplineChecklistKey(disciplineCode);
     const keys = [
