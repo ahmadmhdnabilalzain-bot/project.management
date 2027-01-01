@@ -16,6 +16,7 @@ export const DRAFT_FIELDS = [
   'specSection',
   'countryOfOrigin',
   'drawingRef',
+  'sampleDescription',
 ] as const;
 export type DraftField = (typeof DRAFT_FIELDS)[number];
 export type DraftValues = Readonly<Record<DraftField, string>>;
@@ -29,6 +30,7 @@ export const valuesOf = (submittal?: SubmittalResponse): DraftValues => ({
   specSection: submittal?.specSection ?? '',
   countryOfOrigin: submittal?.countryOfOrigin ?? '',
   drawingRef: submittal?.drawingRef ?? '',
+  sampleDescription: submittal?.sampleDescription ?? '',
 });
 
 /** The fields that only some kinds ask for. Every other field is asked of all of them. */
@@ -39,7 +41,7 @@ const OWN_FIELDS: Readonly<Record<SubmittalKind, readonly DraftField[]>> = {
   rams: ['activityNodeId'],
   drawing: ['drawingRef'],
   specification: [],
-  material_sample: [],
+  material_sample: ['sampleDescription'],
 };
 const SOMETIMES = new Set(Object.values(OWN_FIELDS).flat());
 

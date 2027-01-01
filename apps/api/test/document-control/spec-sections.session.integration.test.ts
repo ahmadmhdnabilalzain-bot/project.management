@@ -4,6 +4,7 @@
  * contractor; only the identity provider, the uploaded bytes and the copy job are stand-ins.
  */
 import type { SpecSection, SpecSectionPage, SpecSectionRow, SubmittalDetail } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addFile,
@@ -11,10 +12,12 @@ import {
   commanded,
   create,
   decided,
+  fixture,
   join,
   startStory,
   stopStory,
 } from './submittal-story.fixture.js';
+import { IDS } from '../grants/grants-fixture.js';
 
 beforeAll(async () => {
   await startStory();
@@ -234,5 +237,50 @@ describe('a specification submittal', () => {
     });
     expect(sent.statusCode, sent.body).toBe(422);
     expect(sent.json()).toMatchObject({ code: 'SPEC_SECTION_UNKNOWN' });
+  });
+});
+
+describe('a section number written another way', () => {
+  it('is the same number: not added twice, updated by a file, found by a submittal', async () => {
+    const body = { sectionNo: '31 10 00', titleEn: 'Site clearing' };
+    const added = await call('librarian', 'POST', '/spec-sections', { body });
+    expect(added.statusCode, added.body).toBe(201);
+
+    const twice = await call('librarian', 'POST', '/spec-sections', {
+      body: { ...body, sectionNo: '31.10.00' },
+    });
+    expect(twice.json()).toMatchObject({ code: 'SPEC_SECTION_DUPLICATE' });
+
+    const csv = 'section_no,title_en\n311000,Clearing and grubbing\n';
+    const imported = await call('librarian', 'POST', '/spec-sections/import', { body: { csv } });
+    expect(imported.json(), imported.body).toMatchObject({ added: 0, updated: 1 });
+
+    const id = await specification('31.1000');
+    const section = `filter[specSectionId]=${added.json<SpecSection>().id}`;
+    const found = await call('engineer', 'GET', `/submittals?${section}`);
+    expect(found.json<{ data: { id: string }[] }>().data.map((row) => row.id)).toEqual([id]);
+  });
+});
+
+describe('the index in the database', () => {
+  const add = (org: string) =>
+    fixture.asParty(org, (tx) =>
+      tx.execute(sql`
+        insert into spec_sections (tenant_id, project_id, owner_org_id, section_no, title_en, source)
+        values (${IDS.tenantA}, ${IDS.projectA1}, ${org}, ${`99 ${org.slice(0, 2)}`}, 'Direct', 'manual')
+      `),
+    );
+  const retitle = (org: string) =>
+    fixture.asParty(org, (tx) => tx.execute(sql`update spec_sections set title_en = 'Rewritten'`));
+
+  it('is written by the lead consultant and the client side only', async () => {
+    await expect(add(IDS.consultant)).resolves.toBeDefined();
+    await expect(add(IDS.client)).resolves.toBeDefined();
+
+    const refusedByRowSecurity = { cause: { code: '42501' } };
+
+    await expect(add(IDS.contractor)).rejects.toMatchObject(refusedByRowSecurity);
+    await expect(retitle(IDS.contractor)).rejects.toMatchObject(refusedByRowSecurity);
+    await expect(retitle(IDS.consultant)).resolves.toBeDefined();
   });
 });

@@ -74,7 +74,7 @@ export class TenderCommands {
           body: toTenderResponse(tender),
         };
       },
-      (tx) => this.service.assertMayCreate(tx, caller),
+      (tx) => this.service.assertMayCreate(tx, caller, body.kind),
     );
     return {
       status: response.status,

@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { literally } from '../submittals/work-package-rule.js';
+import { sectionKey, sectionKeySql } from './section-key.js';
 import { specSections } from './spec-section.schema.js';
 
 export type StoredSection = typeof specSections.$inferSelect;
@@ -60,7 +61,10 @@ export async function byNumbers(
     .select()
     .from(specSections)
     .where(
-      and(eq(specSections.projectId, projectId), inArray(specSections.sectionNo, [...numbers])),
+      and(
+        eq(specSections.projectId, projectId),
+        inArray(sectionKeySql(specSections.sectionNo), numbers.map(sectionKey)),
+      ),
     );
 }
 

@@ -46,7 +46,7 @@ const KINDS = [
   ['rams', () => ({ activityNodeId: activity }), ['primary', 'hazard_summary']],
   ['drawing', () => ({ drawingRef: 'A-101' }), ['primary']],
   ['specification', () => ({}), ['primary']],
-  ['material_sample', () => ({}), ['sample_submitted']],
+  ['material_sample', () => ({ sampleDescription: 'Honed, warm grey' }), ['sample_submitted']],
 ] as const;
 
 /** Every review open on the consultant's side: one, and for MS and RAMS the HSE review too. */
@@ -141,6 +141,49 @@ describe('a shop drawing', () => {
 
     expect(refused.statusCode, refused.body).toBe(422);
     expect(refused.json<{ code: string }>().code).toMatch(/^SUBMITTAL_COPY_/);
+    expect((await read('engineer', id)).state).toBe('draft');
+  });
+});
+
+describe('a method statement whose activity was archived after it was written', () => {
+  it('is not sent, and says so', async () => {
+    const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
+    const gone = await seedWorkPackage(run, owner, { nodeType: 'activity' });
+    const id = await create({
+      kind: 'method_statement',
+      activityNodeId: gone,
+      countryOfOrigin: undefined,
+    });
+    await addFile(id, 'primary');
+    await addFile(id, 'hazard_summary');
+    await run('update wbs_nodes set deleted_at = now() where id = $1', [gone]);
+
+    const refused = await command('engineer', id, 'submit');
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json<{ code: string }>().code).toBe('REFERENCE_INVALID');
+    expect((await read('engineer', id)).state).toBe('draft');
+  });
+});
+
+describe('a shop drawing whose copy for review is not made yet', () => {
+  it('is not sent: the reviewer reads, stamps and signs that copy', async () => {
+    const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
+    const id = await create({
+      kind: 'shop_drawing',
+      wbsNodeId: await seedWorkPackage(run, owner),
+      drawingRef: 'A-101',
+      countryOfOrigin: undefined,
+    });
+    const drawing = await addFile(id, 'primary', false);
+
+    const refused = await command('engineer', id, 'submit');
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({
+      code: 'SUBMITTAL_COPY_NOT_READY',
+      errors: [{ path: `files.${drawing}` }],
+    });
     expect((await read('engineer', id)).state).toBe('draft');
   });
 });

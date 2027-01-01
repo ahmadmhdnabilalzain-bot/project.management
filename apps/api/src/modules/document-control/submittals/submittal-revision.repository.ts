@@ -21,7 +21,8 @@ export async function insertRevision(
     })
     .from(submittalRevisions)
     .where(eq(submittalRevisions.submittalId, previous.id));
-  const { titleEn, titleAr, specSection, countryOfOrigin, drawingRef } = previous;
+  const { titleEn, titleAr, specSection, countryOfOrigin, drawingRef, sampleDescription } =
+    previous;
   const { specSectionId, activityNodeId } = previous;
   const { disciplineCode, wbsNodeId, locationNodeId, subcontractorOrgId } = previous;
   await tx.insert(submittalRevisions).values({
@@ -38,6 +39,7 @@ export async function insertRevision(
     specSectionId,
     activityNodeId,
     countryOfOrigin,
+    sampleDescription,
     drawingRef,
     disciplineCode,
     wbsNodeId,

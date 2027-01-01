@@ -99,6 +99,11 @@ import { checkSlots } from './submittals/precheck/check-slots.js';
 import type { SheetTextReader } from '../../platform/documents/overlay/sandbox.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
+import {
+  MATERIAL_SAMPLES,
+  type MaterialSamples,
+  noMaterialSamples,
+} from './submittals/material-samples.port.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
@@ -350,15 +355,25 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
     },
     { provide: DEVIATION_REGISTER, useValue: noDeviationRegister },
+    // The register of approved samples is M16; until then nothing is published.
+    { provide: MATERIAL_SAMPLES, useValue: noMaterialSamples },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, DEVIATION_REGISTER],
+      inject: [
+        RecordGrantService,
+        SubmittalReviewersRepository,
+        Outbox,
+        CLOCK,
+        DEVIATION_REGISTER,
+        MATERIAL_SAMPLES,
+      ],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
         deviations: DeviationRegister,
+        samples: MaterialSamples,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
@@ -368,6 +383,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           new SubmittalReviewSheets(outbox, reviews),
           new MarkupSealing(deviations),
           submittalDays(clock),
+          samples,
         );
       },
     },

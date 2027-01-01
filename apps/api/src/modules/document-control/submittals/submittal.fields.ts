@@ -18,6 +18,7 @@ export function revisionFields(input: Editable): RevisionFields {
       'specSection',
       'activityNodeId',
       'countryOfOrigin',
+      'sampleDescription',
       'drawingRef',
       'disciplineCode',
       'wbsNodeId',
