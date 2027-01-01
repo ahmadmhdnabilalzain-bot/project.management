@@ -43,6 +43,7 @@ function deps(model: AssistantModelPort, over: Partial<TurnDependencies> = {}) {
     context: context(),
     onFailure: vi.fn(),
     onModelError,
+    personNames: [],
     now: () => AS_OF,
     ...over,
   };

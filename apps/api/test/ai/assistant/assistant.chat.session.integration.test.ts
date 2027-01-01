@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ASSISTANT_STATEMENT_VERSION, type AssistantTurnResponse } from '@pm/contracts';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeModelAdapter } from '../../../src/modules/assistant/model/fake-model.adapter.js';
 import { AssistantModelSource } from '../../../src/modules/assistant/model/model-source.js';
 import { MODULE_SWITCHES } from '../../../src/platform/modules/module-switches.token.js';
@@ -390,6 +390,21 @@ describe('progress is read only by whom the progress screen answers', () => {
 
     expect(refused.statusCode).not.toBe(200);
     expect(turn.answer?.parts).toMatchObject([{ kind: 'notice', code: 'dont_know' }]);
+  });
+});
+
+describe('what an outside model would be told to remove', () => {
+  it('names every account of the installation, other companies included', async () => {
+    const complete = vi.spyOn(MODEL, 'complete');
+    try {
+      await ask(asker, 'What is blocked on site?');
+
+      const names = complete.mock.calls[0]?.[0].personNames;
+      expect(names).toContain('Person');
+      expect(names?.length).toBeGreaterThan(2);
+    } finally {
+      complete.mockRestore();
+    }
   });
 });
 

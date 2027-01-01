@@ -2,7 +2,18 @@
 
 Design: `docs/design/project-assistant.md` and ADR-0008. Slices M19-1a and M19-2a: the switches,
 the budget, the model port with a fake, the tool executor, the answer, and each person's
-conversations. No real model is wired in; without one the assistant says it cannot be asked.
+conversations. Without a model the assistant says it cannot be asked.
+
+## The outside model
+
+Set `AI_MODEL_ID`, `AI_MODEL_API_KEY`, `AI_MODEL_INPUT_PRICE` and `AI_MODEL_OUTPUT_PRICE`
+(micro-US-dollars per million tokens), all four or none, and `AI_PROCESSING_PROFILE=consented_global`.
+Unset, the profile is `uae_only` and nothing leaves. The sector and the switches apply as before.
+
+Contact details, identity numbers and the names of people with an account are replaced before a
+request leaves and put back in the reply (`model/without-personal-data.ts`). **A person without an
+account, named in free text, is not found.** A failed call is logged as status, error type and
+request id (`Assistant model unavailable`), never with what was sent.
 
 ## How one turn runs
 

@@ -37,6 +37,7 @@ import { type Asker, mayOnProject } from './asker.js';
 import { failureOf } from '../turn/failure.js';
 import { recordConversationEvent } from './conversation.audit.js';
 import type { ConversationRepository, TurnRow } from './conversation.repository.js';
+import { personNames } from './person-names.js';
 import { historyOf, toTurn } from './turn.mapper.js';
 
 const HOUR_MS = 3_600_000;
@@ -196,10 +197,12 @@ export class AssistantAskService {
     const { principal, projectId, scope } = asker;
     const { tenantId, userId, orgId } = principal;
     const { logger, budget, tools } = this.deps;
+    const names = await this.deps.database.withTenant(tenantId, personNames);
     return runTurn(
       {
         gate: async () => (await this.switches(asker)).gate,
         model: switches.model,
+        personNames: names,
         budget,
         history,
         tools: tools.all(),

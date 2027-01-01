@@ -42,6 +42,8 @@ export interface TurnDependencies extends ExecutorDependencies {
    */
   readonly gate: () => Promise<GateInput>;
   readonly model: AssistantModelPort;
+  /** What the adapter to an outside model takes out of the text. */
+  readonly personNames: readonly string[];
   /** Earlier questions of the conversation and what was listed for them, oldest first. */
   readonly history?: readonly ModelMessage[];
   readonly budget: Pick<AiBudgetService, 'reserve' | 'settle' | 'release'>;
@@ -127,6 +129,7 @@ class Conversation {
       toolChoice: this.executor.exhausted ? 'none' : 'auto',
       maxOutputTokens: ASSISTANT_LIMITS.outputTokens,
       signal,
+      personNames: this.deps.personNames,
     };
     let reply: ModelReply | undefined;
     try {
@@ -147,7 +150,12 @@ class Conversation {
       results.push({ callId: call.id, content: await this.executor.run(call) });
     }
     this.messages.push(
-      { role: 'assistant', text: reply.text, toolCalls: reply.toolCalls },
+      {
+        role: 'assistant',
+        text: reply.text,
+        toolCalls: reply.toolCalls,
+        replay: reply.replay,
+      },
       { role: 'tool', results },
     );
   }

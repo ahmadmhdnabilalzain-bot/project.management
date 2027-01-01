@@ -47,6 +47,12 @@ import {
   toScanConfig,
 } from './scanner-config.js';
 import {
+  type AssistantModelConfig,
+  assistantModelEnvShape,
+  checkAssistantModelEnv,
+  toAssistantModel,
+} from './assistant-model-config.js';
+import {
   checkUploadIdentity,
   checkUploadProvider,
   type StorageIdentity,
@@ -174,6 +180,7 @@ const baseEnvSchema = z.object({
   ...scannerEnvShape,
   /** What kind of client this installation serves. Unset means government: AI stays off. */
   AI_CLIENT_SECTOR: z.enum(['commercial', 'government']).default('government'),
+  ...assistantModelEnvShape,
   ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
@@ -278,6 +285,7 @@ function checkScannerCeiling(
  * URL cannot leak into logs. Hosts such as localhost stay allowed (sidecar DB proxies).
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
+  checkAssistantModelEnv(env, context);
   // Object storage is all-or-nothing, and fail closed: every profile except `local` (and always
   // NODE_ENV=production) needs it, so a missing or half-configured bucket fails at startup, not at
   // first upload.
@@ -740,6 +748,8 @@ export interface AppConfig extends InstallationIdentity {
   };
   /** AI is off for government clients and cannot be switched on. */
   readonly aiClientSector: 'commercial' | 'government';
+  /** Absent: no outside model is asked. */
+  readonly assistantModel: AssistantModelConfig | null;
 }
 
 /** Browser-session settings (ADR-0011). `null` in `AppConfig` when the auth-session module is off. */
@@ -882,6 +892,7 @@ export function toAppConfig(
     attendance: toAttendanceConfig(env),
     contactSealing: toContactSealing(env),
     aiClientSector: env.AI_CLIENT_SECTOR,
+    assistantModel: toAssistantModel(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

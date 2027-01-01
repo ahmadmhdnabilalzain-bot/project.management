@@ -12,6 +12,7 @@ import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js
 import { AssistantAskService } from './chat/ask.service.js';
 import { ConversationRepository } from './chat/conversation.repository.js';
 import { AssistantConversationService } from './chat/conversation.service.js';
+import { modelFromConfig } from './model/model-from-config.js';
 import { AssistantModelSource } from './model/model-source.js';
 import { AssistantSettingsController } from './settings/settings.controller.js';
 import { AssistantSettingsRepository } from './settings/settings.repository.js';
@@ -25,7 +26,15 @@ import { AssistantSettingsService } from './settings/settings.service.js';
 @Module({
   controllers: [AssistantSettingsController, AssistantChatController],
   providers: [
-    { provide: AssistantModelSource, useFactory: () => new AssistantModelSource() },
+    {
+      provide: AssistantModelSource,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig): AssistantModelSource => {
+        const source = new AssistantModelSource();
+        source.use(modelFromConfig(config.assistantModel));
+        return source;
+      },
+    },
     {
       provide: AssistantConversationService,
       inject: [Database, AuditWriter],
