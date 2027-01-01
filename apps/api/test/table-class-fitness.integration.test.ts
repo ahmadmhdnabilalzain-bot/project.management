@@ -433,3 +433,56 @@ describe('table-class fitness: mutating the real record_number_counter policy', 
     });
   });
 });
+
+describe('table-class fitness: the membership policies of an MBR table', () => {
+  const T = `${SCRATCH}.notes`;
+  const USER = "nullif(current_setting('app.user_id', true), '')::uuid";
+  const asks = `tenant_id = ${USER}`;
+  const policy = (name: string, clause: string) =>
+    `create policy ${name} on ${T} as restrictive ${clause};`;
+  const COMPLETE = {
+    select: `for select to pm_app using (${asks})`,
+    insert: `for insert to pm_app with check (${asks})`,
+    update: `for update to pm_app using (${asks}) with check (${asks})`,
+    delete: `for delete to pm_app using (${asks})`,
+  };
+  const found = async (clauses: Readonly<Record<string, string>>) =>
+    rules(
+      await probe(
+        `${goodTable('notes')} ${Object.entries(clauses)
+          .map(([command, clause]) =>
+            policy(command === 'select' ? 'mbr_membership' : `mbr_membership_${command}`, clause),
+          )
+          .join(' ')}`,
+        { [T]: 'MBR' },
+      ),
+    );
+
+  it('accepts one policy per command that each ask about the person', async () => {
+    expect(await found(COMPLETE)).toEqual([]);
+  });
+
+  it.each(['insert', 'update', 'delete'] as const)('flags a missing %s policy', async (command) => {
+    const { [command]: _left, ...rest } = COMPLETE;
+
+    expect(await found(rest)).toEqual(['class-restrictive-policy-trivial']);
+  });
+
+  it.each([
+    ['select', 'for select to pm_app using (true)'],
+    ['insert', 'for insert to pm_app with check (true)'],
+    ['update', `for update to pm_app using (${asks}) with check (true)`],
+    ['delete', 'for delete to pm_app using (tenant_id is not null)'],
+  ])('flags a %s policy that does not ask about the person', async (command, clause) => {
+    expect(await found({ ...COMPLETE, [command]: clause })).toEqual([
+      'class-restrictive-policy-trivial',
+    ]);
+  });
+
+  it('flags an MBR table with no membership policy at all', async () => {
+    const violations = await probe(goodTable('notes'), { [T]: 'MBR' });
+
+    expect(rules(violations)).toContain('class-restrictive-policy-missing');
+    expect(rules(violations)).toContain('class-restrictive-policy-trivial');
+  });
+});
