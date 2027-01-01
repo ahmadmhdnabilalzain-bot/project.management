@@ -105,9 +105,27 @@ actual date after the data date are refused.
 A cycle (the error names its activities), a link to an unknown activity, an
 activity linked to itself, the same pair and type twice, a calendar with no
 working day, and a date outside 2000 to 2099. Limits: 20 000 activities,
-60 000 links, 200 calendars.
+60 000 links, 200 calendars, and 20 000 days for a duration, a remaining
+duration or a lag, either way.
 
 ### 3.6 Constraints
+
+An activity holds at most **two**: a primary (`constraint_type`,
+`constraint_date`) and a secondary (`constraint2_type`, `constraint2_date`), as
+an XER does. "Start on", "finish on" and the two mandatory ones each count as
+one and stand alone, because they already set both limits. A secondary is
+allowed only with these pairs, in either order, one "no earlier" with one "no
+later"; every other pair is refused:
+
+| One | With |
+| --- | --- |
+| Start no earlier than | Start no later than, or finish no later than |
+| Finish no earlier than | Start no later than, or finish no later than |
+
+Dates that contradict each other are kept and give negative float. The
+calculation reads four limits, derived from the two slots. Project XML holds one
+constraint: it takes the primary, and the export report names each activity
+whose secondary one it could not write.
 
 | Constraint | Kept as | Primavera `cstr_type` | Project `ConstraintType` |
 | --- | --- | --- | --- |
@@ -129,20 +147,22 @@ own constraint type while the planner does not change it (§7.3).
 
 ## 4. Data model
 
-New module `apps/api/src/modules/programme`. All tables are class WSH.
+New module `apps/api/src/modules/programme`. All tables are class WSH, except
+`programme_import`.
 
 | Table | Holds |
 | --- | --- |
 | `calendar` (spec 01, in `platform/calendar`, not yet built: this design builds its project-scoped rows of kind `schedule`) | Name, weekdays off, holidays, extra working days, hours per day |
-| `programme` | One per project: data date, start, must finish by, lag calendar, row version |
-| `programme_activity` | WBS node, code, names, kind, duration, `calendar_ref`, constraints, actuals, remaining, responsible company, external id, and the last calculated dates and float |
+| `programme` | One per project: **`owner_org_id`**, data date, start, must finish by, lag calendar, row version |
+| `programme_activity` | WBS node, code, names, kind, duration, `calendar_ref`, the two constraints, actuals, remaining, responsible company, external id, and the last calculated dates and float |
 | `programme_link` | Predecessor, successor, type, lag |
 | `programme_version` | An immutable saved copy: number, name, data date, the activities and dates as saved. The runtime role may insert and read only |
 | `programme_commitment` | Weekly plan: activity, week, company that commits, done or not, reason when not |
-| `programme_import` | One upload: format, status, hash, report |
+| `programme_import` | Class **PRV**, `owner_org_id` = the uploader's company. One upload: format, status, hash, report. The stored file and the report hold costs and rates, and are served only through this record |
 
-The programme belongs to the project's main contractor; the company is read from
-the participants, not stored.
+The programme belongs to one company: the main contractor that started it,
+kept in `owner_org_id`. Only that company writes it. Another main contractor on
+the project gets "not found", as does every other contractor until PG-PLAN.
 
 A write changes the rows, calculates and stores the results in one transaction,
 guarded by the programme's row version. A refused calculation writes nothing.
@@ -157,15 +177,15 @@ naming the row and field, never the text.
 | Right | Roles that hold it (spec 01 §3.4) | Used for |
 | --- | --- | --- |
 | `schedule:view` | Project manager, project director, developer representative, site engineer, planner, resident engineer, lead design manager | Programme, versions, comparison |
-| `schedule:edit` (new) | Project manager, planner; limited to their own company outside the main contractor | Writing the programme, saving a version |
-| `schedule:import` | Project manager, planner; same limit | Import, the full export, the baseline file |
+| `schedule:edit` (new) | Project manager, planner, **of the owning company** | Writing the programme, saving a version |
+| `schedule:import` | Project manager, planner, of the owning company | Import, the full export, the baseline file |
 | `look_ahead:view` | Project manager, project director, developer representative, site engineer, planner, resident engineer | Look-ahead, weekly plan, percent plan complete |
 | `look_ahead:edit` | Project manager, site engineer, planner | Commitments |
 
 | Party | Reads | Writes |
 | --- | --- | --- |
-| Main contractor | The whole programme | By the rights above |
-| Other contractor with a login | PG-API to PG-EDITOR: nothing ("not found"). PG-PLAN: **its own company's** activities in the programme, versions, comparisons and look-ahead | PG-PLAN: commitments for its own company |
+| The owning main contractor | The whole programme | By the rights above |
+| Other contractor with a login, a second main contractor included | PG-API to PG-EDITOR: nothing ("not found"). PG-PLAN: **its own company's** activities in the programme, versions, comparisons and look-ahead | PG-PLAN: commitments for its own company |
 | Consultant, developer | The whole programme, versions, look-ahead | Nothing. Their response stays on the M04 baseline |
 | Anyone not on the project | "Not found" | Nothing |
 
@@ -205,7 +225,10 @@ no link to a hidden activity, and no count or total over hidden ones.
 - **Look-ahead:** window of 2, 4 or 6 weeks from the data date (today in Dubai
   without one). It lists activities that overlap the window or should have
   finished. Each shows its constraints: predecessor not finished, and an open
-  site blocker on its WBS node (U-54 check 2). Other providers (drawing,
+  site blocker on its WBS node (U-54 check 2). In a contractor's own-company
+  view, the progress of another company's predecessor and a blocker the caller
+  may not read are left out: it says only that something before it is open.
+  Other providers (drawing,
   submittal, permit) join through one `ConstraintProvider` port.
 - **Weekly plan:** commitments per activity and week. Percent plan complete is
   done commitments over committed ones (U-54 check 1), per week and per company.
@@ -242,10 +265,10 @@ Every value changed this way is in the import report.
 
 | Caller | File |
 | --- | --- |
-| `schedule:import`, main contractor | The imported file with the edits (§7.3); without an import, one built from the model |
-| Main contractor without `schedule:import` | Built from the model: no cost, resource, rate or unmodelled field |
+| `schedule:import`, owning company | The imported file with the edits (§7.3); without an import, one built from the model |
+| Owning company without `schedule:import` | Built from the model: no cost, resource, rate or unmodelled field |
 | Consultant, developer | The same built file |
-| Other contractor | "Not found" until PG-PLAN, then the built file of its own activities |
+| Other contractor, a second main contractor included | "Not found" until PG-PLAN, then the built file of its own activities |
 | Not on the project | "Not found" |
 
 The built file is made from an allow list of modelled fields; it is never the
