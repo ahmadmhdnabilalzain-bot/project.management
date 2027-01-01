@@ -226,6 +226,7 @@ export const clientDecisionSettings = pgTable(
     }),
     pgPolicy('tenant_project_scope', {
       for: 'all',
+      to: 'pm_app',
       using: settingsScope(table),
       withCheck: settingsScope(table),
     }),
