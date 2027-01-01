@@ -10,6 +10,7 @@ import {
   SUBMITTAL_OUTCOMES,
   type SubmittalOutcome,
   type SubmittalReviewSheet,
+  type SubmittalClarification,
   type SubmittalReviewStep,
   type SubmittalStampedFile,
   type SubmittalState,
@@ -43,6 +44,14 @@ export interface ReviewStepRecord {
   /** What the pinned template asks of a decision on this step. */
   readonly signatureRequired: boolean;
   readonly signatureMinAcr: 'pm-password' | 'pm-mfa' | undefined;
+  /** The permission of the step itself, which asking a question needs. */
+  readonly permission: string;
+  /** How many questions the pinned template still allows in this cycle. */
+  readonly questionsLeft: number;
+  readonly awaitingSince: Date | null;
+  /** The company that sent the round, which alone answers. */
+  readonly submitterOrganisationId: string;
+  readonly clarifications: readonly SubmittalClarification[];
   /** Loaded for one submittal only; a register page carries none. */
   readonly comment: string | null;
 }
@@ -106,18 +115,26 @@ export function hasEnded(
   return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
 
+/** The caller is a person of the open step who has neither sent nor prepared the round. */
+const holds = (step: ReviewStepRecord, viewer: ReviewViewer, round: ReviewRound): boolean =>
+  step.status === 'open' &&
+  step.organisationId === viewer.orgId &&
+  step.candidateUserIds.includes(viewer.userId) &&
+  !step.submitterIds.includes(viewer.userId) &&
+  !round.contributorIds.includes(viewer.userId);
+
+/** The words of a question are for the two companies it passes between. */
+const clarificationsFor = (step: ReviewStepRecord, orgId: string) =>
+  orgId === step.organisationId || orgId === step.submitterOrganisationId
+    ? [...step.clarifications]
+    : [];
+
 function choicesOf(
   step: ReviewStepRecord,
   viewer: ReviewViewer,
   round: ReviewRound,
 ): SubmittalReviewStep['choices'] {
-  const mayDecide =
-    step.status === 'open' &&
-    step.organisationId === viewer.orgId &&
-    step.candidateUserIds.includes(viewer.userId) &&
-    !step.submitterIds.includes(viewer.userId) &&
-    !round.contributorIds.includes(viewer.userId);
-  if (!mayDecide) return [];
+  if (!holds(step, viewer, round)) return [];
   return SUBMITTAL_OUTCOMES.flatMap((outcome) => {
     const permission = step.outcomePermissions.get(outcome);
     if (permission === undefined || !viewer.may(permission)) return [];
@@ -131,11 +148,16 @@ function choicesOf(
   });
 }
 
+type DetailedReviewStep = SubmittalReviewStep & {
+  readonly comment: string | null;
+  readonly clarifications: SubmittalClarification[];
+};
+
 export function reviewStepsFor(
   steps: readonly ReviewStepRecord[],
   viewer: ReviewViewer,
   round: ReviewRound,
-): (SubmittalReviewStep & { readonly comment: string | null })[] {
+): DetailedReviewStep[] {
   const ended = hasEnded(round.state, steps);
   return steps.map((step) => {
     const readable = mayReadResult(step, viewer.orgId, ended, steps);
@@ -156,6 +178,18 @@ export function reviewStepsFor(
       signatureRequired: step.signatureRequired,
       rowVersion: step.rowVersion,
       choices: choicesOf(step, viewer, round),
+      awaitingSince: step.awaitingSince?.toISOString() ?? null,
+      mayAsk:
+        holds(step, viewer, round) &&
+        step.awaitingSince === null &&
+        step.questionsLeft > 0 &&
+        viewer.may(step.permission),
+      mayAnswer:
+        step.status === 'open' &&
+        step.awaitingSince !== null &&
+        viewer.orgId === step.submitterOrganisationId &&
+        viewer.may('submittal:submit'),
+      clarifications: clarificationsFor(step, viewer.orgId),
     };
   });
 }

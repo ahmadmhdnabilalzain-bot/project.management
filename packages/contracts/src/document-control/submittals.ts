@@ -1,5 +1,6 @@
 import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
+import { clarificationTextSchema } from '../workflow/decision.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { moneyFreeText } from '../money-guard/zod.js';
@@ -151,6 +152,12 @@ export const submittalReviewStepSchema = z.object({
   signatureRequired: z.boolean(),
   /** `If-Match` of the decision. */
   rowVersion: z.number().int(),
+  /** Set while a question waits for the submitter's answer; the step's clock stands. */
+  awaitingSince: z.iso.datetime().nullable(),
+  /** The caller may put a question to the submitter now. */
+  mayAsk: z.boolean(),
+  /** The caller may answer the waiting question now. */
+  mayAnswer: z.boolean(),
   /** The outcomes the caller may record on this step now; empty when they may not decide it. */
   choices: z.array(
     z.object({
@@ -275,6 +282,26 @@ export const submittalStampedFileSchema = submittalReviewSheetSchema.extend({
 export type SubmittalStampedFile = z.infer<typeof submittalStampedFileSchema>;
 
 /** One submittal with the revisions the caller's company may see, newest first. */
+/** A reviewer's question and its answer, told to the asking and the submitting company alone. */
+export const submittalClarificationSchema = z.object({
+  askedAt: z.iso.datetime(),
+  question: z.string(),
+  answeredAt: z.iso.datetime().nullable(),
+  answer: z.string().nullable(),
+});
+export type SubmittalClarification = z.infer<typeof submittalClarificationSchema>;
+
+/** A step with its words: on one submittal or revision, never on a register page. */
+const detailedReviewStepSchema = submittalReviewStepSchema.extend({
+  comment: z.string().nullable(),
+  clarifications: z.array(submittalClarificationSchema),
+});
+
+export const answerSubmittalClarificationSchema = z.strictObject({
+  stepId: z.uuid(),
+  answer: clarificationTextSchema,
+});
+
 export const submittalDetailSchema = submittalSchema.extend({
   /** The work package of the revision shown, so that whoever reads the record sees its name. */
   workPackage: namedWorkPackageSchema.nullable(),
@@ -290,7 +317,7 @@ export const submittalDetailSchema = submittalSchema.extend({
    * With the words of each decision. An outcome, its letter and its comment are null for a company
    * outside the one that decides until the round has ended; a contractor's internal check, always.
    */
-  reviewSteps: z.array(submittalReviewStepSchema.extend({ comment: z.string().nullable() })),
+  reviewSteps: z.array(detailedReviewStepSchema),
 });
 export type SubmittalDetail = z.infer<typeof submittalDetailSchema>;
 
@@ -311,7 +338,7 @@ export const submittalRevisionDetailSchema = submittalRevisionSchema.extend({
   locationNodeId: z.uuid().nullable(),
   subcontractorOrganisationId: z.uuid().nullable(),
   files: z.array(submittalFileSchema),
-  reviewSteps: z.array(submittalReviewStepSchema.extend({ comment: z.string().nullable() })),
+  reviewSteps: z.array(detailedReviewStepSchema),
 });
 export type SubmittalRevisionDetail = z.infer<typeof submittalRevisionDetailSchema>;
 
@@ -365,6 +392,23 @@ const ITEM = `${COLLECTION}/{submittalId}`;
 const tags = ['submittals'];
 const forbidden = problem('Not allowed');
 const hidden = problem('Missing, or not shared with the caller’s company');
+
+export const answerSubmittalClarificationRoute = defineRoute({
+  operationId: 'answerSubmittalClarification',
+  method: 'post',
+  path: `${ITEM}/clarification-answers`,
+  summary: 'Answer the question on a review step and start its clock again',
+  tags,
+  responses: {
+    200: { description: 'The submittal.', schema: submittalDetailSchema },
+    400: problem('Not valid'),
+    401: problem('No authenticated caller'),
+    403: forbidden,
+    404: hidden,
+    409: problem('No question waits, or the same key is in progress'),
+    422: problem('The key was reused'),
+  },
+});
 
 export const createSubmittalRoute = defineRoute({
   operationId: 'createSubmittal',

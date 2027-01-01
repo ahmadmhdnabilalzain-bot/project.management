@@ -43,7 +43,7 @@ export const INTERNAL_STEP_KEYS: ReadonlySet<string> = new Set(['contractorCheck
 
 export const DEFAULT_SUBMITTAL_CHAIN = {
   // Raise it with every change below, or no tenant that holds the chain gets the change.
-  revision: 3,
+  revision: 4,
   stages: [
     {
       step: {
@@ -67,6 +67,8 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         // Design `digital-signatures-basic.md` 2.3: a review signature asks no second factor. A step
         // that says nothing is read as asking for one (RULINGS §25).
         signatureMinAcr: 'pm-password',
+        // One question to the submitter in a cycle; the days stop while it waits (ADR-0014 D3).
+        clarification: { max: 1 },
         // Design 02 §3.3: A and B need the right to approve, C and D the right to reject.
         // Design 02 §4.2: 14 calendar days for materials and shop drawings. It reminds and marks
         // the step overdue; nothing is ever decided because a date passed.
@@ -75,6 +77,7 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
           // The days begin when the record reaches the consultant; a day off moves the date on.
           dueOnWorkingDay: true,
           reminders: [{ fraction: 0.8 }],
+          pauseOn: ['request_clarification'],
         },
         outcomes: [
           { outcome: 'approved', permission: 'submittal:approve' },

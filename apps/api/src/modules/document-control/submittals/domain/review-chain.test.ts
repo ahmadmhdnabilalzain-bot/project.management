@@ -10,6 +10,7 @@ const PUBLISHED: Readonly<Record<number, string>> = {
   1: 'eb7ea85f37ea0ff7d815ac38e1293117cb05673366a6f2f6854d0be70df877de',
   2: '3ede1d3b746e1d8e7db48424a0a71c3988c1839f6ff32ec03cf437f20bf29314',
   3: '16b592e972cf7e546dd915cd9e0be285d9befffbd66cfcad8cad3242a166a918',
+  4: '22ed6063eecc85b3a1bb511575100afa8eb10983f0f7f8a24ac79aab3e0ac2a7',
 };
 
 describe('the default review chain', () => {

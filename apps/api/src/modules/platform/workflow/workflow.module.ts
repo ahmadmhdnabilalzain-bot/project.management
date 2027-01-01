@@ -19,6 +19,7 @@ import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
+import { ClarificationCommands } from './clarification.commands.js';
 import { DelegationCommands } from './delegation.commands.js';
 import { DelegationController } from './delegation.controller.js';
 import { DelegationService } from './delegation.service.js';
@@ -142,6 +143,22 @@ const LOG_CONTEXT = 'Workflow';
         logger: PinoLogger,
       ): StepDecisionCommands =>
         new StepDecisionCommands({ decisions, engine, signing, idempotency, logger }),
+    },
+    {
+      provide: ClarificationCommands,
+      inject: [
+        StepDecisionService,
+        WorkflowEngineService,
+        IdempotencyService,
+        getLoggerToken(LOG_CONTEXT),
+      ],
+      useFactory: (
+        decisions: StepDecisionService,
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+      ): ClarificationCommands =>
+        new ClarificationCommands({ decisions, engine, idempotency, logger }),
     },
     {
       provide: DelegationCommands,

@@ -6,7 +6,11 @@ import {
   WORKFLOW_STEP_OUTCOMES,
   WORKFLOW_STEP_STATUSES,
 } from './vocabulary.js';
-import { createWorkflowDelegationRoute, revokeWorkflowDelegationRoute } from './delegation.js';
+import {
+  createWorkflowDelegationRoute,
+  listWorkflowDelegationsRoute,
+  revokeWorkflowDelegationRoute,
+} from './delegation.js';
 import { visibleTextSchema } from '../visible-text.js';
 import { decisionSignatureSchema } from '../signatures/decision-signature.js';
 
@@ -133,9 +137,38 @@ export const reassignWorkflowStepRoute = {
   },
 } as const satisfies RouteContract;
 
+export const CLARIFICATION_TEXT_MAX_LENGTH = 2000;
+
+/** A question or its answer, in the one form that is stored and hashed. */
+export const clarificationTextSchema = visibleTextSchema(CLARIFICATION_TEXT_MAX_LENGTH);
+
+export const clarificationRequestSchema = z.strictObject({ question: clarificationTextSchema });
+export type ClarificationRequestBody = z.infer<typeof clarificationRequestSchema>;
+
+export const askStepClarificationRoute = {
+  operationId: 'askStepClarification',
+  method: 'post',
+  path: '/v1/projects/{projectId}/workflow/steps/{stepId}/clarifications',
+  summary:
+    'Ask the submitter a question and stop the clock (If-Match and Idempotency-Key required)',
+  tags: ['workflow'],
+  responses: {
+    200: { description: 'The step, which stays open.', schema: stepDecisionResponseSchema },
+    400: problemResponse('The path, a header or the body is not valid.'),
+    401: problemResponse('No authenticated caller.'),
+    403: problemResponse('The caller may see the step but not decide it.'),
+    404: problemResponse('No such step, or not one the caller may see.'),
+    409: problemResponse('The step changed, is not open, or the same key is in progress.'),
+    422: problemResponse('No question is allowed here, or one already waits.'),
+    428: problemResponse('If-Match is missing.'),
+  },
+} as const satisfies RouteContract;
+
 export const WORKFLOW_ROUTES: readonly RouteContract[] = [
+  listWorkflowDelegationsRoute,
   createWorkflowDelegationRoute,
   revokeWorkflowDelegationRoute,
   decideWorkflowStepRoute,
   reassignWorkflowStepRoute,
+  askStepClarificationRoute,
 ];

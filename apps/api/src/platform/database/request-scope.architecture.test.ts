@@ -131,6 +131,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/responsibility/responsibility.controller.ts',
   // Tenders: binds the scope the session built for the route's project, unchanged.
   'modules/tendering/tendering.controller.ts',
+  'modules/platform/workflow/delegation.commands.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
@@ -252,6 +253,7 @@ const PARTY_BINDING_FILES = [
   'modules/blockers/blocker.attachments.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
+  'modules/document-control/submittals/submittal-clarification.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',

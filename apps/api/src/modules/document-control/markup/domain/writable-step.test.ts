@@ -22,6 +22,11 @@ const step: ReviewStepRecord = {
   outcomePermissions: new Map(),
   signatureRequired: true,
   signatureMinAcr: 'pm-password',
+  permission: 'submittal:review',
+  questionsLeft: 0,
+  awaitingSince: null,
+  submitterOrganisationId: 'contractor',
+  clarifications: [],
   comment: null,
 };
 const resident = { userId: 'resident', orgId: 'consultant', may: () => true };

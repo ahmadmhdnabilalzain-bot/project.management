@@ -38,3 +38,4 @@ export {
 } from './workflow-registry.js';
 export { ProjectTemplates, type ProjectTemplateCommand } from './project-templates.js';
 export { WORKFLOW_HOOK_FAILED, WorkflowHookError } from './hook-error.js';
+export type { StepState } from './domain/state.js';

@@ -67,6 +67,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'WorkflowDecisionController.ask':
+    'StepDecisionService.assertMayAsk: as a decision on the step, 404 when hidden.',
   'DelegationController.list':
     "DelegationService.assertMayDelegate: approval_step:delegate; one's own and one's company.",
   'DelegationController.create':
@@ -378,6 +380,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubcontractorSendController.confirmContact',
   'SubcontractorSendController.retireContact',
   'SubcontractorSendController.send',
+  'SubmittalController.answerClarification',
   'SubmittalController.create',
   'SubmittalController.recall',
   'SubmittalController.removeFile',

@@ -65,6 +65,7 @@ import { submittalDays } from './submittals/submittal-days.js';
 import { signableSubmittalWith } from './submittals/submittal-signable.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
+import { SubmittalClarificationService } from './submittals/submittal-clarification.service.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { copyRequests } from './submittals/submittal-copy-requests.js';
 import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.service.js';
@@ -408,6 +409,16 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           clock,
           logger,
         }),
+    },
+    {
+      provide: SubmittalClarificationService,
+      inject: [SubmittalRepository, WorkflowEngineService, IdempotencyService, PinoLogger],
+      useFactory: (
+        repository: SubmittalRepository,
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+      ) => new SubmittalClarificationService({ repository, engine, idempotency, logger }),
     },
     {
       provide: SubmittalSignatureService,

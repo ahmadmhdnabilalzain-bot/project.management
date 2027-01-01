@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
 import { createStub } from '../../../../test/support/create-stub.js';
+import type { SubmittalClarificationService } from './submittal-clarification.service.js';
 import type { SubmittalCommands } from './submittal.commands.js';
 import { SubmittalController } from './submittal.controller.js';
 import type { SubmittalDocumentRequests } from './submittal-document-requests.js';
@@ -39,6 +40,7 @@ async function list(nextCursor: string | null) {
     createStub<CursorSigner>({ encode: () => nextCursor ?? '' }),
     createStub<SubmittalDocumentRequests>({}),
     createStub<SubmittalSignatureService>({}),
+    createStub<SubmittalClarificationService>({}),
   );
   await controller.list(request, createStub<FastifyReply>({ header }), PROJECT, {
     limit: 2,
@@ -82,6 +84,7 @@ describe('a cursor of the submittal register', () => {
     signer,
     createStub<SubmittalDocumentRequests>({}),
     createStub<SubmittalSignatureService>({}),
+    createStub<SubmittalClarificationService>({}),
   );
   const read = (projectId: string, query: Partial<ListSubmittalsQuery>) =>
     controller.list(request, createStub<FastifyReply>({ header: vi.fn() }), projectId, {

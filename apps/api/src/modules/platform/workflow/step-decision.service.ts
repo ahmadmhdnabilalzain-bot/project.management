@@ -33,6 +33,12 @@ export interface StepDecisionRequest {
   readonly reviewDrafts?: ReviewDrafts | undefined;
 }
 
+/** Who asks to act on which step. Without an outcome the step's own permission decides. */
+export type StepActionRequest = Pick<
+  StepDecisionRequest,
+  'principal' | 'actor' | 'projectId' | 'stepId'
+> & { readonly outcome?: WorkflowDecisionOutcome | undefined };
+
 /** A step this caller may decide with this outcome, and what the policy read to say so. */
 export interface DecidableStep {
   readonly instanceId: string;
@@ -71,6 +77,18 @@ export class StepDecisionService {
   async assertMayDecide(
     tx: TenantTransaction,
     request: StepDecisionRequest,
+  ): Promise<DecidableStep> {
+    return this.assertMayAct(tx, request);
+  }
+
+  /** As a decision, for a question to the submitter: whoever may decide the step may ask. */
+  async assertMayAsk(tx: TenantTransaction, request: StepActionRequest): Promise<DecidableStep> {
+    return this.assertMayAct(tx, request);
+  }
+
+  private async assertMayAct(
+    tx: TenantTransaction,
+    request: StepActionRequest,
   ): Promise<DecidableStep> {
     const { engine, instances } = this.dependencies;
     const instanceId = await instances.findInstanceIdByStep(tx, request.projectId, request.stepId);
@@ -178,7 +196,7 @@ export class StepDecisionService {
 
   private async authorise(
     tx: TenantTransaction,
-    request: StepDecisionRequest,
+    request: StepActionRequest,
     ref: InstanceRef,
     state: WorkflowState,
   ): Promise<DecidableStep> {
@@ -204,8 +222,11 @@ export class StepDecisionService {
     const { step, templateVersion } = found;
     const definition = await this.definitionOf(tx, state.templateKey, templateVersion, step.key);
     // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
-    const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
-      definition.permission) as Permission;
+    const outcomePermission =
+      request.outcome === undefined
+        ? undefined
+        : stepOutcomePermissions(definition).get(request.outcome);
+    const permission = (outcomePermission ?? definition.permission) as Permission;
     const actingFor = await this.dependencies.engine.actingFor(tx, state, step, request.actor);
     const resource: ResourceContext = {
       ...(await module.policyResource(tx, record)),
@@ -251,7 +272,7 @@ export class StepDecisionService {
   }
 
   private logDecision(
-    request: StepDecisionRequest,
+    request: StepActionRequest,
     permission: Permission,
     stepId: string,
     decision: ReturnType<typeof decide>,
@@ -271,7 +292,7 @@ export class StepDecisionService {
   }
 
   /** A refusal that no policy decision produced, in the same shape as one that did. */
-  private logRefusal(request: StepDecisionRequest, reason: string): void {
+  private logRefusal(request: StepActionRequest, reason: string): void {
     this.dependencies.logger.info(
       {
         principalId: request.principal.userId,
