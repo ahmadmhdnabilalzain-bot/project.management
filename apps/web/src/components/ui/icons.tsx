@@ -62,6 +62,15 @@ export function ClipboardCheckIcon({ className = small }: IconProps) {
   );
 }
 
+/** A page of boxes to fill in and lines beside them. */
+export function FormIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 3h14v18H5zM8 7h3v3H8zM13 8.5h3M8 13h3v3H8zM13 14.5h3" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (

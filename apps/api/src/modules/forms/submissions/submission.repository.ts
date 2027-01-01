@@ -1,5 +1,5 @@
 import type { FormSubmissionStatus } from '@pm/contracts';
-import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, or, sql, isNull } from 'drizzle-orm';
 import {
   formDefinition,
   formSubmissionRevisions,
@@ -46,6 +46,9 @@ const selection = {
 };
 
 /** Reads and writes of filled-in forms. Row security decides what each company gets back. */
+/** As many places as a location field offers. */
+const PLACES_LIMIT = 500;
+
 export class SubmissionRepository {
   private rows(tx: TenantTransaction) {
     return tx
@@ -130,6 +133,27 @@ export class SubmissionRepository {
       .from(locationNodes)
       .where(and(eq(locationNodes.projectId, projectId), inArray(locationNodes.id, [...ids])));
     return new Map(rows.map((row) => [row.id, row.path]));
+  }
+
+  /** Places of the project in tree order: all that stand, or only those of `ids`. */
+  places(tx: TenantTransaction, projectId: string, ids?: readonly string[]) {
+    if (ids?.length === 0) return Promise.resolve([]);
+    return tx
+      .select({
+        id: locationNodes.id,
+        code: locationNodes.code,
+        nameEn: locationNodes.nameEn,
+        nameAr: locationNodes.nameAr,
+      })
+      .from(locationNodes)
+      .where(
+        and(
+          eq(locationNodes.projectId, projectId),
+          ids === undefined ? isNull(locationNodes.deletedAt) : inArray(locationNodes.id, [...ids]),
+        ),
+      )
+      .orderBy(asc(locationNodes.path))
+      .limit(PLACES_LIMIT);
   }
 
   /** The files of this submission among `ids`: a file of another record is not among them. */

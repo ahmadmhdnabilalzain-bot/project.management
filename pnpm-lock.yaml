@@ -425,6 +425,9 @@ importers:
       '@pm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pm/forms':
+        specifier: workspace:*
+        version: link:../../packages/forms
       '@pm/progress':
         specifier: workspace:*
         version: link:../../packages/progress

@@ -257,6 +257,7 @@ describe('filling in a form', () => {
     const after = formSubmissionDetailSchema.parse(saved.json());
     expect(after.values).toEqual(answers());
     expect(after.locationNodeId).toBe(place);
+    expect(after.places.map((known) => known.code)).toContain('B1');
     // The version the person was looking at is gone.
     const stale = await send(
       filler,

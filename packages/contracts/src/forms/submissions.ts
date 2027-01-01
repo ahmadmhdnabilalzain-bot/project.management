@@ -55,8 +55,8 @@ export type ListFormSubmissionsQuery = z.infer<typeof listFormSubmissionsQuerySc
 
 export const formSubmissionSummarySchema = z.object({
   id: z.uuid(),
-  /** Taken at the first submission; a draft has none. */
-  ref: z.string().nullable(),
+  /** Taken when the form is started, so that a signature can name it. */
+  ref: z.string(),
   status: z.enum(FORM_SUBMISSION_STATUSES),
   definitionId: z.uuid(),
   versionId: z.uuid(),
@@ -92,11 +92,22 @@ export const formSubmissionRevisionSchema = z.object({
 });
 export type FormSubmissionRevision = z.infer<typeof formSubmissionRevisionSchema>;
 
+/** A place of the project, as a form's location field offers and shows it. */
+export const formPlaceSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  nameEn: z.string(),
+  nameAr: z.string().nullable(),
+});
+export type FormPlace = z.infer<typeof formPlaceSchema>;
+
 export const formSubmissionDetailSchema = formSubmissionSummarySchema.extend({
   /** The pinned version's definition document, which a client renders. */
   document: z.record(z.string(), z.unknown()),
   /** The draft's answers, or those of the latest revision once submitted. */
   values,
+  /** The project's places while the form is open, and afterwards the ones it names. */
+  places: z.array(formPlaceSchema),
   revisions: z.array(formSubmissionRevisionSchema),
   /** Whether the caller may change, submit or correct it. */
   isMine: z.boolean(),

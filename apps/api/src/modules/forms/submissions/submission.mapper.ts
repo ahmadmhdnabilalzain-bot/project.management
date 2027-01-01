@@ -40,9 +40,11 @@ const toRevision = (row: RevisionRow): FormSubmissionRevision => ({
 export function toDetail(
   row: Submission,
   revisions: readonly RevisionRow[],
+  places: FormSubmissionDetail['places'],
   principal: Principal,
 ): FormSubmissionDetail {
   return {
+    places,
     ...toSummary(row),
     document: row.document as Record<string, unknown>,
     values: row.draftValues ?? revisions.at(-1)?.values ?? {},

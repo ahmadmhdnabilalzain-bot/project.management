@@ -89,6 +89,9 @@ INSERT INTO organisations (id, tenant_id, legal_name_en, legal_name_ar, party_ty
    'Coral Boards and Tiles Trading', 'كورال لتجارة الألواح والبلاط', '{supplier}'),
   ('30000000-0000-4000-8000-000000000022', '10000000-0000-4000-8000-000000000001',
    'Terra Check Materials Testing', 'تيرا تشيك لفحص المواد', '{testing_lab}');
+-- The developer hosts the installation (L-043): the forms it ships serve every project.
+UPDATE organisations SET tenant_owned = true
+ WHERE id = '30000000-0000-4000-8000-000000000003';
 INSERT INTO participants
   (tenant_id, project_id, organisation_id, party_type, specialism, status, access_mode, short_code,
    is_host)

@@ -1,0 +1,83 @@
+{
+  "title": "Forms",
+  "status": { "draft": "Draft", "submitted": "Submitted" },
+  "register": {
+    "start": "Fill in a form",
+    "ref": "Number",
+    "form": "Form",
+    "status": "Status",
+    "date": "Date",
+    "empty": "No forms yet",
+    "emptyBody": "Forms your company fills in on this project are listed here.",
+    "loadMore": "Show more",
+    "errorTitle": "The forms could not be loaded"
+  },
+  "new": {
+    "title": "Fill in a form",
+    "none": "No form to fill in",
+    "noneBody": "No published form on this project is for your company.",
+    "failed": "The form could not be started",
+    "errorTitle": "The list of forms could not be loaded"
+  },
+  "fill": {
+    "choose": "Choose…",
+    "calculated": "Calculated when saved",
+    "signedOnSubmit": "You sign when you submit.",
+    "row": "Row {{number}}",
+    "addRow": "Add a row",
+    "removeRow": "Remove row {{number}}",
+    "save": "Save draft",
+    "submit": "Submit",
+    "signAndSubmit": "Sign and submit",
+    "unsaved": "Changes not saved yet",
+    "saved": "Draft saved",
+    "refused": "Not done"
+  },
+  "check": { "yes": "Yes", "no": "No", "na": "Not applicable", "note": "Note", "photos": "Photos" },
+  "files": {
+    "add": "Add a file",
+    "sending": "Sending the file…",
+    "failed": "The file was not added",
+    "checking": "Being checked",
+    "unnamed": "A file",
+    "remove": "Remove file {{number}}"
+  },
+  "sign": {
+    "title": "Sign and submit",
+    "back": "Back",
+    "confirm": "Sign",
+    "failed": "Nothing was signed",
+    "markNeeded": "Add your mark to sign."
+  },
+  "record": {
+    "errorTitle": "The form could not be loaded",
+    "revisions": "What was submitted",
+    "revision": "Revision {{number}}",
+    "signed": "Signed"
+  },
+  "view": { "none": "No answer", "unknownPlace": "A place no longer listed" },
+  "correct": {
+    "open": "Correct this form",
+    "title": "Correct this form",
+    "reason": "Why it is corrected",
+    "hint": "What was submitted stays on record. You then submit a new revision.",
+    "missing": "Write why it is corrected.",
+    "back": "Back",
+    "confirm": "Open a correction",
+    "failed": "The form was not opened"
+  },
+  "error": {
+    "FIELD_REQUIRED": "Answer this.",
+    "FIELD_NOTE_REQUIRED": "Write a note.",
+    "FIELD_INVALID": "This answer is not accepted.",
+    "FIELD_TOO_LONG": "This is too long.",
+    "FIELD_OUT_OF_RANGE": "This is outside the allowed range.",
+    "FIELD_SCALE": "Too many decimal places.",
+    "FIELD_IN_FUTURE": "This cannot be in the future.",
+    "FIELD_OPTION_RETIRED": "This choice is no longer in use.",
+    "FIELD_SELECTION_COUNT": "Choose the number of options asked for.",
+    "FIELD_ATTACHMENT_COUNT": "Check the number of files.",
+    "ROWS_TOO_FEW": "Add more rows.",
+    "RULE_FAILED": "These answers do not fit together."
+  }
+}

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { FormDefinition } from '@pm/forms';
 import type {
   CreateFormSubmissionRequest,
   FormChoiceList,
@@ -22,6 +23,7 @@ import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may } from './submission.access.js';
+import { answerLocations } from './submission.answers.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
 import {
@@ -129,7 +131,7 @@ export class SubmissionService {
     if (created === undefined) throw new Error('The form just started cannot be read back.');
     await this.record(tx, principal, 'form_submission.create', null, created);
     logger.info({ projectId, submissionId: id }, 'Form started');
-    return toDetail(created, [], principal);
+    return this.detail(tx, principal, created);
   }
 
   async get(context: SubmissionContext, id: string): Promise<FormSubmissionDetail> {
@@ -145,7 +147,18 @@ export class SubmissionService {
     row: SubmissionListRow,
   ): Promise<FormSubmissionDetail> {
     const revisions = await this.dependencies.repository.revisions(tx, row.id);
-    return toDetail(row, revisions, principal);
+    // An open draft offers every place; otherwise only the places the answers name are told.
+    const open = row.status === 'draft' && row.ownerOrgId === principal.orgId;
+    const definition = row.document as FormDefinition;
+    const named = [row.draftValues ?? {}, ...revisions.map((revision) => revision.values)]
+      .flatMap((values) => answerLocations(definition, values))
+      .map((chosen) => chosen.lbsNodeId);
+    const places = await this.dependencies.repository.places(
+      tx,
+      row.projectId,
+      open ? undefined : [...new Set(named)],
+    );
+    return toDetail(row, revisions, places, principal);
   }
 
   /** Rows the policy hides are skipped, so a page is short only when the log ends. */
