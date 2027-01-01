@@ -87,6 +87,9 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
+-- Its read rule changes (RLS is already on).
+ALTER TABLE "markup_annotations" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 ALTER POLICY "sealed_released" ON "markup_annotations" USING (case when "markup_annotations"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
       select 1 from "submittal_review_steps"
         join "submittal_revisions"
@@ -116,6 +119,9 @@ ALTER POLICY "sealed_released" ON "markup_annotations" USING (case when "markup_
             and "later"."stage_index" > "submittal_review_steps"."stage_index"
         ) end
     ) end);
+--> statement-breakpoint
+-- Its read rule changes (RLS is already on).
+ALTER TABLE "markup_layers" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER POLICY "sealed_released" ON "markup_layers" USING (case when "markup_layers"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
       select 1 from "submittal_review_steps"
@@ -147,6 +153,9 @@ ALTER POLICY "sealed_released" ON "markup_layers" USING (case when "markup_layer
         ) end
     ) end);
 --> statement-breakpoint
+-- Its read rule changes (RLS is already on).
+ALTER TABLE "review_comments" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 ALTER POLICY "sealed_released" ON "review_comments" USING (case when "review_comments"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
       select 1 from "submittal_review_steps"
         join "submittal_revisions"
@@ -176,6 +185,9 @@ ALTER POLICY "sealed_released" ON "review_comments" USING (case when "review_com
             and "later"."stage_index" > "submittal_review_steps"."stage_index"
         ) end
     ) end);
+--> statement-breakpoint
+-- Its read rule changes (RLS is already on).
+ALTER TABLE "submittal_point_verdicts" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER POLICY "sealed_released" ON "submittal_point_verdicts" USING (case when "submittal_point_verdicts"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
       select 1 from "submittal_review_steps"
