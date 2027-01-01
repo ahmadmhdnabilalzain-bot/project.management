@@ -1,0 +1,156 @@
+import { PROBLEM_CODES, type ProgressSeries } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
+import {
+  buildTree,
+  type LeafPlan,
+  overrideCurvePpm,
+  plannedPpmByNode,
+  rollSeries,
+  seriesDates,
+  type SeriesLeaf,
+  type WbsTree,
+} from '@pm/progress';
+import type { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { DomainError } from '../../../platform/errors/domain-error.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import { fromNothing, workCalendar } from '../plan-values.js';
+import type { LockedBaseline, ProgressReadRepository } from '../progress-read.repository.js';
+import { siteDate } from '../progress-rules.js';
+import { visibilityOf } from '../progress-view.js';
+import { type LeafVisibility, PROJECT_SCOPE } from '../progress.resource.js';
+import type { SeriesRepository, StoredLeafSeries } from './series.repository.js';
+
+export interface SeriesReadDependencies {
+  readonly database: Pick<Database, 'withScope'>;
+  readonly reads: ProgressReadRepository;
+  readonly series: SeriesRepository;
+  readonly clock: Clock;
+}
+
+/** `GET .../progress/s-curve` (design §3.4): the weekly curve of the project or of one package. */
+export class SeriesReadService {
+  constructor(private readonly deps: SeriesReadDependencies) {}
+
+  async series(
+    principal: Principal,
+    projectId: string,
+    scope: string = PROJECT_SCOPE,
+    mayView: LeafVisibility,
+  ): Promise<ProgressSeries> {
+    const dataDate = siteDate(this.deps.clock.now());
+    const where = { tenantId: principal.tenantId, projectId };
+    return this.deps.database.withScope(where, async (tx) => {
+      const nodes = await this.deps.reads.nodes(tx, projectId);
+      const empty = { scope, dataDate, weightSetVersion: null, baselineVersion: null };
+      if (nodes.length === 0) {
+        if (scope !== PROJECT_SCOPE) throw notFound();
+        return { ...empty, computedAt: null, weeks: [] };
+      }
+      const tree = buildTree(nodes);
+      const scopeId = scope === PROJECT_SCOPE ? tree.rootId : packageNamed(tree, scope, mayView);
+      return { ...empty, ...(await this.curve(tx, projectId, tree, scopeId, dataDate)) };
+    });
+  }
+
+  private async curve(
+    tx: TenantTransaction,
+    projectId: string,
+    tree: WbsTree,
+    scopeId: string,
+    dataDate: string,
+  ) {
+    const weights = await this.deps.reads.activeWeights(tx, projectId);
+    const leaves = leavesUnder(tree, scopeId).flatMap((id) => {
+      const nano = Number(weights?.byNode.get(id)?.nano ?? 0n);
+      return nano === 0 ? [] : [{ id, nano }];
+    });
+    const ids = leaves.map((leaf) => leaf.id);
+    const baseline = await this.deps.reads.baselinePlan(tx, projectId, ids);
+    const stored = await this.deps.series.leaves(tx, projectId);
+    const weekly = fromNothing(baseline?.weekly.get(scopeId) ?? []);
+    const span = spanOf(baseline, ids, stored, weekly.map((point) => point.date), dataDate);
+    const dates = leaves.length === 0 ? [] : seriesDates({ ...span, dataDate });
+    const planned = plannedByDate(baseline, ids, dates);
+    const points = rollSeries(
+      leaves.map(
+        ({ id, nano }): SeriesLeaf => ({
+          nano,
+          claimed: stored.get(id)?.claimed ?? [],
+          certified: stored.get(id)?.certified ?? [],
+          planned: (date) => planned.get(date)?.get(id) ?? null,
+        }),
+      ),
+      {
+        dates,
+        dataDate,
+        scopePlannedPpm:
+          weekly.length === 0 ? undefined : (date) => overrideCurvePpm(weekly, date),
+      },
+    );
+    const computed = ids.flatMap((id) => stored.get(id)?.computedAt.getTime() ?? []);
+    return {
+      weightSetVersion: weights?.versionNo ?? null,
+      baselineVersion: baseline?.versionNo ?? null,
+      computedAt: computed.length === 0 ? null : new Date(Math.max(...computed)).toISOString(),
+      weeks: points.map(({ date, ...figures }) => ({ weekEnding: date, ...figures })),
+    };
+  }
+}
+
+/** A work package by its code, only when every leaf under it may be seen. */
+function packageNamed(tree: WbsTree, code: string, mayView: LeafVisibility): string {
+  const id = (tree.children.get(tree.rootId) ?? []).find(
+    (child) => tree.nodes.get(child)?.code === code,
+  );
+  const seen = new Set(
+    [...tree.preorder].filter((node) => tree.children.get(node)?.length === 0 && mayView(node)),
+  );
+  if (id === undefined || !visibilityOf(tree, seen).whole(id)) throw notFound();
+  return id;
+}
+
+function leavesUnder(tree: WbsTree, nodeId: string): string[] {
+  const children = tree.children.get(nodeId) ?? [];
+  return children.length === 0 ? [nodeId] : children.flatMap((child) => leavesUnder(tree, child));
+}
+
+/** The first and last date anything is planned or claimed for. */
+function spanOf(
+  baseline: LockedBaseline | null,
+  ids: readonly string[],
+  stored: ReadonlyMap<string, StoredLeafSeries>,
+  weekly: readonly string[],
+  dataDate: string,
+): { start: string; end: string } {
+  const planned = ids.flatMap((id) => datesOf(baseline?.plans.get(id)));
+  const claimed = ids.flatMap((id) => stored.get(id)?.claimed[0]?.weekEnding ?? []);
+  const dates = [...planned, ...weekly, ...claimed, dataDate].sort();
+  return { start: dates[0] ?? dataDate, end: [...planned, ...weekly].sort().at(-1) ?? dataDate };
+}
+
+function datesOf(plan: LeafPlan | undefined): string[] {
+  if (plan === undefined) return [];
+  if (plan.kind === 'linear') return [plan.plannedStart, plan.plannedFinish];
+  const first = plan.points[0];
+  const last = plan.points.at(-1);
+  return first === undefined || last === undefined ? [] : [first.date, last.date];
+}
+
+function plannedByDate(
+  baseline: LockedBaseline | null,
+  ids: readonly string[],
+  dates: readonly string[],
+): ReadonlyMap<string, ReadonlyMap<string, number>> {
+  if (baseline === null) return new Map();
+  const plans = new Map(ids.flatMap((id) => {
+    const plan = baseline.plans.get(id);
+    return plan === undefined ? [] : [[id, plan] as const];
+  }));
+  const calendar = workCalendar(baseline.calendar);
+  return new Map(dates.map((date) => [date, plannedPpmByNode(plans, calendar, date)]));
+}
+
+function notFound(): DomainError {
+  return new DomainError(PROBLEM_CODES.notFound, 404, 'The work package was not found.');
+}

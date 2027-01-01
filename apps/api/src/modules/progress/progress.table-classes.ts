@@ -13,6 +13,7 @@ export const tableClasses: AreaTableClasses = {
   progress_leaf_current: 'WSH',
   progress_method_step: 'WSH',
   progress_node_used: 'TEN',
+  progress_series_leaf: 'WSH',
   progress_verification: 'WSH',
   progress_weight: 'WSH',
   progress_weight_set: 'WSH',

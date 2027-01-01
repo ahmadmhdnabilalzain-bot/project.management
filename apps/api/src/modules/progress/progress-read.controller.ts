@@ -1,6 +1,7 @@
 import { Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   getProgressOverviewRoute,
+  getProgressSeriesRoute,
   listProgressNodesRoute,
   PROBLEM_CODES,
   type ProgressNodePage,
@@ -9,6 +10,9 @@ import {
   type ProgressOverview,
   type ProgressOverviewQuery,
   progressOverviewQuerySchema,
+  type ProgressSeries,
+  type ProgressSeriesQuery,
+  progressSeriesQuerySchema,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -18,7 +22,13 @@ import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { ProgressReadService } from './progress-read.service.js';
-import { leafVisibilityOf, nodeListResource, overviewResource } from './progress.resource.js';
+import {
+  leafVisibilityOf,
+  nodeListResource,
+  overviewResource,
+  seriesResource,
+} from './progress.resource.js';
+import { SeriesReadService } from './series/series-read.service.js';
 import { nextLink } from '../../platform/http/next-link.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -35,7 +45,10 @@ function principalOf(request: FastifyRequest): Principal {
 /** HTTP transport of the progress reads. */
 @Controller()
 export class ProgressReadController {
-  constructor(@Inject(ProgressReadService) private readonly service: ProgressReadService) {}
+  constructor(
+    @Inject(ProgressReadService) private readonly service: ProgressReadService,
+    @Inject(SeriesReadService) private readonly series: SeriesReadService,
+  ) {}
 
   @Route(getProgressOverviewRoute)
   @RequirePermission('progress:view', overviewResource)
@@ -45,6 +58,17 @@ export class ProgressReadController {
     @Query(new ZodValidationPipe(progressOverviewQuerySchema)) query: ProgressOverviewQuery,
   ): Promise<ProgressOverview> {
     return this.service.overview(principalOf(request), projectId, query.asOf);
+  }
+
+  @Route(getProgressSeriesRoute)
+  @RequirePermission('progress:view', seriesResource)
+  async sCurve(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(progressSeriesQuerySchema)) query: ProgressSeriesQuery,
+  ): Promise<ProgressSeries> {
+    const mayView = leafVisibilityOf(request);
+    return this.series.series(principalOf(request), projectId, query.scope, mayView);
   }
 
   @Route(listProgressNodesRoute)

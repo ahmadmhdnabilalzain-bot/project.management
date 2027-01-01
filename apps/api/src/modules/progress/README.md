@@ -1,6 +1,6 @@
 # progress
 
-Live progress: claims and their verification, and the live reads (overview and node list).
+Live progress: claims and their verification, and the live reads (overview, node list and S-curve).
 Design: `docs/design/live-progress-report.md`.
 
 | File                                                                    | Holds                                  |
@@ -8,6 +8,8 @@ Design: `docs/design/live-progress-report.md`.
 | `progress.controller.ts`, `progress.service.ts`, `progress.commands.ts` | The claim and verification writes      |
 | `progress-read.controller.ts`, `progress-read.service.ts`               | The overview and the node list         |
 | `progress.resource.ts`, `progress.scope-loader.ts`                      | What the policy decides on, per leaf   |
+| `series/`                                                               | The S-curve: read model, job and read  |
+| `plan-values.ts`                                                        | Weekly curves and the locked calendar  |
 | `*.repository.ts`                                                       | All SQL                                |
 | `weight-set.controller.ts`, `weight-set.service.ts`                     | Draft, edit and activate weight sets   |
 | `plan.resource.ts`, `plan-tree.ts`, `plan.commands.ts`                  | Whose the plan is, its tree, its lock  |
@@ -25,6 +27,22 @@ of nodes and not the length of the history. A statement that still runs out of t
 The working days of the linear plans are counted once per request, from the earliest start to the
 latest finish, and each leaf looks its own up (`plannedPpmByNode`). The calendar is the one stored
 with the locked baseline, never the tenant's calendar of today.
+
+## S-curve
+
+`GET .../progress/s-curve` reads `progress_series_leaf`: one row per leaf with the weeks (ending
+Friday) in which its claimed or certified figure changed. The roll-up to a package or the project
+happens at read, so a change of weights or baseline needs no rebuild.
+
+- The consumer `progress.series-builder` rebuilds a leaf from its whole ledger after each claim and
+  certification, so a repeated or late event changes nothing.
+- The job `progress.series-reconcile` rebuilds every leaf each day. It builds missing rows (there is
+  no backfill in the migration).
+- `PROGRESS_READMODEL_DRIFT` in the log: a row was wrong although the consumer had nothing left to
+  apply for it. It is repaired; find out how it was written wrong.
+- `PROGRESS_RECONCILE_FAILED`: one leaf could not be rebuilt. The next run tries again.
+- A curve that lags a claim by more than a few seconds: look at the outbox and the dead letters of
+  the consumer.
 
 ## Demo seed
 

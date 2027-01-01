@@ -54,6 +54,12 @@ export interface LockedBaseline {
  * Reads of the overview and the node list. Every method runs inside the caller's `withScope`
  * transaction, so row-level security bounds it to one tenant and project.
  */
+interface CurveRow extends Record<string, unknown> {
+  wbsNodeId: string;
+  pointDate: string;
+  plannedPpm: number;
+}
+
 /** Newest first with NULLS LAST, as the ledger indexes are built: plain DESC would sort again. */
 const newest = (column: AnyPgColumn) => sql`${column} desc nulls last`;
 
@@ -85,13 +91,13 @@ async function curvePointsAround(
   baselineId: string,
   date: string,
   nodeIds: readonly string[],
-): Promise<{ wbsNodeId: string; pointDate: string; plannedPpm: number }[]> {
+): Promise<CurveRow[]> {
   if (nodeIds.length === 0) return [];
   const t = plannedCurveOverride;
   const node = sql`n.id`;
   // A point written before the date check may hold `infinity`, which no curve can use.
   const usable = sql`${t.pointDate} between date '2000-01-01' and date '2099-12-31'`;
-  const result = await tx.execute<{ wbsNodeId: string; pointDate: string; plannedPpm: number }>(sql`
+  const result = await tx.execute<CurveRow>(sql`
     select p.wbs_node_id as "wbsNodeId", p.point_date::text as "pointDate",
            p.planned_ppm as "plannedPpm"
     from unnest(${uuidArray(nodeIds)}) as n(id)
@@ -106,6 +112,60 @@ async function curvePointsAround(
     ) p
     order by p.point_date`);
   return result.rows;
+}
+
+async function curvePoints(tx: TenantTransaction, baselineId: string): Promise<CurveRow[]> {
+  const t = plannedCurveOverride;
+  return tx
+    .select({
+      wbsNodeId: t.wbsNodeId,
+      pointDate: t.pointDate,
+      plannedPpm: t.plannedPpm,
+    })
+    .from(t)
+    .where(
+      // A point written before the date check may hold `infinity`, which no curve can use.
+      and(
+        eq(t.baselineId, baselineId),
+        sql`${t.pointDate} between date '2000-01-01' and date '2099-12-31'`,
+      ),
+    )
+    .orderBy(t.pointDate);
+}
+
+async function newestLocked(tx: TenantTransaction, projectId: string) {
+  const [baseline] = await tx
+    .select({
+      id: baselineProgramme.id,
+      versionNo: baselineProgramme.versionNo,
+      weekendDays: baselineProgramme.weekendDays,
+      // As text: the driver would turn a `date[]` into instants in the server's time zone.
+      daysOff: sql<string[] | null>`${baselineProgramme.daysOff}::text[]`,
+    })
+    .from(baselineProgramme)
+    .where(and(eq(baselineProgramme.projectId, projectId), isNotNull(baselineProgramme.lockedAt)))
+    .orderBy(desc(baselineProgramme.versionNo))
+    .limit(1);
+  return baseline ?? null;
+}
+
+/** A planner's curve wins over the dates of the programme item (design §3.3). */
+async function planOf(
+  tx: TenantTransaction,
+  baseline: NonNullable<Awaited<ReturnType<typeof newestLocked>>>,
+  points: readonly CurveRow[],
+  nodeIds: readonly string[],
+): Promise<LockedBaseline> {
+  const curves = new Map<string, { date: string; ppm: number }[]>();
+  for (const point of points) {
+    const curve = curves.get(point.wbsNodeId) ?? [];
+    curve.push({ date: point.pointDate, ppm: point.plannedPpm });
+    curves.set(point.wbsNodeId, curve);
+  }
+  const plans = new Map<string, LeafPlan>(await programmeDates(tx, baseline.id, nodeIds));
+  for (const [nodeId, curve] of curves) plans.set(nodeId, { kind: 'override', points: curve });
+  const weekly = await weekCurves(tx, baseline.id);
+  return { versionNo: baseline.versionNo, plans, calendar: storedCalendar(baseline), weekly };
 }
 
 /** The linear plan of each node that has dates in the baseline, by the items' primary key. */
@@ -206,29 +266,21 @@ export class ProgressReadRepository {
     date: string,
     nodeIds: readonly string[],
   ): Promise<LockedBaseline | null> {
-    const [baseline] = await tx
-      .select({
-        id: baselineProgramme.id,
-        versionNo: baselineProgramme.versionNo,
-        weekendDays: baselineProgramme.weekendDays,
-        // As text: the driver would turn a `date[]` into instants in the server's time zone.
-        daysOff: sql<string[] | null>`${baselineProgramme.daysOff}::text[]`,
-      })
-      .from(baselineProgramme)
-      .where(and(eq(baselineProgramme.projectId, projectId), isNotNull(baselineProgramme.lockedAt)))
-      .orderBy(desc(baselineProgramme.versionNo))
-      .limit(1);
-    if (baseline === undefined) return null;
-    const curves = new Map<string, { date: string; ppm: number }[]>();
-    for (const point of await curvePointsAround(tx, baseline.id, date, nodeIds)) {
-      const curve = curves.get(point.wbsNodeId) ?? [];
-      curve.push({ date: point.pointDate, ppm: point.plannedPpm });
-      curves.set(point.wbsNodeId, curve);
-    }
-    const plans = new Map<string, LeafPlan>(await programmeDates(tx, baseline.id, nodeIds));
-    for (const [nodeId, points] of curves) plans.set(nodeId, { kind: 'override', points });
-    const weekly = await weekCurves(tx, baseline.id);
-    return { versionNo: baseline.versionNo, plans, calendar: storedCalendar(baseline), weekly };
+    const baseline = await newestLocked(tx, projectId);
+    if (baseline === null) return null;
+    const points = await curvePointsAround(tx, baseline.id, date, nodeIds);
+    return planOf(tx, baseline, points, nodeIds);
+  }
+
+  /** The same plan with every point of every curve, for a series over many dates. */
+  async baselinePlan(
+    tx: TenantTransaction,
+    projectId: string,
+    nodeIds: readonly string[],
+  ): Promise<LockedBaseline | null> {
+    const baseline = await newestLocked(tx, projectId);
+    if (baseline === null) return null;
+    return planOf(tx, baseline, await curvePoints(tx, baseline.id), nodeIds);
   }
 
   /** The live values, from the derived row of each leaf (design DD-7). */

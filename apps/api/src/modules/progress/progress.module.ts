@@ -33,6 +33,8 @@ import { ProgressReadController } from './progress-read.controller.js';
 import { ProgressReadRepository } from './progress-read.repository.js';
 import { ProgressReadService } from './progress-read.service.js';
 import { ProgressService } from './progress.service.js';
+import { SeriesReadService } from './series/series-read.service.js';
+import { SeriesRepository } from './series/series.repository.js';
 
 const CLOCK = Symbol('PROGRESS_CLOCK');
 
@@ -60,6 +62,12 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
         clock: Clock,
         cursors: CursorSigner,
       ) => new ProgressReadService({ database, repository, clock, cursors }),
+    },
+    {
+      provide: SeriesReadService,
+      inject: [Database, ProgressReadRepository, CLOCK],
+      useFactory: (database: Database, reads: ProgressReadRepository, clock: Clock) =>
+        new SeriesReadService({ database, reads, series: new SeriesRepository(), clock }),
     },
     { provide: WeightSetRepository, useFactory: () => new WeightSetRepository() },
     {

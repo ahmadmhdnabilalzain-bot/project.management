@@ -4,6 +4,7 @@ import {
   progressEntrySchema,
   progressNodePageSchema,
   progressOverviewSchema,
+  progressSeriesSchema,
   progressVerificationSchema,
 } from './schemas.js';
 
@@ -65,6 +66,18 @@ export const getProgressOverviewRoute = defineRoute({
   tags: ['progress'],
   responses: {
     200: { description: 'The overview.', schema: progressOverviewSchema },
+    ...readProblems,
+  },
+});
+
+export const getProgressSeriesRoute = defineRoute({
+  operationId: 'getProgressSeries',
+  method: 'get',
+  path: '/v1/projects/{projectId}/progress/s-curve',
+  summary: 'Planned, claimed and certified progress week by week',
+  tags: ['progress'],
+  responses: {
+    200: { description: 'The curve of the project or of one package.', schema: progressSeriesSchema },
     ...readProblems,
   },
 });
