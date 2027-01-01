@@ -1,0 +1,469 @@
+/**
+ * One search over a project, with real sessions: each company finds exactly the records its own
+ * registers and pages give it, by the words those pages show, and is told nothing of any other.
+ */
+import { randomUUID } from 'node:crypto';
+import { type SearchKind, searchResponseSchema, type SearchResponse } from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { BlockerRepository } from '../src/modules/blockers/blocker.repository.js';
+import * as drawings from '../src/modules/document-control/register/drawing.repository.js';
+import { RfiRepository } from '../src/modules/document-control/rfis/rfi.repository.js';
+import { SubmittalRepository } from '../src/modules/document-control/submittals/submittal.repository.js';
+import { InspectionRepository } from '../src/modules/quality/inspections/inspection.repository.js';
+import { SEARCH_LIMITS } from '../src/platform/search/index.js';
+import { IDS } from './grants/grants-fixture.js';
+import {
+  BASE,
+  call,
+  decide,
+  deliver,
+  type Person,
+  run,
+  sent,
+  startWorld,
+  stopWorld,
+  userOf,
+} from './support/submittal-world.js';
+
+/** The writer, the reviewer, the same reviewer limited to another trade, the client, a stranger. */
+const EVERYONE: readonly Person[] = ['engineer', 'resident', 'mechanical', 'developer', 'rival'];
+
+let submittal: string;
+let submittalDraft: string;
+let rfi: string;
+let rfiDraft: string;
+let drawing: string;
+let inspection: string;
+let blocker: string;
+
+async function created(
+  who: Person,
+  url: string,
+  body: object,
+): Promise<{ id: string; rowVersion: number }> {
+  const response = await call(who, 'POST', `${BASE}${url}`, { body });
+  expect(response.statusCode, response.body).toBe(201);
+  return response.json<{ id: string; rowVersion: number }>();
+}
+
+async function node(table: 'wbs_nodes' | 'location_nodes', type: string, code: string) {
+  const { rows } = await run<{ id: string }>(
+    `insert into ${table} (tenant_id, project_id, node_type, code, name_en, path, depth,
+       created_by, updated_by)
+     values ($1, $2, $3, $4, $4, '/' || $4, 0, $5, $5) returning id`,
+    [IDS.tenantA, IDS.projectA1, type, code, userOf('engineer')],
+  );
+  const [row] = rows;
+  if (row === undefined) throw new Error('No node was made.');
+  return row.id;
+}
+
+/** Answers the checklist and sends the request, so that other companies may read it. */
+async function send(id: string): Promise<void> {
+  const url = `${BASE}/inspection-requests/${id}`;
+  const version = async () =>
+    (await call('engineer', 'GET', url)).json<{ rowVersion: number }>().rowVersion;
+  const items = ['approved_drawings', 'approved_materials', 'area_ready'].map((itemKey) => ({
+    itemKey,
+    answer: 'yes',
+  }));
+  const answered = await call('engineer', 'PUT', `${url}/checklist`, {
+    body: { items },
+    version: await version(),
+  });
+  expect(answered.statusCode, answered.body).toBe(200);
+  const submitted = await call('engineer', 'POST', `${url}/submit`, {
+    body: { startsAt: '2099-01-05T06:00:00.000Z', endsAt: '2099-01-05T07:00:00.000Z' },
+    version: await version(),
+  });
+  expect(submitted.statusCode, submitted.body).toBe(200);
+}
+
+async function search(who: Person, q: string, extra = ''): Promise<SearchResponse> {
+  const response = await call(who, 'GET', `${BASE}/search?q=${encodeURIComponent(q)}${extra}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return searchResponseSchema.strict().parse(response.json());
+}
+
+const idsOf = (found: SearchResponse, kind: SearchKind): string[] =>
+  found.groups.find((group) => group.kind === kind)?.items.map((item) => item.id) ?? [];
+
+const allIds = (found: SearchResponse): string[] =>
+  found.groups.flatMap((group) => group.items.map((item) => item.id));
+
+beforeAll(async () => {
+  // These tests ask far more often than a person does; the limit has tests of its own.
+  SEARCH_LIMITS.perPersonPerMinute = 10_000;
+  await startWorld();
+  const activity = await node('wbs_nodes', 'project', 'P');
+  const place = await node('location_nodes', 'building', 'B1');
+
+  submittal = await sent();
+  // Past the contractor's own check, so that it is the consultant's too.
+  await decide('checker', submittal, { outcome: 'approved' });
+  await deliver();
+  submittalDraft = (
+    await created('engineer', '/submittals', {
+      kind: 'mas',
+      titleEn: 'Basalt cladding still being written',
+      disciplineCode: 'ARC',
+    })
+  ).id;
+
+  const asked = {
+    question: 'Which waterproofing membrane applies to the podium?',
+    lang: 'en',
+    disciplineCode: 'ARC',
+    addressedOrganisationId: IDS.consultant,
+  };
+  const toSend = await created('engineer', '/rfis', { ...asked, subject: 'Podium membrane' });
+  const sentRfi = await call('engineer', 'POST', `${BASE}/rfis/${toSend.id}/issue`, {
+    body: {},
+    version: toSend.rowVersion,
+  });
+  expect(sentRfi.statusCode, sentRfi.body).toBe(200);
+  rfi = toSend.id;
+  rfiDraft = (await created('engineer', '/rfis', { ...asked, subject: 'Unsent parapet query' })).id;
+
+  drawing = (
+    await created('checker', '/drawings', {
+      titleEn: 'Ground floor reflected ceiling',
+      titleAr: 'مخطط السقف للطابق الأرضي',
+      disciplineCode: 'ARC',
+      drawingType: 'shop_drawing',
+    })
+  ).id;
+
+  inspection = (
+    await created('engineer', '/inspection-requests', {
+      disciplineCode: 'ARC',
+      wbsNodeId: activity,
+      locationNodeId: place,
+      noItpReason: 'No plan point covers this pour.',
+      notes: 'Bituminous coating on the retaining wall.',
+      lang: 'en',
+    })
+  ).id;
+  await send(inspection);
+
+  const raised = await call('engineer', 'POST', `${BASE}/blockers`, {
+    body: {
+      clientId: randomUUID(),
+      blockedOrgId: IDS.contractor,
+      blockingOrgId: IDS.consultant,
+      reasonCategory: 'approval_pending',
+      source: { kind: 'manual' },
+      titleEn: 'Scaffold tower waiting for approval',
+      description: 'The façade crew is idle.',
+      discipline: 'ARC',
+      lang: 'en',
+      locationId: place,
+      neededBy: '2099-01-01',
+      impactLevel: 'high',
+    },
+  });
+  expect(raised.statusCode, raised.body).toBe(201);
+  blocker = raised.json<{ blockerId: string }>().blockerId;
+});
+
+afterAll(stopWorld);
+
+interface Case {
+  readonly name: string;
+  readonly kind: SearchKind;
+  readonly words: string;
+  readonly record: () => string;
+  /** The page a hit opens, to hold search to what that page answers. */
+  readonly page: string;
+}
+
+const CASES: readonly Case[] = [
+  {
+    name: 'a sent submittal',
+    kind: 'submittal',
+    words: 'lobby stone',
+    record: () => submittal,
+    page: 'submittals',
+  },
+  {
+    name: 'a submittal draft',
+    kind: 'submittal',
+    words: 'basalt cladding',
+    record: () => submittalDraft,
+    page: 'submittals',
+  },
+  {
+    name: 'a sent RFI',
+    kind: 'rfi',
+    words: 'waterproofing membrane',
+    record: () => rfi,
+    page: 'rfis',
+  },
+  { name: 'an unsent RFI', kind: 'rfi', words: 'parapet', record: () => rfiDraft, page: 'rfis' },
+  {
+    name: 'a drawing',
+    kind: 'drawing',
+    words: 'reflected ceiling',
+    record: () => drawing,
+    page: 'drawings',
+  },
+  {
+    name: 'a blocker',
+    kind: 'blocker',
+    words: 'scaffold tower',
+    record: () => blocker,
+    page: 'blockers',
+  },
+];
+
+describe('what each company finds', () => {
+  it.each(CASES)(
+    'finds $name exactly when its page opens',
+    async ({ kind, words, record, page }) => {
+      const finders: Person[] = [];
+      for (const who of EVERYONE) {
+        const opens = (await call(who, 'GET', `${BASE}/${page}/${record()}`)).statusCode === 200;
+        const found = await search(who, words);
+        expect(idsOf(found, kind).includes(record()), who).toBe(opens);
+        // Nothing is counted or grouped that is not listed.
+        expect(found.total, who).toBe(allIds(found).length);
+        if (opens) finders.push(who);
+      }
+      // A case says nothing unless somebody does find the record.
+      expect(finders).toContain('engineer');
+    },
+  );
+
+  it('tells the other contractor nothing of what its pages do not open', async () => {
+    // A drawing's entry in the register is open to every company on the project; the rest is not.
+    for (const words of ['lobby', 'basalt', 'membrane', 'parapet', 'scaffold', 'coating', 'WIR']) {
+      expect(await search('rival', words)).toEqual({ groups: [], total: 0 });
+    }
+  });
+
+  it('finds an inspection by its notes only for a company its page shows them to', async () => {
+    for (const who of EVERYONE) {
+      const page = await call(who, 'GET', `${BASE}/inspection-requests/${inspection}`);
+      const shows = page.statusCode === 200 && page.json<{ notes: string | null }>().notes !== null;
+      expect(idsOf(await search(who, 'bituminous coating'), 'inspection'), who).toEqual(
+        shows ? [inspection] : [],
+      );
+      const byRef = idsOf(await search(who, 'WIR'), 'inspection');
+      expect(byRef, who).toEqual(page.statusCode === 200 ? [inspection] : []);
+    }
+  });
+});
+
+describe('what a company may not read', () => {
+  it('never changes its answer, also by leaving a record out', async () => {
+    // The client reads the status of a sent request and none of its words.
+    const page = await call('developer', 'GET', `${BASE}/inspection-requests/${inspection}`);
+    expect(page.json<{ notes: string | null }>().notes).toBeNull();
+
+    expect(await search('developer', 'bituminous')).toEqual({ groups: [], total: 0 });
+    const absent = idsOf(await search('developer', 'WIR -zzzunwritten'), 'inspection');
+    expect(absent).toEqual([inspection]);
+    // Words of the notes, which the client cannot read, exclude nothing.
+    for (const query of ['WIR -bituminous', 'WIR -"retaining wall"', 'WIR -pour']) {
+      expect(idsOf(await search('developer', query), 'inspection'), query).toEqual(absent);
+    }
+    // Its writer reads the notes, so for the writer the same query does exclude it.
+    expect(idsOf(await search('engineer', 'WIR -bituminous'), 'inspection')).toEqual([]);
+  });
+});
+
+describe('a record with a very long history', () => {
+  it('stays searchable, and so does everything beside it', async () => {
+    // Together the answers hold far more distinct words than one search vector may (1 MB).
+    // Each answer is within the length the product allows.
+    // The rule of whose turn it is to write is not what is tested here.
+    await run('alter table rfi_entries disable trigger user');
+    await run(
+      `insert into rfi_entries (tenant_id, project_id, rfi_id, kind, body, lang, org_id,
+         created_by)
+       select tenant_id, project_id, id, 'reply',
+         (select string_agg('w' || n || 'x' || w, ' ') from generate_series(1, 400) w),
+         'en', $2, $3
+         from rfis, generate_series(1, 300) n where id = $1`,
+      [rfi, IDS.contractor, userOf('engineer')],
+    );
+    await run('alter table rfi_entries enable trigger user');
+
+    expect(idsOf(await search('engineer', 'w7x11'), 'rfi')).toEqual([rfi]);
+    expect(idsOf(await search('engineer', 'reflected ceiling'), 'drawing')).toEqual([drawing]);
+  });
+});
+
+describe('how words are matched', () => {
+  it('finds Arabic words whatever way the letters are typed', async () => {
+    for (const words of ['السقف الأرضي', 'السقف الارضي', 'سقف']) {
+      expect(idsOf(await search('engineer', words), 'drawing'), words).toEqual([drawing]);
+    }
+  });
+
+  it('shows the words that matched, and one kind on request', async () => {
+    const found = await search('resident', 'membrane', '&kind=rfi');
+    expect(found.groups.map((group) => group.kind)).toEqual(['rfi']);
+    const [hit] = found.groups[0]?.items ?? [];
+    expect(hit?.snippet?.filter((part) => part.match).map((part) => part.text)).toEqual([
+      'membrane',
+    ]);
+  });
+
+  it('refuses a query too short to mean anything', async () => {
+    const response = await call('engineer', 'GET', `${BASE}/search?q=a`);
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('does not say whether another project exists', async () => {
+    const response = await call(
+      'engineer',
+      'GET',
+      `/api/v1/projects/${randomUUID()}/search?q=lobby`,
+    );
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+/** The reads a source makes after its prefilter: a record the caller may not open causes none. */
+function furtherReads() {
+  const spies = [
+    vi.spyOn(BlockerRepository.prototype, 'findVisible'),
+    vi.spyOn(InspectionRepository.prototype, 'list'),
+    vi.spyOn(SubmittalRepository.prototype, 'page'),
+    vi.spyOn(RfiRepository.prototype, 'page'),
+    vi.spyOn(drawings, 'listDrawings'),
+  ];
+  return {
+    made: () => spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0),
+    stop: () => {
+      for (const spy of spies) spy.mockRestore();
+    },
+  };
+}
+
+const EMPTY = { groups: [], total: 0 };
+
+describe('the time a search takes', () => {
+  it.each([
+    ['developer', 'bituminous', 'words of an inspection the client reads the status of'],
+    ['rival', 'coating', 'words of another company’s inspection'],
+    ['rival', 'scaffold', 'words of another company’s blocker'],
+    ['engineer', '-zz', 'a query that only leaves words out'],
+    ['engineer', 'lobby or -zz', 'a query that a missing word alone satisfies'],
+  ] as const)('%s searching %s reads nothing further: %s', async (who, q, _why) => {
+    const reads = furtherReads();
+    try {
+      expect(await search(who, q)).toEqual(EMPTY);
+      expect(reads.made()).toBe(0);
+    } finally {
+      reads.stop();
+    }
+  });
+});
+
+describe('the limits', () => {
+  it('refuses a NUL in the query', async () => {
+    const response = await call('engineer', 'GET', `${BASE}/search?q=lo%00bby`);
+    expect(response.statusCode, response.body).toBe(422);
+  });
+
+  it('answers a person so often a minute and then says when to ask again', async () => {
+    const usual = SEARCH_LIMITS.perPersonPerMinute;
+    SEARCH_LIMITS.perPersonPerMinute = 0;
+    try {
+      const response = await call('engineer', 'GET', `${BASE}/search?q=lobby`);
+      expect(response.statusCode, response.body).toBe(429);
+      expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    } finally {
+      SEARCH_LIMITS.perPersonPerMinute = usual;
+    }
+  });
+
+  it('runs only so many searches of a tenant at once', async () => {
+    const usual = SEARCH_LIMITS.perTenantAtOnce;
+    SEARCH_LIMITS.perTenantAtOnce = 0;
+    try {
+      const response = await call('engineer', 'GET', `${BASE}/search?q=lobby`);
+      expect(response.statusCode, response.body).toBe(429);
+    } finally {
+      SEARCH_LIMITS.perTenantAtOnce = usual;
+    }
+  });
+
+  it('reads no more records of a kind than the cap, the newest first', async () => {
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = 1;
+    try {
+      const found = await search('engineer', 'membrane', '&kind=rfi');
+      expect(idsOf(found, 'rfi')).toEqual([rfiDraft]);
+      expect(found.total).toBe(1);
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  });
+});
+
+/** Every record is found exactly when its page opens, as things now stand. */
+async function expectSearchToFollowThePages(who: Person): Promise<number> {
+  let opened = 0;
+  for (const { words, kind, record, page, name } of CASES) {
+    const opens = (await call(who, 'GET', `${BASE}/${page}/${record()}`)).statusCode === 200;
+    const response = await call(who, 'GET', `${BASE}/search?q=${encodeURIComponent(words)}`);
+    const found =
+      response.statusCode === 200 &&
+      idsOf(searchResponseSchema.parse(response.json()), kind).includes(record());
+    expect(found, `${who}: ${name}`).toBe(opens);
+    if (opens) opened += 1;
+  }
+  return opened;
+}
+
+const conditionsOf = (who: Person, conditions: object) =>
+  run(
+    `update project_member_roles set abac_conditions = $2 where project_member_id in
+       (select id from project_members where user_id = $1)`,
+    [userOf(who), JSON.stringify(conditions)],
+  );
+
+describe('a right that is lost', () => {
+  it('is lost to search at once, for a trade', async () => {
+    const before = await expectSearchToFollowThePages('resident');
+    await conditionsOf('resident', { disciplines: ['MEP'], locations: 'all' });
+    try {
+      expect(await expectSearchToFollowThePages('resident')).toBeLessThan(before);
+    } finally {
+      await conditionsOf('resident', { disciplines: 'all', locations: 'all' });
+    }
+  });
+
+  it('is kept from a blocker reader who is limited to another place', async () => {
+    expect(idsOf(await search('resident', 'scaffold'), 'blocker')).toEqual([blocker]);
+    await conditionsOf('resident', { disciplines: 'all', locations: ['/B2'] });
+    const reads = furtherReads();
+    try {
+      expect(await search('resident', 'scaffold')).toEqual(EMPTY);
+      expect(reads.made()).toBe(0);
+    } finally {
+      reads.stop();
+      await conditionsOf('resident', { disciplines: 'all', locations: 'all' });
+    }
+  });
+
+  it.each(['suspended', 'removed'] as const)(
+    'follows the pages of a %s company',
+    async (status) => {
+      const participation = (value: string) =>
+        run('update participants set status = $2 where organisation_id = $1', [
+          IDS.consultant,
+          value,
+        ]);
+      await participation(status);
+      try {
+        await expectSearchToFollowThePages('resident');
+      } finally {
+        await participation('active');
+      }
+    },
+  );
+});
