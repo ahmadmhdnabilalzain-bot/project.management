@@ -4,7 +4,7 @@ What is still to be built, as of 23 December 2026. This is the full list behind 
 
 **What "built" means (L-107):** tested, proven in the running app, reviewed, and merged green on `main`. "On main" below says that the code is merged. Whether it is proven stands in `docs/testing/proof-of-main.md`, which the tester of `main` fills; until a slice stands there, it is not proven.
 
-**Release 1:** 174 slices. 52 are on `main`, 21 are built in part, 5 sit in an open pull request, 4 were replaced by something else, and 92 are not started (corrected against the code on 1 January 2027). Slices differ a lot in size, so this is not a percentage of the work.
+**Release 1:** 174 slices. 51 are on `main`, 22 are built in part, 5 sit in an open pull request, 4 were replaced by something else, and 92 are not started (corrected against the code on 1 January 2027). Slices differ a lot in size, so this is not a percentage of the work.
 
 The demo shows areas that are not built as **example pages**: quality, safety, permits, authority approvals, materials, tender, claims, variations, decisions, handover, chat and more. They have no database and no routes. Anything sold on the strength of those pages, or of the two brochures (L-094, L-096), has to be built first.
 
@@ -20,7 +20,7 @@ One worker for each lane. The step does not hold up the others (audit of the pla
 | --- | --- | --- |
 | Small rules first | The rule for the spelling of a discipline | none in the build plan |
 | Meetings | #411, then #500, then #506: minutes, actions, screens | M06-3a, M06-4a, M06-5b |
-| Site | #494 daily report; the screen of who answers for what | M06-6a, M05-4b |
+| Site | #494 daily report; the screen of who answers for what | M06-6a, M05-2a, M05-4b |
 | Inspections | #495 screens, #501 files, then hold points, demo data and timers | M07-2a |
 | Set-up of an installation | #490 screens, #505 import, #348 hand-over of records | P-INSTALL |
 | Documents of people | #503 | M11-7b |
@@ -35,13 +35,13 @@ The server side of most of this exists.
 
 | Lane | What | Slices, in order |
 | --- | --- | --- |
-| Platform | Delegation and the clarification pause; mail for notifications; export to PDF and XLSX | P-ENG2, P-NTF3, P-DOC2 |
+| Platform | Delegation and the clarification pause; mail for notifications; export to PDF and XLSX | P-ENG2, P-NTF3, P-DOC2, P-MEDIA, P-SEARCH |
 | Portals | Party-first sign-in page; companies without a login move to the main contractor | L61-PORTAL, L61-RECORD |
-| Documents | More kinds and chains; checks before sending; baseline sets; transmittals and their screens | M02-6a, M02-10a, M02-7a, M02-8a, M02-13b |
-| Stamps | The register of company stamps with its signatories, and its screen | M03-5a, M03-6b |
+| Documents | More kinds and chains; checks before sending; baseline sets; transmittals and their screens | M02-6a, M02-10a, M02-7a, M02-8a, M02-13b, M02-14, M02-15 |
+| Stamps | The register of company stamps with its signatories, and its screen | M03-4a, M03-5a, M03-6b |
 | Claims | The screens of the claim tracker, without amounts for the client and the consultants (L-062) | L62-PAY-b |
 | Programme | Curves, milestones, countdown, alerts, then the screens | M04-4a, M04-5a, M04-6b |
-| People and attendance | Inductions, expiry dates and the PRO, example data; who is on site, late or absent, then the screens | M11-3a, M11-5a, M11-8a, M10-3a, M10-6b |
+| People and attendance | Inductions, expiry dates and the PRO, example data; who is on site, late or absent, then the screens | M11-2a, M11-3a, M11-5a, M11-8a, M11-9, M10-3a, M10-6b |
 | Dashboards | The query service, the ten party templates, the page | M09-3a, M09-4a, M09-5b |
 
 **Done when:** Each of these areas replaces its example page in the demo, or adds a page, and a browser test walks it as three parties.
@@ -56,7 +56,7 @@ What a consultant asks for first.
 | Quality | Material inspections, NCRs with their costs, snags, the screens; the own inspections of the consultant | M07-3a, M07-4a, M07-5a, M07-7a, M07-6b, L61-SITE |
 | Site | What the daily report links to, its phone page, deliveries and stock | M06-7a, M06-8b, L61-DELIV |
 | Authorities | Documents and gates, inspections, visit windows, fines, the screens | M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b |
-| Specified against submitted (L-083) | Requirements, the comparison, the schedule of submissions, the rest of sending, checks on meeting actions | M23-1a, M23-1b, M23-2a, M23-2b, M23-3a, M23-5a, M23-6a, M23-7a, M23-7b |
+| Specified against submitted (L-083) | Requirements, the comparison, the schedule of submissions, the rest of sending, checks on meeting actions | M23-1a, M23-1b, M23-2a, M23-2b, M23-3a, M23-4a, M23-5a, M23-6a, M23-7a, M23-7b, M23-8, M23-9 |
 
 **Done when:** A submittal shows by itself where it differs from the specification. An inspection goes from request to result with photos. The deviation of an unlisted maker follows with step 4.
 
@@ -92,15 +92,15 @@ L59-RELEASE can start earlier, and has to be done before a client signs.
 
 | Lane | What | Slices, in order |
 | --- | --- | --- |
-| Later parts of R1 | Revoking a signature, certified progress reports, portfolio and exports, the gate kiosk, casting windows, variations of subcontracts, handover by transmittal, the form builder | M03-7a, M04-7a, M09-6a, M10-7a, M12-4a, M13-7a, M15-5a, M18-6b |
+| Later parts of R1 | Revoking a signature, certified progress reports, portfolio and exports, the gate kiosk, casting windows, variations of subcontracts, handover by transmittal, the form builder | M03-7a, M04-7a, M04-8, M09-6a, M10-7a, M12-4a, M13-7a, M15-5a, M18-6b |
 | Release and client copies | Tooling for a release, a copy for a client, an upgrade | L59-RELEASE |
-| Hardening | The acceptance run of every person, security review, accessibility, speed, restore drill, host in the UAE, then a pilot on a live project (phase 6) | M01-5 |
+| Hardening | The acceptance run of every person, security review, accessibility, speed, restore drill, host in the UAE, then a pilot on a live project (phase 6) | M01-5, P-GOV |
 
 **Done when:** The exit criteria of phase 6 in `docs/ROADMAP.md`.
 
 **Waits between lanes,** checked against the build plan: the screens of the programme (M04-6b) and the widget of who answers for what (M05-4b) need the dashboards (M09-3a), so the dashboards start first; the claim screens (L62-PAY-b) need the portals (L61-PORTAL); transmittals (M02-8a), company stamps (M03-5a) and the muster export (M10-3a) need the export (P-DOC2); deliveries (L61-DELIV) need material inspections (M07-3a); the check of installed material (M16-4a) needs deviations (M13-3a); the Monday brief (M17-4a) needs the approvals of the owner (M13-5a); hints (M20-1a) need the base of the assistant (M19-1a). Two slices of step 1 have a tail that waits: the checklist in an inspection for M18-5a, the expiry calendar on the staff pages for M11-5a. In step 3 the deviation part of M23-2a waits for M13-1a.
 
-**Asked for, and without a slice until the audit of 1 January 2027.** They belong to release 1 and come on top of the 174 slices:
+**Asked for, and without a slice until the audit of 1 January 2027.** They belong to release 1, come on top of the 174 slices, and stand in the lanes above. P-SEARCH comes before M11-9 and M23-9:
 
 | New slice | What | Comes from | Step, lane |
 | --- | --- | --- | --- |
@@ -259,7 +259,7 @@ On main: M10-1, M10-2a.
 
 ### M11 Workers and staff documents
 
-On main: M11-1a, M11-2a, M11-4a, M11-6a. Missing in M11-2a: the routes to reveal a document number, to attach a scan, to offboard and to delete a draft.
+On main: M11-1a, M11-4a, M11-6a. In part: M11-2a (the routes to reveal a document number, to attach a scan, to offboard and to delete a draft are missing).
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |

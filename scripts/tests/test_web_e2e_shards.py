@@ -15,7 +15,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG = REPO_ROOT / "apps/web/playwright.config.ts"
 WORKFLOW = REPO_ROOT / ".github/workflows/web-e2e.yml"
 
-PROJECT = re.compile(r"\{\s*name: '([\w-]+)',\s*test(?:Match|Ignore):")
+PROJECTS = re.compile(r"^  projects: \[\n(.*?)^  \],", re.DOTALL | re.MULTILINE)
+PROJECT_NAME = re.compile(r"\bname: '([\w-]+)'")
 
 
 @unittest.skipIf(yaml is None, "PyYAML is not installed")
@@ -27,7 +28,8 @@ class WebEndToEndShards(unittest.TestCase):
         self.commands = "\n".join(step.get("run", "") for step in shards["steps"])
 
     def test_every_project_of_the_suite_is_run(self) -> None:
-        declared = set(PROJECT.findall(CONFIG.read_text(encoding="utf-8")))
+        (projects,) = PROJECTS.findall(CONFIG.read_text(encoding="utf-8"))
+        declared = set(PROJECT_NAME.findall(projects))
         self.assertTrue(declared, "read no project from the Playwright config")
         self.assertEqual(set(re.findall(r"--project=([\w-]+)", self.commands)), declared)
 

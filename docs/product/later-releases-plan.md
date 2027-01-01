@@ -90,7 +90,7 @@ What releases 2 to 5 consist of, cut into pieces one worker can build. Written o
 | Evaluation sets, opt-in, residency gate | M | M19, M20 | `ai-review-hints.md`, partial |
 | Drawing reading and revision comparison (U-31) | L | OCR | `title-block-reading.md`, partial |
 | BOQ extraction and rate suggestions (U-32) | L | R2 BOQ | none |
-| Specification reader, submittal check (U-113, U-33) | L | M23 | `specified-against-submitted.md`, partial |
+| Submittal check against the specification (U-33); the reader itself (U-113) is M23-9 in release 1 | L | M23 | `specified-against-submitted.md`, partial |
 | Bilingual drafting (U-34) | M | DC-7, M06 | none |
 | Deeper data questions (U-35) | M | M19 | `project-assistant.md`, partial |
 | Photo progress and hazards (U-36) | L | evidence photos | none |

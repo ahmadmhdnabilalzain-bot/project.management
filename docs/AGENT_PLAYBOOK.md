@@ -156,7 +156,7 @@ Review failures go back to the worker as a specific list; a second failed review
 
 1. **Plan:** write the phase goal, tasks, and dependencies in `docs/ROADMAP.md`; record any decision as an ADR; check the Ledger for owner constraints.
 2. **Brief:** write one brief per task (section 4) with disjoint file ownership and model tier per section 2.
-3. **Dispatch:** start workers (max 20 concurrent); note who owns what in `docs/HANDOVER.md` "active work".
+3. **Dispatch:** start workers (no fixed limit, L-105; section 3 says what the platform starts); note who owns what in `docs/HANDOVER.md` "active work".
 4. **Monitor:** check every 10 minutes; steer, re-brief, escalate, or take over (section 5).
 5. **Review:** apply the checklist in section 6 to every PR; send back or fix.
 6. **Merge:** leader merges green, reviewed PRs only; confirm `main` CI is green after merge.
@@ -257,7 +257,7 @@ Every cloud worker follows this section. Its own brief names only the lane, the 
 ### How you work
 
 - **One branch and one draft pull request per slice.** A new slice starts from main on `claude/p4-<slug>`. Push to your own branches only. Never merge a pull request, never start a sub-session or sub-agent, never force-push.
-- **The checks of GitHub are shared** by all workers. Push your branch often, but open a new draft pull request only when its slice is complete and your own checks pass.
+- **The checks of GitHub are shared** by all workers. Push your branch often, but open a new draft pull request only when its slice is complete and your own checks pass. One exception: when something stops you and only the leader can decide it, open the draft early and put the question at the top.
 - **Status for the leader** stands at the top of the pull request text and is always current: the head, what is done, what is not verified, questions, and the word READY FOR REVIEW when it is. It is the only channel: do not use `send_message` or `send_later`, which can stop at a prompt nobody answers.
 - **Never run `sleep`** to wait for CI. Go on with the next slice of the lane, stacked on the first if it needs it.
 - **Push at least every 30 minutes.** Work that is not pushed is lost with the machine.
@@ -293,4 +293,4 @@ A slice is **built** when all five are true. Before that it is "not built" in ev
 
 What was not run is written as **not proven**, with the reason. "Should work" is not a result.
 
-**The tester of `main`** is one worker with no other task. After every group of merges it starts the whole product from an empty database, sets it up as a client would, and walks every built story as the client, the consultant and the main contractor. It keeps the list of stories in `docs/testing/proof-of-main.md`: story, parties, the head it last passed on, and what is not proven. Each fault becomes a test that fails, then a correction. Faults on `main` come before new slices.
+**The tester of `main`** is one worker with no other task. After every group of merges it starts the whole product from an empty database, sets it up as a client would, and walks every merged story, also those that wait for their first proof, as the client, the consultant and the main contractor. It keeps the list of stories in `docs/testing/proof-of-main.md`: story, parties, the head it last passed on, and what is not proven. Each fault becomes a test that fails, then a correction. Faults on `main` come before new slices.

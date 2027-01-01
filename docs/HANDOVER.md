@@ -30,7 +30,7 @@ brought up to date every 30 minutes (L-067).
 - **The owner spends nothing on Render until the project is fully done (L-102, L-103).** Deploy nothing there and switch nothing on.
 - **The demo is deleted.** The owner deleted the project `mubinflow-project-management` on 1 January 2027; the leader checked that no `pm-demo-*` service, database or project is left. The pause planned for 24 December had not happened, so it had run since 23 December. Touch nothing else in that Render account.
 - The version that ran was `853e0159`; the whole story had passed on the real address (#483). All its data is invented, so nothing is lost with it. `render_up.py` builds a demo again from nothing.
-- **Update 1 was built and never deployed:** branch `claude/p4-demo-host-final`, `db538b88` (the one-piece logo, the photo-like building, two corrections on Home and Progress). Its full checks have not run on that head.
+- **Update 1 is written, not built in the sense of L-107, and was never deployed:** branch `claude/p4-demo-host-final`, `db538b88` (the one-piece logo, the photo-like building, two corrections on Home and Progress). Its full checks have not run on that head.
 - **For the presenter:** `docs/runbooks/demo-presenter.md`. A laptop of 1440 px is best. Print the saved stamped drawing, not the page.
 - The assistant is off. Nobody types a password (L-080). All data is invented.
 
@@ -165,12 +165,12 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 | Step | Lanes, with their slices in order | Done when |
 | --- | --- | --- |
-| 1. Close what is open | Small rules first; Meetings (M06-3a, M06-4a, M06-5b); Site (M06-6a, M05-4b); Inspections (M07-2a); Set-up of an installation (P-INSTALL); Documents of people (M11-7b); Drawings; Rules | No pull request is older than the newest merge. |
-| 2. Finish the base and show what is already built | Platform (P-ENG2, P-NTF3, P-DOC2); Portals (L61-PORTAL, L61-RECORD); Documents (M02-6a, M02-10a, M02-7a, M02-8a, M02-13b); Stamps (M03-5a, M03-6b); Claims (L62-PAY-b); Programme (M04-4a, M04-5a, M04-6b); People and attendance (M11-3a, M11-5a, M11-8a, M10-3a, M10-6b); Dashboards (M09-3a, M09-4a, M09-5b) | Each of these areas replaces its example page in the demo, or adds a page, and a browser test walks it as three parties. |
-| 3. Quality, authorities, specified against submitted | Forms (M18-3a, M18-4b, M18-5a); Quality (M07-3a, M07-4a, M07-5a, M07-7a, M07-6b, L61-SITE); Site (M06-7a, M06-8b, L61-DELIV); Authorities (M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b); Specified against submitted (L-083) (M23-1a, M23-1b, M23-2a, M23-2b, M23-3a, M23-5a, M23-6a, M23-7a, M23-7b) | A submittal shows by itself where it differs from the specification. An inspection goes from request to result with photos. The deviation of an unlisted maker follows with step 4. |
+| 1. Close what is open | Small rules first; Meetings (M06-3a, M06-4a, M06-5b); Site (M06-6a, M05-2a, M05-4b); Inspections (M07-2a); Set-up of an installation (P-INSTALL); Documents of people (M11-7b); Drawings; Rules | No pull request is older than the newest merge. |
+| 2. Finish the base and show what is already built | Platform (P-ENG2, P-NTF3, P-DOC2, P-MEDIA, P-SEARCH); Portals (L61-PORTAL, L61-RECORD); Documents (M02-6a, M02-10a, M02-7a, M02-8a, M02-13b, M02-14, M02-15); Stamps (M03-4a, M03-5a, M03-6b); Claims (L62-PAY-b); Programme (M04-4a, M04-5a, M04-6b); People and attendance (M11-2a, M11-3a, M11-5a, M11-8a, M11-9, M10-3a, M10-6b); Dashboards (M09-3a, M09-4a, M09-5b) | Each of these areas replaces its example page in the demo, or adds a page, and a browser test walks it as three parties. |
+| 3. Quality, authorities, specified against submitted | Forms (M18-3a, M18-4b, M18-5a); Quality (M07-3a, M07-4a, M07-5a, M07-7a, M07-6b, L61-SITE); Site (M06-7a, M06-8b, L61-DELIV); Authorities (M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b); Specified against submitted (L-083) (M23-1a, M23-1b, M23-2a, M23-2b, M23-3a, M23-4a, M23-5a, M23-6a, M23-7a, M23-7b, M23-8, M23-9) | A submittal shows by itself where it differs from the specification. An inspection goes from request to result with photos. The deviation of an unlisted maker follows with step 4. |
 | 4. Money, tender, samples, decisions, handover | Variations (M13-1a, M13-2a, M13-3a, M13-4a, M13-5a, M13-6b); Tender (M14-1a, M14-2a, M14-3a, M14-4a, M14-5b); Material samples (M16-1a, M16-2a, M16-3a, M16-4a, M16-5b, M16-6); Client decisions (M17-1a, M17-2a, M17-3a, M17-4a, M17-5b); Handover (M15-1a, M15-2a, M15-3a, M15-4b) | A project can be walked from tender to handover without an example page. |
 | 5. Safety, chat, assistant | Safety (M08-1a, M08-2a, M08-3a, M08-4a, M08-5a); Chat (M21-1a, M21-2a, M21-3a, M21-4b); Assistant (M19-1a, M19-2a, M19-3a, M19-4b, M19-5a); Hints (M20-1a, M20-2a, M20-3a, M20-4a); Attendance and widgets (M10-4a, M10-5a, L61-WIDGET) | No example page is left in the demo. AI answers only what it can prove from the reference, and stays off for government clients. |
-| 6. Ready for the first client | Later parts of R1 (M03-7a, M04-7a, M09-6a, M10-7a, M12-4a, M13-7a, M15-5a, M18-6b); Release and client copies (L59-RELEASE); Hardening (M01-5) | The exit criteria of phase 6 in `docs/ROADMAP.md`. |
+| 6. Ready for the first client | Later parts of R1 (M03-7a, M04-7a, M04-8, M09-6a, M10-7a, M12-4a, M13-7a, M15-5a, M18-6b); Release and client copies (L59-RELEASE); Hardening (M01-5, P-GOV) | The exit criteria of phase 6 in `docs/ROADMAP.md`. |
 
 **Found by the audit:** nine things the owner asked for had no slice; they are in the pending builds now (M02-14, M02-15, P-MEDIA, P-SEARCH, M11-9, M23-8, M23-9, M04-8, P-GOV).
 
@@ -228,11 +228,13 @@ The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of t
 | #416 | Reference of construction rules | FIX: a false "another emirate" on every project, and a rule without a test (W19). Rulings: §34 |
 | #449 | Notes on drawings, server | FIX: proof as client and consultant; an old tab can share the wrong layer (W6) |
 | #521 | Design of the bill of quantities | FIX: parties that could read prices; its worker is archived, the points stand below |
-| #522, #525 | Design and calculation of the programme | First look FIX, second look runs; #525 waits for the design (W28) |
+| #522, #525 | Design and calculation of the programme | FIX twice: no point of the first review was closed; the list was sent again; #525 waits for the design (W28) |
 | #526 | Spelling of a discipline | FIX: new records must be written in upper case (W2) |
 | #527 | Dashboards, server | FIX: returned submittals missing, hidden rows empty a card, ball in court per design (W9) |
 | #529 | Progress curves, server | FIX: too slow for 2,000 activities; certified progress counts by the day of the decision (W11) |
-| #503, #533, #534 | Staff document screens, kinds of tender owner, checking a signature | In review |
+| #503 | Staff document screens | FIX: the papers of a removed company lose its name; no proof with the real sign-in (W5) |
+| #533 | Kinds of tender owner | FIX: two guards without a test. Decided: when the developer has no login, a consultant host may run its tender (W21) |
+| #534 | Checking a signature, server | FIX: a check can name a file that was never signed; login data stays with the signer's company (W26) |
 | #535 | Browser checks wait until a pull request is ready; three parts | Approved by the leader, merged into #520 |
 
 **Points open on #521** (head `964a36af`): only employer and contractor may read a rate (`con_money_side`, and exclude both price permissions for PMC and cost consultant); the finance role of the developer reads prices, not the representative; a subcontract bill gives the client and the consultants no grant, step or notice; the priced source file and its import are private; `currency` moves to the price tables and money is named `*_minor`; the amount and the input columns for each kind, lump sums included; the consultant's reading is checked in BOQ-2. The package on `claude/p5-boq-structure` has four open security points: do not ship it.
@@ -241,14 +243,14 @@ The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of t
 
 ### Open pull requests
 
-Read "Handover (closing)" at the top of each. "Draft" names the migration that still needs a number.
+Where the table of reviews above says something newer, it counts. "Built" here means written, not yet built in the sense of L-107. Read "Handover (closing)" at the top of each. "Draft" names the migration that still needs a number.
 
 | Order | PR | What it is | State | What is left |
 | --- | --- | --- | --- | --- |
 | 1 | #490 `claude/p4-install-screens` | Set-up screens for companies, projects and roles | Server approved, screens FIX | Points 1 to 5 of its screen review, each with a test (all in its handover): the company dialog that stays stuck, "Send again" only for an administrator's invitation, company names in Arabic on project pages, no part offered that the company already holds, a question before typed text is thrown away |
 | 2 | #495 `claude/p4-inspection-screens` | Screens of inspection requests | FIX, one item | In `raisableDisciplines`: a person without a limit is offered every discipline, also when a colleague is limited to one. Then a second look and the merge of main |
 | 3 | #501 `claude/p4-inspection-files` | Photos and files on an inspection request | Built, no review | A review (its four decisions are in its text), the whole API suite, draft `M07-2b`, clean checks |
-| 4 | #411 `claude/p4-meeting-minutes` | Minutes: draft, items, issue | FIX, two items | The list of companies without a copy goes only to the company that runs the series, in the route and in a restrictive database rule; a test that a person who may view but not create reads no draft. Then draft `M06-3a` |
+| 4 | #411 `claude/p4-meeting-minutes` | Minutes: draft, items, issue | **MERGE** | The walk on the running app, the whole API suite, draft `M06-3a` as 0102 |
 | 5 | #500 `claude/p4-meeting-actions` | The life of an action | Approved apart from #411 | After #411: merge main, the whole API suite, draft `M06-4a`. `demo-story` stays red until #411 has its number |
 | 6 | #506 `claude/p4-meeting-minutes-screens` | Screens for minutes and actions | Unfinished, does not type-check | Fill `draft.companies` and `draft.people` in the API, rebuild the contracts, the tests, the walk of the Tuesday example. A company that was not invited has no way to find minutes |
 | 7 | #494 `claude/p4-daily-report` | The daily report | Built in part, no review | Four lint errors in `packages/contracts/src/site/reports.ts` (`message:` to `error:`), the whole API suite, mutation checks, a test through a real session, a security review (new definer function on attendance). Then its second half, amendments first. Draft `M06-6a` |
@@ -256,7 +258,7 @@ Read "Handover (closing)" at the top of each. "Draft" names the migration that s
 | 9 | #505 `claude/p4-import-screens` | Work packages and locations from a file, on screen | Built, no review | The whole API suite, a security review (new routes, a file parser, two new dependencies), a file saved by real Excel, and the dialog fixes of #490 merged in |
 | 10 | #502 `claude/p4-dxf-upload` | A DXF on a drawing or a submittal | Built, no review | A review, the whole API suite and the browser tests, one DXF through a submittal on a real server with the converter on. Open: may the consultant also get the CAD file? Today no |
 | 11 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
-| 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | Built, no review | Type check and its session test again, the web tests, a review and a security review, draft `P-NOTES` |
+| 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | FIX | The points of the review (see above), a second look, draft `P-NOTES` |
 | 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, its rulings are RULINGS §34. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
 | 14 | #512, #510 Dependabot | New versions of the container images (#512 took the place of #431) | Not looked at | The pins in the compose files, the Helm chart, `render.yaml` and the Dockerfiles must move together (`scripts/check_image_pins.py`) |
 | 15 | #432 Dependabot | NestJS 12.7.1 | Left out | It brings a second copy of `light-my-request`, and the type check fails. Update Fastify in the same step |
