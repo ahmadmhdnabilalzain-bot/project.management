@@ -55,6 +55,10 @@ export function PinsCard({ pins }: { readonly pins: Pins }) {
         <div className="flex flex-col gap-3">
           <Listed pins={pins} />
           {query.data?.isCut && <p role="status">{t('pins.cut')}</p>}
+          {/* Always there, so that what is put in it is announced. */}
+          <p role="status" className="sr-only">
+            {pins.notice && t(`pins.${pins.notice}`)}
+          </p>
           <label className="flex min-h-11 items-center gap-2">
             <input
               type="checkbox"

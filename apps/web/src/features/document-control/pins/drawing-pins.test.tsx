@@ -313,6 +313,111 @@ describe('pins on a drawing', () => {
     expect(fake.call.mock.calls.map(([route]) => route.operationId)).not.toContain('listSheetPins');
   });
 
+  // A place is a point of one sheet: it must never be saved against another.
+  it('forgets_a_place_chosen_on_another_revision', async () => {
+    const { user } = await open({ pins: [] });
+    await chooseBlocker(user);
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 100, clientY: 100 },
+    });
+
+    await user.click(screen.getByRole('link', { name: new RegExp(SUPERSEDED.code) }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Save the pin' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('pin-draft')).not.toBeInTheDocument();
+  });
+
+  it('stops_moving_a_pin_that_is_gone', async () => {
+    const { user, server } = await open();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+
+    server.pins = [];
+    await user.click(screen.getByRole('checkbox', { name: 'Show closed ones too' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Save the pin' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('pin-placing')).not.toBeInTheDocument();
+  });
+
+  it('says_why_a_move_failed_also_when_the_pin_is_gone', async () => {
+    const { user, server } = await open();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 200, clientY: 50 },
+    });
+
+    server.pins = [];
+    server.changeFailure = refusal(404, 'NOT_FOUND', placePinRoute.operationId);
+    await user.click(screen.getByRole('button', { name: 'Save the pin' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Save the pin' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('The pin was not saved')).toBeVisible();
+  });
+
+  it('keeps_the_place_when_enter_is_pressed_on_a_marker_while_placing', async () => {
+    const other = {
+      ...pin().record,
+      id: '0190c7a1-0000-7000-8000-00000000b009',
+      reference: 'MT1-BLK-0009',
+    };
+    const { user } = await open({ pins: [pin({ record: other })] });
+    const standing = await marker('MT1-BLK-0009');
+    await chooseBlocker(user);
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 100, clientY: 100 },
+    });
+
+    standing.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('pin-draft')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save the pin' })).toBeEnabled();
+    expect(standing).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('announces_a_saved_pin_and_gives_the_sheet_the_keys', async () => {
+    const { user } = await open({ pins: [] });
+    await chooseBlocker(user);
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 100, clientY: 100 },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save the pin' }));
+
+    expect(await screen.findByText('The pin was saved.')).toHaveAttribute('role', 'status');
+    await waitFor(() => {
+      expect(sheet()).toHaveFocus();
+    });
+  });
+
+  it('announces_a_removed_pin_and_gives_the_sheet_the_keys', async () => {
+    const { user } = await open();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+
+    await user.click(screen.getByRole('button', { name: 'Remove the pin' }));
+
+    expect(await screen.findByText('The pin was removed.')).toHaveAttribute('role', 'status');
+    await waitFor(() => {
+      expect(sheet()).toHaveFocus();
+    });
+  });
+
   it('speaks_arabic', async () => {
     await open({}, { language: 'ar' });
 

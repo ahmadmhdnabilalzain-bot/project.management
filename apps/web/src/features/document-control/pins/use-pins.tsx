@@ -12,19 +12,8 @@ import { PinMarkers } from './pin-markers';
 import { PinList } from './pins-card';
 import { nudged } from './pin-place';
 import { usePinChange, useSheetPins } from './pin-queries';
+import { IDLE, usePinMode, type PinMode, type PinNotice } from './use-pin-mode';
 
-export type PinMode =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'selected'; readonly pinId: string }
-  | {
-      readonly kind: 'adding';
-      readonly recordId: string;
-      readonly reference: string;
-      readonly at?: SheetPlace;
-    }
-  | { readonly kind: 'moving'; readonly pinId: string; readonly at?: SheetPlace };
-
-const IDLE: PinMode = { kind: 'idle' };
 export const PIN_VIEW = 'drawing_pin:view';
 
 interface Shown {
@@ -49,7 +38,7 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const can = useCan();
   const maySee = revision !== undefined && hasPins(revision) && can(PIN_VIEW);
   const isCurrent = takesPins(drawing, revision);
-  const [mode, setMode] = useState<PinMode>(IDLE);
+  const state = usePinMode(`${drawing.id}:${revision?.id ?? ''}`);
   const [showClosed, setShowClosed] = useState(false);
   const [focus, setFocus] = useState<SheetLayer['focus']>();
   const [keysWanted, setKeysWanted] = useState<number>();
@@ -62,6 +51,12 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   const query = useSheetPins(sheet, showClosed);
   const change = usePinChange(sheet);
   const pins = query.data?.pins ?? [];
+  // A pin that is no longer there cannot be moved.
+  const isGone =
+    state.mode.kind === 'moving' &&
+    query.data !== undefined &&
+    !pins.some((pin) => state.mode.kind === 'moving' && pin.id === state.mode.pinId);
+  const mode = isGone ? IDLE : state.mode;
   const chosenId = mode.kind === 'selected' || mode.kind === 'moving' ? mode.pinId : undefined;
   const chosen = pins.find((pin) => pin.id === chosenId);
   const isPlacing = mode.kind === 'adding' || mode.kind === 'moving';
@@ -70,15 +65,16 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
   /** Another thing is being done: what went wrong before is not about it. */
   const go = (next: PinMode) => {
     change.reset();
-    setMode(next);
+    state.enter(next);
   };
   const takeKeys = () => {
     setKeysWanted((nonce) => (nonce ?? 0) + 1);
   };
-  const put = (place: SheetPlace) => {
-    setMode((now) =>
-      now.kind === 'adding' || now.kind === 'moving' ? { ...now, at: place } : now,
-    );
+  const { put } = state;
+  /** The button that was pressed is gone with the change: the sheet takes the keys. */
+  const done = (next: PinMode, notice: PinNotice) => () => {
+    state.enter(next, notice);
+    takeKeys();
   };
   const cancel = () => {
     go(mode.kind === 'moving' ? { kind: 'selected', pinId: mode.pinId } : IDLE);
@@ -90,20 +86,12 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     if (mode.kind === 'adding') {
       change.mutate(
         { kind: 'create', recordId: mode.recordId, place },
-        {
-          onSuccess: () => {
-            setMode(IDLE);
-          },
-        },
+        { onSuccess: done(IDLE, 'saved') },
       );
     } else if (chosen) {
       change.mutate(
         { kind: 'move', pin: chosen, place },
-        {
-          onSuccess: () => {
-            setMode({ kind: 'selected', pinId: chosen.id });
-          },
-        },
+        { onSuccess: done({ kind: 'selected', pinId: chosen.id }, 'saved') },
       );
     }
   };
@@ -131,11 +119,16 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     return true;
   };
 
+  // What failed on another sheet is not said here.
+  const failure = state.isHere ? change.error : null;
+
   const pinsView = {
     projectId,
     pins,
     query,
     change,
+    failure,
+    notice: state.notice,
     mode,
     chosen,
     at,
@@ -168,17 +161,13 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     },
     confirmPlace: (pin: Pin) => {
       const { revisionId, page, x, y } = pin;
-      change.mutate({ kind: 'move', pin, place: { revisionId, page, x, y } });
+      change.mutate(
+        { kind: 'move', pin, place: { revisionId, page, x, y } },
+        { onSuccess: done({ kind: 'selected', pinId: pin.id }, 'saved') },
+      );
     },
     remove: (pin: Pin) => {
-      change.mutate(
-        { kind: 'remove', pin },
-        {
-          onSuccess: () => {
-            setMode(IDLE);
-          },
-        },
-      );
+      change.mutate({ kind: 'remove', pin }, { onSuccess: done(IDLE, 'removed') });
     },
     deselect: () => {
       go(IDLE);
@@ -190,7 +179,7 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
 
   // A sheet with nothing on it stays a plain one.
   const layer: SheetLayer | undefined =
-    maySee && (pins.length > 0 || isPlacing)
+    maySee && (pins.length > 0 || isPlacing || failure || state.notice)
       ? {
           header: () => <PinBar pins={pinsView} />,
           toolbar: () => null,

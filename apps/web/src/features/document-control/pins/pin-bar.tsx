@@ -12,8 +12,8 @@ import type { PinsView } from './use-pins';
 const STRIP = 'flex flex-wrap items-center gap-2 border-b border-divider bg-surface-2 p-3';
 
 export function PinBar({ pins }: { readonly pins: PinsView }) {
-  const { mode, chosen, change, isPlacing } = pins;
-  if (!isPlacing && !chosen) return null;
+  const { mode, chosen, failure, isPlacing } = pins;
+  if (!isPlacing && !chosen && !failure) return null;
   return (
     <>
       {isPlacing ? (
@@ -24,7 +24,7 @@ export function PinBar({ pins }: { readonly pins: PinsView }) {
       ) : (
         chosen && <Chosen pins={pins} pin={chosen} />
       )}
-      {change.error && <SaveFailed error={change.error} />}
+      {failure && <SaveFailed error={failure} />}
     </>
   );
 }

@@ -82,8 +82,10 @@ export function PinMarkers({ pins, page }: { readonly pins: PinsView; readonly p
             data-sheet-form
             aria-label={nameOf(pin)}
             aria-pressed={pin.id === chosen?.id}
+            // While a pin is being placed, choosing another would throw the place away.
+            tabIndex={isPlacing ? -1 : undefined}
             onClick={() => {
-              pins.select(pin);
+              if (!isPlacing) pins.select(pin);
             }}
             style={position(pin.x, pin.y)}
             className={`${DOT} ${lookOf(pin).tone} ${isPlacing ? '' : 'pointer-events-auto'} aria-pressed:z-10 aria-pressed:ring-4 aria-pressed:ring-focus`}

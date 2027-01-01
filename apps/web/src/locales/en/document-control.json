@@ -939,6 +939,8 @@
     "failed": "The revision was not published"
   },
   "pins": {
+    "saved": "The pin was saved.",
+    "removed": "The pin was removed.",
     "title": "Pins",
     "add": "Add a pin",
     "blocker": "Blocker",
