@@ -1,6 +1,7 @@
 /** The erasure of retired contacts as a recurring job (RULINGS §15). */
 import { defineJob } from '../../../platform/jobs/define-job.js';
-import { eraseRetiredContacts, installationTenant } from './contact-erasure.js';
+import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
+import { eraseRetiredContacts } from './contact-erasure.js';
 
 export const contactErasureJob = defineJob({
   name: 'documents.erase-retired-contacts',
@@ -9,8 +10,8 @@ export const contactErasureJob = defineJob({
   timeLimitMs: 600_000,
   create: ({ database }) => ({
     run: async ({ signal }) => {
-      const tenantId = await installationTenant(database);
-      if (tenantId === null) return { erased: 0 };
+      const tenantId = await tenantOfInstallation(database);
+      if (tenantId === undefined) return { erased: 0 };
       return { erased: await eraseRetiredContacts(database, tenantId, new Date(), signal) };
     },
   }),

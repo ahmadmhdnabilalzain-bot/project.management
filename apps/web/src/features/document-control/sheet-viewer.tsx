@@ -142,6 +142,11 @@ export function SheetViewer(props: SheetViewerProps) {
     bring.current(focus.x, focus.y);
   }, [focus, page, drawn]);
 
+  const keysWanted = layer?.keysWanted;
+  useEffect(() => {
+    if (keysWanted !== undefined) frame.current?.focus();
+  }, [keysWanted, frame]);
+
   if (failure === 'refused') return <Statement>{refusal}</Statement>;
 
   const pages = sheet?.pageCount ?? 1;
