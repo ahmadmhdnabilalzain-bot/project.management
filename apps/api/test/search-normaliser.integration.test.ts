@@ -35,6 +35,13 @@ describe('search normaliser', () => {
     ['Arabic-Indic digits', 'الطابق ١٢٣', '123'],
     ['Persian digits', 'الطابق ۴۵', '45'],
     ['a phrase with and without the article', 'مخطط الطابق الأول', '"الطابق الاول"'],
+    // The stemmer alone cuts a bare word and the same word with its article differently.
+    ['a bare word under the article', 'الواجهة', 'واجهة'],
+    ['a bare word under "for the"', 'تكسية للواجهة', 'واجهه'],
+    ['the article on the query only', 'واجهة', 'للواجهة'],
+    ['a bare word under "and the"', 'والواجهة', 'واجهة'],
+    ['a bare word under "with the"', 'بالواجهة', 'الواجهة'],
+    ['an excluded word with its article', 'مخطط الواجهة', 'مخطط -سقف'],
     ['English stemming', 'Reinforced concrete columns', 'column'],
     ['English case', 'WATERPROOFING Membrane', 'waterproofing'],
     ['a code by its parts', 'STR-ARC-0042-Rev3', 'str-arc-0042'],
@@ -47,6 +54,7 @@ describe('search normaliser', () => {
   it.each([
     ['another word', 'concrete column', 'beam'],
     ['another number', 'ARC-0042', '0043'],
+    ['an excluded word written without its article', 'مخطط الواجهة', 'مخطط -واجهة'],
     ['an excluded word', 'concrete column', 'concrete -column'],
   ])('does not find %s', async (_name, text, query) => {
     await expect(matches(text, query)).resolves.toBe(false);

@@ -26,10 +26,16 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
 $$;--> statement-breakpoint
 
 -- The text as it is indexed: a code such as STR-ARC-0042 becomes its parts, then normalised.
+-- The Arabic article is taken off before stemming (also with "and", "with", "as", "so" and "for"):
+-- the stemmer cuts a bare word and the same word with its article differently, so one would never
+-- find the other. Stored text and query pass through here alike. Three letters stay at least.
 CREATE FUNCTION public.search_text_v1(input text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT public.search_normalize_v1(
-    regexp_replace(coalesce(input, ''), '([[:alnum:]])[-_/.](?=[[:alnum:]])', '\1 ', 'g'))
+  SELECT regexp_replace(
+    public.search_normalize_v1(
+      regexp_replace(coalesce(input, ''), '([[:alnum:]])[-_/.](?=[[:alnum:]])', '\1 ', 'g')),
+    E'(^|[^[:alnum:]])(\u0648\u0627\u0644|\u0628\u0627\u0644|\u0643\u0627\u0644|\u0641\u0627\u0644|\u0644\u0644|\u0627\u0644)(?=[\u0621-\u064A]{3})',
+    '\1', 'g')
 $$;--> statement-breakpoint
 
 -- Whether a query that holds a digit is part of a reference, separators aside: A101 finds A-101.

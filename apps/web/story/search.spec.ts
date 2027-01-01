@@ -132,6 +132,25 @@ test('each party finds what it may open, and no more', async ({ browser }) => {
     expect(await search(rival, 'contracts.second', words), words).toEqual([]);
   }, Promise.resolve());
 
+  // Search answers for the sent request what the party's own register answers.
+  const seats = [
+    ['contracts.main', main],
+    ['contracts.consultant', consultant],
+    ['contracts.client', client],
+    ['contracts.second', rival],
+  ] as const;
+  await seats.reduce(async (before, [who, page]) => {
+    await before;
+    const register = await page.request.get(`${BASE}/rfis?limit=100`);
+    const body = await register.text();
+    const listed = register.status() === OK && body.includes(sent.id);
+    process.stdout.write(
+      `${who} register -> ${String(register.status())}, sent request ${listed ? 'listed' : 'not listed'}\n`,
+    );
+    const found = await search(page, who, 'membrane');
+    expect(found.includes('rfi: Podium membrane'), who).toBe(listed);
+  }, Promise.resolve());
+
   // A person of another project is not told that this one exists.
   const outsider = await signIn(browser, 'story.manager');
   const refused = await outsider.request.get(`${BASE}/search?q=membrane`);
