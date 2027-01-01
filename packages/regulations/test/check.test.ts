@@ -68,7 +68,18 @@ describe('a drafted answer', () => {
     expect(codes(`In Abu Dhabi, ${wall} [DXB-DBC-018]`)).toContain('WRONG_EMIRATE');
     const asked = check(`${villa} [AUH-VIL-002]`, { askedEmirates: ['abu_dhabi'] });
     expect(asked.accepted).toBe(true);
-    expect(asked.citations[0]?.otherEmirate).toBe(true);
+    expect(asked.citations[0]).toMatchObject({ otherEmirate: true, emirateNotRecorded: false });
+  });
+
+  it('cites_a_rule_of_an_emirate_as_unconfirmed_when_the_projects_is_not_known', () => {
+    const asked = check(`${wall} [DXB-DBC-018]`, {
+      projectEmirate: null,
+      askedEmirates: ['dubai'],
+    });
+    expect(asked.citations[0]).toMatchObject({ otherEmirate: false, emirateNotRecorded: true });
+    const federal = quoted('FED-CIV-007');
+    const national = check(`${federal} [FED-CIV-007]`, { projectEmirate: null });
+    expect(national.citations[0]).toMatchObject({ emirateNotRecorded: false });
   });
 
   it('is_refused_for_two_rules_merged_or_two_ids_on_one_statement', () => {
@@ -110,6 +121,13 @@ describe('a drafted answer', () => {
 
   it('does_not_cut_a_sentence_at_the_abbreviations_of_the_reference', () => {
     expect(segmentsOf('Under Adm. Res. 603/2021 the trigger is 150.', 'X-1')).toHaveLength(1);
+    expect(segmentsOf('Not allowed:\n- Sheds.\n- Tents.', 'X-1')).toEqual([
+      'Not allowed: Sheds. Tents.',
+    ]);
+    // No "not" or "exempt" here: only the block rule holds these together.
+    expect(segmentsOf('Charges:\n- First. AED 5.\n- Second.', 'X-1')).toEqual([
+      'Charges: First. AED 5. Second.',
+    ]);
     expect(segmentsOf('Exempt: farms. Also sheds. Done.', 'X-1')).toEqual([
       'Exempt: farms. Also sheds. Done.',
     ]);

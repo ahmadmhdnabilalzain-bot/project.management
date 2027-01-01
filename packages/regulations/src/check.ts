@@ -7,6 +7,7 @@
 import type { EmirateCode } from '@pm/rules';
 import { authoritiesIn } from './authorities.js';
 import type { CodeCorpusPort, CorpusEntry } from './corpus.js';
+import { type EmirateStanding, standingOf } from './jurisdiction.js';
 import { plainClaim, segmentsOf } from './segments.js';
 import { clausesIn, datesIn, latinDigits, quantitiesIn } from './quantities.js';
 import { emiratesNamed } from './words.js';
@@ -40,7 +41,7 @@ export interface CheckRequest {
 }
 
 /** What is shown with a quotation, filled by our code from the reference. */
-export interface Citation {
+export interface Citation extends EmirateStanding {
   readonly id: string;
   readonly mark: CorpusEntry['mark'];
   readonly markNotes: readonly string[];
@@ -49,7 +50,6 @@ export interface Citation {
   readonly sources: readonly string[];
   readonly readOn: string;
   readonly updates: readonly string[];
-  readonly otherEmirate: boolean;
 }
 
 export interface CheckResult {
@@ -184,8 +184,7 @@ export function checkAnswer(corpus: CodeCorpusPort, request: CheckRequest): Chec
       sources: entry.sources,
       readOn: entry.readOn,
       updates: entry.updates,
-      otherEmirate:
-        entry.jurisdiction !== 'federal' && entry.jurisdiction !== request.projectEmirate,
+      ...standingOf(entry.jurisdiction, request.projectEmirate),
     });
   }
   const accepted = refusals.length === 0;

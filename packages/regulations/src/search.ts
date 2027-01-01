@@ -1,6 +1,7 @@
 import type { EmirateCode } from '@pm/rules';
 import type { KnowledgeEntry } from './build.js';
 import { alternativesOf } from './glossary.js';
+import { type EmirateStanding, standingOf } from './jurisdiction.js';
 import { emiratesNamed, STOP_WORDS, wordsOf } from './words.js';
 
 export const DEFAULT_RESULTS = 8;
@@ -25,10 +26,8 @@ export interface SearchQuery {
   readonly limit?: number | undefined;
 }
 
-export interface SearchHit {
+export interface SearchHit extends EmirateStanding {
   readonly entry: KnowledgeEntry;
-  /** The entry is of an emirate that is not the project's. */
-  readonly otherEmirate: boolean;
 }
 
 export interface SearchResult {
@@ -121,11 +120,7 @@ export function createSearch(entries: readonly KnowledgeEntry[]) {
 
     const results = hits
       .slice(0, Math.min(query.limit ?? DEFAULT_RESULTS, MAX_RESULTS))
-      .map(({ entry }) => ({
-        entry,
-        otherEmirate:
-          entry.jurisdiction !== 'federal' && entry.jurisdiction !== query.projectEmirate,
-      }));
+      .map(({ entry }) => ({ entry, ...standingOf(entry.jurisdiction, query.projectEmirate) }));
     return { outcome: results.length > 0 ? 'found' : 'not_in_reference', emirates, results };
   };
 }

@@ -6,8 +6,8 @@ off by a setting: its pages and routes go, its work stops, its data stays.
 ## The setting
 
 `MODULES_DISABLED` is a comma-separated deny list, read by the API, the relay and the worker. Give
-every process of one installation the same value. Empty means everything is on, so a new module is
-on until a client turns it off. The source sits behind `ModuleSwitchSource` in `@pm/contracts`, so
+every process of one installation the same value. Empty means every module is on except those
+marked off by default (below), so a new module is on until a client turns it off. The source sits behind `ModuleSwitchSource` in `@pm/contracts`, so
 a client copy can name the same modules in `client/modules.json` instead. There is one list:
 naming modules in both places stops start-up. The API, the relay and the worker resolve it in one
 function (`moduleSwitchesFor`).

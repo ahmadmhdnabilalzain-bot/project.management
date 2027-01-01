@@ -2,8 +2,11 @@ import {
   type CodeCorpusPort,
   type CorpusEntry,
   DEFAULT_RESULTS,
+  EMIRATE_NOT_RECORDED,
+  EMIRATE_NOT_RECORDED_AR,
   NOT_CONFIRMED,
   NOT_CONFIRMED_AR,
+  standingOf,
 } from '@pm/regulations';
 import type { EmirateCode } from '@pm/rules';
 import type {
@@ -35,7 +38,7 @@ const OTHER_EMIRATE = {
 };
 
 const view = (entry: CorpusEntry, projectEmirate: EmirateCode | null): RegulationEntry => {
-  const otherEmirate = entry.jurisdiction !== 'federal' && entry.jurisdiction !== projectEmirate;
+  const { otherEmirate, emirateNotRecorded } = standingOf(entry.jurisdiction, projectEmirate);
   return {
     id: entry.id,
     jurisdiction: entry.jurisdiction,
@@ -50,6 +53,7 @@ const view = (entry: CorpusEntry, projectEmirate: EmirateCode | null): Regulatio
       ...(entry.notice ? [{ en: NOT_CONFIRMED, ar: NOT_CONFIRMED_AR }] : []),
       ...(entry.sources.length === 0 ? [NO_LINK] : []),
       ...(otherEmirate ? [OTHER_EMIRATE] : []),
+      ...(emirateNotRecorded ? [{ en: EMIRATE_NOT_RECORDED, ar: EMIRATE_NOT_RECORDED_AR }] : []),
     ],
     sources: [...entry.sources],
     sourceFrom: entry.sourceFrom,

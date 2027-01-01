@@ -23,12 +23,21 @@ import { RegulationsService } from './regulations.service.js';
 
 const projectPipe = new ZodValidationPipe(regulationProjectParamSchema);
 
-/** The project is the resource: the reference is read by the members of a project. */
+/**
+ * The project is the resource: the reference is read by the members of a project. It has no trade
+ * and no area, so a role limited to some (a resident engineer) reads it too (RULINGS §15).
+ */
 const projectResource: ResourceResolver = (request) => {
   const principal = getRequestPrincipal(request);
   const { projectId } = request.params as { projectId?: string };
   if (principal === undefined || projectId === undefined) return undefined;
-  return { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    ownerOrgId: principal.orgId,
+    resourceType: 'code_basis_reference',
+    dimensions: 'none',
+  };
 };
 
 /** HTTP transport for the reference of construction rules. Read only. */

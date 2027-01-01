@@ -73,6 +73,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',
   },
+  code_basis_reference: {
+    permissions: ['code_basis:view'],
+    reason: 'The reference of rules is published text: it belongs to no trade and no area.',
+  },
 } as const satisfies Readonly<
   Record<string, { readonly permissions: readonly Permission[]; readonly reason: string }>
 >;

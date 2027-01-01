@@ -60,4 +60,20 @@ describe('the reference of a project without an emirate', () => {
     expect(found.message.en).toContain('emirate of this project is not recorded');
     expect(found.message.ar).toContain('الإمارة');
   });
+
+  it('never_calls_a_rule_of_an_emirate_another_emirate_and_asks_to_confirm', async () => {
+    const service = new RegulationsService(corpus, new ProjectEmirateSource());
+    const found = await service.search('t', 'p', { q: 'boundary wall height', emirate: 'dubai' });
+    const dubai = await service.entry('t', 'p', 'DXB-DBC-018');
+    for (const entry of [dubai, ...found.data.filter((e) => e.jurisdiction !== 'federal')]) {
+      expect(entry?.otherEmirate).toBe(false);
+      expect(entry?.notices).toContainEqual({
+        en: "The project's emirate is not recorded; confirm that these rules apply.",
+        ar: 'إمارة المشروع غير مسجلة، يرجى التأكد من أن هذه القواعد تنطبق.',
+      });
+      expect(JSON.stringify(entry?.notices)).not.toContain('another emirate');
+    }
+    const federal = await service.entry('t', 'p', 'FED-FIRE-002');
+    expect(federal?.notices).toEqual([]);
+  });
 });

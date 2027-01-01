@@ -95,6 +95,35 @@ describe('the reference over HTTP', () => {
     expect((await get(`${BASE}/DXB-DBC-999`)).statusCode).toBe(404);
   });
 
+  // The parties that sign in (L-061): subcontractors and suppliers have no login.
+  it.each([
+    ['developer', 'developer_representative'],
+    ['lead_consultant', 'resident_engineer'],
+    ['main_contractor', 'project_manager'],
+  ])('reads_the_reference_as_%s', async (partyType, role) => {
+    const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
+    const person = await seatsOn(run, TENANT).seat(PROJECT);
+    await run(`update participants set party_type = $2 where id = $1`, [
+      person.participantId,
+      partyType,
+    ]);
+    await run(
+      `update project_member_roles set role_key = $2
+        where project_member_id in (select id from project_members where participant_id = $1)`,
+      [person.participantId, role],
+    );
+    const browser = new Browser(app);
+    await browser.signIn(person.subject);
+
+    const entry = await browser.request('GET', `${BASE}/DXB-DBC-018`);
+    const found = await browser.request('GET', `${BASE}?q=decennial%20liability`);
+
+    expect(entry.statusCode, entry.body).toBe(200);
+    expect(entry.json()).toMatchObject({ otherEmirate: false });
+    expect(entry.body).toContain("The project's emirate is not recorded");
+    expect(found.json()).toMatchObject({ outcome: 'found' });
+  });
+
   it('is_off_in_an_installation_that_has_not_switched_it_on', async () => {
     const off = await startAuthApp({}, undefined, fixture.createAppDatabase(2));
     const browser = new Browser(off);

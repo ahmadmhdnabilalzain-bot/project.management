@@ -1,6 +1,7 @@
 export * from './build.js';
 export * from './check.js';
 export * from './corpus.js';
+export { type EmirateStanding, standingOf } from './jurisdiction.js';
 export * from './files.js';
 export { segmentsOf } from './segments.js';
 export { clausesIn, compareWithLimit, datesIn, quantitiesIn } from './quantities.js';

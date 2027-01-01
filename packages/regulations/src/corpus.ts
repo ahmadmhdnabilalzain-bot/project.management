@@ -1,9 +1,14 @@
 import { AUTHORITY_CANDIDATE_PACKS, type EmirateCode } from '@pm/rules';
 import type { Knowledge, KnowledgeEntry } from './build.js';
+import type { EmirateStanding } from './jurisdiction.js';
 import { createSearch, type SearchQuery, type SearchResult } from './search.js';
 
 export const NOT_CONFIRMED = 'not confirmed at the source';
 export const NOT_CONFIRMED_AR = 'لم يتم التأكد منه من المصدر';
+export const EMIRATE_NOT_RECORDED =
+  "The project's emirate is not recorded; confirm that these rules apply.";
+export const EMIRATE_NOT_RECORDED_AR =
+  'إمارة المشروع غير مسجلة، يرجى التأكد من أن هذه القواعد تنطبق.';
 
 export interface CorpusEntry extends KnowledgeEntry {
   /** Set on every `U` entry, and shown with it. */
@@ -19,7 +24,7 @@ export interface ProjectCodeBasis {
 }
 
 export interface CorpusSearchResult extends Omit<SearchResult, 'results'> {
-  readonly results: readonly { readonly entry: CorpusEntry; readonly otherEmirate: boolean }[];
+  readonly results: readonly (EmirateStanding & { readonly entry: CorpusEntry })[];
 }
 
 /** The reference behind the port of ADR-0008 H1. Deterministic: no model, no outside call. */
@@ -69,9 +74,9 @@ export function createCodeCorpus(knowledge: Knowledge): CodeCorpusPort {
       const found = search(query);
       return {
         ...found,
-        results: found.results.flatMap(({ entry, otherEmirate }) => {
+        results: found.results.flatMap(({ entry, ...standing }) => {
           const known = byId.get(entry.id);
-          return known ? [{ entry: known, otherEmirate }] : [];
+          return known ? [{ entry: known, ...standing }] : [];
         }),
       };
     },

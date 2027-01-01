@@ -43,6 +43,21 @@ describe('the search', () => {
     expect(found.results.every((r) => r.entry.jurisdiction === 'federal')).toBe(true);
   });
 
+  it('calls_no_emirate_the_other_one_when_the_projects_is_not_known', () => {
+    const found = corpus.search({
+      text: 'villa setback',
+      projectEmirate: null,
+      emirate: 'abu_dhabi',
+      limit: 20,
+    });
+    const local = found.results.filter((r) => r.entry.jurisdiction !== 'federal');
+    expect(local.length).toBeGreaterThan(0);
+    expect(local.every((r) => !r.otherEmirate && r.emirateNotRecorded)).toBe(true);
+    expect(
+      found.results.filter((r) => r.entry.jurisdiction === 'federal' && r.emirateNotRecorded),
+    ).toEqual([]);
+  });
+
   it('reads_an_arabic_question', () => {
     expect(ids('هل يلزم تصريح لتركيب الرافعة البرجية؟', { emirate: 'abu_dhabi' })).toContain(
       'AUH-HSE-001',
