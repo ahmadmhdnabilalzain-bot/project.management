@@ -222,6 +222,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
   'modules/payment-claims/demo-seed.ts',
+  // Material samples: the caller's company and the route's project, from their own session.
+  'modules/samples/sample.service.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -368,6 +370,9 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Material samples: the caller's company and the route's project, from their own session.
+  'modules/samples/sample.commands.ts',
+  'modules/samples/sample.service.ts',
 ];
 
 /**

@@ -363,6 +363,10 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'RfiController.requestClarification',
   'RfiController.update',
   'RfiController.void',
+  // A material sample is a submittal: preparing and logging one follow its stages.
+  'SamplesController.addLogEntry',
+  'SamplesController.create',
+  'SamplesController.save',
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',

@@ -57,15 +57,38 @@ async function answeredByConsultant(id: string, body: object): Promise<void> {
   }
 }
 
+/** The least a sample needs: a mock-up used anywhere asks for no data sheet and no place. */
+async function describeSample(id: string): Promise<void> {
+  const saved = await call('engineer', 'PUT', `/material-samples/${id}`, {
+    body: {
+      categoryCode: 'tiles',
+      systemCode: 'architectural_finishes',
+      sampleKind: 'mock_up',
+      responsibleOrganisationId: IDS.contractor,
+      materialNameEn: 'Lobby floor tile',
+      manufacturer: 'Gulf Ceramics',
+      model: 'GC-600',
+      photosPriceFreeConfirmed: true,
+      appliesProjectWide: true,
+    },
+    version: (await read('engineer', id)).rowVersion,
+  });
+  expect(saved.statusCode, saved.body).toBe(200);
+}
+
 describe.each(KINDS)('a %s submittal', (kind, fields, roles) => {
   it('is sent when complete, reviewed, and read by the other side only after it is sent', async () => {
     const id = await create({ kind, countryOfOrigin: undefined, ...fields() });
 
     const early = await command('engineer', id, 'submit');
     expect(early.statusCode, early.body).toBe(400);
-    expect(early.json<{ errors: { path: string }[] }>().errors.map((e) => e.path)).toEqual(
-      roles.map((role) => `files.${role}`),
-    );
+    // A material sample is also asked for its details (M16-1a).
+    const details = kind === 'material_sample' ? ['sample'] : [];
+    expect(early.json<{ errors: { path: string }[] }>().errors.map((e) => e.path)).toEqual([
+      ...roles.map((role) => `files.${role}`),
+      ...details,
+    ]);
+    if (kind === 'material_sample') await describeSample(id);
 
     for (const role of roles) await addFile(id, role);
     for (const who of ['resident', 'developer', 'stranger'] as const) {
