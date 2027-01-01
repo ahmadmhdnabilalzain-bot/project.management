@@ -1,7 +1,5 @@
 import {
   acceptActionRoute,
-  completeAttachmentRoute,
-  createAttachmentRoute,
   flagActionRoute,
   getMeetingActionRoute,
   listAttachmentsRoute,
@@ -18,15 +16,19 @@ import { useRef } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import { useOperationKey } from '../submittals/operation-key';
-import { contentTypeOf, sendFile, sha256Of } from '../submittals/upload-transfer';
+import { useOperationKey } from '../../api/use-operation-key';
+import {
+  attemptFor,
+  isSpent,
+  uploadRecordFile,
+  type UploadAttempt,
+} from '../../api/upload-record-file';
 
 const actionsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'meeting-actions'] as const;
 
 /** A file being checked changes by itself, so the list is read again until it has. */
 const CHECK_POLL_MS = 4_000;
-const COMPLETE_TIMEOUT_MS = 120_000;
 
 export function useActionList(scope: ProjectScope, projectId: string, onlyOpen: boolean) {
   const client = useApiClient();
@@ -126,38 +128,23 @@ export function useActionFiles(scope: ProjectScope, projectId: string, actionId:
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
-/** Ask for a slot, send the bytes, confirm them. */
+/** The same file chosen again after a failure goes on from where it stopped. */
 export function useAddActionFile(scope: ProjectScope, projectId: string, actionId: string) {
   const client = useApiClient();
   const queries = useQueryClient();
-  // The same file again goes on from where it stopped and adds no second one.
-  const last = useRef<{ readonly of: string; readonly key: string }>(undefined);
+  const last = useRef<UploadAttempt>(undefined);
   return useMutation({
     mutationFn: async (file: File): Promise<void> => {
-      const of = JSON.stringify([actionId, file.name, file.size, file.lastModified]);
-      const key = last.current?.of === of ? last.current.key : crypto.randomUUID();
-      last.current = { of, key };
-      const slot = await client.call(createAttachmentRoute, {
-        params: { projectId },
-        body: {
-          recordType: 'meeting_action',
-          recordId: actionId,
-          filename: file.name,
-          contentType: contentTypeOf(file),
-          sizeBytes: file.size,
-        },
-        idempotencyKey: key,
-      });
-      if (!('upload' in slot.data)) {
-        throw unexpectedAnswer(createAttachmentRoute.operationId, slot.status);
+      const attempt = attemptFor(last.current, actionId, file);
+      last.current = attempt;
+      try {
+        const record = { projectId, recordType: 'meeting_action', recordId: actionId };
+        await uploadRecordFile(client, record, file, attempt, () => undefined);
+      } catch (error) {
+        // A slot that cannot be used again is dropped, so the next try asks for a new one.
+        if (isSpent(error)) last.current = undefined;
+        throw error;
       }
-      const { url, headers } = slot.data.upload;
-      await sendFile({ url, headers, body: file, onProgress: () => undefined });
-      await client.call(completeAttachmentRoute, {
-        params: { projectId, attachmentId: slot.data.attachment.id },
-        body: { sha256: await sha256Of(file) },
-        timeoutMs: COMPLETE_TIMEOUT_MS,
-      });
       last.current = undefined;
     },
     onSettled: () =>

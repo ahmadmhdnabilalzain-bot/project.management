@@ -7,6 +7,7 @@ import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../comp
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { LatestMinutes } from './latest-minutes';
 import { useMeetingList, type MeetingListFilter } from './meeting-queries';
 import { useLocalTitle } from './meeting-text';
 import { MEETINGS_PATH, MEETING_PATH } from './paths';
@@ -25,7 +26,12 @@ export function MeetingsPage() {
     <MeetingList
       filter={showsAll ? {} : { from: today }}
       title={() => t('title')}
-      tabs={<ViewTabs showsAll={showsAll} />}
+      tabs={
+        <>
+          <LatestMinutes />
+          <ViewTabs showsAll={showsAll} />
+        </>
+      }
       emptyKey={showsAll ? 'All' : 'Upcoming'}
     />
   );

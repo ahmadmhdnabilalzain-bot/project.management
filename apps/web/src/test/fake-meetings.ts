@@ -109,6 +109,8 @@ export function fakeMeetings({ list = {}, page = meetingPage(), commands = [] }:
           : ok({ items: [meetingItem()], nextCursor: null, canCreate: true, ...list });
       case getMeetingRoute.operationId:
         return page instanceof Error ? Promise.reject(page) : ok(read());
+      case 'getLatestMinutes':
+        return ok({ latest: null });
       case meetingChoicesRoute.operationId:
         return ok(CHOICES);
       case 'createMeetingSeries':

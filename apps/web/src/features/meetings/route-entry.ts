@@ -31,6 +31,13 @@ export const routeEntry: readonly RouteEntry[] = [
     load: async () => (await import('./minutes-route.lazy')).lazyRoute,
   },
   {
+    id: 'issued-minutes',
+    moduleId: 'site',
+    scope: 'project',
+    path: 'minutes/$minutesId',
+    load: async () => (await import('./issued-route.lazy')).lazyRoute,
+  },
+  {
     id: 'meeting-actions',
     moduleId: 'site',
     scope: 'project',

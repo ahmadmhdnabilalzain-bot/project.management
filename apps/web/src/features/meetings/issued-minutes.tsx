@@ -19,7 +19,7 @@ export function IssuedMinutes({
   const { t } = useTranslation('meetings');
   const companyName = useCompanyName();
   const user = useSignedInUser();
-  const give = useGiveCopy(user, projectId, minutes.meetingId);
+  const give = useGiveCopy(user, projectId);
   const actions = minutes.items.flatMap((item) => (item.action ? [item.action] : []));
 
   return (

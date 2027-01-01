@@ -57,7 +57,7 @@ export function MinutesDraft({
     );
   };
   const refusal =
-    change.error instanceof ApiError && NAMES_THE_ITEM.includes(change.error.code ?? '')
+    change.error instanceof ApiError && NAMES_THE_ITEM.includes(change.error.code)
       ? change.error.problem?.detail
       : undefined;
 

@@ -1,9 +1,13 @@
 import {
+  getLatestMinutesRoute,
   getMeetingMinutesRoute,
+  getMinutesRoute,
   giveMinutesCopyRoute,
   issueMinutesRoute,
   putMinutesDraftRoute,
   startMinutesRoute,
+  type IssuedMinutesResponse,
+  type LatestMinutesResponse,
   type MeetingMinutesResponse,
   type MinuteItemInput,
 } from '@pm/contracts';
@@ -11,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import { useOperationKey } from '../submittals/operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 
 /** Under the meetings' key, so a change to a meeting reads its minutes again. */
 const minutesKey = (scope: ProjectScope, projectId: string, meetingId: string) =>
@@ -28,6 +32,46 @@ export function useMinutes(scope: ProjectScope, projectId: string, meetingId: st
       });
       if (!('actions' in data)) {
         throw unexpectedAnswer(getMeetingMinutesRoute.operationId, status);
+      }
+      return data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/** Everything read of meetings: a copy given changes the minutes wherever they are shown. */
+const allMeetingsKey = (scope: ProjectScope, projectId: string) =>
+  [...projectQueryKeys.detail(scope, projectId), 'meetings'] as const;
+
+export function useLatestMinutes(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...allMeetingsKey(scope, projectId), 'latest-minutes'],
+    queryFn: async ({ signal }): Promise<LatestMinutesResponse> => {
+      const { data, status } = await client.call(getLatestMinutesRoute, {
+        signal,
+        params: { projectId },
+      });
+      if (!('latest' in data)) {
+        throw unexpectedAnswer(getLatestMinutesRoute.operationId, status);
+      }
+      return data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useIssuedMinutes(scope: ProjectScope, projectId: string, minutesId: string) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...allMeetingsKey(scope, projectId), 'issued-minutes', minutesId],
+    queryFn: async ({ signal }): Promise<IssuedMinutesResponse> => {
+      const { data, status } = await client.call(getMinutesRoute, {
+        signal,
+        params: { projectId, minutesId },
+      });
+      if (!('items' in data)) {
+        throw unexpectedAnswer(getMinutesRoute.operationId, status);
       }
       return data;
     },
@@ -79,7 +123,7 @@ export function useMinutesChange(scope: ProjectScope, projectId: string, meeting
   });
 }
 
-export function useGiveCopy(scope: ProjectScope, projectId: string, meetingId: string) {
+export function useGiveCopy(scope: ProjectScope, projectId: string) {
   const client = useApiClient();
   const queries = useQueryClient();
   const keyFor = useOperationKey();
@@ -95,7 +139,6 @@ export function useGiveCopy(scope: ProjectScope, projectId: string, meetingId: s
         idempotencyKey: keyFor(['copy', minutesId, organisationId]),
       });
     },
-    onSettled: () =>
-      queries.invalidateQueries({ queryKey: minutesKey(scope, projectId, meetingId) }),
+    onSettled: () => queries.invalidateQueries({ queryKey: allMeetingsKey(scope, projectId) }),
   });
 }

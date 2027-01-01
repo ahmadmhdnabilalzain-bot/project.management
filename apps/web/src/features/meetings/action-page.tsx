@@ -23,7 +23,7 @@ import { useAction, useActionCommand } from './actions-queries';
 import { CommandError, isOvertaken } from './command-error';
 import { textOf } from './item-text';
 import { useCompanyName } from './meeting-text';
-import { ACTIONS_PATH, MINUTES_PATH } from './paths';
+import { ACTIONS_PATH, ISSUED_MINUTES_PATH } from './paths';
 
 /** Steps that do not go without words: what was done, or why it is not accepted. */
 const NEEDS_NOTE: readonly MeetingActionCommand[] = ['reportDone', 'sendBack'];
@@ -85,15 +85,17 @@ function Action({
       />
       <div className="flex max-w-3xl flex-col gap-4">
         <ActionFacts action={action} />
-        <p>
-          <Link
-            to={MINUTES_PATH}
-            params={{ projectId, meetingId: action.meetingId }}
-            className="inline-flex min-h-11 items-center text-accent-text underline"
-          >
-            {t('actions.fromMinutes')}
-          </Link>
-        </p>
+        {action.minutesId && (
+          <p>
+            <Link
+              to={ISSUED_MINUTES_PATH}
+              params={{ projectId, minutesId: action.minutesId }}
+              className="inline-flex min-h-11 items-center text-accent-text underline"
+            >
+              {t('actions.fromMinutes')}
+            </Link>
+          </p>
+        )}
         <ActionFiles
           projectId={projectId}
           actionId={action.id}

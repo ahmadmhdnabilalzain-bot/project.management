@@ -198,7 +198,10 @@
       "not_joined": "no copy: has not joined"
     },
     "giveCopy": "Give the copy",
-    "open": "Minutes"
+    "open": "Minutes",
+    "latest": "Latest minutes",
+    "latestRead": "Read the minutes",
+    "held": "Held on {{date}}"
   },
   "actions": {
     "title": "Meeting actions",
