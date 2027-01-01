@@ -126,6 +126,15 @@ describe('the register row', () => {
     expect(await refused('mainContractor', set(id, sql`status = 'draft'`))).toBe(CHECK);
   });
 
+  it('stays shown from the first moment, whatever its status', async () => {
+    const id = await draft();
+    await rows('mainContractor', set(id, sql`shared_at = now()`));
+    // A shared draft: no other rule asks for the date, so only this one keeps it.
+    for (const change of [sql`shared_at = null`, sql`shared_at = now() + interval '1 day'`]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
+    }
+  });
+
   it('stays private when it was withdrawn as a draft', async () => {
     const id = await draft();
     await rows('mainContractor', set(id, sql`status = 'withdrawn'`));
@@ -257,6 +266,31 @@ describe('a variation in review', () => {
     }
     const early = await submitted();
     expect(await rows('supervision', set(early, move))).toEqual([]);
+  });
+});
+
+describe('a suspended employer', () => {
+  const setStatus = (status: string) =>
+    world.postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
+      status,
+      PARTY.developer,
+    ]);
+
+  it('reads the approval policy and writes it no more', async () => {
+    await setStatus('suspended');
+    try {
+      const find = sql`select 1 from contract_approval_policies where contract_id = ${ids.main}`;
+      expect(await rows('developer', find)).toHaveLength(1);
+      const raise = sql`update contract_approval_policies set engineer_authority_minor = 7
+                         where contract_id = ${ids.main} returning 1`;
+      expect(await rows('developer', raise)).toEqual([]);
+      const again = sql`insert into contract_approval_policies
+          (tenant_id, project_id, contract_id, currency, set_by_participant_id)
+        values (${TENANT}, ${PROJECT}, ${ids.mep}, 'AED', ${PARTY.developer})`;
+      expect(await refused('developer', again)).toBe(DENIED);
+    } finally {
+      await setStatus('active');
+    }
   });
 });
 
