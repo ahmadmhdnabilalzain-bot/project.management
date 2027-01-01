@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DETAIL, id, ISSUED, SHOWN, ROWS, sheetPdf, SUPERSEDED_COPY } from './drawing-data';
+import {
+  DETAIL,
+  id,
+  ISSUED,
+  SHOWN,
+  ROWS,
+  sheetPdf,
+  SUPERSEDED_COPY,
+  noNotes,
+} from './drawing-data';
 import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
 // The drawing register and one drawing, over a fake API with synthetic drawings. With
@@ -46,18 +55,7 @@ async function serveDrawings(page: Page, language: 'en' | 'ar' = 'en') {
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
     (route) => {
       const url = new URL(route.request().url());
-      // The page asks for notes too; this story has none.
-      if (url.pathname.endsWith('/notes')) {
-        return route.fulfill({
-          json: {
-            revisionId: url.pathname.split('/revisions/')[1]?.split('/')[0],
-            canvasFileId: null,
-            editable: false,
-            myDraftLayerId: null,
-            data: [],
-          },
-        });
-      }
+      if (url.pathname.endsWith('/notes')) return route.fulfill({ json: noNotes(url) });
       if (url.pathname.endsWith('/file')) {
         return route.fulfill({
           json: {
