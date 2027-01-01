@@ -58,7 +58,7 @@ export class HealthController {
   }
 
   // No project in the path: the administrator's role is held in the company (RULINGS 15).
-  @CompanyRoute({ hideRefusals: true })
+  @CompanyRoute()
   @RequirePermission('tenant:admin', callersOwnTenant)
   @Route(healthDetailsRoute)
   getHealthDetails(): HealthDetailsResponse {
