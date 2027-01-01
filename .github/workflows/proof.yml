@@ -11,6 +11,8 @@ on:
       - "docs/**"
       - "**/*.md"
   pull_request:
+    # A draft waits: machines are short. Marking it ready starts the run (the job's `if` below).
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/proof.yml"
       - "apps/web/story/**"
@@ -32,6 +34,7 @@ concurrency:
 jobs:
   proof:
     name: proof-stories
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # Image builds, then the stories; one waits five minutes on purpose for a sign-in to grow old.
     timeout-minutes: 35
