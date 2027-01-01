@@ -318,3 +318,16 @@ describe('the trade and the place of a variation', () => {
     expect(await read(who.director, id)).toMatchObject(stored);
   });
 });
+
+describe('the trade code of a variation', () => {
+  it('takes no price, on creation or on a change: every party reads it', async () => {
+    const { id, rowVersion } = await draft({ disciplineCode: 'MEP' });
+    const changed = await call(who.surveyor, 'PATCH', `${VARIATIONS}/${id}`, {
+      body: { disciplineCode: 'AED4000' },
+      version: rowVersion,
+    });
+    expect(changed.statusCode, changed.body).toBe(422);
+    expect(changed.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    expect(await read(who.surveyor, id)).toMatchObject({ disciplineCode: 'MEP' });
+  });
+});

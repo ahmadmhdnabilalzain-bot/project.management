@@ -300,9 +300,10 @@ export class VariationService {
     readonly titleEn?: string | null | undefined;
     readonly titleAr?: string | null | undefined;
     readonly description?: string | undefined;
+    readonly disciplineCode?: string | null | undefined;
   }): void {
-    const { titleEn, titleAr, description } = text;
-    this.deps.moneyGuard.checkAll({ titleEn, titleAr, description });
+    const { titleEn, titleAr, description, disciplineCode } = text;
+    this.deps.moneyGuard.checkAll({ titleEn, titleAr, description, disciplineCode });
   }
 
   private async detail(
