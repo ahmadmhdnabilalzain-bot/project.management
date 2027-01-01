@@ -96,7 +96,7 @@ describe('minutes of a meeting whose company was suspended since', () => {
       const page = await drafted(held.id, [note('First'), task('Do', { organisationId: orgId })]);
       const answer = await issue(consultant, held.id, page.draft?.rowVersion ?? 0);
       expect(answer.statusCode, answer.body).toBe(422);
-      const problem = answer.json() as { code: string; detail: string };
+      const problem = answer.json<{ code: string; detail: string }>();
       expect(problem.code).toBe('ACTION_OWNER_INVALID');
       expect(problem.detail).toMatch(/^Item 2: Org .*Choose another company\.$/);
     },

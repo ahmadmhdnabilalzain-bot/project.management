@@ -493,6 +493,11 @@ engine has no deemed guard (request ER-1) and no `users_from_facts` assignee rul
 no transmittals module for the distribution of section 3.7. `meeting_series` has no minutes issuer
 or approver columns. Slice S6 has to add each of these or ship without the behaviour that needs it.
 
+**Who reads what of issued minutes (M06-3a).** Every company that gets the minutes, also one that is
+only tagged on an item, reads the whole attendee list. A stored attendee name is a copy: erasing a
+person does not reach it, which belongs on the list of questions for counsel. Who was given no copy,
+and why, is told to the company that runs the series alone, in the route and in the database.
+
 ### 3.6 Comment cycle
 
 The comment window is `comment_window_wd` working days from issue. An item or a general comment can be raised until the window closes. The issuer resolves every comment: accept (and apply it in the next version) or reject with a reason. Approval is refused while a comment is open. A deemed acceptance is allowed only when none is open. Non-acknowledgement never blocks the next meeting (spec §5.2).
