@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 22:44 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 running workers; seven more wait for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Proven in the sense of L-107 by the list of the tester (#528): **6 of the 174 slices** of release 1 (P-MIG, L61-PEOPLE, L59-VERSION, M04-1, M10-1, M10-2a), no complete feature with its screens. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 23:50 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 running workers; seven more wait for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 23 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **9 rows** (P-MIG, L61-PEOPLE, L59-VERSION, M04-1, M10-1, M10-2a, M14-1a, the key of a discipline, pins on drawings). Not every row is one of the 174 slices of release 1; W37 was asked to mark which. No complete feature with its screens is proven. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -246,32 +246,31 @@ The automatic reviewer raised 28 points on #592. None lets a company see what it
 
 The reviewer read `10f63ee0` again and raised 17 points and three about speed, and advised to hold the merge. The leader did not hold it: chat has no routes, the other new parts have no screens, and nothing is deployed. All points are with the same workers; #613 holds those of the handover. The chat race must be fixed before #573 is merged.
 
-**Package 3** is being joined on `claude/nifty-galileo-ulmd49`. In it: #578, #610, #572 and #600. Approved, and waiting for their worker to merge `main`: #524 (W7), #522 with #525 and #550 (W28), #573 with #583 (W18), #565 (W21), #502 with #449 (W6), #416 (W19), #527 with #531 (W9), #566 (W15), #538 (W12), #545 (W23), #534 (W26), #549 with #569 (W22). Read the new commits of each before it goes in. In #550 read the change of the owner of a programme (`schedule:assign_owner`). **Before pushing a package** run prettier, eslint and markdownlint on every changed file.
+**Package 3, #655,** on `claude/nifty-galileo-ulmd49`, holds 23 approved pull requests: #578, #610, #572, #600, #657 (the tester's corrections, an answer while suspended, pins offered only where the role reaches), #522 and #525 (programme design and calculation), #449 (`0109_p_notes`), #545 (`0110_m10_3a`), #527 (`0111_m09_3a`) and #531, #524 (`0112_p_doc2`), #573 (`0113_m21_2a`) and #583, #549 (`0114_m07_4a`) and #569 (`0115_m07_7a`), #538 (`0116_m13_1a`), #565 (`0117_m14_2a`), #416, #534, #502, #561 (`0118_m13_2a`), #571 (`0119_m13_3a`). After it the next free number is **0120**. When it is merged: close those pull requests with a comment, tell the workers to merge `main`, and let W37 walk it.
 
-### State of the reviews on 1 January 2027, 22:44 UTC
+**Approved for package 4,** once their branch holds `main`: #550 (W28; read the change of `schedule:assign_owner`), #566 (W15), #548 (W14), #585 after #540 (W27), #613 after #597 (W16), #614 after #590 (W14). **Before pushing a package** run prettier, eslint and markdownlint on every changed file, and build the packages before the type check.
+
+### State of the reviews on 1 January 2027, 23:50 UTC
 
 The exact points of each FIX were sent to the worker's session. Look at the top of the pull request for the newest head. None of these is built in the sense of L-107.
 
 | PR | What | Result |
 | --- | --- | --- |
-| #502, #449, #416 | DXF files; notes on drawings; regulation reference | **MERGE**, package 3 |
-| #527, #531, #524 | Dashboards and their templates; exports | **MERGE** (`128d051c`, of which only the merge of `main` is unread; `3cc0a585`; `e65a9964`) |
-| #538, #549, #566 | Register of variations; non-conformance reports; client decisions | **MERGE** after one small commit each (#549 with #569) |
-| #572, #578, #610, #600 | Corrections by the tester; an answer with files while the asking company is suspended | **MERGE**, in package 3 |
-| #522, #525, #550; #573, #583 | Programme: design, calculation, tables and routes; chat messages and their notice | **MERGE** in this order |
-| #565 | The package of a tender | **MERGE** after one correction: a save and an issue at the same moment lock each other |
-| #545 | Who is on site, late, absent | **MERGE** after one commit: read the gates before the swipes, two tests |
-| #534 | Checking signatures | Approved but for one small change; the leader reads it |
+| #597, #613, #624 | Handover: packages, rules, certificate | FIX, **MERGE**, FIX. Blocking: a database with a submitted round does not upgrade; who recommended once is offered no step in the next round |
+| #545, #606, #616 | Who is on site; its screens; import of a terminal's file | **MERGE**, FIX, FIX. Blocking: raw codes on the emergency list; a rejected file still puts people on it |
+| #566 | Client decisions | **MERGE** once it holds `main` |
+| #540, #585, #630 | Tools for releases; images; database pins | FIX, **MERGE** after #540, FIX. Blocking: a login in the address of a copy is printed; a guard has no test |
+| #550 | Programme: tables and routes | **MERGE** once it holds `main` |
 | #523 | Delegation and pause | FIX, small: a long "X for Y" stops the stamped file; the due date is lost after a question and a decision |
 | #551 | Permits to work | FIX, blocking: the holder gets round a consultant's stop by closing the permit |
 | #501, #506 | Files of an inspection; screens of minutes | FIX, blocking: old drafts get 404, a company that joins later cannot read the files, photos cannot be opened; typed text and Arabic text are lost |
 | #553, #560 | Import and export of programme files | FIX, blocking: links vanish without a word, too much memory, a second import drops Arabic names |
 | #594 | Videos and voice notes | FIX, blocking: a whole copy of each video in memory |
 | #494, #575 | Daily report and its corrections | FIX, blocking: after a return the contractor cannot correct; a foreman cannot write in a report of another; the limit by discipline |
-| #561, #571 | Approval of a variation; deviations | Corrected, second look due. Blocking before: approved without a signature |
-| #557 | Kinds of submittal | FIX: the stamped file when the consultant answers before the safety review |
+| #584 | Deciding on a deviation | FIX, blocking: companies outside the contract can read the owner's approval flags in the database |
+| #557, #579, #609 | Kinds of submittal; check of the register before sending; baselines and routing | FIX each. Blocking: the stamp shows the milder of two codes; a drawing that is not a PDF can never be sent; the register check trips over its own sheet |
 | #348, #562 | Hand-over of a leaving company; its second stage | FIX: merge `main`, name the record kinds of minutes, notice for who joins later; the sign-in cards can be passed by after a sign-out |
-| #548 | Authority approvals | FIX |
+| #548, #590, #614 | Authority approvals; inspections; visit periods | **MERGE**, FIX, **MERGE** after #590. Blocking: a cancelled re-inspection ends the chain for good |
 | #505 | Import of the structure from Excel | FIX: number cells become wrong codes; 5,000 rows take far too long |
 | #569, #568, #536, #563 | Cost of a report; questions to the assistant; alerts; who answers | Corrected, second look due |
 | #532 | Filled-in forms | FIX: after an upgrade nobody else sees the three shipped forms; the list is slow for other companies; drafts only hidden by the application |
@@ -279,10 +278,9 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 | #544 | Screens to fill in forms | FIX, blocking: a failure stands against the wrong row; saving without a signal hangs; signing out deletes kept answers |
 | #588 | Site settings with several contractors | FIX: the rule for the host (see the decisions), the reason on screen, a lock on the count |
 | #503, #556, #537 | Staff document screens, inductions, expiry dates | FIX, small |
-| #540, #585 | Tools for releases and client copies | FIX: API tests must not read `client/`; image tags name the client; scan of the images |
-| #557, #579, #609; #536, #563, #574; #597, #613, #624; #548, #590, #614 | | Review runs (four local Sonnet agents, the most this machine carries) |
-| #503, #556, #537, #601 by W8; #567, #570 by W5; #599, #602, #608 by W6; #545, #606, #616 by W9; #494, #575, #632 by W20; #348, #562 by W1; #561, #571, #584 by W27 | | Review runs in the session of a worker who did not write it. The verdict is the last message of that session, not on GitHub |
-| #547, #568, #569, #576, #580, #581, #582, #585, #586, #587, #588, #589, #607, #591, #595, #596, #598, #612, #615, #611, #505, #532, #540, #542 and every pull request from #617 on | | Ready, wait for a reviewer |
+| #536, #563, #574 | | Review runs (local Sonnet agent) |
+| #503, #556, #537, #601 by W8; #567, #570 by W5; #599, #602, #608 by W6; #494, #575, #632 by W20; #348, #562 by W1; #607, #596, #598, #612, #615, #611 by W19 | | Review runs in the session of a worker who did not write it. The verdict is the last message of that session, not on GitHub |
+| #547, #568, #576, #580, #581, #582, #586, #587, #588, #589, #591, #595, #505, #532, #542 and every pull request from #617 on except the ones above | | Ready, wait for a reviewer |
 
 **Not ready yet:** #605 (incidents), #528 (the tester's list); #521 (no worker, review says FIX).
 
@@ -374,6 +372,17 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Import of a terminal's file: for workers of another company only the number of rows is shown (#616).
 - Hand-over of a leaving company, second stage: the owner of a record moves with its rights; claim amounts never move (#348).
 
+**Decided on 1 January between 23:10 and 23:50:**
+
+- Revoking a signature (M03-7a): the design manager or resident engineer of a consultant, the project manager of a contractor, the developer's representative; always of the signer's own company, never the own signature.
+- Due date of a review (#570): no new role; the design manager for design reviews, the resident engineer for supervision reviews.
+- Who is on site: the company that holds a worker sees the name of the gate where its own worker swiped. Nobody drops off the emergency list after 16 hours; the person stays on it, marked "no exit recorded".
+- Variations: after a price is submitted the owner rejects, the consultant may only return. Deviations wait for signing like variations; no switch of their own.
+- Authorities: where an item needs acceptance, one person never records the result and accepts it.
+- Handover: after the certificate no new required item; the meter never falls because of one.
+- Submittals: a routing rule moves only the consultant's review, never the safety review.
+- The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
 **What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
 
 **Points open on #521** (head `964a36af`): only employer and contractor may read a rate (`con_money_side`, and exclude both price permissions for PMC and cost consultant); the finance role of the developer reads prices, not the representative; a subcontract bill gives the client and the consultants no grant, step or notice; the priced source file and its import are private; `currency` moves to the price tables and money is named `*_minor`; the amount and the input columns for each kind, lump sums included; the consultant's reading is checked in BOQ-2. The package on `claude/p5-boq-structure` has four open security points: do not ship it.
@@ -394,7 +403,7 @@ Dependabot opens such pull requests by itself after a merge and may renumber the
 
 ### Order of the migration numbers
 
-Main ends at **0108** once package 2 (#592) is merged; the next free number is 0109. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0108**, and at 0119 once package 3 (#655) is merged; the next free number is then 0120. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
