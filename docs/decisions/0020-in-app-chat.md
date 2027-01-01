@@ -490,9 +490,11 @@ Facts this ADR relies on, and how far they were verified in this session:
 | A person of a company new to the channel | Only what was written from the moment the company joined |
 | A second person of a company | What the company reads, no more and no less |
 | A company that left and came back | What it read before and what was written after its return, not what was written in between |
-| A direct message | Everything: its two seats never change |
+| A company whose only members in the channel lost their seats | As a company that left: nothing written from then until one of its people is there again |
+| A message it could read, edited while it was away | The text as it was. A removal still removes it |
+| A direct message | Everything: nothing is written in it while one of its two seats is gone |
 
-- **How it is held.** `chat_company_window` (class MBR) has one row for each stretch a company spent in a conversation, as a range of message numbers. A trigger on `chat_member` opens and closes it under the conversation's row lock, the lock a send takes, so no message falls between. No runtime role writes the table. The restrictive policy `chat_history` on `chat_message` and `chat_message_revision` does the keeping, so a list, a page, a sync and any later search or attachment obey it without a filter of their own.
+- **How it is held.** `chat_company_window` (class MBR) has one row for each stretch a company spent in a conversation, as a range of message numbers and of chain entries (which number each text as it is written). Triggers on `chat_member` and on `project_members` open and close it under the conversation's row lock, the lock a send takes, so no message falls between. No runtime role writes the table. The restrictive policy `chat_history` on `chat_message` and `chat_message_revision` does the keeping, so a list, a page, a sync and any later search or attachment obey it without a filter of their own.
 - **Also:** the unread count and the time of the last message count only what is shown, and a notice of a message goes only to companies that may read it. The conversation says where something is kept back (`hidden`), so that the screen can state "Messages before <date> are not shown to your company".
 - **What still shows.** Message numbers have no gaps in a channel, so the first number a company reads tells it how many came before. The member list shows when each person was added.
 - **Attachments and search** (later slices) must read through `chat_message`: an attachment's policy asks for its message, and a search index is read with a join to it.

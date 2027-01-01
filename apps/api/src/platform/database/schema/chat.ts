@@ -190,6 +190,9 @@ export const chatCompanyWindows = pgTable(
     /** The first number no longer read; `null` while the company is there. */
     toSeq: bigint('to_seq', { mode: 'number' }),
     toAt: timestamp('to_at', { withTimezone: true }),
+    /** The same window on the chain of entries, which numbers each text as it is written. */
+    fromChainNo: bigint('from_chain_no', { mode: 'number' }).notNull(),
+    toChainNo: bigint('to_chain_no', { mode: 'number' }),
   },
   (table) => [
     primaryKey({
@@ -217,7 +220,10 @@ export const chatCompanyWindows = pgTable(
       'chat_company_window_ordered',
       sql`${table.fromSeq} > 0 and (${table.toSeq} is null or ${table.toSeq} >= ${table.fromSeq})`,
     ),
-    check('chat_company_window_closed', sql`(${table.toSeq} is null) = (${table.toAt} is null)`),
+    check(
+      'chat_company_window_closed',
+      sql`(${table.toSeq} is null) = (${table.toAt} is null) and (${table.toSeq} is null) = (${table.toChainNo} is null)`,
+    ),
     tenantProjectScope(table),
     definerRead('chat_company_window_pm_chat_read', table),
     definerWrite('chat_company_window_pm_chat_insert', table, 'insert'),

@@ -5,7 +5,8 @@
 -- message numbers for each time, kept by a trigger, read by a restrictive policy of the messages.
 -- No route created a member before this migration, so there is nothing to fill.
 -- Rollback: restore chat_channel_writing_guard() of M21-2a; drop the two chat_history policies,
--- the trigger chat_member_window, chat_window_keep, chat_seq_shown, chat_channel_takes_writing,
+-- the triggers chat_member_window and chat_seat_window, chat_window_keep, chat_window_seat,
+-- chat_window_reconcile, chat_seq_shown, chat_chain_shown, chat_channel_takes_writing,
 -- then the table chat_company_window.
 CREATE TABLE "chat_company_window" (
 	"tenant_id" uuid NOT NULL,
@@ -16,9 +17,11 @@ CREATE TABLE "chat_company_window" (
 	"from_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"to_seq" bigint,
 	"to_at" timestamp with time zone,
+	"from_chain_no" bigint NOT NULL,
+	"to_chain_no" bigint,
 	CONSTRAINT "chat_company_window_pk" PRIMARY KEY("conversation_id","participant_id","from_at"),
 	CONSTRAINT "chat_company_window_ordered" CHECK ("chat_company_window"."from_seq" > 0 and ("chat_company_window"."to_seq" is null or "chat_company_window"."to_seq" >= "chat_company_window"."from_seq")),
-	CONSTRAINT "chat_company_window_closed" CHECK (("chat_company_window"."to_seq" is null) = ("chat_company_window"."to_at" is null))
+	CONSTRAINT "chat_company_window_closed" CHECK (("chat_company_window"."to_seq" is null) = ("chat_company_window"."to_at" is null) and ("chat_company_window"."to_seq" is null) = ("chat_company_window"."to_chain_no" is null))
 );
 --> statement-breakpoint
 ALTER TABLE "chat_company_window" ENABLE ROW LEVEL SECURITY;
@@ -53,9 +56,9 @@ GRANT SELECT ON "chat_company_window" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "chat_company_window" TO "pm_chat";
 --> statement-breakpoint
-GRANT UPDATE ("to_seq", "to_at") ON "chat_company_window" TO "pm_chat";
+GRANT UPDATE ("to_seq", "to_at", "to_chain_no") ON "chat_company_window" TO "pm_chat";
 --> statement-breakpoint
-GRANT SELECT ("next_seq") ON "chat_conversation" TO "pm_chat";
+GRANT SELECT ("next_seq", "next_chain_no") ON "chat_conversation" TO "pm_chat";
 --> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO "pm_chat";
 --> statement-breakpoint
@@ -73,44 +76,104 @@ AS $$
        AND w.from_seq <= p_seq AND (w.to_seq IS NULL OR p_seq < w.to_seq))
 $$;
 --> statement-breakpoint
--- Opens a window when a company gets its first member, closes it when the last one goes. The
--- conversation's row is locked, as a message is numbered under the same lock: no message falls
--- between the number read here and the change.
+-- The same for a text, by its place in the chain of the conversation's entries: a text written
+-- while the company was away stays away, also where the message itself is older.
+CREATE FUNCTION "chat_chain_shown"(p_conversation_id uuid, p_chain_no bigint) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.chat_company_window w
+     WHERE w.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+       AND w.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+       AND w.conversation_id = p_conversation_id
+       AND w.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid
+       AND w.from_chain_no <= p_chain_no
+       AND (w.to_chain_no IS NULL OR p_chain_no < w.to_chain_no))
+$$;
+--> statement-breakpoint
+-- A company is there while one of its members of the conversation has not left and still holds a
+-- seat. Opens or closes its window to match. The conversation's row is locked, as a message is
+-- numbered under the same lock: no message falls between the numbers read here and the change.
+CREATE FUNCTION "chat_window_reconcile"(p_tenant uuid, p_project uuid, p_conversation uuid,
+                                        p_participant uuid) RETURNS void
+  LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_seq bigint;
+  v_chain bigint;
+BEGIN
+  SELECT c.next_seq, c.next_chain_no INTO v_seq, v_chain FROM public.chat_conversation c
+   WHERE c.tenant_id = p_tenant AND c.project_id = p_project AND c.id = p_conversation
+     FOR NO KEY UPDATE;
+  IF EXISTS (
+    SELECT 1 FROM public.chat_member m
+      JOIN public.project_members s
+        ON s.tenant_id = m.tenant_id AND s.project_id = m.project_id AND s.user_id = m.user_id
+       AND s.participant_id = m.participant_id AND s.deleted_at IS NULL
+     WHERE m.tenant_id = p_tenant AND m.conversation_id = p_conversation
+       AND m.participant_id = p_participant AND m.left_at IS NULL)
+  THEN
+    INSERT INTO public.chat_company_window
+      (tenant_id, project_id, conversation_id, participant_id, from_seq, from_chain_no, from_at)
+    VALUES (p_tenant, p_project, p_conversation, p_participant, v_seq, v_chain, clock_timestamp())
+    ON CONFLICT (tenant_id, conversation_id, participant_id) WHERE to_seq IS NULL DO NOTHING;
+  ELSE
+    UPDATE public.chat_company_window w
+       SET to_seq = v_seq, to_chain_no = v_chain, to_at = clock_timestamp()
+     WHERE w.tenant_id = p_tenant AND w.conversation_id = p_conversation
+       AND w.participant_id = p_participant AND w.to_seq IS NULL;
+  END IF;
+END
+$$;
+--> statement-breakpoint
+-- A member comes, leaves or comes back.
 CREATE FUNCTION "chat_window_keep"() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE
-  v_next bigint;
 BEGIN
-  IF TG_OP = 'UPDATE' AND (OLD.left_at IS NULL) = (NEW.left_at IS NULL) THEN
-    RETURN NULL;
+  IF TG_OP = 'INSERT' OR (OLD.left_at IS NULL) <> (NEW.left_at IS NULL) THEN
+    PERFORM public.chat_window_reconcile(
+      NEW.tenant_id, NEW.project_id, NEW.conversation_id, NEW.participant_id);
   END IF;
-  SELECT c.next_seq INTO v_next FROM public.chat_conversation c
-   WHERE c.tenant_id = NEW.tenant_id AND c.project_id = NEW.project_id
-     AND c.id = NEW.conversation_id
-     FOR NO KEY UPDATE;
-  IF NEW.left_at IS NULL THEN
-    INSERT INTO public.chat_company_window
-      (tenant_id, project_id, conversation_id, participant_id, from_seq, from_at)
-    VALUES (NEW.tenant_id, NEW.project_id, NEW.conversation_id, NEW.participant_id, v_next,
-            clock_timestamp())
-    ON CONFLICT (tenant_id, conversation_id, participant_id) WHERE to_seq IS NULL DO NOTHING;
-  ELSIF NOT EXISTS (
-    SELECT 1 FROM public.chat_member m
-     WHERE m.tenant_id = NEW.tenant_id AND m.conversation_id = NEW.conversation_id
-       AND m.participant_id = NEW.participant_id AND m.left_at IS NULL)
-  THEN
-    UPDATE public.chat_company_window w SET to_seq = v_next, to_at = clock_timestamp()
-     WHERE w.tenant_id = NEW.tenant_id AND w.conversation_id = NEW.conversation_id
-       AND w.participant_id = NEW.participant_id AND w.to_seq IS NULL;
-  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+-- A seat ends or is given, on the set-up screens, which know nothing of chat and set no project.
+-- The settings are those of the seat's own row while this runs, and the caller's again after.
+CREATE FUNCTION "chat_window_seat"() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_tenant text := current_setting('app.tenant_id', true);
+  v_project text := current_setting('app.project_id', true);
+  v_conversation uuid;
+BEGIN
+  PERFORM set_config('app.tenant_id', NEW.tenant_id::text, true);
+  PERFORM set_config('app.project_id', NEW.project_id::text, true);
+  -- In one order, so that two seats ending together do not wait on each other.
+  FOR v_conversation IN
+    SELECT m.conversation_id FROM public.chat_member m
+     WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
+       AND m.user_id = NEW.user_id AND m.participant_id = NEW.participant_id AND m.left_at IS NULL
+     ORDER BY m.conversation_id
+  LOOP
+    PERFORM public.chat_window_reconcile(
+      NEW.tenant_id, NEW.project_id, v_conversation, NEW.participant_id);
+  END LOOP;
+  PERFORM set_config('app.tenant_id', coalesce(v_tenant, ''), true);
+  PERFORM set_config('app.project_id', coalesce(v_project, ''), true);
   RETURN NULL;
 END
 $$;
 --> statement-breakpoint
 ALTER FUNCTION "chat_seq_shown"(uuid, bigint) OWNER TO "pm_chat";
 --> statement-breakpoint
+ALTER FUNCTION "chat_chain_shown"(uuid, bigint) OWNER TO "pm_chat";
+--> statement-breakpoint
 ALTER FUNCTION "chat_window_keep"() OWNER TO "pm_chat";
+--> statement-breakpoint
+ALTER FUNCTION "chat_window_seat"() OWNER TO "pm_chat";
 --> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM "pm_chat";
 --> statement-breakpoint
@@ -118,14 +181,27 @@ REVOKE ALL ON FUNCTION "chat_seq_shown"(uuid, bigint) FROM PUBLIC;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "chat_window_keep"() FROM PUBLIC;
 --> statement-breakpoint
+REVOKE ALL ON FUNCTION "chat_window_seat"() FROM PUBLIC;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "chat_window_reconcile"(uuid, uuid, uuid, uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "chat_window_reconcile"(uuid, uuid, uuid, uuid) TO "pm_chat";
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "chat_chain_shown"(uuid, bigint) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "chat_chain_shown"(uuid, bigint) TO "pm_app", "pm_chat", "pm_migrator";
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "chat_seq_shown"(uuid, bigint) TO "pm_app", "pm_chat", "pm_migrator";
 --> statement-breakpoint
 CREATE TRIGGER "chat_member_window" AFTER INSERT OR UPDATE OF "left_at" ON "chat_member"
   FOR EACH ROW EXECUTE FUNCTION "chat_window_keep"();
 --> statement-breakpoint
+CREATE TRIGGER "chat_seat_window" AFTER INSERT OR UPDATE OF "deleted_at" ON "project_members"
+  FOR EACH ROW EXECUTE FUNCTION "chat_window_seat"();
+--> statement-breakpoint
 CREATE POLICY "chat_history" ON "chat_message" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (chat_seq_shown("chat_message"."conversation_id", "chat_message"."seq"));
 --> statement-breakpoint
-CREATE POLICY "chat_history" ON "chat_message_revision" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from "chat_message" where "chat_message"."tenant_id" = "chat_message_revision"."tenant_id" and "chat_message"."id" = "chat_message_revision"."message_id"));
+CREATE POLICY "chat_history" ON "chat_message_revision" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (chat_chain_shown("chat_message_revision"."conversation_id", "chat_message_revision"."chain_no") and exists (select 1 from "chat_message" where "chat_message"."tenant_id" = "chat_message_revision"."tenant_id" and "chat_message"."id" = "chat_message_revision"."message_id"));
 --> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO "pm_chat";
 --> statement-breakpoint

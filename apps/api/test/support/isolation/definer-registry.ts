@@ -345,6 +345,22 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0020 D4: the history policy of chat_message; a yes or no about the caller's own company in the scoped project.",
   },
   {
+    signature: 'public.chat_chain_shown(uuid, bigint)',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0020 D4: the history policy of chat_message_revision; a yes or no about the caller's own company in the scoped project.",
+  },
+  {
+    signature: 'public.chat_window_seat()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      "ADR-0020 D4: the trigger on seats; takes the tenant and project of the seat's own row while it runs, and restores the caller's.",
+  },
+  {
     signature: 'public.chat_window_keep()',
     owner: 'pm_chat',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

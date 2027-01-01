@@ -4,7 +4,7 @@
  */
 import { HttpStatus } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Browser } from './support/auth-session-harness.js';
 import { deliverChatNotices, noticesOf } from './support/chat-notices.js';
 import {
@@ -18,6 +18,7 @@ import {
   post,
   PROJECT,
   read,
+  run,
   type Signed,
   signedIn,
   startChatSession,
@@ -35,6 +36,8 @@ beforeAll(async () => {
   resident = await signedIn('Resident', 'lead_consultant', undefined, 'resident_engineer');
 });
 afterAll(stopChatSession);
+// The send limit is not what is tried here.
+beforeEach(() => run('delete from chat_rate_window'));
 
 async function channelOf(...others: Signed[]): Promise<string> {
   const response = await call(resident, 'POST', '/channels', {
@@ -94,7 +97,9 @@ const conversation = async (who: Signed, id: string): Promise<Seen> => {
 };
 
 const bodies = async (who: Signed, id: string, query = '') =>
-  (await read(who, id, query)).json<{ items: { body: string }[] }>().items.map((one) => one.body);
+  (await read(who, id, query))
+    .json<{ items: { body: string | null }[] }>()
+    .items.map((one) => one.body);
 
 /** What the database itself hands this person's seat, whatever a query asks for. */
 const textsInDatabase = (who: Signed, id: string) =>
@@ -182,6 +187,56 @@ describe('a company that left and came back', () => {
 
     expect(await bodies(contractor, id)).toEqual(['before']);
     expect((await conversation(contractor, id)).hidden).toEqual([]);
+  });
+});
+
+/** The person's seat ends the way the set-up screens end it: nobody touches the channel. */
+const endSeat = (who: Signed) =>
+  database.withTenant(TENANT, (tx) =>
+    tx.execute(sql`update project_members set deleted_at = now()
+      where user_id = ${who.person.userId} and project_id = ${PROJECT}`),
+  );
+
+describe('a company whose only person in the channel lost their seat', () => {
+  it('is away from then on, though nobody removed them from the channel', async () => {
+    const firm = await signedIn('Firm', 'supervision_consultant');
+    const id = await channelOf(contractor, firm);
+    await say(resident, id, 'while seated');
+    await endSeat(firm);
+    await say(resident, id, 'with nobody of the firm');
+    const successor = await colleagueOf(firm, 'consultant_document_controller');
+    await add(id, successor);
+    await say(resident, id, 'after');
+
+    expect(await bodies(successor, id)).toEqual(['while seated', 'after']);
+    expect((await conversation(successor, id)).hidden).toHaveLength(1);
+  });
+});
+
+describe('a text changed while a company was away', () => {
+  const change = async (method: 'PATCH' | 'DELETE', messageId: string, body?: string) => {
+    const response = await call(
+      resident,
+      method,
+      `/messages/${messageId}`,
+      body === undefined ? undefined : { body },
+      { 'if-match': '"1"' },
+    );
+    expect(response.statusCode, response.body).toBe(HttpStatus.OK);
+  };
+
+  it('is still read as it was, and a removal is still a removal', async () => {
+    const id = await channelOf(contractor);
+    const corrected = await say(resident, id, 'as first written');
+    const withdrawn = await say(resident, id, 'to be withdrawn');
+    await drop(id, contractor);
+    await change('PATCH', corrected, 'rewritten while they were away');
+    await change('DELETE', withdrawn);
+    await add(id, contractor);
+
+    expect(await bodies(contractor, id)).toEqual(['as first written', null]);
+    expect(await textsInDatabase(contractor, id)).not.toContain('rewritten while they were away');
+    expect(await bodies(resident, id)).toEqual(['rewritten while they were away', null]);
   });
 });
 

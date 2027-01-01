@@ -161,7 +161,7 @@ export const chatMessageRevisions = pgTable(
     tenantProjectScope(t),
     definerRead('chat_message_revision_pm_chat_read', t),
     historyWindow(
-      sql`exists (select 1 from ${chatMessages} where ${chatMessages.tenantId} = ${t.tenantId} and ${chatMessages.id} = ${t.messageId})`,
+      sql`chat_chain_shown(${t.conversationId}, ${t.chainNo}) and exists (select 1 from ${chatMessages} where ${chatMessages.tenantId} = ${t.tenantId} and ${chatMessages.id} = ${t.messageId})`,
     ),
     ...membershipPolicies(
       sql`chat_is_member(${t.conversationId})`,
