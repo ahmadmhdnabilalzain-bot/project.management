@@ -2,7 +2,7 @@
  * Thirty days after a contact is retired, its name and the hash of its address go too; the
  * address went at once. What was sent keeps the company, the files and the time.
  */
-import { asc, sql } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import { participants, projects } from '../../../platform/database/schema/index.js';
@@ -47,13 +47,4 @@ export async function eraseRetiredContacts(
     }
   }
   return erased;
-}
-
-export async function installationTenant(
-  database: Pick<Database, 'client'>,
-): Promise<string | null> {
-  const { rows } = await database.client.execute<{ id: string | null }>(
-    sql`select public.installation_tenant_id() as id`,
-  );
-  return rows[0]?.id ?? null;
 }
