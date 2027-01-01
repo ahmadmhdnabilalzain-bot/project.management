@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
+import type { BlockerCauseClass } from '@pm/contracts';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -139,6 +140,10 @@ function toBlocker(row: BlockerRow): Blocker {
  * fails otherwise). Every read of a blocker takes a `BlockerVisibility`, except the two
  * existence probes that keep a raise convergent, which return a boolean and never a row.
  */
+/** The open blockers the viewer may see. */
+const openAndVisible = (projectId: string, visibility: BlockerVisibility) =>
+  and(visible(projectId, visibility), eq(blockers.status, 'open'));
+
 export class BlockerRepository extends BlockerProjectReads {
   /** The distinct places of the blockers the organisation can reach, for the location rule. */
   async placesWithin(
@@ -488,5 +493,63 @@ export class BlockerRepository extends BlockerProjectReads {
       .where(and(visible(projectId, visibility), condition))
       .limit(1);
     return rows[0] === undefined ? null : toBlocker(rows[0]);
+  }
+
+  /** For the owner's brief: how many are open for each cause, and how many are late. */
+  async openByCause(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+    today: string,
+  ) {
+    const rows = await tx
+      .select({
+        causeClass: blockers.causeClass,
+        open: count(),
+        late: sql<number>`count(*) FILTER (WHERE ${blockers.neededBy} < ${today})::int`,
+      })
+      .from(blockers)
+      .where(openAndVisible(projectId, visibility))
+      .groupBy(blockers.causeClass)
+      .orderBy(asc(blockers.causeClass));
+    // A blocker is never `neutral`: that cause comes from the daily logs.
+    return rows.map((row) => ({
+      ...row,
+      causeClass: row.causeClass as Exclude<BlockerCauseClass, 'neutral'>,
+    }));
+  }
+
+  /** The worst first: work stopped before high impact, and the longest open within each. */
+  async worstOpen(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+    limit: number,
+  ) {
+    const where = openAndVisible(projectId, visibility);
+    const [totals] = await tx.select({ total: count() }).from(blockers).where(where);
+    const rows = await tx
+      .select({
+        id: blockers.id,
+        ref: blockers.ref,
+        titleEn: blockers.titleEn,
+        titleAr: blockers.titleAr,
+        blockedOrgId: blockers.blockedOrgId,
+        blockingOrgId: blockers.blockingOrgId,
+        impactLevel: blockers.impactLevel,
+        neededBy: blockers.neededBy,
+      })
+      .from(blockers)
+      .where(where)
+      .orderBy(
+        sql`array_position(ARRAY['stopped','high','medium','low'], ${blockers.impactLevel})`,
+        asc(blockers.createdAt),
+        asc(blockers.id),
+      )
+      .limit(limit);
+    return {
+      total: totals?.total ?? 0,
+      rows: rows.map((row) => ({ ...row, impactLevel: row.impactLevel as Blocker['impactLevel'] })),
+    };
   }
 }

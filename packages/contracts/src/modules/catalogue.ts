@@ -139,6 +139,10 @@ export const PRODUCT_MODULES = {
     resources: ['org_chart', 'position'],
     recordTypes: ['project_position'],
   },
+  // A digest over other modules: each section comes from its module and is gone when it is off.
+  'owner-brief': core('Reads other modules; each section follows the switch of its module.', [
+    'report',
+  ]),
   'payment-claims': {
     kind: 'switchable',
     requires: [

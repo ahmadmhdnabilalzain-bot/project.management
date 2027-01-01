@@ -6,6 +6,7 @@ import { NotificationSourcesModule } from './modules/notification-sources.js';
 import { modulesFor } from './modules/registry.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
 import { CursorModule } from './platform/http/cursor/cursor.module.js';
+import { BriefsModule } from './platform/briefs/briefs.module.js';
 import { CalendarModule } from './platform/calendar/calendar.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
 import { CryptoModule } from './platform/crypto/crypto.module.js';
@@ -36,6 +37,7 @@ export class AppModule {
         ProjectStagesModule,
         MoneyGuardModule,
         CalendarModule,
+        BriefsModule,
         CursorModule,
         CryptoModule,
         GrantsModule,

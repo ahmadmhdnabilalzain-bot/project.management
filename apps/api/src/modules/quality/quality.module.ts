@@ -1,4 +1,6 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { BriefSections } from '../../platform/briefs/brief-sections.js';
+import { Database } from '../../platform/database/database.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -12,6 +14,7 @@ import {
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
 import { BuiltInChecklists, InspectionChecklists } from './inspections/checklist.port.js';
+import { inspectionBriefSection } from './inspections/inspection.brief-section.js';
 import { InspectionBookingService } from './inspections/inspection-booking.service.js';
 import { InspectionCommands } from './inspections/inspection.commands.js';
 import { InspectionController } from './inspections/inspection.controller.js';
@@ -136,9 +139,13 @@ export class QualityModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
+    @Inject(Database) private readonly database: Database,
+    @Inject(InspectionReads) private readonly reads: InspectionReads,
+    @Inject(BriefSections) private readonly briefs: BriefSections,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(inspectionRegistration(this.inspections));
+    this.briefs.register(inspectionBriefSection(this.database, this.reads));
   }
 }

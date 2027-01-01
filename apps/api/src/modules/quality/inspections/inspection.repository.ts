@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lte,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import {
   inspectionAttempts,
   inspectionChecklistItems,
@@ -104,6 +117,59 @@ export class InspectionRepository {
       locationPath: row.locationPath,
       position: { at: row.at, id: row.request.id },
     }));
+  }
+
+  /** Scheduled requests whose agreed start falls in the window, within the caller's reach. */
+  async upcoming(
+    tx: TenantTransaction,
+    projectId: string,
+    reach: InspectionReach,
+    { from, until }: { readonly from: Date; readonly until: Date },
+    limit: number,
+  ) {
+    const rows = await tx
+      .select({
+        id: inspectionRequests.id,
+        ref: inspectionRequests.ref,
+        disciplineCode: inspectionRequests.disciplineCode,
+        startsAt: inspectionSlots.startsAt,
+        total: sql<number>`count(*) OVER ()::int`,
+      })
+      .from(inspectionRequests)
+      .innerJoin(
+        locationNodes,
+        and(
+          eq(locationNodes.tenantId, inspectionRequests.tenantId),
+          eq(locationNodes.id, inspectionRequests.locationNodeId),
+        ),
+      )
+      .innerJoin(
+        inspectionAttempts,
+        and(
+          eq(inspectionAttempts.requestId, inspectionRequests.id),
+          eq(inspectionAttempts.attemptNo, inspectionRequests.currentAttemptNo),
+        ),
+      )
+      .innerJoin(inspectionSlots, eq(inspectionSlots.attemptId, inspectionAttempts.id))
+      .where(
+        and(
+          eq(inspectionRequests.projectId, projectId),
+          withinReach(reach),
+          eq(inspectionRequests.status, 'scheduled'),
+          inArray(inspectionSlots.kind, AGREED),
+          gte(inspectionSlots.startsAt, from),
+          lte(inspectionSlots.startsAt, until),
+        ),
+      )
+      .orderBy(asc(inspectionSlots.startsAt), asc(inspectionRequests.id))
+      .limit(limit);
+    return {
+      total: rows[0]?.total ?? 0,
+      items: rows.map(({ total: _, startsAt, ...row }) => ({
+        ...row,
+        scheduledFor: startsAt.toISOString(),
+      })),
+    };
   }
 
   private requests(tx: TenantTransaction) {

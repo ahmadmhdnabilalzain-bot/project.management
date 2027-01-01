@@ -101,6 +101,18 @@ export class InspectionReads {
     return { items, next };
   }
 
+  /** What is agreed to happen between two instants, soonest first, as far as the caller sees. */
+  async upcoming(
+    tx: TenantTransaction,
+    { principal, projectId }: Caller,
+    window: { readonly from: Date; readonly until: Date },
+    limit: number,
+  ) {
+    const places = await this.repository.places(tx, projectId);
+    const reach = reachOf(principal, projectId, places);
+    return this.repository.upcoming(tx, projectId, reach, window, limit);
+  }
+
   private async summaries(
     tx: TenantTransaction,
     requests: readonly StoredRequest[],

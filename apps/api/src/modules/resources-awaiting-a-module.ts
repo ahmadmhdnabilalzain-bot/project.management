@@ -106,7 +106,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   qr_code
   rate_buildup
   rcm
-  report
   report_profile
   report_schedule
   revenue

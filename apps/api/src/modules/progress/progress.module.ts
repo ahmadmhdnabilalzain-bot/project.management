@@ -1,6 +1,7 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { BriefSections } from '../../platform/briefs/brief-sections.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
@@ -30,6 +31,7 @@ import { ProgressRepository } from './progress.repository.js';
 import { setScopeLoaders } from './progress.resource.js';
 import { progressLeavesLoader, progressScopeLoader } from './progress.scope-loader.js';
 import { ProgressReadController } from './progress-read.controller.js';
+import { progressBriefSection } from './progress.brief-section.js';
 import { ProgressReadRepository } from './progress-read.repository.js';
 import { ProgressReadService } from './progress-read.service.js';
 import { ProgressService } from './progress.service.js';
@@ -163,6 +165,8 @@ export class ProgressModule implements OnModuleInit, OnModuleDestroy {
     @Inject(ProgressReadRepository) private readonly reads: ProgressReadRepository,
     @Inject(BaselineImportRepository) private readonly imports: BaselineImportRepository,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(BriefSections) private readonly briefs: BriefSections,
+    @Inject(ProgressReadService) private readonly overview: ProgressReadService,
   ) {}
 
   onModuleInit(): void {
@@ -171,6 +175,7 @@ export class ProgressModule implements OnModuleInit, OnModuleDestroy {
       leaves: progressLeavesLoader(this.database, this.repository, this.reads),
     });
     setPlanLoader(planPartiesLoader(this.database, this.repository));
+    this.briefs.register(progressBriefSection(this.overview));
     this.attachable.register(
       baselineImportAttachments(this.database, this.imports, this.repository),
     );

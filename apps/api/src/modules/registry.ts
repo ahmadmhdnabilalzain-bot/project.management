@@ -19,6 +19,7 @@ import { ProjectStructureModule } from './project-structure/project-structure.mo
 import { OrgChartModule } from './platform/org-chart/org-chart.module.js';
 import { ResponsibilityModule } from './platform/responsibility/responsibility.module.js';
 import { TenderingModule } from './tendering/tendering.module.js';
+import { OwnerBriefModule } from './owner-brief/owner-brief.module.js';
 import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
@@ -64,6 +65,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'notifications', module: NotificationsModule },
   { id: 'openapi', module: OpenApiModule },
   { id: 'org-chart', module: OrgChartModule },
+  { id: 'owner-brief', module: OwnerBriefModule },
   { id: 'payment-claims', module: PaymentClaimsModule },
   { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },

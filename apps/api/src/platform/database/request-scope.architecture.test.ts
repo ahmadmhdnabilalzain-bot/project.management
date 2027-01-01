@@ -224,6 +224,10 @@ const WITH_SCOPE_CALLERS = [
   // the request; the files bind the company the attachment layer took from the principal.
   'modules/client-decisions/decision.attachments.ts',
   'modules/client-decisions/decision.service.ts',
+  // The owner brief's sections bind the tenant and project of the signed-in reader, whom the
+  // route has already checked, and read through their module's own visibility.
+  'modules/blockers/blocker.brief-sections.ts',
+  'modules/quality/inspections/inspection.brief-section.ts',
 ];
 
 const PARTY_BINDING_FILES = [
