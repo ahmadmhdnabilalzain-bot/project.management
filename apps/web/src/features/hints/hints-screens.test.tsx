@@ -119,7 +119,7 @@ async function open({
   await renderApp({
     path: `/projects/${TEST_PROJECT.projectId}/document-control/submittals/${record.id}`,
     permissions: [...permissions],
-    apiClient: { call, file: base.client.file } as unknown as ApiClient,
+    apiClient: { ...base.client, call } as unknown as ApiClient,
     language,
     ...(disabledModules ? { disabledModules } : {}),
   });
