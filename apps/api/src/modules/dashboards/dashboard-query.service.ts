@@ -5,6 +5,7 @@ import {
   PROBLEM_CODES,
   WIDGET_CATALOGUE,
   createWidgetRegistry,
+  DASHBOARD_TEMPLATES,
   type WidgetData,
   type WidgetDataQuery,
   type WidgetDefinition,
@@ -56,8 +57,10 @@ export class DashboardQueryService {
 
   dashboard(principal: RequestPrincipal, projectId: string): DefaultDashboard {
     const viewer = viewerOn(principal, projectId);
-    const widgets = this.registry
-      .list()
+    // The template orders and narrows. It never shows what the caller's rights would not.
+    const templates: Readonly<Record<string, readonly string[] | undefined>> = DASHBOARD_TEMPLATES;
+    const widgets = (templates[principal.partyTypeId ?? ''] ?? [])
+      .flatMap((id) => this.registry.get(id) ?? [])
       .filter((widget) => mayOpen(widget, viewer, this.deps.switches))
       .map(({ id, version, class: widgetClass, title }): DashboardWidget => ({
         id,
