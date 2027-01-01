@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, LIST_CURSOR_MAX, type ResponseContract } from '../route-contract.js';
+import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 
 export const TRANSMITTAL_ORIGINS = ['automatic', 'from_list', 'manual'] as const;
 export const TRANSMITTAL_STATES = ['draft', 'issued', 'void'] as const;
@@ -168,7 +168,7 @@ export const transmittalListSchema = z.object({
 });
 export type TransmittalList = z.infer<typeof transmittalListSchema>;
 
-const problem = (description: string): ResponseContract => ({
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
@@ -247,7 +247,7 @@ export const sendTransmittalFromListRoute = defineRoute({
   responses: sendResponses,
 });
 
-export const transmittalChoicesRoute = defineRoute({
+export const getTransmittalChoicesRoute = defineRoute({
   operationId: 'getTransmittalChoices',
   method: 'get',
   path: '/v1/projects/{projectId}/transmittal-choices',
@@ -261,7 +261,7 @@ export const transmittalChoicesRoute = defineRoute({
 });
 
 export const TRANSMITTAL_ROUTES = [
-  transmittalChoicesRoute,
+  getTransmittalChoicesRoute,
   sendTransmittalRoute,
   sendTransmittalFromListRoute,
   listTransmittalsRoute,

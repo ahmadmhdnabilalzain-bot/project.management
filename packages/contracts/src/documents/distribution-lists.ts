@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 import { namedOnce, TRANSMITTAL_PURPOSES, transmittalAddresseeSchema } from './transmittals.js';
 
 export const DISTRIBUTION_DOCUMENT_TYPES = ['drawing_revision', 'submittal_revision'] as const;
@@ -50,7 +50,7 @@ export type DistributionList = z.infer<typeof distributionListSchema>;
 export const distributionListsSchema = z.object({ data: z.array(distributionListSchema) });
 export type DistributionLists = z.infer<typeof distributionListsSchema>;
 
-const problem = (description: string): ResponseContract => ({
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,

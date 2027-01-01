@@ -10,7 +10,7 @@ import {
   type TransmittalChoices,
   type TransmittalChoicesQuery,
   transmittalChoicesQuerySchema,
-  transmittalChoicesRoute,
+  getTransmittalChoicesRoute,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -68,7 +68,7 @@ export class TransmittalSendController {
     @Inject(TransmittalChoicesReader) private readonly offered: TransmittalChoicesReader,
   ) {}
 
-  @Route(transmittalChoicesRoute)
+  @Route(getTransmittalChoicesRoute)
   @RequirePermission('transmittal:send', recordRouteResource('transmittal:send'))
   choices(
     @Req() request: FastifyRequest,
