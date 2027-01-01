@@ -161,6 +161,8 @@ describe('amending a locked report', () => {
     });
 
     expect(response.statusCode, response.body).toBe(400);
+    const [error] = response.json<{ errors: { path: string }[] }>().errors;
+    expect(error?.path).toMatch(/^body(\.(header\.stopReason|workLines))?$/);
     expect(await read(report.id)).toMatchObject({ amendments: [{ number: 1 }, { number: 2 }] });
   });
 

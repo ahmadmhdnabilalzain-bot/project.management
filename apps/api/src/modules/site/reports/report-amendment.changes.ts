@@ -8,7 +8,7 @@ type Value = DsrAmendmentChange['after'];
 type Target = DsrAmendmentChange['target'];
 
 const refuse = (path: string, message: string): never => {
-  throw new RequestValidationError([{ path: `body.${path}`, message }]);
+  throw new RequestValidationError([{ path, message }]);
 };
 
 /** What a value says today: the last correction of it, else what was locked. */
@@ -62,7 +62,7 @@ function headerChanges(family: ReportFamily, header: NonNullable<AmendDsrRequest
   const changes = differing(family, 'report', report, header);
   const now = standing(family, 'report', report, changes);
   if (now('siteStatus') !== 'working' && now('stopReason') === null) {
-    refuse('header.stopReason', 'a site that did not work fully has a reason');
+    refuse('body.header.stopReason', 'a site that did not work fully has a reason');
   }
   return changes;
 }
@@ -75,9 +75,9 @@ function lineChanges(
   const changes = differing(family, 'work_line', line, given);
   const now = standing(family, 'work_line', line, changes);
   const [quantity, uom] = [now('quantityDone'), now('uom')];
-  if ((quantity === null) !== (uom === null)) refuse('workLines', 'a quantity has a unit');
+  if ((quantity === null) !== (uom === null)) refuse('body.workLines', 'a quantity has a unit');
   if (uom !== null && !scanForMoney(`${String(quantity)} ${String(uom)}`).clean) {
-    refuse('workLines', 'a unit of work, not of money');
+    refuse('body.workLines', 'a unit of work, not of money');
   }
   return changes;
 }
@@ -102,6 +102,6 @@ export function amendmentChanges(
       return lineChanges(family, line, given);
     }),
   ];
-  if (changes.length === 0) refuse('', 'nothing differs from what stands');
+  if (changes.length === 0) refuse('body', 'nothing differs from what stands');
   return changes;
 }
