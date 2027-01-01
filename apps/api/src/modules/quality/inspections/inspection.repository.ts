@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   inspectionAttempts,
   inspectionChecklistItems,
@@ -13,8 +13,16 @@ import {
   type InstantPosition,
 } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  childWords,
+  referenceWords,
+  SEARCH_LIMITS,
+  type SearchMatch,
+  storedWords,
+} from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
 import type { InspectionReach } from './inspection.access.js';
+import { notInDisciplines, sameDiscipline } from '../../../platform/database/discipline-key.sql.js';
 
 export type RequestRow = typeof inspectionRequests.$inferSelect;
 export type AttemptRow = typeof inspectionAttempts.$inferSelect;
@@ -54,8 +62,12 @@ function withinReach(reach: InspectionReach) {
     places.length === 0 ? sql`false` : inArray(locationNodeId, [...places]);
   const codes = [...reach.own.keys()];
   const scope = or(
-    ...[...reach.own].map(([code, places]) => and(eq(disciplineCode, code), at(places))),
-    codes.length === 0 ? at(reach.other) : and(notInArray(disciplineCode, codes), at(reach.other)),
+    ...[...reach.own].map(([code, places]) =>
+      and(sameDiscipline(disciplineCode, code), at(places)),
+    ),
+    codes.length === 0
+      ? at(reach.other)
+      : and(notInDisciplines(disciplineCode, codes), at(reach.other)),
   );
   return and(company, scope);
 }
@@ -78,19 +90,60 @@ export class InspectionRepository {
     return row ? { ...row.request, locationPath: row.locationPath } : null;
   }
 
+  /**
+   * Search's prefilter, inside the caller's reach. Of a request whose status alone they read (the
+   * client side, neither its writer nor its inspector) only the reference is matched.
+   */
+  async matchingIds(
+    tx: TenantTransaction,
+    projectId: string,
+    reach: InspectionReach,
+    match: SearchMatch,
+  ): Promise<readonly string[]> {
+    const { id, ref, ownerOrgId, counterpartOrgId, status, createdAt } = inspectionRequests;
+    const words = match(
+      ref,
+      storedWords(inspectionRequests),
+      childWords(inspectionAttempts, eq(inspectionAttempts.requestId, id)),
+    );
+    const readsWords = or(
+      eq(ownerOrgId, reach.organisationId),
+      and(eq(counterpartOrgId, reach.organisationId), ne(status, 'draft')),
+    );
+    const rows = await tx
+      .select({ id })
+      .from(inspectionRequests)
+      .where(
+        and(
+          eq(inspectionRequests.projectId, projectId),
+          withinReach(reach),
+          reach.clientSide ? or(and(readsWords, words), match(ref, referenceWords(ref))) : words,
+        ),
+      )
+      .orderBy(desc(createdAt))
+      .limit(SEARCH_LIMITS.candidatesPerKind);
+    return rows.map((row) => row.id);
+  }
+
   async list(
     tx: TenantTransaction,
     projectId: string,
     reach: InspectionReach,
-    filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
+    filter: {
+      /** Only these requests. */
+      readonly ids?: readonly string[] | undefined;
+      readonly status?: string | undefined;
+      readonly after?: InstantPosition | undefined;
+    },
     limit: number,
   ): Promise<(StoredRequest & { readonly position: InstantPosition })[]> {
-    const { status, after } = filter;
+    const { ids, status, after } = filter;
     const rows = await this.requests(tx)
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
           withinReach(reach),
+          ids === undefined ? undefined : inArray(inspectionRequests.id, [...ids]),
           status === undefined ? undefined : eq(shownStatus(reach), status),
           after === undefined
             ? undefined
@@ -116,6 +169,20 @@ export class InspectionRepository {
       .from(inspectionRequests)
       .leftJoin(locationNodes, eq(locationNodes.id, inspectionRequests.locationNodeId))
       .$dynamic();
+  }
+
+  /** Every discipline code a current appointment of the project is limited to. */
+  async appointedDisciplines(tx: TenantTransaction, projectId: string): Promise<string[]> {
+    const { rows } = await tx.execute<{ code: string }>(sql`
+      select distinct code
+        from project_member_roles r
+        join project_members m on m.id = r.project_member_id
+       cross join lateral jsonb_array_elements_text(
+         case when jsonb_typeof(r.abac_conditions -> 'disciplines') = 'array'
+           then r.abac_conditions -> 'disciplines' else '[]'::jsonb end) as code
+       where m.project_id = ${projectId} and m.deleted_at is null
+       order by code`);
+    return rows.map((row) => row.code);
   }
 
   /** The place's path, or null when the project has no such live place. */
@@ -189,6 +256,15 @@ export class InspectionRepository {
       .select()
       .from(inspectionAttempts)
       .where(eq(inspectionAttempts.requestId, requestId))
+      .orderBy(asc(inspectionAttempts.attemptNo));
+  }
+
+  /** The attempts of several requests, in the order they were made. */
+  attemptsOf(tx: TenantTransaction, requestIds: readonly string[]): Promise<AttemptRow[]> {
+    return tx
+      .select()
+      .from(inspectionAttempts)
+      .where(inArray(inspectionAttempts.requestId, [...requestIds]))
       .orderBy(asc(inspectionAttempts.attemptNo));
   }
 

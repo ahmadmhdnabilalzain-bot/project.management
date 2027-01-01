@@ -22,6 +22,7 @@ import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
 import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
+import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /**
  * The register's queries. Every method runs in the caller's `withScope` transaction, so row
@@ -33,6 +34,8 @@ type DrawingInsert = typeof drawings.$inferInsert;
 type RevisionInsert = typeof drawingRevisions.$inferInsert;
 
 export interface DrawingFilter {
+  /** Only these drawings. */
+  readonly ids?: readonly string[] | undefined;
   readonly disciplineCodes?: readonly string[] | undefined;
   readonly drawingTypes?: readonly DrawingType[] | undefined;
   readonly containers?: readonly Container[] | undefined;
@@ -89,13 +92,10 @@ export type DrawingRecord = Awaited<ReturnType<typeof listDrawings>>[number];
 export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter) {
   const { after, containers } = filter;
   const wanted: (SQL | undefined)[] = [
+    filter.ids === undefined ? undefined : inArray(drawings.id, [...filter.ids]),
     filter.disciplineCodes === undefined
       ? undefined
-      : // A project writes its codes in any case; `ARC` and `arc` are one discipline.
-        inArray(
-          sql`lower(${drawings.disciplineCode})`,
-          filter.disciplineCodes.map((code) => code.toLowerCase()),
-        ),
+      : inDisciplines(drawings.disciplineCode, filter.disciplineCodes),
     filter.drawingTypes === undefined
       ? undefined
       : inArray(drawings.drawingType, [...filter.drawingTypes]),
