@@ -55,8 +55,8 @@ export type ListFormSubmissionsQuery = z.infer<typeof listFormSubmissionsQuerySc
 
 export const formSubmissionSummarySchema = z.object({
   id: z.uuid(),
-  /** Taken at the first submission; a draft has none. */
-  ref: z.string().nullable(),
+  /** Taken when the form is started, so that a signature can name it. */
+  ref: z.string(),
   status: z.enum(FORM_SUBMISSION_STATUSES),
   definitionId: z.uuid(),
   versionId: z.uuid(),
