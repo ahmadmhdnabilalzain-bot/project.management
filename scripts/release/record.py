@@ -39,12 +39,17 @@ class ReleaseRecord:
 
 def migrations(repository: Repository, reference: str) -> list[str]:
     """The names of the master's migrations at `reference`, in the order they run."""
+    return [name for name, _ in journal(repository, reference)]
+
+
+def journal(repository: Repository, reference: str) -> list[tuple[str, object]]:
+    """Each migration's name and time at `reference`: the migrator runs them by these."""
     text = repository.read(reference, JOURNAL)
     if text is None:
         raise ReleaseError(f"{JOURNAL} is not in {reference}")
     try:
-        return [str(entry["tag"]) for entry in json.loads(text)["entries"]]
-    except (ValueError, KeyError, TypeError) as error:
+        return [(str(entry["tag"]), entry.get("when")) for entry in json.loads(text)["entries"]]
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise ReleaseError(f"{JOURNAL} in {reference} cannot be read: {error!r}") from error
 
 
@@ -55,8 +60,14 @@ def read_record(repository: Repository, version: Version) -> ReleaseRecord:
     message = repository.run("for-each-ref", "--format=%(contents)", tag)
     _, _, body = message.partition("\n\n")
     try:
-        return ReleaseRecord(**json.loads(body))
+        record = ReleaseRecord(**json.loads(body))
     except (ValueError, TypeError) as error:
         raise ReleaseError(
             f"the tag {version} holds no release record: it was not made by this tool"
         ) from error
+    if record.version != str(version) or record.commit != repository.run("rev-parse", f"{tag}^{{commit}}"):
+        raise ReleaseError(
+            f"the record in the tag {version} does not match it: it says {record.version} "
+            f"at {record.commit[:12]}. Release tags never move."
+        )
+    return record

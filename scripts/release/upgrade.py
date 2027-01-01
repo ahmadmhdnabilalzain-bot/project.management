@@ -75,8 +75,10 @@ def upgrade(
 ) -> Result:
     github.require_private(client.repository, gh)
     copy = Repository.clone(client.repository, work / "copy", "--no-checkout", "--no-tags")
-    # The releases are the master's, whatever tags the copy holds.
-    copy.run("fetch", "--quiet", "--no-tags", "--", master, "refs/tags/v*:refs/tags/v*")
+    # The releases are the master's, whatever tags the copy holds. Its patch branches are read
+    # for how far a release holds their fixes.
+    copy.run("fetch", "--quiet", "--no-tags", "--", master, "refs/tags/v*:refs/tags/v*",
+             "refs/heads/release/*:refs/remotes/master/release/*")  # fmt: skip
     record = read_record(copy, version)
     head = "refs/remotes/origin/main"
     target = f"refs/tags/{version}^{{commit}}"
@@ -87,13 +89,15 @@ def upgrade(
     if base > version:
         return Result(client.name, Outcome.NEEDS_ITS_OWN_PATCH, f"on {base}, newer than {version}")
     _require_reachable(record, base)
+    _require_fixes_kept(copy, record, base, target)
     require_no_drift(copy, str(base), head)
 
     branch = f"upgrade/{version}"
-    if copy.has(f"refs/remotes/origin/{branch}"):
-        return Result(client.name, Outcome.WAITING, f"merge {branch} with a merge commit")
-
     title = f"chore: upgrade to {version}"
+    if copy.has(f"refs/remotes/origin/{branch}"):
+        body = _pull_request_body(record, base)
+        return _waiting(client, branch, title, body, publish, gh)
+
     commit = _merge(copy, head, target, title)
     require_no_drift(copy, str(version), commit)
 
@@ -107,6 +111,35 @@ def upgrade(
     if publish.dry_run:
         return Result(client.name, Outcome.WOULD_OPEN, f"{base} -> {version}")
     return Result(client.name, Outcome.OPENED, f"{base} -> {version}: {url}")
+
+
+def _waiting(
+    client: Client, branch: str, title: str, body: str, publish: Publisher, gh: github.Runner
+) -> Result:
+    """The branch is pushed. Without its pull request nobody would ever merge it."""
+    url = github.find_pull_request(client.repository, branch, gh)
+    merge = f"merge {url or branch} with a merge commit"
+    if url != "":
+        return Result(client.name, Outcome.WAITING, merge)
+    opened = publish(
+        f"open the missing pull request for {branch}",
+        lambda: github.open_pull_request(client.repository, branch, title, body, gh),
+    )
+    if publish.dry_run:
+        return Result(client.name, Outcome.WAITING, f"{branch} has no pull request: a real run opens it")
+    return Result(client.name, Outcome.OPENED, f"{opened}")
+
+
+def _require_fixes_kept(copy: Repository, record: ReleaseRecord, base: Version, target: str) -> None:
+    """The target holds everything the copy's release has, fixes of other lines included."""
+    current = copy.run("rev-parse", f"refs/tags/{base}^{{commit}}")
+    held = record.carriedUpTo.get(base.branch)
+    if copy.is_ancestor(current, target) or (held and copy.is_ancestor(current, held)):
+        return
+    raise ReleaseError(
+        f"{record.version} does not hold the fixes of {base}, which this copy is on: "
+        "cut a patch of that line which has them, and upgrade to it"
+    )
 
 
 def _require_reachable(record: ReleaseRecord, base: Version) -> None:

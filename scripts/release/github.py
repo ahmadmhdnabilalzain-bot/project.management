@@ -72,10 +72,21 @@ def require_green(url: str, commit: str, gh: Runner, unchecked: bool) -> None:
     failed = [
         check
         for check in REQUIRED_CHECKS
-        if [run["conclusion"] for run in runs if run["name"] == check] != ["success"]
+        # One commit may have two runs (main and the new release branch): every one counts.
+        if {run["conclusion"] for run in runs if run["name"] == check} != {"success"}
     ]
     if failed:
         raise ReleaseError(f"{commit[:12]} is not green: {', '.join(failed)}")
+
+
+def find_pull_request(url: str, branch: str, gh: Runner) -> str | None:
+    """The open pull request of `branch`: its address, "" when there is none, None if unaskable."""
+    name = repository_name(url)
+    if name is None:
+        return None
+    owner = name.split("/")[0]
+    query = f"repos/{name}/pulls?state=open&head={owner}:{branch}"
+    return gh(["api", query, "--jq", ".[].html_url"]).strip()
 
 
 def open_pull_request(url: str, branch: str, title: str, body: str, gh: Runner) -> str:

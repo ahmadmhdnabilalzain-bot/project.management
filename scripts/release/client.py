@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from release import github
+from release.drift import CLIENT_FOLDER
 from release.errors import ReleaseError
 from release.git import Repository, redact
 from release.publish import Publisher
@@ -38,6 +39,10 @@ def api_validator(tools: Repository, release: str, master: Repository) -> Valida
     """Check a client folder with the code the API itself starts with."""
 
     def validate(folder: Path) -> None:
+        dirty = tools.lines("status", "--porcelain", "--untracked-files=all", "--", *RULE_PATHS,
+                            CLIENT_FOLDER)  # fmt: skip
+        if dirty:
+            raise ReleaseError("this checkout has changes that are not committed:\n" + "\n".join(dirty))
         for path in RULE_PATHS:
             if tools.run("rev-parse", f"HEAD:{path}") != master.run("rev-parse", f"{release}:{path}"):
                 raise ReleaseError(

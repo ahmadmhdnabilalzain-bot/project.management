@@ -22,7 +22,11 @@ def base_release(repository: Repository, reference: str) -> Version:
 def drifted(repository: Repository, base: str, reference: str) -> list[str]:
     """The paths outside `client/` that differ between a release and `reference`."""
     changed = repository.run("diff", "--name-only", "--no-renames", "-z", base, reference, "--")
-    return [path for path in changed.split("\0") if path and not path.startswith(CLIENT_FOLDER)]
+    paths = set(changed.split("\0"))
+    if reference == "HEAD":  # the checkout itself: what is not committed counts too
+        status = repository.run("status", "--porcelain", "--no-renames", "--untracked-files=all", "-z")
+        paths |= {entry[3:] for entry in status.split("\0") if entry}
+    return sorted(path for path in paths if path and not path.startswith(CLIENT_FOLDER))
 
 
 def require_no_drift(repository: Repository, base: str, reference: str) -> None:
