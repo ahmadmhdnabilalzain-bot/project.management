@@ -29,6 +29,8 @@ const ALLOWED = new Set([
   'register/drawing.service.ts',
   // Describes the response field.
   'register/drawing.contract.ts',
+  // Declares the column; it writes nothing.
+  'transmittals/transmittal.schema.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {

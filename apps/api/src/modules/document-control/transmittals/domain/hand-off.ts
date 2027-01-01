@@ -2,10 +2,16 @@
  * Which hand-off of a document between companies is a transmittal (design 02 §2.8, U-43). A move
  * inside one company is none.
  */
-export type HandOffTrigger = 'submit' | 'forward' | 'return' | 'issue_for_construction';
+export const HAND_OFF_TRIGGERS = ['submit', 'forward', 'return', 'issue_for_construction'] as const;
+export type HandOffTrigger = (typeof HAND_OFF_TRIGGERS)[number];
 
-export type TransmittalPurpose =
-  'for_information' | 'for_approval' | 'for_construction' | 'for_record';
+export const TRANSMITTAL_PURPOSES = [
+  'for_information',
+  'for_approval',
+  'for_construction',
+  'for_record',
+] as const;
+export type TransmittalPurpose = (typeof TRANSMITTAL_PURPOSES)[number];
 
 export const PURPOSE_OF: Readonly<Record<HandOffTrigger, TransmittalPurpose>> = {
   submit: 'for_approval',
