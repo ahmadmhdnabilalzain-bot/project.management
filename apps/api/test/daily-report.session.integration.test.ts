@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { dsrSchema, type Dsr } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { lockReport } from '../src/modules/site/reports/report-lock.js';
+import { ReportRepository } from '../src/modules/site/reports/report.repository.js';
+import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import {
   LOCATION,
+  PROJECT,
   type Method,
   type Party,
   type SessionWorld,
   startSessionWorld,
+  TENANT,
 } from './support/daily-report-session.js';
 
 // Every route of the daily report, asked through a real session by every party (design 03).
@@ -54,6 +59,11 @@ const ROUTES: Readonly<Record<string, (ids: Ids) => readonly [Method, string, ob
   updateSection: ({ own }) => ['PATCH', `dsr-sections/${own}`, { summaryText: 'Changed' }],
   submitSection: ({ own }) => ['POST', `dsr-sections/${own}/submit`],
   returnSection: ({ theirs }) => ['POST', `dsr-sections/${theirs}/return`],
+  amend: ({ report: id, own }) => [
+    'POST',
+    `daily-reports/${id}/amendments`,
+    { sectionId: own, reason: 'Wrong', section: { summaryText: 'Changed' } },
+  ],
   addLine: ({ own }) => ['POST', `dsr-sections/${own}/work-lines`, LINE],
   updateLine: ({ own, line }) => ['PUT', `dsr-sections/${own}/work-lines/${line}`, LINE],
   removeLine: ({ own, line }) => ['DELETE', `dsr-sections/${own}/work-lines/${line}`],
@@ -85,6 +95,7 @@ const DRAFT: Readonly<Record<string, Expected>> = {
   updateSection: row(403, 404, 403, 403, 404),
   submitSection: row(403, 404, 403, 403, 404),
   returnSection: row(403, 404, 404, 403, 404),
+  amend: row(403, 404, 403, 403, 404),
   addLine: row(403, 404, 403, 403, 404),
   updateLine: row(403, 404, 403, 403, 404),
   removeLine: row(403, 404, 403, 403, 404),
@@ -102,6 +113,7 @@ const SENT: Readonly<Record<string, Expected>> = {
   updateSection: row(403, 403, 403, 403, 404),
   submitSection: row(403, 403, 403, 403, 404),
   returnSection: row(403, 403, 403, 403, 404),
+  amend: row(403, 403, 403, 403, 404),
   addLine: row(403, 403, 403, 403, 404),
   updateLine: row(403, 403, 403, 403, 404),
   removeLine: row(403, 403, 403, 403, 404),
@@ -164,6 +176,30 @@ const lists = async (): Promise<Record<string, unknown>> => {
   const entries = OUTSIDE.map(async (who) => [who, await list(who)] as const);
   return Object.fromEntries(await Promise.all(entries));
 };
+
+/** Winds the clock past the lock day, which only a test may do, and locks the report. */
+async function lockNow(): Promise<void> {
+  const client = await w.fixture.adminPool.connect();
+  try {
+    await client.query('set session_replication_role = replica');
+    await client.query(
+      `update daily_site_reports set lock_due_at = now() - interval '1 minute' where id = $1`,
+      [report.id],
+    );
+    await client.query('reset session_replication_role');
+  } finally {
+    client.release();
+  }
+  const database = w.fixture.createAppDatabase(1);
+  const deps = { database, reports: new ReportRepository(), audit: new AuditWriter() };
+  const due = {
+    tenantId: TENANT,
+    projectId: PROJECT,
+    reportId: report.id,
+    ownerOrgId: w.members.engineer.organisationId,
+  };
+  expect(await lockReport(deps, due, new Date())).toBe(true);
+}
 
 beforeAll(async () => {
   w = await startSessionWorld();
@@ -312,5 +348,56 @@ describe('the report once sent', () => {
       ['typed', [['mason', 3]]],
       ['typed', [['mason', 3]]],
     ]);
+  });
+});
+
+describe('the report once locked', () => {
+  beforeAll(async () => {
+    await lockNow();
+    report = dsr(await w.call('engineer', 'GET', `daily-reports/${report.id}`));
+  });
+
+  const amend = (who: Party, sectionId: string, change: object) =>
+    w.call(who, 'POST', `daily-reports/${report.id}/amendments`, {
+      sectionId,
+      reason: 'Read from the wrong sheet',
+      ...change,
+    });
+
+  it('lets each company correct its own section, and only the compiler the header', async () => {
+    const { own, theirs } = ids();
+    const text = (summaryText: string) => ({ section: { summaryText } });
+    const status = async (...request: Parameters<typeof amend>) =>
+      (await amend(...request)).statusCode;
+
+    expect({
+      theirsByOwner: await status('sectionWriter', theirs, text('Ours')),
+      headerByOther: await status('sectionWriter', theirs, { header: { summaryText: 'Ours' } }),
+      ownByOther: await status('sectionWriter', own, text('Not ours')),
+      ownByCompiler: await status('engineer', own, text('Mine')),
+      theirsByCompiler: await status('engineer', theirs, text('Not mine')),
+    }).toEqual({
+      theirsByOwner: 201,
+      headerByOther: 403,
+      ownByOther: 403,
+      ownByCompiler: 201,
+      theirsByCompiler: 403,
+    });
+  });
+
+  it('shows the amendments to every party that reads the report, and to no other', async () => {
+    const read = async (who: Party) => {
+      const response = await w.call(who, 'GET', `daily-reports/${report.id}`);
+      return response.statusCode === 200
+        ? dsr(response).amendments.map((one) => one.number)
+        : response.statusCode;
+    };
+
+    expect({
+      resident: await read('resident'),
+      developer: await read('developer'),
+      designLead: await read('designLead'),
+      stranger: await read('stranger'),
+    }).toEqual({ resident: [1, 2], developer: [1, 2], designLead: 404, stranger: 404 });
   });
 });

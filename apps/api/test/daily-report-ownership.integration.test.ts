@@ -122,3 +122,37 @@ describe('a company with no section on a report that was sent back', () => {
     expect(again.statusCode, again.body).toBe(200);
   });
 });
+
+describe('a person limited to their own records, once the report is locked', () => {
+  beforeAll(async () => {
+    const client = await w.fixture.adminPool.connect();
+    try {
+      await client.query('set session_replication_role = replica');
+      await client.query(
+        `update daily_site_reports
+            set status = 'locked', locked_at = now(), locked_hash = repeat('0', 64),
+                weather_basis = 'manual', site_status = 'working'
+          where id = $1`,
+        [report.id],
+      );
+      await client.query('reset session_replication_role');
+    } finally {
+      client.release();
+    }
+  });
+
+  it('corrects their own line and no line another person wrote', async () => {
+    const correct = async (description: string) => {
+      const lineId = (await written(description)).id;
+      const response = await foreman('POST', `daily-reports/${report.id}/amendments`, {
+        sectionId: own,
+        reason: 'Wrong',
+        workLines: [{ lineId, description: `${description} Corrected.` }],
+      });
+      return response.statusCode;
+    };
+
+    expect(await correct('Written by another.')).toBe(403);
+    expect(await correct('Theirs to change.')).toBe(201);
+  });
+});

@@ -68,7 +68,7 @@ export class ReportAmendmentService extends ReportCommandBase {
     });
   }
 
-  /** A line is corrected by a person who could have written it: by discipline and by place. */
+  /** A line is corrected by a person who could change it: by discipline, place and authorship. */
   private async assertMayCorrect(
     tx: TenantTransaction,
     principal: Principal,
@@ -87,6 +87,7 @@ export class ReportAmendmentService extends ReportCommandBase {
           ownerOrgId: principal.orgId,
           locationPath: place.path,
           disciplineCode: line.disciplineCode,
+          createdBy: line.createdBy,
         });
       if (!allowed) throw new ReportForbiddenError();
     }
