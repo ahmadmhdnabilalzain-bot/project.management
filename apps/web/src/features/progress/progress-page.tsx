@@ -1,6 +1,8 @@
 import './locale-types';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { buttonStyles, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
@@ -15,9 +17,26 @@ export function ProgressPage() {
   const user = useSignedInUser();
   const projectId = useProjectId() ?? '';
   const overview = useProgressOverview(user, projectId);
+  const can = useCan();
   useDocumentTitle(t('title'));
 
-  const header = <PageHeader title={t('title')} description={t('description')} />;
+  const header = (
+    <PageHeader
+      title={t('title')}
+      description={t('description')}
+      actions={
+        can('schedule:import') && (
+          <Link
+            to="/projects/$projectId/progress/import"
+            params={{ projectId }}
+            className={buttonStyles('secondary')}
+          >
+            {t('import.load')}
+          </Link>
+        )
+      }
+    />
+  );
   if (!overview.data) {
     return (
       <>

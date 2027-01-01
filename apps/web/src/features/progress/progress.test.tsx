@@ -206,3 +206,25 @@ describe('the progress page', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 });
+
+describe('the way to the import', () => {
+  it('is offered only to somebody who may import', async () => {
+    const api = server();
+    await renderApp({ path, permissions: ['progress:view'], apiClient: api.client });
+    await screen.findByRole('group', { name: 'Whole project' });
+    expect(screen.queryByRole('link', { name: 'Load a baseline' })).toBeNull();
+  });
+
+  it('is there for a planner', async () => {
+    const api = server();
+    await renderApp({
+      path,
+      permissions: ['progress:view', 'schedule:import'],
+      apiClient: api.client,
+    });
+    expect(await screen.findByRole('link', { name: 'Load a baseline' })).toHaveAttribute(
+      'href',
+      `${path}/import`,
+    );
+  });
+});
