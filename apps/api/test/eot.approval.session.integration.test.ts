@@ -13,6 +13,10 @@ import { ORIGIN } from './support/auth-session-harness.js';
 import { seatsOn, type Person } from './support/seats.js';
 import {
   BASE,
+  priceUrl,
+  priceBody,
+  draftBody,
+  VARIATIONS,
   browserOf,
   call,
   contractId,
@@ -320,6 +324,56 @@ describe('the owner’s step', () => {
       daysDetermined: 9,
       daysAccepted: null,
     });
+  });
+});
+
+describe('a contract whose only consultant is a PMC', () => {
+  it('has its claim determined by that company', async () => {
+    const made = await call(who.finance, 'POST', `${BASE}/contracts`, {
+      body: {
+        kind: 'main',
+        reference: 'ORD-PMC',
+        parties: [
+          { participantId: who.finance.participantId, role: 'employer' },
+          { participantId: who.surveyor.participantId, role: 'contractor' },
+          { participantId: who.certifier.participantId, role: 'pmc' },
+        ],
+      },
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const contract = made.json<{ id: string }>().id;
+    const variation = await call(who.surveyor, 'POST', VARIATIONS, {
+      body: draftBody({ contractId: contract }),
+    });
+    expect(variation.statusCode, variation.body).toBe(201);
+    const basis = variation.json<{ id: string; rowVersion: number }>();
+    const priced = await call(who.surveyor, 'PUT', priceUrl(basis.id, contract), {
+      body: priceBody(),
+    });
+    expect(priced.statusCode, priced.body).toBe(200);
+    const sent = await call(who.surveyor, 'GET', `${VARIATIONS}/${basis.id}`);
+    const raised = await call(who.surveyor, 'POST', `${VARIATIONS}/${basis.id}/submit`, {
+      version: sent.json<{ rowVersion: number }>().rowVersion,
+    });
+    expect(raised.statusCode, raised.body).toBe(200);
+    const created = await call(who.surveyor, 'POST', CLAIMS, {
+      body: {
+        contractId: contract,
+        titleEn: 'Late access under the PMC',
+        causeParty: 'owner',
+        daysClaimed: 5,
+        variationLinks: [{ variationId: basis.id }],
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const { id } = created.json<EotClaimDetail>();
+    const submission = await submit(id);
+    expect(submission.statusCode, submission.body).toBe(200);
+    const stated = await determine(who.consultantQs, id, 4);
+    expect(stated.statusCode, stated.body).toBe(200);
+    const answer = await decide(who.consultantQs, id, 'approved');
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect((await read(who.surveyor, id)).status).toBe('awaiting_owner');
   });
 });
 
