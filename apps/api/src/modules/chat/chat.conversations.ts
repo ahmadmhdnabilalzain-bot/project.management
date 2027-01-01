@@ -4,20 +4,20 @@ import { canStartConversation } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { chatNotFound, chatTargetInvalid, partyNotReachable } from './chat.errors.js';
 import { newDirectMessageLimits, takeFromLimits } from './chat.limits.js';
-import { takesMyWriting } from './chat.channel.repository.js';
 import type { ChatViewer } from './chat.model.js';
 import { callerParty, partyOf } from './chat.reach.js';
-import { membersAsPeople, peopleWhoChat, type ProjectPerson } from './chat.people.js';
+import { peopleWhoChat, type ProjectPerson } from './chat.people.js';
 import {
+  type Counterpart,
   findMine,
   findMyDirectMessage,
   insertDirectMessage,
   listMine,
   markRead,
   type MyConversation,
-  otherMembers,
 } from './chat.repository.js';
 
 export interface ConversationDeps {
@@ -42,9 +42,21 @@ export class ChatConversations {
       .map(toPerson);
   }
 
-  async list(tx: TenantTransaction, viewer: ChatViewer): Promise<ChatConversation[]> {
-    const rows = await listMine(tx, viewer);
-    return this.describe(tx, viewer, rows);
+  async list(
+    tx: TenantTransaction,
+    viewer: ChatViewer,
+    page: { readonly limit: number; readonly after?: InstantPosition | undefined },
+  ): Promise<ConversationPage> {
+    const rows = await listMine(tx, viewer, page);
+    const shown = rows.slice(0, page.limit);
+    const last = shown.at(-1);
+    return {
+      items: shown.map(describe),
+      next:
+        rows.length > page.limit && last !== undefined
+          ? { at: last.position, id: last.conversation.id }
+          : null,
+    };
   }
 
   async get(
@@ -54,7 +66,7 @@ export class ChatConversations {
   ): Promise<ChatConversation> {
     const row = await findMine(tx, viewer, conversationId);
     if (row === undefined) throw chatNotFound();
-    return this.one(tx, viewer, row);
+    return describe(row);
   }
 
   async openDirectMessage(
@@ -68,7 +80,7 @@ export class ChatConversations {
     if (target === undefined || target.userId === viewer.userId) throw chatTargetInvalid();
     const existing = await findMyDirectMessage(tx, viewer, target);
     if (existing !== undefined) {
-      const conversation = await this.one(tx, viewer, existing);
+      const conversation = describe(existing);
       if (conversation.readOnly) throw chatTargetInvalid();
       return { created: false, conversation };
     }
@@ -104,51 +116,32 @@ export class ChatConversations {
     await markRead(tx, viewer, conversationId, Math.min(lastReadSeq, row.conversation.nextSeq - 1));
     return this.get(tx, viewer, conversationId);
   }
-
-  private async one(
-    tx: TenantTransaction,
-    viewer: ChatViewer,
-    row: MyConversation,
-  ): Promise<ChatConversation> {
-    const [described] = await this.describe(tx, viewer, [row]);
-    if (described === undefined) throw chatNotFound();
-    return described;
-  }
-
-  private async describe(
-    tx: TenantTransaction,
-    viewer: ChatViewer,
-    rows: readonly MyConversation[],
-  ): Promise<ChatConversation[]> {
-    const described: ChatConversation[] = [];
-    // In turn: a transaction holds one connection.
-    for (const { conversation, lastReadSeq } of rows) {
-      const isDm = conversation.kind === 'dm';
-      const others = isDm ? await otherMembers(tx, viewer, conversation.id) : [];
-      const people = await membersAsPeople(tx, viewer.projectId, others);
-      const other = people.get(others[0]?.userId ?? '');
-      const lastSeq = conversation.nextSeq - 1;
-      const unread = lastSeq - lastReadSeq;
-      const writable = isDm ? other?.live === true : await takesMyWriting(tx, conversation.id);
-      described.push({
-        id: conversation.id,
-        kind: isDm ? 'dm' : 'channel',
-        title: conversation.title,
-        counterpart: other === undefined ? null : toCounterpart(other),
-        readOnly: conversation.state !== 'open' || !writable,
-        lastSeq,
-        lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
-        lastReadSeq,
-        unread: Math.min(unread, CHAT_UNREAD_CAP),
-        unreadCapped: unread > CHAT_UNREAD_CAP,
-        lastChangeNo: conversation.nextChangeNo - 1,
-      });
-    }
-    return described;
-  }
 }
 
-const toCounterpart = ({
-  live: _live,
-  ...person
-}: ProjectPerson & { readonly live: boolean }): ChatPerson => toPerson(person);
+export interface ConversationPage {
+  readonly items: ChatConversation[];
+  readonly next: InstantPosition | null;
+}
+
+function describe(row: MyConversation): ChatConversation {
+  const { conversation, lastReadSeq, counterpart } = row;
+  const isDm = conversation.kind === 'dm';
+  const lastSeq = conversation.nextSeq - 1;
+  const unread = lastSeq - lastReadSeq;
+  return {
+    id: conversation.id,
+    kind: isDm ? 'dm' : 'channel',
+    title: conversation.title,
+    counterpart: counterpart === null ? null : toCounterpart(counterpart),
+    readOnly:
+      conversation.state !== 'open' || !(isDm ? counterpart?.live === true : row.takesMyWriting),
+    lastSeq,
+    lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
+    lastReadSeq,
+    unread: Math.min(unread, CHAT_UNREAD_CAP),
+    unreadCapped: unread > CHAT_UNREAD_CAP,
+    lastChangeNo: conversation.nextChangeNo - 1,
+  };
+}
+
+const toCounterpart = ({ live: _live, ...person }: Counterpart): ChatPerson => person;

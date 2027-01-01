@@ -13,6 +13,8 @@ import {
   listChatConversationsRoute,
   listChatMessagesRoute,
   listChatRecipientsRoute,
+  type ListConversationsQuery,
+  listConversationsQuerySchema,
   listMessagesQuerySchema,
   type ListMessagesQuery,
   markChatReadRoute,
@@ -31,6 +33,8 @@ import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/r
 import { Database } from '../../platform/database/database.js';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../platform/idempotency/index.js';
@@ -43,6 +47,7 @@ import { chatResource } from './chat.resource.js';
 import { asViewer, limited, viewerOf } from './chat.viewer.js';
 
 const idPipe = new ZodValidationPipe(idParamSchema);
+const CONVERSATIONS = instantList('chat-conversations', 'activity desc,id asc');
 
 /** HTTP transport of chat: identify the caller, open the scope, call the service. */
 @Controller()
@@ -52,6 +57,7 @@ export class ChatController {
     @Inject(ChatConversations) private readonly conversations: ChatConversations,
     @Inject(ChatMessages) private readonly messages: ChatMessages,
     @Inject(ChatCommands) private readonly commands: ChatCommands,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
 
   @Route(listChatRecipientsRoute)
@@ -72,11 +78,21 @@ export class ChatController {
   async list(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(listConversationsQuerySchema)) query: ListConversationsQuery,
   ): Promise<ChatConversationListResponse> {
+    // Bound to the tenant, the project and the person: another's cursor is refused.
+    const viewer = viewerOf(request, projectId);
+    const scope = listScope(viewer.tenantId, { ...query, projectId, userId: viewer.userId });
+    const after =
+      query.cursor === undefined
+        ? undefined
+        : this.cursors.decode(CONVERSATIONS, scope, query.cursor);
+    const page = await asViewer(this.database, viewer, (tx) =>
+      this.conversations.list(tx, viewer, { limit: query.limit, after }),
+    );
     return {
-      items: await this.scoped(request, projectId, (tx, viewer) =>
-        this.conversations.list(tx, viewer),
-      ),
+      items: page.items,
+      nextCursor: page.next === null ? null : this.cursors.encode(CONVERSATIONS, scope, page.next),
     };
   }
 

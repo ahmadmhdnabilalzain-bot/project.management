@@ -1,8 +1,18 @@
 /** Conversations and memberships. Row security shows the caller their own only. */
 import { randomUUID } from 'node:crypto';
+import type { ChatPerson } from '@pm/contracts';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
-import { chatConversations, chatMembers } from '../../platform/database/schema/index.js';
+import { alias } from 'drizzle-orm/pg-core';
+import {
+  chatConversations,
+  chatMembers,
+  organisations,
+  participants,
+  projectMembers,
+  users,
+} from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { ChatViewer } from './chat.model.js';
 
 export type ConversationRow = typeof chatConversations.$inferSelect;
@@ -10,6 +20,17 @@ export type ConversationRow = typeof chatConversations.$inferSelect;
 export interface MyConversation {
   readonly conversation: ConversationRow;
   readonly lastReadSeq: number;
+  /** The other person of a direct message, as they stand now; `null` for a channel. */
+  readonly counterpart: Counterpart | null;
+  /** A channel may hold its reader silent (ADR-0005 Amendment 10); `true` for a direct message. */
+  readonly takesMyWriting: boolean;
+  /** Where the conversation stands in the list, as its cursor carries it. */
+  readonly position: string;
+}
+
+export interface Counterpart extends ChatPerson {
+  /** They can still be written to: their seat, their account and their company are all active. */
+  readonly live: boolean;
 }
 
 /** A person in one company: who a direct message belongs to, so a move opens a new one. */
@@ -32,19 +53,100 @@ const mine = (viewer: ChatViewer) =>
     isNull(chatMembers.leftAt),
   );
 
+const otherMember = alias(chatMembers, 'other_member');
+
+/** The last message, or the beginning of a conversation that has none. */
+const activity = sql`coalesce(${chatConversations.lastMessageAt}, ${chatConversations.createdAt})`;
+const position = sql<string>`to_char(${activity} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+/** A person's seat for that company: live if any row of it is. */
+const seatState = sql`(
+  select bool_or(${projectMembers.deletedAt} is null) as live from ${projectMembers}
+   where ${projectMembers.tenantId} = ${otherMember.tenantId}
+     and ${projectMembers.projectId} = ${otherMember.projectId}
+     and ${projectMembers.userId} = ${otherMember.userId}
+     and ${projectMembers.participantId} = ${otherMember.participantId}
+) as "seat"`;
+
+/** One statement for any number of conversations: theirs, and who is on the other side. */
 function myConversations(tx: TenantTransaction, viewer: ChatViewer) {
   return tx
-    .select({ conversation: chatConversations, lastReadSeq: chatMembers.lastReadSeq })
+    .select({
+      conversation: chatConversations,
+      lastReadSeq: chatMembers.lastReadSeq,
+      position,
+      takesMyWriting: sql<boolean>`case when ${chatConversations.kind} = 'channel'
+        then chat_channel_takes_writing(${chatConversations.id}) else true end`,
+      userId: users.id,
+      name: users.displayName,
+      organisationName: organisations.legalNameEn,
+      organisationNameAr: organisations.legalNameAr,
+      partyType: participants.partyType,
+      live: sql<boolean>`"seat".live and ${users.deletedAt} is null
+        and ${participants.status} = 'active' and ${participants.accessMode} = 'user'`,
+      seated: sql<boolean | null>`"seat".live`,
+    })
     .from(chatConversations)
-    .innerJoin(chatMembers, mine(viewer));
+    .innerJoin(chatMembers, mine(viewer))
+    .leftJoin(
+      otherMember,
+      and(
+        eq(chatConversations.kind, 'dm'),
+        eq(otherMember.conversationId, chatConversations.id),
+        ne(otherMember.userId, viewer.userId),
+      ),
+    )
+    .leftJoin(users, eq(users.id, otherMember.userId))
+    .leftJoin(participants, eq(participants.id, otherMember.participantId))
+    .leftJoin(organisations, eq(organisations.id, participants.organisationId))
+    .leftJoinLateral(seatState, sql`true`);
 }
 
-/** The newest first. A project has few conversations per person, so there are no pages yet. */
-export function listMine(tx: TenantTransaction, viewer: ChatViewer): Promise<MyConversation[]> {
-  return myConversations(tx, viewer).orderBy(
-    sql`coalesce(${chatConversations.lastMessageAt}, ${chatConversations.createdAt}) desc`,
-    chatConversations.id,
-  );
+type Row = Awaited<ReturnType<typeof myConversations>>[number];
+
+function toMine(row: Row): MyConversation {
+  const { conversation, lastReadSeq, userId, name, organisationName, partyType } = row;
+  // No seat row at all: the person is not shown, as for anyone never on the project.
+  const known =
+    row.seated !== null &&
+    userId !== null &&
+    name !== null &&
+    organisationName !== null &&
+    partyType !== null;
+  return {
+    conversation,
+    lastReadSeq,
+    position: row.position,
+    takesMyWriting: row.takesMyWriting,
+    counterpart: known
+      ? {
+          userId,
+          name,
+          organisationName,
+          organisationNameAr: row.organisationNameAr,
+          partyType,
+          live: row.live,
+        }
+      : null,
+  };
+}
+
+/** The newest first, from `after`; one more row than asked tells whether another page exists. */
+export async function listMine(
+  tx: TenantTransaction,
+  viewer: ChatViewer,
+  { limit, after }: { readonly limit: number; readonly after?: InstantPosition | undefined },
+): Promise<MyConversation[]> {
+  const past =
+    after === undefined
+      ? undefined
+      : sql`(${activity} < ${after.at}::timestamptz
+          or (${activity} = ${after.at}::timestamptz and ${chatConversations.id} > ${after.id}))`;
+  const rows = await myConversations(tx, viewer)
+    .where(past)
+    .orderBy(sql`${activity} desc`, chatConversations.id)
+    .limit(limit + 1);
+  return rows.map(toMine);
 }
 
 export async function findMine(
@@ -53,7 +155,7 @@ export async function findMine(
   conversationId: string,
 ): Promise<MyConversation | undefined> {
   const [row] = await myConversations(tx, viewer).where(eq(chatConversations.id, conversationId));
-  return row;
+  return row && toMine(row);
 }
 
 export async function findMyDirectMessage(
@@ -64,7 +166,7 @@ export async function findMyDirectMessage(
   const [row] = await myConversations(tx, viewer).where(
     eq(chatConversations.dmKey, dmKeyOf(viewer, other)),
   );
-  return row;
+  return row && toMine(row);
 }
 
 /** Takes the conversation's row until the transaction ends: its counters are gapless. */
@@ -78,19 +180,6 @@ export async function lockConversation(
     .where(eq(chatConversations.id, conversationId))
     .for('no key update');
   return row;
-}
-
-export function otherMembers(
-  tx: TenantTransaction,
-  viewer: ChatViewer,
-  conversationId: string,
-): Promise<{ userId: string; participantId: string }[]> {
-  return tx
-    .select({ userId: chatMembers.userId, participantId: chatMembers.participantId })
-    .from(chatMembers)
-    .where(
-      and(eq(chatMembers.conversationId, conversationId), ne(chatMembers.userId, viewer.userId)),
-    );
 }
 
 /** The founder's row goes in first, in its own statement, and admits the other person. */

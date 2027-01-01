@@ -24,7 +24,7 @@ import {
 import { keyPort } from './support/signature-commit.js';
 
 /** Chat through its routes, as people who really sign in: each party, and those refused. */
-beforeAll(startChatSession);
+beforeAll(() => startChatSession());
 afterAll(stopChatSession);
 
 const edit = (who: Signed, message: string, version: number, body: string) =>

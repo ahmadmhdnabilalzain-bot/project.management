@@ -1,7 +1,7 @@
 /** A channel's rows. Row security shows them to members; the triggers say who may write which. */
 import { randomUUID } from 'node:crypto';
 import type { ChatMember } from '@pm/contracts';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { chatConversations, chatMembers } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ChatViewer } from './chat.model.js';
@@ -29,17 +29,6 @@ const toRow = ({ leftAt, role, ...seat }: Seat & { role: string; leftAt: Date | 
 
 const ofMember = (conversationId: string, userId: string) =>
   and(eq(chatMembers.conversationId, conversationId), eq(chatMembers.userId, userId));
-
-/** False when a contractor is held silent: every consultant left a channel the client is in. */
-export async function takesMyWriting(
-  tx: TenantTransaction,
-  conversationId: string,
-): Promise<boolean> {
-  const { rows } = await tx.execute<{ takes: boolean }>(
-    sql`select chat_channel_takes_writing(${conversationId}::uuid) as takes`,
-  );
-  return rows[0]?.takes === true;
-}
 
 /** The founder's row goes in first, in its own statement: it admits the others. */
 export async function insertChannel(

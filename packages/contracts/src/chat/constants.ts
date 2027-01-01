@@ -9,6 +9,8 @@ export const CHAT_PAGE_DEFAULT = 50;
 export const CHAT_CHANNEL_FOUNDERS_MAX = 100;
 export const CHAT_CHANNEL_TITLE_MAX = 120;
 export const CHAT_MEMBER_ROLES = ['member', 'admin'] as const;
+export const CHAT_LIST_MAX = 200;
+export const CHAT_LIST_DEFAULT = 50;
 
 export const CHAT_KINDS = ['dm', 'channel'] as const;
 

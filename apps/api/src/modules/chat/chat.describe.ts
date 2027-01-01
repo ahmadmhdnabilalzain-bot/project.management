@@ -10,7 +10,7 @@ import type { EventLogger } from '../../platform/events/observability/ports.js';
 import type { SeatPrincipal } from '../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../platform/notifications/ports.js';
 import { seatReader } from '../platform/notifications/seat-reader.js';
-import { membersAsPeople, peopleWhoChat } from './chat.people.js';
+import { membersAsPeople, peopleWhoReadChat } from './chat.people.js';
 
 const TYPE_LABELS = { en: 'Message', ar: 'رسالة' } as const;
 
@@ -69,8 +69,8 @@ export function describeChats(
   ) =>
     database.withScope(seat.scope, async (tx) => {
       const projectId = seat.scope.projectId ?? '';
-      const chats = await peopleWhoChat(tx, projectId);
-      if (!chats.some((person) => person.userId === userId)) return [];
+      const readers = await peopleWhoReadChat(tx, projectId);
+      if (!readers.some((person) => person.userId === userId)) return [];
       const rows = await conversationsOf(tx, projectId, ids);
       const direct = rows.filter((row) => row.kind === 'dm').map((row) => row.id);
       const names = await counterparts(tx, projectId, userId, direct);
@@ -83,7 +83,8 @@ export function describeChats(
           title: name,
           status: row.state,
           dueDate: null,
-          deepLink: `/projects/${projectId}/chat/${row.id}`,
+          // The project page until the chat screens exist (M21-4b).
+          deepLink: `/projects/${projectId}`,
         };
         return [row.id, shown] as const;
       });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LIST_CURSOR_MAX } from '../route-contract.js';
 import {
   CHAT_BODY_MAX,
   CHAT_CHANNEL_FOUNDERS_MAX,
@@ -6,6 +7,8 @@ import {
   CHAT_MEMBER_ROLES,
   CHAT_FORBIDDEN_CHARACTERS,
   CHAT_KINDS,
+  CHAT_LIST_DEFAULT,
+  CHAT_LIST_MAX,
   CHAT_PAGE_DEFAULT,
   CHAT_PAGE_MAX,
 } from './constants.js';
@@ -99,8 +102,16 @@ export const chatConversationSchema = z.object({
 });
 export type ChatConversation = z.infer<typeof chatConversationSchema>;
 
+export const listConversationsQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(CHAT_LIST_MAX).default(CHAT_LIST_DEFAULT),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
+});
+export type ListConversationsQuery = z.infer<typeof listConversationsQuerySchema>;
+
 export const chatConversationListResponseSchema = z.object({
   items: z.array(chatConversationSchema),
+  /** Send it back to read the next page; `null` on the last. */
+  nextCursor: z.string().nullable(),
 });
 export type ChatConversationListResponse = z.infer<typeof chatConversationListResponseSchema>;
 
