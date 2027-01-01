@@ -58,7 +58,7 @@ export function ReviewPage() {
           {entries.map((entry) => (
             <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="flex flex-col">
-                <bdi className="font-medium">{who(entry)}</bdi>
+                <bdi className="self-start font-medium">{who(entry)}</bdi>
                 <span className="flex flex-wrap gap-x-3 text-sm text-text-muted">
                   <bdi>{names.company(entry.employerOrganisationId)}</bdi>
                   <bdi>{what(entry)}</bdi>

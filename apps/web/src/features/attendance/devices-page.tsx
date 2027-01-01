@@ -112,7 +112,7 @@ export function DevicesPage() {
           {items.map((device) => (
             <li key={device.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="flex flex-col">
-                <bdi className="font-medium">{device.name}</bdi>
+                <bdi className="self-start font-medium">{device.name}</bdi>
                 <span className="flex flex-wrap items-center gap-x-3 text-sm text-text-muted">
                   <Badge tone={TONES[device.status]}>{t(`devices.status.${device.status}`)}</Badge>
                   <bdi>{t(`devices.kinds.${device.kind}`)}</bdi>
