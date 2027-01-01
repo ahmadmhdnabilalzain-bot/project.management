@@ -16,6 +16,7 @@ import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import { noteHandover } from './handover.audit.js';
 import { attestationExists, handoverNotFound } from './handover.errors.js';
+import { holdCertification } from './handover.gate-lock.js';
 import { ProjectCompanies } from './handover.parties.js';
 import { handoverAttestation } from './persistence/schema.js';
 
@@ -87,6 +88,7 @@ export class HandoverAttestationService {
     attestationId: string,
   ): Promise<HandoverAttestation> {
     await this.deps.access.require(tx, caller, 'toc:approve');
+    await holdCertification(tx, caller);
     const [row] = await tx
       .update(handoverAttestation)
       .set({ revokedBy: caller.principal.userId, revokedAt: this.deps.clock.now() })

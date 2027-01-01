@@ -5,6 +5,7 @@ import {
   type ProblemCode,
 } from '@pm/contracts';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import type { GateRefusal } from './toc/domain/gate.js';
 
 const refuse = (code: ProblemCode | HandoverProblemCode, status: number, message: string) =>
   new DomainError(code, status, message);
@@ -29,6 +30,33 @@ export const asBuiltRequired = () =>
     HANDOVER_PROBLEM_CODES.closeoutAsBuiltRequired,
     'Link a published as-built revision of the drawing register.',
   );
+export const gateRefused = (refusal: GateRefusal) =>
+  new DomainError(refusal.code, 422, 'The taking over is not ready.', {
+    clientParams: refusal.params,
+  });
+export const completionDateInvalid = (reason: 'missing' | 'future' | 'before_project_start') =>
+  new DomainError(
+    HANDOVER_PROBLEM_CODES.tocCompletionDateInvalid,
+    422,
+    'The date of completion is missing or not accepted.',
+    { clientParams: { reason } },
+  );
+export const tocIssuerNotResolved = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.tocIssuerNotResolved,
+    'The main contract names no Engineer to certify the taking over.',
+  );
+export const tocNoDecider = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.tocNoDecider,
+    'Nobody can take the next step. Who recommends does not also certify, so a second person is needed.',
+  );
+export const tocScopeOverlap = () =>
+  rule(HANDOVER_PROBLEM_CODES.tocScopeOverlap, 'A certificate is already open or certified.');
+export const tocNotEditable = () =>
+  rule(HANDOVER_PROBLEM_CODES.tocNotEditable, 'The certificate cannot be changed as it stands.');
+export const tocNotWithdrawable = () =>
+  rule(HANDOVER_PROBLEM_CODES.tocNotWithdrawable, 'The inspection has already begun.');
 export const noContractor = () =>
   rule(
     HANDOVER_PROBLEM_CODES.closeoutNoContractor,

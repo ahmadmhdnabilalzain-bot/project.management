@@ -211,3 +211,4 @@ export {
   handoverSettings,
   closeoutWaiver,
 } from '../../../modules/handover/persistence/schema.js';
+export { toc, tocOutstandingItem, tocSigningRecord } from '../../../modules/handover/persistence/toc-schema.js';

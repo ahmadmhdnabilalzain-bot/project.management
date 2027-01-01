@@ -6,8 +6,6 @@
 import type { TocGateCode } from '@pm/contracts';
 import type { Attestation, MeterInputs } from '../../domain/meter.js';
 
-const NAMED_ITEMS_MAX = 20;
-
 interface Count {
   readonly met: number;
   readonly total: number;
@@ -20,13 +18,11 @@ export interface GateInputs {
     | { readonly kept: true; readonly holdPoints: Count; readonly criticalSnags: Count }
     | { readonly kept: false };
   readonly attested: ReadonlySet<Attestation>;
-  /** The required items that are neither accepted nor waived. */
-  readonly openItems: readonly { readonly ref: string; readonly status: string }[];
 }
 
 export interface GateRefusal {
   readonly code: TocGateCode;
-  readonly params: Readonly<Record<string, unknown>>;
+  readonly params: Readonly<Record<string, number>>;
 }
 
 const refuse = (code: TocGateCode, params: GateRefusal['params'] = {}): GateRefusal => ({
@@ -48,15 +44,13 @@ function quality({ quality, attested }: GateInputs): GateRefusal | null {
   return null;
 }
 
-function closeoutPackage({ package: items, attested, openItems }: GateInputs): GateRefusal | null {
+function closeoutPackage({ package: items, attested }: GateInputs): GateRefusal | null {
   if (items.total === 0) {
     return attested.has('package_not_required') ? null : refuse('CLOSEOUT_CHECKLIST_EMPTY');
   }
   if (items.met >= items.total) return null;
-  return refuse('CLOSEOUT_ITEMS_OPEN', {
-    openCount: items.total - items.met,
-    items: openItems.slice(0, NAMED_ITEMS_MAX).map(({ ref, status }) => ({ ref, status })),
-  });
+  // The meter names them; the problem carries the count.
+  return refuse('CLOSEOUT_ITEMS_OPEN', { openCount: items.total - items.met });
 }
 
 function authority({ authority: outputs, attested }: GateInputs): GateRefusal | null {

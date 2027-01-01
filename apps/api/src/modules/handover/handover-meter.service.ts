@@ -3,7 +3,6 @@
  * stored: the answer is worked out in the caller's transaction, from what it may see.
  */
 import { HANDOVER_BLOCKING_MAX, type HandoverBlocking, type HandoverMeter } from '@pm/contracts';
-import { isNull } from 'drizzle-orm';
 import type {
   AuthorityOutputs,
   AuthorityOutputsReading,
@@ -11,17 +10,11 @@ import type {
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
-import {
-  ATTESTATION_OF,
-  type Attestation,
-  measure,
-  type Meter,
-  type MeterComponent,
-} from './domain/meter.js';
+import { ATTESTATION_OF, measure, type Meter, type MeterComponent } from './domain/meter.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import type { HandoverSettingsService } from './handover-settings.service.js';
 import { ProjectCompanies } from './handover.parties.js';
-import { handoverAttestation } from './persistence/schema.js';
+import { standingAttestations } from './handover-attestation.reader.js';
 
 export interface HandoverMeterDependencies {
   readonly access: Pick<HandoverAccess, 'require'>;
@@ -106,7 +99,7 @@ export class HandoverMeterService {
         },
         // The quality module keeps no hold point or critical snag yet.
         quality: { kept: false },
-        attested: await this.standing(tx),
+        attested: await standingAttestations(tx),
       },
       {
         authority: settings.weightAuthorityBps,
@@ -135,13 +128,5 @@ export class HandoverMeterService {
       blocking: blocking.slice(0, HANDOVER_BLOCKING_MAX),
       truncated: blocking.length > HANDOVER_BLOCKING_MAX,
     };
-  }
-
-  private async standing(tx: TenantTransaction): Promise<ReadonlySet<Attestation>> {
-    const rows = await tx
-      .select({ kind: handoverAttestation.kind })
-      .from(handoverAttestation)
-      .where(isNull(handoverAttestation.revokedAt));
-    return new Set(rows.map((row) => row.kind as Attestation));
   }
 }

@@ -38,6 +38,7 @@ import {
   itemNotEditable,
   noContractor,
 } from './handover.errors.js';
+import { holdCertification } from './handover.gate-lock.js';
 import { closeoutItem, CLOSEOUT_ITEM_RECORD_TYPE } from './persistence/schema.js';
 
 export const CLOSEOUT_SERIES = 'CLO';
@@ -89,6 +90,7 @@ export class CloseoutItemService {
     const providerOrgId = input.providerOrgId ?? (await this.defaultProvider(tx, caller));
     assertCompanies(context.companies, { ...input, providerOrgId });
     if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
+    await holdCertification(tx, caller);
     assertNotItsOwnJudge(
       context.viewer,
       { reviewerOrgId: input.reviewerOrgId ?? undefined, dueOn: input.dueOn ?? undefined },
@@ -123,6 +125,7 @@ export class CloseoutItemService {
     const context = await this.context(tx, caller);
     const providerOrgId = await this.defaultProvider(tx, caller);
     if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
+    await holdCertification(tx, caller);
     await repository.lockChecklist(tx, caller.projectId);
     const existing = await repository.existingStandardKeys(tx);
     const missing = STANDARD_ITEMS.filter((item) => !existing.has(item.key));
@@ -147,6 +150,7 @@ export class CloseoutItemService {
     input: UpdateCloseoutItem,
     expectedRowVersion: number,
   ): Promise<CloseoutItemDetail> {
+    if (input.required !== undefined) await holdCertification(tx, caller);
     const item = await this.lockSeen(tx, caller, itemId, expectedRowVersion);
     const context = await this.context(tx, caller);
     const { required, providerOrgId, ...fields } = input;
@@ -212,6 +216,7 @@ export class CloseoutItemService {
     input: CloseoutApplicability,
     expectedRowVersion: number,
   ): Promise<CloseoutItemDetail> {
+    await holdCertification(tx, caller);
     const item = await this.lockSeen(tx, caller, itemId, expectedRowVersion);
     await this.deps.access.require(tx, caller, 'closeout:approve', item);
     const allowed = input.applies ? item.status === 'not_applicable' : isEditable(item.status);

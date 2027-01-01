@@ -9,7 +9,6 @@ const gate = (over: Partial<GateInputs> = {}): GateInputs => ({
   package: { met: 3, total: 3, waived: 0 },
   quality: { kept: true, holdPoints: { met: 1, total: 1 }, criticalSnags: { met: 1, total: 1 } },
   attested: new Set<Attestation>(),
-  openItems: [],
   ...over,
 });
 
@@ -26,7 +25,6 @@ describe('what refuses the taking over (design 5.4)', () => {
         criticalSnags: { met: 1, total: 4 },
       },
       package: { met: 1, total: 3, waived: 0 },
-      openItems: [{ ref: 'CLO-1', status: 'draft' }],
       authority: { met: 0, total: 1, verified: true },
     });
 
@@ -51,20 +49,15 @@ describe('what refuses the taking over (design 5.4)', () => {
     expect(firstRefusal({ ...unkept, attested: new Set(['quality_records']) })).toBeNull();
   });
 
-  it('tells an empty package from an unfinished one, naming at most twenty items', () => {
+  it('tells an empty package from an unfinished one', () => {
     const empty = gate({ package: { met: 0, total: 0, waived: 0 } });
-    const open = Array.from({ length: 25 }, (_, n) => ({
-      ref: `CLO-${String(n)}`,
-      status: 'draft',
-    }));
 
     expect(firstRefusal(empty)).toEqual({ code: 'CLOSEOUT_CHECKLIST_EMPTY', params: {} });
     expect(firstRefusal({ ...empty, attested: new Set(['package_not_required']) })).toBeNull();
-    const refusal = firstRefusal(
-      gate({ package: { met: 0, total: 25, waived: 0 }, openItems: open }),
-    );
-    expect(refusal).toMatchObject({ code: 'CLOSEOUT_ITEMS_OPEN', params: { openCount: 25 } });
-    expect(refusal?.params['items']).toHaveLength(20);
+    expect(firstRefusal(gate({ package: { met: 0, total: 25, waived: 0 } }))).toEqual({
+      code: 'CLOSEOUT_ITEMS_OPEN',
+      params: { openCount: 25 },
+    });
   });
 
   it('asks for the authority outputs, then for their verification or an attestation', () => {
@@ -105,7 +98,6 @@ describe('what refuses the taking over (design 5.4)', () => {
               firstRefusal({
                 ...inputs,
                 quality: { kept: false },
-                openItems: [],
               }) === null;
             expect(passes, JSON.stringify([inputs, mask])).toBe(
               measure(inputs, WEIGHTS).blockingCount === 0,

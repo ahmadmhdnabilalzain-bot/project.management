@@ -23,7 +23,7 @@ export const ITEMS = `${BASE}/closeout-items`;
 
 type Fixture = Awaited<ReturnType<typeof startWorkflowPostgres>>;
 export let fixture: Fixture;
-let app: StartedAuthApp;
+export let app: StartedAuthApp;
 
 export const who = {} as Record<
   'contractor' | 'rival' | 'director' | 'lead' | 'surveyor' | 'stranger' | 'representative',
@@ -37,7 +37,7 @@ export const run = <Row extends object = Record<string, unknown>>(
   values: unknown[] = [],
 ) => fixture.adminPool.query<Row>(text, values);
 
-async function browserOf(person: Person): Promise<Browser> {
+export async function browserOf(person: Person): Promise<Browser> {
   const known = browsers.get(person);
   if (known !== undefined) return known;
   const browser = new Browser(app);
@@ -120,7 +120,10 @@ async function company(person: Person, partyType: string, role: string, name: st
 }
 
 /** Seeds the project before the tests of a file and stops everything after them. */
-export function useHandoverProject(host: 'director' | 'lead' = 'director'): void {
+export function useHandoverProject(
+  host: 'director' | 'lead' = 'director',
+  env: Record<string, string> = {},
+): void {
   beforeAll(async () => {
     fixture = await startWorkflowPostgres();
     await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
@@ -166,7 +169,7 @@ export function useHandoverProject(host: 'director' | 'lead' = 'director'): void
      values ($1, $2, $3, $4, 'nominated_subcontractor', 'active', 'record_only')`,
       [randomUUID(), TENANT, PROJECT, subcontractor],
     );
-    app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
+    app = await startAuthApp(env, undefined, fixture.createAppDatabase(4));
   }, 240_000);
 
   afterAll(async () => {

@@ -34,6 +34,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.mandatoryApprovalMissing]: 'Authority Approval Missing',
   [HANDOVER_PROBLEM_CODES.authorityOutputsUnverified]: 'Authority Outputs Not Verified',
   [HANDOVER_PROBLEM_CODES.tocIssuerNotResolved]: 'No Engineer To Certify',
+  [HANDOVER_PROBLEM_CODES.tocNoDecider]: 'Nobody To Take The Next Step',
   [HANDOVER_PROBLEM_CODES.tocScopeOverlap]: 'Certificate Already Open',
   [HANDOVER_PROBLEM_CODES.tocNotEditable]: 'Certificate Cannot Be Changed',
   [HANDOVER_PROBLEM_CODES.tocNotWithdrawable]: 'Certificate Cannot Be Withdrawn',

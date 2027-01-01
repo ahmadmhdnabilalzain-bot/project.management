@@ -35,6 +35,7 @@ export const HANDOVER_PROBLEM_CODES = {
   /** A taking over with authority outputs neither verified nor attested. */
   authorityOutputsUnverified: 'AUTHORITY_OUTPUTS_UNVERIFIED',
   /** The contract form needs an Engineer and the main contract names none. */
+  tocNoDecider: 'TOC_NO_DECIDER',
   tocIssuerNotResolved: 'TOC_ISSUER_NOT_RESOLVED',
   /** Another certificate of the same scope is open or certified. */
   tocScopeOverlap: 'TOC_SCOPE_OVERLAP',

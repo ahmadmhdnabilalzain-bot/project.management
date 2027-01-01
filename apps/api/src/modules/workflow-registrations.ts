@@ -13,6 +13,7 @@ import {
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
 import { handoverRegistrations } from './handover/review/closeout-review.registration.js';
+import { tocRegistration } from './handover/toc/toc.registration.js';
 import {
   buildInspectionWorkflow,
   inspectionRegistration,
@@ -36,6 +37,7 @@ const registrations = (
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
   ...handoverRegistrations(),
+  tocRegistration(),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

@@ -5,6 +5,7 @@ import { organisations, participants } from '../../platform/database/schema/inde
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 interface Appointment {
+  readonly participantId: string;
   readonly organisationId: string;
   readonly partyType: string;
   readonly partyClass: string;
@@ -27,6 +28,7 @@ export class ProjectCompanies {
   static async of(tx: TenantTransaction, projectId: string): Promise<ProjectCompanies> {
     const rows = await tx
       .select({
+        participantId: participants.id,
         organisationId: participants.organisationId,
         partyType: participants.partyType,
         partyClass: participants.partyClass,
@@ -40,6 +42,7 @@ export class ProjectCompanies {
       .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)))
       .orderBy(participants.createdAt, participants.id);
     const appointments = rows.map((row) => ({
+      participantId: row.participantId,
       organisationId: row.organisationId,
       partyType: row.partyType,
       partyClass: row.partyClass,
@@ -97,6 +100,39 @@ export class ProjectCompanies {
       !this.isContractorSide(organisationId) &&
       this.any(organisationId, (a) => a.active && a.signsIn)
     );
+  }
+
+  /** The company behind an appointment, as a contract names it. */
+  organisationOf(participantId: string): string | null {
+    const found = this.appointments.find((a) => a.participantId === participantId);
+    return found?.organisationId ?? null;
+  }
+
+  /** The appointment of the developer, who takes over where no contract says otherwise. */
+  developerParticipant(): string | null {
+    const found = this.appointments.find((a) => a.active && a.partyType === 'developer');
+    return found?.participantId ?? null;
+  }
+
+  isMainContractor(organisationId: string): boolean {
+    return this.any(organisationId, (a) => a.active && a.partyType === 'main_contractor');
+  }
+
+  /** Who inspects for a taking over: the supervision consultant, else the lead consultant. */
+  inspectingConsultant(): string | null {
+    for (const partyType of [...REVIEWER_ORDER].reverse()) {
+      const found = this.appointments.find(
+        (a) => a.partyType === partyType && this.mayReview(a.organisationId),
+      );
+      if (found !== undefined) return found.organisationId;
+    }
+    return null;
+  }
+
+  /** The developer's companies with a seat, who may read what was signed. */
+  developers(): string[] {
+    const found = this.appointments.filter((a) => a.active && a.partyType === 'developer');
+    return found.map((a) => a.organisationId);
   }
 
   waiverApprovers(): string[] {

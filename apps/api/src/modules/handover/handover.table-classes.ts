@@ -10,4 +10,7 @@ export const tableClasses: AreaTableClasses = {
   closeout_waiver: 'WSH',
   handover_attestation: 'WSH',
   handover_settings: 'WSH',
+  toc: 'WSH',
+  toc_outstanding_item: 'WSH',
+  toc_signing_record: 'GRT',
 };

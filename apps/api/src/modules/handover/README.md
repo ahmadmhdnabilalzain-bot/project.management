@@ -52,9 +52,24 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 - Only the host changes the settings, whoever else holds `closeout:admin`. A consultant that hosts
   does the host's tasks without the employer role.
 
+## The taking-over certificate (`toc/`)
+
+- The main contractor creates and requests it; the inspecting consultant inspects, records the date
+  of completion and recommends under a signature; the issuer the contract form names certifies
+  under a signature (`toc/domain/issuer.ts`). The chain is `toc/toc-chain.ts`.
+- The gate (`toc/domain/gate.ts`) reads what the meter reads. It runs at the request and again at
+  certification, under the project's gate lock (`platform/database/project-gate-lock.ts`). A new
+  writer that can leave a taking over less ready takes that lock shared (`handover.gate-lock.ts`),
+  before any row lock.
+- `toc` is read by the whole project. A signature can hang only on a granted record, so
+  `toc_signing_record` (same id) is held by the requester, the consultant, the issuer and the
+  developer.
+- Who recommends does not also certify, so the consultant needs two people where it is the Engineer.
+- A certified or withdrawn certificate is refused any change by the database.
+
 ## When something is refused
 
 Every refusal carries a code (`HANDOVER_PROBLEM_CODES` in `@pm/contracts`). Every change has an
-audit entry with the action `closeout_item.*`, `handover_attestation.*` or
-`handover_settings.changed`. Each authorisation decision is logged as `Authorization decision`,
+audit entry with the action `closeout_item.*`, `handover_attestation.*`,
+`handover_settings.changed` or `toc.*`. Each authorisation decision is logged as `Authorization decision`,
 with the permission and the effect.
