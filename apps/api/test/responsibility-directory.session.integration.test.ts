@@ -143,7 +143,7 @@ describe('what does not belong to this project, or no longer acts on it', () => 
   let gone: string;
 
   beforeAll(async () => {
-    const people = seatsOn(world.run, TENANT);
+    const people = seatsOn((text, values) => world.run(text, values), TENANT);
     const elsewhere = await people.seat(OTHER_PROJECT);
     outsiderParticipant = elsewhere.participantId;
     outsider = new Browser(world.app);
