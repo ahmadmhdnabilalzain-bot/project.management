@@ -88,16 +88,16 @@ export function RequestDialog({
       isOpen
       onClose={onClose}
       title={t(initial ? 'inspection.editTitle' : 'inspection.newTitle')}
-      footer={
+      footer={(dismiss) => (
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={dismiss}>
             {t('inspection.close')}
           </Button>
           <Button type="submit" form={form} disabled={isBusy}>
             {t('inspection.saveDraft')}
           </Button>
         </>
-      }
+      )}
     >
       <form id={form} onSubmit={save} className="flex flex-col gap-3" noValidate>
         {initial === undefined && (

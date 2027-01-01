@@ -18,8 +18,9 @@ export interface DialogProps {
   /**
    * Buttons for the dialog's actions, the main one last: at the inline end, or stacked at full
    * width with the main one on top on a narrow screen. `data-autofocus` marks where focus starts.
+   * A button that only closes takes `dismiss`, which asks before entries are thrown away.
    */
-  readonly footer?: ReactNode;
+  readonly footer?: ReactNode | ((dismiss: () => void) => ReactNode);
   /**
    * `false` while closing could not stop what is under way: no close button, and Escape and the
    * backdrop do nothing. Say in the dialog what is happening, and give a way out if it stalls.
@@ -71,6 +72,7 @@ export function Dialog({
   const descriptionId = useId();
   const guard = useDiscardGuard({ isOpen, isOn: !appliesAtOnce, hasEntries, onClose });
   const wasAsking = useRef(false);
+  const buttons = typeof footer === 'function' ? footer(guard.dismiss) : footer;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -151,9 +153,9 @@ export function Dialog({
           {guard.isAsking && isDismissible ? (
             <DiscardQuestion onKeep={guard.keep} onDiscard={guard.discard} />
           ) : (
-            footer && (
+            buttons && (
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-                {footer}
+                {buttons}
               </div>
             )
           )}

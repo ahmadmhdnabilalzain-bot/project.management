@@ -11,7 +11,7 @@ import {
 } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import * as schema from '../../platform/database/schema/blockers.values.js';
-import { causeOf, dubaiDate } from './blocker.rules.js';
+import { causeOf, dubaiDate, isSameRaise } from './blocker.rules.js';
 import { standingOf } from './blocker.visibility.js';
 
 const member = (partyType: PartyType, authorityKind: string | null = null) => ({
@@ -23,6 +23,22 @@ const member = (partyType: PartyType, authorityKind: string | null = null) => ({
 });
 
 describe('blocker rules', () => {
+  const raise = {
+    blockedOrgId: 'b',
+    reasonCategory: 'other',
+    titleEn: 'Crane',
+    impactLevel: 'work_stopped',
+    source: { kind: 'manual' },
+    discipline: 'mep',
+  } as unknown as Parameters<typeof isSameRaise>[1];
+  // Stored by the version that took the discipline as typed, for exactly the raise above.
+  const AS_TYPED = 'b36f0b3ca5445c0d7516113101a7206f52fc5afdcaab76a19088701a2b6da0cd';
+
+  it('knows its own replay by a fingerprint stored before codes were written in upper case', () => {
+    expect(isSameRaise(AS_TYPED, raise)).toBe(true);
+    expect(isSameRaise(AS_TYPED, { ...raise, discipline: 'civ' })).toBe(false);
+  });
+
   it('dates today by the Emirates calendar', () => {
     expect(dubaiDate(new Date('2026-12-21T19:59:00Z'))).toBe('2026-12-21');
     expect(dubaiDate(new Date('2026-12-21T20:00:00Z'))).toBe('2026-12-22');

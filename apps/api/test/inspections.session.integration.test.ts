@@ -311,7 +311,7 @@ describe('a work inspection, from draft to result', () => {
     expect((await read(developer, id)).actions).toEqual([]);
     const asked = await read(inspector, id);
     expect(asked.actions).toEqual(['accept', 'propose']);
-    expect(asked.counterpartName?.nameEn).not.toBe('');
+    expect(asked.counterpartName?.nameEn ?? '').not.toBe('');
     await ok(act(inspector, id, '/slots', { action: 'propose', ...LATER }));
     expect((await read(engineer, id)).actions).toEqual(['confirm', 'request', 'cancel']);
     await ok(act(engineer, id, '/slots', { action: 'confirm' }));
