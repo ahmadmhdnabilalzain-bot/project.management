@@ -22,6 +22,13 @@ import { InspectionRepository } from './inspections/inspection.repository.js';
 import { InspectionReviewers } from './inspections/inspection.reviewers.js';
 import { InspectionService } from './inspections/inspection.service.js';
 import { InspectionWorkflow } from './inspections/inspection.workflow.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { externalRecordAttachments } from './external-records/external-record.attachments.js';
+import { ExternalRecordController } from './external-records/external-record.controller.js';
+import { ExternalRecordRepository } from './external-records/external-record.repository.js';
+import { ExternalRecordService } from './external-records/external-record.service.js';
+import { Database } from '../../platform/database/database.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
 
 /**
@@ -30,9 +37,35 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [InspectionController, MaterialInspectionController],
+  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  controllers: [InspectionController, MaterialInspectionController, ExternalRecordController],
   providers: [
+    { provide: ExternalRecordRepository, useFactory: () => new ExternalRecordRepository() },
+    {
+      provide: ExternalRecordService,
+      inject: [
+        ExternalRecordRepository,
+        InspectionRepository,
+        QualityNumbering,
+        MoneyGuard,
+        AuditWriter,
+      ],
+      useFactory: (
+        repository: ExternalRecordRepository,
+        inspections: InspectionRepository,
+        numbering: QualityNumbering,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ) =>
+        new ExternalRecordService({
+          repository,
+          inspections,
+          numbering,
+          moneyGuard,
+          audit,
+          clock: systemClock,
+        }),
+    },
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
     { provide: InspectionChecklists, useFactory: () => new BuiltInChecklists() },
     {
@@ -137,9 +170,13 @@ export class QualityModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(Database) private readonly database: Database,
+    @Inject(ExternalRecordRepository) private readonly external: ExternalRecordRepository,
   ) {}
 
   onModuleInit(): void {
     for (const one of inspectionRegistrations(this.inspections)) this.workflows.register(one);
+    this.attachable.register(externalRecordAttachments(this.database, this.external));
   }
 }
