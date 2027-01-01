@@ -272,3 +272,16 @@ export const addOption = (document: EditableDocument, fieldKey: string): Editabl
         : field,
     ),
   }));
+
+/** The part, and the line in it, that a check of the server points at, counted as on screen. */
+export function issuePlace(path: readonly (string | number)[]): {
+  readonly part?: number;
+  readonly line?: number;
+} {
+  const [sectionsName, section, fieldsName, field] = path;
+  if (sectionsName !== 'sections' || typeof section !== 'number') return {};
+  const part = section + 1;
+  return fieldsName === 'fields' && typeof field === 'number'
+    ? { part, line: field + 1 }
+    : { part };
+}

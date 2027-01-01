@@ -1,6 +1,7 @@
 import {
   createDefinitionRoute,
   definitionListSchema,
+  getDraftRoute,
   publishDraftRoute,
   retireVersionRoute,
   saveDraftRoute,
@@ -151,12 +152,12 @@ describe('building a template', () => {
     const user = userEvent.setup();
     const issue = {
       code: 'FORM_SHAPE',
-      path: ['sections', 0],
+      path: ['sections', 0, 'fields', 1, 'label'],
       message: { en: 'A part needs a line.', ar: 'يحتاج القسم إلى بند.' },
     };
     await open(TEMPLATE, { report: { ok: false, omitted: 2, issues: [issue] } });
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
-    expect(await screen.findByText('A part needs a line.')).toBeTruthy();
+    expect(await screen.findByText('Part 1, line 2: A part needs a line.')).toBeTruthy();
     expect(screen.getByText('And 2 more.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -199,6 +200,7 @@ describe('building a template', () => {
       expect(sent(createDefinitionRoute)).toHaveLength(1);
     });
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
+    expect(sent(getDraftRoute)).toHaveLength(0);
   });
 
   it('reads_right_to_left_in_arabic', async () => {

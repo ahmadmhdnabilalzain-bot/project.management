@@ -117,7 +117,9 @@
     "body": "A published version never changes. To correct it, edit the draft and publish again.",
     "issues": "Correct these before publishing",
     "more_one": "And {{count}} more.",
-    "more_other": "And {{count}} more."
+    "more_other": "And {{count}} more.",
+    "atPart": "Part {{part}}: {{message}}",
+    "atLine": "Part {{part}}, line {{line}}: {{message}}"
   },
   "versions": {
     "title": "Published versions",

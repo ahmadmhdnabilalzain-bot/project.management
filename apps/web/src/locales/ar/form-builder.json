@@ -121,7 +121,9 @@
     "more_two": "واثنتان أخريان.",
     "more_few": "و{{count}} أخرى.",
     "more_many": "و{{count}} أخرى.",
-    "more_other": "و{{count}} أخرى."
+    "more_other": "و{{count}} أخرى.",
+    "atPart": "القسم {{part}}: {{message}}",
+    "atLine": "القسم {{part}}، البند {{line}}: {{message}}"
   },
   "versions": {
     "title": "الإصدارات المنشورة",

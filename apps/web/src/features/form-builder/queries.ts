@@ -12,13 +12,11 @@ import {
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
-import { ApiError } from '../../api/errors';
 import type { ProjectScope } from '../../api/query-keys';
 import { useOperationKey } from '../../api/use-operation-key';
 import type { EditableDocument } from './model';
 
 const PAGE = '50';
-const NOT_FOUND = 404;
 
 /** Under the person and their company, like every cached answer of theirs. */
 const key = ({ identityId, organisationId }: ProjectScope) =>
@@ -57,27 +55,23 @@ export function useTemplate(scope: ProjectScope, definitionId: string) {
   });
 }
 
-/** Null for a template the product ships: it has no draft. */
-export function useDraft(scope: ProjectScope, definitionId: string) {
+/** Only a company's own template has a draft: one the product ships is not asked for one. */
+export function useDraft(scope: ProjectScope, definitionId: string, isOwn: boolean) {
   const client = useApiClient();
   return useQuery({
     queryKey: [...key(scope), 'draft', definitionId],
+    enabled: isOwn,
     // Typing is held on the page; an answer arriving later must not replace it.
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      try {
-        const { data, status } = await client.call(getDraftRoute, {
-          signal,
-          params: { definitionId },
-        });
-        if (!('rowVersion' in data)) throw unexpectedAnswer(getDraftRoute.operationId, status);
-        return data;
-      } catch (error) {
-        if (error instanceof ApiError && error.status === NOT_FOUND) return null;
-        throw error;
-      }
+      const { data, status } = await client.call(getDraftRoute, {
+        signal,
+        params: { definitionId },
+      });
+      if (!('rowVersion' in data)) throw unexpectedAnswer(getDraftRoute.operationId, status);
+      return data;
     },
   });
 }

@@ -7,7 +7,7 @@ import { useCompanyCan } from '../../shell/company-permissions';
 import { useSignedInUser } from '../auth/session-context';
 import { useWords } from '../forms/words';
 import type { Change } from './field-settings';
-import { addSection, type EditableDocument } from './model';
+import { addSection, issuePlace, type EditableDocument } from './model';
 import { TEMPLATE_PERMISSIONS } from './permissions';
 import { Preview } from './preview';
 import { useCheckDraft, usePublish, useSaveDraft } from './queries';
@@ -202,12 +202,19 @@ export function Editor({
 function Issues({ report }: { readonly report: LintReportResponse }) {
   const { t } = useTranslation('formBuilder');
   const words = useWords();
+  const said = ({ path, message }: LintReportResponse['issues'][number]) => {
+    const { part, line } = issuePlace(path);
+    if (part === undefined) return words(message);
+    return line === undefined
+      ? t('publish.atPart', { part, message: words(message) })
+      : t('publish.atLine', { part, line, message: words(message) });
+  };
   return (
     <div role="alert" className="rounded-lg border border-critical p-3">
       <p className="font-medium">{t('publish.issues')}</p>
       <ul className="mt-2 list-disc ps-5 text-sm">
         {report.issues.map((issue) => (
-          <li key={`${issue.code}:${issue.path.join('.')}`}>{words(issue.message)}</li>
+          <li key={`${issue.code}:${issue.path.join('.')}`}>{said(issue)}</li>
         ))}
       </ul>
       {report.omitted > 0 && (

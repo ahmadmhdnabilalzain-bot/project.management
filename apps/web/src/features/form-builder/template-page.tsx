@@ -25,12 +25,10 @@ function Template({ definitionId }: { readonly definitionId: string }) {
   const words = useWords();
   const user = useSignedInUser();
   const template = useTemplate(user, definitionId);
-  const draft = useDraft(user, definitionId);
+  const isShipped = template.data?.origin === 'system';
+  const draft = useDraft(user, definitionId, template.data?.origin === 'tenant');
   // A shipped template has no draft: its newest version is what there is to show.
-  const shipped = useVersion(
-    user,
-    draft.data === null ? template.data?.versions[0]?.id : undefined,
-  );
+  const shipped = useVersion(user, isShipped ? template.data?.versions[0]?.id : undefined);
   const document: unknown = draft.data?.document ?? shipped.data?.document;
   const editable = editableDocument(document);
   const title = editable === null ? t('editor.heading') : words(editable.title);
@@ -45,7 +43,7 @@ function Template({ definitionId }: { readonly definitionId: string }) {
       </>
     );
   }
-  if (template.data === undefined || draft.data === undefined || document === undefined) {
+  if (template.data === undefined || document === undefined) {
     return <Skeleton className="h-64" />;
   }
   return (
@@ -58,7 +56,7 @@ function Template({ definitionId }: { readonly definitionId: string }) {
           </Link>
         }
       />
-      {draft.data !== null && editable !== null ? (
+      {draft.data !== undefined && editable !== null ? (
         <Editor definitionId={definitionId} draft={draft.data} initial={editable} />
       ) : (
         <ReadOnly template={template.data} document={document} editable={editable} />
