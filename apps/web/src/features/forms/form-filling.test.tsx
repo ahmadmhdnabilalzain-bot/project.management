@@ -236,6 +236,24 @@ describe('a shared device', () => {
   });
 });
 
+describe('a session ended for the person', () => {
+  it('takes_the_answers_kept_in_the_tab_with_it', async () => {
+    const user = userEvent.setup();
+    const app = await open();
+    await user.click(await screen.findByRole('radio', { name: 'No' }));
+    app.api.state.user = 'revoked';
+    app.onUnauthorized(
+      new ApiError({ code: 'SESSION_REVOKED', message: 'x', operation: 'x', status: 401 }),
+    );
+    await waitFor(() => {
+      expect(app.assign).toHaveBeenCalledWith('/signed-out?reason=revoked');
+    });
+    expect(Object.keys(window.sessionStorage).filter((key) => key.includes('form-draft'))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('a file still on its way', () => {
   it('holds_back_signing', async () => {
     const user = userEvent.setup();
