@@ -114,3 +114,14 @@ export const putDeviationCostRoute = defineRoute({
     403: costProblems[403],
   },
 });
+
+export const DEVIATION_ROUTES = [
+  listDeviationsRoute,
+  getDeviationRoute,
+  createDeviationRoute,
+  editDeviationRoute,
+  withdrawDeviationRoute,
+  supersedeDeviationRoute,
+  getDeviationCostRoute,
+  putDeviationCostRoute,
+] as const;

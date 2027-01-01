@@ -9,6 +9,7 @@ import {
   listContractsRoute,
   PAYMENT_CLAIM_ROUTES,
   VARIATION_ROUTES,
+  DEVIATION_ROUTES,
   putContractAuthorityRoute,
   getProjectContractDatesRoute,
   getContractDatesRoute,
@@ -476,4 +477,5 @@ export const API_ROUTES: readonly RouteContract[] = [
   getContractDatesRoute,
   appendContractDateRoute,
   ...VARIATION_ROUTES,
+  ...DEVIATION_ROUTES,
 ];
