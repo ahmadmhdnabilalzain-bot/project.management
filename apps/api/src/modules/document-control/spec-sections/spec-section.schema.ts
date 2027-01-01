@@ -18,12 +18,21 @@ import {
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from '../../../platform/database/schema/actor-keys.js';
 import { actorColumns, inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
-import { currentProjectId } from '../../../platform/database/schema/current-scope.js';
+import {
+  currentPartyOrgId,
+  currentProjectId,
+} from '../../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import { grtWritePolicies } from '../../../platform/grants/grt-table.js';
+import { INDEX_MAINTAINER_TYPES } from './index-maintainers.js';
 import { sectionKeySql } from './section-key.js';
+
+const keeper = { as: 'restrictive', to: 'pm_app' } as const;
+
+/** The bound organisation takes part in the bound project as one who keeps the index. */
+const keptByCaller = sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.party_type in (${sql.raw(INDEX_MAINTAINER_TYPES.map((type) => `'${type}'`).join(', '))}) and p.status <> 'removed' and p.deleted_at is null)`;
 
 export const specSections = pgTable(
   'spec_sections',
@@ -77,6 +86,14 @@ export const specSections = pgTable(
       }),
       // Only an active party writes (migration 0025).
       ...grtWritePolicies(),
+      // Nor may anyone who takes part write it: the index has its keepers.
+      pgPolicy('index_keeper_insert', { ...keeper, for: 'insert', withCheck: keptByCaller }),
+      pgPolicy('index_keeper_update', {
+        ...keeper,
+        for: 'update',
+        using: sql`true`,
+        withCheck: keptByCaller,
+      }),
     ];
   },
 ).enableRLS();
