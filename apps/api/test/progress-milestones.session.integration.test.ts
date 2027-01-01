@@ -115,6 +115,27 @@ describe('the milestones of a project', () => {
     expect(codeOf(response)).toBe('MILESTONE_DUPLICATE');
   });
 
+  it.each([
+    ['code', { code: 'AED5000' }],
+    ['English name', { nameEn: 'Slab poured, AED 25,000 due' }],
+    ['Arabic name', { nameAr: 'دفعة 25000 درهم' }],
+  ])('refuses an amount of money in the %s, at creation and at a change', async (_, typed) => {
+    const plain = await created(`M${randomUUID().slice(0, 8)}`);
+
+    const added = await create('planner', body('MONEY', typed));
+    expect(added.statusCode, added.body).toBe(422);
+    expect(codeOf(added)).toBe('MONEY_IN_TEXT');
+
+    // A code is set once; only the names can be changed.
+    if ('code' in typed) return;
+    const changed = await world.call('planner', 'PATCH', `milestones/${plain.id}`, {
+      body: typed,
+      ifMatch: 1,
+    });
+    expect(changed.statusCode, changed.body).toBe(422);
+    expect(codeOf(changed)).toBe('MONEY_IN_TEXT');
+  });
+
   it('refuses an activity that is not a leaf of the project', async () => {
     const response = await create('planner', body('BAD', { activityIds: [NODES.a] }));
 

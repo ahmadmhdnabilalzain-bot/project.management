@@ -58,6 +58,16 @@ export const milestone = pgTable(
       .where(sql`${table.kind} = 'handover'`),
     check('milestone_kind', inList(table.kind, ['contractual', 'payment', 'stage', 'handover'])),
     check(
+      'milestone_stage',
+      inList(table.stageKey, [
+        'mobilisation',
+        'construction',
+        'testing_commissioning',
+        'authority_completion',
+        'handover',
+      ]),
+    ),
+    check(
       'milestone_certified',
       sql`num_nulls(${table.certifiedDate}, ${table.certifiedBy}, ${table.certifiedAt}) in (0, 3)`,
     ),

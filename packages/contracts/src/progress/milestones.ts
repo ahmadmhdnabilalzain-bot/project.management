@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { moneyFreeText } from '../money-guard/zod.js';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
 
@@ -60,11 +61,13 @@ export const milestoneListSchema = z.strictObject({
 });
 export type MilestoneList = z.infer<typeof milestoneListSchema>;
 
-const code = z
-  .string()
-  .max(32)
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'INVALID_FORMAT');
-const name = z.string().trim().min(1).max(200);
+const code = moneyFreeText(
+  z
+    .string()
+    .max(32)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'INVALID_FORMAT'),
+);
+const name = moneyFreeText(z.string().trim().min(1).max(200));
 const activityIds = z.array(z.uuid()).max(MAX_ACTIVITIES);
 const date = day.refine((value) => value >= '2000-01-01' && value <= '2099-12-31', 'OUT_OF_RANGE');
 
