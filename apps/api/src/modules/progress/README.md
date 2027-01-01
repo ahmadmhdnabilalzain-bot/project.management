@@ -34,6 +34,10 @@ with the locked baseline, never the tenant's calendar of today.
 Friday) in which its claimed or certified figure changed. The roll-up to a package or the project
 happens at read, so a change of weights or baseline needs no rebuild.
 
+The planned values of all leaves on all weeks come from one pass (`plannedSeriesByNode`): never
+plan a series with one `plannedPpmByNode` call per week. A past date counts a decision only when it
+was taken by the end of that day in Dubai, in the curve and in the overview alike.
+
 - The consumer `progress.series-builder` rebuilds a leaf from its whole ledger after each claim and
   certification, so a repeated or late event changes nothing.
 - The job `progress.series-reconcile` rebuilds every leaf each day. It builds missing rows (there is
