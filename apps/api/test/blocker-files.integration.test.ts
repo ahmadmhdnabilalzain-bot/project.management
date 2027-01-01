@@ -4,7 +4,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -16,9 +16,6 @@ import {
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { type MinioFixture, startMinio } from './support/minio.js';
 import { type Person, seatsOn } from './support/seats.js';
-
-/** A day ahead of today in the UAE: a date written down here would one day be past. */
-const NEEDED_BY = dubaiDateOf(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
@@ -79,7 +76,7 @@ const raise = async (person: Person, headers: Record<string, string> = {}) =>
       titleEn: 'No access',
       wbsNodeId: activityId,
       locationId: placeId,
-      neededBy: NEEDED_BY,
+      neededBy: addDays(dubaiDateOf(new Date()), 7),
       impactLevel: 'high',
       source: { kind: 'manual' },
     },
@@ -160,7 +157,7 @@ beforeAll(async () => {
     reasonCategory: 'preceding_work',
     titleEn: 'Slab not cast',
     wbsNodeId: activityId,
-    neededBy: NEEDED_BY,
+    neededBy: addDays(dubaiDateOf(new Date()), 7),
     impactLevel: 'high',
     source: { kind: 'manual' },
   });
