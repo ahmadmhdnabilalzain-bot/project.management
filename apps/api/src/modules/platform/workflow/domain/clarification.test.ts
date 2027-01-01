@@ -1,6 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { answerClarification, requestClarification } from './clarification.js';
+import { defaultWorkingCalendar } from '../../../../platform/calendar/index.js';
+import { tenantBusinessCalendar } from '../tenant-business-calendar.js';
 import { definition, serial, step } from './fixtures.js';
 import { decide, makeDeps, start, stepOf, T0 } from './testing.js';
 import { validateDefinition } from './validate-definition.js';
@@ -235,5 +237,72 @@ describe('clarification', () => {
     expect(() => validateDefinition(wrong)).toThrow(
       expect.objectContaining({ rule: 'TEMPLATE_INVALID' }),
     );
+  });
+
+  it('gives no new date to a timer that was already due when the clock stopped', async () => {
+    // Deemed at hour 12, and the tick has not run it yet when the question is put at hour 13.
+    const deeming = definition(
+      serial(
+        step('review', {
+          clarification: { max: 1 },
+          allowDeemed: true,
+          sla: {
+            due: { unit: 'hours', amount: 10 },
+            reminders: [],
+            escalation: [],
+            deemedAfter: { unit: 'hours', amount: 2 },
+            pauseOn: ['request_clarification'],
+          },
+        }),
+      ),
+      { deemedBasis: 'template' },
+    );
+    const opened = (await start(deeming)).state;
+
+    const resumed = answer(ask(opened, at(13), deeming).state, at(40)).state;
+
+    // Still the old moments: the tick judges them as late, as it would have without the question.
+    expect(fireTimes(resumed)).toEqual([
+      ['breach', 'pending', at(10)],
+      ['deemed', 'pending', at(12)],
+    ]);
+  });
+
+  it('counts each later timer in its own unit from the new due moment', async () => {
+    const mixed = definition(
+      serial(
+        step('review', {
+          clarification: { max: 1 },
+          sla: {
+            due: { unit: 'hours', amount: 10 },
+            reminders: [],
+            escalation: [{ role: 'manager', after: { unit: 'working_days', amount: 1 } }],
+            pauseOn: ['request_clarification'],
+          },
+        }),
+      ),
+    );
+    const calendar = tenantBusinessCalendar(defaultWorkingCalendar());
+    const opened = (await start(mixed, { calendar })).state;
+    const stepId = stepOf(opened, 'review').id;
+    const paused = requestClarification(
+      opened,
+      mixed,
+      { stepId, ...reviewer, comment: 'Which grid line?' },
+      makeDeps({ now: at(4), calendar }),
+    ).state;
+
+    // Answered on a Friday: a working day after the new due moment is Monday, not Saturday.
+    const resumed = answerClarification(
+      paused,
+      { stepId, ...author, replyRef: REPLY },
+      mixed,
+      makeDeps({ now: at(96), calendar }),
+    ).state;
+
+    expect(fireTimes(resumed)).toEqual([
+      ['breach', 'pending', at(102)],
+      ['escalation', 'pending', at(174)],
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import type { StepDefinition } from './definition.js';
+import type { Duration, StepDefinition } from './definition.js';
 import type { EngineDeps, Mutable, StepState, TimerState, WorkflowState } from './state.js';
 
 type MutableState = Mutable<WorkflowState>;
@@ -69,7 +69,10 @@ export function pauseClock(
     return;
   }
   for (const timer of state.timers) {
-    if (timer.stepId === step.id && timer.status === 'pending') {
+    // A timer that is already due keeps its moment: the tick judges it as it would have, so a
+    // question can never give a late deemed acceptance a fresh date.
+    const ahead = timer.fireAt.getTime() > deps.now.getTime();
+    if (timer.stepId === step.id && timer.status === 'pending' && ahead) {
       timer.status = 'paused';
     }
   }
@@ -92,14 +95,18 @@ export function resumeClock(
     return;
   }
   const { unit } = sla.due;
-  const later = (ms: number): Date => deps.calendar.addBusinessMs(deps.now, ms, unit);
+  const later = (ms: number, measure = unit): Date =>
+    deps.calendar.addBusinessMs(deps.now, ms, measure);
+  // Null for a step that was overdue when the clock stopped: its due moment stays where it was.
+  let resumedDue: Date | null = null;
   if (step.remainingBusinessMs !== null) {
     const counted = later(step.remainingBusinessMs);
-    step.dueAt =
+    resumedDue =
       sla.dueOnWorkingDay === true ? deps.calendar.endOfWorkingDayFrom(counted) : counted;
+    step.dueAt = resumedDue;
     step.remainingBusinessMs = null;
   }
-  // A timer's fire time never changes, here or in the database: a stopped one is replaced.
+  // A fire time never changes, here or in the database: a stopped timer is replaced.
   const stopped = state.timers.filter(
     (timer) => timer.stepId === step.id && timer.status === 'paused',
   );
@@ -111,10 +118,36 @@ export function resumeClock(
       kind: timer.kind,
       level: timer.level,
       status: 'pending',
-      fireAt:
-        timer.kind === 'breach' && step.dueAt !== null
-          ? step.dueAt
-          : later(deps.calendar.businessTimeBetween(pausedAt, timer.fireAt, unit)),
+      fireAt: resumedFireAt(timer, sla, resumedDue, pausedAt, later, deps),
     });
   }
+}
+
+/**
+ * When a stopped timer fires now. The breach, the escalations and the deemed moment follow the new
+ * due moment by their own durations, as at the step's opening. A reminder, and every timer of a step
+ * that was already overdue, keeps the business time it had left, measured in its own unit.
+ */
+function resumedFireAt(
+  timer: TimerState,
+  sla: NonNullable<StepDefinition['sla']>,
+  resumedDue: Date | null,
+  pausedAt: Date,
+  later: (ms: number, unit: Duration['unit']) => Date,
+  deps: EngineDeps,
+): Date {
+  const after =
+    timer.kind === 'escalation'
+      ? sla.escalation[timer.level - 1]?.after
+      : timer.kind === 'deemed'
+        ? sla.deemedAfter
+        : undefined;
+  if (resumedDue !== null && timer.kind === 'breach') {
+    return resumedDue;
+  }
+  if (resumedDue !== null && after !== undefined) {
+    return deps.calendar.addBusinessTime(resumedDue, after);
+  }
+  const unit = after?.unit ?? sla.due.unit;
+  return later(deps.calendar.businessTimeBetween(pausedAt, timer.fireAt, unit), unit);
 }
