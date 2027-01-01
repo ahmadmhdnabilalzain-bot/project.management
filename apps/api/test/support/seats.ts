@@ -30,12 +30,12 @@ export function seatsOn(run: Run, tenantId: string) {
     ]);
   };
 
-  /** A project manager's seat for the organisation; returns the participation id. */
+  /** A seat (a project manager's unless named otherwise) for the organisation; returns the participation id. */
   const sit = async (
     userId: string,
     organisationId: string,
     projectId: string,
-    partyType = 'main_contractor',
+    { partyType = 'main_contractor', role = 'project_manager' } = {},
   ): Promise<string> => {
     const participantId = randomUUID();
     const memberId = randomUUID();
@@ -49,14 +49,17 @@ export function seatsOn(run: Run, tenantId: string) {
       [memberId, tenantId, projectId, userId, participantId],
     );
     await run(
-      `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
-      [tenantId, memberId],
+      `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, $3)`,
+      [tenantId, memberId, role],
     );
     return participantId;
   };
 
-  /** A project manager seated on the project, linked to a sign-in; a contractor unless told. */
-  const seat = async (projectId: string, partyType = 'main_contractor'): Promise<Person> => {
+  /** A person (a contractor project manager unless named otherwise) seated on the project, linked to a sign-in. */
+  const seat = async (
+    projectId: string,
+    as: { readonly partyType?: string; readonly role?: string } = {},
+  ): Promise<Person> => {
     const identityId = randomUUID();
     const userId = randomUUID();
     const subject = randomUUID();
@@ -73,9 +76,9 @@ export function seatsOn(run: Run, tenantId: string) {
       identityId,
       tenantId,
     ]);
-    const organisationId = await organisation('Org', partyType);
+    const organisationId = await organisation('Org', as.partyType);
     await join(userId, organisationId);
-    const participantId = await sit(userId, organisationId, projectId, partyType);
+    const participantId = await sit(userId, organisationId, projectId, as);
     return { userId, identityId, organisationId, participantId, subject };
   };
 

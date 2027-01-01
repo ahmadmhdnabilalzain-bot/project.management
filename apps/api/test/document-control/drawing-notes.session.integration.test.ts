@@ -498,7 +498,7 @@ describe('sharing a note', () => {
 
 /** A person of another side of the project, with the role that side gives. */
 async function partyOf(partyType: string, roleKey: string): Promise<SignedIn> {
-  const person = await people.seat(PROJECT, partyType);
+  const person = await people.seat(PROJECT, { partyType });
   await run(
     `update project_member_roles set role_key = $2,
        abac_conditions = '{"disciplines": "all", "locations": "all"}'
