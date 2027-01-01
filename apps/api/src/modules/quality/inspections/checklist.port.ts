@@ -7,6 +7,12 @@ export interface ChecklistTemplateItem {
   readonly mandatory: boolean;
 }
 
+export interface ChecklistTemplate {
+  /** The published form version the list was read from; none where nothing is seeded. */
+  readonly versionId: string | null;
+  readonly items: readonly ChecklistTemplateItem[];
+}
+
 /**
  * Where a request's checklist comes from (design 04 §2.4, R-52: without a plan point, the
  * discipline's generic list). The forms module reads it from the published form templates (`InspectionFormChecklists`).
@@ -17,5 +23,5 @@ export abstract class InspectionChecklists {
     tx: TenantTransaction,
     projectId: string,
     disciplineCode: string,
-  ): Promise<readonly ChecklistTemplateItem[]>;
+  ): Promise<ChecklistTemplate>;
 }

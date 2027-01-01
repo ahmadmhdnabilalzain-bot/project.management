@@ -15,6 +15,8 @@ export const FORM_LINT_OPTIONS: LintOptions = {
     permissions: new Set(PERMISSIONS),
     workflowTemplateKeys: new Set(),
     hostTypes: new Set(['wir']),
+    // An inspection holds yes, no or not applicable for each line (design 04 Q-4).
+    checklistHosts: new Map([['wir', 'quality.wir.']]),
     partyTypes: new Set(PARTY_CLASSES),
   },
   computedFieldsEnabled: false,

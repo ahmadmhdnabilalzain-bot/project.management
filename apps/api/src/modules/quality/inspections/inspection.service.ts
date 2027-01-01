@@ -112,8 +112,9 @@ export class InspectionService {
         attemptNo: 1,
         notes: input.notes ?? null,
         lang: input.lang,
+        checklistVersionId: template.versionId,
       },
-      template.map((item, position) => ({ ...owner, ...item, attemptId, position })),
+      template.items.map((item, position) => ({ ...owner, ...item, attemptId, position })),
     );
     await this.record(tx, caller, id, 'wir.created', { ref });
     return id;
@@ -220,6 +221,7 @@ export class InspectionService {
         attemptNo,
         notes: previous.notes,
         lang: previous.lang,
+        checklistVersionId: previous.checklistVersionId,
       },
       items.map(({ itemKey, position, textEn, textAr, mandatory }) => ({
         ...owner,

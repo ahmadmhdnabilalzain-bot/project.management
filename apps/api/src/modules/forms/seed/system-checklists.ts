@@ -189,7 +189,7 @@ const plant = checklist({
   ],
 });
 
-export const SYSTEM_CHECKLISTS: readonly ShippedForm[] = [
+export const SYSTEM_CHECKLISTS: readonly ShippedChecklist[] = [
   { seedVersion: 2, document: housekeeping },
   { seedVersion: 2, document: scaffold },
   { seedVersion: 2, document: plant },

@@ -7,12 +7,14 @@ import type { ShippedForm } from './system-checklists.js';
  * is asked. A host writes a list of its own for one discipline under `quality.wir.<discipline>`.
  */
 export const GENERAL_WIR_KEY = 'quality.wir.general';
+/** The product's own list has its own key, which leaves the general one for the host to write. */
+export const DEFAULT_WIR_KEY = 'quality.wir.default';
 
 const mandatory = (key: string, label: Text) => item(key, label);
 
 const general = {
   schema: 1,
-  key: GENERAL_WIR_KEY,
+  key: DEFAULT_WIR_KEY,
   title: text(['Work inspection checklist', 'قائمة فحص الأعمال']),
   kind: 'checklist',
   bind: { mode: 'embedded', host: 'wir', slots: ['requester', 'inspector'] },

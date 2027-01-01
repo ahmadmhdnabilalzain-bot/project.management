@@ -72,6 +72,22 @@ export const DEFINITION_MESSAGES: Readonly<
     en: 'A condition or formula may not read a signature field.',
     ar: 'لا يجوز أن يقرأ شرط أو معادلة حقل توقيع.',
   },
+  FORM_HOST_FIELD_TYPE: {
+    en: 'An inspection list holds check items only.',
+    ar: 'لا تضم قائمة الفحص سوى بنود التحقق.',
+  },
+  FORM_HOST_CONDITION: {
+    en: 'An inspection list always asks every item once. Remove the condition, rule or repeat.',
+    ar: 'تطرح قائمة الفحص كل بند مرة واحدة دائمًا. أزل الشرط أو القاعدة أو التكرار.',
+  },
+  FORM_HOST_CHECK_SETTING: {
+    en: 'In an inspection list “yes” passes and “not applicable” can always be chosen.',
+    ar: 'في قائمة الفحص تعني «نعم» اجتياز البند، ويمكن دائمًا اختيار «لا ينطبق».',
+  },
+  FORM_HOST_KEY_UNBOUND: {
+    en: 'This key is kept for inspection lists. Bind the form to inspections or change its key.',
+    ar: 'هذا المفتاح مخصص لقوائم الفحص. اربط النموذج بالفحص أو غيّر مفتاحه.',
+  },
   FORM_BIND_HOST_UNKNOWN: {
     en: 'Unknown record type to attach to.',
     ar: 'نوع سجل غير معروف للربط.',

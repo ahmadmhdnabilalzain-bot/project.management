@@ -36,6 +36,11 @@ export const LINT_CODES = {
   factType: 'FORM_FACT_TYPE',
   factMismatch: 'FORM_FACT_MISMATCH',
   factDuplicate: 'FORM_FACT_DUPLICATE',
+  // A host that keeps each answer as a row of its own (a work inspection) takes a plain list.
+  hostFieldType: 'FORM_HOST_FIELD_TYPE',
+  hostCondition: 'FORM_HOST_CONDITION',
+  hostCheckSetting: 'FORM_HOST_CHECK_SETTING',
+  hostKeyUnbound: 'FORM_HOST_KEY_UNBOUND',
   // Rule 6: names other modules own.
   signerPermissionUnknown: 'FORM_SIGNER_PERMISSION_UNKNOWN',
   workflowTemplateUnknown: 'FORM_WORKFLOW_TEMPLATE_UNKNOWN',

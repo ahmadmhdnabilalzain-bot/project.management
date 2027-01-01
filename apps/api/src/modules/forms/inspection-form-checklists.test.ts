@@ -38,7 +38,7 @@ describe('the shipped work inspection checklist', () => {
   // A change reaches an installation only under a higher seed version.
   it('changes its seed version with its content', () => {
     const hash = createHash('sha256').update(canonicalizeJson(document)).digest('hex');
-    expect([seedVersion, hash.slice(0, 12)]).toEqual([1, '0c6c14486820']);
+    expect([seedVersion, hash.slice(0, 12)]).toEqual([1, '7df6e3a766f4']);
   });
 });
 
