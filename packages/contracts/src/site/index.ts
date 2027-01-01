@@ -2,6 +2,8 @@ export * from './entries.js';
 export * from './limits.js';
 export * from './meeting-values.js';
 export * from './meetings.js';
+export * from './minutes-values.js';
+export * from './minutes.js';
 export * from './my-meetings.js';
 export * from './report-values.js';
 export * from './reports.js';

@@ -25,6 +25,7 @@ import {
   ReportForbiddenError,
   WeatherMissingError,
 } from './report.errors.js';
+import { pageOfPermitted } from './report.page.js';
 import {
   type ListedReport,
   REPORT_LIST,
@@ -83,27 +84,29 @@ export class ReportService extends ReportCommandBase {
     return this.inScope(principal, projectId, async (tx) => {
       await this.participation(tx, principal, projectId);
       const visibility = { orgId: principal.orgId };
-      // One more than the page, to know whether another follows.
-      const found = await this.reports.list(
-        tx,
-        projectId,
-        visibility,
-        { ...query, limit: query.limit + 1 },
-        after,
+      const positionOf = ({ report }: ListedReport) => ({
+        date: report.reportDate,
+        ref: report.ref,
+        id: report.id,
+      });
+      const { rows, last } = await pageOfPermitted<ListedReport>(
+        (behind, limit) =>
+          this.reports.list(
+            tx,
+            projectId,
+            visibility,
+            { ...query, limit },
+            behind === undefined ? after : positionOf(behind),
+          ),
+        (row) => this.may(principal, 'dsr:view', projectId, row),
+        query.limit,
       );
-      const page = found.slice(0, query.limit);
-      const last = page.at(-1)?.report;
       return {
-        // A page may hold fewer than asked: what the caller may not see is left out of it.
-        rows: page.filter((row) => this.may(principal, 'dsr:view', projectId, row)),
+        rows,
         nextCursor:
-          found.length > query.limit && last !== undefined
-            ? this.deps.cursors.encode(REPORT_LIST, scope, {
-                date: last.reportDate,
-                ref: last.ref,
-                id: last.id,
-              })
-            : null,
+          last === undefined
+            ? null
+            : this.deps.cursors.encode(REPORT_LIST, scope, positionOf(last)),
       };
     });
   }

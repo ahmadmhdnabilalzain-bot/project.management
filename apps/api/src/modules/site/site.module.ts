@@ -44,6 +44,9 @@ import { MeetingService } from './meetings/meeting.service.js';
 import { MyMeetingsController } from './meetings/my-meetings.controller.js';
 import { MyMeetingsRepository } from './meetings/my-meetings.repository.js';
 import { MyMeetingsService } from './meetings/my-meetings.service.js';
+import { MinutesController } from './minutes/minutes.controller.js';
+import { MinutesRepository } from './minutes/minutes.repository.js';
+import { MinutesService } from './minutes/minutes.service.js';
 import { WeatherEntryService } from './weather/weather-entry.service.js';
 import { WeatherIngestService } from './weather/weather-ingest.service.js';
 import { WeatherRepository } from './weather/weather.repository.js';
@@ -61,6 +64,7 @@ import { WeatherService } from './weather/weather.service.js';
     MeetingController,
     MeetingScreenController,
     MyMeetingsController,
+    MinutesController,
     ReportController,
   ],
   providers: [
@@ -186,6 +190,40 @@ import { WeatherService } from './weather/weather.service.js';
       inject: [Database, MyMeetingsRepository],
       useFactory: (database: Database, repository: MyMeetingsRepository): MyMeetingsService =>
         new MyMeetingsService(database, repository),
+    },
+    { provide: MinutesRepository, useFactory: () => new MinutesRepository() },
+    {
+      provide: MinutesService,
+      inject: [
+        Database,
+        MinutesRepository,
+        MeetingRepository,
+        SiteSettingsRepository,
+        RecordGrantService,
+        NumberingService,
+        PartyShortCodes,
+        AuditWriter,
+      ],
+      useFactory: (
+        database: Database,
+        minutes: MinutesRepository,
+        meetings: MeetingRepository,
+        settings: SiteSettingsRepository,
+        grants: RecordGrantService,
+        numbering: NumberingService,
+        shortCodes: PartyShortCodes,
+        audit: AuditWriter,
+      ): MinutesService =>
+        new MinutesService({
+          database,
+          minutes,
+          meetings,
+          settings,
+          grants,
+          numbering,
+          shortCodes,
+          audit,
+        }),
     },
     {
       provide: MeetingGenerator,
