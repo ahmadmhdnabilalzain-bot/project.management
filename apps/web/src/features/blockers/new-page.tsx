@@ -2,7 +2,9 @@ import type { BlockerDirectory } from '@pm/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/api-client-context';
+import { ApiError } from '../../api/errors';
 import { ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { NotFoundPage } from '../../routes/not-found-page';
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
@@ -28,6 +30,13 @@ export function NewBlockerPage() {
   // Sent from the page's own code too: a part that failed to load without a signal stays failed
   // until a reload, and whoever can write here must also be able to send.
   useEffect(() => startSending(client), [client]);
+  // An answer that refuses is not a lost signal. Hidden and missing look the same.
+  const refusal = choices.error;
+  // With choices already read, the form and what waits in it stay on screen.
+  const refused = refusal instanceof ApiError && (refusal.status === 404 || refusal.status === 403);
+  if (!choices.data && refused) {
+    return <NotFoundPage />;
+  }
 
   return (
     <>

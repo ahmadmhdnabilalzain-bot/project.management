@@ -311,6 +311,15 @@ describe('one blocker', () => {
 });
 
 describe('raising a blocker', () => {
+  it('says_a_refused_person_has_no_such_page_and_not_that_a_signal_is_missing', async () => {
+    await open(`${REGISTER}/new`, {
+      failOnce: { getBlockerChoices: [refusal(404, 'NOT_FOUND', 'getBlockerChoices')] },
+    });
+
+    expect(await heading('Page not found')).toBeInTheDocument();
+    expect(screen.queryByText(/needs a signal/)).not.toBeInTheDocument();
+  });
+
   it('asks_for_what_is_missing_and_sends_nothing', async () => {
     const user = userEvent.setup();
     const { sent } = await open(`${REGISTER}/new`);
