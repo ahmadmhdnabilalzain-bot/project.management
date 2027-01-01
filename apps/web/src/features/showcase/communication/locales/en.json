@@ -153,23 +153,7 @@
   "awaitingReceipt": "Not yet acknowledged",
   "receivedBy": "{{company}}: acknowledged by {{who}} on {{day}}",
   "notReceived": "{{company}}: not yet acknowledged",
-  "letters": "Letters and notices",
   "kind": "Type",
-  "kinds": {
-    "letter": "Letter",
-    "notice": "Notice"
-  },
-  "copy": "Copy to",
-  "replyDue": "Reply due",
-  "repliedOn": "Replied on",
-  "related": "Related record",
-  "replyLabel": "Reply",
-  "reply": {
-    "none": "No reply needed",
-    "waiting": "Reply awaited",
-    "late": "Reply overdue",
-    "replied": "Replied"
-  },
   "decisions": "Client decisions",
   "decisionState": {
     "open": "Open",

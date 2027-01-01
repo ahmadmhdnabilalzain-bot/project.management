@@ -74,7 +74,7 @@ All are set by the server and never edited (AC-38):
 - `sentAt`: when it was sent.
 - `firstViewedAt`: the first time a person of the recipient company opens it.
 - `acknowledgedAt`, with the person.
-- `ackDueOn`: two working days after sending, by the project's calendar.
+- `acknowledgeBy`: two working days after sending, by the project's calendar.
 - `replyBy`: optional, chosen by the writer, not before the day of sending.
 
 Late is derived, never stored. A late acknowledgement and a late reply show on the record, in the
@@ -90,13 +90,19 @@ slice.
   `copy`, which writes nothing.
 - A trigger holds the course: who may move a record on, what each move records, and that what was
   sent never changes.
-- Files hang on the record. The writer adds them while it is a draft.
+- Files hang on the record. The writer adds and removes them while it is a draft. A record is not
+  sent while a file has not passed its check.
 - Every free text passes the money guard. The audit log keeps states and dates, never words.
+- Row security opens a record to a company; a person's trade and places narrow it further. That
+  rule is applied to the log, to the record and to every linked record in a thread. Answering a
+  record moves it, so the person needs the right to see it, to answer it and to confirm receipt.
+- The log carries no text: a recipient reads the words by opening the record, which stamps the
+  first view.
 - Events carry ids only.
 
 ## 6. Screens
 
-One area "Letters and instructions" under document control: the log with filters (kind, state,
+One area "Correspondence" under document control: the log with filters (kind, state,
 waiting for us, late, cost or time effect), the record with its thread (what it answers and what
 answers it), and the form of a draft. English and Arabic, 390 to 1440 px. The example page
 "Letters and notices" goes.

@@ -40,12 +40,6 @@ export const area = defineArea({
       load: () => import('./transmittals-page').then((m) => m.TransmittalsPage),
     },
     {
-      slug: 'letters',
-      icon: 'letter',
-      title: { en: 'Letters and notices', ar: 'الخطابات والإشعارات' },
-      load: () => import('./letters-page').then((m) => m.LettersPage),
-    },
-    {
       slug: 'decisions',
       icon: 'gavel',
       title: { en: 'Client decisions', ar: 'قرارات المالك' },

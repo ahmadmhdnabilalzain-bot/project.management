@@ -37,7 +37,10 @@
       "rfiAnswer": "Answer the question: {{title}}",
       "rfiReply": "Reply to the clarification: {{title}}",
       "rfiClose": "Check the answer and close: {{title}}",
-      "rfiResend": "The company asked has left: send it again: {{title}}"
+      "rfiResend": "The company asked has left: send it again: {{title}}",
+      "correspondenceAcknowledge": "Confirm receipt: {{title}}",
+      "correspondenceReply": "Answer: {{title}}",
+      "correspondenceClose": "Close or follow up: {{title}}"
     },
     "overdue": "Overdue · {{date}}",
     "dueToday": "Due today",

@@ -23,7 +23,6 @@ const pages = [
   ['sent', 'Sent to subcontractors'],
   ['rfis', 'Requests for information'],
   ['transmittals', 'Transmittals'],
-  ['letters', 'Letters and notices'],
   ['decisions', 'Client decisions'],
   ['handover', 'Handover'],
   ['calendar', 'Project calendar'],
@@ -47,7 +46,6 @@ const records = [
   'sent/sms-001',
   'rfis/rfi-001',
   'transmittals/tmt-001',
-  'letters/ltr-001',
   'decisions/dec-001',
 ];
 

@@ -38,6 +38,22 @@ record and whose turn an entry is. Files on an answer hang on a record of their 
 | The subcontractor list is empty                                       | The contract register holds no contract on which the asking company is the employer of a subcontractor.                             |
 | 422 "not in a state for this"                                         | The request moved on; read it again and offer its `actions`.                                                                        |
 
+## Instructions, letters and memos
+
+In `correspondence/` (design: `docs/design/correspondence.md`). One company writes, one receives,
+confirms receipt and answers with a record of its own. Reads are in `correspondence.reader.ts`, what
+a draft may name in `correspondence.drafts.ts`, commands in `correspondence.service.ts`. The course
+is in `domain/correspondence-rules.ts` and again in the trigger `correspondence_keeps_its_course`.
+The client side and the consultants read every instruction; a reader that joins later gets them by
+`document-control.share-instructions-on-activation`.
+
+| Symptom                                                | Cause and fix                                                                                                                       |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 422 "nobody on this project who may confirm receipt"   | The company written to has no signed-in member whose role holds `correspondence:acknowledge`. Seat one, then send.                  |
+| 422 "has not passed its check" on sending              | A file of the draft is not `clean`. One stuck `quarantined` means the scan job is not running. The writer can remove it.            |
+| A client or consultant does not see a sent instruction | Its participant must be `active` with a login. Then look at the failed jobs of `document-control.share-instructions-on-activation`. |
+| 409 when the writer acts just after sending            | The recipient's first view moved the version. Reading the record again is enough.                                                   |
+
 ## Numbering
 
 A record gets its number inside the transaction that issues it, from a transaction scoped to the

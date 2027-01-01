@@ -18,6 +18,9 @@ const VERBS: Readonly<Record<WorkKind, ParseKeys<'dashboard'>>> = {
   rfiReply: 'work.verb.rfiReply',
   rfiClose: 'work.verb.rfiClose',
   rfiResend: 'work.verb.rfiResend',
+  correspondenceAcknowledge: 'work.verb.correspondenceAcknowledge',
+  correspondenceReply: 'work.verb.correspondenceReply',
+  correspondenceClose: 'work.verb.correspondenceClose',
 };
 
 /** Where the title goes in the sentence, so that it can be given a direction of its own. */

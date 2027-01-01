@@ -149,23 +149,7 @@
   "awaitingReceipt": "لم يقر بالاستلام بعد",
   "receivedBy": "{{company}}: أقر {{who}} بالاستلام في {{day}}",
   "notReceived": "{{company}}: لم يقر بالاستلام بعد",
-  "letters": "الخطابات والإشعارات",
   "kind": "النوع",
-  "kinds": {
-    "letter": "خطاب",
-    "notice": "إشعار"
-  },
-  "copy": "نسخة إلى",
-  "replyDue": "موعد الرد",
-  "repliedOn": "تم الرد في",
-  "related": "سجل مرتبط",
-  "replyLabel": "الرد",
-  "reply": {
-    "none": "لا يلزم رد",
-    "waiting": "بانتظار الرد",
-    "late": "الرد متأخر",
-    "replied": "تم الرد"
-  },
   "decisions": "قرارات المالك",
   "decisionState": {
     "open": "مفتوح",

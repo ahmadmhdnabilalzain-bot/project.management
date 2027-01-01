@@ -4,7 +4,6 @@ import { z } from 'zod';
 const text = z.string();
 const maybe = z.string().nullable();
 const day = z.number();
-const noDay = z.number().nullable();
 
 const followEvent = z.object({
   kind: z.enum(['said', 'assigned', 'not_done', 'flagged', 'new_date', 'done', 'accepted']),
@@ -32,24 +31,6 @@ export const ownSchema = z.object({
           decision_ar: maybe,
         }),
       ),
-    }),
-  ),
-  provisional_letters: z.array(
-    z.object({
-      id: text,
-      ref: text,
-      kind: z.enum(['letter', 'notice']),
-      from_company: text,
-      to_company: text,
-      cc_companies: z.array(text),
-      sent_day: day,
-      reply_due_day: noDay,
-      replied_day: noDay,
-      subject: text,
-      subject_ar: text,
-      body: text,
-      body_ar: text,
-      related: maybe,
     }),
   ),
   provisional_commissioning: z.array(

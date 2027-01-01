@@ -93,6 +93,8 @@ describe('route entries', () => {
       'blockers',
       'contract',
       'contracts',
+      'correspondence',
+      'correspondence-record',
       'dashboard',
       'document-control',
       'document-control-add',

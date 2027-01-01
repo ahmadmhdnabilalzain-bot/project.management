@@ -87,6 +87,17 @@ class DemoDataTest(unittest.TestCase):
         self.assertEqual(data.nth(records, "A", 1)["ref"], "DR-0002")
         self.assertIsNone(data.nth(records, "A", 2))
 
+    def test_correspondence_is_answered_only_where_there_is_an_answer(self) -> None:
+        for row in data.CORRESPONDENCE:
+            kind, subject, _body, trade, days, ends, answer = row
+            with self.subTest(subject=subject):
+                self.assertIn(kind, {"engineer_instruction", "letter"})
+                self.assertIn(ends, {"sent", "confirmed", "answered"})
+                self.assertEqual(ends == "answered", answer is not None)
+                self.assertGreater(days, 0)
+                # An instruction names its trade.
+                self.assertTrue(trade or kind == "letter")
+
     def test_meetings_invite_companies_of_the_project(self) -> None:
         for row in data.MEETINGS:
             for reference in row[9]:

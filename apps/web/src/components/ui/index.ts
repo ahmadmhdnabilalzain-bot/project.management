@@ -41,6 +41,7 @@ export {
   PulseIcon,
   SheetIcon,
   RfiIcon,
+  LetterIcon,
   SubmittalIcon,
   SlidersIcon,
   WeatherIcon,

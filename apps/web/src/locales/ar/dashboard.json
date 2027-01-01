@@ -37,7 +37,10 @@
       "rfiAnswer": "أجيبوا عن السؤال: {{title}}",
       "rfiReply": "ردّوا على طلب التوضيح: {{title}}",
       "rfiClose": "راجعوا الرد وأغلقوا الطلب: {{title}}",
-      "rfiResend": "غادرت الشركة المسؤولة المشروع، أعيدوا الإرسال: {{title}}"
+      "rfiResend": "غادرت الشركة المسؤولة المشروع، أعيدوا الإرسال: {{title}}",
+      "correspondenceAcknowledge": "أكدوا الاستلام: {{title}}",
+      "correspondenceReply": "ردوا على: {{title}}",
+      "correspondenceClose": "أغلقوا أو تابعوا: {{title}}"
     },
     "overdue": "متأخر · {{date}}",
     "dueToday": "تستحق اليوم",
