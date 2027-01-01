@@ -47,6 +47,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/authority-approvals/inspections/inspection.describe.ts',
   // The notices of a visit's period: the listed project's own scope, no company.
   'modules/authority-approvals/inspections/visit-notice.job.ts',
+  // A penalty's notice: whether the visit takes it and who may read it, inside one project.
+  'modules/authority-approvals/penalties/penalty.attachments.ts',
+  // Penalties: each route opens its own transaction in the request's scope, party included.
+  'modules/authority-approvals/penalties/penalty.controller.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register: the scope of the request's own project, as the controller resolved it.
   'modules/authority-approvals/register/authority-profile.service.ts',
@@ -262,6 +266,8 @@ const PARTY_BINDING_FILES = [
   'modules/blockers/blocker.controller.ts',
   // Files of a visit: the same, and only its host adds them.
   'modules/authority-approvals/inspections/inspection.attachments.ts',
+  // A penalty's notice: the company the attachment layer took from the principal.
+  'modules/authority-approvals/penalties/penalty.attachments.ts',
   // Files of an authority requirement: the company the attachment layer took from the principal.
   'modules/authority-approvals/register/authority.attachments.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a

@@ -44,6 +44,13 @@ import { visitAttachments } from './inspections/inspection.attachments.js';
 import { AuthorityInspectionController } from './inspections/inspection.controller.js';
 import { AuthorityVisitReads } from './inspections/inspection.read.js';
 import { AuthorityVisitRepository } from './inspections/inspection.repository.js';
+import { RecordGrantService } from '../../platform/grants/index.js';
+import { GrantsModule } from '../../platform/grants/grants.module.js';
+import { penaltyNoticeAttachments } from './penalties/penalty.attachments.js';
+import { AuthorityPenaltyController } from './penalties/penalty.controller.js';
+import { AuthorityPenaltyReads } from './penalties/penalty.read.js';
+import { AuthorityPenaltyRepository } from './penalties/penalty.repository.js';
+import { AuthorityPenaltyService } from './penalties/penalty.service.js';
 
 /** The rule registry of the authority module. A distinct token: other modules may hold their own. */
 export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
@@ -57,8 +64,8 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
  * rather than invented ones.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [AuthorityController, AuthorityInspectionController],
+  imports: [AttachmentsModule, GrantsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  controllers: [AuthorityController, AuthorityInspectionController, AuthorityPenaltyController],
   providers: [
     AuthorityRequirementRepository,
     { provide: RequirementEvidenceProbe, useClass: DocumentEvidenceProbe },
@@ -273,6 +280,42 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
       useFactory: (visits: AuthorityVisitRepository, audit: AuditWriter) =>
         new AuthorityActionWorkflow(visits, new ParticipationRepository(), audit, systemClock),
     },
+    { provide: AuthorityPenaltyRepository, useFactory: () => new AuthorityPenaltyRepository() },
+    {
+      provide: AuthorityPenaltyReads,
+      inject: [AuthorityPenaltyRepository, AuthorityVisitRepository],
+      useFactory: (penalties: AuthorityPenaltyRepository, visits: AuthorityVisitRepository) =>
+        new AuthorityPenaltyReads(penalties, visits),
+    },
+    {
+      provide: AuthorityPenaltyService,
+      inject: [
+        AuthorityPenaltyRepository,
+        AuthorityVisitRepository,
+        NumberingService,
+        MoneyGuard,
+        AuditWriter,
+        RecordGrantService,
+      ],
+      useFactory: (
+        penalties: AuthorityPenaltyRepository,
+        visits: AuthorityVisitRepository,
+        numbering: NumberingService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        grants: RecordGrantService,
+      ) =>
+        new AuthorityPenaltyService({
+          penalties,
+          visits,
+          numbering,
+          moneyGuard,
+          audit,
+          grants,
+          outbox: new Outbox(),
+          clock: systemClock,
+        }),
+    },
     {
       provide: StageGate,
       inject: [AuthorityRegisterReads],
@@ -295,6 +338,7 @@ export class AuthorityApprovalsModule implements OnModuleInit {
     @Inject(AuthorityRegisterRepository) private readonly repository: AuthorityRegisterRepository,
     @Inject(AuthorityActionWorkflow) private readonly actionRuns: AuthorityActionWorkflow,
     @Inject(AuthorityVisitRepository) private readonly visits: AuthorityVisitRepository,
+    @Inject(AuthorityPenaltyRepository) private readonly penalties: AuthorityPenaltyRepository,
   ) {}
 
   onModuleInit(): void {
@@ -302,5 +346,6 @@ export class AuthorityApprovalsModule implements OnModuleInit {
     this.attachable.register(authorityAttachments(this.database, this.repository));
     this.workflows.register(authorityActionRegistration(this.actionRuns));
     this.attachable.register(visitAttachments(this.database, this.visits));
+    this.attachable.register(penaltyNoticeAttachments(this.database, this.visits, this.penalties));
   }
 }

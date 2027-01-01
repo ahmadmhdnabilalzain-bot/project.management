@@ -1,3 +1,10 @@
+import {
+  listAuthorityPenaltiesRoute,
+  createAuthorityPenaltyRoute,
+  changeAuthorityPenaltyStatusRoute,
+  getAuthorityPenaltyAmountRoute,
+  recordAuthorityPenaltyAmountRoute,
+} from './penalty-routes.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
@@ -190,4 +197,9 @@ export const AUTHORITY_ROUTES = [
   requestAuthorityWaiverRoute,
   listAuthorityGatesRoute,
   getAuthorityGateRoute,
+  listAuthorityPenaltiesRoute,
+  createAuthorityPenaltyRoute,
+  changeAuthorityPenaltyStatusRoute,
+  getAuthorityPenaltyAmountRoute,
+  recordAuthorityPenaltyAmountRoute,
 ] as const;

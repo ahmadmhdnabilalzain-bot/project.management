@@ -264,8 +264,12 @@ export class AttachmentService {
       record,
       ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
     );
-    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
-    const last = rows[items.length - 1];
+    const items = [];
+    for (const { cursorAt: _, ...file } of rows.slice(0, page.limit)) {
+      // A file kept from the caller does not show its name either.
+      if (await this.policy.mayReadFile(caller, file)) items.push(file);
+    }
+    const last = rows[Math.min(rows.length, page.limit) - 1];
     return {
       items,
       next:

@@ -25,6 +25,11 @@ const MEMBERSHIP_TABLES = ['public.contract_party', 'public.contract_party_autho
  * claim is the raising contractor's alone). The exception holds only while the table is PRV.
  */
 const MONEY_PRIVATE_TO_ONE_COMPANY = new Set(['public.payment_claim_amount']);
+/**
+ * Money that parties other than those of a contract read by a record grant: the amount of an
+ * authority's fine (L-061). The exception holds only while the table is GRT.
+ */
+const MONEY_GRANTED_TO_NAMED_PARTIES = new Set(['public.authority_penalty_amounts']);
 const CON_POLICY = 'con_contract_party';
 const REQUIRED_TOKENS = ['contract_party', 'app.participant_id', 'contract_id'];
 /** Columns a CON row is placed by: changing one would move the row to another contract or scope. */
@@ -59,6 +64,7 @@ export async function findConClassViolations(
   const moneyFreeTables = Object.keys(tableClasses).filter((table) => {
     const tableClass = tableClasses[table];
     if (tableClass === 'PRV' && MONEY_PRIVATE_TO_ONE_COMPANY.has(table)) return false;
+    if (tableClass === 'GRT' && MONEY_GRANTED_TO_NAMED_PARTIES.has(table)) return false;
     return tableClass !== 'CON' && PROJECT_SCOPED_CLASSES.has(tableClass ?? '');
   });
 
