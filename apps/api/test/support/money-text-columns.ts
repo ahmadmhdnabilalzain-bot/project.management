@@ -48,6 +48,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'calendar.kind': { notFreeText: 'CHECK list' },
   'calendar.name': { guardedBy: 'programmeCalendarSchema.name' },
   'programme.lag_calendar': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint_type': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint2_type': { notFreeText: 'CHECK list' },
   'programme_activity.code': { guardedBy: 'programmeActivityInputSchema.code' },
   'programme_activity.kind': { notFreeText: 'CHECK list' },
   'programme_activity.name_ar': { guardedBy: 'programmeActivityInputSchema.nameAr' },
