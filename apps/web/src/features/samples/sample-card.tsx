@@ -165,7 +165,9 @@ function Log({
         <ul className="mt-2 flex flex-col gap-2">
           {log.map((entry) => (
             <li key={entry.id}>
-              <bdi className="block font-medium">{entry.description}</bdi>
+              <span className="block font-medium">
+                <bdi>{entry.description}</bdi>
+              </span>
               <span className="text-sm text-text-muted">
                 <bdi>{entry.location}</bdi> · {format.date(new Date(entry.receivedOn))}
               </span>
