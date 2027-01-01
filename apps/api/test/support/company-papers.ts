@@ -154,6 +154,9 @@ export async function startCompanyPapers() {
     tenantId,
     projectId,
     lines,
+    /** The application's own login, for statements row security has to judge. */
+    database,
+    fixture,
     run,
     scalar,
     people,

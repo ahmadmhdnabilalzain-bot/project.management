@@ -9,6 +9,7 @@ export {
   grtAttachments,
   type AttachmentOrigin,
 } from './attachments.js';
+export { prvAttachments } from './prv-attachments.js';
 export { auditEvents } from './audit-events.js';
 export {
   ATTENDANCE_DIRECTIONS,
