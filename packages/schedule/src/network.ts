@@ -2,7 +2,12 @@ import { ScheduleError } from './errors.js';
 import type { ActivityInput, ActivityKind, LinkInput, LinkType, ScheduleInput } from './types.js';
 import { dayOf, WorkDays } from './work-days.js';
 
-export const LIMITS = { activities: 20_000, links: 60_000, days: 20_000 } as const;
+export const LIMITS = {
+  activities: 20_000,
+  links: 60_000,
+  calendars: 200,
+  days: 20_000,
+} as const;
 
 /** An activity with its dates as day numbers and its calendar indexed. */
 export interface Node {
@@ -165,8 +170,13 @@ function inOrder(nodes: readonly Node[]): Node[] {
 
 /** The checked input as a graph, in dependency order. */
 export function buildNetwork(input: ScheduleInput): readonly Node[] {
-  if (input.activities.length > LIMITS.activities || input.links.length > LIMITS.links) {
-    throw new ScheduleError('SCHEDULE_TOO_LARGE', 'Too many activities or links.');
+  const tooMany =
+    input.activities.length > LIMITS.activities ||
+    input.links.length > LIMITS.links ||
+    input.calendars.length > LIMITS.calendars;
+  if (tooMany) {
+    // Each calendar is indexed day by day, so their number is bounded too.
+    throw new ScheduleError('SCHEDULE_TOO_LARGE', 'Too many activities, links or calendars.');
   }
   const calendars = calendarsOf(input);
   const dataDay = optionalDay(input.dataDate);

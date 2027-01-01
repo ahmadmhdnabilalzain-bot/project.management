@@ -106,6 +106,15 @@ describe('what is refused', () => {
     expect(refusal(more as Partial<ScheduleInput>).code).toBe(code);
   });
 
+  it('refuses more calendars than the limit', () => {
+    const calendars = Array.from({ length: 201 }, (_, i) => ({
+      id: String(i),
+      weekdaysOff: [],
+      holidays: [],
+    }));
+    expect(refusal({ calendars }).code).toBe('SCHEDULE_TOO_LARGE');
+  });
+
   it('refuses more activities or links than the limits', () => {
     const many = Array.from({ length: 20_001 }, (_, i) => ({ ...A, id: String(i) }));
     expect(refusal({ activities: many }).code).toBe('SCHEDULE_TOO_LARGE');
