@@ -7,6 +7,8 @@ import { PROJECT, seriousViolations } from './support';
  * network cut under it, and IndexedDB as it is on a phone.
  */
 const URL_PATH = `/projects/${PROJECT.projectId}/blockers/new`;
+/** Far off on purpose: a date that has passed is refused by the form, and the suite would turn red. */
+const NEEDED_BY = '2099-12-30';
 
 async function cut(context: BrowserContext, fake: Fake, isDown: boolean) {
   fake.isDown = isDown;
@@ -18,7 +20,7 @@ async function fill(page: Page, title: string) {
   await page.getByLabel('Activity').selectOption(ACTIVITY);
   await page.getByLabel(/^Reason/).selectOption('preceding_work');
   await page.getByLabel('Impact').selectOption('stopped');
-  await page.getByLabel(/^Needed by/).fill('2026-12-30');
+  await page.getByLabel(/^Needed by/).fill(NEEDED_BY);
 }
 
 const waiting = (page: Page) => page.getByRole('region', { name: 'Waiting to be sent' });
@@ -61,7 +63,7 @@ test('a person limited to places names one, and who holds it where no activity s
   await page.getByLabel('Title in English').fill('No access to the level');
   await page.getByLabel(/^Reason/).selectOption('third_party');
   await page.getByLabel('Impact').selectOption('stopped');
-  await page.getByLabel(/^Needed by/).fill('2026-12-30');
+  await page.getByLabel(/^Needed by/).fill(NEEDED_BY);
   await raise(page);
   // The place and the company are both asked for.
   await expect(page.getByText('Choose a place or an activity')).toBeVisible();
