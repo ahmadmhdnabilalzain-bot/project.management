@@ -37,6 +37,8 @@ describe('buildOpenApiDocument', () => {
       '/modules',
       '/openapi.json',
       '/ready',
+      '/v1/ai-settings/assistant',
+      '/v1/projects/{projectId}/ai-settings/assistant',
       '/v1/projects/{projectId}/attachments',
       '/v1/projects/{projectId}/attachments/{attachmentId}',
       '/v1/projects/{projectId}/attachments/{attachmentId}/complete',

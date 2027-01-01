@@ -19,7 +19,7 @@ const call = (name = 'list_rfis', args: unknown = {}) => ({ id: 'c1', name, args
 
 describe('the tool executor', () => {
   it('neither offers nor runs a tool the asker lacks a permission for', async () => {
-    const read = vi.fn(async () => reading([record('1')]));
+    const read = vi.fn(() => Promise.resolve(reading([record('1')])));
     const { executor } = executorOf([tool(read, { requires: ['rfi:view', 'project:view'] })], {
       may: (permission) => permission === 'rfi:view',
     });
@@ -31,7 +31,7 @@ describe('the tool executor', () => {
   });
 
   it('passes the session context and checked arguments, and nothing else', async () => {
-    const read = vi.fn(async () => reading([]));
+    const read = vi.fn(() => Promise.resolve(reading([])));
     const { executor, asker } = executorOf([tool(read)]);
 
     await executor.run(call('list_rfis', { status: 'open' }));
@@ -44,7 +44,7 @@ describe('the tool executor', () => {
   });
 
   it('runs no more calls than the limit of a turn', async () => {
-    const read = vi.fn(async () => reading([]));
+    const read = vi.fn(() => Promise.resolve(reading([])));
     const { executor } = executorOf([tool(read)]);
 
     for (let i = 0; i < ASSISTANT_LIMITS.toolCallsPerTurn + 2; i += 1) await executor.run(call());
@@ -56,11 +56,7 @@ describe('the tool executor', () => {
 
   it('reports a failed read and remembers it', async () => {
     const failure = new Error('database gone');
-    const { executor, onFailure } = executorOf([
-      tool(async () => {
-        throw failure;
-      }),
-    ]);
+    const { executor, onFailure } = executorOf([tool(() => Promise.reject(failure))]);
 
     const answer = await executor.run(call());
 
@@ -72,8 +68,8 @@ describe('the tool executor', () => {
 
   it('keeps records above the class limit from the model and counts them', async () => {
     const rows = [record('1'), record('2', { dataClass: 'S2', title: 'Personal matter' })];
-    const s1 = executorOf([tool(async () => reading(rows))]);
-    const s2 = executorOf([tool(async () => reading(rows))], { maxClass: 'S2' });
+    const s1 = executorOf([tool(() => Promise.resolve(reading(rows)))]);
+    const s2 = executorOf([tool(() => Promise.resolve(reading(rows)))], { maxClass: 'S2' });
 
     const content = await s1.executor.run(call());
     await s2.executor.run(call());
@@ -86,7 +82,7 @@ describe('the tool executor', () => {
 
   it('caps the rows of one call and says that it did', async () => {
     const rows = Array.from({ length: 60 }, (_, i) => record(String(i)));
-    const { executor } = executorOf([tool(async () => reading(rows))]);
+    const { executor } = executorOf([tool(() => Promise.resolve(reading(rows)))]);
 
     const content = JSON.parse(await executor.run(call())) as { records: unknown[] };
 
@@ -97,7 +93,7 @@ describe('the tool executor', () => {
   it('keeps one result within the size limit and cites only what was shown', async () => {
     const long = { label: { en: 'Text', ar: 'نص' }, value: 'x'.repeat(5_000) };
     const rows = Array.from({ length: 25 }, (_, i) => record(String(i), { facts: [long] }));
-    const { executor } = executorOf([tool(async () => reading(rows))]);
+    const { executor } = executorOf([tool(() => Promise.resolve(reading(rows)))]);
 
     const content = await executor.run(call());
     const shown = (JSON.parse(content) as { records: unknown[] }).records.length;
@@ -109,7 +105,7 @@ describe('the tool executor', () => {
   });
 
   it('sends neither the path nor the class of a record to the model', async () => {
-    const { executor } = executorOf([tool(async () => reading([record('1')]))]);
+    const { executor } = executorOf([tool(() => Promise.resolve(reading([record('1')])))]);
     const content = await executor.run(call());
     expect(content).not.toContain('/projects/p/');
     expect(content).not.toContain('dataClass');

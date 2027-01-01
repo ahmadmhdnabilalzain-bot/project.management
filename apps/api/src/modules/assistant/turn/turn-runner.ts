@@ -101,9 +101,10 @@ class Conversation {
     );
     const signal = AbortSignal.any([this.deadline, callTimeout]);
     const aborted = new Promise<never>((_resolve, reject) => {
-      signal.addEventListener('abort', () => reject(new ModelUnavailableError('timeout')), {
-        once: true,
-      });
+      const give = (): void => {
+        reject(new ModelUnavailableError('timeout'));
+      };
+      signal.addEventListener('abort', give, { once: true });
     });
     if (signal.aborted) throw new ModelUnavailableError('timeout');
     const request: ModelRequest = {

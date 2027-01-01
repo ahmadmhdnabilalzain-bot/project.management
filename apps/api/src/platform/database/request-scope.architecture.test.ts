@@ -32,6 +32,9 @@ const WITH_SCOPE_CALLERS = [
   // principal's organisation.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // The AI switch of a project, class WSH: the tenant of the principal and the project of the
+  // route, which only the host's administrator reaches. No party binding.
+  'modules/assistant/settings/settings.service.ts',
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',

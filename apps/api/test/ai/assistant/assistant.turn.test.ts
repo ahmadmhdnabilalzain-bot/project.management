@@ -22,12 +22,12 @@ const PRICING = { input: 1_000_000, output: 1_000_000 };
 
 function deps(model: AssistantModelPort, over: Partial<TurnDependencies> = {}) {
   const budget = {
-    reserve: vi.fn(async () => {}),
-    settle: vi.fn(async () => {}),
-    release: vi.fn(async () => true),
+    reserve: vi.fn(() => Promise.resolve()),
+    settle: vi.fn(() => Promise.resolve()),
+    release: vi.fn(() => Promise.resolve(true)),
   };
   const onModelError = vi.fn();
-  const read = vi.fn(async () => reading([record('1')]));
+  const read = vi.fn(() => Promise.resolve(reading([record('1')])));
   const dependencies: TurnDependencies = {
     model,
     budget,
@@ -78,7 +78,9 @@ describe('one turn', () => {
 
   it('settles the cost of every call', async () => {
     const replies = [reply({ toolCalls: [toolCall], stop: 'tool_use' }), reply()];
-    const { dependencies, budget } = deps(scripted(async () => replies.shift()!));
+    const { dependencies, budget } = deps(
+      scripted(() => Promise.resolve(replies.shift() ?? reply())),
+    );
 
     const result = await runTurn(dependencies, TURN, 'q');
 
@@ -97,7 +99,7 @@ describe('one turn', () => {
       AiStatementNotAcceptedError,
     ],
   ] as const)('neither reserves nor calls a model for %s', async (_name, change, error) => {
-    const complete = vi.fn(async () => reply());
+    const complete = vi.fn(() => Promise.resolve(reply()));
     const { dependencies, budget } = deps(scripted(complete));
     const gate = { ...dependencies.gate, ...change } as TurnDependencies['gate'];
 
@@ -108,7 +110,7 @@ describe('one turn', () => {
   });
 
   it('calls no model when nothing can be reserved', async () => {
-    const complete = vi.fn(async () => reply());
+    const complete = vi.fn(() => Promise.resolve(reply()));
     const { dependencies, budget } = deps(scripted(complete));
     budget.reserve.mockRejectedValue(new AssistantBudgetExhaustedError());
 
@@ -120,7 +122,9 @@ describe('one turn', () => {
 
   it('stops a turn that costs more than was reserved, and books the cost', async () => {
     const usage = { inputTokens: ASSISTANT_LIMITS.reservationMicroUsd + 1, outputTokens: 0 };
-    const complete = vi.fn(async () => reply({ usage, toolCalls: [toolCall], stop: 'tool_use' }));
+    const complete = vi.fn(() =>
+      Promise.resolve(reply({ usage, toolCalls: [toolCall], stop: 'tool_use' })),
+    );
     const { dependencies, budget, read } = deps(scripted(complete));
 
     const result = await runTurn(dependencies, TURN, 'q');
@@ -132,7 +136,9 @@ describe('one turn', () => {
   });
 
   it('gives up on a model that never stops calling tools', async () => {
-    const complete = vi.fn(async () => reply({ toolCalls: [toolCall], stop: 'tool_use' }));
+    const complete = vi.fn(() =>
+      Promise.resolve(reply({ toolCalls: [toolCall], stop: 'tool_use' })),
+    );
     const { dependencies, read } = deps(scripted(complete));
 
     const result = await runTurn(dependencies, TURN, 'q');
@@ -144,7 +150,9 @@ describe('one turn', () => {
   });
 
   it('shows nothing of a refusal', async () => {
-    const model = scripted(async () => reply({ text: 'half an answer', stop: 'refusal' }));
+    const model = scripted(() =>
+      Promise.resolve(reply({ text: 'half an answer', stop: 'refusal' })),
+    );
     const result = await runTurn(deps(model).dependencies, TURN, 'q');
     expect(result).toMatchObject({ status: 'unavailable', reason: 'refusal' });
     expect(JSON.stringify(result)).not.toContain('half an answer');
@@ -154,7 +162,7 @@ describe('one turn', () => {
     ['one call', { modelCallTimeoutMs: 20 }],
     ['the whole turn', { turnTimeoutMs: 20 }],
   ])('times out %s, even of an adapter that ignores the signal', async (_name, limits) => {
-    const model = scripted(() => new Promise<ModelReply>(() => {}));
+    const model = scripted(() => new Promise<ModelReply>(() => undefined));
     const { dependencies, budget, onModelError } = deps(model, limits);
 
     const result = await runTurn(dependencies, TURN, 'q');
@@ -169,9 +177,7 @@ describe('one turn', () => {
 
   it('reports a provider failure', async () => {
     const failure = new ModelUnavailableError('provider_error');
-    const model = scripted(async () => {
-      throw failure;
-    });
+    const model = scripted(() => Promise.reject(failure));
     const { dependencies, onModelError } = deps(model);
 
     const result = await runTurn(dependencies, TURN, 'q');
@@ -181,9 +187,7 @@ describe('one turn', () => {
   });
 
   it('books the call that was under way when something else breaks', async () => {
-    const model = scripted(async () => {
-      throw new TypeError('bug');
-    });
+    const model = scripted(() => Promise.reject(new TypeError('bug')));
     const { dependencies, budget } = deps(model);
 
     await expect(runTurn(dependencies, TURN, 'q')).rejects.toThrow('bug');
@@ -191,8 +195,8 @@ describe('one turn', () => {
   });
 
   it('gives the reservation back when it breaks before any model call', async () => {
-    const complete = vi.fn(async () => reply());
-    const broken = tool(async () => reading([]), { argsSchema: z.custom<object>() });
+    const complete = vi.fn(() => Promise.resolve(reply()));
+    const broken = tool(() => Promise.resolve(reading([])), { argsSchema: z.custom<object>() });
     const { dependencies, budget } = deps(scripted(complete), { tools: [broken] });
 
     await expect(runTurn(dependencies, TURN, 'q')).rejects.toThrow();
@@ -203,9 +207,9 @@ describe('one turn', () => {
   it('never puts the text of a record into the instructions', async () => {
     const requests: ModelRequest[] = [];
     const replies = [reply({ toolCalls: [toolCall], stop: 'tool_use' }), reply()];
-    const model = scripted(async (request) => {
+    const model = scripted((request) => {
       requests.push(request);
-      return replies.shift()!;
+      return Promise.resolve(replies.shift() ?? reply());
     });
 
     await runTurn(deps(model).dependencies, TURN, 'q');

@@ -1,8 +1,5 @@
 import {
-  getAssistantSettingsRoute,
-  putAssistantSettingsRoute,
-  getAssistantProjectSettingsRoute,
-  putAssistantProjectSettingsRoute,
+  ASSISTANT_ROUTES,
   addContractPartyRoute,
   createContractRoute,
   getContractAuthorityRoute,
@@ -238,7 +235,7 @@ import {
 } from './platform/numbering/numbering-scheme.contract.js';
 
 /**
- * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
+ * The routes that act for the chosen company (`@CompanyRoute`) and not for a seat, one by one.
  * `route-authorisation.test.ts` compares this list with the controllers, both ways.
  */
 export const COMPANY_ROUTES: readonly RouteContract[] = [
@@ -265,6 +262,8 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   listRegisterLocationsRoute,
   appointRoleRoute,
   removeRoleRoute,
+  // The AI switches are the host administrator's, also the one of a project.
+  ...ASSISTANT_ROUTES,
 ];
 
 /**
@@ -330,10 +329,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   openMeetingRoute,
   recordAttendanceRoute,
   rescheduleMeetingRoute,
-  getAssistantSettingsRoute,
-  putAssistantSettingsRoute,
-  getAssistantProjectSettingsRoute,
-  putAssistantProjectSettingsRoute,
   listNotificationsRoute,
   unreadCountRoute,
   listWorkItemsRoute,

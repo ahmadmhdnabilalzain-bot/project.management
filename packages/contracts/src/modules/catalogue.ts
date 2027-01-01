@@ -40,7 +40,7 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['ai_assistant', 'ai_settings'],
-    recordTypes: [],
+    recordTypes: ['ai_budget_reservation', 'ai_feature_settings', 'ai_project_feature_settings'],
   },
   attachments: {
     ...core('Every record carries attachments (L-016).'),
