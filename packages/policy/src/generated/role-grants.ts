@@ -430,6 +430,8 @@ export const ROLE_GRANTS: Grants = {
       'form_template:edit': ['A2'],
       'form_template:publish': ['A2'],
       'form_template:retire': ['A2'],
+      'milestone:edit': ['A2_OUTSIDE_MAIN'],
+      'milestone:view': ['A2_OUTSIDE_MAIN'],
       'pdc:view': ['A2'],
       'plant_hire:view_cost': ['A2'],
       'plant_timesheet:view': ['A2'],
@@ -1049,6 +1051,8 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'evm:view_cost': ['A2'],
+      'milestone:edit': ['A2_OUTSIDE_MAIN'],
+      'milestone:view': ['A2_OUTSIDE_MAIN'],
       'progress:edit': ['A2_OUTSIDE_MAIN'],
       'progress:view': ['A2_OUTSIDE_MAIN'],
       'schedule:baseline': ['A2_OUTSIDE_MAIN'],

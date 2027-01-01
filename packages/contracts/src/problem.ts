@@ -259,6 +259,8 @@ export const PROBLEM_CODES = {
   baselineReasonRequired: 'BASELINE_REASON_REQUIRED',
   /** 422: receipt is recorded of a locked baseline only. */
   baselineNotLocked: 'BASELINE_NOT_LOCKED',
+  /** 422: the project has a milestone with this code, or already has its handover milestone. */
+  milestoneDuplicate: 'MILESTONE_DUPLICATE',
   /** 422: the company has already recorded its receipt. */
   baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',

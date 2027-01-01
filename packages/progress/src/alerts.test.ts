@@ -139,11 +139,13 @@ describe('the life of an alert', () => {
     subjectId: 'l1',
     severity: 'watch',
     clearStreak: 0,
+    lastCleanOn: null,
   };
+  const today = '2026-03-10';
 
   it('is raised once', () => {
-    expect(advanceAlerts([], [condition])).toEqual([{ kind: 'raise', condition }]);
-    expect(advanceAlerts([open], [condition])).toEqual([
+    expect(advanceAlerts([], [condition], today)).toEqual([{ kind: 'raise', condition }]);
+    expect(advanceAlerts([open], [condition], today)).toEqual([
       { kind: 'keep', alert: open, condition },
     ]);
   });
@@ -151,16 +153,22 @@ describe('the life of an alert', () => {
   it('says so again when the severity changes', () => {
     const worse = { ...condition, severity: 'at_risk' } as const;
 
-    expect(advanceAlerts([open], [worse])).toEqual([
+    expect(advanceAlerts([open], [worse], today)).toEqual([
       { kind: 'escalate', alert: open, condition: worse },
     ]);
   });
 
-  it('clears after two clean evaluations, so it does not flap', () => {
-    expect(advanceAlerts([open], [])).toEqual([{ kind: 'quiet', alert: open }]);
-    expect(advanceAlerts([{ ...open, clearStreak: 1 }], [])).toEqual([
-      { kind: 'clear', alert: { ...open, clearStreak: 1 } },
-    ]);
+  it('clears after two clean days, so it does not flap', () => {
+    const quietOnce = { ...open, clearStreak: 1, lastCleanOn: '2026-03-09' };
+
+    expect(advanceAlerts([open], [], today)).toEqual([{ kind: 'quiet', alert: open }]);
+    expect(advanceAlerts([quietOnce], [], today)).toEqual([{ kind: 'clear', alert: quietOnce }]);
+  });
+
+  it('counts a day once, however often it is evaluated', () => {
+    const counted = { ...open, clearStreak: 1, lastCleanOn: today };
+
+    expect(advanceAlerts([counted], [], today)).toEqual([]);
   });
 });
 

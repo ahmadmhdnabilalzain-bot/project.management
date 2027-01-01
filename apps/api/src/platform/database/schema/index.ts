@@ -47,6 +47,7 @@ export {
   type VerificationStatus,
 } from './progress-ledger.js';
 export * from './progress-import.js';
+export * from './progress-milestones.js';
 export * from './progress-plan.js';
 export * from './progress-series.js';
 export {

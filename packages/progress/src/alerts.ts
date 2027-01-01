@@ -26,8 +26,8 @@ export type AlertSeverity = (typeof ALERT_SEVERITIES)[number];
 export const START_GRACE_WORKING_DAYS = 1;
 /** After this many further working days a late start is at risk. */
 export const START_ESCALATION_WORKING_DAYS = 3;
-/** An alert clears after this many evaluations in a row without its condition. */
-export const CLEAN_EVALUATIONS_TO_CLEAR = 2;
+/** An alert clears after this many days in a row on which its condition was found gone. */
+export const CLEAN_DAYS_TO_CLEAR = 2;
 
 export interface AlertFacts {
   readonly plannedDate?: IsoDate;
@@ -127,7 +127,9 @@ export function milestoneConditions(milestone: MilestoneFacts, today: IsoDate): 
   const { id, plannedDate, forecastDate, certified } = milestone;
   if (certified) return [];
   if (plannedDate < today) {
-    return [{ rule: 'milestone.missed', severity: 'missed', subjectId: id, facts: { plannedDate } }];
+    return [
+      { rule: 'milestone.missed', severity: 'missed', subjectId: id, facts: { plannedDate } },
+    ];
   }
   if (forecastDate === null || forecastDate <= plannedDate) return [];
   return [
@@ -155,11 +157,17 @@ export interface OpenAlert {
   readonly subjectId: string;
   readonly severity: AlertSeverity;
   readonly clearStreak: number;
+  /** The last day that counted towards `clearStreak`. */
+  readonly lastCleanOn: IsoDate | null;
 }
 
 export type AlertStep =
   | { readonly kind: 'raise'; readonly condition: AlertCondition }
-  | { readonly kind: 'keep' | 'escalate'; readonly alert: OpenAlert; readonly condition: AlertCondition }
+  | {
+      readonly kind: 'keep' | 'escalate';
+      readonly alert: OpenAlert;
+      readonly condition: AlertCondition;
+    }
   | { readonly kind: 'quiet' | 'clear'; readonly alert: OpenAlert };
 
 const keyOf = (item: { readonly rule: string; readonly subjectId: string }): string =>
@@ -167,22 +175,25 @@ const keyOf = (item: { readonly rule: string; readonly subjectId: string }): str
 
 /**
  * What one evaluation does to the open alerts: one alert per rule and subject, told again only when
- * its severity changes, cleared after {@link CLEAN_EVALUATIONS_TO_CLEAR} clean evaluations.
+ * its severity changes, cleared after {@link CLEAN_DAYS_TO_CLEAR} clean days. A second evaluation on
+ * the same day counts for nothing, so evaluating after every event cannot clear an alert early.
  */
 export function advanceAlerts(
   open: readonly OpenAlert[],
   conditions: readonly AlertCondition[],
+  today: IsoDate,
 ): AlertStep[] {
   const current = new Map(conditions.map((condition) => [keyOf(condition), condition]));
   const known = new Set(open.map(keyOf));
-  const existing = open.map((alert): AlertStep => {
+  const existing = open.flatMap((alert): AlertStep[] => {
     const condition = current.get(keyOf(alert));
     if (condition === undefined) {
-      const done = alert.clearStreak + 1 >= CLEAN_EVALUATIONS_TO_CLEAR;
-      return { kind: done ? 'clear' : 'quiet', alert };
+      if (alert.lastCleanOn === today) return [];
+      const done = alert.clearStreak + 1 >= CLEAN_DAYS_TO_CLEAR;
+      return [{ kind: done ? 'clear' : 'quiet', alert }];
     }
     const kind = condition.severity === alert.severity ? 'keep' : 'escalate';
-    return { kind, alert, condition };
+    return [{ kind, alert, condition }];
   });
   const raised = conditions
     .filter((condition) => !known.has(keyOf(condition)))

@@ -33,6 +33,12 @@ export interface LeafValue {
   readonly rowVersion: number | null;
 }
 
+export interface ProgrammeItem {
+  readonly plannedStart: string;
+  readonly plannedFinish: string;
+  readonly totalFloatDays: number | null;
+}
+
 export interface ActiveWeights {
   readonly versionNo: number;
   readonly byNode: ReadonlyMap<string, { readonly weightBp: number; readonly nano: bigint | null }>;
@@ -209,6 +215,26 @@ export class ProgressReadRepository {
       })
       .from(wbsNodes)
       .where(and(eq(wbsNodes.projectId, projectId), isNull(wbsNodes.deletedAt)));
+  }
+
+  /** The programme dates and float of each activity in the newest locked baseline. */
+  async programmeItems(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<Map<string, ProgrammeItem>> {
+    const baseline = await newestLocked(tx, projectId);
+    if (baseline === null) return new Map();
+    const t = baselineProgrammeItem;
+    const rows = await tx
+      .select({
+        nodeId: t.wbsNodeId,
+        plannedStart: t.plannedStart,
+        plannedFinish: t.plannedFinish,
+        totalFloatDays: t.totalFloatDays,
+      })
+      .from(t)
+      .where(eq(t.baselineId, baseline.id));
+    return new Map(rows.map(({ nodeId, ...item }) => [nodeId, item]));
   }
 
   async leafAttributes(

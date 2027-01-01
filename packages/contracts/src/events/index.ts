@@ -24,6 +24,7 @@ import { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+import { progressAlertClearedV1, progressAlertRaisedV1 } from './progress/progress-alert.v1.js';
 import { meetingChangedV1 } from './site/meeting-changed.v1.js';
 import { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 import { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
@@ -54,6 +55,7 @@ export { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export { progressAlertClearedV1, progressAlertRaisedV1 } from './progress/progress-alert.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 export { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
@@ -97,6 +99,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressEntryRecordedV1,
   progressWeightSetActivatedV1,
   progressNodeCertifiedV1,
+  progressAlertClearedV1,
+  progressAlertRaisedV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,

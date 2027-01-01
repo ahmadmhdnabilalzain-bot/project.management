@@ -3,13 +3,12 @@
  * ledger. A row that was wrong although nothing was waiting to be applied is drift: it is logged as
  * an error, counted and repaired.
  */
-import { asc } from 'drizzle-orm';
-import { projects } from '../../../platform/database/schema/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import { errorClassName } from '../../../platform/events/consumers/error-sanitiser.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import type { JobContext, JobRun } from '../../../platform/jobs/define-job.js';
+import { sweepProjects } from '../project-sweep.js';
 import { type LeafRebuild, rebuildLeaf } from './series-build.js';
 import { SeriesRepository } from './series.repository.js';
 
@@ -67,34 +66,21 @@ export function seriesReconcileRun(
     }
   };
 
-  return async ({ signal, state }: JobContext) => {
+  return async (context: JobContext) => {
     const counts: Counts = { projects: 0, leaves: 0, built: 0, drift: 0, failed: 0 };
     const tenantId = await findTenant(database);
     if (tenantId === undefined) {
       logger.warn({ job: JOB }, 'no single tenant: nothing reconciled');
       return counts;
     }
-    const all = await database.withTenant(tenantId, (tx) =>
-      tx.select({ id: projects.id }).from(projects).orderBy(asc(projects.id)),
-    );
-    const after = await state.read();
-    let reached = after;
-    for (const { id: projectId } of all) {
-      if (after !== undefined && projectId <= after) continue;
-      if (signal.aborted) {
-        await state.write(reached);
-        return counts;
-      }
+    counts.projects = await sweepProjects(database, tenantId, context, async (projectId) => {
       const leaves = await database.withScope({ tenantId, projectId }, (tx) =>
         repository.usedLeaves(tx, projectId),
       );
       for (const wbsNodeId of leaves) {
         await reconcileLeaf(tenantId, projectId, wbsNodeId, counts);
       }
-      counts.projects += 1;
-      reached = projectId;
-    }
-    await state.write(undefined);
+    });
     return counts;
   };
 }

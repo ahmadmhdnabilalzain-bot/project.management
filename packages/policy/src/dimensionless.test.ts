@@ -26,6 +26,7 @@ describe('the list of record types without dimensions', () => {
       'drawing_register',
       'form_template',
       'meeting',
+      'milestone',
       'progress_plan',
       'project_position',
       'responsibility_row',
@@ -41,6 +42,7 @@ describe('the list of record types without dimensions', () => {
     // The form's choices only; nothing is written through it.
     drawing_options: ['drawing:create'],
     meeting: ['meeting:create', 'meeting:edit'],
+    milestone: ['milestone:edit', 'milestone:certify'],
     progress_plan: [
       'wbs:edit',
       'schedule:import',

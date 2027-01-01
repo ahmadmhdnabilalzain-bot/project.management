@@ -1,6 +1,7 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { CalendarService } from '../../platform/calendar/index.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
@@ -36,6 +37,14 @@ import { ProgressService } from './progress.service.js';
 import { SeriesReadService } from './series/series-read.service.js';
 import { SeriesRepository } from './series/series.repository.js';
 
+import { AlertController } from './alerts/alert.controller.js';
+import { AlertReadService } from './alerts/alert-read.service.js';
+import { AlertRepository } from './alerts/alert.repository.js';
+import { evaluatorOf } from './alerts/evaluator.js';
+import { MilestoneController } from './milestones/milestone.controller.js';
+import { MilestoneRepository } from './milestones/milestone.repository.js';
+import { MilestoneService } from './milestones/milestone.service.js';
+
 const CLOCK = Symbol('PROGRESS_CLOCK');
 
 /** Progress claims, their verification and the live reads (design `live-progress-report.md`, slice M04-2a). */
@@ -47,6 +56,8 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
     WeightSetController,
     BaselineImportController,
     BaselineController,
+    MilestoneController,
+    AlertController,
   ],
   providers: [
     { provide: CLOCK, useValue: systemClock },
@@ -130,6 +141,30 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
           audit,
           outbox: new Outbox({ clock }),
           cursors,
+        }),
+    },
+    {
+      provide: MilestoneService,
+      inject: [CalendarService, AuditWriter, CLOCK],
+      useFactory: (calendars: CalendarService, audit: AuditWriter, clock: Clock) =>
+        new MilestoneService({
+          milestones: new MilestoneRepository(),
+          evaluator: evaluatorOf(new Outbox({ clock }), () => clock.now()),
+          calendars,
+          audit,
+          clock,
+        }),
+    },
+    {
+      provide: AlertReadService,
+      inject: [Database, ProgressReadRepository, CLOCK],
+      useFactory: (database: Database, reads: ProgressReadRepository, clock: Clock) =>
+        new AlertReadService({
+          database,
+          reads,
+          alerts: new AlertRepository(),
+          milestones: new MilestoneRepository(),
+          clock,
         }),
     },
     {

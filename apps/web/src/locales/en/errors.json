@@ -176,6 +176,7 @@
     "BASELINE_NO_ACTIVE_WEIGHTS": "Activate the weights before sending or locking the baseline.",
     "BASELINE_REASON_REQUIRED": "Say why the programme is being revised.",
     "BASELINE_NOT_LOCKED": "The baseline is not locked yet.",
+    "MILESTONE_DUPLICATE": "This project already has a milestone with this code, or already has its handover milestone.",
     "BASELINE_ALREADY_ACKNOWLEDGED": "Your company has already confirmed receipt.",
     "STAGE_GATE_CLOSED": "This cannot be done at the stage the project is at now.",
     "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now.",

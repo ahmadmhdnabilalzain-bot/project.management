@@ -14,12 +14,13 @@ export function planResourceOf(
   tenantId: string,
   projectId: string,
   ownerOrgId: string,
+  resourceType: 'progress_plan' | 'milestone' = 'progress_plan',
 ): ResourceContext {
   return {
     tenantId,
     projectId,
     ownerOrgId,
-    resourceType: 'progress_plan',
+    resourceType,
     dimensions: 'none',
   };
 }
@@ -59,17 +60,24 @@ export function planPartiesLoader(
     });
 }
 
-export const planResource: ResourceResolver = async (request) => {
-  const principal = getRequestPrincipal(request);
-  const parsed = z.uuid().safeParse((request.params as { projectId?: unknown }).projectId);
-  if (principal === undefined || !parsed.success || loadParties === undefined) return undefined;
-  const parties = await loadParties(principal.tenantId, parsed.data, principal.orgId);
-  if (!parties.participates) return undefined;
-  const [first] = parties.mainContractors;
-  if (first === undefined) {
-    throw new ProgressCommandError('noMainContractor', 'The project has no main contractor.');
-  }
-  // With more than one main contractor each of them passes: the caller's own company is named.
-  const owner = parties.mainContractors.includes(principal.orgId) ? principal.orgId : first;
-  return planResourceOf(principal.tenantId, parsed.data, owner);
-};
+const mainContractorResource =
+  (resourceType: 'progress_plan' | 'milestone'): ResourceResolver =>
+  async (request) => {
+    const principal = getRequestPrincipal(request);
+    const parsed = z.uuid().safeParse((request.params as { projectId?: unknown }).projectId);
+    if (principal === undefined || !parsed.success || loadParties === undefined) return undefined;
+    const parties = await loadParties(principal.tenantId, parsed.data, principal.orgId);
+    if (!parties.participates) return undefined;
+    const [first] = parties.mainContractors;
+    if (first === undefined) {
+      throw new ProgressCommandError('noMainContractor', 'The project has no main contractor.');
+    }
+    // With more than one main contractor each of them passes: the caller's own company is named.
+    const owner = parties.mainContractors.includes(principal.orgId) ? principal.orgId : first;
+    return planResourceOf(principal.tenantId, parsed.data, owner, resourceType);
+  };
+
+export const planResource = mainContractorResource('progress_plan');
+
+/** The milestones: kept by the main contractor, of the whole project like the programme. */
+export const milestoneResource = mainContractorResource('milestone');

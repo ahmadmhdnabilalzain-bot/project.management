@@ -236,6 +236,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.baselineNoActiveWeights]: 'No Weights In Force',
   [PROBLEM_CODES.baselineReasonRequired]: 'Reason Required',
   [PROBLEM_CODES.baselineNotLocked]: 'Baseline Not Locked',
+  [PROBLEM_CODES.milestoneDuplicate]: 'Milestone Duplicate',
   [PROBLEM_CODES.baselineAlreadyAcknowledged]: 'Already Acknowledged',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
   [PROBLEM_CODES.payloadTooLarge]: 'Payload Too Large',

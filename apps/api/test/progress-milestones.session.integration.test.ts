@@ -1,0 +1,246 @@
+/**
+ * Milestones and delay alerts (M04-5a) behind real sessions: the principal of every request is
+ * built by `SessionPrincipalSource`, once for every company around a project.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  milestoneListSchema,
+  milestoneSchema,
+  type Milestone,
+  progressAlertListSchema,
+} from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dubaiDateOf, addDays } from '../src/platform/calendar/civil-date.js';
+import {
+  type CastKey,
+  NODES,
+  OTHER_PROJECT,
+  PROJECT,
+  type PlanWorld,
+  startPlanWorld,
+  TENANT,
+} from './support/plan-world.js';
+import { Browser } from './support/auth-session-harness.js';
+import { seatsOn } from './support/seats.js';
+
+let world: PlanWorld;
+let outsider: Browser;
+const today = dubaiDateOf(new Date());
+
+beforeAll(async () => {
+  world = await startPlanWorld();
+  const person = await seatsOn((text, values) => world.run(text, values), TENANT).seat(
+    OTHER_PROJECT,
+  );
+  outsider = new Browser(world.app);
+  await outsider.signIn(person.subject);
+}, 180_000);
+
+afterAll(async () => {
+  await world.stop();
+});
+
+const body = (code: string, extra: object = {}) => ({
+  code,
+  kind: 'contractual',
+  nameEn: `Milestone ${code}`,
+  plannedDate: addDays(today, 30),
+  ...extra,
+});
+
+const create = (who: CastKey, milestone: object, key?: string) =>
+  world.call(who, 'POST', 'milestones', { body: milestone, ...(key ? { key } : {}) });
+
+async function created(code: string, extra: object = {}): Promise<Milestone> {
+  const response = await create('planner', body(code, extra));
+  expect(response.statusCode, response.body).toBe(201);
+  return milestoneSchema.parse(response.json());
+}
+
+const list = async (who: CastKey = 'planner') => {
+  const response = await world.call(who, 'GET', 'milestones');
+  expect(response.statusCode, response.body).toBe(200);
+  return milestoneListSchema.parse(response.json());
+};
+
+const codeOf = (response: { json: () => unknown }) => (response.json() as { code: string }).code;
+
+const alerts = async (who: CastKey) => {
+  const response = await world.call(who, 'GET', 'progress/alerts');
+  expect(response.statusCode, response.body).toBe(200);
+  return progressAlertListSchema.parse(response.json()).data;
+};
+
+describe('the milestones of a project', () => {
+  it('counts the days down to the handover milestone', async () => {
+    expect((await list()).handover).toBeNull();
+
+    const handover = await created('HO', { kind: 'handover', plannedDate: addDays(today, 14) });
+    const answer = await list();
+
+    expect(answer.today).toBe(today);
+    expect(answer.handover).toMatchObject({
+      milestoneId: handover.id,
+      calendarDays: 14,
+      workingDays: 10,
+      certifiedDate: null,
+    });
+  });
+
+  it('answers a replayed create with the first answer and adds nothing', async () => {
+    const key = randomUUID();
+    const first = await create('planner', body('R1'), key);
+    const second = await create('planner', body('R1'), key);
+
+    expect(second.statusCode, second.body).toBe(201);
+    expect(second.json()).toEqual(first.json());
+    expect((await list()).data.filter((item) => item.code === 'R1')).toHaveLength(1);
+  });
+
+  it.each([
+    ['a second milestone with the same code', body('HO')],
+    ['a second handover milestone', body('HO2', { kind: 'handover' })],
+  ])('refuses %s', async (_, milestone) => {
+    const response = await create('planner', milestone);
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(codeOf(response)).toBe('MILESTONE_DUPLICATE');
+  });
+
+  it('refuses an activity that is not a leaf of the project', async () => {
+    const response = await create('planner', body('BAD', { activityIds: [NODES.a] }));
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(codeOf(response)).toBe('REFERENCE_INVALID');
+  });
+
+  it('changes a milestone only with the version that was read', async () => {
+    const milestone = await created('P1', { activityIds: [NODES.a1] });
+    const path = `milestones/${milestone.id}`;
+    const change = { nameEn: 'Podium slab' };
+
+    const blind = await world.call('planner', 'PATCH', path, { body: change });
+    const done = await world.call('planner', 'PATCH', path, { body: change, ifMatch: 1 });
+    const stale = await world.call('planner', 'PATCH', path, { body: change, ifMatch: 1 });
+
+    expect(blind.statusCode, blind.body).toBe(428);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json()).toMatchObject({ nameEn: 'Podium slab', activityIds: [NODES.a1] });
+    expect(done.headers.etag).toBe('"2"');
+    expect(stale.statusCode, stale.body).toBe(409);
+  });
+
+  it('is certified once, never for a day to come, and then stays as it is', async () => {
+    const milestone = await created('C1');
+    const path = `milestones/${milestone.id}`;
+    const certify = (certifiedDate: string) =>
+      world.call('resident', 'POST', `${path}/certify`, { body: { certifiedDate }, ifMatch: 1 });
+
+    const early = await certify(addDays(today, 1));
+    const done = await certify(today);
+    const after = await world.call('planner', 'PATCH', path, {
+      body: { nameEn: 'Other' },
+      ifMatch: 2,
+    });
+
+    expect(early.statusCode, early.body).toBe(400);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json()).toMatchObject({ status: 'certified', certifiedDate: today });
+    expect(after.statusCode, after.body).toBe(422);
+    expect(codeOf(after)).toBe('RECORD_STATE_INVALID');
+  });
+});
+
+describe('a missed milestone', () => {
+  let missed: Milestone;
+
+  beforeAll(async () => {
+    missed = await created('LATE', { plannedDate: addDays(today, -10) });
+  });
+
+  it('is shown overdue and raises an alert at once, with its event', async () => {
+    const shown = (await list()).data.find((item) => item.id === missed.id);
+    const raised = (await alerts('planner')).filter((alert) => alert.subjectId === missed.id);
+    const events = await world.run<{ event_type: string }>(
+      `select event_type from outbox_event where payload ->> 'subject_id' = $1`,
+      [missed.id],
+    );
+
+    expect(shown?.status).toBe('overdue');
+    expect(raised).toMatchObject([
+      {
+        ruleKey: 'milestone.missed',
+        severity: 'missed',
+        subjectType: 'milestone',
+        subjectCode: 'LATE',
+        facts: { plannedDate: addDays(today, -10) },
+      },
+    ]);
+    expect(events.map((event) => event.event_type)).toEqual(['progress_alert.raised.v1']);
+  });
+
+  it('is shown to the client as well as to the main contractor', async () => {
+    await expect(alerts('developer')).resolves.toEqual(await alerts('planner'));
+  });
+
+  it('writes the change into the audit log', async () => {
+    const rows = await world.run<{ action: string }>(
+      `select action from audit_event where record_type = 'milestone' and record_id = $1`,
+      [missed.id],
+    );
+
+    expect(rows.map((row) => row.action)).toEqual(['progress.milestone_create']);
+  });
+});
+
+describe('who may do what with milestones and alerts', () => {
+  // Every company around the project. `403`: they may read and not write; `404`: not theirs to read.
+  it.each([
+    ['developer', { read: 200, alerts: 200, create: 403 }],
+    ['planner', { read: 200, alerts: 200, create: 201 }],
+    ['resident', { read: 200, alerts: 404, create: 403 }],
+    ['otherPlanner', { read: 404, alerts: 404, create: 404 }],
+    // Their role holds no milestone permission, so the milestones are not theirs to know.
+    ['consultantLead', { read: 404, alerts: 404, create: 404 }],
+    ['secondConsultant', { read: 404, alerts: 404, create: 404 }],
+  ] as const)('answers the %s', async (who, expected) => {
+    const read = await world.call(who, 'GET', 'milestones');
+    const alertList = await world.call(who, 'GET', 'progress/alerts');
+    const write = await create(who, body(`W-${who}`));
+
+    expect({
+      read: read.statusCode,
+      alerts: alertList.statusCode,
+      create: write.statusCode,
+    }).toEqual(expected);
+  });
+
+  it('lets only the consultant certify', async () => {
+    const milestone = await created('C2');
+    const certify = (who: CastKey) =>
+      world.call(who, 'POST', `milestones/${milestone.id}/certify`, {
+        body: { certifiedDate: today },
+        ifMatch: 1,
+      });
+
+    expect((await certify('planner')).statusCode).toBe(403);
+    expect((await certify('developer')).statusCode).toBe(403);
+    expect((await certify('resident')).statusCode).toBe(200);
+  });
+
+  it('does not tell a person of another project that the project exists', async () => {
+    const response = await outsider.request('GET', `/api/v1/projects/${PROJECT}/milestones`);
+
+    expect(response.statusCode, response.body).toBe(404);
+  });
+
+  it.each(['milestones', 'progress/alerts'])('wants a session for %s', async (path) => {
+    const response = await world.app.app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/${PROJECT}/${path}`,
+      headers: { 'x-request-id': randomUUID() },
+    });
+
+    expect(response.statusCode, response.body).toBe(401);
+  });
+});

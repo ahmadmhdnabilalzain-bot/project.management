@@ -28,6 +28,8 @@ import { describeInspections } from './quality/inspections/inspection.describe.j
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
+import { describeProgressAlerts } from './progress/alerts/alert.describe-record.js';
+import { progressAlertNotifications } from './progress/alerts/alert.notifications.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from './platform/notifications/planner/notification-planner.js';
 import {
@@ -71,6 +73,7 @@ export function notificationSources(
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
+      ...progressAlertNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
       [
@@ -80,6 +83,7 @@ export function notificationSources(
           'meeting_series',
           'organisation',
           'payment_claim',
+          'progress_alert',
           'rfi',
           ...onEngine,
         ]),
@@ -90,6 +94,7 @@ export function notificationSources(
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
+        ['progress_alert', describeProgressAlerts(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
