@@ -167,6 +167,20 @@ export async function codesOf(
   };
 }
 
+/** Locks the draft against a send or a change until the transaction ends. */
+export async function isStillTheDraft(
+  tx: TenantTransaction,
+  revisionId: string,
+  rowVersion: number,
+): Promise<boolean> {
+  const [held] = await tx
+    .select({ rowVersion: submittalRevisions.rowVersion, state: submittalRevisions.state })
+    .from(submittalRevisions)
+    .where(eq(submittalRevisions.id, revisionId))
+    .for('share');
+  return held?.state === 'draft' && held.rowVersion === rowVersion;
+}
+
 export async function record(tx: TenantTransaction, rows: readonly NewResult[]): Promise<void> {
   if (rows.length > 0) await tx.insert(submittalPrecheckResults).values([...rows]);
 }

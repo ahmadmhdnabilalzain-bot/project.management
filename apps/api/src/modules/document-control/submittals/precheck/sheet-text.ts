@@ -44,9 +44,13 @@ export interface ReadSheets {
 }
 
 /** No sheets for a file that cannot be read or is too long: every text check then stands aside. */
-export async function sheetsOf(pdf: Uint8Array, reader: SheetTextReader): Promise<ReadSheets> {
+export async function sheetsOf(
+  pdf: Uint8Array,
+  reader: SheetTextReader,
+  signal?: AbortSignal,
+): Promise<ReadSheets> {
   try {
-    const raw = await reader.sheetWords(pdf, MAX_CHECKED_PAGES);
+    const raw = await reader.sheetWords(pdf, MAX_CHECKED_PAGES, signal);
     return { sheets: raw.map(sheetOf), fault: null };
   } catch (error) {
     return { sheets: [], fault: fileFault(error) };

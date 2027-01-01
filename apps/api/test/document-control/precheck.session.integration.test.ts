@@ -5,7 +5,7 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import type { PrecheckReport, PrecheckSetting, SubmittalDetail } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import { seedWorkPackage } from '../support/work-package.js';
 import {
@@ -260,6 +260,22 @@ describe('what the page shows', () => {
 
     expect(report.data.map((found) => found.checkKey)).not.toContain('title_block_present');
     expect((await save('librarian', titleBlock('block'))).statusCode).toBe(200);
+  });
+});
+
+describe('a draft that moves while it is being read', () => {
+  it('takes none of the findings of that run', async () => {
+    const id = await draftWith(await sheet(NO_REVISION));
+    const read = storage.readBytes.bind(storage);
+    const meanwhile = vi.spyOn(storage, 'readBytes').mockImplementationOnce(async (key, max) => {
+      await addFile(id, 'supporting');
+      return read(key, max);
+    });
+
+    await ran('engineer', id);
+
+    meanwhile.mockRestore();
+    expect(await stored(id)).toEqual([]);
   });
 });
 

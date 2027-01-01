@@ -32,6 +32,8 @@ import {
   titleBlockPresent,
 } from './domain/checks.js';
 import { type CheckedDraft, checkedDraft } from './checked-draft.js';
+import { checksBusy } from './check-slots.js';
+import type { RenderSlots } from '../../../../platform/documents/renderer/render-slots.js';
 import * as repository from './precheck.repository.js';
 import type { NewResult, UploadedFile } from './precheck.repository.js';
 import { MAX_CHECKED_BYTES, sheetsOf } from './sheet-text.js';
@@ -44,6 +46,8 @@ function tooLargeIsUnread(error: unknown): null {
   throw error;
 }
 
+const READ_DEADLINE_MS = 60_000;
+
 /** Stored with every finding, so that a change of the rules is seen. */
 export const RULES_VERSION = 1;
 
@@ -52,6 +56,8 @@ export interface PrecheckDependencies {
   readonly submittals: Pick<SubmittalRepository, 'find'>;
   readonly storage: Pick<ObjectStorage, 'readBytes'>;
   readonly reader: SheetTextReader;
+  /** One drawing is held and read at a time, and few wait (`checkSlots`). */
+  readonly slots: Pick<RenderSlots, 'run'>;
   readonly logger: Pick<PinoLogger, 'warn'>;
   readonly audit: Pick<AuditWriter, 'record'>;
 }
@@ -301,7 +307,13 @@ export class PrecheckService {
         });
       }
     }
-    await this.scoped(target, (tx) => repository.record(tx, rows));
+    await this.scoped(target, async (tx) => {
+      // A draft changed or sent meanwhile takes no findings: they would speak for other files.
+      const { revisionId, rowVersion } = plan.draft;
+      if (await repository.isStillTheDraft(tx, revisionId, rowVersion)) {
+        await repository.record(tx, rows);
+      }
+    });
     return findings;
   }
 
@@ -310,12 +322,22 @@ export class PrecheckService {
    * would look: a file that cannot be read has no sheets, and its checks say so.
    */
   private async sheetsFor(plan: Plan, file: Plan['files'][number]): Promise<readonly Sheet[]> {
-    if (file.role !== 'primary' || file.copyKey === null || !needsSheets(plan.settings)) return [];
-    const bytes = await this.deps.storage
-      .readBytes(file.copyKey, MAX_CHECKED_BYTES, AbortSignal.timeout(30_000))
-      .catch(tooLargeIsUnread);
-    if (bytes === null) return [];
-    const { sheets, fault } = await sheetsOf(bytes, this.deps.reader);
+    const { role, copyKey } = file;
+    if (role !== 'primary' || copyKey === null || !needsSheets(plan.settings)) return [];
+    // Covers the wait for a turn as well as the work of it.
+    const deadline = AbortSignal.timeout(READ_DEADLINE_MS);
+    const { sheets, fault } = await this.deps.slots
+      .run(deadline, async () => {
+        const bytes = await this.deps.storage
+          .readBytes(copyKey, MAX_CHECKED_BYTES, deadline)
+          .catch(tooLargeIsUnread);
+        return bytes === null
+          ? { sheets: [], fault: null }
+          : sheetsOf(bytes, this.deps.reader, deadline);
+      })
+      .catch((error: unknown) => {
+        throw deadline.aborted ? checksBusy() : error;
+      });
     if (fault !== null) {
       this.deps.logger.warn(
         { attachmentId: file.id, fault },
