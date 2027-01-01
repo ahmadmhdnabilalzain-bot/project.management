@@ -108,6 +108,12 @@ describe('one variation', () => {
       quotedMinor: -125_050,
       estimatedMinor: null,
     });
+    // The first price turns "none entered" into a price: the dialog must still close.
+    // Only once the new price is on the page: before that, a dialog can be gone and come back.
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Price' })).toHaveTextContent(/45,000\.00/);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('sends_the_command_the_server_offers_with_the_version_seen', async () => {

@@ -25,12 +25,13 @@ export function PriceCard({
   const format = useFormatters();
   const user = useSignedInUser();
   const address = { contractId: variation.contractId, variationId: variation.id };
-  const { data, error, refetch, isPending } = useVariationPrice(user, projectId, address);
+  const { data, error, refetch, isFetched } = useVariationPrice(user, projectId, address);
   const [isEditing, setEditing] = useState(false);
   const status = error instanceof ApiError ? error.status : undefined;
   const canWrite = variation.actions.includes('edit');
 
-  if (isPending) return null;
+  // Not `isPending`: reading again after "none entered" is pending too, and would close the dialog.
+  if (!isFetched) return null;
   if (status === 403) {
     return variation.hasCost ? (
       <Card title={t('price.title')}>

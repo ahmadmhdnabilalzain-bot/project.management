@@ -4,6 +4,7 @@ import {
   getVariationRoute,
   listContractsRoute,
   listVariationsRoute,
+  putVariationPriceRoute,
   type RouteContract,
   type VariationDetail,
   type VariationPrice,
@@ -64,7 +65,8 @@ export interface FakeVariations {
 
 export function fakeVariations(server: FakeVariations = {}) {
   const records = server.records ?? [variation()];
-  const price = server.price ?? PRICE;
+  // Saving a price makes it readable, as on the server.
+  let price = server.price ?? PRICE;
   const call = vi.fn((route: RouteContract, options: CallOptions = {}) => {
     const params = (options.params ?? {}) as { variationId?: string };
     const answer = (status: number, data: unknown) => Promise.resolve({ status, data });
@@ -82,12 +84,16 @@ export function fakeVariations(server: FakeVariations = {}) {
         }
         return price === 404
           ? Promise.reject(refusal(404, 'NOT_FOUND', route.operationId))
-          : answer(200, price);
+          : // A read takes a moment, as over a network: the screen is drawn while it waits.
+            new Promise((resolve) => setTimeout(resolve, 20, { status: 200, data: price }));
       case listContractsRoute.operationId:
         return answer(200, {
           items: [{ id: MAIN_CONTRACT, kind: 'main', reference: 'MC-001' }],
           nextCursor: null,
         });
+      case putVariationPriceRoute.operationId:
+        price = PRICE;
+        return answer(200, price);
       default:
         return answer(
           route.operationId === createVariationRoute.operationId ? 201 : 200,
