@@ -24,7 +24,10 @@ import { describePaymentClaims } from './payment-claims/payment-claim.describe-r
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
-import { describeDocuments, expiryNotifications } from './staff-documents/expiry/expiry.notifications.js';
+import {
+  describeDocuments,
+  expiryNotifications,
+} from './staff-documents/expiry/expiry.notifications.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
