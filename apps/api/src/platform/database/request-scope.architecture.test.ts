@@ -218,6 +218,16 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   // Acts as each main contractor, read from the contract register, to grant its own claims.
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  // Permits and gas limits: the scope of the request, as the guard built it from the seat.
+  'modules/hse/limits/hse-limit.controller.ts',
+  // The expiry sweep: no user; each permit is moved in its own company's scope.
+  'modules/hse/permits/permit-expiry.job.ts',
+  // Files of a permit: the caller's company; `takesFiles` then compares it with the owner.
+  'modules/hse/permits/permit.attachments.ts',
+  'modules/hse/permits/permit.controller.ts',
+  // A notification reader's permits, in the scope the seat factory built for that reader.
+  'modules/hse/permits/permit.describe.ts',
+  'modules/hse/permits/permit.requests.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
   'modules/payment-claims/demo-seed.ts',
 ];
@@ -359,6 +369,9 @@ const PARTY_BINDING_FILES = [
   'processes/copy-restart.ts',
   // The acting company of the signed event: see the list of scoped transactions above.
   'modules/site/meetings/meeting.recipients.ts',
+  // The expiry sweep binds the permit's own company; a permit's files, the caller's.
+  'modules/hse/permits/permit-expiry.job.ts',
+  'modules/hse/permits/permit.attachments.ts',
   // Payment claims: see the reasons in the list of scoped transactions above. The controller only
   // passes the seat factory's scope on, so it is not listed here.
   'modules/payment-claims/payment-claim.notifications.ts',
