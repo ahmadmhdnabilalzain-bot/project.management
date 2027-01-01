@@ -430,6 +430,62 @@ describe('the database', () => {
     }
   });
 
+  const REFUSED = { cause: { code: '23514' } };
+
+  it('takes no record that does not start as a draft of its writer', async () => {
+    const insert = (owner: string, columns: string, values: string) =>
+      asOrg(
+        IDS.consultant,
+        `insert into correspondence (tenant_id, project_id, owner_org_id, addressed_org_id, kind,
+           subject, body, lang${columns})
+         values ('${IDS.tenantA}', '${IDS.projectA1}', '${owner}', '${IDS.client}', 'letter',
+           's', 'b', 'en'${values})`,
+      );
+
+    await expect(insert(IDS.contractor, '', '')).rejects.toMatchObject(REFUSED);
+    await expect(insert(IDS.consultant, ', first_viewed_at', ', now()')).rejects.toMatchObject(
+      REFUSED,
+    );
+  });
+
+  it('lets nothing move a record that is closed or withdrawn', async () => {
+    const id = await sent('resident', INSTRUCTION);
+    await done('resident', id, 'void', { reason: 'Issued in error.' });
+
+    await expect(
+      asOrg(IDS.consultant, `update correspondence set updated_at = now() where id = '${id}'`),
+    ).rejects.toMatchObject(REFUSED);
+  });
+
+  it('lets only the writer touch a draft, even for a company that holds a grant on it', async () => {
+    const id = await draft('resident', INSTRUCTION);
+    await run(
+      `insert into record_party_grant
+         (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+       values ($1, $2, 'correspondence', $3, $4, 'addressee', $5)`,
+      [IDS.tenantA, IDS.projectA1, id, IDS.contractor, IDS.consultant],
+    );
+
+    await expect(
+      asOrg(IDS.contractor, `update correspondence set body = 'x' where id = '${id}'`),
+    ).rejects.toMatchObject(REFUSED);
+  });
+
+  it('lets no recipient close and no writer answer their own record', async () => {
+    const id = await sent('resident', INSTRUCTION);
+    await done('manager', id, 'acknowledge');
+
+    await expect(
+      asOrg(
+        IDS.contractor,
+        `update correspondence set state = 'closed', closed_at = now() where id = '${id}'`,
+      ),
+    ).rejects.toMatchObject(REFUSED);
+    await expect(
+      asOrg(IDS.consultant, `update correspondence set state = 'replied' where id = '${id}'`),
+    ).rejects.toMatchObject(REFUSED);
+  });
+
   it('lets no reader move a record', async () => {
     const id = await sent('resident', INSTRUCTION);
 
@@ -485,6 +541,7 @@ describe('a person limited to one trade', () => {
 
   it('neither reads nor answers a record of another trade', async () => {
     expect(await seen('checker', instruction)).toBe(404);
+    expect(await listed('checker')).not.toContain(instruction);
 
     const response = await create('checker', answerTo(instruction));
 
@@ -500,6 +557,49 @@ describe('a person limited to one trade', () => {
     expect((await read('checker', letter)).replies).toEqual([]);
     expect((await read('manager', reply)).repliesTo).toMatchObject({ id: instruction });
     expect((await read('manager', letter)).replies).toMatchObject([{ id: instructed }]);
+  });
+});
+
+describe('a person limited to one trade, writing', () => {
+  const limit = (disciplines: string) =>
+    run(
+      `update project_member_roles set abac_conditions = $1 where project_member_id in
+         (select id from project_members where user_id = $2)`,
+      [`{"disciplines": ${disciplines}, "locations": "all"}`, userOf('checker')],
+    );
+
+  beforeAll(async () => {
+    await limit('["ARC"]');
+  });
+  afterAll(async () => {
+    await limit('"all"');
+  });
+
+  it('writes nothing of another trade, and moves no draft into one', async () => {
+    const structural = { ...LETTER, disciplineCode: 'STR' };
+    expect((await create('checker', structural)).statusCode).toBe(403);
+    const id = await draft('checker', { ...LETTER, disciplineCode: 'ARC' });
+
+    const moved = await call('checker', 'PATCH', `/correspondence/${id}`, {
+      version: 1,
+      body: { disciplineCode: 'STR' },
+    });
+
+    expect(moved.statusCode, moved.body).toBe(403);
+  });
+});
+
+describe('a company where nobody may confirm receipt', () => {
+  it('is not offered, and nothing is sent to it', async () => {
+    const parties = await call('manager', 'GET', '/correspondence-parties');
+    const offered = parties.json<CorrespondenceParties>().companies;
+    expect(offered.map((company) => company.organisationId)).not.toContain(IDS.client);
+    const id = await draft('manager', { ...LETTER, toOrganisationId: IDS.client });
+
+    const response = await command('manager', id, 'send');
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect((await read('manager', id)).state).toBe('draft');
   });
 });
 

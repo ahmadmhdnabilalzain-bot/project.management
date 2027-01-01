@@ -299,8 +299,8 @@ export class CorrespondenceService {
       ? await readerCompanies(tx, projectId, record.disciplineCode)
       : [];
     const copies = new Set([...record.copyOrgIds, ...readers]);
+    // The writer is a consultant for an instruction, so it is among the readers: it holds its own.
     copies.delete(record.ownerOrgId);
-    copies.delete(record.addressedOrgId);
     for (const orgId of copies) await give(orgId, 'copy');
     return {
       state: 'sent',
