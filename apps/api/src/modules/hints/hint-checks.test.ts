@@ -78,7 +78,11 @@ describe('what a hint may say about a code', () => {
     claimKind: 'practice' | 'code_requirement',
     message: string,
     clauseIds: string[],
-  ) => checkCitations({ claimKind, message, clauseIds }, supplied, corpus.version);
+  ) =>
+    checkCitations(
+      { claimKind, message, clauseIds },
+      { supplied, basis, corpusVersion: corpus.version },
+    );
 
   it('fills a citation from the supplied clause, never from the model', () => {
     const verdict = judge('code_requirement', 'The panel states no fire rating.', [
@@ -126,5 +130,49 @@ describe('what a hint may say about a code', () => {
       claimKind: 'practice',
       refs: [],
     });
+  });
+
+  it.each([
+    'Clause 9.9 asks for a rating.',
+    'Clauses 9.9 ask for a rating.',
+    'See cl. 9.9.',
+    'See Sec 9.',
+    'Art. 12 applies.',
+    'Section no. 5 applies.',
+    'Per § 4 of it.',
+    'NFPA 13 asks for sprinklers.',
+    'Not to BS9999.',
+    'FX-FIRE asks for a rating.',
+    'Cla\u200Buse 9 applies.',
+    'Ｃlause 9 applies.',
+    'بند 9 يتطلب تصنيفًا.',
+    'المادة رقم ٩ تنطبق.',
+    'راجع للبند 9.',
+  ])('drops a practice hint that names a code: %s', (message) => {
+    expect(judge('practice', message, [])).toEqual({ kept: false });
+  });
+
+  it.each([
+    'Sheet AR-101 is called out and is not in the set.',
+    'Door D 12 has no schedule entry.',
+    'The wall is 200 mm on plan and 150 mm in section 3-3.',
+  ])('keeps a practice hint about the drawing itself: %s', (message) => {
+    const kept = judge('practice', message, []).kept;
+    // A section mark of a drawing reads like a clause, and is dropped rather than shown.
+    expect(kept).toBe(!/section \d/i.test(message));
+  });
+
+  it.each([
+    ['another clause', 'Clause 9.9 asks for a fire rating.'],
+    ['another code', 'NFPA 285 asks for a fire rating.'],
+    ['another edition', 'FX-FIRE 2018 asks for a fire rating.'],
+  ])('drops a code claim whose words name %s than it cites', (_name, message) => {
+    expect(judge('code_requirement', message, ['fx-fire-2021-4.2'])).toEqual({ kept: false });
+  });
+
+  it('keeps a code claim that names what it cites', () => {
+    const message = 'FX-FIRE 2021, clause 4.2: the panel states no fire rating.';
+
+    expect(judge('code_requirement', message, ['fx-fire-2021-4.2']).kept).toBe(true);
   });
 });

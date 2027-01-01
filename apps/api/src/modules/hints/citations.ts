@@ -4,7 +4,8 @@
  * A statement that cannot be tied to one of them is dropped, never shown unlabelled.
  */
 import { createHash } from 'node:crypto';
-import type { CodeClause } from './code-corpus.js';
+import { codeMentions } from './code-mentions.js';
+import type { CodeBasisEntry, CodeClause } from './code-corpus.js';
 
 export interface ClaimedHint {
   readonly claimKind: 'practice' | 'code_requirement';
@@ -29,28 +30,42 @@ export type CitationVerdict =
     }
   | { readonly kept: false };
 
-/** Wording that names a code or a clause, in English or Arabic. */
-const NAMES_A_CODE =
-  /\b(clause|section|code|standard|article)\s+\S*\d|(?:البند|المادة|الفقرة)\s*\S*\d/iu;
+export interface CitationContext {
+  /** The clauses that were given to this run. */
+  readonly supplied: readonly CodeClause[];
+  readonly basis: readonly CodeBasisEntry[];
+  readonly corpusVersion: string;
+}
 
-export function checkCitations(
-  hint: ClaimedHint,
-  supplied: readonly CodeClause[],
-  corpusVersion: string,
-): CitationVerdict {
+export function checkCitations(hint: ClaimedHint, context: CitationContext): CitationVerdict {
+  const { supplied, corpusVersion } = context;
   const byId = new Map(supplied.map((clause) => [clause.clauseId, clause]));
   const cited = hint.clauseIds.flatMap((id) => byId.get(id) ?? []);
   if (cited.length !== hint.clauseIds.length) return { kept: false };
-  if (hint.claimKind === 'code_requirement') {
-    if (cited.length === 0) return { kept: false };
-    return {
-      kept: true,
-      claimKind: 'code_requirement',
-      refs: cited.map((clause) => refOf(clause, corpusVersion)),
-    };
-  }
-  if (cited.length > 0 || NAMES_A_CODE.test(hint.message)) return { kept: false };
-  return { kept: true, claimKind: 'practice', refs: [] };
+  // A practice hint cites nothing and a code claim cites something.
+  if ((hint.claimKind === 'code_requirement') !== cited.length > 0) return { kept: false };
+  if (!saysOnlyWhatItCites(hint.message, cited, context)) return { kept: false };
+  return {
+    kept: true,
+    claimKind: hint.claimKind,
+    refs: cited.map((clause) => refOf(clause, corpusVersion)),
+  };
+}
+
+/** Every code, edition and clause that the sentence names is one of those it cites. */
+function saysOnlyWhatItCites(
+  message: string,
+  cited: readonly CodeClause[],
+  { supplied, basis }: CitationContext,
+): boolean {
+  const knownCodeIds = [...new Set([...basis, ...supplied].map((entry) => entry.codeId))];
+  const { clauseNumbers, codes } = codeMentions(message, knownCodeIds);
+  return (
+    clauseNumbers.every((number) => cited.some((clause) => clause.clauseNumber === number)) &&
+    codes.every(({ name, year }) =>
+      cited.some((clause) => clause.codeId === name && (year === null || clause.edition === year)),
+    )
+  );
 }
 
 const refOf = (clause: CodeClause, corpusVersion: string): ClauseRef => ({
