@@ -60,6 +60,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'AuthorityResultService.record: MoneyGuard.checkAll',
   },
   'authority_inspections.status': { notFreeText: 'CHECK list' },
+  'authority_visit_notices.notice': { notFreeText: 'CHECK list' },
   'authority_project_profiles.attributes': {
     notFreeText: 'closed names with enum, number or boolean values (projectAttributesSchema)',
   },
