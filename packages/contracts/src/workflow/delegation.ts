@@ -37,6 +37,37 @@ export const workflowDelegationSchema = z.strictObject({
 });
 export type WorkflowDelegation = z.infer<typeof workflowDelegationSchema>;
 
+const runningDelegationSchema = z.strictObject({
+  id: z.uuid(),
+  /** The delegate of one that was given, the delegator of one that was received. */
+  otherUserId: z.uuid(),
+  otherName: z.string(),
+  startsOn: z.iso.date(),
+  endsOn: z.iso.date(),
+});
+export type RunningDelegation = z.infer<typeof runningDelegationSchema>;
+
+/** What the delegation screen shows: one's own, and who may be chosen. Ended ones are left out. */
+export const workflowDelegationsSchema = z.strictObject({
+  colleagues: z.array(z.strictObject({ userId: z.uuid(), name: z.string() })),
+  given: z.array(runningDelegationSchema),
+  received: z.array(runningDelegationSchema),
+});
+export type WorkflowDelegations = z.infer<typeof workflowDelegationsSchema>;
+
+export const listWorkflowDelegationsRoute = {
+  operationId: 'listWorkflowDelegations',
+  method: 'get',
+  path: '/v1/projects/{projectId}/workflow/delegations',
+  summary: 'Your running delegations, and the colleagues you may delegate to',
+  tags: ['workflow'],
+  responses: {
+    200: { description: 'The delegations.', schema: workflowDelegationsSchema },
+    401: problemResponse('No authenticated caller.'),
+    403: problemResponse('The caller may not delegate.'),
+  },
+} as const satisfies RouteContract;
+
 export const createWorkflowDelegationRoute = {
   operationId: 'createWorkflowDelegation',
   method: 'post',
