@@ -114,6 +114,49 @@ describe('withoutPersonalData', () => {
     expect(JSON.parse(got)).toMatchObject({ total: 2 });
   });
 
+  it.each([' ', '  ', ' / ', ' - ', '\t', ', ', ' (or) ', '.'])(
+    'leaves nothing of two numbers written side by side with "%s"',
+    async (separator) => {
+      const { sent, port } = spy();
+      const text = `+971501234567${separator}0507654321${separator}784-1990-1234567-1`;
+
+      await port.complete(request(text));
+
+      expect(sentText(sent)).not.toMatch(/501234567|7654321|1234567/);
+    },
+  );
+
+  it('does not cut into a record id that follows a number', async () => {
+    const { sent, port } = spy();
+
+    await port.complete(request(`0501234567 ${RECORD_ID}`));
+
+    expect(sentText(sent)).toContain(RECORD_ID);
+    expect(sentText(sent)).not.toContain('0501234567');
+  });
+
+  it.each([
+    ['after a vowelled joined word', 'أرسلها وَعمر غدا', 'عمر'],
+    ['right after an emoji', 'thanks ❤️Sara', 'Sara'],
+    ['without the accent it is stored with', 'ask Renee', 'Renee'],
+  ])('finds a name %s', async (_label, text, secretPart) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    expect(sentText(sent)).not.toContain(secretPart);
+  });
+
+  it('is not slowed to a halt by a name full of marks', async () => {
+    const { port } = spy();
+    const marked = `x${'\u0301'.repeat(40)}y`;
+    const started = performance.now();
+
+    await port.complete(request(`x${'\u0301'.repeat(2_000)}z`, { personNames: [marked] }));
+
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('does not take a short name out of an ordinary word of the same letters', async () => {
     const { sent, port } = spy();
 

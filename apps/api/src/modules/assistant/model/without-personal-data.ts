@@ -9,23 +9,27 @@ import type { AssistantModelPort, ModelMessage, ModelReply, ModelRequest } from 
 import { namePatterns } from './person-names.pattern.js';
 
 const DIGIT = '\\p{Nd}';
-/** Any short run of what people put between the digits: spaces, dashes, brackets, dots, slashes. */
-const GAP = '[\\p{Zs}\\p{Pd}\\t.()/]{0,3}';
-const digits = (least: number, most = least): string =>
-  `(?:${GAP}${DIGIT}){${String(least)},${String(most)}}`;
-/** Not the middle of a word, of a longer number or of a reference. */
-const NUMBER_START = '(?<![\\p{L}\\p{N}])(?<!\\p{N}[.,\\-])';
-const NUMBER_END = '(?![\\p{L}\\p{N}])';
-
 /** Ids of records are matched first and kept, so that no later rule can cut into one. */
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 
+/** Any short run of what people put between the digits: spaces, dashes, brackets, dots, slashes. */
+const GAP = '[\\p{Zs}\\p{Pd}\\t.()/]{0,3}';
+const NEXT = `(?:${GAP}(?!${UUID})${DIGIT})`;
+const digits = (count: number): string => `${NEXT}{${String(count)}}`;
+/**
+ * A phone number takes every digit that follows: cut off at a length, it would take the start of
+ * the number beside it and leave the rest. Too much hidden is put back; too little is sent.
+ */
+const PHONE_REST = `${NEXT}{7,}`;
+/** Not the middle of a word, of a longer number or of a reference. */
+const NUMBER_START = '(?<![\\p{L}\\p{N}])(?<!\\p{N}[.,\\-])';
+
 const SHAPES: readonly (readonly [kind: string, pattern: string])[] = [
-  ['email', '[\\p{L}\\p{N}._%+\\-]+@[\\p{L}\\p{N}.\\-]+\\.\\p{L}{2,}'],
+  ['email', '[\\p{L}\\p{M}\\p{N}._%+\\-]+@[\\p{L}\\p{M}\\p{N}.\\-]+\\.\\p{L}{2,}'],
   ['iban', `AE${GAP}${DIGIT}{2}${digits(19)}`],
+  ['phone', `(?:\\+|(?<!${DIGIT})00)${PHONE_REST}`],
   ['emirates-id', `(?:784|٧٨٤)${digits(12)}`],
-  ['phone', `(?:\\+|(?<!${DIGIT})00)${DIGIT}${digits(7, 13)}`],
-  ['phone', `${NUMBER_START}(?:[0٠]|971|٩٧١)${digits(8, 9)}${NUMBER_END}`],
+  ['phone', `${NUMBER_START}(?:[0٠]|971|٩٧١)${PHONE_REST}`],
   [
     'passport',
     '(?<=(?:passport|جواز(?: السفر)?)(?: no\\.?| number| رقم)?[ :#]{0,3})[A-Z]{0,2}\\d{6,9}',
@@ -53,16 +57,21 @@ class Vault {
   }
 
   hide(text: string): string {
-    const composed = text.normalize('NFC');
-    const hidden = composed.replace(this.pattern, (found: string, ...groups: unknown[]) => {
-      if (groups[0] !== undefined) return found;
-      const index = this.kinds.findIndex((_kind, at) => groups[at + 1] !== undefined);
-      return this.placeholderOf(found, this.kinds[index] ?? 'data');
-    });
-    if (this.shortNames === undefined) return hidden;
-    return hidden.replace(this.shortNames, (found: string, kept?: string) =>
-      kept === undefined ? this.placeholderOf(found, 'person') : found,
-    );
+    // Decomposed to be matched (see the name patterns), composed again to be sent.
+    const hidden = text
+      .normalize('NFD')
+      .replace(this.pattern, (found: string, ...groups: unknown[]) => {
+        if (groups[0] !== undefined) return found;
+        const index = this.kinds.findIndex((_kind, at) => groups[at + 1] !== undefined);
+        return this.placeholderOf(found, this.kinds[index] ?? 'data');
+      });
+    const done =
+      this.shortNames === undefined
+        ? hidden
+        : hidden.replace(this.shortNames, (found: string, kept?: string) =>
+            kept === undefined ? this.placeholderOf(found, 'person') : found,
+          );
+    return done.normalize('NFC');
   }
 
   /**
@@ -80,7 +89,10 @@ class Vault {
   }
 
   show(text: string): string {
-    return text.replace(/⟨[a-z-]+-\d+⟩/g, (token) => this.originals.get(token) ?? token);
+    return text.replace(
+      /⟨[a-z-]+-\d+⟩/g,
+      (token) => this.originals.get(token)?.normalize('NFC') ?? token,
+    );
   }
 
   /** Every string in a value, so the shape of tool arguments stays. */
