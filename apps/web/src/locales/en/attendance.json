@@ -34,6 +34,7 @@
     "asAt": "As recorded at {{time}}.",
     "silentGates": "A gate is not being heard from. People may be inside and missing from this list.",
     "lastHeard": "Last heard {{time}}",
+    "otherSilent": "Silent gates of other companies: {{number}}",
     "neverHeard": "Never heard from",
     "none": "Nobody.",
     "accountedFor": "Accounted for",

@@ -12,12 +12,16 @@ const WORDS = {
     onSite: 'On site now',
     muster: 'Emergency list',
     day: 'Late and absent',
+    neverHeard: 'Never heard from',
+    otherSilent: 'Silent gates of other companies: 1',
   },
   ar: {
     today: 'حضور اليوم',
     onSite: 'في الموقع الآن',
     muster: 'قائمة الطوارئ',
     day: 'المتأخرون والغائبون',
+    neverHeard: 'لم يصل منها شيء قط',
+    otherSilent: 'بوابات شركات أخرى لا تصل منها بيانات: 1',
   },
 } as const;
 
@@ -69,6 +73,10 @@ export async function walkScreens(
       const muster = await opened(page, `${PROJECT_PAGES}/muster`, musterHeading);
       for (const name of names)
         expect(muster.includes(name), `${tag} ${name}`).toBe(reader === 'holder');
+      // The silent gate is named to the company that runs it, and only counted for another.
+      expect(muster.includes('East gate'), tag).toBe(reader === 'holder');
+      expect(muster.includes(words.neverHeard), tag).toBe(reader === 'holder');
+      expect(muster.includes(words.otherSilent), tag).toBe(reader === 'other');
       await shot(page, `${tag}-muster`);
 
       await opened(page, `${PROJECT_PAGES}/day`, reader === 'counts' ? words.today : words.day);

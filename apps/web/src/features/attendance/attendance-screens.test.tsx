@@ -164,6 +164,7 @@ describe('the emergency list', () => {
             silent: true,
           }),
         ],
+        otherSilentGates: 0,
         complete: false,
       },
     });
@@ -187,11 +188,32 @@ describe('the emergency list', () => {
         lowAssurance: [],
         unconfirmed: [],
         gates: [gate()],
+        otherSilentGates: 0,
         complete: false,
       },
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('more swipes');
+  });
+
+  it('counts_the_silent_gates_of_other_companies_without_naming_them', async () => {
+    await open(`${TODAY}/muster`, {
+      muster: {
+        at: '2026-03-02T05:20:00.000Z',
+        accountedFor: [],
+        lowAssurance: [],
+        unconfirmed: [],
+        gates: [gate()],
+        otherSilentGates: 2,
+        complete: false,
+      },
+    });
+
+    const warning = await screen.findByRole('alert');
+    expect(warning).toHaveTextContent('People may be inside and missing from this list');
+    expect(warning).toHaveTextContent('Silent gates of other companies: 2');
+    expect(warning).not.toHaveTextContent('Main gate');
+    expect(warning).not.toHaveTextContent('more swipes');
   });
 });
 

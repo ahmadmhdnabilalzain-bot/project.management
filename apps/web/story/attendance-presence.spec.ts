@@ -125,6 +125,9 @@ interface Muster {
   readonly accountedFor: Entry[];
   readonly lowAssurance: Entry[];
   readonly unconfirmed: Entry[];
+  readonly gates: { readonly name: string; readonly silent: boolean }[];
+  readonly otherSilentGates: number;
+  readonly complete: boolean;
 }
 interface Headcount {
   readonly companies: {
@@ -179,6 +182,21 @@ test('who is on site, for each party', async ({ browser }) => {
   );
   expect(approved.status, JSON.stringify(approved.body)).toBe(200);
 
+  // A second gate that never sends: the emergency list must say that it may miss people.
+  const quiet = await call<{ device: { id: string; rowVersion: number } }>(
+    security,
+    '/attendance-devices',
+    { clientId: randomUUID(), name: 'East gate', kind: 'turnstile', locationId: GATE_LOCATION },
+  );
+  expect(quiet.status, JSON.stringify(quiet.body)).toBe(201);
+  const quietApproved = await call(
+    manager,
+    `/attendance-devices/${quiet.body.device.id}/approve`,
+    {},
+    quiet.body.device.rowVersion,
+  );
+  expect(quietApproved.status, JSON.stringify(quietApproved.body)).toBe(200);
+
   const arrived = new Date().toISOString();
   await gateSends(
     security,
@@ -196,7 +214,16 @@ test('who is on site, for each party', async ({ browser }) => {
     const muster = await call<Muster>(holder, '/attendance/muster');
     expect(muster.status).toBe(200);
     expect(names(muster.body.accountedFor)).toEqual(NAMES);
+    expect(muster.body.complete).toBe(false);
+    expect(muster.body.otherSilentGates).toBe(0);
+    expect(muster.body.gates.map(({ name, silent }) => ({ name, silent }))).toEqual([
+      { name: 'East gate', silent: true },
+      { name: 'Main gate', silent: false },
+    ]);
   }
+  // Another contractor is told that a gate is silent, and not which one.
+  const counted = await call<Muster>(earlyWorks, '/attendance/muster');
+  expect(counted.body).toMatchObject({ gates: [], otherSilentGates: 1, complete: false });
   const live = await call<{ data: Entry[] }>(manager, '/attendance/presence');
   expect(live.body.data).toHaveLength(NAMES.length);
   const manpower = await call<{ total: number }>(timekeeper, '/attendance/manpower');

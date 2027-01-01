@@ -46,7 +46,9 @@ export function MusterPage() {
         />
       )}
       {muster.isPending && <Skeleton />}
-      {answer && !answer.complete && <MusterWarning gates={answer.gates} />}
+      {answer && !answer.complete && (
+        <MusterWarning gates={answer.gates} others={answer.otherSilentGates} />
+      )}
       {answer &&
         GROUPS.map((group) => (
           <Card

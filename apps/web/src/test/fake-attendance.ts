@@ -109,6 +109,7 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       lowAssurance: [],
       unconfirmed: [{ ...stranger, reason: 'Card left at the gate' }],
       gates: [gate()],
+      otherSilentGates: 0,
       complete: true,
     },
     [lateRoute.operationId]: server.late ?? {
