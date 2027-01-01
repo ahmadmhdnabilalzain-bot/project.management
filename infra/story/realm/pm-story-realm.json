@@ -148,6 +148,102 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000021",
+      "username": "permits.holder",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Hani",
+      "lastName": "Saad",
+      "email": "permits.holder@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000022",
+      "username": "permits.issuer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Imad",
+      "lastName": "Sultan",
+      "email": "permits.issuer@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000023",
+      "username": "permits.authoriser",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amal",
+      "lastName": "Rashid",
+      "email": "permits.authoriser@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000024",
+      "username": "permits.adviser",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nora",
+      "lastName": "Jaber",
+      "email": "permits.adviser@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000025",
+      "username": "permits.client",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Faris",
+      "lastName": "Nabil",
+      "email": "permits.client@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000026",
+      "username": "permits.rival",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Rami",
+      "lastName": "Aziz",
+      "email": "permits.rival@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }
