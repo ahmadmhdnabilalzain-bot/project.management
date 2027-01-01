@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 18:30 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Merged today: #520 (corrected tests, CI, documents; no feature). A package of nine approved pull requests is on its way in #559. Two pieces, both behind the scenes (P-MIG, M04-1), are proven in the sense of L-107; no feature is. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 18:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Merged today: #520 (corrected tests, CI, documents; no feature). A package of nine approved pull requests is on its way in #559. Two pieces, both behind the scenes (P-MIG, M04-1), are proven in the sense of L-107; no feature is. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -190,7 +190,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W6 | `session_01VEtrwnHEMgsFZXFrsx9p9s` | #449, #530, #502 |
 | W7 | `session_01VEtrwnhwQnn7KURjHu2VQv` | #524, #542 |
 | W8 | `session_01VEtrwnUdi9HoWLzgPDUcUK` | #523, mail (P-NTF3) |
-| W9 | `session_01VEtrwjbMSznKEk7EzsjD8R` | #527, #531, M09-5b, M09-6a |
+| W9 | `session_01VEtrwjbMSznKEk7EzsjD8R` | #527, #531, #577; next the widgets whose data is on main, in three groups (W05, W06, W27, W32; then W14, W22; then W07, W19). Waits for a free place since 18:36 |
 | W10 | `session_01VEtrwm9tZxarAqz2HPeeBg` | #532, #544, #547 |
 | W11 | `session_01VEtrwmmde3Zd5wzv8kV2bJ` | #529, #536, #563, #574, then M04-7a, M04-8 |
 | W12 | `session_01VEtrwmAK7AhcX6BTMQwQF9` | Variations: #538, #561, #571 |
@@ -215,13 +215,14 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 | Worker | Session | Lane |
 | --- | --- | --- |
-| W30 | `session_01VEtrwnmM3Xz3wqrxzMdFNP` | Contracts, certificates, bonds, risks (R2) |
 | W31 | `session_01VEtrwo9nANbjGcrzrqR67v` | Phone app (R2) |
 | W32 | `session_01VEtrwnxsqTMJmmXsjPibyJ` | Payroll (R3) |
 | W33 | `session_01VEtrwjoWvmrnYetz8JTSyN` | L61-DELIV, M23-8, purchasing and stock (R3) |
 | W34 | `session_01VEtrwkq2FMbhgwezvNhxsq` | Plant and cranes |
 | W35 | `session_01VEtrwkqgSQRJrHpkhpn25K` | 3D viewer (R3) |
 | W36 | `session_01VEtrwnmfPpQSLFQXsvrLmw` | Company accounts (R4) |
+
+W30 (`session_01VEtrwnmM3Xz3wqrxzMdFNP`: contracts, certificates, bonds and risks of R2) runs since 18:36.
 
 **W37, the tester of `main`** (`session_01VEtrwnvmpzwxHcTxhppMC9`, L-107): walks the whole product from an empty database as every party, keeps `docs/testing/proof-of-main.md` and corrects what it finds. It took the place of W29, whose session is archived: the bill of quantities stands on `claude/p5-boq-design` (#521, review says FIX) and `claude/p5-boq-structure`, and goes on when a place is free.
 
@@ -248,9 +249,11 @@ GitHub runs about five of our jobs at once, and a full run has more than twenty.
 | #554, #558 | The state of the system page opens for the host's administrator; a clear answer on the blocker page (found by W37) | `8025a636`, `5786b490` |
 | – | The demo data is checked in about half the time: the job `governance` was cancelled at its limit of five minutes | leader |
 
+**Its checks:** `test (packages and web)` failed once at 18:36: one test of the money guard ran over its 5 seconds on a busy machine. It is split into one test for each row on the leader's branch, not pushed yet so that the checks go on. The failed job runs once more when the run is finished; then the package merges if all is green.
+
 After the merge: close those pull requests with a word that #559 holds them, and #512 and #432 of Dependabot if they bring nothing more. The next free number is then **0104**. W37 walks the package on `main` before anything in it counts as proven.
 
-### State of the reviews on 1 January 2027, 18:30 UTC
+### State of the reviews on 1 January 2027, 18:45 UTC
 
 The exact points of each FIX were sent to the worker's session. Look at the top of the pull request for the newest head. None of these is built in the sense of L-107.
 
@@ -272,6 +275,7 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 | #348, #557, #522, #550, #553, #538, #545 | Corrected or in correction after a FIX | Second look when the top names the final head |
 | #573 after #543, #561 after #538, #571 after #561, #560 after #550, #544 and #547 after #532, #556 and #537 after #503 | Stacked work | First review, in this order |
 | #494, #500, #503, #505, #532, #540, #548, #562, #566, #567, #570 | Ready | First review or second look |
+| #575 after #494, #576 after #568, #577 after #531, #578 after #559, #579 after #557 | Amended daily reports; the panel of the assistant; the dashboard page; the blocker page; checks before a submittal is sent | #577 and #578 ready, the others not yet |
 
 **Not ready yet:** #501, #506, #528, #542, #551, #565, #574; #521 (no worker, review says FIX).
 
@@ -309,6 +313,7 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Signing a decision on any record is one general way in the signatures module, built by W26 after #534. Until then no variation can be approved; M15, M16 and M17 use it too.
 - Chat: contract channels and reach flags move to release 2, because subcontractors have no login (L-061). A direct message belongs to two seats (person and company).
 - Minutes: a suspended company that would have received them is recorded as held back, and gets its copy when it is reinstated.
+- Dashboards: the front page of a project stays the landing until its widgets are built; M09-6a waits for them (M09-5b).
 - Going back to code before migration 0103, once a tender of an owner exists, means restoring the backup: the older code cannot list such tenders.
 
 **What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
