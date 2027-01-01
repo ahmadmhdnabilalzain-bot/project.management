@@ -9,6 +9,7 @@ import {
 import { decide, type Permission, type Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
+import type { Clock } from '../../../platform/events/clock.js';
 import { actionsFor, outcomesFor } from './inspection.actions.js';
 import {
   anywhereResource,
@@ -104,6 +105,7 @@ export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
     private readonly openStepOf: OpenStepOf,
+    private readonly clock: Clock,
   ) {}
 
   /** A request the caller may see at all, with how much of it; else `404`. */
@@ -243,6 +245,7 @@ export class InspectionReads {
               startsAt: latest.startsAt,
               endsAt: latest.endsAt,
             },
+            now: this.clock.now(),
             may: allows,
           })
         : [],

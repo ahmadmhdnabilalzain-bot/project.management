@@ -37,18 +37,20 @@ export function ResultForm({
   const [isTried, setTried] = useState(false);
   const needsWords = outcome !== undefined && COMMENT_REQUIRED_OUTCOMES.includes(outcome);
   const needsActions = outcome === 'approved_with_comments';
-  const filled = actions.filter((one) => one.text.trim() !== '' && one.dueOn !== '');
+  // A wholly empty row is left out; a half-filled one holds the result back, so nothing is dropped.
+  const rows = actions.filter((one) => one.text.trim() !== '' || one.dueOn !== '');
+  const isHalf = (one: Follow) => (one.text.trim() === '') !== (one.dueOn === '');
 
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
     setTried(true);
     if (outcome === undefined || (needsWords && comment.trim() === '')) return;
-    if (needsActions && filled.length === 0) return;
+    if (needsActions && (rows.length === 0 || rows.some(isHalf))) return;
     if (hasUnsavedAnswers) return;
     const lang = i18n.resolvedLanguage === 'ar' ? 'ar' : 'en';
     onSave(
       { outcome, ...(comment.trim() === '' ? {} : { comment: comment.trim() }) },
-      needsActions ? filled.map(({ text, dueOn }) => ({ text: text.trim(), dueOn, lang })) : [],
+      needsActions ? rows.map(({ text, dueOn }) => ({ text: text.trim(), dueOn, lang })) : [],
     );
   };
 
@@ -90,7 +92,13 @@ export function ResultForm({
                 <TextField
                   label={t('inspection.actionText', { number: index + 1 })}
                   value={one.text}
-                  error={isTried && filled.length === 0 ? t('inspection.actionNeeded') : undefined}
+                  error={
+                    isTried && isHalf(one) && one.text.trim() === ''
+                      ? t('inspection.required')
+                      : isTried && rows.length === 0
+                        ? t('inspection.actionNeeded')
+                        : undefined
+                  }
                   onChange={(event) => {
                     change(one.key, { text: event.target.value });
                   }}
@@ -99,6 +107,11 @@ export function ResultForm({
                   label={t('inspection.dueOn')}
                   type="date"
                   value={one.dueOn}
+                  error={
+                    isTried && isHalf(one) && one.dueOn === ''
+                      ? t('inspection.required')
+                      : undefined
+                  }
                   onChange={(event) => {
                     change(one.key, { dueOn: event.target.value });
                   }}

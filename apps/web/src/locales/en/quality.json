@@ -68,7 +68,7 @@
     "from": "From",
     "to": "To",
     "siteClock": "Times are on the site’s clock (UAE).",
-    "slotMissing": "Give the day and both times",
+    "slotMissing": "Give both days and both times",
     "slotPast": "Choose a time ahead of now, ending after it starts",
     "earlier": "Earlier attempts",
     "state": {
@@ -127,6 +127,9 @@
       "INSPECTION_NOT_EDITABLE": "The request cannot be changed in its present state.",
       "WIR_ALREADY_DECIDED": "The result is already recorded.",
       "OPEN_COMMENT_ACTIONS": "Actions of an earlier inspection of this activity and place are still open."
-    }
+    },
+    "endDay": "Ends on",
+    "choicesFailed": "The choices for a request could not be loaded",
+    "answerNeeded": "Answer the question, or clear the comment"
   }
 }

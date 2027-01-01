@@ -14,6 +14,7 @@ import {
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { ChoicesError } from './choices-error';
 import { attemptRef, STATUS_TONE, useNames } from './names';
 import { NodePath } from './node-path';
 import { useCreateInspection, useInspectionChoices, useInspectionList } from './queries';
@@ -59,6 +60,7 @@ export function InspectionsPage() {
           )
         }
       />
+      <ChoicesError choices={choices} />
       <Select
         className="mb-4 max-w-72"
         label={t('inspection.status')}

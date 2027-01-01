@@ -6,33 +6,14 @@ import {
 } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import type { ApiClient } from '../../api/client';
+import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/errors';
 import { TEST_PROJECT } from '../../test/fake-api';
-import { CHOICES, inspection, SEEN_BY, summary } from '../../test/fake-inspections';
+import { CHOICES, inspection, SEEN_BY } from '../../test/fake-inspections';
+import { inspectionServer as server, sent } from '../../test/inspection-server';
 import { renderApp } from '../../test/render-app';
 
 const LIST = `/projects/${TEST_PROJECT.projectId}/quality`;
-
-function server(record: InspectionDetail, rows = [summary(record)], canCreate = true) {
-  const call = vi.fn((route: RouteContract, _options?: unknown) => {
-    const answers: Readonly<Record<string, unknown>> = {
-      listInspectionRequests: { items: rows, nextCursor: null },
-      getInspectionChoices: canCreate
-        ? CHOICES
-        : { canCreate, disciplines: [], anyDiscipline: false, locations: [], workPackages: [] },
-      getInspectionRequest: record,
-    };
-    return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
-  });
-  return { client: { call } as unknown as ApiClient, call };
-}
-
-const sent = (call: ReturnType<typeof server>['call'], operation: string) =>
-  call.mock.calls
-    .filter(([route]) => route.operationId === operation)
-    .map(([, options]) => options);
 
 describe('the fake records', () => {
   it('are_what_the_contract_says', () => {

@@ -14,7 +14,15 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { requireRow } from './require-row.js';
 
 export type ProjectRow = typeof projects.$inferSelect;
-export type ParticipantRow = typeof participants.$inferSelect & { organisationName: string };
+export type ParticipantRow = typeof participants.$inferSelect & {
+  organisationName: string;
+  organisationNameAr: string | null;
+};
+
+const PARTY_NAMES = {
+  organisationName: organisations.legalNameEn,
+  organisationNameAr: organisations.legalNameAr,
+};
 
 export interface SeatRow {
   readonly projectMemberId: string;
@@ -84,7 +92,7 @@ export class ProjectSetupRepository {
     only?: string,
   ): Promise<ParticipantRow[]> {
     const rows = await tx
-      .select({ participant: participants, organisationName: organisations.legalNameEn })
+      .select({ participant: participants, ...PARTY_NAMES })
       .from(participants)
       .innerJoin(organisations, eq(organisations.id, participants.organisationId))
       .where(
@@ -99,7 +107,7 @@ export class ProjectSetupRepository {
       )
       .orderBy(asc(participants.id))
       .limit(page.limit);
-    return rows.map((row) => ({ ...row.participant, organisationName: row.organisationName }));
+    return rows.map(({ participant, ...names }) => ({ ...participant, ...names }));
   }
 
   async participation(
@@ -108,13 +116,13 @@ export class ProjectSetupRepository {
     participantId: string,
   ): Promise<ParticipantRow | undefined> {
     const [row] = await tx
-      .select({ participant: participants, organisationName: organisations.legalNameEn })
+      .select({ participant: participants, ...PARTY_NAMES })
       .from(participants)
       .innerJoin(organisations, eq(organisations.id, participants.organisationId))
       .where(and(eq(participants.id, participantId), eq(participants.projectId, projectId)));
-    return row === undefined
-      ? undefined
-      : { ...row.participant, organisationName: row.organisationName };
+    if (row === undefined) return undefined;
+    const { participant, ...names } = row;
+    return { ...participant, ...names };
   }
 
   async displayName(tx: TenantTransaction, userId: string): Promise<string | undefined> {
@@ -273,5 +281,29 @@ export class ProjectSetupRepository {
       )
       .limit(1);
     return rows.length > 0;
+  }
+
+  /** Every active member of the company, and which of them administer it. One read for a list. */
+  async membersByRole(
+    tx: TenantTransaction,
+    organisationId: string,
+  ): Promise<{ active: Set<string>; administrators: Set<string> }> {
+    const rows = await tx
+      .select({ userId: memberships.userId, roleKey: organisationMemberRoles.roleKey })
+      .from(memberships)
+      .leftJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.organisationId, organisationId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+        ),
+      );
+    return {
+      active: new Set(rows.map((row) => row.userId)),
+      administrators: new Set(
+        rows.filter((row) => row.roleKey === 'organisation_admin').map((row) => row.userId),
+      ),
+    };
   }
 }
