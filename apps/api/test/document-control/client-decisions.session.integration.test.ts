@@ -17,6 +17,7 @@ import {
   run,
   startStory,
   stopStory,
+  userOf,
   type Person,
 } from './submittal-story.fixture.js';
 
@@ -415,6 +416,33 @@ describe('the links of a decision', () => {
     expect(codeOf(unreadable)).toBe('REFERENCE_INVALID');
     const unknown = await link('resident', theirs.id, source, 'invoice');
     expect(codeOf(unknown)).toBe('DECISION_LINK_KIND_INVALID');
+  });
+
+  it('refuse a record outside the trade the person is limited to', async () => {
+    const source = await rfi();
+    const limit = (disciplines: string) =>
+      run(
+        `update project_member_roles set abac_conditions = jsonb_build_object(
+           'disciplines', $2::jsonb, 'locations', 'all')
+          where project_member_id in (select id from project_members where user_id = $1)`,
+        [userOf('manager'), disciplines],
+      );
+    await limit('["MEP"]');
+    try {
+      const { id } = await draft('manager', { disciplineCode: 'MEP' });
+
+      const linked = await link('manager', id, source);
+      expect(linked.statusCode, linked.body).toBe(422);
+      expect(codeOf(linked)).toBe('REFERENCE_INVALID');
+      const started = await create('manager', {
+        disciplineCode: 'MEP',
+        sourceKind: 'rfi',
+        sourceRefId: source,
+      });
+      expect(codeOf(started)).toBe('REFERENCE_INVALID');
+    } finally {
+      await limit('"all"');
+    }
   });
 
   it('also start a decision from a request for information the caller reads', async () => {

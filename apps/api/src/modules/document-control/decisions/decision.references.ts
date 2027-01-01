@@ -1,8 +1,12 @@
 import { type DecisionLinkKind, DECISION_LINK_KINDS, type DecisionSourceKind } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
-import { heldPermissions, type Principal } from '@pm/policy';
-import { drawingRevisions, rfis, submittals } from '../../../platform/database/schema/index.js';
+import { decide, type Principal } from '@pm/policy';
+import { drawingRevisions } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { rfiAccess } from '../rfis/rfi.access.js';
+import { RfiRepository } from '../rfis/rfi.repository.js';
+import { submittalAccess } from '../submittals/submittal.access.js';
+import { SubmittalRepository } from '../submittals/submittal.repository.js';
 import { badReference, linkKindInvalid, sourceKindInvalid } from './decision.errors.js';
 import type { DecisionCaller } from './decision.model.js';
 import type { DecisionRepository } from './decision.repository.js';
@@ -10,20 +14,47 @@ import { CONTRACTING_PARTIES, type Draft } from './decision.rules.js';
 
 const SOURCE_KINDS: readonly string[] = ['rfi', 'submittal', 'meeting_item', 'manual'];
 
-/** The tables a linked record is read from. Row security hides what the caller does not hold. */
-const SOURCES = {
-  rfi: { table: rfis, permission: 'rfi:view' },
-  submittal: { table: submittals, permission: 'submittal:view' },
-  drawing_revision: { table: drawingRevisions, permission: 'drawing:view' },
-} as const;
-
-const readableOf = (kind: string) =>
-  Object.hasOwn(SOURCES, kind) ? SOURCES[kind as keyof typeof SOURCES] : undefined;
+type Readable = (
+  tx: TenantTransaction,
+  principal: Principal,
+  projectId: string,
+  id: string,
+) => Promise<boolean>;
 
 /**
- * Whether a record of that kind exists for this caller. Kinds whose module is not built yet
- * (minutes items, variations, deviations) have no readable record, so any id of theirs answers as
- * a missing one does (R4).
+ * Whether the person may view the record, by the rule of the module that owns it: row security
+ * says which company holds it, the policy says whether this person reaches it (trade, place).
+ */
+const READABLE: Readonly<Record<string, Readable>> = {
+  rfi: async (tx, principal, projectId, id) => {
+    const record = await new RfiRepository().find(tx, projectId, id);
+    return record !== null && rfiAccess(principal, projectId).mayView(record);
+  },
+  submittal: async (tx, principal, projectId, id) => {
+    const record = await new SubmittalRepository().find(tx, projectId, id);
+    return record !== null && submittalAccess(principal, projectId).mayView(record);
+  },
+  // The register is read without a trade or a place (design 02 §2.3); row security does the rest.
+  drawing_revision: async (tx, principal, projectId, id) => {
+    const { tenantId, orgId: ownerOrgId } = principal;
+    const resource = { tenantId, projectId, ownerOrgId, dimensions: 'none' as const };
+    const { effect } = decide({
+      principal,
+      permission: 'drawing:view',
+      resource: { ...resource, resourceType: 'drawing_register' },
+    });
+    if (effect !== 'allow') return false;
+    const [row] = await tx
+      .select({ id: drawingRevisions.id })
+      .from(drawingRevisions)
+      .where(and(eq(drawingRevisions.projectId, projectId), eq(drawingRevisions.id, id)));
+    return row !== undefined;
+  },
+};
+
+/**
+ * Refuses a record the person cannot view as a missing one (R4). Kinds whose module is not built
+ * yet (minutes items, variations, deviations) have no readable record.
  */
 export async function assertReadable(
   tx: TenantTransaction,
@@ -32,15 +63,8 @@ export async function assertReadable(
   kind: string,
   id: string,
 ): Promise<void> {
-  const source = readableOf(kind);
-  if (source === undefined || !heldPermissions(principal, projectId).includes(source.permission))
-    throw badReference('record');
-  const { table } = source;
-  const [row] = await tx
-    .select({ id: table.id })
-    .from(table)
-    .where(and(eq(table.projectId, projectId), eq(table.id, id)));
-  if (row === undefined) throw badReference('record');
+  const readable = Object.hasOwn(READABLE, kind) ? READABLE[kind] : undefined;
+  if (!(await readable?.(tx, principal, projectId, id))) throw badReference('record');
 }
 
 export function sourceKindOf(value: string): DecisionSourceKind {
