@@ -75,7 +75,7 @@ export function SettingsPage() {
       )}
       {settings.isPending && <Skeleton />}
       {settings.data?.severalMainContractors === true && !settings.data.mayChange && (
-        <p className="text-sm">{t('settings.severalContractors')}</p>
+        <p className="mb-4 text-sm">{t('settings.severalContractors')}</p>
       )}
       {settings.data &&
         (isEditing ? (
