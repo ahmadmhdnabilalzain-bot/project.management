@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "attendance": "Attendance"
+    "attendance": "Attendance",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",

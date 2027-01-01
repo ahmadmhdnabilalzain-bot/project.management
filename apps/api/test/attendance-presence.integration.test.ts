@@ -193,6 +193,15 @@ describe('late, absent and manpower', () => {
     expect(saturday).toMatchObject({ workingDay: false, data: [] });
   });
 
+  it('holds a name back until the cutoff has passed', async () => {
+    // Nobody came in on the 13th, so there are names to give the moment the day says so.
+    const before = await readsAt(dubai('13', '08:59')).absent(as(MAIN), PROJECT_A1);
+    const after = await readsAt(dubai('13', '09:00')).absent(as(MAIN), PROJECT_A1);
+
+    expect(before).toMatchObject({ due: false, data: [] });
+    expect(after.data.length).toBeGreaterThan(0);
+  });
+
   it('turns the day at Dubai midnight, not at UTC midnight', async () => {
     // 20:00Z on the 12th is already the 13th in Dubai.
     const absent = await readsAt(new Date('2025-03-12T20:00:00Z')).absent(as(MAIN), PROJECT_A1);
@@ -298,6 +307,16 @@ describe('swipes dated ahead of the server', () => {
     const muster = await readsAt(dubai('26', '08:00'), 2).muster(as(MAIN), PROJECT_A1);
 
     expect(workersOn(muster.accountedFor)).toEqual([WORKERS.main]);
+  });
+
+  it('do not count as an arrival until their time has come', async () => {
+    await post(gate, [scan(WORKERS.main, 'in', dubai('27', '10:00'))]);
+
+    const early = await readsAt(dubai('27', '08:00')).late(as(MAIN), PROJECT_A1);
+    const then = await readsAt(dubai('27', '10:00')).late(as(MAIN), PROJECT_A1);
+
+    expect(early.data).toEqual([]);
+    expect(then.data).toMatchObject([{ person: { workerId: WORKERS.main } }]);
   });
 });
 

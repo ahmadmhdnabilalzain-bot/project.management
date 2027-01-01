@@ -121,10 +121,12 @@ export class PresenceReads {
 
   /** The evacuation list. A silent gate makes it incomplete: people may be inside unrecorded. */
   async muster(reader: PresenceReader, projectId: string): Promise<Muster> {
-    const { readAll, now, ...lists } = await this.lists(reader, projectId);
+    // The gates first: a backlog that arrives between the two reads then leaves its gate looking
+    // silent. Read the other way round, the list could claim `complete` and miss those swipes.
     const active = await this.inScope(reader, projectId, (tx) =>
       activeGates(tx, projectId, reader.orgId),
     );
+    const { readAll, now, ...lists } = await this.lists(reader, projectId);
     const gates = active
       .filter((gate) => gate.run)
       .map(({ deviceId, name, lastReceivedAt }) => ({
