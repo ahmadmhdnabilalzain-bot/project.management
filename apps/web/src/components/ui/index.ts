@@ -38,6 +38,7 @@ export {
   MenuIcon,
   MoreIcon,
   PersonIcon,
+  ProgressIcon,
   PulseIcon,
   SheetIcon,
   RfiIcon,

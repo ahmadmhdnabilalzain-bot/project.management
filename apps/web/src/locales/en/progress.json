@@ -1,0 +1,46 @@
+{
+  "title": "Progress",
+  "description": "Planned against real progress, measured from claimed and certified work.",
+  "failed": "The progress could not be loaded.",
+  "wholeProject": "Whole project",
+  "asOf": "As of {{date}}",
+  "noValue": "—",
+  "points": "{{value}} points",
+  "noBaseline": "No approved programme yet, so there is no planned figure.",
+  "noWeights": {
+    "title": "No work weights yet",
+    "body": "Progress is added up from the share each work package holds. The shares come with the programme."
+  },
+  "figure": {
+    "certified": "Certified",
+    "claimed": "Claimed by contractor",
+    "planned": "Planned",
+    "difference": "Certified against plan"
+  },
+  "band": { "on_track": "On track", "at_risk": "At risk", "late": "Late" },
+  "curve": {
+    "title": "Progress curve",
+    "scope": "Curve of",
+    "caption": "Progress by week: planned, claimed and certified.",
+    "week": "Week ending",
+    "legend": "Legend",
+    "today": "Today",
+    "forecast": "Forecast",
+    "showTable": "Show the data table",
+    "hideTable": "Hide the data table",
+    "loading": "Loading the chart",
+    "empty": "Nothing is planned or recorded for this yet.",
+    "failed": "The curve could not be loaded."
+  },
+  "table": {
+    "caption": "Progress by work package",
+    "package": "Work package",
+    "weight": "Weight",
+    "band": "State",
+    "all": "All work packages",
+    "up": "Up one level",
+    "more": "Show more",
+    "empty": "No work package is on record.",
+    "failed": "The work packages could not be loaded."
+  }
+}

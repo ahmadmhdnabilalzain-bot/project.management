@@ -118,6 +118,15 @@ export function PersonIcon({ className = small }: IconProps) {
   );
 }
 
+export function ProgressIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 4v16h16" />
+      <path d="M7 16c4 0 5-9 12-9" />
+    </Svg>
+  );
+}
+
 export function CheckIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

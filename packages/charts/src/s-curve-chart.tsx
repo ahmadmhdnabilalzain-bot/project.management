@@ -10,8 +10,8 @@ import type { ChartLabels, SeriesInput } from './types.js';
 export interface SCurvePoint {
   /** The week-ending date, `YYYY-MM-DD`. */
   readonly date: string;
-  /** Planned cumulative progress, percent 0 to 100. */
-  readonly planned: number;
+  /** Planned cumulative progress, percent 0 to 100. `null`: no programme, never zero. */
+  readonly planned: number | null;
   /** Claimed cumulative progress. `null` after the data date: no value, never zero. */
   readonly actual: number | null;
   /** Certified cumulative progress, drawn as a step. Omit or `null` when there is none. */

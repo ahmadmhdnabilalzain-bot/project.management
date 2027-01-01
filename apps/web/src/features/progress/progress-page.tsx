@@ -1,0 +1,59 @@
+import './locale-types';
+import { useTranslation } from 'react-i18next';
+import { EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { useDocumentTitle } from '../../shell/use-document-title';
+import { useProjectId } from '../../shell/use-project-id';
+import { useSignedInUser } from '../auth/session-context';
+import { Curve } from './curve';
+import { Nodes } from './nodes';
+import { useProgressOverview } from './queries';
+import { Summary } from './summary';
+
+/** Planned against real progress, measured from claimed and certified work (M04-6b). */
+export function ProgressPage() {
+  const { t } = useTranslation('progress');
+  const user = useSignedInUser();
+  const projectId = useProjectId() ?? '';
+  const overview = useProgressOverview(user, projectId);
+  useDocumentTitle(t('title'));
+
+  const header = <PageHeader title={t('title')} description={t('description')} />;
+  if (!overview.data) {
+    return (
+      <>
+        {header}
+        {overview.error ? (
+          <ErrorState
+            title={t('failed')}
+            error={overview.error}
+            onRetry={() => void overview.refetch()}
+          />
+        ) : (
+          <Skeleton />
+        )}
+      </>
+    );
+  }
+
+  // Without weights there is no share to add up: an empty curve would read as nothing done.
+  if (overview.data.weightSetVersion === null) {
+    return (
+      <>
+        {header}
+        <EmptyState title={t('noWeights.title')} description={t('noWeights.body')} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {header}
+      {overview.data.baselineVersion === null && (
+        <p className="mb-4 text-text-muted">{t('noBaseline')}</p>
+      )}
+      <Summary overview={overview.data} />
+      <Curve user={user} projectId={projectId} overview={overview.data} />
+      <Nodes user={user} projectId={projectId} />
+    </>
+  );
+}
