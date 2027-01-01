@@ -13,6 +13,7 @@ export interface EntryAttributes {
   readonly responsibleOrgId: string;
   readonly submittedByOrgId: string;
   readonly approvedByOrgId: string;
+  readonly custodyHolderOrgId: string | null;
 }
 
 export interface RegisterAccess {
@@ -20,6 +21,8 @@ export interface RegisterAccess {
     permission: 'approved_sample:edit' | 'approved_sample:withdraw',
     entry: EntryAttributes,
   ): boolean;
+  /** Moves are recorded by who answers for the material, who holds it and who approved it. */
+  mayRecordCustody(entry: EntryAttributes): boolean;
 }
 
 /**
@@ -28,23 +31,39 @@ export interface RegisterAccess {
  * within reach, and an entry for the whole project is for those without a place limit.
  */
 export function registerAccess(principal: Principal, projectId: string): RegisterAccess {
+  /** One of these companies is the caller's, and every place of the entry is within reach. */
+  const reaches = (
+    permission: Permission,
+    parties: readonly (string | null)[],
+    entry: EntryAttributes,
+  ): boolean => {
+    if (!parties.includes(principal.orgId)) return false;
+    const paths = entry.locationPaths.length > 0 ? entry.locationPaths : [null];
+    return paths.every((locationPath) => {
+      const resource: ResourceContext = {
+        tenantId: principal.tenantId,
+        projectId,
+        ownerOrgId: principal.orgId,
+        assignedOrgId: principal.orgId,
+        ...(entry.disciplineCode === null ? {} : { discipline: entry.disciplineCode }),
+        ...(locationPath === null ? {} : { locationPath }),
+      };
+      return decide({ principal, permission, resource }).effect === 'allow';
+    });
+  };
   return {
-    may(permission, entry) {
-      const parties = [entry.submittedByOrgId, entry.responsibleOrgId, entry.approvedByOrgId];
-      if (!parties.includes(principal.orgId)) return false;
-      const paths = entry.locationPaths.length > 0 ? entry.locationPaths : [null];
-      return paths.every((locationPath) => {
-        const resource: ResourceContext = {
-          tenantId: principal.tenantId,
-          projectId,
-          ownerOrgId: principal.orgId,
-          assignedOrgId: principal.orgId,
-          ...(entry.disciplineCode === null ? {} : { discipline: entry.disciplineCode }),
-          ...(locationPath === null ? {} : { locationPath }),
-        };
-        return decide({ principal, permission, resource }).effect === 'allow';
-      });
-    },
+    may: (permission, entry) =>
+      reaches(
+        permission,
+        [entry.submittedByOrgId, entry.responsibleOrgId, entry.approvedByOrgId],
+        entry,
+      ),
+    mayRecordCustody: (entry) =>
+      reaches(
+        'approved_sample:edit',
+        [entry.responsibleOrgId, entry.custodyHolderOrgId, entry.approvedByOrgId],
+        entry,
+      ),
   };
 }
 

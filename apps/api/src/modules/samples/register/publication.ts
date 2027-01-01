@@ -12,11 +12,14 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { SubmittalReviewRepository } from '../../document-control/index.js';
 import { mayTakeThePlaceOf } from '../domain/sample-rules.js';
 import { lineOfEntry } from './replacement.js';
+import { recordCustody } from './custody/custody.record.js';
+import type { CustodyRepository } from './custody/custody.repository.js';
 import type { SampleRepository } from '../sample.repository.js';
 import type { ApprovedRevision, EntryRow, RegisterRepository } from './register.repository.js';
 
 export interface PublicationDependencies {
-  readonly samples: Pick<SampleRepository, 'find'>;
+  readonly samples: Pick<SampleRepository, 'find' | 'log'>;
+  readonly custody: CustodyRepository;
   readonly register: RegisterRepository;
   readonly reviews: Pick<SubmittalReviewRepository, 'roundsOf'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -142,6 +145,12 @@ export class SamplePublication {
       // Later changes of the places are the register's own, so a re-approval keeps them.
       const places = sample.appliesProjectWide ? [] : sample.usageLocationNodeIds;
       await register.replaceAreas(tx, { tenantId, projectId, id: entryId }, places);
+      await this.seedCustody(tx, {
+        entry: { id: entryId, tenantId, projectId },
+        revisionId: revision.revisionId,
+        holderOrganisationId: sample.responsibleOrganisationId,
+        userId: decision.userId,
+      });
     } else {
       await register.change(tx, entryId, { currentVersionId: versionId }, at);
     }
@@ -157,6 +166,35 @@ export class SamplePublication {
     if (sample.replacesSubmittalId !== null) {
       await this.supersede(tx, sample.replacesSubmittalId, entryId, decision.userId);
     }
+  }
+
+  /** The first place of the sample is where it was last handed in, if anyone said. */
+  private async seedCustody(
+    tx: TenantTransaction,
+    seed: {
+      readonly entry: { id: string; tenantId: string; projectId: string };
+      readonly revisionId: string;
+      readonly holderOrganisationId: string;
+      readonly userId: string;
+    },
+  ): Promise<void> {
+    const { samples, custody, register, clock } = this.dependencies;
+    const handedIn = (await samples.log(tx, seed.revisionId)).at(-1);
+    if (handedIn === undefined) return;
+    await recordCustody(
+      { custody, register },
+      tx,
+      seed.entry,
+      {
+        eventKind: 'recorded',
+        placeKind: 'other',
+        placeText: handedIn.location,
+        placeLocationNodeId: null,
+        holderOrganisationId: seed.holderOrganisationId,
+        note: null,
+      },
+      { userId: seed.userId, at: clock.now(), seq: 1 },
+    );
   }
 
   /** The entry the new approval takes the place of, if it still stands. */

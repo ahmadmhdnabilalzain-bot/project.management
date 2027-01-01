@@ -25,22 +25,15 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { getRequestPrincipal, RequirePermission } from '../../../platform/authz/index.js';
+import { RequirePermission } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
-import { contextOf } from '../../document-control/index.js';
-import { registerAccess, registerRouteResource } from './register.access.js';
-import { type RegisterRequest, RegisterService } from './register.service.js';
+import { registerRouteResource } from './register.access.js';
+import { requestOf } from './register.request.js';
+import { RegisterService } from './register.service.js';
 
 const id = new ZodValidationPipe(z.uuid());
-
-function requestOf(request: FastifyRequest, projectId: string): RegisterRequest {
-  const principal = getRequestPrincipal(request);
-  if (principal === undefined) throw new Error('A register route has no principal.');
-  const { caller } = contextOf(request, projectId);
-  return { caller, projectId, access: registerAccess(principal, projectId) };
-}
 
 const etagged = (reply: FastifyReply, sample: ApprovedSampleDetail): ApprovedSampleDetail => {
   reply.header('etag', formatRowVersionEtag(sample.rowVersion));

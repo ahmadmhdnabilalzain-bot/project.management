@@ -5,6 +5,8 @@ import { organisations } from '../../../platform/database/schema/organisations.j
 import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { submittalRevisions, submittals } from '../../document-control/index.js';
+import { atPlace, matches } from './register.filters.js';
+import type { EntryAttributes } from './register.access.js';
 import { approvedSampleAreas, approvedSamples, approvedSampleVersions } from './register.schema.js';
 
 export interface ApprovedRevision {
@@ -33,6 +35,10 @@ export type EntryChange = Partial<
     | 'withdrawnAt'
     | 'withdrawnBy'
     | 'appliesProjectWide'
+    | 'custodyState'
+    | 'custodyPlaceText'
+    | 'custodyHolderOrgId'
+    | 'custodyRecordedAt'
   >
 >;
 
@@ -47,6 +53,19 @@ export interface Area {
 const companyName = (row: { nameEn: string; nameAr: string | null }) => ({
   nameEn: row.nameEn,
   nameAr: row.nameAr,
+});
+
+export const attributesOf = (
+  entry: EntryRow,
+  areas: readonly Area[],
+  approvedByOrgId: string,
+): EntryAttributes => ({
+  disciplineCode: entry.disciplineCode,
+  locationPaths: areas.map((area) => area.path),
+  responsibleOrgId: entry.responsibleOrgId,
+  submittedByOrgId: entry.submittedByOrgId,
+  custodyHolderOrgId: entry.custodyHolderOrgId,
+  approvedByOrgId,
 });
 
 /** Reads and writes the register. Row security keeps it inside the tenant and project. */
@@ -189,6 +208,14 @@ export class RegisterRepository {
     );
   }
 
+  /** What decides who may change the entry. */
+  async attributes(tx: TenantTransaction, entry: EntryRow): Promise<EntryAttributes> {
+    const areas = (await this.areas(tx, [entry.id])).get(entry.id) ?? [];
+    const [current] = (await this.versions(tx, [entry.id])).get(entry.id) ?? [];
+    if (!current) throw new Error(`The register entry ${entry.id} has no version.`);
+    return attributesOf(entry, areas, current.approvedByOrgId);
+  }
+
   async pathsOf(tx: TenantTransaction, locationNodeIds: readonly string[]): Promise<string[]> {
     if (locationNodeIds.length === 0) return [];
     const rows = await tx
@@ -199,14 +226,30 @@ export class RegisterRepository {
   }
 
   /** One page of entries by reference, with one more to tell whether there is a next page. */
-  async page(tx: TenantTransaction, query: ApprovedSampleQuery): Promise<EntryRow[]> {
+  async page(
+    tx: TenantTransaction,
+    query: ApprovedSampleQuery,
+    /** The path of the place asked about. */
+    placePath: string | null,
+  ): Promise<EntryRow[]> {
     return tx
       .select()
       .from(approvedSamples)
       .where(
         and(
-          query.status === undefined ? undefined : eq(approvedSamples.status, query.status),
+          eq(approvedSamples.status, query.status),
           query.after === undefined ? undefined : gt(approvedSamples.ref, query.after),
+          query.systemCode === undefined
+            ? undefined
+            : eq(approvedSamples.systemCode, query.systemCode),
+          query.categoryCode === undefined
+            ? undefined
+            : eq(approvedSamples.categoryCode, query.categoryCode),
+          query.responsibleOrganisationId === undefined
+            ? undefined
+            : eq(approvedSamples.responsibleOrgId, query.responsibleOrganisationId),
+          placePath === null ? undefined : atPlace(query, placePath),
+          query.q === undefined ? undefined : matches(query.q),
         ),
       )
       .orderBy(asc(approvedSamples.ref))

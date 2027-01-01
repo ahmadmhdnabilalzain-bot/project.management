@@ -104,8 +104,8 @@ describe('the register', () => {
   it('is read by the whole project, with the actions each caller has', async () => {
     const { id } = await entry(await answered());
 
-    expect((await read('resident', id)).actions).toEqual(['edit', 'withdraw']);
-    expect((await read('engineer', id)).actions).toEqual(['edit']);
+    expect((await read('resident', id)).actions).toEqual(['edit', 'withdraw', 'custody']);
+    expect((await read('engineer', id)).actions).toEqual(['edit', 'custody']);
     expect((await read('developer', id)).actions).toEqual([]);
     // Another contractor reads what was approved, though not the review behind it.
     expect((await read('stranger', id)).actions).toEqual([]);
@@ -121,9 +121,9 @@ describe('the register', () => {
     expect(refs).toEqual([...refs].sort());
     const after = (await page('engineer', `?after=${encodeURIComponent(refs[0] ?? '')}`)).data;
     expect(after.map((found) => found.ref)).toEqual(refs.slice(1));
-    expect((await page('engineer', '?status=withdrawn')).data).toEqual(
-      all.filter((found) => found.status === 'withdrawn'),
-    );
+    expect(all.every((found) => found.status === 'current')).toBe(true);
+    const others = (await page('engineer', '?status=withdrawn')).data;
+    expect(others.every((found) => found.status === 'withdrawn')).toBe(true);
   });
 });
 
@@ -144,7 +144,11 @@ describe('a withdrawal', () => {
     const done = await withdraw('resident', id, rowVersion);
     expect(done.statusCode, done.body).toBe(200);
     const withdrawn = done.json<ApprovedSampleDetail>();
-    expect(withdrawn).toMatchObject({ status: 'withdrawn', withdrawnReason: REASON, actions: [] });
+    expect(withdrawn).toMatchObject({
+      status: 'withdrawn',
+      withdrawnReason: REASON,
+      actions: ['custody'],
+    });
     expect(withdrawn.rowVersion).toBeGreaterThan(rowVersion);
     expect(withdrawn.withdrawnAt).not.toBeNull();
     const again = await withdraw('resident', id, withdrawn.rowVersion);

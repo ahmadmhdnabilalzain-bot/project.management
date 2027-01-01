@@ -1,5 +1,10 @@
 /** What the register's session tests share: a sample answered by the consultant, and the routes. */
-import type { ApprovedSample, ApprovedSampleDetail, ApprovedSamplePage } from '@pm/contracts';
+import {
+  APPROVED_SAMPLE_STATUSES,
+  type ApprovedSample,
+  type ApprovedSampleDetail,
+  type ApprovedSamplePage,
+} from '@pm/contracts';
 import { expect } from 'vitest';
 import {
   call,
@@ -53,8 +58,15 @@ export async function page(who: Person, query = ''): Promise<ApprovedSamplePage>
   return response.json<ApprovedSamplePage>();
 }
 
-export const entryOf = async (submittalId: string): Promise<ApprovedSample | undefined> =>
-  (await page('engineer')).data.find((entry) => entry.submittalId === submittalId);
+/** The entry of a sample, whatever its standing. */
+export async function entryOf(submittalId: string): Promise<ApprovedSample | undefined> {
+  for (const status of APPROVED_SAMPLE_STATUSES) {
+    const { data } = await page('engineer', `?status=${status}`);
+    const found = data.find((entry) => entry.submittalId === submittalId);
+    if (found) return found;
+  }
+  return undefined;
+}
 
 export async function entry(submittalId: string): Promise<ApprovedSample> {
   const found = await entryOf(submittalId);

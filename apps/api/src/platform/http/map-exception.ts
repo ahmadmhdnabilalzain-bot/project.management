@@ -265,6 +265,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
   SAMPLE_SUBMITTER_NOT_RESPONSIBLE: 'The sender does not answer for this material',
   APPROVED_SAMPLE_NOT_CURRENT: 'The approval no longer stands',
+  CUSTODY_CLOSED: 'The sample is gone',
 };
 
 const GENERIC_SERVER_DETAIL =

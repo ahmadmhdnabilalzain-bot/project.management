@@ -4,13 +4,14 @@
  * of the project may read. No comment, review history or money.
  */
 import { z } from 'zod';
+import { CUSTODY_EVENT_KINDS } from './custody.js';
 import { defineRoute } from '../route-contract.js';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { MAX_SAMPLE_LOCATIONS, problem, SAMPLE_SYSTEM_CODES } from './samples.js';
 
 export const APPROVED_SAMPLE_STATUSES = ['current', 'superseded', 'withdrawn'] as const;
 export const APPROVED_SAMPLE_OUTCOMES = ['approved', 'approved_with_comments'] as const;
-export const APPROVED_SAMPLE_ACTIONS = ['edit', 'withdraw'] as const;
+export const APPROVED_SAMPLE_ACTIONS = ['edit', 'withdraw', 'custody'] as const;
 export const MAX_WITHDRAWN_REASON = 1000;
 export const APPROVED_SAMPLE_PAGE_SIZE = 50;
 
@@ -54,6 +55,15 @@ export const approvedSampleSchema = z.object({
   supersededBy: z.object({ id: z.uuid(), ref: z.string() }).nullable(),
   withdrawnReason: z.string().nullable(),
   withdrawnAt: z.iso.datetime({ offset: true }).nullable(),
+  /** The latest entry of the custody log; null until one is recorded. */
+  custody: z
+    .object({
+      state: z.enum(CUSTODY_EVENT_KINDS),
+      placeText: z.string().nullable(),
+      holder: nameSchema,
+      recordedAt: z.iso.datetime({ offset: true }),
+    })
+    .nullable(),
   /** The latest approved version. */
   current: approvedSampleVersionSchema,
 });
@@ -66,8 +76,18 @@ export const approvedSampleDetailSchema = approvedSampleSchema.extend({
 });
 export type ApprovedSampleDetail = z.infer<typeof approvedSampleDetailSchema>;
 
+/** `at`: the entries that name the place; `applicable`: every one that holds there. */
+export const APPROVED_SAMPLE_LOCATION_MODES = ['at', 'applicable'] as const;
+
 export const approvedSampleQuerySchema = z.strictObject({
-  status: z.enum(APPROVED_SAMPLE_STATUSES).optional(),
+  status: z.enum(APPROVED_SAMPLE_STATUSES).default('current'),
+  systemCode: z.enum(SAMPLE_SYSTEM_CODES).optional(),
+  categoryCode: z.string().max(100).optional(),
+  responsibleOrganisationId: z.uuid().optional(),
+  locationNodeId: z.uuid().optional(),
+  locationMode: z.enum(APPROVED_SAMPLE_LOCATION_MODES).default('applicable'),
+  /** Part of the reference, the material's name, its maker or its model. */
+  q: z.string().trim().min(2).max(100).optional(),
   /** The last reference of the page before. */
   after: z.string().max(100).optional(),
 });
@@ -121,6 +141,7 @@ export const listApprovedSamplesRoute = defineRoute({
     200: { description: 'One page', schema: approvedSamplePageSchema },
     400: problem('Invalid request'),
     403: forbidden,
+    422: problem('REFERENCE_INVALID for a place that is not of this project'),
   },
 });
 
