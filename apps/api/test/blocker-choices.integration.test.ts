@@ -5,8 +5,8 @@
 import { randomUUID } from 'node:crypto';
 import type { BlockerDirectory } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import type { Database } from '../src/platform/database/database.js';
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import {
   Browser,
   closeAuthApps,
@@ -16,9 +16,6 @@ import {
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { type Person, seatsOn } from './support/seats.js';
-
-/** A day ahead of today in the UAE: a date written down here would one day be past. */
-const NEEDED_BY = dubaiDateOf(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
@@ -128,7 +125,7 @@ async function raise(person: Person, at: { locationId?: string }) {
       blockingOrgId: flooring,
       reasonCategory: 'preceding_work',
       titleEn: 'No access',
-      neededBy: NEEDED_BY,
+      neededBy: addDays(dubaiDateOf(new Date()), 7),
       impactLevel: 'high',
       source: { kind: 'manual' },
       ...at,
