@@ -132,7 +132,8 @@
     "part": "Their part on the project",
     "contract": "Contract reference (optional)",
     "choose": "Choose…",
-    "missing": "Choose the company and their part."
+    "missing": "Choose the company and their part.",
+    "allHeld": "This company already holds every part it has on this project."
   },
   "seats": {
     "caption": "People of this company on the project",
@@ -231,7 +232,8 @@
     "tender_runner": "Tender administrator",
     "tender_evaluator": "Tender evaluator",
     "subcontract_tender_runner": "Subcontract tender administrator",
-    "tender_employer_representative": "Employer's representative on tenders"
+    "tender_employer_representative": "Employer's representative on tenders",
+    "verifier_lead": "Verifier lead"
   },
   "discipline": {
     "architecture": "Architecture",

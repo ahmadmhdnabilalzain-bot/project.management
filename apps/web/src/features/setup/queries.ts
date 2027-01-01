@@ -42,7 +42,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
-import { useOperationKey } from '../submittals/operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 
 const PAGE = '100';
 

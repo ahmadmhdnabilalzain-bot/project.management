@@ -352,6 +352,27 @@ Narrowed by L-059: S7 (operator plane) and sign-in across hosts are not built. S
 
 Not a sign-off row and not needed for the demo (the demo entry creates sandbox tenants itself). It is the Phase 6 pilot path. Listed so it is not forgotten: S1 contracts (S), S2 provisioning (M), S3 and S3b invitations (L), S4 accept flow (M, needs #122), S5 to S6 directory and resolver (L), S7 operator plane (L), S8 offboarding (M), S9 web (L), S10 review. Plan after wave 4.
 
+### M23 Specified against submitted, dates, send and action checks (`docs/design/specified-against-submitted.md`)
+
+Added on 2026-12-23 for gaps U-101 to U-105. The leader accepted the design (its section 10) and put U-101 to U-106 into R1. It is product work that starts after the demo (section 3.8). The gap analysis (`docs/product/gap-analysis-dubai-flow.md`) and the design arrive with [pull request 430](https://github.com/ahmadmhdnabilalzain-bot/project.management/pull/430); merge it before the first brief. U-106 is not covered by these slices: its scope is the record and the decision only, and it has no design yet.
+
+Ids are `M23-*` because a migration draft name must match the pattern of `scripts/check_migration_drafts.py`. The design's own id is in brackets.
+
+| Id | Design § | Delivers | Needs | Cov | Demo | Class | Size |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| M23-1a | §2.1 to §2.3 (SAS-1a) | Requirement drafts, systems, revisions, clauses, makers and certificates, CSV import, issue with a hash, read API, catalogue strings | M02-6a (`spec_sections`) | U-101 | - | PRV, WSH | M |
+| M23-1b | §2.2 (SAS-1b) | Screens: import, edit, issue, read | M23-1a, P-WEB2 | U-101 | - | - | M |
+| M23-2a | §2.4, §2.5 (SAS-2a) | Offer on a submittal revision, pin at submit, comparison by rule, reviewer reasons, snapshot, accepted equal, deviation for an unlisted maker | M23-1a, `@pm/spec-compare` on `main`, M13-1a for the deviation | U-101 | - | GRT, WSH | M |
+| M23-2b | §2.4 (SAS-2b) | Offer form and comparison panel on the review page, differences between revisions | M23-2a, M02-12b | U-101 | - | - | M |
+| M23-3a | §2.3 (SAS-3) | `requirements` baseline item, change bases, tender PDF | M23-1a, M02-7a | U-101 | - | GRT | S |
+| M23-4a | §3.2, §3.3 (SAS-4a) | Review due on submittal steps, `redateStep` (engine request E-1), resubmission date, extensions, overdue job, no acceptance by silence | M02-4a, engine timers (on `main`), P-CAL | U-103 | - | GRT | M |
+| M23-4b | §3.2, §3.3 (SAS-4b) | Screens for the dates and the overdue lists | M23-4a, M02-12b | U-103 | - | - | S |
+| M23-5a | §3.1 (SAS-5) | Submission schedule: table, import, views, screen | M23-1a, M23-4a, P-WEB2 | U-102 | - | WSH | M |
+| M23-6a | §4 (SAS-6a) | Subcontractor contacts with a second-person check, send with attachments, print pack, transmittal, job | M02-8a, P-NTF3, P-DOC2, the ADR-0015 amendment (design §4.5, written by the leader) | U-104 | - | PRV | L |
+| M23-6b | §4 (SAS-6b) | Contact and send screens | M23-6a, P-WEB2 | U-104 | - | - | S |
+| M23-7a | §5.2 (SAS-7a) | Check day, checker, recorded checks, flag, assign now, filters | M06-4a | U-105 | - | GRT | S |
+| M23-7b | §5.2 (SAS-7b) | Actions page and check dialog | M23-7a, M06-5b | U-105 | - | - | S |
+
 ## 3. Waves
 
 A wave is a set of slices that can run in parallel without touching one file. A slice enters a wave only when every dependency is on `main` or in a **previous** wave. Wave 0 is the leader's preparation. Waves 1 to 3 hold at most 20 slices each (L-029). Slices run in a worker's own worktree and branch `claude/p<phase>-<slice-id>`.
@@ -414,6 +435,17 @@ M01-5, M03-7a, M06-7a, M06-8b, M07-5a, M07-7a, M08-2a to M08-5a, M09-6a, M10-4a,
 
 A wave number is the earliest wave a slice can start in. The leader does not wait for a wave to finish: the moment a slice's dependencies merge, it starts, and the critical path of section 6 decides which waiting slice gets the free worker first.
 
+### 3.8 After the demo: the M23 slices
+
+These slices are not on the demo path of section 6. Each starts when the demo has been given and its "Needs" are on `main`. When two can start, take them in this order:
+
+1. M23-4a (SAS-4a): small, and the review dates of design 02 are not set by any earlier slice.
+2. M23-1a, then M23-2a, then M23-2b: the comparison of what was specified with what was submitted.
+3. M23-7a: the check on meeting actions.
+4. The rest: M23-1b, M23-4b, M23-5a, M23-3a, M23-6a, M23-6b, M23-7b.
+
+M23-1b can run beside M23-2a, because they own different directories.
+
 ## 4. Shared hot spots and how to avoid conflicts
 
 All of these are fixed once, in P-HOT, before wave 1.
@@ -459,6 +491,7 @@ Two slices in the same wave must not own the same directory. Where one module ha
 | M19 | `modules/assistant` | `features/assistant` | `.../assistant` |
 | M20 | `modules/ai-hints` | `features/ai-hints` | `.../ai-hints` |
 | M21 | `modules/chat` | `features/chat` | `.../chat` |
+| M23 | `modules/document-control/{requirements,schedule,send}`, and `modules/site` for the action checks | `features/document-control`, `features/site` | `.../document-control`, `.../site` |
 
 Tests live beside the code, and integration tests in `apps/api/test/<module>/`. Each module has one public entry file. No slice imports another module's internals (ADR-0004).
 

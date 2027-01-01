@@ -21,7 +21,10 @@ export function RecordLink({
   return (
     <Link
       to={showcaseHref(projectId, to)}
-      className={cx('text-accent-text underline', !isWrapping && 'whitespace-nowrap')}
+      className={cx(
+        'text-accent-text underline', // A long name takes a second line on a phone, so that the page never slides sideways.
+        !isWrapping && 'md:whitespace-nowrap',
+      )}
     >
       <bdi>{children}</bdi>
     </Link>

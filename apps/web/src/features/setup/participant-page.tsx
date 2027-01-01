@@ -14,6 +14,7 @@ import {
 import { useCompanyCan } from '../../shell/company-permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useSignedInUser } from '../auth/session-context';
+import { useParticipantName } from './company-name';
 import { ConfirmDialog } from './confirm-dialog';
 import {
   useMembers,
@@ -32,9 +33,10 @@ export function ParticipantPage() {
   const user = useSignedInUser();
   const projects = useRegisteredProjects(user);
   const participations = useParticipations(user, projectId);
+  const nameOf = useParticipantName();
   const project = projects.data?.find((one) => one.id === projectId);
   const participation = participations.data?.find((one) => one.participantId === participantId);
-  const title = participation?.organisationName ?? t('projects.title');
+  const title = participation ? nameOf(participation) : t('projects.title');
   useDocumentTitle(title);
   const breadcrumbs = [
     { label: t('projects.title'), to: '/set-up/projects' },

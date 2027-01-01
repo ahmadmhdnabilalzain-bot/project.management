@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -117,5 +117,113 @@ describe('Dialog', () => {
     await renderUi(<Harness />, { language: 'ar' });
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByRole('button', { name: 'إغلاق' })).toBeInTheDocument();
+  });
+});
+
+describe('Dialog with something typed', () => {
+  function Form({
+    onClose,
+    appliesAtOnce = false,
+    isSent = false,
+  }: {
+    readonly onClose: () => void;
+    readonly appliesAtOnce?: boolean;
+    readonly isSent?: boolean;
+  }) {
+    return (
+      <Dialog isOpen onClose={onClose} title="Add" appliesAtOnce={appliesAtOnce}>
+        {isSent ? <p>Sent</p> : <input aria-label="Name" />}
+      </Dialog>
+    );
+  }
+  const escape = () => fireEvent(dialogElement(), new Event('cancel', { cancelable: true }));
+
+  it.each([
+    ['escape', escape],
+    ['the backdrop', () => fireEvent.click(dialogElement())],
+    ['the close button', () => userEvent.click(screen.getByRole('button', { name: 'Close' }))],
+  ])('asks_before_%s_throws_it_away', async (_, dismiss) => {
+    const onClose = vi.fn();
+    await renderUi(<Form onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Omar');
+
+    await dismiss();
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Discard what you entered?');
+    expect(await seriousViolations()).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps_the_text_and_returns_to_the_field', async () => {
+    const onClose = vi.fn();
+    await renderUi(<Form onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Omar');
+    escape();
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+
+    // A second Escape is not a yes.
+    escape();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Omar');
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+  });
+
+  it('comes_back_when_the_browser_closes_it_without_asking', async () => {
+    await renderUi(<Form onClose={() => undefined} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Omar');
+
+    // The polyfill's close() fires the `close` event, as a browser does on a second Escape.
+    act(() => {
+      dialogElement().close();
+    });
+
+    expect(dialogElement()).toHaveAttribute('open');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['nothing was typed', {}, false],
+    ['changes apply at once', { appliesAtOnce: true }, true],
+  ])('closes_at_once_when_%s', async (_, props, types) => {
+    const onClose = vi.fn();
+    await renderUi(<Form onClose={onClose} {...props} />);
+    if (types) await userEvent.type(screen.getByLabelText('Name'), 'Omar');
+
+    escape();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets_a_field_that_is_gone', async () => {
+    const onClose = vi.fn();
+    function Sends() {
+      const [isSent, setSent] = useState(false);
+      return (
+        <>
+          <Form onClose={onClose} isSent={isSent} />
+          <button
+            type="button"
+            onClick={() => {
+              setSent(true);
+            }}
+          >
+            Send
+          </button>
+        </>
+      );
+    }
+    await renderUi(<Sends />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Omar');
+    fireEvent.click(screen.getByText('Send'));
+
+    escape();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

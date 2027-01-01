@@ -72,6 +72,11 @@ function inviteAs(
   return hasAdministrator ? undefined : 'administrator';
 }
 
+/** On another company's page only an administrator's link is made again (RULINGS 32). */
+function mayRenew(company: Company, ownCompanyId: string | null, invitation: OpenInvitation) {
+  return company.id === ownCompanyId || invitation.companyRoles.includes('organisation_admin');
+}
+
 function CompanyPeople({ company }: { readonly company: Company }) {
   const { t } = useTranslation('setup');
   const user = useSignedInUser();
@@ -152,7 +157,7 @@ function CompanyPeople({ company }: { readonly company: Company }) {
       align: 'end',
       cell: (invitation) => (
         <span className="flex flex-wrap justify-end gap-2">
-          {can('user:invite') && (
+          {can('user:invite') && mayRenew(company, user.organisationId, invitation) && (
             <Button
               variant="quiet"
               size="sm"

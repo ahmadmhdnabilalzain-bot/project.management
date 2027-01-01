@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { documentCanonicalCopyRequestedV1, type CanonicalCopyFailureCode } from '@pm/contracts';
+import { randomUUID } from 'node:crypto';
+import { documentCanonicalCopyRequestedV1 } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import { storedKeyFor } from '../../../modules/attachments/attachment.storage.js';
 import { grtAttachments } from '../../database/schema/attachments.js';
@@ -12,10 +12,11 @@ import {
 } from '../../events/consumers/outside-effect.js';
 import type { ConsumedEvent } from '../../events/consumers/handler.js';
 import { markSystemWriter } from '../../grants/system-writer.js';
-import { type ObjectStorage, ObjectTooLargeError } from '../../storage/index.js';
+import type { ObjectStorage } from '../../storage/index.js';
 import { OverlayError, type OverlayErrorCode } from '../overlay/errors.js';
 import type { OverlayCompositor } from '../overlay/sandbox.js';
 import { grtDocumentJobs } from './document-job.schema.js';
+import { readSource, sha256Of, SOURCE_FAILURES, sourceFailure } from './job-source.js';
 
 export const CANONICAL_COPY_CONSUMER = 'documents.canonical-copy';
 
@@ -26,15 +27,7 @@ const LEASE_MS = 180_000;
 const RETRYABLE: ReadonlySet<OverlayErrorCode> = new Set(['INTERRUPTED', 'FAILED']);
 const PDF = 'application/pdf';
 
-/** What the job itself ends a file with, beside the compositor's refusals. */
-export const SOURCE_FAILURES = [
-  'SOURCE_GONE',
-  'SOURCE_TOO_LARGE',
-  'SOURCE_CHANGED',
-] as const satisfies readonly CanonicalCopyFailureCode[];
-
-const sourceFailure = (code: (typeof SOURCE_FAILURES)[number], cause?: unknown): EffectFailure =>
-  new EffectFailure(code, { retryable: false, cause });
+export { SOURCE_FAILURES };
 
 export interface CanonicalCopyDependencies {
   readonly compositor: Pick<OverlayCompositor, 'canonicalize'>;
@@ -61,8 +54,6 @@ interface Copy {
   readonly pageCount: number;
 }
 
-const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
-
 /** The job and the upload it names, as long as the upload is still a scanned file. */
 async function readJob(tx: TenantTransaction, jobId: string, { holdSource = false } = {}) {
   const query = tx
@@ -75,26 +66,6 @@ async function readJob(tx: TenantTransaction, jobId: string, { holdSource = fals
     throw sourceFailure('SOURCE_GONE');
   }
   return found;
-}
-
-async function readSource(
-  deps: CanonicalCopyDependencies,
-  source: Source,
-  signal: AbortSignal,
-): Promise<Uint8Array> {
-  let bytes: Uint8Array;
-  try {
-    bytes = await deps.storage.readBytes(source.storageKey, deps.maxSourceBytes, signal);
-  } catch (error) {
-    if (error instanceof ObjectTooLargeError) {
-      throw sourceFailure('SOURCE_TOO_LARGE', error);
-    }
-    throw error;
-  }
-  if (sha256Of(bytes) !== source.sha256) {
-    throw sourceFailure('SOURCE_CHANGED');
-  }
-  return bytes;
 }
 
 async function makeCopy(

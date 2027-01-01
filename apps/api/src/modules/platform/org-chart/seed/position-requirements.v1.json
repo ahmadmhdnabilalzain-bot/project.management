@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "partyType": "main_contractor",
+      "role": "project_manager",
+      "minCount": 1,
+      "basis": "practice"
+    },
+    { "partyType": "main_contractor", "role": "hse_officer", "minCount": 1, "basis": "practice" },
+    {
+      "partyType": "main_contractor",
+      "role": "qa_qc_engineer",
+      "minCount": 1,
+      "basis": "practice"
+    },
+    {
+      "partyType": "lead_consultant",
+      "role": "project_engineer",
+      "minCount": 1,
+      "basis": "practice"
+    },
+    {
+      "partyType": "supervision_consultant",
+      "role": "site_engineer",
+      "minCount": 1,
+      "basis": "practice"
+    }
+  ]
+}

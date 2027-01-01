@@ -155,6 +155,7 @@ describe('setting up an installation through its routes', () => {
     contractor = (
       await made<{ id: string }>(hostAdmin, '/companies', {
         legalNameEn: 'Gulf Build',
+        legalNameAr: 'الخليج للبناء',
         partyTypes: ['main_contractor'],
       })
     ).id;
@@ -175,7 +176,12 @@ describe('setting up an installation through its routes', () => {
     const waiting = await get(hostAdmin, `/project-register/${projectId}/participants`);
     expect(waiting.json()).toMatchObject({
       data: expect.arrayContaining([
-        expect.objectContaining({ organisationId: contractor, waitingFor: 'activation' }),
+        expect.objectContaining({
+          organisationId: contractor,
+          organisationName: 'Gulf Build',
+          organisationNameAr: 'الخليج للبناء',
+          waitingFor: 'activation',
+        }),
       ]) as unknown,
     });
     const active = await made<{ status: string; waitingFor: null }>(

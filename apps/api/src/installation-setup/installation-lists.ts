@@ -13,6 +13,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { FormTemplateRepository } from '../modules/forms/form-template.repository.js';
 import { SystemFormSeeder, type FormSeedReport } from '../modules/forms/seed/system-form-seeder.js';
 import { seedTrades, tradeConflicts } from '../modules/roster/index.js';
+import { seedPositionRequirements } from '../modules/platform/org-chart/index.js';
 import { seedStaffDocumentCatalogue, type SeedReport } from '../modules/staff-documents/index.js';
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import type { Database } from '../platform/database/database.js';
@@ -86,7 +87,9 @@ export async function fillInstallationLists({
     const trades = await seedTrades(tx, tenantId);
     const conflicting = await tradeConflicts(tx, tenantId);
     const staffDocuments = await seedStaffDocumentCatalogue(tx, tenantId);
+    const positionRequirements = await seedPositionRequirements(tx, tenantId);
     const counts = {
+      positionRequirements,
       trades,
       documentTypes: staffDocuments.documentTypes,
       staffRoles: staffDocuments.staffRoles,

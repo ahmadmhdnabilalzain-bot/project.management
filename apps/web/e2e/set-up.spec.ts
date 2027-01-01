@@ -59,6 +59,7 @@ const PARTICIPATION = {
   participantId: '0190c7a1-0000-7000-8000-0000000000e2',
   organisationId: GUEST.id,
   organisationName: GUEST.legalNameEn,
+  organisationNameAr: GUEST.legalNameAr,
   partyType: 'main_contractor',
   status: 'invited',
   isHost: false,
@@ -152,6 +153,30 @@ for (const width of [834, 1440]) {
     });
   }
 }
+
+test('a real Escape asks before it throws typed text away', async ({ page }) => {
+  await open(page);
+  await page.goto('/set-up/companies');
+  await page.getByRole('button', { name: 'Add a company' }).click();
+  const dialog = page.getByRole('dialog');
+  const name = dialog.getByLabel(/Name in English/);
+  await name.fill('New Works');
+
+  // Twice: a browser closes a dialog on a repeated Escape without asking the page.
+  await page.keyboard.press('Escape');
+  await expect(dialog.getByRole('alert')).toHaveText('Discard what you entered?');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(name).toHaveValue('New Works');
+  await expect(name).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect(dialog).toBeHidden();
+});
 
 /** A picture to look at, only when a folder is named for it. */
 async function shot(page: Page, name: string): Promise<void> {

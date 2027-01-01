@@ -1,4 +1,4 @@
-import type { Company, PartyType } from '@pm/contracts';
+import type { Company, Participation, PartyType } from '@pm/contracts';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState, Select, TextField } from '../../components/ui';
@@ -6,13 +6,28 @@ import { useSignedInUser } from '../auth/session-context';
 import { useCompanyName } from './company-name';
 import { useAppointment } from './queries';
 
+/** The parts of a company that it does not hold on the project; a removed one is free again. */
+function openParts(
+  company: Company,
+  participations: readonly Participation[],
+): readonly PartyType[] {
+  const held = new Set(
+    participations
+      .filter((one) => one.organisationId === company.id && one.status !== 'removed')
+      .map((one) => one.partyType),
+  );
+  return company.partyTypes.filter((type) => !held.has(type));
+}
+
 export function AppointDialog({
   projectId,
   companies,
+  participations,
   onClose,
 }: {
   readonly projectId: string;
   readonly companies: readonly Company[];
+  readonly participations: readonly Participation[];
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation(['setup', 'shell']);
@@ -24,7 +39,8 @@ export function AppointDialog({
   const [contract, setContract] = useState('');
   const [isAsked, setAsked] = useState(false);
   const company = companies.find((one) => one.id === companyId);
-  const parts: readonly PartyType[] = company?.partyTypes ?? [];
+  const parts = company ? openParts(company, participations) : [];
+  const holdsAll = company !== undefined && parts.length === 0;
   // A company with one part needs no choice.
   const part =
     parts.find((one) => one === chosenPart) ?? (parts.length === 1 ? parts[0] : undefined);
@@ -84,11 +100,12 @@ export function AppointDialog({
           required
           placeholder={t('appoint.choose')}
           options={parts.map((type) => ({ value: type, label: t(`shell:partyType.${type}`) }))}
-          error={isAsked && company && !part ? t('appoint.missing') : undefined}
+          error={isAsked && company && !part && !holdsAll ? t('appoint.missing') : undefined}
           onChange={(event) => {
             setPart(event.target.value);
           }}
         />
+        {holdsAll && <p role="alert">{t('appoint.allHeld')}</p>}
         <TextField
           label={t('appoint.contract')}
           value={contract}

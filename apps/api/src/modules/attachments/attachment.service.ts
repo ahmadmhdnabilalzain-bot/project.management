@@ -22,6 +22,7 @@ import {
   AttachmentEncryptedError,
   AttachmentFilenameInvalidError,
   AttachmentNotFoundError,
+  AttachmentRecordClosedError,
   AttachmentRecordInvalidError,
   AttachmentTooLargeError,
 } from './attachment.errors.js';
@@ -138,6 +139,7 @@ export class AttachmentService {
     }
     const record = { recordType: request.recordType, recordId: request.recordId };
     await this.requireAttachable(caller, record, new AttachmentRecordInvalidError());
+    await this.requireOpenRecord(caller, record);
     const file = { record, filename, contentType, sizeBytes: request.sizeBytes };
     return (tx) => this.issueSlot(caller, file, tx);
   }
@@ -217,7 +219,9 @@ export class AttachmentService {
       );
     }
     const { repository, runtime, logger } = this;
-    // Asked again where the file joins the record: it may have been submitted since the slot.
+    // Asked again where the file joins the record: it may have been closed since the slot.
+    await this.requireOpenRecord(caller, attachment);
+    // The same for a submittal, which holds the answer under its own lock.
     const admit =
       attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
@@ -344,6 +348,13 @@ export class AttachmentService {
       403,
       'You are not permitted to perform this action.',
     );
+  }
+
+  private async requireOpenRecord(
+    caller: AttachmentCaller,
+    record: RecordReference,
+  ): Promise<void> {
+    if (!(await this.policy.takesFiles(caller, record))) throw new AttachmentRecordClosedError();
   }
 
   /** A caller who may not know of the record learns nothing about its module either. */

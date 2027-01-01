@@ -95,6 +95,7 @@ export const participation = (changes: Partial<Participation> = {}): Participati
   participantId: '0190c7a1-0000-7000-8000-0000000000e2',
   organisationId: GUEST_ID,
   organisationName: 'Gulf Build',
+  organisationNameAr: 'الخليج للبناء',
   partyType: 'main_contractor',
   status: 'invited',
   isHost: false,
@@ -132,6 +133,8 @@ export interface FakeSetup {
   readonly companies?: readonly Company[];
   readonly members?: readonly Member[];
   readonly invitations?: readonly OpenInvitation[];
+  /** A change that is never answered. */
+  readonly holds?: string;
   /** What a change fails with. */
   readonly refusal?: Error;
 }
@@ -172,6 +175,7 @@ export function fakeSetup(server: FakeSetup = {}) {
       case 'listProjectParticipants':
         return ok(page(server.participations ?? []));
     }
+    if (route.operationId === server.holds) return new Promise(() => undefined);
     if (server.refusal) return Promise.reject(server.refusal);
     switch (route.operationId) {
       case 'createCompany':

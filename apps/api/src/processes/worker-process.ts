@@ -1,8 +1,12 @@
+import { fileURLToPath } from 'node:url';
+import { FONT_DIRECTORY } from '@pm/doc-templates';
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
 import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
+import { consumersThisServerCanRun } from '../platform/documents/jobs/held-without-confinement.js';
+import { createDxfConverter } from '../platform/documents/cad/dxf-converter.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -35,6 +39,9 @@ import type {
 import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
+import { ContactAddresses } from '../modules/document-control/sends/contact-address.js';
+import type { DeferredMail } from '../modules/document-control/sends/send.consumer.js';
+import { smtpTransport } from '../platform/email/smtp-transport.js';
 import { GotenbergRenderer } from '../platform/documents/renderer/index.js';
 import { S3ObjectStorage } from '../platform/storage/index.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
@@ -80,6 +87,7 @@ function scanResources(config: WorkerConfig): ScanResources | undefined {
     scanner: scannerFor(config.scan, reader, config.maxUploadBytes),
     storage: remover,
     maxAttempts: config.scan.maxAttempts,
+    drawingConversion: config.drawingConverterPython !== null,
   };
 }
 
@@ -92,6 +100,8 @@ export async function startWorkerProcess(
     buildWorkflowRegistry = workflowRegistry,
     database: deferred,
     documents,
+    mail,
+    confinement,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
     readonly companion?: HealthProbes;
@@ -102,6 +112,10 @@ export async function startWorkerProcess(
     readonly database?: { bind(database: Database): void };
     /** Receives the document jobs' storage, when this process has an identity for it. */
     readonly documents?: DeferredDocumentJobs;
+    /** Receives the mail server and the sealing key, when this process has both. */
+    readonly mail?: DeferredMail;
+    /** Tests only say what this server can confine. */
+    readonly confinement?: () => Promise<string | null>;
   } = {},
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
@@ -118,6 +132,14 @@ export async function startWorkerProcess(
   if (config.documentStorage !== null) {
     documents?.bind(new S3ObjectStorage(config.documentStorage), config.maxUploadBytes);
   }
+  if (config.drawingConverterPython !== null) {
+    documents?.bindConverter(
+      createDxfConverter({
+        pythonPath: config.drawingConverterPython,
+        fontDirectory: fileURLToPath(FONT_DIRECTORY),
+      }),
+    );
+  }
   if (config.renderer !== null) {
     documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));
   } else if (documents !== undefined && config.moduleSwitches.isEnabled('document-control')) {
@@ -126,11 +148,25 @@ export async function startWorkerProcess(
       'No renderer is set: documents are not made and their jobs stay queued',
     );
   }
+  if (config.mail !== null && config.contactSealing !== null) {
+    mail?.bind({
+      transport: smtpTransport(config.mail),
+      addresses: new ContactAddresses(config.contactSealing),
+    });
+  }
+  const { mailProblem } = config;
+  if (mailProblem !== null) {
+    logger.error(
+      { code: 'MAIL_HALF_SET', variable: mailProblem.variable },
+      `Mail is half set: ${mailProblem.variable} ${mailProblem.problem}`,
+    );
+  }
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
   const inspector = new BullmqEventTransport(probe, logger);
-  const workers = new ConsumerWorkers(createConsumerRegistry(consumers), {
+  const runnable = await consumersThisServerCanRun(consumers, logger, confinement);
+  const workers = new ConsumerWorkers(createConsumerRegistry(runnable.consumers), {
     runtime: { database, keys, clock: systemClock, logger, metrics: createOtelEventMetrics() },
     workerFactory: bullmqWorkerFactory(queues),
     inspector,
@@ -256,9 +292,13 @@ export async function startWorkerProcess(
     details: { ...installationDetails, auditAnchor: anchorStatus },
     checks: {
       ...companion.checks,
+      ...(runnable.check && { confinement: runnable.check }),
       database: () => database.assertRestrictedRuntimeRole(),
       ...(assertTimerLogin && { timerDatabase: assertTimerLogin }),
       ...(assertAuditLogin && { auditDatabase: assertAuditLogin }),
+      ...(mailProblem !== null && {
+        mail: () => Promise.reject(new Error(`${mailProblem.variable} ${mailProblem.problem}`)),
+      }),
       valkey: async () => {
         assertValkeyPolicy(await inspector.memoryReport());
       },

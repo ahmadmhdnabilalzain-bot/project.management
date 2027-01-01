@@ -18,6 +18,7 @@ import { useCompanyCan } from '../../shell/company-permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useSignedInUser } from '../auth/session-context';
 import { AppointDialog } from './appoint-dialog';
+import { useParticipantName } from './company-name';
 import { useAppointment, useCompanies, useParticipations, useRegisteredProjects } from './queries';
 
 const STATUS = {
@@ -59,6 +60,7 @@ function Participants({ projectId }: { readonly projectId: string }) {
   const can = useCompanyCan();
   const participations = useParticipations(user, projectId);
   const companies = useCompanies(user);
+  const nameOf = useParticipantName();
   const activate = useAppointment(user, projectId);
   const [isAppointing, setAppointing] = useState(false);
 
@@ -72,10 +74,10 @@ function Participants({ projectId }: { readonly projectId: string }) {
             to={`/set-up/projects/${projectId}/companies/${row.participantId}`}
             className="underline"
           >
-            <bdi>{row.organisationName}</bdi>
+            <bdi>{nameOf(row)}</bdi>
           </Link>
         ) : (
-          <bdi>{row.organisationName}</bdi>
+          <bdi>{nameOf(row)}</bdi>
         ),
     },
     {
@@ -136,7 +138,7 @@ function Participants({ projectId }: { readonly projectId: string }) {
           )}
           {can('participant:invite') && (
             <Button
-              disabled={companies.data === undefined}
+              disabled={companies.data === undefined || participations.data === undefined}
               onClick={() => {
                 setAppointing(true);
               }}
@@ -166,6 +168,7 @@ function Participants({ projectId }: { readonly projectId: string }) {
         <AppointDialog
           projectId={projectId}
           companies={(companies.data ?? []).filter((company) => !company.isHost)}
+          participations={participations.data ?? []}
           onClose={() => {
             setAppointing(false);
           }}

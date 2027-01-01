@@ -45,6 +45,11 @@ function useNamed(error: unknown, files: readonly AttachmentResponse[]): readonl
   const isRefusedCopy = error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused;
   const isCopy =
     isRefusedCopy || error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady;
+  // The words of the code also fit a drawing that waits for its approval; here it is the points.
+  const openPoints = error.problem?.params?.['openCount'];
+  if (typeof openPoints === 'number') {
+    return [{ key: 'points', label: t('points.unanswered', { count: openPoints }) }];
+  }
   if (!isCopy && error.code !== PROBLEM_CODES.validationFailed) return [];
 
   const label = (path: string, message: string): string | undefined => {
