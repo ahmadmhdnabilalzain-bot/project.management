@@ -88,6 +88,24 @@ describe('the files of a programme', () => {
     });
   });
 
+  it('gives_the_baseline_file_to_who_may_load_files', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    const { dialog } = await openFiles({});
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Download the baseline file' }));
+
+    await waitFor(() => {
+      expect(saved).toEqual(['baseline-programme.csv']);
+    });
+  });
+
   it('names_the_activities_whose_second_limit_a_file_left_out', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);

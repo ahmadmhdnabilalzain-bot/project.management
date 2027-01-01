@@ -1,5 +1,6 @@
 import {
   exportImportedProgrammeRoute,
+  exportProgrammeBaselineRoute,
   exportProgrammeMspRoute,
   exportProgrammeXerRoute,
   PROGRAMME_CODE_PAGES,
@@ -68,10 +69,35 @@ export function FilesDialog({
             </Button>
           </div>
         </section>
+        {mayImport && <Baseline download={download} />}
         {mayImport && <Import programme={programme} />}
         {mayImport && <Previous projectId={programme.projectId} download={download} />}
       </div>
     </Dialog>
+  );
+}
+
+/** The file the planner loads in the progress import, for the consultant's response. */
+function Baseline({ download }: { readonly download: ReturnType<typeof useDownload> }) {
+  const { t } = useTranslation('programme');
+  return (
+    <section aria-labelledby="programme-baseline">
+      <h3 id="programme-baseline" className="mb-1 font-semibold">
+        {t('files.baseline')}
+      </h3>
+      <p className="mb-2 text-sm text-text-muted">{t('files.baselineHint')}</p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          download.mutate({
+            route: exportProgrammeBaselineRoute,
+            filename: 'baseline-programme.csv',
+          });
+        }}
+      >
+        {t('files.baselineGet')}
+      </Button>
+    </section>
   );
 }
 

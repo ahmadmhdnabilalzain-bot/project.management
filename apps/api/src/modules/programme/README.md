@@ -14,6 +14,7 @@ and critical path. Design: `docs/design/programme.md`.
 | `programme.writer.ts`     | Calendars and the rows that differ                         |
 | `import.*.ts`             | Import of a programme file and writing it back             |
 | `programme.file.ts`       | The programme as a file built from modelled values         |
+| `baseline.file.ts`        | The programme rolled up to the M04 baseline file. Pure     |
 
 The calculation itself is `@pm/schedule`. The module requires `progress`: it reuses its plan
 resource, so the programme is read and written by the same companies as the baseline.

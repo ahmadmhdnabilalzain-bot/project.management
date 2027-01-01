@@ -3,13 +3,16 @@ import type { ProgrammeActivity, ProgrammeLink, ProgrammeReceipt } from '@pm/con
 import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
+  organisations,
   participants,
   programme,
   programmeActivity,
   programmeLink,
   wbsNodes,
+  wbsProgressConfig,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { BaselineNode } from './baseline.file.js';
 import type { Settings } from './programme.state.js';
 
 export interface ProgrammeRow extends Settings {
@@ -108,6 +111,39 @@ export class ProgrammeRepository {
       .from(wbsNodes)
       .where(and(eq(wbsNodes.projectId, projectId), isNull(wbsNodes.deletedAt)))
       .orderBy(asc(wbsNodes.depth), asc(wbsNodes.sortOrder), asc(wbsNodes.code));
+  }
+
+  /** The live nodes with their progress settings, as the baseline import reads them. */
+  async baselineNodes(tx: TenantTransaction, projectId: string): Promise<BaselineNode[]> {
+    const result = await tx.execute<BaselineNode & Record<string, unknown>>(sql`
+      select n.id, n.parent_id as "parentId", n.code, n.node_type as "nodeType",
+             n.name_en as "nameEn", n.name_ar as "nameAr", c.progress_method as method, c.uom,
+             c.total_quantity_milli::float8 as "totalQuantityMilli", c.discipline,
+             c.responsible_org_id as "responsibleOrgId"
+        from ${wbsNodes} n
+        left join ${wbsProgressConfig} c
+          on c.tenant_id = n.tenant_id and c.wbs_node_id = n.id
+       where n.project_id = ${projectId} and n.deleted_at is null
+       order by n.depth, n.sort_order, n.code`);
+    return result.rows;
+  }
+
+  /** The companies with a place on the project, by the name a file gives them. */
+  async companies(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<{ id: string; name: string }[]> {
+    return tx
+      .selectDistinct({ id: organisations.id, name: organisations.legalNameEn })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      );
   }
 
   async changeOwner(

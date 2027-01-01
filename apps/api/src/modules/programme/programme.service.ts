@@ -2,6 +2,7 @@
  * Reading, starting and changing a project's programme (design programme.md). Every method runs
  * inside the caller's project-scoped transaction; who may call it is the route's decision.
  */
+import type { BaselineInput } from './baseline.file.js';
 import { randomUUID } from 'node:crypto';
 import type {
   ChangeProgramme,
@@ -83,6 +84,22 @@ export class ProgrammeService {
     return {
       programme: await this.get(tx, caller, projectId),
       nodes: await this.deps.repository.nodeNames(tx, projectId),
+    };
+  }
+
+  /** What the baseline file is made from. Only the company that owns the programme loads it. */
+  async forBaseline(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+  ): Promise<BaselineInput> {
+    await this.assertOwns(tx, caller, projectId);
+    const { repository } = this.deps;
+    return {
+      nodes: await repository.baselineNodes(tx, projectId),
+      activities: await repository.activities(tx, projectId),
+      companies: await repository.companies(tx, projectId),
+      mainContractorId: caller.orgId,
     };
   }
 

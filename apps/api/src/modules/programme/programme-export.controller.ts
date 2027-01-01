@@ -1,6 +1,10 @@
 /** The programme as a file, built for any company that may read the programme (§7.2). */
 import { Controller, Inject, Param, Req, Res } from '@nestjs/common';
-import { exportProgrammeMspRoute, exportProgrammeXerRoute } from '@pm/contracts';
+import {
+  exportProgrammeBaselineRoute,
+  exportProgrammeMspRoute,
+  exportProgrammeXerRoute,
+} from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RequirePermission, TakesACopy } from '../../platform/authz/index.js';
@@ -8,6 +12,7 @@ import { Database } from '../../platform/database/database.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { planResource } from '../progress/plan.resource.js';
+import { baselineFile } from './baseline.file.js';
 import { callerOf } from './programme.caller.js';
 import { constraintsNotKeptHeader } from './programme-export.headers.js';
 import { buildFile, type ProgrammeFileFormat } from './programme.file.js';
@@ -47,6 +52,25 @@ export class ProgrammeExportController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<Buffer> {
     return this.file('xml', request, reply, projectId);
+  }
+
+  /** The file of the baseline import; who may load a file may take this one. */
+  @Route(exportProgrammeBaselineRoute)
+  @TakesACopy()
+  @RequirePermission('schedule:import', planResource)
+  async baseline(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<string> {
+    const caller = callerOf(request);
+    const input = await this.database.withScope({ tenantId: caller.tenantId, projectId }, (tx) =>
+      this.service.forBaseline(tx, caller, projectId),
+    );
+    const csv = baselineFile(input);
+    reply.header('content-type', 'text/csv; charset=utf-8');
+    reply.header('content-disposition', 'attachment; filename="baseline-programme.csv"');
+    return csv;
   }
 
   private async file(
