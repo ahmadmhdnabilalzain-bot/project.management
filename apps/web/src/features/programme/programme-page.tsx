@@ -19,6 +19,7 @@ import { ActivityGrid } from './activity-grid';
 import { CalendarDialog } from './calendar-dialog';
 import { FilesDialog } from './files-dialog';
 import { LookAheadDialog } from './look-ahead-dialog';
+import { WeeklyPlanDialog } from './weekly-plan-dialog';
 import { PROGRAMME_PERMISSIONS } from './permissions';
 import { useProgramme, useStartProgramme } from './queries';
 import { SettingsDialog } from './settings-dialog';
@@ -29,7 +30,7 @@ const PAGE = 300;
 
 type Open =
   | { readonly what: 'activity'; readonly activity: ProgrammeActivity | undefined }
-  | { readonly what: 'settings' | 'calendar' | 'files' | 'versions' | 'lookAhead' };
+  | { readonly what: 'settings' | 'calendar' | 'files' | 'versions' | 'lookAhead' | 'weeklyPlan' };
 
 /** The programme of the project: activities, their bars and the critical path. */
 export function ProgrammePage() {
@@ -71,6 +72,16 @@ export function ProgrammePage() {
                   }}
                 >
                   {t('lookAhead.title')}
+                </Button>
+              )}
+              {can(PROGRAMME_PERMISSIONS.lookAhead) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setOpen({ what: 'weeklyPlan' });
+                  }}
+                >
+                  {t('weeklyPlan.title')}
                 </Button>
               )}
               <Button
@@ -154,6 +165,9 @@ export function ProgrammePage() {
       {data != null && open?.what === 'files' && <FilesDialog programme={data} onClose={close} />}
       {data != null && open?.what === 'lookAhead' && (
         <LookAheadDialog programme={data} onClose={close} />
+      )}
+      {data != null && open?.what === 'weeklyPlan' && (
+        <WeeklyPlanDialog programme={data} onClose={close} />
       )}
       {data != null && open?.what === 'versions' && (
         <VersionsDialog programme={data} onClose={close} />

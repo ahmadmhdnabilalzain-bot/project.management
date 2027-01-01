@@ -5,6 +5,11 @@ import {
   createProgrammeImportRoute,
   createProgrammeRoute,
   getLookAheadRoute,
+  getWeeklyPlanRoute,
+  commitActivityRoute,
+  recordCommitmentResultRoute,
+  removeCommitmentRoute,
+  type WeeklyPlan,
   getProgrammeRoute,
   type LookAhead,
   listAttachmentsRoute,
@@ -175,7 +180,41 @@ export const LOOK_AHEAD: LookAhead = {
   ],
 };
 
+const committed = (
+  code: string,
+  isDone: boolean | null,
+  reason: string | null,
+): WeeklyPlan['commitments'][number] => ({
+  id: id(`0c${code.padStart(3, '0')}`),
+  activityId: id(`0a${code.replace('A', '').padStart(3, '0')}`),
+  code,
+  nameEn: `Work ${code}`,
+  nameAr: `عمل ${code}`,
+  company: BUILDER,
+  note: null,
+  isDone,
+  reason,
+});
+
+const BUILDER = { orgId: id('0b001'), nameEn: 'Builder LLC', nameAr: 'شركة البناء' };
+
+export const WEEKLY_PLAN: WeeklyPlan = {
+  weekStart: '2027-01-11',
+  weekEnd: '2027-01-17',
+  isOpenForCommitments: true,
+  isOpenForResults: true,
+  commitments: [
+    committed('A10', true, null),
+    committed('A20', false, 'No steel'),
+    committed('A30', null, null),
+  ],
+  total: { committed: 3, done: 1, percent: 33 },
+  companies: [{ ...BUILDER, committed: 3, done: 1, percent: 33 }],
+  contractors: [BUILDER],
+};
+
 export interface FakeProgramme {
+  readonly weeklyPlan?: WeeklyPlan;
   readonly lookAhead?: LookAhead;
   readonly refuseLookAhead?: Error;
   readonly versions?: readonly ProgrammeVersion[];
@@ -216,6 +255,13 @@ export function fakeProgramme(server: FakeProgramme = {}) {
         return server.refuseLookAhead
           ? Promise.reject(server.refuseLookAhead)
           : answer(200, server.lookAhead ?? LOOK_AHEAD);
+      case getWeeklyPlanRoute.operationId:
+        return answer(200, server.weeklyPlan ?? WEEKLY_PLAN);
+      case commitActivityRoute.operationId:
+      case recordCommitmentResultRoute.operationId:
+      case removeCommitmentRoute.operationId:
+        if (server.refuseChanges) return Promise.reject(server.refuseChanges);
+        return answer(200, {});
       case listProgrammeVersionsRoute.operationId:
         return answer(200, { versions: server.versions ?? [] });
       case compareProgrammeVersionRoute.operationId:

@@ -5,7 +5,13 @@ import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './su
 // The programme over a fake API with synthetic records: English and Arabic, phone and desktop.
 // With SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
 
-const PLANNER = ['schedule:view', 'schedule:edit', 'schedule:import', 'look_ahead:view'];
+const PLANNER = [
+  'schedule:view',
+  'schedule:edit',
+  'schedule:import',
+  'look_ahead:view',
+  'look_ahead:edit',
+];
 
 async function open(page: Page, language: 'en' | 'ar') {
   await page.addInitScript((value) => {
@@ -87,6 +93,19 @@ for (const language of ['en', 'ar'] as const) {
       expect(await outsideTheViewport(page)).toEqual([]);
       expect(await seriousViolations(page)).toEqual([]);
       await picture(page, `programme-look-ahead-${language}-${width}`);
+    });
+
+    test(`weekly plan ${language} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, language);
+
+      await page.getByRole('button', { name: /^(Weekly plan|الخطة الأسبوعية)$/ }).click();
+      const dialog = page.getByRole('dialog');
+
+      await expect(dialog.getByRole('listitem').filter({ hasText: 'A20' })).toBeVisible();
+      expect(await outsideTheViewport(page)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
+      await picture(page, `programme-weekly-plan-${language}-${width}`);
     });
 
     test(`versions ${language} at ${width}px`, async ({ page }) => {
