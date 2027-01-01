@@ -24,6 +24,10 @@ import {
 } from './process-runtime.js';
 import { startRelayProcess } from './relay-process.js';
 import { startWorkerProcess } from './worker-process.js';
+import {
+  type DeferredMail,
+  deferredMail,
+} from '../modules/document-control/sends/send.consumer.js';
 
 /** The consumers log through the process's logger, which exists once the configuration is read. */
 export type BuildConsumers = (
@@ -33,6 +37,8 @@ export type BuildConsumers = (
   database: DeferredDatabase,
   /** Bound by the worker too, when it has a storage identity for them. */
   documents: DeferredDocumentJobs,
+  /** Bound by the worker when it has a mail server; unbound, a send fails and says so. */
+  mail?: DeferredMail,
 ) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
@@ -111,9 +117,10 @@ export async function startWorker(
   const database = deferredDatabase();
   const logger = createProcessLogger(config, 'worker');
   const documents = deferredDocumentJobs();
-  const consumers = build(logger, config.moduleSwitches, database, documents);
+  const mail = deferredMail();
+  const consumers = build(logger, config.moduleSwitches, database, documents, mail);
   if (config.relay === null) {
-    const only = await startWorkerProcess(config, consumers, { database, documents });
+    const only = await startWorkerProcess(config, consumers, { database, documents, mail });
     return only;
   }
   // The relay first, so the worker's health routes can report it from their first answer.
@@ -122,6 +129,7 @@ export async function startWorker(
     companion: relay.probes,
     database,
     documents,
+    mail,
   });
   return {
     healthPort: worker.healthPort,

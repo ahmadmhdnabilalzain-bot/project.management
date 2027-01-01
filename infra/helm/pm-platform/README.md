@@ -23,7 +23,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
 | `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
 | `pm_relay` | event relay | As `pm_app`; table privileges come from the migrations |
-| `pm_timer` | worker, for the workflow timers | A login; read-only on the timer tables; member of no other role; no `BYPASSRLS` |
+| `pm_timer` | worker, for the workflow timers and the payment claim reminders (`WORKFLOW_TIMERS=off` stops both) | A login; read-only on the timer tables and a few claim columns; member of no other role; no `BYPASSRLS` |
 | `pm_auditor` | worker, for the daily audit verification | A login; reads the audit log and writes nothing; member of no other role; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
@@ -194,6 +194,9 @@ Without the call, a session ended at the provider stays usable until the API nex
 - Use `route.enabled: true` (edge TLS, plain HTTP redirected) instead of `ingress`. They are alternatives.
 - Do not add a custom SCC or `anyuid`. The chart needs none.
 - Images must be pullable from the cluster: set `image.pullSecrets`, or mirror them to the internal registry.
+- The nodes need Landlock (`landlock` in `lsm=`; RHEL 9 has it from some minor releases only, so
+  check the node), and the pod's seccomp profile must allow it. Without it, files are not processed:
+  see "Programs that read uploaded files" in `docs/runbooks/background-processes.md`.
 - DNS inside OpenShift answers on 5353 behind port 53; both are allowed by default (`networkPolicy.dnsPorts`).
 
 ## Upgrade and rollback

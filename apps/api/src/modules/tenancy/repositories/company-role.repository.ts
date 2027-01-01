@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { COMPANY_STAFF_ROLE_IDS } from '@pm/policy';
-import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   memberships,
   organisationMemberRoles,
@@ -38,25 +38,6 @@ const ofCompany = (organisationId: string) =>
 /** Members and their company roles. Every method runs in the caller's tenant transaction. */
 @Injectable()
 export class CompanyRoleRepository {
-  list(
-    tx: TenantTransaction,
-    organisationId: string,
-    page: { readonly after: string | undefined; readonly limit: number },
-  ): Promise<MemberRow[]> {
-    return tx
-      .select(columns)
-      .from(memberships)
-      .innerJoin(users, eq(users.id, memberships.userId))
-      .where(
-        and(
-          ofCompany(organisationId),
-          page.after === undefined ? undefined : gt(memberships.id, page.after),
-        ),
-      )
-      .orderBy(asc(memberships.id))
-      .limit(page.limit);
-  }
-
   /** Locked until the transaction ends, so two changes of one member take turns. */
   async lock(
     tx: TenantTransaction,
@@ -158,5 +139,32 @@ export class CompanyRoleRepository {
       .update(memberships)
       .set({ version: sql`${memberships.version} + 1`, updatedAt: sql`now()`, updatedBy: actorId })
       .where(eq(memberships.id, membershipId));
+  }
+
+  /**
+   * The same for one membership: a person taken out of one company keeps the roles they hold in
+   * another.
+   */
+  async deleteStaffRolesOfMembership(
+    tx: TenantTransaction,
+    membershipId: string,
+    actorId: string | null,
+  ): Promise<{ membershipId: string; roleKey: string }[]> {
+    await tx
+      .update(memberships)
+      .set({ version: sql`${memberships.version} + 1`, updatedAt: sql`now()`, updatedBy: actorId })
+      .where(eq(memberships.id, membershipId));
+    return tx
+      .delete(organisationMemberRoles)
+      .where(
+        and(
+          eq(organisationMemberRoles.membershipId, membershipId),
+          inArray(organisationMemberRoles.roleKey, [...COMPANY_STAFF_ROLE_IDS]),
+        ),
+      )
+      .returning({
+        membershipId: organisationMemberRoles.membershipId,
+        roleKey: organisationMemberRoles.roleKey,
+      });
   }
 }

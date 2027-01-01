@@ -21,6 +21,27 @@ export function dayFrom(today: string, offset: number): string {
 /** A `YYYY-MM-DD` as a moment the formatters print as that same day. */
 export const asDate = (day: string): Date => new Date(`${day}T12:00:00+04:00`);
 
+/**
+ * The day the example's contracts and programme were written. Their dates are facts: they stay the
+ * same on whatever day somebody opens the demo, while what lives around today keeps moving.
+ */
+export const DATA_DATE = '2026-12-23';
+
+/** A written offset of a fixed date, counted from `today` instead. */
+export const contractDay = (day: number, today: string): number =>
+  day - (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${DATA_DATE}T00:00:00Z`)) / DAY_MS;
+
+/** The start and the end of a contract (they alone carry a retention) do not move with the day. */
+function fixedDays(value: object, today: string): object {
+  const {
+    retention_pct: retention,
+    start_day: start,
+    end_day: end,
+  } = value as Record<string, unknown>;
+  if (retention === undefined || typeof start !== 'number' || typeof end !== 'number') return value;
+  return { ...value, start_day: contractDay(start, today), end_day: contractDay(end, today) };
+}
+
 const TUESDAY = 2;
 
 const isWeekend = (date: string): boolean => [0, 6].includes(asDate(date).getUTCDay());
@@ -86,7 +107,7 @@ export function resolveSeed(
   if (Array.isArray(value)) return value.map((item) => resolveSeed(item, today, write));
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
-    Object.entries(workingDates(value, today)).flatMap(([key, item]) => {
+    Object.entries(workingDates(fixedDays(value, today), today)).flatMap(([key, item]) => {
       const entry = [key, resolveSeed(item, today, write)] as const;
       const name = /^(.*_)?day$/.exec(key);
       if (!name || !Number.isInteger(item)) return [entry];
@@ -99,10 +120,15 @@ export function resolveSeed(
  * One file of the example data, dates resolved, checked and typed by `parse`. Keep `parse` outside
  * the component (a zod schema's `parse`, bound), or the work is redone on every render.
  */
-export function useSeed<T>(data: unknown, parse: (resolved: unknown) => T): T {
+export function useSeed<T>(
+  data: unknown,
+  parse: (resolved: unknown) => T,
+  /** The data's own day, for a file of past facts whose dates stay as they were written. */
+  writtenOn?: string,
+): T {
   const formatters = useFormatters();
   return useMemo(
-    () => parse(resolveSeed(data, uaeToday(), (day) => formatters.date(asDate(day)))),
-    [data, parse, formatters],
+    () => parse(resolveSeed(data, writtenOn ?? uaeToday(), (day) => formatters.date(asDate(day)))),
+    [data, parse, formatters, writtenOn],
   );
 }

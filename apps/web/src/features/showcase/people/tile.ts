@@ -1,5 +1,7 @@
 /** Counts only: no name leaves a company (`named-people-privacy.md`). */
 import { seed, type TileDef } from '../define-tile';
+import { uaeToday } from '../seed';
+import { isDayOff } from '../working-days';
 
 interface Summary {
   readonly deployed: number;
@@ -30,7 +32,9 @@ export const tiles: readonly TileDef[] = [
         data.groups.reduce((total, group) => total + of(group), 0);
       const blocked = sum((group) => group.blockedAtGate);
       return {
-        title: { en: 'Workers on site today', ar: 'العمال في الموقع اليوم' },
+        title: isDayOff(uaeToday(), true)
+          ? { en: 'Workers, last working day', ar: 'العمال في آخر يوم عمل' }
+          : { en: 'Workers on site today', ar: 'العمال في الموقع اليوم' },
         value: sum((group) => group.today.present),
         second: { value: blocked, label: { en: 'stopped at the gate', ar: 'موقوفون عند البوابة' } },
         line: {

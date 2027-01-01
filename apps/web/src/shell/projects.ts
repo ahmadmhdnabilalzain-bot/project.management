@@ -19,6 +19,8 @@ export interface ProjectsResult {
   /** True when a list is held, even if reading it again has failed since. */
   readonly hasList: boolean;
   readonly retry: () => void;
+  /** True while the list is being read, a held one too. */
+  readonly isReading: boolean;
 }
 
 function toProject({ projectId, name, code }: SessionProject): Project {
@@ -34,6 +36,7 @@ export function useProjects(): ProjectsResult {
     isLoading: query.isPending,
     hasList: query.data !== undefined,
     retry: () => void query.refetch(),
+    isReading: query.isFetching,
     ...(query.error ? { error: query.error } : {}),
   };
 }

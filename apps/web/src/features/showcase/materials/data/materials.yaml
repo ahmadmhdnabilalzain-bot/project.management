@@ -28,6 +28,7 @@ materials:
         value: '0.3 %'
     certificates:
       - title: 'Slip resistance and water absorption'
+        title_ar: 'مقاومة الانزلاق وامتصاص الماء'
         number: '999-TC-1041'
         issued_day: -52
         lab_company: 'lab-terra-check'
@@ -58,6 +59,7 @@ materials:
         value: 'R10'
       - label: 'Finish'
         value: 'Matt'
+        value_ar: 'مطفي'
     certificates: []
   - id: 'mat-003'
     ref: 'MAT-LH-0003'
@@ -106,10 +108,12 @@ materials:
         value: '20 mm'
       - label: 'Finish'
         value: 'Honed'
+        value_ar: 'غير لامع (هوند)'
       - label: 'Sealer'
         value: 'Penetrating, two coats'
     certificates:
       - title: 'Flexural strength and absorption'
+        title_ar: 'مقاومة الانحناء والامتصاص'
         number: '999-TC-1012'
         issued_day: -60
         lab_company: 'lab-terra-check'
@@ -138,6 +142,7 @@ materials:
         value: '18 mm'
       - label: 'Finish'
         value: 'Polished'
+        value_ar: 'مصقول'
       - label: 'Book-matched'
         value: 'Yes'
     certificates: []
@@ -164,6 +169,7 @@ materials:
         value: '600 x 600 x 20 mm'
       - label: 'Finish'
         value: 'Honed'
+        value_ar: 'غير لامع (هوند)'
       - label: 'Slip rating'
         value: 'R9'
     certificates: []
@@ -194,6 +200,7 @@ materials:
         value: 'Cfl-s1'
     certificates:
       - title: 'Reaction to fire'
+        title_ar: 'التفاعل مع الحريق'
         number: '999-TC-1077'
         issued_day: -25
         lab_company: 'lab-terra-check'
@@ -380,6 +387,7 @@ materials:
         value: '49 MPa'
     certificates:
       - title: 'Compressive strength of pavers'
+        title_ar: 'مقاومة ضغط بلاط الرصف'
         number: '999-TC-1103'
         issued_day: -15
         lab_company: 'lab-terra-check'
@@ -408,6 +416,7 @@ materials:
         value: '300 x 600 x 8 mm'
       - label: 'Finish'
         value: 'Satin'
+        value_ar: 'ساتان'
     certificates: []
   - id: 'mat-017'
     ref: 'MAT-LH-0017'
@@ -560,6 +569,7 @@ materials:
         value: '7 MPa'
     certificates:
       - title: 'Block compressive strength'
+        title_ar: 'مقاومة ضغط الطابوق'
         number: '999-TC-0811'
         issued_day: -33
         lab_company: 'lab-terra-check'
@@ -614,12 +624,14 @@ materials:
         value: '150 mm'
     certificates:
       - title: '28 day cube results, level 8 core'
+        title_ar: 'نتائج مكعبات 28 يوماً، نواة الطابق 8'
         number: '999-TC-1120'
         issued_day: -4
         lab_company: 'lab-terra-check'
         result: 'passed'
         standard: 'BS EN 12390-3'
       - title: 'Mix design trial'
+        title_ar: 'خلطة تجريبية للتصميم'
         number: '999-TC-0702'
         issued_day: -140
         lab_company: 'lab-terra-check'
@@ -674,6 +686,7 @@ materials:
         value: '8 to 32 mm'
     certificates:
       - title: 'Tensile and bend test, heat 999-4471'
+        title_ar: 'اختبار الشد والثني، الصبة 999-4471'
         number: '999-TC-1088'
         issued_day: -8
         lab_company: 'lab-terra-check'
@@ -762,6 +775,7 @@ materials:
         value: '0.28'
     certificates:
       - title: 'Air, water and wind test of mock-up'
+        title_ar: 'اختبار الهواء والماء والرياح للنموذج'
         number: '999-TC-0954'
         issued_day: -70
         lab_company: 'lab-terra-check'
@@ -816,6 +830,7 @@ materials:
         value: 'PVDF'
     certificates:
       - title: 'Fire test of the panel core'
+        title_ar: 'اختبار الحريق لقلب اللوح'
         number: '999-TC-1001'
         issued_day: -60
         lab_company: 'lab-terra-check'
@@ -870,6 +885,7 @@ materials:
         value: '16 bar'
     certificates:
       - title: 'Mill certificate, batch 999-CW-31'
+        title_ar: 'شهادة المصنع، الدفعة 999-CW-31'
         number: '999-TC-0990'
         issued_day: -30
         lab_company: 'lab-terra-check'
@@ -1048,6 +1064,7 @@ materials:
         value: '120 minutes'
     certificates:
       - title: 'Circuit integrity test'
+        title_ar: 'اختبار سلامة الدائرة'
         number: '999-TC-0921'
         issued_day: -65
         lab_company: 'lab-terra-check'
@@ -1292,6 +1309,7 @@ materials:
     properties:
       - label: 'Finish'
         value: 'Satin stainless'
+        value_ar: 'ستانلس ستيل ساتان'
       - label: 'Grade'
         value: 'EN 1906 grade 4'
     certificates: []

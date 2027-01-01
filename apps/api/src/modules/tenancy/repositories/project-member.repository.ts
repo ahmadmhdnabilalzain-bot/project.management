@@ -2,7 +2,11 @@ import { findLocationPaths } from '../../../platform/database/location-paths.js'
 import { Injectable } from '@nestjs/common';
 import type { ProjectMember, RoleAssignment } from '@pm/contracts';
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { projectMemberRoles, projectMembers } from '../../../platform/database/schema/index.js';
+import {
+  organisations,
+  projectMemberRoles,
+  projectMembers,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { requireRow } from './require-row.js';
 
@@ -96,5 +100,14 @@ export class ProjectMemberRepository {
       .where(eq(projectMemberRoles.projectMemberId, projectMemberId))
       .orderBy(asc(projectMemberRoles.createdAt), asc(projectMemberRoles.id));
     return rows.map(toRoleAssignment);
+  }
+
+  /** Whether the organisation is the company that owns this installation. */
+  async isHostCompany(tx: TenantTransaction, organisationId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: organisations.id })
+      .from(organisations)
+      .where(and(eq(organisations.id, organisationId), eq(organisations.tenantOwned, true)));
+    return rows.length === 1;
   }
 }

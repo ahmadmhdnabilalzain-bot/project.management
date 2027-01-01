@@ -1,3 +1,4 @@
+import { asDate, DATA_DATE } from '../seed';
 /** The rows of the Gantt chart and the dates along its top. */
 import type { Activity } from './model/programme';
 import type { Site } from './page';
@@ -34,7 +35,7 @@ export function ticks(site: Site, from: number, to: number, zoom: Zoom) {
     timeZone: 'Asia/Dubai',
   });
   const dayOfMonth = new Intl.DateTimeFormat('en-CA', { day: 'numeric', timeZone: 'Asia/Dubai' });
-  const todayMs = site.dayDate(0).getTime();
+  const todayMs = asDate(DATA_DATE).getTime();
   for (let day = from; day <= to; day += 1) {
     const at = new Date(todayMs + day * DAY_MS);
     if (day === from || dayOfMonth.format(at) === '1') {

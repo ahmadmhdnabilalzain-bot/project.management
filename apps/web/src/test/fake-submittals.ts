@@ -8,7 +8,14 @@ import {
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
+  deletePointAnswerRoute,
+  deletePointVerdictRoute,
   listMarkupLayersRoute,
+  listPointsRoute,
+  putPointAnswerRoute,
+  putPointAnswersRoute,
+  putPointVerdictRoute,
+  type PointsResponse,
   listReviewCommentsRoute,
   listSubmittalSignaturesRoute,
   listSubmittalsRoute,
@@ -178,6 +185,7 @@ export const sealedLayer = (
 });
 
 export interface FakeSubmittals {
+  readonly points?: PointsResponse;
   signing?: SignatureChallengeResponse;
   signatures?: readonly SubmittalSignature[];
   /** The company's unfinished markup on the open step; none unless given. */
@@ -259,6 +267,22 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         return Promise.resolve({ status: 201, data: server.signing ?? challenge() });
       case listSubmittalSignaturesRoute.operationId:
         return ok({ data: server.signatures ?? [] });
+      case listPointsRoute.operationId:
+        return ok(
+          server.points ?? {
+            canAnswer: false,
+            canJudge: false,
+            unanswered: 0,
+            stepDrafts: null,
+            data: [],
+          },
+        );
+      case putPointAnswerRoute.operationId:
+      case putPointAnswersRoute.operationId:
+      case deletePointAnswerRoute.operationId:
+      case putPointVerdictRoute.operationId:
+      case deletePointVerdictRoute.operationId:
+        return server.refuseChanges ? Promise.reject(server.refuseChanges) : ok(server.points);
       case listMarkupLayersRoute.operationId: {
         if (!server.sealed) return Promise.reject(new Error(`Not faked: ${route.operationId}`));
         const fileId = options.params?.['fileId'] ?? '';

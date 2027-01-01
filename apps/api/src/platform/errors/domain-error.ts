@@ -1,5 +1,6 @@
 import type {
   ContractProblemCode,
+  PaymentClaimProblemCode,
   DocumentControlProblemCode,
   ProblemCode,
   ProblemFieldError,
@@ -9,7 +10,11 @@ import type {
 
 /** Every code a `DomainError` can carry. `map-exception.ts` must title each one. */
 export type DomainProblemCode =
-  ProblemCode | ContractProblemCode | DocumentControlProblemCode | QualityProblemCode;
+  | ProblemCode
+  | ContractProblemCode
+  | DocumentControlProblemCode
+  | QualityProblemCode
+  | PaymentClaimProblemCode;
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is

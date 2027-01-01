@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, Inject, Param, Req, Res } from '@nestjs/common';
 import {
   type AddAgendaItemRequest,
   addAgendaItemRequestSchema,
@@ -13,14 +13,9 @@ import {
   type EndMeetingSeriesRequest,
   endMeetingSeriesRequestSchema,
   endMeetingSeriesRoute,
-  getMeetingRoute,
   issueAgendaRoute,
-  type ListMeetingsQuery,
-  listMeetingsQuerySchema,
-  listMeetingsRoute,
   meetingInvitationRoute,
   type MeetingDetailResponse,
-  type MeetingListResponse,
   type MeetingSeriesResponse,
   openMeetingRoute,
   type RecordAttendanceRequest,
@@ -40,18 +35,13 @@ import { callerOf, principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
 import { invitationIcs } from './invitation-ics.js';
 import { MeetingCommands } from './meeting.commands.js';
-import { toDetail, toMeeting } from './meeting-view.js';
+import { toDetail } from './meeting-view.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { MeetingDetail } from './meeting-reader.js';
 import { MeetingSeriesService } from './meeting-series.service.js';
 import { MeetingService } from './meeting.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
-
-const respond = (reply: FastifyReply, detail: MeetingDetail): MeetingDetailResponse => {
-  reply.header('etag', formatRowVersionEtag(detail.meeting.rowVersion));
-  return toDetail(detail);
-};
 
 interface Target {
   readonly principal: ReturnType<typeof principalOf>;
@@ -124,28 +114,6 @@ export class MeetingController {
     );
     void reply.status(response.status).headers(response.headers);
     return response.body;
-  }
-
-  @Route(listMeetingsRoute)
-  @RequirePermission('meeting:view', meetingResource)
-  async list(
-    @Req() request: FastifyRequest,
-    @Param('projectId', idPipe) projectId: string,
-    @Query(new ZodValidationPipe(listMeetingsQuerySchema)) query: ListMeetingsQuery,
-  ): Promise<MeetingListResponse> {
-    const { items, nextCursor } = await this.meetings.list(callerOf(request), projectId, query);
-    return { items: items.map(toMeeting), nextCursor };
-  }
-
-  @Route(getMeetingRoute)
-  @RequirePermission('meeting:view', meetingResource)
-  async get(
-    @Req() request: FastifyRequest,
-    @Res({ passthrough: true }) reply: FastifyReply,
-    @Param('projectId', idPipe) projectId: string,
-    @Param('meetingId', idPipe) meetingId: string,
-  ): Promise<MeetingDetailResponse> {
-    return respond(reply, await this.meetings.get(callerOf(request), projectId, meetingId));
   }
 
   @Route(meetingInvitationRoute)
