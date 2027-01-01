@@ -426,6 +426,13 @@ A penalty is the authority's act after a visit: a violation notice, a fine, a su
 
 **Where money can go next.** A penalty that the main contractor passes to a subcontractor is a back-charge in spec 05 (R2). That is a CON row on the subcontract that holds its own amount and a plain `penalty_id` that points at this WSH row. The WSH row never learns that it was back-charged beyond the event the back-charge module publishes. The fitness test (R7) therefore never meets a CON id here.
 
+**As built (L61-FINE).**
+
+- "The client side" of an amount is the `developer` party type. The PMC and the cost consultant are not granted it, in line with who reads a price elsewhere.
+- The notice states the amount. It is its own attachable record type, `authority_penalty_notice`, filed on the visit, and only the parties of the amount read it. This replaces the attachment role `authority_notice` on a WSH record. The column is `notice_attachment_id`.
+- The visit host changes where a penalty stands, with a reason (`POST /authority-penalties/{id}/status`). A rescinded penalty does not change again.
+- The charges of `authority_charges` are M12-4a and are not built.
+
 **What a penalty does beside recording itself.**
 
 - A `stop_work` or `suspension` with an `effect_from` and `effect_to` publishes `authority_penalty.recorded.v1` with those dates (and no amount). The progress report design (PR #75) can turn it into a delay event of cause `authority` (E-23). This design does not create the delay event.

@@ -1,4 +1,4 @@
-# Authority approvals (slices AA-1, M12-2a, M12-3a and L61-VISIT)
+# Authority approvals (slices AA-1, M12-2a, M12-3a, L61-VISIT and L61-FINE)
 
 Derives a project's authority requirements (approvals, NOCs, permits, certificates) from the rule pack
 and stores them in `authority_requirements` (class WSH). The register over them keeps the project's facts,
@@ -134,3 +134,24 @@ Fines, revision requests, approved-sets checks, the
 tenant's own requirements, marking not applicable with `noc:close`, due notifications, the stage-gate
 status table and its event, the real Dubai and Sharjah packs, and the other triggers (rule pack
 published, participants joining or leaving).
+
+## Fines and other penalties (L-061)
+
+| File                                 | Job                                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `penalties/penalties.schema.ts`      | `authority_penalties` (WSH, no amount) and `authority_penalty_amounts` (GRT).              |
+| `domain/penalty-parties.ts`          | Who an amount is granted to, and who reads the notice. One rule for both.                  |
+| `penalties/penalty.service.ts`       | Record from the notice, change where it stands, type or correct the amount.                |
+| `penalties/penalty.read.ts`          | The fact for every member; the amount for whoever the database shows the row.              |
+| `penalties/penalty.attachments.ts`   | The scanned notice (`authority_penalty_notice`, filed on the visit).                       |
+| `penalties/penalty.notifications.ts` | Tells the project's readers of visits and the penalised company. No name, no amount.       |
+
+- The amount goes to the client (`developer`), the visit's hosting main contractor and the penalised
+  company, each only with a login. A consultant, the PMC and the cost consultant never get it, and a
+  consultant cannot read it even when named as the penalised company.
+- A notice states the amount, so the same parties alone download it or see its name in a file list.
+  One notice never names two companies.
+- The amount is in no event, audit entry, notification or error.
+- A company that joins the project after the amount was first typed has no grant on it. Typing a
+  correction does not add one.
+
