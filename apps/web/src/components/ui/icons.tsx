@@ -71,6 +71,16 @@ export function FormIcon({ className = small }: IconProps) {
   );
 }
 
+/** A blank form with a pencil over its corner: where forms are written. */
+export function FormTemplateIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M13 21H5V3h14v7M8 8h8M8 12h5" />
+      <path d="m13 21 1-3 5-5 2 2-5 5z" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (

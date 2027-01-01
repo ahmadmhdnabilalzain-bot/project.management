@@ -1,0 +1,131 @@
+{
+  "title": "Form templates",
+  "failed": "That did not work",
+  "actions": {
+    "cancel": "Cancel"
+  },
+  "kind": {
+    "safety": "Safety",
+    "inspection": "Inspection",
+    "checklist": "Internal checklist"
+  },
+  "origin": {
+    "tenant": "Your company",
+    "system": "Supplied with the product"
+  },
+  "version": {
+    "published": "Version {{number}}",
+    "retired": "Version {{number}}, retired",
+    "revoked": "Version {{number}}, revoked"
+  },
+  "library": {
+    "intro": "The forms your company writes. Publish one to have it filled in on projects.",
+    "new": "New template",
+    "name": "Template",
+    "kind": "Kind",
+    "status": "State",
+    "origin": "From",
+    "draft": "Draft",
+    "untitled": "Untitled",
+    "empty": "No templates yet",
+    "emptyBody": "Start one and add the lines people will answer.",
+    "failed": "The templates could not be loaded",
+    "more": "Show more"
+  },
+  "new": {
+    "title": "New template",
+    "create": "Create",
+    "nameMissing": "Write the title in both languages.",
+    "kindHint": {
+      "safety": "The consultant and the client side read it once it is submitted.",
+      "inspection": "The consultant and the client side read it once it is submitted.",
+      "checklist": "It stays inside your company."
+    }
+  },
+  "editor": {
+    "heading": "Template",
+    "failed": "The template could not be loaded",
+    "back": "All templates",
+    "formTitle": "Form title",
+    "titleEn": "Title in English",
+    "titleAr": "Title in Arabic",
+    "english": "{{label}} (English)",
+    "arabic": "{{label}} (Arabic)",
+    "part": "Part {{number}}",
+    "partTitle": "Part title",
+    "addPart": "Add a part",
+    "line": "Line {{number}}: {{type}}",
+    "question": "Wording",
+    "lineType": "Type of line",
+    "addLine": "Add line",
+    "up": "Up",
+    "down": "Down",
+    "remove": "Remove",
+    "upNamed": "Move up: {{name}}",
+    "downNamed": "Move down: {{name}}",
+    "removeNamed": "Remove: {{name}}",
+    "save": "Save draft",
+    "publish": "Publish",
+    "saved": "Draft saved",
+    "published": "Published",
+    "unsaved": "Changes not saved yet",
+    "leave": "Leave without saving your changes?",
+    "shipped": "This template comes with the product and is not changed. Make a copy to write your own from it.",
+    "advanced": "This template has conditions or calculations that this screen cannot edit. It is shown as it is.",
+    "copy": "Make a copy"
+  },
+  "type": {
+    "check": "Yes or no check",
+    "text": "Text",
+    "number": "Number",
+    "date": "Date",
+    "datetime": "Date and time",
+    "choice": "Choice from a list",
+    "attachment": "Photos or files",
+    "location": "Place on the project",
+    "signature": "Signature",
+    "info": "Information only"
+  },
+  "setting": {
+    "required": "An answer is required",
+    "multiline": "Several lines",
+    "notFuture": "Not later than today",
+    "imagesOnly": "Pictures only",
+    "maxFiles": "Most files",
+    "allowNa": "Allow “not applicable”",
+    "note": "Note",
+    "photos": "Most photos",
+    "min": "Lowest",
+    "max": "Highest",
+    "options": "Choices",
+    "option": "Choice {{number}}",
+    "addOption": "Add a choice",
+    "multiple": "More than one may be chosen"
+  },
+  "note": {
+    "off": "No note",
+    "optional": "Optional",
+    "required_on_fail": "Required when it fails",
+    "required_on_na": "Required when not applicable"
+  },
+  "preview": {
+    "title": "Preview",
+    "unfinished": "The preview appears once every title and line is written in both languages."
+  },
+  "publish": {
+    "title": "Publish this template?",
+    "body": "A published version never changes. To correct it, edit the draft and publish again.",
+    "issues": "Correct these before publishing",
+    "more_one": "And {{count}} more.",
+    "more_other": "And {{count}} more."
+  },
+  "versions": {
+    "title": "Published versions",
+    "retire": "Retire",
+    "retireNamed": "Retire version {{number}}",
+    "retireTitle": "Retire version {{number}}?",
+    "retireBody": "Nobody can start a new form on it. Forms already filled in stay as they are.",
+    "reason": "Reason",
+    "reasonMissing": "Say why."
+  }
+}

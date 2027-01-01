@@ -99,6 +99,8 @@ describe('route entries', () => {
       'document-control-drawing',
       'form',
       'form-new',
+      'form-template',
+      'form-templates',
       'forms',
       'home',
       'inspection',
