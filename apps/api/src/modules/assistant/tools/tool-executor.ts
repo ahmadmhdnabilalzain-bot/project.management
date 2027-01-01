@@ -12,7 +12,8 @@ import type {
   ToolRecord,
 } from '../../../platform/assistant-tools/tool.js';
 
-export type ToolOutcome = 'read' | 'refused' | 'invalid_arguments' | 'failed' | 'over_limit';
+export type ToolOutcome =
+  'read' | 'refused' | 'invalid_arguments' | 'failed' | 'over_limit' | 'timed_out';
 
 export interface ToolTrace {
   readonly tool: string;
@@ -31,14 +32,19 @@ export interface ExecutorDependencies {
 export const recordKey = (recordType: string, recordId: string): string =>
   `${recordType}:${recordId}`;
 
+/** Tool arguments are flat objects, so their names are all that has to be ordered. */
+const canonical = (args: unknown): string =>
+  JSON.stringify(args, Object.keys(args as object).sort());
+
 const note = (text: string): string => JSON.stringify({ records: [], note: text });
 
 export class ToolExecutor {
   private readonly offered: ReadonlyMap<string, AssistantTool>;
   /** Every record the model was shown: only these can be cited. */
   readonly records = new Map<string, ToolRecord>();
-  readonly readings: SafeReading[] = [];
   readonly trace: ToolTrace[] = [];
+  /** By tool and arguments: asked again, only the later reading says what is recorded. */
+  private readonly latest = new Map<string, SafeReading>();
 
   constructor(private readonly deps: ExecutorDependencies) {
     this.offered = new Map(
@@ -46,6 +52,10 @@ export class ToolExecutor {
         .filter((tool) => tool.requires.every((permission) => deps.context.may(permission)))
         .map((tool) => [tool.name, tool]),
     );
+  }
+
+  get readings(): SafeReading[] {
+    return [...this.latest.values()];
   }
 
   get exhausted(): boolean {
@@ -65,8 +75,11 @@ export class ToolExecutor {
     }));
   }
 
-  /** The content the model gets back for one call. */
-  async run(call: ToolCall): Promise<string> {
+  /**
+   * The content the model gets back for one call. Once `deadline` has passed, what a read still
+   * returns is dropped: it is neither citable nor counted.
+   */
+  async run(call: ToolCall, deadline?: AbortSignal): Promise<string> {
     if (this.exhausted) {
       return this.refuse(call, 'over_limit', 'No further tool calls in this turn.');
     }
@@ -75,15 +88,14 @@ export class ToolExecutor {
     const args = tool.argsSchema.safeParse(call.args);
     if (!args.success) return this.refuse(call, 'invalid_arguments', 'Invalid arguments.');
     try {
-      const reading = guardReading(
-        await tool.read(this.deps.context, args.data),
-        this.deps.context.maxClass,
-      );
+      const read = await tool.read(this.deps.context, args.data);
+      if (deadline?.aborted) return this.refuse(call, 'timed_out', 'This took too long.');
+      const reading = guardReading(read, this.deps.context.maxClass);
       const { content, shown } = envelopeOf(tool.name, reading, this.deps.now?.() ?? new Date());
       for (const record of shown) {
         this.records.set(recordKey(record.recordType, record.recordId), record);
       }
-      this.readings.push({ ...reading, records: shown });
+      this.latest.set(`${tool.name} ${canonical(args.data)}`, { ...reading, records: shown });
       this.trace.push({ tool: tool.name, outcome: 'read', records: shown.length });
       return content;
     } catch (error) {

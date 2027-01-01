@@ -10,10 +10,12 @@ export interface BudgetTurn {
   readonly tenantId: string;
   readonly turnId: string;
   readonly userId: string | null;
+  /** The project asked about, whose own switch is held with the reservation. */
+  readonly projectId?: string;
 }
 
 export interface BudgetDependencies {
-  readonly database: Pick<Database, 'withTenant'>;
+  readonly database: Pick<Database, 'withScope' | 'withTenant'>;
   readonly repository: AiBudgetRepository;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly now?: () => Date;
@@ -30,13 +32,20 @@ export class AiBudgetService {
     amount: number = ASSISTANT_LIMITS.reservationMicroUsd,
   ): Promise<void> {
     const { database, repository } = this.deps;
-    await database.withTenant(turn.tenantId, async (tx) => {
-      if (!(await repository.isOpen(tx))) throw new AssistantNotEnabledError();
+    const { tenantId, projectId } = turn;
+    const take = async (tx: TenantTransaction): Promise<void> => {
+      const budget = await repository.openBudget(tx);
+      if (budget === undefined) throw new AssistantNotEnabledError();
+      if (projectId !== undefined && !(await repository.isProjectOpen(tx, tenantId, projectId))) {
+        throw new AssistantNotEnabledError();
+      }
       const periodStart = periodStartOf(this.now());
       await repository.ensurePeriod(tx, periodStart);
       const periodId = await repository.periodId(tx, periodStart);
       if (periodId === undefined) throw new AssistantNotEnabledError();
-      if (!(await repository.take(tx, periodId, amount))) throw new AssistantBudgetExhaustedError();
+      if (!(await repository.take(tx, periodId, amount, budget))) {
+        throw new AssistantBudgetExhaustedError();
+      }
       const ttl = ASSISTANT_LIMITS.reservationTtlSeconds * 1_000;
       await repository.insertReservation(tx, {
         tenantId: turn.tenantId,
@@ -47,7 +56,11 @@ export class AiBudgetService {
         expiresAt: new Date(this.now().getTime() + ttl),
       });
       await this.record(tx, turn, 'ai.budget.reserved', { amount });
-    });
+    };
+    // The project's row is only visible to a transaction bound to the project.
+    await (projectId === undefined
+      ? database.withTenant(tenantId, take)
+      : database.withScope({ tenantId, projectId }, take));
   }
 
   /** Books what the turn cost. Safe to repeat, and safe after the sweeper released it. */
@@ -70,13 +83,15 @@ export class AiBudgetService {
   }
 
   /** Releases what a turn that died left reserved (design §2.4). */
-  async sweep(tenantId: string): Promise<number> {
+  async sweep(tenantId: string, signal?: AbortSignal): Promise<number> {
     const { database, repository } = this.deps;
     const expired = await database.withTenant(tenantId, (tx) =>
       repository.expiredTurns(tx, this.now(), SWEEP_BATCH),
     );
     let released = 0;
     for (const turnId of expired) {
+      // The rest is found again by the next run.
+      if (signal?.aborted) break;
       if (await this.release({ tenantId, turnId, userId: null })) released += 1;
     }
     return released;

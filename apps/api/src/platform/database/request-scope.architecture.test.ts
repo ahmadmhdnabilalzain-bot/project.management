@@ -37,6 +37,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/assistant/settings/settings.service.ts',
   // The assistant: a person's own conversations and the switches, in the scope the seat factory
   // built for the route's project, unchanged.
+  // The reservation holds the project's own switch, whose row is visible only in the project's
+  // scope: tenant and project of a question the guard has already admitted.
+  'modules/assistant/budget/budget.service.ts',
   'modules/assistant/chat/ask.service.ts',
   'modules/assistant/chat/conversation.service.ts',
   // The assistant's read tools: the scope of the question, which is that same seat scope.

@@ -13,10 +13,12 @@ import {
 } from '../../../src/modules/assistant/budget/budget.service.js';
 import { AuditWriter } from '../../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../../src/platform/database/database.js';
+import { waitForLockWait } from '../../support/lock-wait.js';
 import { type MigratedPostgres, startMigratedPostgres } from '../../support/migrated-postgres.js';
 
 const TENANT = randomUUID();
 const USER = randomUUID();
+const PROJECT = randomUUID();
 const PRICE = ASSISTANT_LIMITS.reservationMicroUsd;
 
 let fixture: MigratedPostgres;
@@ -53,6 +55,10 @@ beforeAll(async () => {
   database = fixture.createAppDatabase(8);
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
   await run(`insert into users (id, tenant_id, display_name) values ($1, $2, 'A')`, [USER, TENANT]);
+  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR')`, [
+    PROJECT,
+    TENANT,
+  ]);
   budget = new AiBudgetService({
     database,
     repository: new AiBudgetRepository(),
@@ -66,6 +72,7 @@ beforeEach(async () => {
   await run('delete from ai_budget_reservations');
   await run('delete from ai_budget_periods');
   await run('delete from ai_feature_settings');
+  await run('delete from ai_project_feature_settings');
 });
 
 afterAll(async () => {
@@ -166,5 +173,125 @@ describe('assistant.budget', () => {
       { action: 'ai.budget.reserved', actor_id: USER },
       { action: 'ai.budget.settled', actor_id: USER },
     ]);
+  });
+});
+
+describe('a budget lowered while amounts are held', () => {
+  it('does not let what is released be spent above the new budget', async () => {
+    await enable(PRICE * 3);
+    const first = turn();
+    const second = turn();
+    await budget.reserve(first);
+    await budget.reserve(second);
+    // The period keeps covering what is held; the setting is what an administrator asked for.
+    await enable(PRICE);
+
+    await budget.release(first);
+
+    await expect(budget.reserve(turn())).rejects.toThrow(AssistantBudgetExhaustedError);
+  });
+
+  it('does not let what a partial settlement returns be spent above the new budget', async () => {
+    await enable(PRICE * 3);
+    const one = turn();
+    await budget.reserve(one);
+    await enable(PRICE);
+
+    await budget.settle(one, 10);
+
+    await expect(budget.reserve(turn())).rejects.toThrow(AssistantBudgetExhaustedError);
+  });
+});
+
+describe('a project switched off', () => {
+  const ofProject = (): BudgetTurn => ({ ...turn(), projectId: PROJECT });
+  const switchOff = (client: { query: (text: string, values: unknown[]) => Promise<unknown> }) =>
+    client.query(
+      `insert into ai_project_feature_settings (tenant_id, project_id, feature, enabled)
+       values ($1, $2, 'assistant', false)
+       on conflict (tenant_id, project_id, feature) do update set enabled = false`,
+      [TENANT, PROJECT],
+    );
+
+  it('refuses a reservation', async () => {
+    await enable(PRICE * 3);
+    await switchOff(fixture.adminPool);
+
+    await expect(budget.reserve(ofProject())).rejects.toThrow(AssistantNotEnabledError);
+  });
+
+  it('refuses a reservation that arrives while the switch-off is being saved', async () => {
+    await enable(PRICE * 3);
+    await budget.reserve(ofProject());
+    const client = await fixture.adminPool.connect();
+    try {
+      await client.query('begin');
+      await switchOff(client);
+      const reserved = budget.reserve(ofProject());
+      reserved.catch(() => undefined);
+      await waitForLockWait(fixture.adminPool, reserved);
+      await client.query('commit');
+
+      await expect(reserved).rejects.toThrow(AssistantNotEnabledError);
+    } finally {
+      client.release();
+    }
+  });
+});
+
+describe('a switch-off that arrives while a question is being admitted', () => {
+  it('waits until the reservation is saved', async () => {
+    await enable(PRICE * 3);
+    let admit: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      admit = resolve;
+    });
+    let reached: () => void = () => undefined;
+    const admitting = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const audit = new AuditWriter();
+    const slow = new AiBudgetService({
+      database,
+      repository: new AiBudgetRepository(),
+      audit: {
+        record: async (...args) => {
+          reached();
+          await held;
+          return audit.record(...args);
+        },
+      },
+      now: () => now,
+    });
+    // The project's row exists already: a row still being inserted has no lock of its own to test.
+    await budget.reserve({ ...turn(), projectId: PROJECT });
+    const reserved = slow.reserve({ ...turn(), projectId: PROJECT });
+    await admitting;
+
+    const switched = fixture.adminPool.query(
+      `update ai_project_feature_settings set enabled = false where project_id = $1`,
+      [PROJECT],
+    );
+    try {
+      await waitForLockWait(fixture.adminPool, switched);
+    } finally {
+      admit();
+    }
+
+    await Promise.all([reserved, switched]);
+    expect((await period()).reserved).toBe(PRICE * 2);
+  });
+});
+
+describe('a sweep that is told to stop', () => {
+  it('releases nothing more', async () => {
+    await enable(PRICE * 3);
+    await budget.reserve(turn());
+    now = new Date(now.getTime() + ASSISTANT_LIMITS.reservationTtlSeconds * 1_000 + 1_000);
+    const stopping = new AbortController();
+    stopping.abort();
+
+    expect(await budget.sweep(TENANT, stopping.signal)).toBe(0);
+    expect((await period()).reserved).toBe(PRICE);
   });
 });

@@ -17,9 +17,9 @@ export const aiBudgetSweepJob = defineJob({
       audit: new AuditWriter(),
     });
     return {
-      run: async () => {
+      run: async ({ signal }) => {
         const tenantId = await installationTenant(database);
-        return { released: tenantId === null ? 0 : await budget.sweep(tenantId) };
+        return { released: tenantId === null ? 0 : await budget.sweep(tenantId, signal) };
       },
     };
   },

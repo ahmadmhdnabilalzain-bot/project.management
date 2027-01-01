@@ -309,6 +309,64 @@ describe('asking with a session', () => {
     expect(rows[0]?.status).toBe('unavailable');
   });
 
+  it('is not held up by a turn left running on another project of the same person', async () => {
+    const other = randomUUID();
+    await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Mall', 'MLL')`, [
+      other,
+      TENANT,
+    ]);
+    await seatsOn(run, TENANT).alsoSeat(asker, other);
+    const there = await send(
+      await signedIn(asker),
+      'POST',
+      `/api/v1/projects/${other}/assistant/turns`,
+      { question: 'Blockers?' },
+      { 'idempotency-key': `"${randomUUID()}"` },
+    );
+    expect(there.statusCode, there.body).toBe(201);
+    await leaveRunning(there.json<AssistantTurnResponse>().turnId, 10);
+
+    const here = await ask(asker, 'Requests?');
+
+    expect(here.status).toBe('done');
+  });
+
+  it('is not held up by a turn left running from an earlier seat on the project', async () => {
+    const first = await ask(asker, 'Blockers?');
+    await leaveRunning(first.turnId, 10);
+    await run(`update assistant_turns set owner_participant_id = $2 where id = $1`, [
+      first.turnId,
+      randomUUID(),
+    ]);
+
+    const next = await ask(asker, 'Requests?');
+
+    expect(next.status).toBe('done');
+  });
+
+  it('frees the key of a question that was refused inside a conversation', async () => {
+    const first = await ask(asker, 'Blockers?');
+    const browser = await signedIn(asker);
+    const key = randomUUID();
+    const body = { question: 'Requests?', conversationId: first.conversationId };
+    await run(`update ai_budget_periods set limit_micro_usd = spent_micro_usd`);
+    const refused = await askRaw(browser, body, key);
+    await run(`update ai_budget_periods set limit_micro_usd = 150000000`);
+
+    const again = await askRaw(browser, body, key);
+    const conversation = await browser.request(
+      'GET',
+      `${BASE}/conversations/${first.conversationId}`,
+    );
+
+    expect(refused.json()).toMatchObject({ code: 'ASSISTANT_BUDGET_EXHAUSTED' });
+    expect(again.statusCode, again.body).toBe(201);
+    expect(again.json()).toMatchObject({ status: 'done' });
+    expect(
+      conversation.json<{ turns: AssistantTurnResponse[] }>().turns.map((turn) => turn.question),
+    ).toEqual(['Blockers?', 'Requests?']);
+  });
+
   it('keeps nothing when the retention is zero', async () => {
     await run(`update ai_feature_settings set retention_days = 0`);
 
