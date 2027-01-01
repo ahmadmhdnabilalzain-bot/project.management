@@ -65,9 +65,11 @@ describe('review of a close-out item', () => {
   });
 
   it('refuses the provider, the employer side and a rival who try the consultant’s step', async () => {
-    for (const person of [who.contractor, who.rival, who.director, who.stranger]) {
+    // The provider sees the step is not theirs; to everyone else there is no such review.
+    expect((await decide(item, 'approved', undefined, who.contractor)).statusCode).toBe(403);
+    for (const person of [who.rival, who.director, who.stranger]) {
       const response = await decide(item, 'approved', undefined, person);
-      expect([403, 404], response.body).toContain(response.statusCode);
+      expect(response.statusCode, response.body).toBe(404);
     }
     expect((await read(who.lead, item)).status).toBe('in_review');
   });
@@ -264,5 +266,95 @@ describe('reopening an accepted item', () => {
         'closeout_item.waiver_rejected',
       ]),
     );
+  });
+});
+
+/** Gives the company of a person a second appointment on the contractor's side, and takes it back. */
+async function alsoContractor<T>(person: typeof who.lead, work: () => Promise<T>): Promise<T> {
+  const id = randomUUID();
+  await run(
+    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     select $1, tenant_id, project_id, organisation_id, 'enabling_contractor', 'active',
+       'user' from participants where id = $2`,
+    [id, person.participantId],
+  );
+  try {
+    return await work();
+  } finally {
+    await run(`delete from participants where id = $1`, [id]);
+  }
+}
+
+describe('guards that hold when things changed since the step opened', () => {
+  it('keeps asking and reopening to the roles that hold them', async () => {
+    const open = await add('keys');
+    expect((await askWaiver(open, who.director)).statusCode).toBe(403);
+
+    const accepted = await add('spare_parts');
+    await submit(accepted);
+    await decide(accepted, 'approved');
+    expect((await reopen(accepted, who.director)).statusCode).toBe(403);
+    expect((await read(who.lead, accepted)).status).toBe('accepted');
+  });
+
+  it('lets a company that became the contractor’s side neither decide nor reopen', async () => {
+    const id = await add('asset_register');
+    await submit(id);
+    await alsoContractor(who.lead, async () => {
+      expect((await decide(id, 'approved')).statusCode).toBe(403);
+    });
+    // Nor is an item decided that is no longer in review.
+    await run(`update closeout_item set status = 'draft' where id = $1`, [id]);
+    expect((await decide(id, 'approved')).statusCode).toBe(403);
+    await run(`update closeout_item set status = 'in_review' where id = $1`, [id]);
+    expect((await read(who.lead, id)).status).toBe('in_review');
+    expect((await decide(id, 'approved')).statusCode).toBe(200);
+    await alsoContractor(who.lead, async () => {
+      expect((await reopen(id)).statusCode).toBe(403);
+    });
+    expect(code(await reopen(id, who.lead, 'Costs AED 900 to redo'))).toBe('MONEY_IN_TEXT');
+    expect((await read(who.lead, id)).status).toBe('accepted');
+  });
+
+  it('refuses the approval once the employer’s company joined the contractor’s side', async () => {
+    const id = await add('test_commissioning_certificate');
+    expect(code(await askWaiver(id, who.contractor, 'Costs AED 900'))).toBe('MONEY_IN_TEXT');
+    expect((await askWaiver(id)).statusCode).toBe(201);
+    await alsoContractor(who.director, async () => {
+      // It no longer even sees the step.
+      expect((await decideWaiver(id, 'approved')).statusCode).toBe(404);
+    });
+    // Nor when it had asked itself and so still reads the request.
+    const asker = `update closeout_waiver set requested_org_id = $2 where item_id = $1`;
+    await run(asker, [id, who.director.organisationId]);
+    await alsoContractor(who.director, async () => {
+      expect((await decideWaiver(id, 'approved')).statusCode).toBe(403);
+    });
+    // Nor does it waive an item that went into review in the meantime.
+    await run(`update closeout_item set status = 'in_review' where id = $1`, [id]);
+    expect((await decideWaiver(id, 'approved')).statusCode).toBe(403);
+    await run(`update closeout_item set status = 'draft' where id = $1`, [id]);
+    expect((await read(who.contractor, id)).status).toBe('draft');
+  });
+
+  it('withdraws a waiver when the item is set aside, and refuses one on an optional item', async () => {
+    const id = await add('other');
+    expect((await askWaiver(id)).statusCode).toBe(201);
+    const { rowVersion } = await read(who.director, id);
+    const aside = await ok<CloseoutItemDetail>(
+      200,
+      who.director,
+      'PUT',
+      `${ITEMS}/${id}/applicability`,
+      { body: { applies: false, reason: 'Not part of the works.' }, version: rowVersion },
+    );
+    expect(aside.waivers).toMatchObject([{ outcome: 'withdrawn' }]);
+    await run(
+      `update closeout_item set status = 'draft', not_applicable_reason = null, required = false
+        where id = $1`,
+      [id],
+    );
+    expect(code(await askWaiver(id))).toBe('CLOSEOUT_ITEM_NOT_WAIVABLE');
   });
 });
