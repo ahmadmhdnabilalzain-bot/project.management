@@ -10,9 +10,10 @@ export interface TransmittalScope {
   readonly locationPath: string | null;
 }
 
-/** A person reads or acknowledges one whose every record is within their limits. */
+/** A person reads, sends or acknowledges one whose every record is within that right's limits. */
 export interface TransmittalAccess {
   readonly mayView: (records: readonly TransmittalScope[]) => boolean;
+  readonly maySend: (records: readonly TransmittalScope[]) => boolean;
   readonly mayAcknowledge: (records: readonly TransmittalScope[]) => boolean;
 }
 
@@ -32,6 +33,8 @@ export function transmittalAccess(principal: Principal, projectId: string): Tran
     }).effect === 'allow';
   return {
     mayView: (records) => records.every((record) => allows('transmittal:view', record)),
+    // Asked of its own: a wider role that only views must not widen what a person may send.
+    maySend: (records) => records.every((record) => allows('transmittal:send', record)),
     // The policy engine itself refuses a suspended company's writes.
     mayAcknowledge: (records) =>
       records.every((record) => allows('transmittal:acknowledge', record)),

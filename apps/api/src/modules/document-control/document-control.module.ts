@@ -1,3 +1,4 @@
+import { ConstructionIssue } from './transmittals/construction-issue.js';
 import { TransmittalIssuer } from './transmittals/transmittal.issuer.js';
 import { TransmittalSendController } from './transmittals/transmittal-send.controller.js';
 import { TransmittalSender } from './transmittals/transmittal.sender.js';
@@ -191,6 +192,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         DRAWING_APPROVAL,
         SHEET_SIZES,
         Outbox,
+        TransmittalIssuer,
       ],
       useFactory: (
         database: Database,
@@ -200,6 +202,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         approval: DrawingApproval,
         sizes: SheetSizes,
         outbox: Outbox,
+        issuer: TransmittalIssuer,
       ) =>
         new DrawingService(
           database,
@@ -209,6 +212,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           links,
           approval,
           pinHooks(sizes, outbox),
+          undefined,
+          new ConstructionIssue(issuer, audit),
         ),
     },
     { provide: CLOCK, useValue: systemClock },

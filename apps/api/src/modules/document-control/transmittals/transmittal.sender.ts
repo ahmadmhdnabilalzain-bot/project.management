@@ -115,9 +115,11 @@ export class TransmittalSender {
     const { attachmentIds, addressees, ...rest } = send;
     const recipients = await assertAddressable(tx, seat, addressees);
     const files = await sendableFiles(tx, attachmentIds);
+    const scopes = files.map((file) => file.scope);
     if (
       files.length !== attachmentIds.length ||
-      !seat.access.mayView(files.map((file) => file.scope))
+      !seat.access.mayView(scopes) ||
+      !seat.access.maySend(scopes)
     ) {
       throw invalid('A file named is not one you can send.');
     }

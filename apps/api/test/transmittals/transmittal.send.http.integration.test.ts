@@ -10,6 +10,7 @@ import {
   sentForReview,
   startStory,
   stopStory,
+  userOf,
 } from '../document-control/submittal-story.fixture.js';
 import { IDS } from '../grants/grants-fixture.js';
 
@@ -204,6 +205,21 @@ describe('a sender limited to another discipline', () => {
       `update project_member_roles set abac_conditions =
          '{"disciplines": ["MEP"], "locations": "all"}' where role_key = 'project_manager'`,
       [],
+    );
+
+    const response = await send('manager', manual());
+
+    expect(response.statusCode, response.body).toBe(422);
+  });
+
+  it('cannot borrow the wider limits of a role that may only view', async () => {
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, project_member_id, 'site_engineer',
+              '{"disciplines": "all", "locations": "all"}'
+         from project_member_roles where role_key = 'project_manager' and project_member_id in
+              (select id from project_members where user_id = $1)`,
+      [userOf('manager')],
     );
 
     const response = await send('manager', manual());

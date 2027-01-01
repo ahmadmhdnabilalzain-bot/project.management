@@ -48,6 +48,14 @@ releases nothing: every company addressed must already hold each document listed
 and the sheet of a drawing revision (`transmittal-items.ts`); a CAD file cannot. The sender needs
 to see each file within their own discipline and location limits.
 
+## Issue for construction
+
+A drawing revision published with the status code `IFC` (`construction-issue.ts`) goes, one
+transmittal for each company, to the members of the publisher's live distribution lists that cover
+its discipline and drawings; with none, to the main contractor. Publishing has already shared the
+drawing with every company that signs in. The design takes the code from a project's suitability
+list, which does not exist yet; freezing a baseline set, its other trigger, is not built.
+
 ## When a hand-off fails
 
 A `500` on a submit or a decision with `WORKFLOW_HOOK_FAILED` and `hook` `onStepOpened`,
