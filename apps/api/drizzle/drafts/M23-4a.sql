@@ -123,6 +123,33 @@ CREATE POLICY "grt_record_grant" ON "submittal_date_notices" AS RESTRICTIVE FOR 
 CREATE POLICY "grt_writer_insert" ON "submittal_date_notices" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "submittal_date_notices" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "submittal_date_notices" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_copy_insert" ON "submittal_date_notices" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "submittal_date_notices"."tenant_id"
+      and "record_party_grant"."project_id" = "submittal_date_notices"."project_id"
+      and "record_party_grant"."record_type" = 'submittal_revision'
+      and "record_party_grant"."record_id" = "submittal_date_notices"."revision_id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
+CREATE POLICY "grt_copy_update" ON "submittal_date_notices" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "submittal_date_notices"."tenant_id"
+      and "record_party_grant"."project_id" = "submittal_date_notices"."project_id"
+      and "record_party_grant"."record_type" = 'submittal_revision'
+      and "record_party_grant"."record_id" = "submittal_date_notices"."revision_id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
+CREATE POLICY "grt_copy_delete" ON "submittal_date_notices" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "submittal_date_notices"."tenant_id"
+      and "record_party_grant"."project_id" = "submittal_date_notices"."project_id"
+      and "record_party_grant"."record_type" = 'submittal_revision'
+      and "record_party_grant"."record_id" = "submittal_date_notices"."revision_id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
 CREATE POLICY "date_notice_for_tick" ON "submittal_date_notices" AS PERMISSIVE FOR SELECT TO "pm_timer" USING (true);
 --> statement-breakpoint
 ALTER TABLE "submittal_date_events" FORCE ROW LEVEL SECURITY;--> statement-breakpoint

@@ -5,7 +5,10 @@ import {
   type SubmittalDateKind,
   type SubmittalDates,
 } from '@pm/contracts';
+import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer.js';
+import type { readProjectStage } from '../../../../platform/authz/project-stage-reader.js';
+import { assertStageAllows } from '../../../../platform/authz/stage-check.js';
 import { dubaiDateOf } from '../../../../platform/calendar/civil-date.js';
 import { parseIfMatch } from '../../../../platform/concurrency/index.js';
 import type { Database } from '../../../../platform/database/database.js';
@@ -38,6 +41,8 @@ export interface DateServiceDependencies {
   readonly moneyGuard: Pick<MoneyGuard, 'check'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
+  readonly stageOf: typeof readProjectStage;
+  readonly logger: Pick<PinoLogger, 'info' | 'error'>;
 }
 
 export interface DateReader {
@@ -134,10 +139,28 @@ export class SubmittalDateService {
     };
   }
 
-  /** Whose move it is, apart from what the dates allow now. Also asked before a replay. */
-  private assertSide(found: Read, change: SubmittalDateChange['change']): void {
-    const mine = change === 'requestExtension' ? found.isSubmitter : found.isReviewer;
-    if (!mine) throw notAllowed();
+  /**
+   * Whose move it is, and whether the project's stage still takes it, apart from what the dates
+   * allow now. Also asked before a replay. The route asks only for the right to view, so the stage
+   * gate of the write runs here, under the right each side acts with.
+   */
+  private async assertSide(
+    tx: TenantTransaction,
+    reader: DateReader,
+    found: Read,
+    change: SubmittalDateChange['change'],
+  ): Promise<void> {
+    const asks = change === 'requestExtension';
+    if (!(asks ? found.isSubmitter : found.isReviewer)) throw notAllowed();
+    const { caller, projectId } = reader;
+    await assertStageAllows({
+      principalId: caller.userId,
+      permission: asks ? 'submittal:create' : 'submittal:review',
+      resource: { projectId, resourceType: SUBMITTAL_RECORD_TYPE },
+      readStage: (id) =>
+        this.dependencies.stageOf(tx, { tenantId: caller.tenantId, projectId: id }),
+      logger: this.dependencies.logger,
+    });
   }
 
   async assertMayChange(
@@ -145,7 +168,7 @@ export class SubmittalDateService {
     reader: DateReader,
     change: SubmittalDateChange['change'],
   ): Promise<void> {
-    this.assertSide(await this.look(tx, reader), change);
+    await this.assertSide(tx, reader, await this.look(tx, reader), change);
   }
 
   async change(
@@ -158,7 +181,7 @@ export class SubmittalDateService {
     const { caller, projectId, submittalId } = reader;
     await dates.lock(tx, projectId, submittalId);
     const found = await this.look(tx, reader);
-    this.assertSide(found, body.change);
+    await this.assertSide(tx, reader, found, body.change);
     const expected = parseIfMatch(ifMatch);
     const { sent, standing } = found;
     if (sent === null || !standing?.movable) {

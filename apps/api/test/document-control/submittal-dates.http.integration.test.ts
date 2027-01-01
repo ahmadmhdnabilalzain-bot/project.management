@@ -213,6 +213,57 @@ describe('the date to send a submittal again', () => {
     expect(stale.statusCode, stale.body).toBe(409);
     expect(blind.statusCode, blind.body).toBe(428);
   });
+
+  it('moves nothing while the project’s stage is closed to submittals', async () => {
+    const { id } = await sentBack();
+    const before = await dates('engineer', id);
+    const first = before.resubmission.first ?? '';
+    // A project's stage only moves forward through its own record, so the test sets it under the
+    // triggers, as a restore would.
+    const stageIs = async (stage: string) => {
+      const client = await fixture.postgres.adminPool.connect();
+      try {
+        await client.query('set session_replication_role = replica');
+        await client.query('update projects set stage = $1 where id = $2', [stage, IDS.projectA1]);
+      } finally {
+        await client.query('set session_replication_role = default');
+        client.release();
+      }
+    };
+    const { rows } = await run<{ stage: string }>('select stage from projects where id = $1', [
+      IDS.projectA1,
+    ]);
+
+    await stageIs('design');
+    try {
+      const asked = await change(
+        'engineer',
+        id,
+        {
+          change: 'requestExtension',
+          date: daysAfter(first, 7),
+          reason: 'The shop is closed.',
+        },
+        before.version,
+      );
+      expect(asked.statusCode, asked.body).toBe(422);
+      const set = await change(
+        'resident',
+        id,
+        {
+          change: 'setResubmitBy',
+          date: daysAfter(first, 7),
+          reason: 'The programme moved.',
+        },
+        before.version,
+      );
+      expect(set.statusCode, set.body).toBe(422);
+      // Reading stays open.
+      expect((await dates('engineer', id)).changes).toEqual([]);
+    } finally {
+      await stageIs(rows[0]?.stage ?? '');
+    }
+  });
 });
 
 describe('the history of dates in the database', () => {
@@ -268,10 +319,10 @@ describe('the date of a review', () => {
     if (found === undefined) throw new Error('No open step.');
     return found;
   };
-  const redate = async (who: Person, id: string, dueOn: string, version?: number) => {
+  const redate = async (who: Person, id: string, dueOn: string, version?: number, why = reason) => {
     const step = await openStep(id);
     return call(who, 'POST', `${BASE}/workflow/steps/${step.stepId}/redate`, {
-      body: { dueOn, reason },
+      body: { dueOn, reason: why },
       version: version ?? step.rowVersion,
     });
   };
@@ -314,6 +365,9 @@ describe('the date of a review', () => {
     expect((await redate('lead', id, first)).statusCode).toBe(422);
     expect((await redate('lead', id, saturdayAfter(first))).statusCode).toBe(400);
     expect((await redate('lead', id, later, 99)).statusCode).toBe(409);
+    expect((await redate('lead', id, later, undefined, 'Agreed for AED 500.')).statusCode).toBe(
+      422,
+    );
     expect((await dates('engineer', id)).changes).toEqual([]);
   });
 });
@@ -330,6 +384,8 @@ describe('a date that passes', () => {
     })({ signal: new AbortController().signal, state: {} as never });
     expect(summary['failed'], logger.lines.join('\n')).toBe(0);
   };
+  const listed = async (id: string, day: string) =>
+    (await listOverdueAs(timerPool)(day, 500)).filter((late) => late.submittal_id === id);
   const notices = async (id: string) =>
     (
       await run<{ week: number }>(
@@ -349,6 +405,9 @@ describe('a date that passes', () => {
     await lateOn(daysAfter(dueOn, 1));
     await lateOn(daysAfter(dueOn, 6));
     expect(await notices(id)).toEqual([0]);
+    // A week already told is not listed again; the next week is.
+    expect(await listed(id, daysAfter(dueOn, 6))).toEqual([]);
+    expect(await listed(id, daysAfter(dueOn, 8))).toHaveLength(1);
 
     await lateOn(daysAfter(dueOn, 8));
     await lateOn(daysAfter(dueOn, 400));
@@ -372,6 +431,7 @@ describe('a date that passes', () => {
     const { id, dueOn } = await sentBack();
     await sendNextRevision(id);
 
+    expect(await listed(id, daysAfter(dueOn, 3))).toEqual([]);
     await lateOn(daysAfter(dueOn, 3));
 
     expect(await notices(id)).toEqual([]);

@@ -137,6 +137,10 @@ export const submittalDateNotices = pgTable(
       ],
     }),
     ...grtChildPolicies({ ...table, parentId: table.revisionId }, SUBMITTAL_REVISION_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(table, {
+      type: SUBMITTAL_REVISION_RECORD_TYPE,
+      id: table.revisionId,
+    }),
     pgPolicy('date_notice_for_tick', { for: 'select', to: 'pm_timer', using: sql`true` }),
   ],
 ).enableRLS();

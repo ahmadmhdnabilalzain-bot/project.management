@@ -1,3 +1,4 @@
+import { readProjectStage } from '../../platform/authz/project-stage-reader.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -520,6 +521,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         AuditWriter,
         Outbox,
         CLOCK,
+        PinoLogger,
       ],
       useFactory: (
         database: Database,
@@ -529,6 +531,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         audit: AuditWriter,
         outbox: Outbox,
         clock: Clock,
+        logger: PinoLogger,
       ) =>
         new SubmittalDateService({
           database,
@@ -539,6 +542,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           moneyGuard,
           audit,
           outbox,
+          stageOf: readProjectStage,
+          logger,
         }),
     },
     {

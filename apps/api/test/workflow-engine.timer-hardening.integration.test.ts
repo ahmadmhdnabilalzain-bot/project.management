@@ -245,7 +245,7 @@ describe('the grants on the timer tables', () => {
     expect(await columnsOf('pm_app', 'UPDATE')).toEqual(
       [
         ...Object.values(TIMER_TABLES).flatMap((table) =>
-          ['fired_at', 'row_version', 'status'].map((column) => `${table}.${column}`),
+          ['fire_at', 'fired_at', 'row_version', 'status'].map((column) => `${table}.${column}`),
         ),
         'workflow_timer_attempt.last_error_code',
       ].sort(),
