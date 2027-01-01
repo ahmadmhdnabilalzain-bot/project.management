@@ -4,7 +4,11 @@
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { dailySiteReports, locationNodes } from '../../../platform/database/schema/index.js';
+import {
+  dailySiteReports,
+  dsrSections,
+  locationNodes,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
 export interface DueReport {
@@ -57,11 +61,22 @@ export async function reportAttributes(tx: TenantTransaction, reportId: string) 
   return row;
 }
 
+/** The report opens again, and with it the compiling company's own part of it. */
 export async function markReturned(tx: TenantTransaction, reportId: string): Promise<void> {
   await tx
     .update(dailySiteReports)
     .set({ status: 'returned', lockDueAt: null, updatedAt: sql`now()` })
     .where(and(eq(dailySiteReports.id, reportId), eq(dailySiteReports.status, 'submitted')));
+  await tx
+    .update(dsrSections)
+    .set({ status: 'returned', updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(dsrSections.reportId, reportId),
+        dsrSections.isCompilerSection,
+        eq(dsrSections.status, 'submitted'),
+      ),
+    );
 }
 
 /** After the lock only the date of the signature is added (design 03 section 3.2). */

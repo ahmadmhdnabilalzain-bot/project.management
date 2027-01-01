@@ -5,7 +5,7 @@ import type {
   PutDsrWeatherRequest,
   UpdateDsrRequest,
 } from '@pm/contracts';
-import type { Principal } from '@pm/policy';
+import { isWithinPrefix, type Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { type CalendarService, civilDate } from '../../../platform/calendar/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -48,9 +48,12 @@ export interface ReportServiceDependencies {
 /** Far above 93 days of a project's reporting companies and places. */
 const MAX_LISTED = 2_000;
 
-/** A place covers another when one path runs through the other. */
+/** A place covers another when one is the other or lies below it; the whole site covers all. */
 const overlaps = (path: string | null, other: string | null): boolean =>
-  path === null || other === null || path.startsWith(other) || other.startsWith(path);
+  path === null || other === null || isWithinPrefix(path, other) || isWithinPrefix(other, path);
+
+/** A place in a reference, from the top down: two zones may each have a level of the same code. */
+const inReference = (path: string): string => path.split('/').filter(Boolean).join('-');
 
 /** The daily report's header and weather (design 03 sections 2.4 and 3.2). */
 export class ReportService extends ReportCommandBase {
@@ -127,7 +130,8 @@ export class ReportService extends ReportCommandBase {
       if (late && !body.lateReason) throw new LateReasonRequiredError();
       const code = (await this.reports.projectCode(tx, projectId)) ?? projectId.slice(0, 8);
       const company = await this.deps.shortCodes.issue(tx, { projectId, organisationId: orgId });
-      const ref = ['DSR', code, reportDate.replaceAll('-', ''), company, place?.code]
+      const placeRef = place === undefined ? undefined : inReference(place.path);
+      const ref = ['DSR', code, reportDate.replaceAll('-', ''), company, placeRef]
         .filter(Boolean)
         .join('-');
       const row = { tenantId, projectId, ownerOrgId: orgId, createdBy: userId };

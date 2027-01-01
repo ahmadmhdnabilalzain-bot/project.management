@@ -8,6 +8,7 @@ import type {
   AttachableRecordType,
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
+import { reportDimensions } from './report.access.js';
 import { DSR_SECTION_RECORD_TYPE, isOpen } from './report-section.service.js';
 import type { ReportRepository } from './report.repository.js';
 
@@ -52,9 +53,10 @@ export function reportSectionAttachments(
         projectId: scope.projectId,
         ownerOrgId: found.section.ownerOrgId,
         resourceType: 'daily_site_report',
-        ...(found.locationPath === null
-          ? { dimensions: 'none' as const }
-          : { locationPath: found.locationPath }),
+        // A role limited to its own records is judged on the file, which is the caller's own when
+        // it is added: never on who opened the report.
+        ...(scope.principal === undefined ? {} : { createdBy: scope.principal.userId }),
+        ...reportDimensions(found.locationPath),
       };
     },
   };

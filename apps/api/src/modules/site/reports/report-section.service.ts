@@ -292,7 +292,7 @@ export class ReportSectionService extends ReportCommandBase {
       if (!open.active) throw new ProjectReadOnlyError();
       if (
         section.ownerOrgId !== principal.orgId ||
-        !this.may(principal, permission, projectId, open, principal.orgId)
+        !this.mayOnSection(principal, permission, projectId, open, principal.orgId)
       ) {
         throw new ReportForbiddenError();
       }

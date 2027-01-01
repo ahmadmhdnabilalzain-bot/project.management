@@ -12,6 +12,15 @@ export interface ReportPlacement {
  * theirs. One of the whole site belongs to no area either. One of a level or a zone is judged by its
  * place, so a role limited to other places has no part in it (`TYPES_WITHOUT_DIMENSIONS`).
  */
+/**
+ * What a report, and a file on it, has of a trade and an area: the one place that says it, for the
+ * routes, the approval engine and the files alike.
+ */
+export const reportDimensions = (locationPath: string | null | undefined) =>
+  locationPath == null
+    ? ({ dimensions: 'none' } as const)
+    : ({ dimensions: 'no_discipline', locationPath } as const);
+
 export function reportContext(
   principal: Principal,
   projectId: string,
@@ -23,9 +32,7 @@ export function reportContext(
     ownerOrgId,
     resourceType: 'daily_site_report',
     createdBy: createdBy ?? principal.userId,
-    ...(locationPath === undefined
-      ? { dimensions: 'none' }
-      : { dimensions: 'no_discipline', locationPath }),
+    ...reportDimensions(locationPath),
   };
 }
 

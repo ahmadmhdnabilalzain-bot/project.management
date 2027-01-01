@@ -19,7 +19,7 @@ import {
   type StepDefinition,
 } from '../../platform/workflow/index.js';
 import type { WorkflowRegistration } from '../../platform/workflow/workflow-registry.js';
-import { mayOnReport } from './report.access.js';
+import { mayOnReport, reportDimensions } from './report.access.js';
 import { DSR_RECORD_TYPE } from './report.chain.js';
 import {
   lockReportRow,
@@ -78,9 +78,8 @@ export class ReportWorkflow implements WorkflowModulePort, AssigneeResolver {
     return {
       confidential: false,
       ownerOrgId: current.ownerOrgId,
-      ...(current.locationPath === null
-        ? { resourceType: 'daily_site_report' as const, dimensions: 'none' as const }
-        : { locationPath: current.locationPath }),
+      resourceType: 'daily_site_report',
+      ...reportDimensions(current.locationPath),
     };
   }
 

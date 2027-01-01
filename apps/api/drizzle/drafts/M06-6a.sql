@@ -314,7 +314,15 @@ BEGIN
       PERFORM public.dsr_refuse('a company opens its own section, or the compiler does');
     END IF;
   ELSIF party IS DISTINCT FROM OLD.owner_org_id THEN
-    IF party IS DISTINCT FROM compiler OR OLD.status <> 'submitted' OR NEW.status <> 'returned'
+    IF (party IS DISTINCT FROM compiler AND NOT (
+         -- A consultant who sends the report back opens the compiler's own section with it.
+         OLD.is_compiler_section AND report_status = 'returned' AND EXISTS (
+           SELECT 1 FROM public.participants p
+            WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+              AND p.organisation_id = party AND p.status = 'active' AND p.deleted_at IS NULL
+              AND p.party_type IN ('lead_consultant', 'supervision_consultant')
+         )))
+       OR OLD.status <> 'submitted' OR NEW.status <> 'returned'
        OR to_jsonb(NEW) - ARRAY['status', 'updated_at', 'updated_by', 'row_version']
           <> to_jsonb(OLD) - ARRAY['status', 'updated_at', 'updated_by', 'row_version'] THEN
       PERFORM public.dsr_refuse('the compiler only sends a section back');

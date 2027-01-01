@@ -76,6 +76,23 @@ export class ReportCommandBase {
     });
   }
 
+  /**
+   * The same for a section. Who opened the report is not asked: a limit to one's own records counts
+   * on the lines and the files in a section, never on the section.
+   */
+  protected mayOnSection(
+    principal: Principal,
+    permission: Permission,
+    projectId: string,
+    { locationPath }: ListedReport,
+    ownerOrgId: string,
+  ): boolean {
+    return mayOnReport(principal, permission, projectId, {
+      ownerOrgId,
+      ...(locationPath === null ? {} : { locationPath }),
+    });
+  }
+
   /** Locks the report and refuses unless the caller may write to it and it is still open. */
   protected async writable(
     tx: TenantTransaction,
