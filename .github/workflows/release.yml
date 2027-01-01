@@ -1,0 +1,118 @@
+# Cut a release of the master (L59-RELEASE, design §1). Run it by hand on `main` for x.y.0, or on
+# `release/x.y` for a patch. It first checks that the release may be cut, builds the four images
+# of that commit and lists the parts of each. Only with `publish` ticked does a second job, the
+# only one that may write, create the tag and its record. Nothing is pushed to a registry and
+# nothing is deployed: each client's copy builds its own images.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, as vMAJOR.MINOR.PATCH"
+        required: true
+        type: string
+      code-rollback-safe:
+        description: "May a copy go back to the older code alone? (expand, then contract)"
+        required: true
+        type: choice
+        options: ["no", "yes"]
+      publish:
+        description: "Create the tag. Left off: a dry run."
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One release at a time, and none is cancelled half-way.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Trivy writes the parts lists. The same pin as in ci.yml; a test keeps them equal.
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+
+jobs:
+  build:
+    name: release-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
+    env:
+      VERSION: ${{ inputs.version }}
+      ROLLBACK_SAFE: ${{ inputs.code-rollback-safe }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # Before the slow part: a release that may not be cut stops here.
+      - name: Check that the release may be cut (dry run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/release/run.py release --dry-run --version "${VERSION}"
+          --code-rollback-safe "${ROLLBACK_SAFE}" --commit "${GITHUB_SHA}"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Fetch Trivy
+        id: fetch-trivy
+        uses: ./.github/actions/fetch-tool
+        with:
+          name: trivy
+          version: ${{ env.TRIVY_VERSION }}
+          url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
+          sha256: ${{ env.TRIVY_SHA256 }}
+      - name: Install Trivy
+        env:
+          ARCHIVE: ${{ steps.fetch-trivy.outputs.path }}
+        run: |
+          set -euo pipefail
+          mkdir "${RUNNER_TEMP}/trivy"
+          tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
+      - name: Build the images and list their parts
+        run: >-
+          TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" python3 scripts/release/run.py images
+          --version "${VERSION}" --out "${RUNNER_TEMP}/images"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images-and-parts
+          path: ${{ runner.temp }}/images
+          retention-days: 90
+          if-no-files-found: error
+
+  publish:
+    name: release-publish
+    needs: build
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      checks: read
+    env:
+      VERSION: ${{ inputs.version }}
+      ROLLBACK_SAFE: ${{ inputs.code-rollback-safe }}
+      GH_TOKEN: ${{ github.token }}
+      GIT_COMMITTER_NAME: github-actions[bot]
+      GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # The tool clones the master afresh and pushes the tag: git asks `gh` for the job's token.
+      - name: Let git use the job's token
+        run: gh auth setup-git
+      - name: Cut the release
+        run: >-
+          python3 scripts/release/run.py release --version "${VERSION}"
+          --code-rollback-safe "${ROLLBACK_SAFE}" --commit "${GITHUB_SHA}"
