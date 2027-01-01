@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { RfiDetail, RfiListResponse } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { rfiReadersOnActivationConsumer } from '../../src/modules/document-control/rfis/readers-on-activation.consumer.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { systemClock } from '../../src/platform/events/clock.js';
@@ -278,21 +278,22 @@ describe('a company that joins later', () => {
     expect(await roleOf(id, orgId)).toBe('copy');
   });
 
-  /** A request of the contractor, answered with a place for files while the contractor is suspended. */
+  /**
+   * A request of the contractor, answered with a place for files while the contractor is suspended.
+   * The contractor is left suspended.
+   */
   async function answeredWhileSuspended(): Promise<{ id: string; holder: string }> {
     const id = await sent();
     const put = await call('resident', 'PUT', `${BASE}/rfis/${id}/answer-files`);
     expect(put.statusCode, put.body).toBe(200);
     const holder = put.json<{ id: string }>().id;
     await setStatus(IDS.contractor, 'suspended');
-    try {
-      const sentBack = await command('resident', id, 'answer', { body: 'As marked.', lang: 'en' });
-      expect(sentBack.statusCode, sentBack.body).toBe(200);
-    } finally {
-      await setStatus(IDS.contractor, 'active');
-    }
+    const sentBack = await command('resident', id, 'answer', { body: 'As marked.', lang: 'en' });
+    expect(sentBack.statusCode, sentBack.body).toBe(200);
     return { id, holder };
   }
+
+  afterEach(() => setStatus(IDS.contractor, 'active'));
 
   it('takes an answer with files while the company that asked is suspended', async () => {
     const { id, holder } = await answeredWhileSuspended();
@@ -305,10 +306,19 @@ describe('a company that joins later', () => {
 
   it('gives the company that asked those files when it becomes active again', async () => {
     const { holder } = await answeredWhileSuspended();
+    await setStatus(IDS.contractor, 'active');
 
     await activated(IDS.contractor, randomUUID());
     await activated(IDS.contractor, randomUUID());
 
     expect(await roleOf(holder, IDS.contractor)).toBe('addressee');
+  });
+
+  it('passes nothing to a still suspended asker when the answering company is activated', async () => {
+    const { holder } = await answeredWhileSuspended();
+
+    await activated(IDS.consultant, randomUUID());
+
+    expect(await roleOf(holder, IDS.contractor)).toBeUndefined();
   });
 });
