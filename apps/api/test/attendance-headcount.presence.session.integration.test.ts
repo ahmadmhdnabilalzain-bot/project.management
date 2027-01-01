@@ -126,6 +126,16 @@ describe('presence counts in the headcount', () => {
     expect((await headcount(developer)).body.own).toEqual({ onSiteNow: 0, presentToday: 0 });
   });
 
+  it('names the companies it has a line for, in both languages', async () => {
+    const { body } = await headcount(developer);
+    const { rows } = await fixture.postgres.adminPool.query<{ en: string; ar: string | null }>(
+      'select legal_name_en as en, legal_name_ar as ar from organisations where id = $1',
+      [contractor.organisationId],
+    );
+
+    expect(lineOf(body, contractor)).toMatchObject({ nameEn: rows[0]?.en, nameAr: rows[0]?.ar });
+  });
+
   it('carries no name and no worker', async () => {
     const { text } = await headcount(consultant);
 

@@ -1,5 +1,5 @@
 import type { Database } from '../../platform/database/database.js';
-import { type HeadcountRow, RosterRepository } from './roster.repository.js';
+import { type HeadcountNames, type HeadcountRow, RosterRepository } from './roster.repository.js';
 
 /** The published counts of one day. No field can hold a person. */
 export interface DeployedHeadcount {
@@ -14,6 +14,22 @@ export interface DeployedHeadcount {
   readonly incomplete: boolean;
 }
 
+/** The same counts with what each company and trade is called. */
+export type NamedHeadcount = Omit<DeployedHeadcount, 'companies'> & {
+  readonly companies: {
+    organisationId: string;
+    nameEn: string;
+    nameAr: string | null;
+    deployed: number;
+    trades: {
+      tradeCode: string | null;
+      nameEn: string | null;
+      nameAr: string | null;
+      deployed: number;
+    }[];
+  }[];
+};
+
 /**
  * For any party that may see counts. No party is bound, so this transaction can read no named
  * row; the database function returns the pooled numbers.
@@ -22,12 +38,35 @@ export async function readDeployedHeadcount(
   database: Pick<Database, 'withScope'>,
   tenantId: string,
   projectId: string,
-): Promise<DeployedHeadcount> {
+): Promise<NamedHeadcount> {
   const repository = new RosterRepository();
-  const { day, rows } = await database.withScope({ tenantId, projectId }, (tx) =>
-    repository.readHeadcount(tx),
-  );
-  return toHeadcount(day, rows);
+  return database.withScope({ tenantId, projectId }, async (tx) => {
+    const { day, rows } = await repository.readHeadcount(tx);
+    const counts = toHeadcount(day, rows);
+    const names = await repository.readNames(
+      tx,
+      counts.companies.map((company) => company.organisationId),
+      rows.flatMap(({ tradeCode }) => (tradeCode === null ? [] : [tradeCode])),
+    );
+    return withNames(counts, names);
+  });
+}
+
+/** `tradeCode` null is "other trades", which the screen names itself. */
+export function withNames(counts: DeployedHeadcount, names: HeadcountNames): NamedHeadcount {
+  const companies = counts.companies.map((company) => {
+    const name = names.companies.get(company.organisationId);
+    if (name === undefined) throw new Error('A published company has no record.');
+    return {
+      ...company,
+      ...name,
+      trades: company.trades.map((trade) => {
+        const known = trade.tradeCode === null ? undefined : names.trades.get(trade.tradeCode);
+        return { ...trade, nameEn: known?.nameEn ?? null, nameAr: known?.nameAr ?? null };
+      }),
+    };
+  });
+  return { ...counts, companies };
 }
 
 /** Shapes the published cells. It can only add them up: what is pooled was decided in the database. */

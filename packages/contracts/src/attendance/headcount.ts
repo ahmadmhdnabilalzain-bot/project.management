@@ -18,10 +18,19 @@ export const headcountSchema = z.strictObject({
   companies: z.array(
     z.strictObject({
       organisationId: z.uuid(),
+      nameEn: z.string(),
+      nameAr: z.string().nullable(),
       deployed: count,
       ...presence,
       /** `tradeCode` null is "other trades". */
-      trades: z.array(z.strictObject({ tradeCode: z.string().nullable(), deployed: count })),
+      trades: z.array(
+        z.strictObject({
+          tradeCode: z.string().nullable(),
+          nameEn: z.string().nullable(),
+          nameAr: z.string().nullable(),
+          deployed: count,
+        }),
+      ),
     }),
   ),
   /** The companies without a line of their own, together, when that may be published. */

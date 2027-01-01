@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { organisations } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ListPeopleQuery, RosterEntry, RosterPerson, Trade } from './roster.contract.js';
 import { projectPeople, trades, workers } from './roster.schema.js';
@@ -25,6 +26,11 @@ export type AssignmentValues = typeof projectPeople.$inferInsert;
 export type AssignmentChanges = {
   [Column in 'tradeId' | 'fromDate' | 'toDate' | 'status']?: AssignmentValues[Column] | undefined;
 };
+
+export interface HeadcountNames {
+  readonly companies: ReadonlyMap<string, { nameEn: string; nameAr: string | null }>;
+  readonly trades: ReadonlyMap<string, { nameEn: string; nameAr: string }>;
+}
 
 export interface HeadcountRow {
   readonly rowKind: 'trade' | 'others' | 'incomplete';
@@ -63,6 +69,33 @@ export class RosterRepository {
           order by organisation_id, trade_code nulls last`,
     );
     return { day, rows: counts.rows as unknown as HeadcountRow[] };
+  }
+
+  /**
+   * What the published ids and codes are called. Only names of companies and trades: the scope
+   * holds no party, so no named person can be read.
+   */
+  async readNames(
+    tx: TenantTransaction,
+    organisationIds: readonly string[],
+    tradeCodes: readonly string[],
+  ): Promise<HeadcountNames> {
+    const companies = await tx
+      .select({
+        id: organisations.id,
+        nameEn: organisations.legalNameEn,
+        nameAr: organisations.legalNameAr,
+      })
+      .from(organisations)
+      .where(inArray(organisations.id, [...organisationIds]));
+    const named = await tx
+      .select({ code: trades.code, nameEn: trades.nameEn, nameAr: trades.nameAr })
+      .from(trades)
+      .where(inArray(trades.code, [...tradeCodes]));
+    return {
+      companies: new Map(companies.map(({ id, ...name }) => [id, name])),
+      trades: new Map(named.map(({ code, ...name }) => [code, name])),
+    };
   }
 
   async listPeople(
