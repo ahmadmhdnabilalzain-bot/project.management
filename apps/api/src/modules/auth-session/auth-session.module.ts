@@ -27,6 +27,7 @@ import {
   SESSION_KEY_PROVIDER,
   type SessionKeyProvider,
 } from './ports/session-key-provider.port.js';
+import { WINDOW_COUNTER } from '../../platform/search/index.js';
 import { SESSION_STORE, type SessionStore } from './ports/session-store.port.js';
 import { ParticipationRepository } from './repositories/participation.repository.js';
 import { IdentityRepository } from './repositories/identity.repository.js';
@@ -62,7 +63,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
       module: AuthSessionModule,
       // `PolicyGuard` lives in `AuthzModule` and asks this module who is calling.
       global: true,
-      exports: [PRINCIPAL_SOURCE, STEP_UP_CHECK],
+      exports: [PRINCIPAL_SOURCE, STEP_UP_CHECK, WINDOW_COUNTER],
       imports: [TenancyModule],
       controllers: [
         AuthController,
@@ -73,6 +74,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
       providers: [
         { provide: INVITATION_ACCEPTANCE, useExisting: UserService },
         { provide: AUTH_CONFIG, useValue: auth },
+        { provide: WINDOW_COUNTER, useExisting: SESSION_STORE },
         {
           provide: SESSION_STORE,
           inject: [PinoLogger],
