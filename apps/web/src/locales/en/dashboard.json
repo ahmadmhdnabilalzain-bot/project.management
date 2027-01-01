@@ -92,5 +92,33 @@
     "noDrawings": "No drawings yet",
     "openRegister": "Open the register",
     "openOf": "Open the register: {{title}}"
+  },
+  "meetingsCard": {
+    "coming": "Coming meetings",
+    "actions": "Open actions",
+    "untitled": "Meeting",
+    "empty": "No meetings or open actions"
+  },
+  "blockersCard": {
+    "neededBy": "Needed by {{date}}",
+    "holdsUp": "{{blocking}} is holding up {{blocked}}",
+    "empty": "Nothing is blocked"
+  },
+  "claimsCard": {
+    "name": "Claim {{number}}, {{contract}}",
+    "periodTo": "period to {{date}}",
+    "late_one": "{{count}} day late",
+    "late_other": "{{count}} days late",
+    "empty": "No claim is waiting to be paid",
+    "stage": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "under_review": "Under review",
+      "certified": "Certified",
+      "client_query": "Query from the client",
+      "client_approved": "Approved by the client",
+      "returned": "Returned",
+      "paid": "Paid"
+    }
   }
 }

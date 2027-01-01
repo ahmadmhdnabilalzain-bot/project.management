@@ -92,5 +92,37 @@
     "noDrawings": "لا توجد مخططات بعد",
     "openRegister": "فتح السجل",
     "openOf": "فتح السجل: {{title}}"
+  },
+  "meetingsCard": {
+    "coming": "الاجتماعات القادمة",
+    "actions": "الإجراءات المفتوحة",
+    "untitled": "اجتماع",
+    "empty": "لا اجتماعات ولا إجراءات مفتوحة"
+  },
+  "blockersCard": {
+    "neededBy": "مطلوب بحلول {{date}}",
+    "holdsUp": "{{blocked}} معطَّلة بانتظار {{blocking}}",
+    "empty": "لا يوجد ما هو معطَّل"
+  },
+  "claimsCard": {
+    "name": "الطلب {{number}}، {{contract}}",
+    "periodTo": "الفترة حتى {{date}}",
+    "late_zero": "متأخر {{count}} يوم",
+    "late_one": "متأخر يومًا واحدًا",
+    "late_two": "متأخر يومين",
+    "late_few": "متأخر {{count}} أيام",
+    "late_many": "متأخر {{count}} يومًا",
+    "late_other": "متأخر {{count}} يوم",
+    "empty": "لا طلبات دفع بانتظار السداد",
+    "stage": {
+      "draft": "مسودة",
+      "submitted": "مقدَّم",
+      "under_review": "قيد المراجعة",
+      "certified": "مصدَّق",
+      "client_query": "استفسار من العميل",
+      "client_approved": "اعتمده العميل",
+      "returned": "أُعيد",
+      "paid": "مدفوع"
+    }
   }
 }

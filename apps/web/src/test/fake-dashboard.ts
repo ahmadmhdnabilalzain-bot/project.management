@@ -2,7 +2,10 @@ import {
   type BallInCourtWidget,
   getDefaultDashboardRoute,
   getWidgetDataRoute,
+  type BlockersWidget,
+  type ClaimStatusWidget,
   type DashboardWidget,
+  type MeetingsWidget,
   type RegisterWidget,
   type RouteContract,
   type WorkListWidget,
@@ -54,7 +57,17 @@ export function testCourtRow(
 
 export interface FakeDashboard {
   widgets: DashboardWidget[];
-  lists: Partial<Record<string, WorkListWidget | BallInCourtWidget | RegisterWidget>>;
+  lists: Partial<
+    Record<
+      string,
+      | WorkListWidget
+      | BallInCourtWidget
+      | RegisterWidget
+      | MeetingsWidget
+      | BlockersWidget
+      | ClaimStatusWidget
+    >
+  >;
   /** By operation id, or by widget id for one widget's data. */
   failures: Partial<Record<string, Error>>;
 }

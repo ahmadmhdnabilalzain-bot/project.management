@@ -16,7 +16,10 @@ const WIDGETS = [
   card('W05', 'Open RFIs', 'طلبات المعلومات المفتوحة', 'ready'),
   card('W32', 'Waiting for your approval', 'بانتظار اعتمادكم', 'ready'),
   card('W27', 'Drawing register status', 'حالة سجل المخططات', 'ready'),
-  card('W22', 'Meetings and actions', 'الاجتماعات والإجراءات', 'not_built'),
+  card('W22', 'Meetings and actions', 'الاجتماعات والإجراءات', 'ready'),
+  card('W35', 'Blocking issues', 'المشكلات المعطِّلة', 'ready'),
+  card('W14', 'Payment claim status', 'حالة طلبات الدفع', 'ready'),
+  card('W33', 'Authority approvals', 'موافقات الجهات', 'not_built'),
 ];
 
 const row = (number: number, title: string, dueAt: string | null, overdue = false) => ({
@@ -60,7 +63,82 @@ const figures = (value: number, entries: Record<string, number>) => ({
   figures: Object.entries(entries).map(([key, each]) => ({ key, value: each })),
 });
 
+const AT = `/projects/${PROJECT.projectId}`;
+const uuid = (number: number) => `0190c7a1-0000-7000-8000-${String(number).padStart(12, '0')}`;
+const company = (en: string, ar: string) => ({ en, ar });
+const KEYSTONE = company('Keystone Engineering Consultants', 'كيستون للاستشارات الهندسية');
+const IRONBARK = company('Ironbark Contracting', 'أيرنبارك للمقاولات');
+
+const BRIEFS: Record<string, unknown> = {
+  W22: {
+    meetings: [
+      {
+        meetingId: uuid(11),
+        titleEn: 'Weekly progress',
+        titleAr: 'اجتماع التقدم الأسبوعي',
+        scheduledAt: '2099-01-05T06:00:00.000Z',
+        venue: 'Site office, block B',
+        link: `${AT}/meetings/${uuid(11)}`,
+      },
+    ],
+    actions: [
+      {
+        actionId: uuid(12),
+        reference: 'MT1-ACT-0012',
+        textEn: 'Close the open shaft on level 3 before the screed',
+        textAr: 'إغلاق الفتحة في الطابق الثالث قبل صب الأرضية',
+        companyName: IRONBARK.en,
+        companyNameAr: IRONBARK.ar,
+        dueOn: '2000-01-02',
+        overdue: true,
+        link: `${AT}/meetings/${uuid(11)}`,
+      },
+    ],
+    hasMoreMeetings: false,
+    hasMoreActions: false,
+  },
+  W35: {
+    items: [
+      {
+        blockerId: uuid(13),
+        reference: 'MT1-BLK-0004',
+        titleEn: 'Ceiling void not ready for ductwork',
+        titleAr: 'فراغ السقف غير جاهز لمجاري الهواء',
+        blockedName: IRONBARK.en,
+        blockedNameAr: IRONBARK.ar,
+        blockingName: KEYSTONE.en,
+        blockingNameAr: KEYSTONE.ar,
+        since: '2026-12-01T06:00:00.000Z',
+        neededBy: '2000-01-02',
+        late: true,
+        link: `${AT}/blockers/${uuid(13)}`,
+      },
+    ],
+    hasMore: true,
+  },
+  W14: {
+    items: [
+      {
+        claimId: uuid(14),
+        claimNo: 7,
+        contractReference: 'MT1-MAIN-01',
+        contractorName: IRONBARK.en,
+        contractorNameAr: IRONBARK.ar,
+        periodTo: '2026-11-30',
+        stage: 'under_review',
+        holderName: KEYSTONE.en,
+        holderNameAr: KEYSTONE.ar,
+        dueOn: '2026-12-15',
+        daysLate: 12,
+        link: `${AT}/payment-claims/${uuid(14)}`,
+      },
+    ],
+    hasMore: false,
+  },
+};
+
 const ANSWERS: Record<string, unknown> = {
+  ...BRIEFS,
   ...LISTS,
   W05: figures(7, { awaitingAnswer: 4, clarification: 1, answered: 2, overdue: 2 }),
   W06: figures(12, { sentBack: 3, approved: 41, reviewLate: 0 }),
