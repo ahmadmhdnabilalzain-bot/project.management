@@ -19,7 +19,13 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { ProgressRepository } from '../progress/progress.repository.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeRepository, ProgrammeRow } from './programme.repository.js';
-import { applyChange, calculate, linkKey, type ProgrammeState } from './programme.state.js';
+import {
+  applyChange,
+  calculate,
+  emptyState,
+  linkKey,
+  type ProgrammeState,
+} from './programme.state.js';
 
 export interface ProgrammeCaller {
   readonly tenantId: string;
@@ -30,15 +36,23 @@ export interface ProgrammeCaller {
 export interface ProgrammeDeps {
   readonly repository: ProgrammeRepository;
   readonly calendars: ProjectCalendarRepository;
-  readonly participants: Pick<ProgressRepository, 'participation'>;
+  readonly participants: Pick<ProgressRepository, 'participation' | 'mainContractors'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+}
+
+/** Only the company that started the programme writes it; to another it is not there. */
+function assertOwner(caller: ProgrammeCaller, ownerOrgId: string): void {
+  if (caller.orgId !== ownerOrgId) {
+    throw new ProgrammeError('notFound', 'The project has no programme.');
+  }
 }
 
 export class ProgrammeService {
   constructor(private readonly deps: ProgrammeDeps) {}
 
-  async get(tx: TenantTransaction, projectId: string): Promise<Programme> {
-    const row = await this.require(tx, projectId);
+  async get(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string): Promise<Programme> {
+    const { ownerOrgId, ...row } = await this.require(tx, projectId, 'share');
+    await this.assertNotAnotherContractor(tx, caller, projectId, ownerOrgId);
     const { repository } = this.deps;
     return {
       projectId,
@@ -57,12 +71,21 @@ export class ProgrammeService {
     input: CreateProgramme,
   ): Promise<ProgrammeReceipt> {
     await this.assertMayWrite(tx, caller, projectId);
+    // The calculation refuses a start outside its calendar; an empty programme is calculated so
+    // that such a start is never stored.
+    calculate(emptyState(input.projectStart));
     const scope = { tenantId: caller.tenantId, projectId };
     const made = await this.deps.repository.create(tx, scope, {
+      ownerOrgId: caller.orgId,
       projectStart: input.projectStart,
       createdBy: caller.userId,
     });
-    if (!made) throw new ProgrammeError('exists', 'The project has a programme already.');
+    if (!made) {
+      // Another main contractor's programme answers as if it were not there.
+      const held = await this.require(tx, projectId, 'share');
+      assertOwner(caller, held.ownerOrgId);
+      throw new ProgrammeError('exists', 'The project has a programme already.');
+    }
     const company = await readCalendar(tx);
     await this.writeCalendars(tx, scope, [
       {
@@ -90,7 +113,8 @@ export class ProgrammeService {
     change: ChangeProgramme,
   ): Promise<ProgrammeReceipt> {
     await this.assertMayWrite(tx, caller, projectId);
-    const row = await this.require(tx, projectId, true);
+    const row = await this.require(tx, projectId, 'update');
+    assertOwner(caller, row.ownerOrgId);
     assertRowVersionMatches(expectedVersion, row.rowVersion);
     const { state, stored } = await this.load(tx, projectId, row);
     await this.assertReferences(tx, projectId, change);
@@ -127,7 +151,7 @@ export class ProgrammeService {
     const calendars = await this.calendarsOf(tx, projectId);
     const activities = await repository.activities(tx, projectId);
     const links = await repository.links(tx, projectId);
-    const { rowVersion: _version, projectFinish: _finish, ...settings } = row;
+    const { ownerOrgId: _owner, rowVersion: _version, projectFinish: _finish, ...settings } = row;
     return {
       state: {
         settings,
@@ -221,11 +245,23 @@ export class ProgrammeService {
   private async require(
     tx: TenantTransaction,
     projectId: string,
-    forUpdate = false,
+    lock: 'share' | 'update',
   ): Promise<ProgrammeRow> {
-    const row = await this.deps.repository.find(tx, projectId, forUpdate);
+    const row = await this.deps.repository.find(tx, projectId, lock);
     if (row === null) throw new ProgrammeError('notFound', 'The project has no programme.');
     return row;
+  }
+
+  /** A consultant or the developer reads it; a main contractor that does not own it may not. */
+  private async assertNotAnotherContractor(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+    ownerOrgId: string,
+  ): Promise<void> {
+    if (caller.orgId === ownerOrgId) return;
+    const contractors = await this.deps.participants.mainContractors(tx, projectId);
+    if (contractors.includes(caller.orgId)) assertOwner(caller, ownerOrgId);
   }
 
   /** RULINGS §15: a suspended party reads and does not write. */

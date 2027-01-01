@@ -13,6 +13,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Settings } from './programme.state.js';
 
 export interface ProgrammeRow extends Settings {
+  readonly ownerOrgId: string;
   readonly rowVersion: number;
   readonly projectFinish: string | null;
 }
@@ -41,17 +42,21 @@ function replaceAll(table: PgTable, key: readonly string[]): Record<string, SQL>
 }
 
 export class ProgrammeRepository {
-  /** With `forUpdate`, changes of one programme run one after the other. */
+  /**
+   * Locks the programme for the rest of the transaction: `update` runs changes one after the
+   * other, `share` keeps a read of its several tables from seeing two versions.
+   */
   async find(
     tx: TenantTransaction,
     projectId: string,
-    forUpdate = false,
+    lock: 'share' | 'update',
   ): Promise<ProgrammeRow | null> {
     const query = tx.select().from(programme).where(eq(programme.projectId, projectId));
-    const [row] = await (forUpdate ? query.for('update') : query);
+    const [row] = await query.for(lock);
     if (row === undefined) return null;
     const { projectStart, dataDate, mustFinishBy, lagCalendar, rowVersion, projectFinish } = row;
     return {
+      ownerOrgId: row.ownerOrgId,
       projectStart,
       dataDate,
       mustFinishBy,
@@ -65,7 +70,11 @@ export class ProgrammeRepository {
   async create(
     tx: TenantTransaction,
     scope: Scope,
-    values: { readonly projectStart: string; readonly createdBy: string },
+    values: {
+      readonly ownerOrgId: string;
+      readonly projectStart: string;
+      readonly createdBy: string;
+    },
   ): Promise<boolean> {
     const made = await tx
       .insert(programme)
@@ -98,6 +107,9 @@ export class ProgrammeRepository {
       calendarId: calendarRef,
       kind: row.kind as ProgrammeActivity['kind'],
       status: row.status as ProgrammeActivity['status'],
+      // The table's checks admit these values only.
+      constraintType: row.constraintType as ProgrammeActivity['constraintType'],
+      constraint2Type: row.constraint2Type as ProgrammeActivity['constraint2Type'],
     }));
   }
 
