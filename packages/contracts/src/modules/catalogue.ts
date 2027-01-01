@@ -103,7 +103,10 @@ export const PRODUCT_MODULES = {
   emergency: {
     kind: 'switchable',
     requires: [
-      { module: 'org-chart', because: 'a call list names seats of the chart (design emergency tree)' },
+      {
+        module: 'org-chart',
+        because: 'a call list names seats of the chart (design emergency tree)',
+      },
     ],
     resources: ['emergency_plan'],
     recordTypes: ['emergency_plan', 'emergency_entry', 'emergency_external_contact'],
