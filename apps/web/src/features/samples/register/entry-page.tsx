@@ -131,7 +131,11 @@ function Ended({
       {link(t('sample.term.replaces'), entry.replaces)}
       {entry.withdrawnReason !== null && (
         <p>
-          {t('approved.withdrawnBecause')} <bdi>{entry.withdrawnReason}</bdi>
+          {t('approved.withdrawnBecause')}
+          {/* On its own line: a reason in the other language would otherwise wrap round the words. */}
+          <span dir="auto" className="block">
+            {entry.withdrawnReason}
+          </span>
         </p>
       )}
     </div>
