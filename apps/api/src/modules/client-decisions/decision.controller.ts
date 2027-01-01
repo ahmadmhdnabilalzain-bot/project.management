@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Headers,
-  HttpStatus,
-  Inject,
-  Param,
-  Query,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   createDecisionFileRequestSchema,
   createDecisionFileRoute,
@@ -30,7 +20,6 @@ import {
   listDecisionsRoute,
   type ListDecisionsQuery,
   listDecisionUpdatesRoute,
-  PROBLEM_CODES,
   removeDecisionFileRoute,
   removeDecisionLinkRoute,
   removeDecisionOptionRoute,
@@ -43,14 +32,9 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import {
-  getRequestPrincipal,
-  getRequestScope,
-  RequirePermission,
-} from '../../platform/authz/index.js';
+import { RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { DomainError } from '../../platform/errors/domain-error.js';
 import type { Clock } from '../../platform/events/clock.js';
 import { listScope } from '../../platform/http/cursor/instant-position.js';
 import { type CursorList, CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
@@ -58,46 +42,25 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../platform/idempotency/index.js';
 import { DecisionPartsService } from './decision-parts.service.js';
-import { decisionAccess, decisionRouteResource } from './decision.access.js';
-import { type DecisionAnswer, DecisionCommands } from './decision.commands.js';
+import { type decisionAccess, decisionRouteResource } from './decision.access.js';
+import { DecisionCommands } from './decision.commands.js';
+import {
+  DECISION_CLOCK,
+  idPipe,
+  keyedTarget,
+  requestScope,
+  scopeOf,
+  sendAnswer,
+} from './decision.http.js';
 import { toDecisionDetail, toDecisionResponse, toDecisionUpdates } from './decision.mapper.js';
 import type { DecisionPosition } from './decision.repository.js';
 import { DecisionService, type DecisionWithParts } from './decision.service.js';
-
-export const DECISION_CLOCK = Symbol('DECISION_CLOCK');
 
 const CURSOR: CursorList<DecisionPosition> = {
   name: 'client-decisions',
   sort: 'dueOn asc,id asc',
   position: z.strictObject({ dueOn: z.iso.date(), id: z.uuid() }),
 };
-const idPipe = new ZodValidationPipe(z.uuid());
-
-function scopeOf(request: FastifyRequest, projectId: string) {
-  const principal = getRequestPrincipal(request);
-  if (principal === undefined) {
-    // The guard answers 401 first; this only protects against a route wired without it.
-    throw new DomainError(
-      PROBLEM_CODES.unauthorized,
-      HttpStatus.UNAUTHORIZED,
-      'Authentication is required.',
-    );
-  }
-  const { tenantId, userId, orgId } = principal;
-  return {
-    caller: { tenantId, userId, orgId },
-    principal,
-    access: decisionAccess(principal, projectId),
-    projectId,
-  };
-}
-
-function requestScope(request: FastifyRequest) {
-  const scope = getRequestScope(request);
-  if (scope === undefined) throw new Error('A project route has no request scope.');
-  return scope;
-}
-
 /** `Link: rel="next"` (conventions 2.2), keeping the filters of this request. */
 function nextLink(projectId: string, query: ListDecisionsQuery, cursor: string): string {
   const params = new URLSearchParams(
@@ -131,7 +94,7 @@ export class DecisionController {
       keyHeader,
       body,
     });
-    return this.send(reply, answer);
+    return sendAnswer(reply, answer);
   }
 
   @Route(listDecisionsRoute)
@@ -206,9 +169,9 @@ export class DecisionController {
     @Body(new ZodValidationPipe(createDecisionOptionRequestSchema))
     body: CreateDecisionOptionRequest,
   ): Promise<DecisionDetail> {
-    const keyed = this.keyed(request, projectId, id, keyHeader);
+    const keyed = keyedTarget(request, projectId, id, keyHeader);
     const work = (tx: TenantTransaction) => this.parts.addOptionIn(tx, keyed, body);
-    return this.send(reply, await this.commands.add(keyed, { part: 'option', body, work }));
+    return sendAnswer(reply, await this.commands.add(keyed, { part: 'option', body, work }));
   }
 
   @Route(updateDecisionOptionRoute)
@@ -252,9 +215,9 @@ export class DecisionController {
     @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
     @Body(new ZodValidationPipe(createDecisionLinkRequestSchema)) body: CreateDecisionLinkRequest,
   ): Promise<DecisionDetail> {
-    const keyed = this.keyed(request, projectId, id, keyHeader);
+    const keyed = keyedTarget(request, projectId, id, keyHeader);
     const work = (tx: TenantTransaction) => this.parts.addLinkIn(tx, keyed, body);
-    return this.send(reply, await this.commands.add(keyed, { part: 'link', body, work }));
+    return sendAnswer(reply, await this.commands.add(keyed, { part: 'link', body, work }));
   }
 
   @Route(removeDecisionLinkRoute)
@@ -280,9 +243,9 @@ export class DecisionController {
     @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
     @Body(new ZodValidationPipe(createDecisionFileRequestSchema)) body: CreateDecisionFileRequest,
   ): Promise<DecisionDetail> {
-    const keyed = this.keyed(request, projectId, id, keyHeader);
+    const keyed = keyedTarget(request, projectId, id, keyHeader);
     const work = (tx: TenantTransaction) => this.parts.addFileIn(tx, keyed, body);
-    return this.send(reply, await this.commands.add(keyed, { part: 'file', body, work }));
+    return sendAnswer(reply, await this.commands.add(keyed, { part: 'file', body, work }));
   }
 
   @Route(removeDecisionFileRoute)
@@ -296,20 +259,6 @@ export class DecisionController {
   ): Promise<DecisionDetail> {
     const target = { ...scopeOf(request, projectId), id };
     return this.detail(reply, target, await this.parts.removeFile(target, fileId));
-  }
-
-  private keyed(
-    request: FastifyRequest,
-    projectId: string,
-    id: string,
-    keyHeader: string | undefined,
-  ) {
-    return { ...scopeOf(request, projectId), id, scope: requestScope(request), keyHeader };
-  }
-
-  private send(reply: FastifyReply, answer: DecisionAnswer): DecisionDetail {
-    reply.status(answer.status).headers(answer.headers);
-    return answer.body;
   }
 
   private detail(

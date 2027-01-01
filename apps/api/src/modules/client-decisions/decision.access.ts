@@ -40,6 +40,15 @@ export function decisionAccess(principal: Principal, projectId: string): Decisio
       }),
     mayCreate: (record) => own(record, 'client_decision:create'),
     mayEdit: (record) => own(record, 'client_decision:edit'),
+    organisationId: principal.orgId,
+    maySubmit: (record) => own(record, 'client_decision:submit'),
+    mayWithdraw: (record) => own(record, 'client_decision:close'),
+    maySupersede: (record) => own(record, 'client_decision:create'),
+    mayAnswer: (record) =>
+      allows('client_decision:approve', {
+        ...resourceOf(principal, projectId, record),
+        assignedOrgId: principal.orgId,
+      }),
   };
 }
 

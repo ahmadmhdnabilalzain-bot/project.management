@@ -57,11 +57,21 @@ interface Write {
   readonly access: DecisionScope['access'];
   readonly work: (tx: TenantTransaction) => Promise<DecisionWithParts>;
   readonly stillAllowed?: (tx: TenantTransaction) => Promise<unknown>;
+  /** 201 unless the write changes what already exists. */
+  readonly status?: number;
+}
+
+/** A step after the draft. Its precondition is part of what the key stands for. */
+export interface DecisionStep {
+  readonly route: string;
+  readonly body: unknown;
+  readonly status: number;
+  readonly work: (tx: TenantTransaction) => Promise<DecisionWithParts>;
 }
 
 export class DecisionCommands {
   constructor(
-    private readonly decisions: Pick<DecisionService, 'createIn' | 'assertMayEdit'>,
+    private readonly decisions: Pick<DecisionService, 'createIn' | 'assertMayEdit' | 'visible'>,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
     private readonly clock: Clock,
   ) {}
@@ -92,6 +102,20 @@ export class DecisionCommands {
     });
   }
 
+  async step(request: Keyed & DecisionTarget, taken: DecisionStep): Promise<DecisionAnswer> {
+    const { projectId, access, id } = request;
+    return this.once(request, request.caller, {
+      route: taken.route,
+      pathParams: { projectId, decisionId: id },
+      body: taken.body,
+      access,
+      work: taken.work,
+      status: taken.status,
+      // A replay shows the record only to somebody who still sees it.
+      stillAllowed: (tx) => this.decisions.visible(tx, projectId, access, id),
+    });
+  }
+
   private async once(
     { scope, keyHeader }: Keyed,
     caller: DecisionScope['caller'],
@@ -116,7 +140,7 @@ export class DecisionCommands {
         const result = await write.work(tx);
         const viewer = { access: write.access, calendar: result.calendar, now: this.clock.now() };
         return {
-          status: HttpStatus.CREATED,
+          status: write.status ?? HttpStatus.CREATED,
           headers: {
             etag: formatRowVersionEtag(result.decision.rowVersion),
             'content-type': 'application/json',

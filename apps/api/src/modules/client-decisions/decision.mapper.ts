@@ -20,9 +20,29 @@ function daysLate(decision: Decision, { calendar, now }: DecisionViewer): number
   return Math.max(days, 0);
 }
 
+/** What this person may do with the decision now; the routes check the same again. */
+function actionsOf(decision: Decision, access: DecisionAccess): DecisionResponse['actions'] {
+  const { status } = decision;
+  const own = status === 'draft' || status === 'returned';
+  const asked = status === 'open' && access.organisationId === decision.addressedOrgId;
+  const offered = [
+    ['edit', own && access.mayEdit(decision)],
+    ['submit', own && access.maySubmit(decision)],
+    ['answer', asked && access.mayAnswer(decision)],
+    ['return', asked && access.mayAnswer(decision)],
+    ['withdraw', (own || status === 'open') && access.mayWithdraw(decision)],
+    [
+      'supersede',
+      status === 'decided' &&
+        decision.supersededByDecisionId === null &&
+        access.maySupersede(decision),
+    ],
+  ] as const;
+  return offered.filter(([, allowed]) => allowed).map(([action]) => action);
+}
+
 export function toDecisionResponse(decision: Decision, viewer: DecisionViewer): DecisionResponse {
   const late = daysLate(decision, viewer);
-  const open = decision.status === 'draft' || decision.status === 'returned';
   return {
     id: decision.id,
     reference: decision.ref,
@@ -60,7 +80,14 @@ export function toDecisionResponse(decision: Decision, viewer: DecisionViewer): 
       : 0,
     effectBasis: 'declared',
     rowVersion: decision.rowVersion,
-    actions: open && viewer.access.mayEdit(decision) ? ['edit'] : [],
+    overdue: decision.status !== 'decided' && late > 0,
+    selectedOptionId: decision.selectedOptionId,
+    decisionNote: decision.decisionNote,
+    decisionNoteLang: decision.decisionNoteLang as DecisionResponse['decisionNoteLang'],
+    decidedAt: decision.decidedAt?.toISOString() ?? null,
+    supersedesDecisionId: decision.supersedesDecisionId,
+    supersededByDecisionId: decision.supersededByDecisionId,
+    actions: actionsOf(decision, viewer.access),
     createdAt: decision.createdAt.toISOString(),
     updatedAt: decision.updatedAt.toISOString(),
   };

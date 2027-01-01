@@ -13,6 +13,10 @@ import {
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
 import {
+  buildDecisionWorkflow,
+  decisionRegistration,
+} from './client-decisions/decision.registration.js';
+import {
   buildInspectionWorkflow,
   inspectionRegistration,
 } from './quality/inspections/inspection.registration.js';
@@ -34,6 +38,7 @@ const registrations = (
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
+  decisionRegistration(buildDecisionWorkflow(new AuditWriter())),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

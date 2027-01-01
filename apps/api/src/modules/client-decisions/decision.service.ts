@@ -316,7 +316,7 @@ export class DecisionService {
     );
   }
 
-  private async withParts(tx: TenantTransaction, decision: Decision): Promise<DecisionWithParts> {
+  async withParts(tx: TenantTransaction, decision: Decision): Promise<DecisionWithParts> {
     const { repository } = this.dependencies;
     // In turn: a transaction has one connection.
     const options = await repository.options(tx, decision.id);
@@ -326,7 +326,7 @@ export class DecisionService {
     return { decision, options, links, files, calendar };
   }
 
-  private async visible(
+  async visible(
     tx: TenantTransaction,
     projectId: string,
     access: DecisionAccess,
@@ -349,12 +349,13 @@ export class DecisionService {
       .where(eq(clientDecisions.id, id));
   }
 
-  private async record(
+  async record(
     tx: TenantTransaction,
     caller: DecisionCaller,
     action: string,
     before: Decision | null,
     after: Decision,
+    reason?: string,
   ): Promise<void> {
     await this.dependencies.audit.record(tx, {
       actorType: 'user',
@@ -363,7 +364,7 @@ export class DecisionService {
       recordType: DECISION_RECORD_TYPE,
       recordId: after.id,
       ...(before === null ? {} : { before: snapshot(before) }),
-      after: snapshot(after),
+      after: { ...snapshot(after), ...(reason === undefined ? {} : { reason }) },
     });
   }
 }

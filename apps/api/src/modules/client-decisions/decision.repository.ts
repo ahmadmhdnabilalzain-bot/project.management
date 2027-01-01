@@ -57,6 +57,12 @@ export class DecisionRepository {
     return row ?? null;
   }
 
+  /** By id alone, for a caller bound to the project already: the engine and its hooks. */
+  async findById(tx: TenantTransaction, id: string): Promise<Decision | null> {
+    const [row] = await this.rows(tx).where(eq(clientDecisions.id, id));
+    return row ?? null;
+  }
+
   /** The first lock of every write, so that two of them never pass each other. */
   async lock(tx: TenantTransaction, id: string): Promise<void> {
     await tx

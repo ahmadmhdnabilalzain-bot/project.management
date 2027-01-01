@@ -33,6 +33,32 @@ export const linkKindInvalid = () =>
 export const dueReasonRequired = () =>
   new DomainError(CODES.decisionDueReasonRequired, 422, 'Say why the decision is due that day.');
 
+const rule = (code: (typeof CODES)[keyof typeof CODES], detail: string) => () =>
+  new DomainError(code, 422, detail);
+
+export const incomplete = rule(
+  CODES.decisionIncomplete,
+  'A title, a description, the effect of deciding late and one effect area are needed.',
+);
+export const addresseeNotOwnerSide = rule(
+  CODES.decisionAddresseeNotOwnerSide,
+  'A decision is asked of the developer or the PMC.',
+);
+export const optionsRequired = rule(
+  CODES.decisionOptionsRequired,
+  'A choice has two to ten named options, and a question none.',
+);
+export const fileNotReady = rule(CODES.decisionFileNotReady, 'A file is not ready to be shared.');
+export const noAnswerer = rule(CODES.decisionNoAnswerer, 'Nobody at that company can answer.');
+export const answerRequired = rule(
+  CODES.decisionAnswerRequired,
+  'Choose an option of this decision, or write the answer.',
+);
+export const alreadySuperseded = rule(
+  CODES.decisionAlreadySuperseded,
+  'Another decision already replaces this one.',
+);
+
 export const pricedFileRefused = () =>
   new DomainError(
     CODES.decisionAttachmentRoleNotAllowed,

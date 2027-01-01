@@ -1,8 +1,18 @@
 import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/zod.js';
-import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { typedTitle } from '../typed-text.js';
+import {
+  changed,
+  forbidden,
+  hidden,
+  ITEM,
+  COLLECTION,
+  lang,
+  problem,
+  tags,
+  text,
+} from './route-parts.js';
 import {
   DECISION_CATEGORIES,
   DECISION_DUE_BASES,
@@ -18,7 +28,6 @@ import {
   DEFAULT_DECISION_LIST_LIMIT,
   MAX_DECISION_LEAD_TIME_DAYS,
   MAX_DECISION_LIST_LIMIT,
-  MAX_DECISION_TEXT_LENGTH,
   MAX_SLIP_DAYS_PER_DAY_LATE,
 } from './values.js';
 
@@ -28,11 +37,8 @@ import {
  * field runs the money guard. Files are the attachment routes with the record type
  * `client_decision`, then given a role here.
  */
-const text = () => moneyFreeText(z.string().trim().min(1).max(MAX_DECISION_TEXT_LENGTH));
 const title = () => moneyFreeText(typedTitle(200));
 const optionLabel = () => moneyFreeText(typedTitle(120));
-const lang = z.enum(['en', 'ar']);
-
 const decisionFields = {
   titleEn: title().nullable(),
   titleAr: title().nullable(),
@@ -135,7 +141,14 @@ const decisionFileSchema = z.object({
   optionId: z.uuid().nullable(),
 });
 
-export const DECISION_ACTIONS = ['edit'] as const;
+export const DECISION_ACTIONS = [
+  'edit',
+  'submit',
+  'answer',
+  'return',
+  'withdraw',
+  'supersede',
+] as const;
 export type DecisionAction = (typeof DECISION_ACTIONS)[number];
 
 export const decisionSchema = z.object({
@@ -175,6 +188,15 @@ export const decisionSchema = z.object({
   declaredSlipDays: z.number().int(),
   /** Effects are declared by the requester, never scheduled (R-CD-4). */
   effectBasis: z.literal('declared'),
+  /** Open or returned, and at least one working day past the due date. Never a state of its own. */
+  overdue: z.boolean(),
+  /** The answer: the option chosen, and the note or the text answer. */
+  selectedOptionId: z.uuid().nullable(),
+  decisionNote: z.string().nullable(),
+  decisionNoteLang: lang.nullable(),
+  decidedAt: z.iso.datetime().nullable(),
+  supersedesDecisionId: z.uuid().nullable(),
+  supersededByDecisionId: z.uuid().nullable(),
   rowVersion: z.number().int(),
   actions: z.array(z.enum(DECISION_ACTIONS)),
   createdAt: z.iso.datetime(),
@@ -235,17 +257,6 @@ export const listDecisionsQuerySchema = z.strictObject({
 });
 export type ListDecisionsQuery = z.infer<typeof listDecisionsQuerySchema>;
 
-const problem = (description: string) => ({
-  description,
-  schema: problemDetailsSchema,
-  contentType: PROBLEM_CONTENT_TYPE,
-});
-const COLLECTION = '/v1/projects/{projectId}/client-decisions';
-const ITEM = `${COLLECTION}/{decisionId}`;
-const tags = ['client-decisions'];
-const forbidden = problem('Not allowed');
-const hidden = problem('Missing, or not shared with the caller’s company');
-const changed = problem('Changed since it was read');
 const detail = (description: string) => ({ description, schema: decisionDetailSchema });
 
 export const listDecisionsRoute = defineRoute({

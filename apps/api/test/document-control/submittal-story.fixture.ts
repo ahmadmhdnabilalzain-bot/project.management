@@ -154,6 +154,13 @@ export function call(
   );
 }
 
+/** A read outside the project: the routes of the person themself. */
+export function ownGet(who: Person, url: string) {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  return browser.request('GET', url);
+}
+
 export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   const response = await call(who, 'GET', `/submittals/${id}`);
   expect(response.statusCode, response.body).toBe(200);

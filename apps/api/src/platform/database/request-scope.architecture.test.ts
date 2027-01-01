@@ -223,6 +223,8 @@ const WITH_SCOPE_CALLERS = [
   // Decisions are held by record grant: these bind the principal's organisation, never one from
   // the request; the files bind the company the attachment layer took from the principal.
   'modules/client-decisions/decision.attachments.ts',
+  // The content port of decisions, in the reader's own scope (ADR-0015 D3).
+  'modules/client-decisions/decision.describe.ts',
   'modules/client-decisions/decision.service.ts',
 ];
 
