@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AttendanceEventList } from '../src/modules/attendance-events/attendance-event.contract.js';
 import { listAttendanceEvents } from '../src/modules/attendance-events/attendance-event.list.js';
+import { RequestValidationError } from '../src/platform/errors/request-validation.error.js';
 import { systemClock } from '../src/platform/events/clock.js';
 import { CursorSigner } from '../src/platform/http/cursor/signed-cursor.js';
 import {
@@ -19,6 +20,7 @@ import {
 } from './support/attendance-events-scene.js';
 import { Browser, closeAuthApps, startAuthApp } from './support/auth-session-harness.js';
 import {
+  ACTOR,
   PROJECT_A1,
   TENANT_A,
   type ProjectStructureFixture,
@@ -26,6 +28,7 @@ import {
 import { seatsOn } from './support/seats.js';
 
 /** Who reads attendance events, and who is named in them: the list and its route (M10-2a). */
+const OTHER_PERSON = 'b9000000-0000-4000-8000-000000000042';
 let fixture: ProjectStructureFixture;
 
 beforeAll(async () => {
@@ -40,11 +43,31 @@ afterAll(async () => {
 const cursors = new CursorSigner(Buffer.alloc(32, 7), systemClock);
 
 describe('the event list', () => {
-  const list = (orgId: string, query: { limit?: number; cursor?: string; day?: string } = {}) =>
-    listAttendanceEvents(fixture.database, cursors, { tenantId: TENANT_A, orgId }, PROJECT_A1, {
-      limit: 100,
-      ...query,
+  const list = (
+    orgId: string,
+    query: { limit?: number; cursor?: string; day?: string } = {},
+    userId = ACTOR,
+  ) =>
+    listAttendanceEvents(
+      fixture.database,
+      cursors,
+      { tenantId: TENANT_A, orgId, userId },
+      PROJECT_A1,
+      { limit: 100, ...query },
+    );
+
+  it('refuses the cursor of another person of the same company', async () => {
+    const device = await activeDevice();
+    await post(device, [swipe(1, WORKERS.main), swipe(2, WORKERS.main)]);
+    const { nextCursor } = await list(MAIN, { limit: 1 });
+
+    await expect(list(MAIN, { limit: 1, cursor: nextCursor ?? '' }, OTHER_PERSON)).rejects.toThrow(
+      RequestValidationError,
+    );
+    await expect(list(MAIN, { limit: 1, cursor: nextCursor ?? '' })).resolves.toMatchObject({
+      items: [expect.anything()],
     });
+  });
 
   it('names the person to the holder only', async () => {
     const device = await activeDevice(AS_CONSULTANT, CONSULTANT_APPROVER);
