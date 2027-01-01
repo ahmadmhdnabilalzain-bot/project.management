@@ -14,6 +14,7 @@ export interface ShippedForm {
 
 const housekeeping = checklist({
   key: 'hse.housekeeping_weekly',
+  kind: 'safety',
   title: ['Weekly site housekeeping inspection', 'الفحص الأسبوعي لنظافة وترتيب الموقع'],
   items: [
     item('walkways_clear', ['Walkways and stairs are clear', 'الممرات والسلالم خالية من العوائق']),
@@ -62,6 +63,7 @@ const housekeeping = checklist({
 
 const scaffold = checklist({
   key: 'hse.scaffold_weekly',
+  kind: 'safety',
   title: ['Weekly scaffold inspection', 'الفحص الأسبوعي للسقالات'],
   subject: [identifier('scaffold_no', ['Scaffold or tag number', 'رقم السقالة أو بطاقة الفحص'])],
   items: [
@@ -109,6 +111,7 @@ const scaffold = checklist({
 
 const plant = checklist({
   key: 'hse.plant_prestart',
+  kind: 'safety',
   title: ['Mobile plant pre-start check', 'فحص المعدات المتحركة قبل التشغيل'],
   subject: [
     identifier('plant_no', ['Plant number', 'رقم المعدة']),
@@ -178,7 +181,7 @@ const plant = checklist({
 });
 
 export const SYSTEM_CHECKLISTS: readonly ShippedForm[] = [
-  { seedVersion: 1, document: housekeeping },
-  { seedVersion: 1, document: scaffold },
-  { seedVersion: 1, document: plant },
+  { seedVersion: 2, document: housekeeping },
+  { seedVersion: 2, document: scaffold },
+  { seedVersion: 2, document: plant },
 ];

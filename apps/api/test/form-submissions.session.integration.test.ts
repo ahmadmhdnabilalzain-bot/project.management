@@ -4,311 +4,42 @@
  * keeps what was submitted.
  */
 import {
-  type FormSubmissionDetail,
   formChoiceListSchema,
   formSignatureChallengeResponseSchema,
   formSubmissionDetailSchema,
   formSubmissionListSchema,
 } from '@pm/contracts';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SystemFormSeeder } from '../src/modules/forms/seed/system-form-seeder.js';
-import type { Database } from '../src/platform/database/database.js';
 import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
-import { type Person, seatsOn } from './support/seats.js';
+  answers,
+  attach,
+  database,
+  challenge,
+  FORM,
+  client,
+  code,
+  consultant,
+  draft,
+  filler,
+  get,
+  place,
+  read,
+  rival,
+  run,
+  send,
+  signature,
+  stepUp,
+  submit,
+  startFormWorld,
+  stopFormWorld,
+  PROJECT,
+  TENANT,
+} from './support/form-filling-world.js';
+import { formSubmissionFiles } from '../src/modules/forms/submissions/submission.attachments.js';
 
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const BASE = `/api/v1/projects/${PROJECT}`;
-const FORM = 'hse.housekeeping_weekly';
-
-let fixture: MigratedPostgres;
-let database: Database;
-let app: StartedAuthApp;
-let filler: Person;
-let rival: Person;
-let consultant: Person;
-let client: Person;
-let place: string;
-const browsers = new Map<Person, Browser>();
-
-const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
-
-async function as(person: Person): Promise<Browser> {
-  const held = browsers.get(person);
-  if (held !== undefined) return held;
-  const browser = new Browser(app);
-  // Signed in an hour ago: signing asks to sign in again.
-  await browser.signIn(person.subject, '/', Math.floor(Date.now() / 1000) - 3_600);
-  browsers.set(person, browser);
-  return browser;
-}
-
-async function stepUp(person: Person): Promise<void> {
-  const browser = await as(person);
-  const start = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/forms');
-  expect(start.statusCode, start.body).toBe(302);
-  const target = new URL(String(start.headers.location));
-  const code = app.idp.issueCode({
-    sub: person.subject,
-    nonce: target.searchParams.get('nonce') ?? '',
-    challenge: target.searchParams.get('code_challenge') ?? '',
-    acr: 'pm-mfa',
-  });
-  const back = await browser.request(
-    'GET',
-    `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,
-  );
-  expect(back.statusCode, back.body).toBe(302);
-}
-
-async function company(partyType: string, role: string): Promise<Person> {
-  const person = await seatsOn(run, TENANT).seat(PROJECT);
-  await run(`update organisations set party_types = array[$2]::text[] where id = $1`, [
-    person.organisationId,
-    partyType,
-  ]);
-  await run(`update participants set party_type = $2 where id = $1`, [
-    person.participantId,
-    partyType,
-  ]);
-  await run(
-    `update project_member_roles set role_key = $2,
-       abac_conditions = '{"disciplines":"all","locations":"all"}' where project_member_id in
-       (select id from project_members where user_id = $1)`,
-    [person.userId, role],
-  );
-  return person;
-}
-
-async function send(
-  person: Person,
-  method: 'POST' | 'PUT',
-  url: string,
-  body: object,
-  version?: number,
-  key: string = randomUUID(),
-) {
-  const browser = await as(person);
-  return browser.request(
-    method,
-    `${BASE}${url}`,
-    {
-      'x-pm-csrf': '1',
-      origin: ORIGIN,
-      'idempotency-key': `"${key}"`,
-      ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
-    },
-    undefined,
-    body,
-  );
-}
-
-const get = async (person: Person, url: string) =>
-  (await as(person)).request('GET', `${BASE}${url}`);
-
-const read = async (person: Person, id: string): Promise<FormSubmissionDetail> => {
-  const response = await get(person, `/form-submissions/${id}`);
-  expect(response.statusCode, response.body).toBe(200);
-  return formSubmissionDetailSchema.strict().parse(response.json());
-};
-
-const code = (response: { json: () => unknown }): unknown =>
-  (response.json() as { code?: unknown }).code;
-
-async function versionId(person: Person, key = FORM): Promise<string> {
-  const response = await get(person, '/form-choices');
-  expect(response.statusCode, response.body).toBe(200);
-  const found = formChoiceListSchema.parse(response.json()).items.find((item) => item.key === key);
-  if (found === undefined) throw new Error(`No ${key} among the choices.`);
-  return found.versionId;
-}
-
-const answers = (over: Record<string, unknown> = {}) => ({
-  area: { lbsNodeId: place },
-  inspected_on: '2026-01-05',
-  walkways_clear: { value: 'yes' },
-  exits_fire_points_clear: { value: 'yes' },
-  extinguishers_reachable: { value: 'no', note: 'One is blocked by blocks.' },
-  waste_removed: { value: 'yes' },
-  flammables_stored: { value: 'yes' },
-  materials_stacked: { value: 'yes' },
-  cables_routed: { value: 'yes' },
-  nails_removed: { value: 'yes' },
-  lighting_adequate: { value: 'yes' },
-  welfare_clean: { value: 'yes' },
-  shade_water: { value: 'na', note: 'Winter.' },
-  ...over,
-});
-
-async function draft(values: object = {}): Promise<FormSubmissionDetail> {
-  const response = await send(filler, 'POST', '/form-submissions', {
-    versionId: await versionId(filler),
-    values,
-  });
-  expect(response.statusCode, response.body).toBe(201);
-  return formSubmissionDetailSchema.parse(response.json());
-}
-
-const signature = (challengeId: string) => ({
-  challengeId,
-  localeShown: 'en',
-  mark: { kind: 'none', sha256: null },
-  client: {
-    appVersion: '1.0.0',
-    platformClass: 'phone',
-    browserFamily: 'chromium',
-    osFamily: 'android',
-    installId: 'install-1',
-    deviceTime: new Date().toISOString(),
-  },
-});
-
-async function challenge(id: string, version: number) {
-  return send(filler, 'POST', `/form-submissions/${id}/signature-challenges`, {}, version);
-}
-
-/** Signs in again, is shown what is signed, and submits it. */
-async function submit(id: string): Promise<FormSubmissionDetail> {
-  await stepUp(filler);
-  const { rowVersion } = await read(filler, id);
-  const shown = await challenge(id, rowVersion);
-  expect(shown.statusCode, shown.body).toBe(201);
-  const { challengeId } = formSignatureChallengeResponseSchema.parse(shown.json());
-  const response = await send(
-    filler,
-    'POST',
-    `/form-submissions/${id}/submit`,
-    { signature: signature(challengeId) },
-    rowVersion,
-  );
-  expect(response.statusCode, response.body).toBe(200);
-  return formSubmissionDetailSchema.parse(response.json());
-}
-
-beforeAll(async () => {
-  fixture = await startMigratedPostgres();
-  database = fixture.createAppDatabase(4);
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR')`, [
-    PROJECT,
-    TENANT,
-  ]);
-  filler = await company('main_contractor', 'project_manager');
-  rival = await company('enabling_contractor', 'project_manager');
-  consultant = await company('lead_consultant', 'resident_engineer');
-  client = await company('developer', 'developer_representative');
-  app = await startAuthApp(
-    {
-      CRYPTO_KEY_PROVIDER: 'development',
-      CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
-    },
-    undefined,
-    database,
-  );
-  // The developer hosts the installation, so its forms serve every project.
-  await run(`update organisations set tenant_owned = true where id = $1`, [client.organisationId]);
-  await app.app.get(SystemFormSeeder).seed({ tenantId: TENANT, hostOrgId: client.organisationId });
-  const { rows } = await run(
-    `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
-       created_by, updated_by)
-     values ($1, $2, 'building', 'B1', 'Block 1', '/B1', 0, $3, $3) returning id`,
-    [TENANT, PROJECT, filler.userId],
-  );
-  place = (rows[0] as { id: string }).id;
-});
-
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
-
-/** Narrows the filler's seat, as the company's administrator does for a trade or an area. */
-const limitFiller = (disciplines: unknown, locations: unknown) =>
-  run(
-    `update project_member_roles set abac_conditions =
-       jsonb_build_object('disciplines', $2::jsonb, 'locations', $3::jsonb) where project_member_id in
-       (select id from project_members where user_id = $1)`,
-    [filler.userId, JSON.stringify(disciplines), JSON.stringify(locations)],
-  );
-
-/** Another building, made once. */
-let third: Promise<string> | undefined;
-const blockThree = (): Promise<string> =>
-  (third ??= run(
-    `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
-       created_by, updated_by)
-     values ($1, $2, 'building', 'B3', 'Block 3', '/B3', 0, $3, $3) returning id`,
-    [TENANT, PROJECT, filler.userId],
-  ).then(({ rows }) => (rows[0] as { id: string }).id));
-
-describe('a person limited to a trade or to part of the site', () => {
-  afterAll(() => limitFiller('all', 'all'));
-
-  it('fills_in_and_submits_a_form_when_limited_to_a_trade', async () => {
-    await limitFiller(['civil'], 'all');
-    const made = await draft(answers());
-    const submitted = await submit(made.id);
-    expect(submitted).toMatchObject({ status: 'submitted', revisionNo: 1 });
-    const log = formSubmissionListSchema.parse((await get(filler, '/form-submissions')).json());
-    expect(log.items.map((item) => item.id)).toContain(made.id);
-  });
-
-  it('keeps_a_draft_without_a_place_and_submits_only_with_one_of_their_own', async () => {
-    const elsewhere = await blockThree();
-    await limitFiller('all', [place]);
-    const made = await draft({ walkways_clear: { value: 'yes' } });
-    const put = (values: object, version: number) =>
-      send(filler, 'PUT', `/form-submissions/${made.id}/values`, { values }, version);
-    const { area: _area, ...unplaced } = answers();
-    const saved = await put(unplaced, made.rowVersion);
-    expect(saved.statusCode, saved.body).toBe(200);
-    const abroad = await put(
-      answers({ area: { lbsNodeId: elsewhere } }),
-      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
-    );
-    expect(abroad.statusCode, abroad.body).toBe(403);
-    const placed = await put(answers(), formSubmissionDetailSchema.parse(saved.json()).rowVersion);
-    expect(placed.statusCode, placed.body).toBe(200);
-    expect(await submit(made.id)).toMatchObject({ status: 'submitted' });
-  });
-
-  it('does_not_drop_a_correction_back_into_a_place_outside_their_limit', async () => {
-    await limitFiller('all', 'all');
-    const first = await submit((await draft(answers())).id);
-    const opened = await send(
-      filler,
-      'POST',
-      `/form-submissions/${first.id}/correct`,
-      { reason: 'Wrong block.' },
-      first.rowVersion,
-    );
-    const { area: _area, ...unplaced } = answers();
-    const saved = await send(
-      filler,
-      'PUT',
-      `/form-submissions/${first.id}/values`,
-      { values: unplaced },
-      formSubmissionDetailSchema.parse(opened.json()).rowVersion,
-    );
-    await limitFiller('all', [randomUUID(), await blockThree()]);
-    const dropped = await send(
-      filler,
-      'POST',
-      `/form-submissions/${first.id}/drop-correction`,
-      {},
-      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
-    );
-    expect(dropped.statusCode, dropped.body).toBe(403);
-  });
-});
+beforeAll(startFormWorld);
+afterAll(stopFormWorld);
 
 describe('filling in a form', () => {
   it('offers_the_current_version_only_to_the_kinds_of_company_the_form_names', async () => {
@@ -485,6 +216,36 @@ describe('filling in a form', () => {
     }
   });
 
+  it('signs_no_unchecked_file_and_takes_no_upload_once_submitted', async () => {
+    const made = await draft(answers());
+    const photo = await attach(filler, made.id, 'quarantined');
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${made.id}/values`,
+      { values: answers({ walkways_clear: { value: 'yes', photos: [photo] } }) },
+      made.rowVersion,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    await stepUp(filler);
+    const refused = await challenge(
+      made.id,
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(code(refused)).toBe('REFERENCE_INVALID');
+
+    const done = await submit((await draft(answers())).id);
+    const files = formSubmissionFiles(database);
+    const scope = { tenantId: TENANT, projectId: PROJECT, partyOrgId: filler.organisationId };
+    const admit = (recordId: string) =>
+      database.withScope(scope, async (tx) =>
+        files.admitFile?.(tx, { ...scope, recordId, userId: filler.userId }),
+      );
+    expect(await admit(done.id)).toMatchObject({ open: false });
+    expect(await admit(made.id)).toMatchObject({ open: true });
+  });
+
   it('does_not_take_the_signature_asked_for_another_form', async () => {
     const signed = await draft(answers());
     const other = await draft(answers({ walkways_clear: { value: 'no', note: 'Blocked.' } }));
@@ -543,9 +304,9 @@ describe('filling in a form', () => {
     expect(second.revisions[1]?.values).toEqual(better);
   });
 
-  it('shows_another_company_nothing', async () => {
+  it('shows_another_company_nothing_of_a_draft_and_another_contractor_nothing_at_all', async () => {
     const made = await submit((await draft(answers())).id);
-    for (const other of [rival, consultant, client]) {
+    for (const other of [rival]) {
       const one = await get(other, `/form-submissions/${made.id}`);
       expect([403, 404], one.body).toContain(one.statusCode);
       const log = await get(other, '/form-submissions');

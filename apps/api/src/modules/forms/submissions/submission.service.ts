@@ -24,6 +24,7 @@ import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may, mayAt } from './submission.access.js';
 import { answerLocations } from './submission.answers.js';
+import { asSeenBy } from './submission.sharing.js';
 import { assertTakesAnswers } from './submission.version.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
@@ -169,10 +170,13 @@ export class SubmissionService {
       const visible: SubmissionListRow[] = [];
       let after = from;
       for (;;) {
-        const page = await repository.page(tx, projectId, { status, after, limit: BATCH });
-        visible.push(
-          ...page.filter((row) => may(principal, 'form_submission:view', projectId, row)),
-        );
+        const page = await repository.page(tx, projectId, { after, limit: BATCH });
+        // In turn: one connection. The status is the one this company sees, so it is filtered here.
+        for (const stored of page) {
+          const row = await asSeenBy(tx, repository, principal, stored);
+          if (row === undefined || (status !== undefined && row.status !== status)) continue;
+          if (may(principal, 'form_submission:view', projectId, row)) visible.push(row);
+        }
         const end = page.at(-1);
         after = end && { at: end.cursorAt, id: end.id };
         if (visible.length > limit || page.length < BATCH) break;
@@ -288,7 +292,9 @@ export class SubmissionService {
     id: string,
     options?: { readonly lock?: boolean },
   ): Promise<SubmissionListRow> {
-    const row = await this.dependencies.repository.find(tx, projectId, id, options);
+    const { repository } = this.dependencies;
+    const stored = await repository.find(tx, projectId, id, options);
+    const row = stored && (await asSeenBy(tx, repository, principal, stored));
     if (row === undefined || !may(principal, 'form_submission:view', projectId, row)) {
       throw submissionNotFound();
     }

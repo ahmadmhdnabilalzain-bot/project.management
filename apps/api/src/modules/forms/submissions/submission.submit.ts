@@ -12,6 +12,7 @@ import type { Database } from '../../../platform/database/database.js';
 import { formSubmissionRevisions } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
+import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { SignerDirectory } from '../../signatures/ports.js';
 import type { ChallengeService } from '../../signatures/services/challenge.service.js';
 import type { CommittedSignature } from '../../signatures/services/commit.service.js';
@@ -30,6 +31,7 @@ import { badReference, locked, notAllowed, signatureNeeded } from './submission.
 import type { SubmissionListRow } from './submission.repository.js';
 import type { SubmissionContext, SubmissionService } from './submission.service.js';
 import { signableSubmission } from './submission.signable.js';
+import { shareSubmitted } from './submission.sharing.js';
 import { assertTakesAnswers } from './submission.version.js';
 
 export interface SubmitDependencies {
@@ -39,6 +41,7 @@ export interface SubmitDependencies {
   readonly challenges: Pick<ChallengeService, 'create'>;
   readonly signing: Pick<DecisionSigning, 'prepare' | 'authenticate' | 'commit' | 'recordAudit'>;
   readonly signers: SignerDirectory;
+  readonly grants: Pick<RecordGrantService, 'grant'>;
   readonly audit: Pick<AuditWriter, 'now'>;
   readonly clock: Clock;
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
@@ -168,6 +171,7 @@ export class SubmissionSubmitService {
       submittedAt: at,
     });
     const after = await submissions.visible(tx, context, id);
+    await shareSubmitted(tx, this.dependencies.grants, principal, after);
     await submissions.record(tx, principal, 'form_submission.submit', before, after);
     logger.info({ projectId, submissionId: id, revisionNo }, 'Form submitted');
     const detail = await submissions.detail(tx, principal, after);

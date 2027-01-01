@@ -1,0 +1,188 @@
+/**
+ * Who may fill in and read a form (M18-3a, L-061), with real sessions: a person limited to a trade
+ * or to part of the site, and the consultant and the client side after it is submitted.
+ */
+import { formSubmissionDetailSchema, formSubmissionListSchema } from '@pm/contracts';
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { formSubmissionFiles } from '../src/modules/forms/submissions/submission.attachments.js';
+import {
+  PROJECT,
+  TENANT,
+  answers,
+  attach,
+  client,
+  consultant,
+  database,
+  draft,
+  filler,
+  get,
+  place,
+  read,
+  rival,
+  run,
+  send,
+  submit,
+  startFormWorld,
+  stopFormWorld,
+} from './support/form-filling-world.js';
+import type { Person } from './support/seats.js';
+
+beforeAll(startFormWorld);
+afterAll(stopFormWorld);
+
+/** Narrows the filler's seat, as the company's administrator does for a trade or an area. */
+const limitFiller = (disciplines: unknown, locations: unknown) =>
+  run(
+    `update project_member_roles set abac_conditions =
+       jsonb_build_object('disciplines', $2::jsonb, 'locations', $3::jsonb) where project_member_id in
+       (select id from project_members where user_id = $1)`,
+    [filler.userId, JSON.stringify(disciplines), JSON.stringify(locations)],
+  );
+
+/** Another building, made once. */
+let third: Promise<string> | undefined;
+const blockThree = (): Promise<string> =>
+  (third ??= run(
+    `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+       created_by, updated_by)
+     values ($1, $2, 'building', 'B3', 'Block 3', '/B3', 0, $3, $3) returning id`,
+    [TENANT, PROJECT, filler.userId],
+  ).then(({ rows }) => (rows[0] as { id: string }).id));
+
+describe('a person limited to a trade or to part of the site', () => {
+  afterAll(() => limitFiller('all', 'all'));
+
+  it('fills_in_and_submits_a_form_when_limited_to_a_trade', async () => {
+    await limitFiller(['civil'], 'all');
+    const made = await draft(answers());
+    const submitted = await submit(made.id);
+    expect(submitted).toMatchObject({ status: 'submitted', revisionNo: 1 });
+    const log = formSubmissionListSchema.parse((await get(filler, '/form-submissions')).json());
+    expect(log.items.map((item) => item.id)).toContain(made.id);
+  });
+
+  it('keeps_a_draft_without_a_place_and_submits_only_with_one_of_their_own', async () => {
+    const elsewhere = await blockThree();
+    await limitFiller('all', [place]);
+    const made = await draft({ walkways_clear: { value: 'yes' } });
+    const put = (values: object, version: number) =>
+      send(filler, 'PUT', `/form-submissions/${made.id}/values`, { values }, version);
+    const { area: _area, ...unplaced } = answers();
+    const saved = await put(unplaced, made.rowVersion);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const abroad = await put(
+      answers({ area: { lbsNodeId: elsewhere } }),
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(abroad.statusCode, abroad.body).toBe(403);
+    const placed = await put(answers(), formSubmissionDetailSchema.parse(saved.json()).rowVersion);
+    expect(placed.statusCode, placed.body).toBe(200);
+    expect(await submit(made.id)).toMatchObject({ status: 'submitted' });
+  });
+
+  it('does_not_drop_a_correction_back_into_a_place_outside_their_limit', async () => {
+    await limitFiller('all', 'all');
+    const first = await submit((await draft(answers())).id);
+    const opened = await send(
+      filler,
+      'POST',
+      `/form-submissions/${first.id}/correct`,
+      { reason: 'Wrong block.' },
+      first.rowVersion,
+    );
+    const { area: _area, ...unplaced } = answers();
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${first.id}/values`,
+      { values: unplaced },
+      formSubmissionDetailSchema.parse(opened.json()).rowVersion,
+    );
+    await limitFiller('all', [randomUUID(), await blockThree()]);
+    const dropped = await send(
+      filler,
+      'POST',
+      `/form-submissions/${first.id}/drop-correction`,
+      {},
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(dropped.statusCode, dropped.body).toBe(403);
+  });
+});
+
+describe('who reads a filled-in form', () => {
+  it('lets_the_consultant_and_the_client_read_a_submitted_safety_form_and_never_a_draft', async () => {
+    const half = await draft(answers());
+    for (const viewer of [consultant, client]) {
+      const unseen = await get(viewer, `/form-submissions/${half.id}`);
+      expect(unseen.statusCode, unseen.body).toBe(404);
+    }
+    const shown = await attach(filler, half.id);
+    const unused = await attach(filler, half.id);
+    const withPhoto = answers({ walkways_clear: { value: 'yes', photos: [shown] } });
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${half.id}/values`,
+      { values: withPhoto },
+      half.rowVersion,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+    const first = await submit(half.id);
+    const opened = await send(
+      filler,
+      'POST',
+      `/form-submissions/${first.id}/correct`,
+      { reason: 'Not yet for others.' },
+      first.rowVersion,
+    );
+    const changed = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${first.id}/values`,
+      { values: answers({ walkways_clear: { value: 'no', note: 'Unsigned.' } }) },
+      formSubmissionDetailSchema.parse(opened.json()).rowVersion,
+    );
+    const current = formSubmissionDetailSchema.parse(changed.json());
+    for (const viewer of [consultant, client]) {
+      const seen = await read(viewer, first.id);
+      expect(seen).toMatchObject({
+        status: 'submitted',
+        revisionNo: 1,
+        isMine: false,
+        values: withPhoto,
+        locationNodeId: place,
+      });
+      expect(seen.revisions).toEqual(first.revisions);
+      const listed = async (status: string) =>
+        formSubmissionListSchema
+          .parse((await get(viewer, `/form-submissions?status=${status}&limit=100`)).json())
+          .items.map((item) => item.id);
+      expect(await listed('submitted')).toContain(first.id);
+      expect(await listed('draft')).toEqual([]);
+      for (const verb of ['correct', 'drop-correction']) {
+        const refused = await send(
+          viewer,
+          'POST',
+          `/form-submissions/${first.id}/${verb}`,
+          verb === 'correct' ? { reason: 'No.' } : {},
+          current.rowVersion,
+        );
+        expect([403, 404], refused.body).toContain(refused.statusCode);
+      }
+    }
+    const files = formSubmissionFiles(database);
+    const ask = (person: Person, fileId: string) =>
+      files.mayReadFile?.(
+        { tenantId: TENANT, projectId: PROJECT, partyOrgId: person.organisationId },
+        fileId,
+      );
+    expect(await ask(consultant, shown)).toBe(true);
+    expect(await ask(consultant, unused)).toBe(false);
+    expect(await ask(filler, unused)).toBe(true);
+    expect(await ask(rival, shown)).toBe(false);
+    const other = await get(rival, `/form-submissions/${first.id}`);
+    expect(other.statusCode, other.body).toBe(404);
+  });
+});

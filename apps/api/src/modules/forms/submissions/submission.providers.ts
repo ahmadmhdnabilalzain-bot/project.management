@@ -74,6 +74,7 @@ export const submissionProviders: Provider[] = [
       ChallengeService,
       DecisionSigning,
       SIGNER_DIRECTORY,
+      RecordGrantService,
       AuditWriter,
       PinoLogger,
     ],
@@ -84,6 +85,7 @@ export const submissionProviders: Provider[] = [
       challenges: ChallengeService,
       signing: DecisionSigning,
       signers: SignerDirectory,
+      grants: RecordGrantService,
       audit: AuditWriter,
       logger: PinoLogger,
     ) => {
@@ -95,6 +97,7 @@ export const submissionProviders: Provider[] = [
         challenges,
         signing,
         signers,
+        grants,
         audit,
         clock,
         logger,
