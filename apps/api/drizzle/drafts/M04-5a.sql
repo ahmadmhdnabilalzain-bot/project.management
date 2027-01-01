@@ -20,6 +20,7 @@ CREATE TABLE "milestone" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "milestone_kind" CHECK ("milestone"."kind" in ('contractual', 'payment', 'stage', 'handover')),
+	CONSTRAINT "milestone_stage" CHECK ("milestone"."stage_key" in ('mobilisation', 'construction', 'testing_commissioning', 'authority_completion', 'handover')),
 	CONSTRAINT "milestone_certified" CHECK (num_nulls("milestone"."certified_date", "milestone"."certified_by", "milestone"."certified_at") in (0, 3))
 );
 --> statement-breakpoint
