@@ -35,6 +35,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [VARIATION_PROBLEM_CODES.eotDaysInvalid]: 'Days Not Valid',
   [VARIATION_PROBLEM_CODES.eotNotEditable]: 'Claim No Longer Editable',
   [VARIATION_PROBLEM_CODES.eotNoticeKept]: 'Notice Stays Served',
+  [VARIATION_PROBLEM_CODES.eotReviewerMissing]: 'Claim Reviewer Missing',
+  [VARIATION_PROBLEM_CODES.eotDeterminationRequired]: 'Determine The Days First',
   [VARIATION_PROBLEM_CODES.weatherGroundNotConfigured]: 'Weather Is Not A Ground Here',
   [VARIATION_PROBLEM_CODES.deviationAlreadyDecided]: 'Step No Longer Possible',
   [VARIATION_PROBLEM_CODES.deviationLocationRequired]: 'Location Required',

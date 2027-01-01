@@ -9,6 +9,8 @@ export const VARIATION_PROBLEM_CODES = {
   eotDaysInvalid: 'EOT_DAYS_INVALID',
   eotNotEditable: 'EOT_NOT_EDITABLE',
   eotNoticeKept: 'EOT_NOTICE_KEPT',
+  eotReviewerMissing: 'EOT_REVIEWER_MISSING',
+  eotDeterminationRequired: 'EOT_DETERMINATION_REQUIRED',
   weatherGroundNotConfigured: 'WEATHER_GROUND_NOT_CONFIGURED',
   deviationAlreadyDecided: 'DEVIATION_ALREADY_DECIDED',
   deviationLocationRequired: 'DEVIATION_LOCATION_REQUIRED',

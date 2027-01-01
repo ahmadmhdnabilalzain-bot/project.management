@@ -12,13 +12,32 @@ export type ClaimAuditAction =
   | 'eot_claim.notice_served'
   | 'eot_claim.variation_linked'
   | 'eot_claim.submitted'
-  | 'eot_claim.withdrawn';
+  | 'eot_claim.withdrawn'
+  | 'eot_claim.determination_recorded';
 
 export class EotRecords {
   constructor(
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly outbox: Pick<Outbox, 'emit'>,
   ) {}
+
+  /** A step of the chain moved the claim. */
+  async followed(tx: TenantTransaction, row: StoredClaim): Promise<void> {
+    await this.audit.record(tx, {
+      actorType: 'system',
+      action: 'eot_claim.status_changed',
+      recordType: 'eot_claim',
+      recordId: row.id,
+      after: { projectId: row.projectId, status: row.status },
+    });
+    await this.outbox.emit(tx, eotClaimChangedV1, {
+      aggregateId: row.id,
+      aggregateVersion: row.rowVersion,
+      projectId: row.projectId,
+      actor: { type: 'system' },
+      payload: { eot_claim_id: row.id, status: row.status as EotStatus },
+    });
+  }
 
   async changed(
     tx: TenantTransaction,

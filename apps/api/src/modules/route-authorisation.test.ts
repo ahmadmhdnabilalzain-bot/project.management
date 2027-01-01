@@ -119,6 +119,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'VariationMoneyService.mayOpenPolicy: the money side of the contract with contract:view_value.',
   'VariationMoneyController.setPolicy':
     'VariationMoneyService.setPolicy: the money side, the employer and contract:edit.',
+  'EotController.determine':
+    'EotService.determine: eot_claim:review, and a person the consultant step opened for.',
   'EotController.list':
     'EotReads.list: eot_claim:view; row security hides the drafts of other companies.',
   'EotController.get': 'EotService.get: eot_claim:view; 404 for a hidden draft.',

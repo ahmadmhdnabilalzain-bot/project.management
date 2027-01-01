@@ -8,6 +8,7 @@ import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import type { Database } from '../platform/database/database.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
+import { MoneyGuard } from '../platform/money-guard/index.js';
 import {
   buildSubmittalWorkflow,
   submittalRegistration,
@@ -20,6 +21,7 @@ import {
   buildDeviationWorkflow,
   deviationRegistration,
 } from './variations/deviation/deviation.registration.js';
+import { buildEotWorkflow, eotRegistration } from './variations/eot/eot.registration.js';
 import {
   buildVariationWorkflow,
   variationRegistration,
@@ -35,15 +37,24 @@ export type BuildWorkflowRegistry = (
   logger: EventLogger,
 ) => WorkflowRegistry;
 
+/** The worker's logger names its fields first, as the guard does. */
+const moneyGuardOf = (logger: EventLogger): MoneyGuard =>
+  new MoneyGuard({
+    warn: (fields: unknown, message?: string) => {
+      logger.warn(fields as Readonly<Record<string, unknown>>, message ?? '');
+    },
+  });
+
 /** Add here what the module passes to `WorkflowRegistry.register` in the API. */
 const registrations = (
   _database: Database,
-  _logger: EventLogger,
+  logger: EventLogger,
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
+  eotRegistration(buildEotWorkflow(new AuditWriter(), moneyGuardOf(logger))),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

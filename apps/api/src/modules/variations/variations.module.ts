@@ -10,6 +10,7 @@ import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ParticipationRepository } from '../auth-session/index.js';
+import { ContractRecords } from '../contracts/index.js';
 import {
   WorkflowEngineService,
   WorkflowModule,
@@ -19,6 +20,10 @@ import { EotController } from './eot/eot.controller.js';
 import { EotReads } from './eot/eot.reads.js';
 import { EotRecords } from './eot/eot.records.js';
 import { EotService } from './eot/eot.service.js';
+import { claimAcceptance } from './eot/eot.acceptance.js';
+import { eotRegistration } from './eot/eot.registration.js';
+import { EotRounds } from './eot/eot.rounds.js';
+import { EotWorkflow } from './eot/eot.workflow.js';
 import { DeviationCostController } from './deviation/deviation-cost.controller.js';
 import { DeviationCostService } from './deviation/deviation-cost.service.js';
 import { DeviationController } from './deviation/deviation.controller.js';
@@ -65,8 +70,30 @@ import { VariationService } from './variation.service.js';
         new EotReads(new VariationDecisions(policy ?? {}, logger, 'eot_claim')),
     },
     {
+      provide: EotRounds,
+      inject: [WorkflowEngineService],
+      useFactory: (engine: WorkflowEngineService) => new EotRounds(engine),
+    },
+    {
+      provide: EotWorkflow,
+      inject: [VariationReviewers, EotRecords, ContractRecords, MoneyGuard],
+      useFactory: (
+        reviewers: VariationReviewers,
+        claims: EotRecords,
+        contracts: ContractRecords,
+        moneyGuard: MoneyGuard,
+      ) =>
+        new EotWorkflow(
+          reviewers,
+          claims,
+          claimAcceptance(new ParticipationRepository(), { moneyGuard, records: contracts }),
+          systemClock,
+        ),
+    },
+    {
       provide: EotService,
       inject: [
+        EotRounds,
         EotRecords,
         NumberingService,
         MoneyGuard,
@@ -74,6 +101,7 @@ import { VariationService } from './variation.service.js';
         { token: AUTHZ_OPTIONS, optional: true },
       ],
       useFactory: (
+        rounds: EotRounds,
         records: EotRecords,
         numbering: NumberingService,
         moneyGuard: MoneyGuard,
@@ -85,8 +113,16 @@ import { VariationService } from './variation.service.js';
           records,
           numbering,
           moneyGuard,
+          rounds,
           clock: systemClock,
         }),
+    },
+    // The ledger's audit entry and event, as the register writes them.
+    {
+      provide: ContractRecords,
+      inject: [AuditWriter],
+      useFactory: (audit: AuditWriter) =>
+        new ContractRecords(audit, new Outbox({ clock: systemClock })),
     },
     {
       provide: VariationRecords,
@@ -216,10 +252,12 @@ export class VariationsModule implements OnModuleInit {
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(VariationWorkflow) private readonly variations: VariationWorkflow,
     @Inject(DeviationWorkflow) private readonly deviations: DeviationWorkflow,
+    @Inject(EotWorkflow) private readonly claims: EotWorkflow,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(variationRegistration(this.variations));
     this.workflows.register(deviationRegistration(this.deviations));
+    this.workflows.register(eotRegistration(this.claims));
   }
 }

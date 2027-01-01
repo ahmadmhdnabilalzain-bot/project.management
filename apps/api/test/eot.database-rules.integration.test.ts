@@ -122,18 +122,21 @@ describe('a claim row', () => {
     }
   });
 
-  it('gives nobody the determination, the acceptance or the decision date', async () => {
+  it('gives the contractor no determination, acceptance or decision date, and no delete', async () => {
     const id = await draft();
-    for (const assignment of [sql`days_determined = 1`, sql`days_accepted = 1`]) {
-      expect(await refused('mainContractor', set(id, assignment))).toBe(DENIED);
+    for (const assignment of [
+      sql`days_determined = 1`,
+      sql`days_accepted = 1`,
+      sql`decided_at = now()`,
+    ]) {
+      expect(await refused('mainContractor', set(id, assignment))).toBe(CHECK);
     }
-    expect(await refused('mainContractor', set(id, sql`decided_at = now()`))).toBe(DENIED);
     expect(await refused('mainContractor', sql`delete from eot_claims where id = ${id}`)).toBe(
       DENIED,
     );
   });
 
-  it('takes only the steps of this slice', async () => {
+  it('takes only its contractor’s steps before the chain', async () => {
     const id = await draft();
     for (const assignment of [
       sql`status = 'accepted', shared_at = now()`,
@@ -201,12 +204,71 @@ describe('a claim row', () => {
     }
   });
 
-  it('is not changed once submitted or withdrawn', async () => {
+  it('is not claimed differently once submitted, or changed once withdrawn', async () => {
     const sent = await submitted();
     const gone = await draft();
     await rows('mainContractor', set(gone, sql`status = 'withdrawn'`));
     for (const id of [sent, gone]) {
       expect(await refused('mainContractor', set(id, sql`days_claimed = 9`))).toBe(CHECK);
+    }
+  });
+});
+
+/** A submitted claim whose consultant step opened, as the submitter's request leaves it. */
+async function assessing(): Promise<string> {
+  const id = await submitted();
+  await rows('mainContractor', set(id, sql`status = 'under_assessment'`));
+  return id;
+}
+
+describe('a claim in review', () => {
+  it('is moved by the side of the contract whose turn it is', async () => {
+    const id = await assessing();
+    const determine = set(id, sql`days_determined = 3`);
+    expect(await refused('mainContractor', determine)).toBe(CHECK);
+    expect(await refused('developer', determine)).toBe(CHECK);
+    for (const status of ['awaiting_owner', 'accepted', 'returned'] as const) {
+      expect(await refused('mainContractor', set(id, sql`status = ${status}`)), status).toBe(CHECK);
+    }
+    expect(await refused('supervision', set(id, sql`status = 'awaiting_owner'`))).toBe(CHECK);
+    await rows('supervision', determine);
+    await rows('supervision', set(id, sql`status = 'awaiting_owner'`));
+
+    for (const assignment of [
+      sql`days_determined = 4`,
+      sql`status = 'accepted', days_accepted = 3, decided_at = now()`,
+    ]) {
+      expect(await refused('supervision', set(id, assignment))).toBe(CHECK);
+    }
+    for (const assignment of [
+      sql`status = 'accepted', days_accepted = 4, decided_at = now()`,
+      sql`status = 'accepted', days_accepted = 3`,
+      sql`days_accepted = 3`,
+      sql`days_determined = 4`,
+      sql`status = 'returned'`,
+    ]) {
+      expect(await refused('developer', set(id, assignment))).toBe(CHECK);
+    }
+    await rows(
+      'developer',
+      set(id, sql`status = 'accepted', days_accepted = 3, decided_at = now()`),
+    );
+    expect(await rows('mainContractor', set(id, sql`has_cost = true`)).catch(() => 'refused')).toBe(
+      'refused',
+    );
+  });
+
+  it('leaves the reviewer the contractor’s words and number as they are', async () => {
+    const id = await assessing();
+    for (const assignment of [
+      sql`days_claimed = 1`,
+      sql`title_en = 'Other'`,
+      sql`has_cost = true`,
+      sql`ref = 'EOT-OTHER'`,
+      sql`submitted_at = now()`,
+      sql`decided_at = now()`,
+    ]) {
+      expect(await refused('supervision', set(id, assignment))).toBe(CHECK);
     }
   });
 });

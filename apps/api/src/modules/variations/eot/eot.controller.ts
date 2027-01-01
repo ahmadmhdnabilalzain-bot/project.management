@@ -3,6 +3,9 @@ import {
   createEotClaimRoute,
   createEotClaimSchema,
   type CreateEotClaim,
+  determineEotClaimRoute,
+  determineEotClaimSchema,
+  type DetermineEotClaim,
   editEotClaimRoute,
   editEotClaimSchema,
   type EditEotClaim,
@@ -185,6 +188,24 @@ export class EotController {
     return this.command(request, reply, projectId, route, (tx, caller) =>
       this.claims.withdraw(tx, caller, id, parseIfMatch(request.headers['if-match'])),
     );
+  }
+
+  @Route(determineEotClaimRoute)
+  @AuthorisedInService()
+  async determine(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('eotClaimId', idPipe) id: string,
+    @Body(new ZodValidationPipe(determineEotClaimSchema)) body: DetermineEotClaim,
+  ): Promise<EotClaimDetail> {
+    const { caller, scope } = variationRequest(request, projectId);
+    const ifMatch = parseIfMatch(request.headers['if-match']);
+    const detail = await this.database.withScope(scope, (tx) =>
+      this.claims.determine(tx, caller, id, body, ifMatch),
+    );
+    reply.header('etag', formatRowVersionEtag(detail.rowVersion));
+    return detail;
   }
 
   /** At most once per key. `If-Match` is read inside: a replay carries the version before. */
