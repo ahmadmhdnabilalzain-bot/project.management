@@ -7,12 +7,15 @@ import {
   CHAT_PAGE_MAX,
 } from './constants.js';
 
+/** Characters as a person counts them: code points, not UTF-16 units. */
+const lengthOf = (text: string): number => Array.from(text).length;
+
 /** Plain text, stored in NFC. Length is counted in characters, not in UTF-16 units. */
 export const chatBodySchema = z
   .string()
   .transform((text) => text.normalize('NFC'))
   .refine((text) => text.trim().length > 0, 'A message cannot be empty.')
-  .refine((text) => [...text].length <= CHAT_BODY_MAX, `At most ${CHAT_BODY_MAX} characters.`)
+  .refine((text) => lengthOf(text) <= CHAT_BODY_MAX, `At most ${CHAT_BODY_MAX} characters.`)
   .refine((text) => !CHAT_FORBIDDEN_CHARACTERS.test(text), 'Direction overrides are not allowed.');
 
 export const openDirectMessageRequestSchema = z.strictObject({ targetUserId: z.uuid() });
