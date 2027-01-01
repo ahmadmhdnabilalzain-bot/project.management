@@ -25,6 +25,9 @@ const step = (over: Partial<SubmittalReviewStep>): SubmittalReviewStep => ({
   rowVersion: 1,
   signatureRequired: false,
   choices: [],
+  awaitingSince: null,
+  mayAsk: false,
+  mayAnswer: false,
   ...over,
 });
 

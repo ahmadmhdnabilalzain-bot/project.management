@@ -38,6 +38,23 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
       .flatMap((step) => step.organisationName ?? []),
   );
 
+  // While a question waits, the days are stopped and the next move is the submitter's.
+  const paused = submittal.reviewSteps.find(
+    (step) => step.status === 'open' && step.awaitingSince !== null,
+  );
+  if (paused?.awaitingSince) {
+    return (
+      <div className="border-s-4 border-attention-line ps-3">
+        <p className="font-medium">
+          {t('submittals.turn.question', {
+            name: submittal.ownerOrganisationName,
+            date: date(paused.awaitingSince),
+          })}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`flex flex-wrap content-center items-center gap-x-3 border-s-4 ps-3 ${

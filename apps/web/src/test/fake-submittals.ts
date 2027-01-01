@@ -2,6 +2,8 @@ import {
   askForSubmittalDocumentsAgainRoute,
   completeAttachmentRoute,
   createSignatureChallengeRoute,
+  answerSubmittalClarificationRoute,
+  askStepClarificationRoute,
   createAttachmentRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
@@ -60,6 +62,10 @@ export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
     rowVersion: 3,
     signatureRequired: false,
     choices: [],
+    awaitingSince: null,
+    mayAsk: false,
+    mayAnswer: false,
+    clarifications: [],
     ...changes,
   };
 }
@@ -304,6 +310,9 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
           : Promise.reject(new Error(`Not faked: ${route.operationId}`));
       case listAttachmentsRoute.operationId:
         return ok({ items: server.files ?? [], nextCursor: null });
+      case askStepClarificationRoute.operationId:
+      case answerSubmittalClarificationRoute.operationId:
+        return server.refuseChanges ? Promise.reject(server.refuseChanges) : ok({});
       case createAttachmentRoute.operationId:
         return server.refuseChanges
           ? Promise.reject(server.refuseChanges)

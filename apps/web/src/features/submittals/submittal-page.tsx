@@ -15,6 +15,7 @@ import { answerOf, documentsOf } from './answer';
 import { AnswerCard } from './answer-card';
 import { ReadyDocuments } from './answer-documents';
 import { AnswerStage } from './answer-stage';
+import { Clarifications } from './clarification-card';
 import { DecisionComments } from './decision-comments';
 import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
@@ -162,6 +163,7 @@ function Submittal({
           <div id="decision-area" className="contents">
             <DecisionArea projectId={projectId} submittal={submittal} />
           </div>
+          <Clarifications projectId={projectId} submittal={submittal} />
           <PointsCard key={submittal.revisionId} projectId={projectId} submittal={submittal} />
           <ReviewNotes />
           {/* The words of the answer are at the top of the page. */}
