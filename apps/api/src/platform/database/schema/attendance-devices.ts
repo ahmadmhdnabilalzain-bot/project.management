@@ -83,7 +83,7 @@ export type DeviceReason = (typeof DEVICE_REASONS)[number];
  * No attendance happens before this year. An earlier device time is a broken clock, and an earlier
  * day in a query is not a day: PostgreSQL has no year 0.
  */
-export const EARLIEST_ATTENDANCE_YEAR = 2000;
+export { EARLIEST_ATTENDANCE_YEAR } from '@pm/contracts';
 
 /** Why the platform refused a scan and kept it beside the inbox. */
 export const REJECTED_SCAN_CODES = ['SEQUENCE_REUSED', 'DEVICE_TIME_UNREPRESENTABLE'] as const;

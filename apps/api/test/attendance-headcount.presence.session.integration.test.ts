@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Headcount } from '../src/modules/attendance-headcount/headcount.contract.js';
+import type { Headcount } from '@pm/contracts';
 import { onRoster, startAttendanceScene } from './support/attendance-events-scene.js';
 import {
   Browser,

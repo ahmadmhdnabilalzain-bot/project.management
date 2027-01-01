@@ -1,5 +1,5 @@
-import { defineRoute } from '@pm/contracts';
 import { z } from 'zod';
+import { defineRoute } from '../route-contract.js';
 
 /**
  * How many people are on a project, by company and trade, for any party that may see counts. The

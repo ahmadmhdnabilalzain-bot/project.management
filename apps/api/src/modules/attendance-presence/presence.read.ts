@@ -28,7 +28,7 @@ import type {
   Presence,
   PresenceQuery,
   Present,
-} from './presence.contract.js';
+} from '@pm/contracts';
 
 /** More swipes than one company makes in a shift and a day; beyond it an answer says so. */
 export const SWIPE_LIMIT = 50_000;

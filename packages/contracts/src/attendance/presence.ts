@@ -1,11 +1,7 @@
-import {
-  defineRoute,
-  LIST_CURSOR_MAX,
-  PROBLEM_CONTENT_TYPE,
-  problemDetailsSchema,
-} from '@pm/contracts';
 import { z } from 'zod';
-import { EARLIEST_ATTENDANCE_YEAR } from '../../platform/database/schema/index.js';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
+import { EARLIEST_ATTENDANCE_YEAR } from './constants.js';
 
 /**
  * Who is on site, late or absent, as the caller's own company may see it (design

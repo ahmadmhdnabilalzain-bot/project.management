@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Muster } from '../src/modules/attendance-presence/presence.contract.js';
+import type { Muster } from '@pm/contracts';
 import {
   activeDevice,
   onRoster,

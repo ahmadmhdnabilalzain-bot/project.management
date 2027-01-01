@@ -218,14 +218,6 @@ import {
   recordEntryRoute,
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
-import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
-import {
-  absentRoute,
-  lateRoute,
-  manpowerRoute,
-  musterRoute,
-  presenceRoute,
-} from './modules/attendance-presence/presence.contract.js';
 import { COMPANY_PEOPLE_ROUTES } from './modules/tenancy/company.contract.js';
 import { PROJECT_SETUP_ROUTES } from './modules/tenancy/project-setup.contract.js';
 import {
@@ -354,12 +346,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   changePersonRoute,
   endPersonRoute,
   listTradesRoute,
-  headcountRoute,
-  presenceRoute,
-  musterRoute,
-  lateRoute,
-  absentRoute,
-  manpowerRoute,
   listEventsRoute,
   recordEntryRoute,
   cosignEntryRoute,
