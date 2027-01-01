@@ -53,6 +53,7 @@ export class VariationRecords {
     caller: ContractCaller,
     action: VariationAuditAction,
     recordId: string,
+    stated: { readonly before?: object; readonly after?: object } = {},
   ): Promise<void> {
     await this.audit.record(tx, {
       actorType: 'user',
@@ -60,7 +61,12 @@ export class VariationRecords {
       action,
       recordType: recordTypeOf(action),
       recordId,
-      after: { projectId: caller.projectId, participantId: caller.participantId },
+      ...(stated.before === undefined ? {} : { before: stated.before }),
+      after: {
+        projectId: caller.projectId,
+        participantId: caller.participantId,
+        ...stated.after,
+      },
     });
   }
 

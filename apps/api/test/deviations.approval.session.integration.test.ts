@@ -127,6 +127,13 @@ describe('starting an assessment', () => {
     expect(started).toMatchObject({ status: 'under_assessment', ownerApprovalRequired: true });
     expect(started.ref).toMatch(/DEV/);
     expect(started.actions).toEqual([]);
+    // The log keeps a fingerprint of what was stated before the assessment and after it.
+    const audit = await run(
+      `select before_hash is not null as before, after_hash is not null as after from audit_event
+        where record_id = $1 and action = 'deviation.assessment_started'`,
+      [id],
+    );
+    expect(audit.rows).toEqual([{ before: true, after: true }]);
     const again = await start(who.designManager, id);
     expect(again.json(), again.body).toMatchObject({ code: 'DEVIATION_ALREADY_DECIDED' });
   });

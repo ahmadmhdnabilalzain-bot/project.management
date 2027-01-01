@@ -210,6 +210,21 @@ describe('the chain of a deviation', () => {
     expect(await refused('supervision', set(id, accept))).toBe(CHECK);
   });
 
+  it.each([
+    ['a critical severity', sql`severity = 'critical'`, sql`, severity = 'minor'`],
+    ['a reserved severity', sql`severity = 'major'`, sql`, severity = 'minor'`],
+    [
+      'an authority approval',
+      sql`affects_authority_approval = true`,
+      sql`, affects_authority_approval = false`,
+    ],
+  ])('keeps the owner where the assessor lowers %s the raiser stated', async (_, said, lower) => {
+    const id = await raised();
+    await rows('mainContractor', set(id, said));
+    await rows('supervision', start(id, lower));
+    expect(await ownerFlag(id)).toBe(true);
+  });
+
   it('goes to the owner when it has a cost, which is then frozen', async () => {
     const id = await raised();
     await rows('mainContractor', insertCost(id, 'mainContractor'));

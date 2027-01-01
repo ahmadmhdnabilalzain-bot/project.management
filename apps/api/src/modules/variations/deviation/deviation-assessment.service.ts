@@ -30,6 +30,11 @@ export interface DeviationAssessmentDependencies {
   readonly engine: Pick<WorkflowEngineService, 'submit'>;
 }
 
+const gravityOf = ({ severity, affectsAuthorityApproval }: StoredDeviation) => ({
+  severity,
+  affectsAuthorityApproval,
+});
+
 export class DeviationAssessmentService {
   constructor(private readonly deps: DeviationAssessmentDependencies) {}
 
@@ -57,7 +62,11 @@ export class DeviationAssessmentService {
       severity: body.severity,
       affectsAuthorityApproval: body.affectsAuthorityApproval,
     });
-    await this.deps.records.note(tx, caller, 'deviation.assessment_started', id);
+    // Both statements of gravity stay on record: the assessor may restate what the raiser said.
+    await this.deps.records.note(tx, caller, 'deviation.assessment_started', id, {
+      before: gravityOf(row),
+      after: gravityOf(started),
+    });
     const stored = await this.openChain(tx, caller, started);
     return this.deps.register.detail(tx, caller, stored);
   }

@@ -97,14 +97,17 @@ BEGIN
       RAISE EXCEPTION 'an assessed deviation has a number and a clause' USING ERRCODE = 'check_violation';
     END IF;
     -- A cost sends it to the owner: the consultant may not read its size (L-086). Without a
-    -- rule for the contract the owner decides.
+    -- rule for the contract the owner decides. The assessor restates gravity, and may not lower
+    -- what was stated into the consultant's own authority: the stricter statement counts.
     NEW.owner_approval_required :=
-      NEW.has_cost OR NEW.severity = 'critical' OR NEW.affects_authority_approval
+      NEW.has_cost OR 'critical' IN (OLD.severity, NEW.severity)
+      OR OLD.affects_authority_approval OR NEW.affects_authority_approval
       OR NEW.source_kind = 'value_engineering'
       OR NOT EXISTS (
         SELECT 1 FROM public.deviation_owner_rules r
          WHERE r.tenant_id = NEW.tenant_id AND r.contract_id = NEW.contract_id
-           AND NOT r.owner_always AND NOT (NEW.severity = ANY (r.reserved_severities)));
+           AND NOT r.owner_always
+           AND NOT (ARRAY[OLD.severity, NEW.severity] && r.reserved_severities));
   ELSIF NEW.owner_approval_required IS DISTINCT FROM OLD.owner_approval_required THEN
     RAISE EXCEPTION 'the database says who decides' USING ERRCODE = 'check_violation';
   END IF;
