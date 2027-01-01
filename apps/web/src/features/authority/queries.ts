@@ -20,7 +20,6 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
-import { ApiError } from '../../api/errors';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 
 export const authorityKey = (scope: ProjectScope, projectId: string) =>
@@ -165,36 +164,28 @@ export function usePenalties(scope: ProjectScope, projectId: string, inspectionI
   });
 }
 
-/**
- * The amount of one penalty. The server answers "not found" both where there is none and where the
- * reader may not see it, and the screen says neither more nor less.
- */
+/** The amount of one penalty, asked for only where the server says it will be answered. */
 export function usePenaltyAmount(
   scope: ProjectScope,
   projectId: string,
   penaltyId: string,
-  isRecorded: boolean,
+  mayRead: boolean,
 ) {
   const client = useApiClient();
   return useRead(
     [...authorityKey(scope, projectId), 'amount', penaltyId],
-    async (signal): Promise<AuthorityPenaltyAmount | null> => {
-      try {
-        const answer = await client.call(getAuthorityPenaltyAmountRoute, {
-          signal,
-          params: { projectId, penaltyId },
-        });
-        return expectShape<AuthorityPenaltyAmount>(
-          getAuthorityPenaltyAmountRoute.operationId,
-          answer.status,
-          answer.data,
-          'amountMinor',
-        );
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return null;
-        throw error;
-      }
+    async (signal) => {
+      const answer = await client.call(getAuthorityPenaltyAmountRoute, {
+        signal,
+        params: { projectId, penaltyId },
+      });
+      return expectShape<AuthorityPenaltyAmount>(
+        getAuthorityPenaltyAmountRoute.operationId,
+        answer.status,
+        answer.data,
+        'amountMinor',
+      );
     },
-    isRecorded,
+    mayRead,
   );
 }

@@ -77,6 +77,8 @@ export const authorityPenaltySchema = z.strictObject({
   may: z.strictObject({
     changeStatus: z.boolean(),
     recordAmount: z.boolean(),
+    /** An amount is on record and the database shows it to this reader. */
+    readAmount: z.boolean(),
   }),
 });
 export type AuthorityPenalty = z.infer<typeof authorityPenaltySchema>;

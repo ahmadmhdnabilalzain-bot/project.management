@@ -5,6 +5,7 @@ import { Button } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { dirhams, filsOf } from './amount';
+import { CommandError } from './command-error';
 import type { AuthorityMutation } from './commands';
 import { FormDialog } from './form-dialog';
 import { useAuthorityNames } from './names';
@@ -25,7 +26,7 @@ export function PenaltyItem({
   const format = useFormatters();
   const user = useSignedInUser();
   const { company } = useAuthorityNames(choices);
-  const amount = usePenaltyAmount(user, projectId, penalty.id, penalty.amountRecorded);
+  const amount = usePenaltyAmount(user, projectId, penalty.id, penalty.may.readAmount);
   const [asking, setAsking] = useState<'amount' | 'status'>();
   const ask = (next: 'amount' | 'status') => {
     command.reset();
@@ -53,6 +54,7 @@ export function PenaltyItem({
           <bdi>{penalty.statusReason}</bdi>
         </p>
       )}
+      {amount.error && <CommandError error={amount.error} />}
       <p className="text-sm">
         {/* Who may not read the amount learns only that there is one. */}
         {amount.data ? (

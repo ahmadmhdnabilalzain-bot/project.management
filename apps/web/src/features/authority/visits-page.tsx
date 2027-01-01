@@ -53,7 +53,7 @@ export function VisitsPage() {
             <Link to={REGISTER_PATH} params={{ projectId }} className={buttonStyles('secondary')}>
               {t('registerLink')}
             </Link>
-            {choices.data?.mayRequestVisit && (
+            {list.data?.mayCreate && choices.data && (
               <Button
                 onClick={() => {
                   command.reset();

@@ -18,8 +18,6 @@ export const authorityChoicesSchema = z.object({
   locations: z.array(inspectionNodeSchema),
   /** The authority keys the project's requirements name. */
   authorityKeys: z.array(z.string()),
-  /** The caller may request a visit. */
-  mayRequestVisit: z.boolean(),
 });
 export type AuthorityChoices = z.infer<typeof authorityChoicesSchema>;
 

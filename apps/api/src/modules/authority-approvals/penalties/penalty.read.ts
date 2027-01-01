@@ -61,6 +61,11 @@ export class AuthorityPenaltyReads {
   ): Promise<AuthorityPenalty[]> {
     const parties = await this.penalties.parties(tx, caller.projectId);
     const host = mayRecordPenalty(caller, visit);
+    const readable = await this.penalties.readableAmounts(
+      tx,
+      caller.projectId,
+      rows.map((row) => row.id),
+    );
     return rows.map((row) => ({
       id: row.id,
       ref: row.ref,
@@ -88,6 +93,7 @@ export class AuthorityPenaltyReads {
           row,
           amountParties(parties, visit.hostOrgId, [row.issuedToOrgId]),
         ),
+        readAmount: readable.has(row.id),
       },
     }));
   }

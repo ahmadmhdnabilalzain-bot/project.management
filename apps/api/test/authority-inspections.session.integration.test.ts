@@ -832,13 +832,6 @@ describe('the names for the screens', () => {
     }
   });
 
-  it('offers a visit request to the main contractor alone', async () => {
-    const offered = await Promise.all(
-      [liaison, host, sub].map(async (person) => (await choices(person)).mayRequestVisit),
-    );
-    expect(offered).toEqual([true, false, false]);
-  });
-
   it('answers nothing to somebody of another project', async () => {
     expect(await code(get(stranger, '/authority-choices'))).toEqual([404, 'NOT_FOUND']);
   });

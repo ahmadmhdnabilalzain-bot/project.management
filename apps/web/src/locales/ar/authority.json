@@ -146,7 +146,8 @@
     "result": "النتيجة",
     "reference": "مرجع الجهة",
     "report": "تقرير الجهة",
-    "notHeldReason": "سبب عدم إتمامها"
+    "notHeldReason": "سبب عدم إتمامها",
+    "initiator": "طريقة الزيارة"
   },
   "result": {
     "passed": "اجتاز",

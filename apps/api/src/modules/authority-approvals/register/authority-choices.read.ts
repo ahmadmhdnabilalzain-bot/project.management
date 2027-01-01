@@ -4,15 +4,13 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { projectNodes } from '../../../platform/database/reads/project-names.js';
 import { organisations, participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { mayRequest } from '../inspections/inspection.access.js';
 import { authorityRequirements } from '../authority-requirements.schema.js';
 import type { Caller } from './authority.access.js';
 
 const LIMIT = 500;
 
 export class AuthorityChoiceReads {
-  async choices(tx: TenantTransaction, caller: Caller): Promise<AuthorityChoices> {
-    const { projectId } = caller;
+  async choices(tx: TenantTransaction, { projectId }: Caller): Promise<AuthorityChoices> {
     const nodes = await projectNodes(tx, projectId);
     const authorities = await tx
       .selectDistinct({ key: authorityRequirements.authorityKey })
@@ -26,7 +24,6 @@ export class AuthorityChoiceReads {
         .slice(0, LIMIT)
         .map((one) => one.node),
       authorityKeys: authorities.map((row) => row.key),
-      mayRequestVisit: mayRequest(caller),
     };
   }
 

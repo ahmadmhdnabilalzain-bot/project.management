@@ -313,7 +313,7 @@ describe('recording a penalty', () => {
       status: 'notified',
       amountRecorded: false,
       issuedToOrgId: enabling.organisationId,
-      may: { changeStatus: true, recordAmount: true },
+      may: { changeStatus: true, recordAmount: true, readAmount: false },
     });
     expect(penalty.ref).toMatch(/^APN-/);
   });
@@ -404,6 +404,14 @@ describe('the amount (AC-AA-27)', () => {
       const got = await amountOf(person, penalty.id);
       expect(got.statusCode, got.body).toBe(404);
       expect(got.body).not.toContain(String(AMOUNT));
+    }
+  });
+
+  it('tells each reader beforehand whether the amount will answer', async () => {
+    for (const person of [client, liaison, manager, enabling, consultant, pmc, rival]) {
+      const listed = authorityPenaltyListSchema.parse(await ok(penaltiesOf(person, visitId)));
+      const answers = (await amountOf(person, penalty.id)).statusCode === 200;
+      expect(listed.items[0]?.may.readAmount, nameOf(person)).toBe(answers);
     }
   });
 

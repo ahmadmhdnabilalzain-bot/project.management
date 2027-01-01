@@ -146,7 +146,8 @@
     "result": "Result",
     "reference": "Authority reference",
     "report": "The authority's report",
-    "notHeldReason": "Why it did not happen"
+    "notHeldReason": "Why it did not happen",
+    "initiator": "How the visit comes about"
   },
   "result": {
     "passed": "Passed",

@@ -53,7 +53,7 @@ export function requestFields(
     },
     {
       name: 'initiator',
-      label: t('visits.status'),
+      label: t('visit.initiator'),
       type: 'select',
       initial: 'requested',
       options: [
