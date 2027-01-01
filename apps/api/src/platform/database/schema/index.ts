@@ -221,6 +221,12 @@ export {
 } from '../../../modules/document-control/notes/drawing-notes.schema.js';
 export { ncrCostDeciders, ncrCosts } from '../../../modules/quality/ncr/persistence/schema.js';
 export {
+  contractApprovalPolicy,
+  variation,
+  variationCommercial,
+  variationCostEntry,
+} from '../../../modules/variations/persistence/schema.js';
+export {
   closeoutItem,
   closeoutItemDueChange,
   closeoutItemRound,

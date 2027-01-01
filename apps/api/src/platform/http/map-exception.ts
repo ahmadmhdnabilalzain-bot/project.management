@@ -9,6 +9,7 @@ import {
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
+  VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError, type DomainProblemCode } from '../errors/domain-error.js';
@@ -26,6 +27,10 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [VARIATION_PROBLEM_CODES.variationContractKindNotSupported]: 'Contract Not Valid For A Variation',
+  [VARIATION_PROBLEM_CODES.variationNotEditable]: 'Variation No Longer Editable',
+  [VARIATION_PROBLEM_CODES.variationAlreadyDecided]: 'Step No Longer Possible',
+  [VARIATION_PROBLEM_CODES.proposalIncomplete]: 'Proposal Incomplete',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
   [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
   [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',

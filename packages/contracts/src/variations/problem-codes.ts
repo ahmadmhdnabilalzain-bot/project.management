@@ -1,0 +1,10 @@
+/** Problem codes of the variation register (design variations-and-deviations §11.6). All `422`. */
+export const VARIATION_PROBLEM_CODES = {
+  variationContractKindNotSupported: 'VARIATION_CONTRACT_KIND_NOT_SUPPORTED',
+  variationNotEditable: 'VARIATION_NOT_EDITABLE',
+  variationAlreadyDecided: 'VARIATION_ALREADY_DECIDED',
+  proposalIncomplete: 'PROPOSAL_INCOMPLETE',
+} as const;
+
+export type VariationProblemCode =
+  (typeof VARIATION_PROBLEM_CODES)[keyof typeof VARIATION_PROBLEM_CODES];
