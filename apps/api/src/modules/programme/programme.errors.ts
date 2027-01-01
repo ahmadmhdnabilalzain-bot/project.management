@@ -1,0 +1,59 @@
+import { PROBLEM_CODES, type ProblemCode, type ProblemParams } from '@pm/contracts';
+import { ScheduleError, type ScheduleErrorCode } from '@pm/schedule';
+import { DomainError } from '../../platform/errors/domain-error.js';
+
+const UNPROCESSABLE = 422;
+
+/** Reasons a programme request is refused, each with its one problem code. */
+export const PROGRAMME_REFUSALS = {
+  exists: { code: PROBLEM_CODES.programmeExists, status: UNPROCESSABLE },
+  cycle: { code: PROBLEM_CODES.programmeCycle, status: UNPROCESSABLE },
+  linkInvalid: { code: PROBLEM_CODES.programmeLinkInvalid, status: UNPROCESSABLE },
+  activityInvalid: { code: PROBLEM_CODES.programmeActivityInvalid, status: UNPROCESSABLE },
+  actualInvalid: { code: PROBLEM_CODES.programmeActualInvalid, status: UNPROCESSABLE },
+  calendarInvalid: { code: PROBLEM_CODES.programmeCalendarInvalid, status: UNPROCESSABLE },
+  calendarInUse: { code: PROBLEM_CODES.programmeCalendarInUse, status: UNPROCESSABLE },
+  outOfRange: { code: PROBLEM_CODES.programmeOutOfRange, status: UNPROCESSABLE },
+  tooLarge: { code: PROBLEM_CODES.programmeTooLarge, status: UNPROCESSABLE },
+  referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },
+  readOnlyParty: { code: PROBLEM_CODES.forbidden, status: 403 },
+  notFound: { code: PROBLEM_CODES.notFound, status: 404 },
+} as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;
+
+export type ProgrammeRefusal = keyof typeof PROGRAMME_REFUSALS;
+
+export class ProgrammeError extends DomainError {
+  constructor(
+    refusal: ProgrammeRefusal,
+    message: string,
+    options?: { readonly cause?: unknown; readonly clientParams?: ProblemParams },
+  ) {
+    const { code, status } = PROGRAMME_REFUSALS[refusal];
+    super(code, status, message, options);
+  }
+}
+
+const FROM_SCHEDULE: Readonly<Record<ScheduleErrorCode, ProgrammeRefusal>> = {
+  SCHEDULE_INPUT_INVALID: 'activityInvalid',
+  SCHEDULE_CALENDAR_INVALID: 'calendarInvalid',
+  SCHEDULE_LINK_UNKNOWN: 'linkInvalid',
+  SCHEDULE_LINK_SELF: 'linkInvalid',
+  SCHEDULE_LINK_TWICE: 'linkInvalid',
+  SCHEDULE_CYCLE: 'cycle',
+  SCHEDULE_ACTUAL_INVALID: 'actualInvalid',
+  SCHEDULE_OUT_OF_RANGE: 'outOfRange',
+  SCHEDULE_TOO_LARGE: 'tooLarge',
+};
+
+/** Named activities a refusal carries to the screen, at most this many. */
+const NAMED = 20;
+
+/** The calculation's refusal as the API's, naming the activities to look at by code. */
+export function refusalOf(error: unknown, codeOf: (id: string) => string | undefined): unknown {
+  if (!(error instanceof ScheduleError)) return error;
+  const codes = error.activityIds.slice(0, NAMED).map((id) => codeOf(id) ?? id);
+  return new ProgrammeError(FROM_SCHEDULE[error.code], error.message, {
+    cause: error,
+    ...(codes.length === 0 ? {} : { clientParams: { activities: codes.join(', ') } }),
+  });
+}

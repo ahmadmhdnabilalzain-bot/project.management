@@ -235,6 +235,24 @@ export const PROBLEM_CODES = {
   progressWbsEmpty: 'PROGRESS_WBS_EMPTY',
   /** 422: the programme and its weights are the main contractor's, and the project has none. */
   progressNoMainContractor: 'PROGRESS_NO_MAIN_CONTRACTOR',
+  /** 422: the project has a programme already. */
+  programmeExists: 'PROGRAMME_EXISTS',
+  /** 422: the links form a circle; `params.activities` names them. */
+  programmeCycle: 'PROGRAMME_CYCLE',
+  /** 422: a link to itself, twice, or to no activity. */
+  programmeLinkInvalid: 'PROGRAMME_LINK_INVALID',
+  /** 422: a duration that does not fit the kind, or a code or id used twice. */
+  programmeActivityInvalid: 'PROGRAMME_ACTIVITY_INVALID',
+  /** 422: actual dates or remaining days that contradict each other or the data date. */
+  programmeActualInvalid: 'PROGRAMME_ACTUAL_INVALID',
+  /** 422: a week without a working day. */
+  programmeCalendarInvalid: 'PROGRAMME_CALENDAR_INVALID',
+  /** 422: a calendar still used by an activity. */
+  programmeCalendarInUse: 'PROGRAMME_CALENDAR_IN_USE',
+  /** 422: a date falls outside 2000 to 2099. */
+  programmeOutOfRange: 'PROGRAMME_OUT_OF_RANGE',
+  /** 422: more activities or links than a programme may hold. */
+  programmeTooLarge: 'PROGRAMME_TOO_LARGE',
   /** 422: the programme file has faults; the import report lists them. */
   baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
   /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */

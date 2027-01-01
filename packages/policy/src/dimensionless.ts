@@ -63,6 +63,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'wbs:edit',
       'schedule:view',
       'schedule:import',
+      'schedule:edit',
       'schedule:baseline',
       'baseline:approve',
       'baseline:acknowledge',

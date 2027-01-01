@@ -198,6 +198,7 @@ export const PERMISSIONS = [
   'schedule:view',
   'schedule:import',
   'schedule:baseline',
+  'schedule:edit',
   'evm:view_progress',
   'evm:view_cost',
   'delay_event:view',

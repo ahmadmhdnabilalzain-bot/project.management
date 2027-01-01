@@ -44,6 +44,7 @@ describe('the list of record types without dimensions', () => {
     progress_plan: [
       'wbs:edit',
       'schedule:import',
+      'schedule:edit',
       'schedule:baseline',
       'baseline:approve',
       'baseline:acknowledge',
