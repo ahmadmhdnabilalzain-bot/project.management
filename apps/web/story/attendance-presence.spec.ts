@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { walkQueue, walkScreens } from './attendance-screens';
+import { walkDevices, walkQueue, walkScreens } from './attendance-screens';
 
 // Who is on site, against the real product (M10-3a, and the screens of M10-6b). Each party signs
 // in; a gate is enrolled and approved; it sends signed swipes; the lists and the counts
@@ -263,6 +263,7 @@ test('who is on site, for each party', async ({ browser }) => {
   await walkScreens(earlyWorks, 'earlyworks', 'other', onSite);
   await walkScreens(engineer, 'consultant', 'counts', onSite);
   await walkScreens(client, 'client', 'counts', onSite);
+  await walkDevices(security, manager, client);
 
   if (WAIT_FOR_QUARTER) {
     await manager.waitForTimeout(QUARTER_HOUR_MS - (Date.now() % QUARTER_HOUR_MS) + 5_000);

@@ -140,15 +140,8 @@ import {
 } from '@pm/contracts';
 import { DOCUMENT_ROUTES } from './modules/staff-documents/documents.routes.js';
 import {
-  approveDeviceRoute,
-  enrolDeviceRoute,
-  getDeviceRoute,
   ingestRoute,
-  listDevicesRoute,
   quarantineIngestRoute,
-  resumeDeviceRoute,
-  revokeDeviceRoute,
-  suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
 import {
   createDefinitionRoute,
@@ -289,13 +282,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   withdrawToWipRoute,
   publishRevisionRoute,
   withdrawRevisionRoute,
-  enrolDeviceRoute,
-  listDevicesRoute,
-  getDeviceRoute,
-  approveDeviceRoute,
-  suspendDeviceRoute,
-  resumeDeviceRoute,
-  revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
   getSiteSettingsRoute,

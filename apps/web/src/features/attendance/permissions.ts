@@ -7,4 +7,8 @@ export const ATTENDANCE_PERMISSIONS = {
   /** Entries typed by hand that wait for a second person. */
   review: 'attendance_review:view',
   decide: 'attendance_event:approve',
+  /** The gate devices of the project. */
+  devices: 'attendance_device:view',
+  manageDevices: 'attendance_device:manage',
+  approveDevices: 'attendance_device:approve',
 } as const;

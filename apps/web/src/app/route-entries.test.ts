@@ -89,6 +89,7 @@ describe('route entries', () => {
     expect(discoverRouteEntries().map((entry) => entry.id)).toEqual([
       'attendance',
       'attendance-day',
+      'attendance-devices',
       'attendance-muster',
       'attendance-review',
       'blocker',

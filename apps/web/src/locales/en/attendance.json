@@ -90,5 +90,76 @@
       "CREDENTIAL_PROBLEM": "Problem with the card or code",
       "WRONG_RECORD": "Corrects an earlier record"
     }
+  },
+  "devices": {
+    "title": "Gate devices",
+    "none": "No device is registered.",
+    "enrol": "Register a device",
+    "register": "Register",
+    "registered": "Device registered",
+    "name": "Name",
+    "nameNeeded": "Give the device a name.",
+    "kind": "Kind",
+    "kindNeeded": "Choose the kind.",
+    "location": "Where it stands",
+    "locationNeeded": "Choose where it stands.",
+    "secretOnce": "Copy these into the device now. The secret is not shown again.",
+    "keyId": "Key id",
+    "secret": "Secret",
+    "thenApprove": "Another person must approve the device before its swipes count.",
+    "secretGone": "This device was already registered and its secret cannot be shown again. Revoke it and register a new one.",
+    "reason": "Reason",
+    "samePerson": "Another person has to do this: not whoever registered or suspended the device.",
+    "changed": "Someone changed this device. Close, look at it again, then decide.",
+    "failed": "The change was not confirmed as saved",
+    "kinds": {
+      "kiosk": "Kiosk",
+      "biometric": "Fingerprint reader",
+      "face": "Face reader",
+      "card_reader": "Card reader",
+      "turnstile": "Turnstile",
+      "gateway": "Gateway"
+    },
+    "status": {
+      "pending": "Waiting for approval",
+      "active": "Working",
+      "suspended": "Suspended",
+      "revoked": "Revoked"
+    },
+    "reasons": {
+      "lost": "Lost",
+      "stolen": "Stolen",
+      "compromised": "Tampered with",
+      "decommissioned": "Taken out of use",
+      "faulty": "Faulty",
+      "investigation": "Being looked into",
+      "other": "Other"
+    },
+    "step": {
+      "approve": {
+        "title": "Approve this device",
+        "send": "Approve",
+        "of": "Approve {{name}}",
+        "explain": "Its swipes count from now on."
+      },
+      "suspend": {
+        "title": "Suspend this device",
+        "send": "Suspend",
+        "of": "Suspend {{name}}",
+        "explain": "Its swipes are refused until another person resumes it. Lost, stolen or tampered with: it can never be resumed."
+      },
+      "resume": {
+        "title": "Resume this device",
+        "send": "Resume",
+        "of": "Resume {{name}}",
+        "explain": "Its swipes are accepted again."
+      },
+      "revoke": {
+        "title": "Revoke this device",
+        "send": "Revoke",
+        "of": "Revoke {{name}}",
+        "explain": "This cannot be undone. A new device has to be registered."
+      }
+    }
   }
 }

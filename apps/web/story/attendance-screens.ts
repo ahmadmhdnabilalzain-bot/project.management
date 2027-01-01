@@ -129,3 +129,60 @@ export async function walkQueue(typist: Page, second: Page, name: string): Promi
   await expect(dialog).toHaveCount(0);
   await expect(second.getByText(words.none)).toBeVisible();
 }
+
+const DEVICES = {
+  en: {
+    title: 'Gate devices',
+    enrol: 'Register a device',
+    name: 'Name',
+    kind: 'Kind',
+    location: 'Where it stands',
+    register: 'Register',
+    secret: 'The secret is not shown again.',
+    close: 'Close',
+    approve: 'Approve',
+    working: 'Working',
+  },
+  ar: { title: 'أجهزة البوابات' },
+} as const;
+
+/** One person registers a gate on screen, another approves it; whoever may not is sent back. */
+export async function walkDevices(enroller: Page, approver: Page, refused: Page): Promise<void> {
+  const path = `${PROJECT_PAGES}/devices`;
+  const words = DEVICES.en;
+  const added = 'Loading gate';
+  await opened(enroller, path, words.title);
+  await enroller.getByRole('button', { name: words.enrol }).click();
+  const dialog = enroller.getByRole('dialog');
+  await dialog.getByLabel(words.name).fill(added);
+  await dialog.getByLabel(words.kind).selectOption('turnstile');
+  await dialog.getByLabel(words.location).selectOption({ index: 1 });
+  await dialog.getByRole('button', { name: words.register }).click();
+  await expect(dialog).toContainText(words.secret);
+  await dialog.getByRole('button', { name: words.close }).last().click();
+  await expect(enroller.getByRole('dialog')).toHaveCount(0);
+
+  await opened(approver, path, words.title);
+  await approver.getByRole('button', { name: `${words.approve} ${added}` }).click();
+  await approver.getByRole('dialog').getByRole('button', { name: words.approve }).click();
+  await expect(approver.getByRole('dialog')).toHaveCount(0);
+  const row = approver.getByRole('listitem').filter({ hasText: added });
+  await expect(row).toContainText(words.working);
+
+  for (const language of LANGUAGES) {
+    await enroller.evaluate((value) => {
+      window.localStorage.setItem('pm.language', value);
+    }, language);
+    for (const width of WIDTHS) {
+      await enroller.setViewportSize({ width, height: 900 });
+      expect(await opened(enroller, path, DEVICES[language].title)).toContain(added);
+      await shot(enroller, `security-${language}-${String(width)}-devices`);
+    }
+  }
+  await enroller.evaluate(() => {
+    window.localStorage.removeItem('pm.language');
+  });
+
+  await refused.goto(path);
+  await expect(refused).toHaveURL(/\/attendance$/);
+}

@@ -8,6 +8,7 @@ import {
   presenceRoute,
   presenceSchema,
   PROBLEM_CODES,
+  deviceListSchema,
   attendanceEventListSchema,
   cosignEntryRoute,
 } from '@pm/contracts';
@@ -18,6 +19,7 @@ import {
   attendanceHeadcount,
   fakeAttendance,
   gate,
+  device,
   type FakeAttendance,
 } from '../../test/fake-attendance';
 import { TEST_PROJECT } from '../../test/fake-api';
@@ -52,6 +54,7 @@ describe('the fake server', () => {
       listLateWorkers: lateSchema,
       listAbsentWorkers: absentSchema,
       listAttendanceReviewQueue: attendanceEventListSchema,
+      listAttendanceDevices: deviceListSchema,
     };
     for (const [operationId, schema] of Object.entries(schemas)) {
       const { data } = await client.call({ operationId } as never, {});
@@ -346,5 +349,102 @@ describe('entries to confirm', () => {
       'listAttendanceReviewQueue',
     );
     expect(screen.queryByRole('link', { name: 'Entries to confirm' })).toBeNull();
+  });
+});
+
+describe('gate devices', () => {
+  const DEVICES = `${TODAY}/devices`;
+  const VIEW = [...HOLDER, 'attendance_device:view'];
+  const ALL = [...VIEW, 'attendance_device:manage', 'attendance_device:approve'];
+  const calls = (call: Awaited<ReturnType<typeof open>>['call'], operationId: string) =>
+    call.mock.calls.filter(([route]) => route.operationId === operationId);
+  const list = () => screen.findByRole('list', { name: 'Gate devices' });
+
+  it('offers_each_state_its_own_steps', async () => {
+    await open(
+      DEVICES,
+      {
+        devices: [
+          device({ name: 'A' }),
+          device({ id: 'b', name: 'B', status: 'active' }),
+          device({ id: 'c', name: 'C', status: 'suspended', suspendReason: 'faulty' }),
+          device({ id: 'd', name: 'D', status: 'suspended', suspendReason: 'stolen' }),
+          device({ id: 'e', name: 'E', status: 'revoked' }),
+        ],
+      },
+      { permissions: ALL },
+    );
+
+    const rows = within(await list()).getAllByRole('listitem');
+    expect(
+      rows.map((one) =>
+        within(one)
+          .queryAllByRole('button')
+          .map((button) => button.textContent),
+      ),
+    ).toEqual([['Approve', 'Revoke'], ['Suspend', 'Revoke'], ['Resume', 'Revoke'], ['Revoke'], []]);
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('offers_a_reader_nothing_to_change', async () => {
+    const { call } = await open(DEVICES, {}, { permissions: VIEW });
+
+    expect(within(await list()).queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Register a device' })).toBeNull();
+    expect(calls(call, 'listAttendanceGateLocations')).toHaveLength(0);
+  });
+
+  it('suspends_only_with_a_reason_against_the_version_seen', async () => {
+    const { call } = await open(
+      DEVICES,
+      { devices: [device({ status: 'active' })] },
+      { permissions: ALL },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Suspend Main gate' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+    expect(calls(call, 'suspendAttendanceDevice')).toHaveLength(0);
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'faulty' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(calls(call, 'suspendAttendanceDevice')[0]?.[1]).toMatchObject({
+      body: { reason: 'faulty' },
+      ifMatch: 3,
+    });
+  });
+
+  it('registers_a_device_and_shows_its_secret_once', async () => {
+    const { call } = await open(DEVICES, { devices: [] }, { permissions: ALL });
+
+    const button = await screen.findByRole('button', { name: 'Register a device' });
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    fireEvent.click(button);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' East gate ' } });
+    const [kind, place] = within(dialog).getAllByRole('combobox');
+    fireEvent.change(kind!, { target: { value: 'turnstile' } });
+    fireEvent.change(place!, {
+      target: {
+        value: within(dialog).getByRole('option', { name: 'North (G1)' }).getAttribute('value'),
+      },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Register' }));
+
+    expect(await screen.findByText('synthetic-value')).toBeInTheDocument();
+    expect(calls(call, 'enrolAttendanceDevice')[0]?.[1]).toMatchObject({
+      body: { name: 'East gate', kind: 'turnstile' },
+    });
+    fireEvent.click(
+      within(screen.getByRole('dialog'))
+        .getAllByRole('button', { name: 'Close' })
+        .at(-1)!,
+    );
+    expect(screen.queryByText('synthetic-value')).toBeNull();
   });
 });

@@ -1,3 +1,15 @@
+import {
+  DEVICE_KINDS,
+  DEVICE_MODES,
+  CREDENTIAL_CLASSES,
+  DEVICE_STATUSES,
+  DEVICE_REASONS,
+  type DeviceKind,
+  type DeviceMode,
+  type CredentialClass,
+  type DeviceStatus,
+  type DeviceReason,
+} from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -38,52 +50,30 @@ const pmApp = pgRole('pm_app').existing();
 /** Owns the function that makes attendance events from the inbox. It reads ids, never a name. */
 const pmGrantDefiner = pgRole('pm_grant_definer').existing();
 
-export const DEVICE_KINDS = [
-  'kiosk',
-  'biometric',
-  'face',
-  'card_reader',
-  'turnstile',
-  'gateway',
-] as const;
-export type DeviceKind = (typeof DEVICE_KINDS)[number];
-
 /** Kinds that can never skip two-person activation (ADR-0010 D1). */
 export const TWO_PERSON_KINDS: readonly DeviceKind[] = ['kiosk', 'biometric', 'face', 'turnstile'];
 
-/** Attended: a person runs the device. Unattended: it stands alone at a gate (design 06 section 2.4). */
-export const DEVICE_MODES = ['unattended', 'attended'] as const;
-export type DeviceMode = (typeof DEVICE_MODES)[number];
-
-/**
- * How a device proves itself. Slice 1 verifies `vendor_hmac` and `managed` (a per-device HMAC
- * secret). `managed_web` (a browser key) and `vendor_pull` (the platform polls the vendor) are
- * registered but cannot ingest until the slices that build them.
- */
-export const CREDENTIAL_CLASSES = ['managed_web', 'managed', 'vendor_hmac', 'vendor_pull'] as const;
-export type CredentialClass = (typeof CREDENTIAL_CLASSES)[number];
 export const HMAC_CREDENTIAL_CLASSES: readonly CredentialClass[] = ['managed', 'vendor_hmac'];
-
-export const DEVICE_STATUSES = ['pending', 'active', 'suspended', 'revoked'] as const;
-export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
-
-/** Closed reason codes: no free text on a device record (identifiers and codes only). */
-export const DEVICE_REASONS = [
-  'lost',
-  'stolen',
-  'compromised',
-  'decommissioned',
-  'faulty',
-  'investigation',
-  'other',
-] as const;
-export type DeviceReason = (typeof DEVICE_REASONS)[number];
 
 /**
  * No attendance happens before this year. An earlier device time is a broken clock, and an earlier
  * day in a query is not a day: PostgreSQL has no year 0.
  */
 export { EARLIEST_ATTENDANCE_YEAR } from '@pm/contracts';
+
+/** The device's closed lists are part of the API contract. */
+export {
+  DEVICE_KINDS,
+  DEVICE_MODES,
+  CREDENTIAL_CLASSES,
+  DEVICE_STATUSES,
+  DEVICE_REASONS,
+  type DeviceKind,
+  type DeviceMode,
+  type CredentialClass,
+  type DeviceStatus,
+  type DeviceReason,
+};
 
 /** Why the platform refused a scan and kept it beside the inbox. */
 export const REJECTED_SCAN_CODES = ['SEQUENCE_REUSED', 'DEVICE_TIME_UNREPRESENTABLE'] as const;

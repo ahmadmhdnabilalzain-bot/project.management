@@ -4,6 +4,9 @@ import {
   lateRoute,
   musterRoute,
   presenceRoute,
+  gateLocationsRoute,
+  listDevicesRoute,
+  type AttendanceDeviceResponse,
   reviewQueueRoute,
   type Absent,
   type AttendanceEvent,
@@ -95,6 +98,35 @@ export const handEntry = (changes: Partial<AttendanceEvent> = {}): AttendanceEve
   ...changes,
 });
 
+export const device = (
+  changes: Partial<AttendanceDeviceResponse> = {},
+): AttendanceDeviceResponse => ({
+  id: id('0d001'),
+  projectId: '20000000-0000-4000-8000-000000000001',
+  locationId: id('0a001'),
+  kind: 'turnstile',
+  status: 'pending',
+  mode: 'unattended',
+  credentialClass: 'vendor_hmac',
+  lastSeq: 0,
+  rejectedScans: 0,
+  isSimulated: false,
+  name: 'Main gate',
+  ownerOrganisationId: TEST_ORGANISATION_ID,
+  ownerActive: true,
+  enrolledBy: id('0c001'),
+  approvedBy: null,
+  approvedAt: null,
+  suspendedAt: null,
+  suspendReason: null,
+  revokedAt: null,
+  revokeReason: null,
+  rowVersion: 3,
+  createdAt: '2026-03-01T05:00:00.000Z',
+  updatedAt: '2026-03-01T05:00:00.000Z',
+  ...changes,
+});
+
 const stranger = present({
   eventId: id('0e002'),
   person: null,
@@ -110,6 +142,7 @@ export interface FakeAttendance {
   late?: Late;
   absent?: Absent;
   queue?: readonly AttendanceEvent[];
+  devices?: readonly AttendanceDeviceResponse[];
   /** The decision is refused with this problem code. */
   refuseDecision?: { readonly status: number; readonly code: string };
   /** Every route of the feature answers this instead. */
@@ -155,6 +188,17 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       page: { limit: 50, nextCursor: null },
     },
     cosignAttendanceEntry: handEntry(),
+    [listDevicesRoute.operationId]: { items: server.devices ?? [device()], nextCursor: null },
+    [gateLocationsRoute.operationId]: {
+      data: [
+        { id: id('0a001'), code: 'G1', nameEn: 'North', nameAr: null, parentId: null, level: 1 },
+      ],
+      page: { limit: 500, nextCursor: null },
+    },
+    enrolAttendanceDevice: {
+      device: device(),
+      credential: { keyId: 'pmd1.test', secret: 'synthetic-value' },
+    },
     [absentRoute.operationId]: server.absent ?? {
       day: '2026-03-02',
       workingDay: true,
