@@ -8,7 +8,7 @@ Read this once from top to bottom, then keep it open on a second screen or on pa
 
 Everything on screen is invented: the tower, the companies and the people.
 
-Two kinds of page are in the demo. **Real pages** save what you do (Home, Drawings, Submittals). Pages marked **Preview** are examples of what we are building: show them, say so, and do not type in them.
+Two kinds of page are in the demo. **Real pages** save what you do (Home, Drawings, Submittals, Payment claims). Pages marked **Preview** are examples of what we are building: show them, say so, and do not type in them.
 
 A mark such as **[Preview page]** after a step tells you which kind you are on. **Still being corrected** means the page may have changed since this was written (23 December): click through it once before the client arrives.
 
@@ -89,13 +89,13 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Say:** "This is your money: budget, what is committed, what waits for your decision. This page is an example."
 - **They see:** "Project budget, AED 143,450,000", "Committed, AED 131,580,000", "Waiting for you", and the payment plan chart.
 
-### 8. Money: what you do not see (1 min) [Preview page, still being corrected]
+### 8. Money: what you do not see (1 min)
 
 - **Signed in as:** Developer (Nadia Voss)
-- **Menu:** Money > Payment claims
-- **Click:** Nothing. Numbers that begin with 999 are the mark of an invented number.
+- **Menu:** Payment claims
+- **Click:** "CTR-LH-0001 · claim 11".
 - **Say:** "You see each payment claim, where it is and how late it is. You do not see the amount the contractor typed in his claim. Each party sees only its share."
-- **They see:** "Amounts of a payment claim are shown only to the contractor that raised it." and no amount columns.
+- **They see:** The register with each claim's stage, who it waits for and how late it is, and on the claim its history. No amount anywhere. Do not press the buttons on the claim.
 
 ### 9. Client decisions (1 min) [Preview page, still being corrected]
 
@@ -187,21 +187,21 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Say:** "Every person has their documents and their attendance. An Emirates ID that has run out is flagged here before it stops someone at the gate."
 - **They see:** A specimen Emirates ID marked "Expired", passport, residence visa, labour card with their dates, and "Attendance, last 30 working days".
 
-### 10. Money: what you do not see (0.5 min) [Preview page, still being corrected]
+### 10. Money: what you do not see (0.5 min)
 
 - **Signed in as:** Consultant (Anouk Farouk): first press **Switch person**
-- **Menu:** Money > Payment claims
-- **Click:** Nothing. Numbers that begin with 999 are the mark of an invented number.
+- **Menu:** Payment claims
+- **Click:** "CTR-LH-0001 · claim 11".
 - **Say:** "You see each payment claim, where it is and how late it is. You do not see the amount the contractor typed in his claim. Each party sees only its share."
-- **They see:** "Amounts of a payment claim are shown only to the contractor that raised it." and no amount columns.
+- **They see:** The register with each claim's stage, who it waits for and how late it is, and on the claim its history. No amount anywhere. Do not press the buttons on the claim.
 
-### 11. Money: what the contractor sees (0.5 min) [Preview page, still being corrected]
+### 11. Money: what the contractor sees (0.5 min)
 
-- **Signed in as:** Contractor (Dina Karlsson): first press **Switch person**
-- **Menu:** Money > Payment claims
-- **Click:** Nothing. Change window and show the same page.
-- **Say:** "The same page for the contractor. Here the amounts are, because they are his."
-- **They see:** The columns "Work this month" and "Net this claim".
+- **Signed in as:** Contractor's quantity surveyor (Faris Delacroix): first press **Switch person**
+- **Menu:** Payment claims
+- **Click:** "CTR-LH-0001 · claim 11". Do not press the buttons.
+- **Say:** "The same claim for the contractor. Here the amount is, because it is his."
+- **They see:** "Claimed amount", "AED 4,730,000.00" and "Only your company can see this amount." Dina Karlsson, who controls documents, does not have this page.
 
 ### 12. Arabic (1 min)
 

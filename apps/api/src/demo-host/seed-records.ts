@@ -90,7 +90,13 @@ async function main(): Promise<void> {
         moneyGuard: app.get(MoneyGuard, { strict: false }),
         calendar: (tx) => calendars.forTenant(tx),
       },
-      { tenantId, projectId, actorId, today: new Date() },
+      {
+        tenantId,
+        projectId,
+        actorId,
+        signers: new Map([[mainContractorOrgId, DEMO_HOST.quantitySurveyorId]]),
+        today: new Date(),
+      },
     );
     await seedDemoResponsibility(database, {
       tenantId,
@@ -99,7 +105,9 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
-    process.stdout.write('Demo calendar, contracts, dates, claims and responsibilities are there.\n');
+    process.stdout.write(
+      'Demo calendar, contracts, dates, claims and responsibilities are there.\n',
+    );
   } finally {
     await app.close();
   }

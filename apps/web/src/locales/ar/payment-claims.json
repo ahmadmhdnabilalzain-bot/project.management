@@ -1,7 +1,7 @@
 {
   "title": "مطالبات الدفع",
   "new": "مطالبة جديدة",
-  "claimRef": "{{contract}} · المطالبة {{number}}",
+  "claimRef": "المطالبة {{number}} · {{contract}}",
   "period": "{{from}} – {{to}}",
   "tableCaption": "مطالبات الدفع",
   "errorTitle": "تعذّر تحميل مطالبات الدفع",

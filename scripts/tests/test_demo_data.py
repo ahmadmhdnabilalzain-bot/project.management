@@ -65,6 +65,13 @@ class DemoDataTest(unittest.TestCase):
         listed = ids.split("const COMPANIES = [", 1)[1].split("]", 1)[0]
         self.assertEqual(tuple(re.findall(r"'([a-z-]+)'", listed)), data.COMPANIES)
 
+    def test_the_person_who_signs_the_contractors_claims_is_its_quantity_surveyor(self) -> None:
+        ids = (ROOT / "apps/api/src/demo-host/demo-ids.ts").read_text(encoding="utf-8")
+        person = re.search(r"quantitySurveyorId: '([0-9a-f-]+)'", ids)
+        assert person is not None
+        seed = (ROOT / "infra/render/demo/seed.sql").read_text(encoding="utf-8")
+        self.assertIn(f"('{person[1]}', 'quantity_surveyor')", seed)
+
     def test_the_contractor_side_enters_shop_drawings_only_and_publishes_none(self) -> None:
         drawings, _, _ = data.read_plan()
         for row in drawings:

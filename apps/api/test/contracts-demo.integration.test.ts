@@ -344,7 +344,13 @@ describe('the demo payment claims', () => {
           moneyGuard: new MoneyGuard({ warn: () => undefined }),
           calendar: (tx) => calendars.forTenant(tx),
         },
-        { tenantId: TENANT, projectId: PROJECT, actorId: USER.developer, today: new Date() },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          signers: new Map([[PARTY.mainContractor, USER.mainContractor]]),
+          today: new Date(),
+        },
       );
 
     await seedClaims();
@@ -362,5 +368,12 @@ describe('the demo payment claims', () => {
       'select count(*)::int as n from payment_claim_amount',
     );
     expect(amounts?.n).toBe(DEMO_CLAIMS.length);
+
+    // A company reads the names on its own steps: they must be its own people's.
+    const signed = await world.rows<{ actor_user_id: string }>(
+      'select distinct actor_user_id from payment_claim_step where actor_org_id = $1',
+      [PARTY.mainContractor],
+    );
+    expect(signed).toEqual([{ actor_user_id: USER.mainContractor }]);
   });
 });
