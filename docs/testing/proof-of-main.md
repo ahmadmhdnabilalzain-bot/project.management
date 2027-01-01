@@ -42,11 +42,11 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-NTF2 | My work lists the waiting review and the waiting answer. Left: every other source | not proven | `6c61d5f` |
 | P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` |
 | P-GRT | Not walked yet | not proven | - |
-| P-CON | Not walked yet | not proven | - |
+| P-CON | Client writes a main contract and a consultancy, the contractor a subcontract. What each party is sent, over the register and every record: client its two sums, contractor project manager and quantity surveyor their two, consultants, document controllers and site engineer none, a person without a seat sees no register. EN 1440. Left: AR and 390 with contracts on screen, contract parties and dates | not proven | `6c61d5f` |
 | P-PTY | Not walked yet | not proven | - |
-| P-MG | Not walked yet | not proven | - |
+| P-MG | The contract money wall holds in the answers of the routes (see P-CON). Left: money typed into free text | not proven | `6c61d5f` |
 | P-CAL | Not walked yet | not proven | - |
-| P-SCAN | Uploaded PDFs are scanned by ClamAV and become Ready. Left: an infected file, the rescan job (the scanner here has old signatures) | not proven | `6c61d5f` |
+| P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` |
 | P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` |
 | L62-PAY-a | Not walked yet | not proven | - |
 | L61-PEOPLE | Not walked yet | not proven | - |
@@ -54,7 +54,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | L59-SWITCH | Not walked yet | not proven | - |
 | L59-VERSION | Not walked yet | not proven | - |
 | M02-1 | Not walked yet | not proven | - |
-| M02-2a | Not walked yet | not proven | - |
+| M02-2a | Two drawings uploaded, numbered and listed as not published for contractor, consultant and client (register open to the project, RULINGS). Left: send, publish, watermark, who may open the files | not proven | `6c61d5f` |
 | M02-3a | Not walked yet | not proven | - |
 | M02-4a | Submittal story: create, two files, submit, contractor check, consultant returns with C, contractor sends revision 2, approved A (controller, project manager, resident engineer; EN 1440). Register and record open in EN and AR at 390 and 1440. Left: recall, withdraw, register filters, refused parties on each route | not proven | `6c61d5f` |
 | M02-5a | Not walked yet | not proven | - |
@@ -67,10 +67,10 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M04-1 | Not walked yet | not proven | - |
 | M04-2a | Not walked yet | not proven | - |
 | M04-3a | Not walked yet | not proven | - |
-| M05-1a | Not walked yet | not proven | - |
+| M05-1a | Contractor raises a blocker against the consultant; seen, dated, marked cleared, confirmed, closed; client and quantity surveyor read it; a person without the right is refused. EN 1440. Left: photos, offline queue, escalate, hand to another company | not proven | `6c61d5f` |
 | M05-3a | Not walked yet | not proven | - |
-| M06-1a | Not walked yet | not proven | - |
-| M06-2a | Not walked yet | not proven | - |
+| M06-1a | Site settings changed and read back; the weather month shows. Left: saving a weather day, AR with saved values | not proven | `6c61d5f` |
+| M06-2a | Consultant makes a weekly series; the meeting is numbered; invited client and contractor managers see it; document controllers without the right see none. EN 1440. Left: agenda, move, cancel, holiday shift, .ics file | not proven | `6c61d5f` |
 | M07-1 | Not walked yet | not proven | - |
 | M09-1 | Not walked yet | not proven | - |
 | M09-2 | Not walked yet | not proven | - |
@@ -109,3 +109,10 @@ text, and no screen threw a script error. A screen reached by address without th
 | --- | --- | --- |
 | F-1 | At stage design the contractor is offered "New submittal"; the dialog says the work packages could not be shown and to contact support, and Save is refused. | recorded |
 | F-2 | A reviewer limited to a location can decide no submittal: the form has no location field, so the record has none, and the sender is told nobody can review it. | question for the leader |
+| F-3 | A company member who may not raise a blocker opens the page and is told it "needs a signal once to get ready", as if offline; the server had answered not found. | recorded |
+| F-4 | A drawing whose file the virus check refuses stays in the register, numbered and with no file, for every party. | recorded |
+
+## Seen once, not reproduced
+
+- A second command on a blocker answered "This blocker changed while you were writing" right after a
+  first one. Three later tries, with the same steps, went through.
