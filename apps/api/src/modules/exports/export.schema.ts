@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgPolicy,
@@ -55,7 +56,16 @@ export const documentExportJobs = pgTable(
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
     const own = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
+    const company = [table.tenantId, table.projectId, table.ownerOrgId] as const;
     return [
+      // The limits and the cleanup read a company's rows of one project (`export.limits.ts`).
+      index('document_export_jobs_asked_idx').on(...company, table.requestedBy, table.createdAt),
+      index('document_export_jobs_waiting_idx')
+        .on(...company, table.createdAt)
+        .where(sql`${table.status} in ('queued', 'running')`),
+      index('document_export_jobs_file_idx')
+        .on(...company, table.expiresAt)
+        .where(sql`${table.objectKey} is not null`),
       foreignKey({
         name: 'document_export_jobs_project_fk',
         columns: [table.tenantId, table.projectId],

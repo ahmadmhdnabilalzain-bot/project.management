@@ -12,7 +12,7 @@ import type { RequestScope } from '../../platform/database/scope-transaction.js'
 import type { Clock } from '../../platform/events/clock.js';
 import type { ObjectStorage } from '../../platform/storage/index.js';
 import { exportKeyFor } from './export-key.js';
-import { EXPORT_STALL_AFTER_MS } from './export.limits.js';
+import { EXPORT_CLEANUP_EVERY_MS, EXPORT_STALL_AFTER_MS } from './export.limits.js';
 import { documentExportJobs } from './export.schema.js';
 
 export interface ExportCleanupDependencies {
@@ -120,6 +120,13 @@ async function deleteExpired(
   return deleted;
 }
 
+/** Each run begins one further on, so a run cut off at its time limit starves none. */
+function fromTurn<T>(items: readonly T[], now: Date): T[] {
+  const turn = Math.floor(now.getTime() / EXPORT_CLEANUP_EVERY_MS);
+  const start = items.length === 0 ? 0 : turn % items.length;
+  return [...items.slice(start), ...items.slice(0, start)];
+}
+
 export async function cleanUpExports(
   deps: ExportCleanupDependencies,
   tenantId: string,
@@ -131,11 +138,16 @@ export async function cleanUpExports(
   );
   let deleted = 0;
   let stalled = 0;
-  for (const { id: projectId } of found) {
+  for (const { id: projectId } of fromTurn(found, now)) {
     const companies = await deps.database.withScope({ tenantId, projectId }, (tx) =>
-      tx.selectDistinct({ id: participants.organisationId }).from(participants),
+      // A removed company's files are cleaned too: its rows stay, marked deleted.
+      tx
+        .selectDistinct({ id: participants.organisationId })
+        .from(participants)
+        .where(eq(participants.projectId, projectId))
+        .orderBy(asc(participants.organisationId)),
     );
-    for (const { id: partyOrgId } of companies) {
+    for (const { id: partyOrgId } of fromTurn(companies, now)) {
       if (signal.aborted) return { deleted, stalled };
       const scope = { tenantId, projectId, partyOrgId };
       stalled += await failStalled(deps, scope, now);

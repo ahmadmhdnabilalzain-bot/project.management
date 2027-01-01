@@ -4,11 +4,12 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { defineJob } from '../../platform/jobs/define-job.js';
 import { cleanUpExports } from './export.cleanup.js';
+import { EXPORT_CLEANUP_EVERY_MS } from './export.limits.js';
 
 export const exportCleanupJob = defineJob({
   name: 'exports.cleanup',
   module: 'exports',
-  everyMs: 900_000,
+  everyMs: EXPORT_CLEANUP_EVERY_MS,
   timeLimitMs: 300_000,
   create: ({ database, storage }) => {
     if (storage === null) return { unavailable: 'no object storage is configured' };

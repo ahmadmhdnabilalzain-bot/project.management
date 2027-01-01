@@ -17,6 +17,8 @@ const HOUR_MS = 3_600_000;
  * longer counts as waiting, and the cleanup marks it failed.
  */
 export const EXPORT_STALL_AFTER_MS = HOUR_MS;
+/** How often the cleanup runs. */
+export const EXPORT_CLEANUP_EVERY_MS = 900_000;
 
 export interface ExportLoad {
   /** Asked for by this person in the last hour. */
