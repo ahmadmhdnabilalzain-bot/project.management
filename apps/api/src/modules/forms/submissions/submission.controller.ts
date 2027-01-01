@@ -42,6 +42,7 @@ import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
 import { submissionRouteResource } from './submission.access.js';
 import { SubmissionCommands } from './submission.commands.js';
+import { SubmissionCorrections } from './submission.corrections.js';
 import { type SubmissionContext, SubmissionService } from './submission.service.js';
 import { SubmissionSubmitService } from './submission.submit.js';
 
@@ -70,6 +71,7 @@ export class SubmissionController {
   constructor(
     @Inject(SubmissionService) private readonly submissions: SubmissionService,
     @Inject(SubmissionSubmitService) private readonly submitting: SubmissionSubmitService,
+    @Inject(SubmissionCorrections) private readonly corrections: SubmissionCorrections,
     @Inject(SubmissionCommands) private readonly commands: SubmissionCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
@@ -227,7 +229,7 @@ export class SubmissionController {
       pathParams: { projectId, submissionId: id },
       body,
       status: 200,
-      work: (tx) => this.submissions.correctIn(tx, context, id, version, body.reason),
+      work: (tx) => this.corrections.correctIn(tx, context, id, version, body.reason),
     });
     void reply.status(answer.status).headers(answer.headers);
     return answer.body;
@@ -252,7 +254,7 @@ export class SubmissionController {
       pathParams: { projectId, submissionId: id },
       body: {},
       status: 200,
-      work: (tx) => this.submissions.dropCorrectionIn(tx, context, id, version),
+      work: (tx) => this.corrections.dropCorrectionIn(tx, context, id, version),
     });
     void reply.status(answer.status).headers(answer.headers);
     return answer.body;

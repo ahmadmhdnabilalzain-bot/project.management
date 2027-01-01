@@ -6,7 +6,6 @@ import type {
   FormSubmissionSummary,
   ListFormSubmissionsQuery,
 } from '@pm/contracts';
-import type { FormDefinition } from '@pm/forms';
 import type { Permission, Principal } from '@pm/policy';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -23,19 +22,10 @@ import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may, mayAt } from './submission.access.js';
-import { answerLocations } from './submission.answers.js';
 import { asSeenBy } from './submission.sharing.js';
-import { assertTakesAnswers } from './submission.version.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
-import {
-  badReference,
-  locked,
-  notAllowed,
-  notCorrecting,
-  notSubmitted,
-  submissionNotFound,
-} from './submission.errors.js';
+import { badReference, locked, notAllowed, submissionNotFound } from './submission.errors.js';
 import { toDetail, toSummary } from './submission.mapper.js';
 import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
 
@@ -70,7 +60,7 @@ export const auditSnapshot = (row: SubmissionListRow) => ({
   rowVersion: row.rowVersion,
 });
 
-/** Filling in a form: offered, started, saved, read and reopened for a correction. */
+/** Filling in a form: offered, started, saved and read. Corrections stand in their own service. */
 export class SubmissionService {
   constructor(private readonly dependencies: SubmissionDependencies) {}
 
@@ -218,74 +208,6 @@ export class SubmissionService {
       await this.record(tx, principal, 'form_submission.save', before, saved);
       return this.detail(tx, principal, saved);
     });
-  }
-
-  /** A submitted form opens again as a draft of its next revision; what was submitted stays. */
-  async correctIn(
-    tx: TenantTransaction,
-    context: SubmissionContext,
-    id: string,
-    expectedRowVersion: number,
-    reason: string,
-  ): Promise<FormSubmissionDetail> {
-    const { repository, content, logger } = this.dependencies;
-    const { principal, projectId } = context;
-    const before = await this.locked(tx, context, id, 'form_submission:edit', expectedRowVersion);
-    if (before.status !== 'submitted') throw notSubmitted();
-    assertTakesAnswers(before, this.dependencies.clock.now());
-    content.checkReason(reason);
-    const latest = (await repository.revisions(tx, id)).at(-1);
-    if (latest === undefined) throw new Error(`Submitted form ${id} has no revision.`);
-    await this.write(tx, principal, id, {
-      status: 'draft',
-      draftValues: latest.values,
-      correctionReason: reason,
-    });
-    const after = await this.visible(tx, context, id);
-    await this.record(tx, principal, 'form_submission.correct', before, after);
-    logger.info({ projectId, submissionId: id }, 'Submitted form opened for correction');
-    return this.detail(tx, principal, after);
-  }
-
-  /** Gives up an opened correction: the form stands as it was last submitted. */
-  async dropCorrectionIn(
-    tx: TenantTransaction,
-    context: SubmissionContext,
-    id: string,
-    expectedRowVersion: number,
-  ): Promise<FormSubmissionDetail> {
-    const { repository, logger } = this.dependencies;
-    const { principal, projectId } = context;
-    const before = await this.locked(tx, context, id, 'form_submission:edit', expectedRowVersion);
-    if (before.status !== 'draft' || before.revisionNo === 0) throw notCorrecting();
-    const latest = (await repository.revisions(tx, id)).at(-1);
-    if (latest === undefined) throw new Error(`Form ${id} under correction has no revision.`);
-    const definition = before.document as FormDefinition;
-    const chosen = answerLocations(definition, latest.values);
-    const paths = await repository.locationPaths(
-      tx,
-      projectId,
-      chosen.map((one) => one.lbsNodeId),
-    );
-    const restored = chosen.find((one) => one.primary)?.lbsNodeId ?? null;
-    // The place it goes back to is judged like a place that is saved.
-    const back = {
-      ...before,
-      locationPath: restored === null ? null : (paths.get(restored) ?? null),
-    };
-    if (!mayAt(principal, 'form_submission:edit', projectId, back, [...paths.values()])) {
-      throw notAllowed();
-    }
-    await this.write(tx, principal, id, {
-      status: 'submitted',
-      draftValues: null,
-      correctionReason: null,
-      locationNodeId: restored,
-    });
-    const after = await this.visible(tx, context, id);
-    await this.record(tx, principal, 'form_submission.drop_correction', before, after);
-    logger.info({ projectId, submissionId: id }, 'Correction dropped');
-    return this.detail(tx, principal, after);
   }
 
   /** Read and allowed to view; otherwise the same answer as for a form that does not exist. */

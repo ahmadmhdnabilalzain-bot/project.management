@@ -24,7 +24,7 @@ import { CHALLENGES_PER_MINUTE } from '../../signatures/services/step-challenge.
 import { recentChallenges } from '../../signatures/signature-challenge.repository.js';
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { may, mayAt } from './submission.access.js';
+import { may, mayAt, maySign } from './submission.access.js';
 import { asksForPlace, signatureFields } from './submission.answers.js';
 import type { CheckedContent, SubmissionContent } from './submission.content.js';
 import { badReference, locked, notAllowed, signatureNeeded } from './submission.errors.js';
@@ -264,13 +264,3 @@ export class SubmissionSubmitService {
     );
   }
 }
-
-const maySign = (
-  principal: Principal,
-  permission: Permission,
-  projectId: string,
-  row: SubmissionListRow,
-  party: string | undefined,
-): boolean =>
-  (party === undefined || party === principal.partyType) &&
-  may(principal, permission, projectId, row);

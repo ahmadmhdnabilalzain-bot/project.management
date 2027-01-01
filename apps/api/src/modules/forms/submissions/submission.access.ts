@@ -74,6 +74,17 @@ export const mayAt = (
     may(principal, permission, projectId, { ...record, locationPath }),
   );
 
+/** A signature field may name the kind of company that signs it. */
+export const maySign = (
+  principal: Principal,
+  permission: Permission,
+  projectId: string,
+  record: SubmissionAttributes,
+  party: string | undefined,
+): boolean =>
+  (party === undefined || party === principal.partyType) &&
+  may(principal, permission, projectId, record);
+
 /** The form says which kinds of company fill it in. */
 export const fillsIn = (principal: Principal, definition: FormDefinition): boolean =>
   definition.audience.parties.includes(principal.partyType);

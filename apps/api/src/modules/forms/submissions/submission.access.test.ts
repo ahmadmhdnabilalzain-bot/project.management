@@ -1,6 +1,6 @@
 import type { Principal } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
-import { may, mayAt } from './submission.access.js';
+import { may, mayAt, maySign } from './submission.access.js';
 
 const PROJECT = '00000000-0000-4000-8000-0000000000aa';
 const limited = {
@@ -44,5 +44,16 @@ describe('a person limited to a trade and to a place', () => {
     expect(submit(null, true)).toBe(false);
     expect(submit('/B2', true)).toBe(false);
     expect(submit('/B1/L1', true)).toBe(true);
+  });
+});
+
+describe('a signature field that names the kind of company', () => {
+  const sign = (party: string | undefined) =>
+    maySign(limited, 'form_submission:submit', PROJECT, { ...own, locationPath: '/B1' }, party);
+
+  it('is_signed_only_by_that_kind', () => {
+    expect(sign(undefined)).toBe(true);
+    expect(sign('contractor')).toBe(true);
+    expect(sign('consultant')).toBe(false);
   });
 });

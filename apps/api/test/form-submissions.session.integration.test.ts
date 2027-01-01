@@ -268,7 +268,7 @@ describe('filling in a form', () => {
     await submit(made.id);
     const port = submissionSigningPort(
       new SubmissionRepository(),
-      {} as SubmissionContent,
+      undefined as unknown as SubmissionContent, // reading stored files asks it nothing
       projectOfSubmission,
       systemClock,
     );
