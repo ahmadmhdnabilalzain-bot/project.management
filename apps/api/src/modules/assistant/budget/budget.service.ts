@@ -25,7 +25,10 @@ export class AiBudgetService {
   constructor(private readonly deps: BudgetDependencies) {}
 
   /** Reserves before a model is called, or refuses: `not enabled` is told from `used up`. */
-  async reserve(turn: BudgetTurn, amount = ASSISTANT_LIMITS.reservationMicroUsd): Promise<void> {
+  async reserve(
+    turn: BudgetTurn,
+    amount: number = ASSISTANT_LIMITS.reservationMicroUsd,
+  ): Promise<void> {
     const { database, repository } = this.deps;
     await database.withTenant(turn.tenantId, async (tx) => {
       if (!(await repository.isOpen(tx))) throw new AssistantNotEnabledError();

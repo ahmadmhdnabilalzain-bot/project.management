@@ -5,6 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import { ASSISTANT_STATEMENT_VERSION } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AssistantBudgetExhaustedError } from '../../../src/modules/assistant/assistant.errors.js';
+import { AiBudgetRepository } from '../../../src/modules/assistant/budget/budget.repository.js';
+import { AiBudgetService } from '../../../src/modules/assistant/budget/budget.service.js';
+import { AuditWriter } from '../../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../../src/platform/database/database.js';
 import {
   Browser,
@@ -208,6 +212,70 @@ describe('the AI switches, through a real session', () => {
       [TENANT],
     );
     expect(audit.rows).toEqual([{ actor_id: who('administrator').userId }]);
+  });
+
+  it('apply a lowered budget to this month, never below what is reserved and spent', async () => {
+    const budget = new AiBudgetService({
+      database,
+      repository: new AiBudgetRepository(),
+      audit: new AuditWriter(),
+    });
+    const turn = () => ({
+      tenantId: TENANT,
+      turnId: randomUUID(),
+      userId: who('administrator').userId,
+    });
+    const limit = async (): Promise<number> =>
+      Number(
+        (
+          await fixture.adminPool.query<{ limit: string }>(
+            `select limit_micro_usd as limit from ai_budget_periods where tenant_id = $1`,
+            [TENANT],
+          )
+        ).rows[0]?.limit,
+      );
+    const lower = async (monthlyBudgetMicroUsd: number) => {
+      const { rowVersion } = await current(TENANT_URL);
+      return put('administrator', TENANT_URL, rowVersion, { monthlyBudgetMicroUsd });
+    };
+    const spent = turn();
+    await budget.reserve(spent, 400);
+    await budget.settle(spent, 300);
+    await budget.reserve(turn(), 500);
+
+    expect((await lower(2_000)).statusCode).toBe(200);
+    expect(await limit()).toBe(2_000);
+
+    expect((await lower(100)).statusCode).toBe(200);
+    expect(await limit()).toBe(800);
+    await expect(budget.reserve(turn(), 1)).rejects.toThrow(AssistantBudgetExhaustedError);
+    await run(`delete from ai_budget_reservations`);
+    await run(`delete from ai_budget_periods`);
+  });
+
+  it('refuse a negative budget as a request that is not valid', async () => {
+    const { rowVersion } = await current(TENANT_URL);
+
+    const response = await put('administrator', TENANT_URL, rowVersion, {
+      monthlyBudgetMicroUsd: -1,
+    });
+
+    expect(response.statusCode, response.body).toBe(400);
+  });
+
+  it('leave in the audit log the state before and after a change', async () => {
+    const { rowVersion } = await current(TENANT_URL);
+    await put('administrator', TENANT_URL, rowVersion, { retentionDays: 14 });
+
+    const { rows } = await fixture.adminPool.query<{ before: string; after: string }>(
+      `select before_hash as before, after_hash as after from audit_event
+        where tenant_id = $1 and action = 'ai.setting.changed' order by seq desc limit 1`,
+      [TENANT],
+    );
+
+    expect(rows[0]?.before).toMatch(/^[0-9a-f]{64}$/);
+    expect(rows[0]?.after).toMatch(/^[0-9a-f]{64}$/);
+    expect(rows[0]?.after).not.toBe(rows[0]?.before);
   });
 
   it('cannot be turned on for a government client, which also shows as off', async () => {

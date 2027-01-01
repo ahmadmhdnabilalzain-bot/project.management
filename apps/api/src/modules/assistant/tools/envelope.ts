@@ -38,9 +38,11 @@ const safeRecord = (record: ToolRecord): ToolRecord => ({
 /** Applies the class ceiling and the row cap, and cleans the text of what is left. */
 export function guardReading(reading: ToolReading, maxClass: 'S1' | 'S2'): SafeReading {
   const ceiling = DATA_CLASSES.indexOf(maxClass);
-  const allowed = reading.records.filter(
-    (record) => DATA_CLASSES.indexOf(record.dataClass) <= ceiling,
-  );
+  // A class that is not on the list has the index -1 and is withheld.
+  const allowed = reading.records.filter((record) => {
+    const rank = DATA_CLASSES.indexOf(record.dataClass);
+    return rank >= 0 && rank <= ceiling;
+  });
   return {
     scope: reading.scope,
     records: allowed.slice(0, ASSISTANT_LIMITS.rowsPerToolCall).map(safeRecord),
