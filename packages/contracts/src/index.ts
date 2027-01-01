@@ -11,7 +11,6 @@ export * from './typed-text.js';
 // one line here (see README.md, "Adding a module's contracts"). `barrel.test.ts` fails when this
 // list is unsorted, names a folder twice, or misses a folder that has an `index.ts`.
 export * from './assistant/index.js';
-export * from './hints/index.js';
 export * from './attachments/index.js';
 export * from './auth/index.js';
 export * from './blockers/index.js';
@@ -22,6 +21,7 @@ export * from './typed-line.js';
 export * from './documents/index.js';
 export * from './events/index.js';
 export { FORM_PROBLEM_MESSAGES } from './forms/problem-messages.js';
+export * from './hints/index.js';
 export * from './modules/index.js';
 export * from './money-guard/index.js';
 export * from './notifications/index.js';
