@@ -23,7 +23,7 @@ function focusFirstFault(within: HTMLElement | null): void {
   const target = chosen ?? first;
   target.focus({ preventScroll: true });
   // The middle of the screen is clear of the header and of the buttons.
-  target.scrollIntoView?.({ block: 'center' });
+  target.scrollIntoView({ block: 'center' });
 }
 
 /** A draft being filled in: save it half done, or sign and submit it. */
