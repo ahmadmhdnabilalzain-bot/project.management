@@ -15,6 +15,10 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { DeviationCostController } from './deviation/deviation-cost.controller.js';
+import { DeviationCostService } from './deviation/deviation-cost.service.js';
+import { DeviationController } from './deviation/deviation.controller.js';
+import { DeviationService } from './deviation/deviation.service.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -32,7 +36,12 @@ import { VariationService } from './variation.service.js';
 /** Variations of a main contract (design `docs/design/variations-and-deviations.md`). */
 @Module({
   imports: [IdempotencyModule, WorkflowModule],
-  controllers: [VariationController, VariationMoneyController],
+  controllers: [
+    VariationController,
+    VariationMoneyController,
+    DeviationController,
+    DeviationCostController,
+  ],
   providers: [
     VariationPriceStore,
     {
@@ -105,6 +114,21 @@ import { VariationService } from './variation.service.js';
         records: VariationRecords,
         prices: VariationPriceStore,
       ) => new VariationMoneyService({ decisions, records, prices }),
+    },
+    {
+      provide: DeviationService,
+      inject: [VariationDecisions, VariationRecords, MoneyGuard],
+      useFactory: (
+        decisions: VariationDecisions,
+        records: VariationRecords,
+        moneyGuard: MoneyGuard,
+      ) => new DeviationService({ decisions, records, moneyGuard }),
+    },
+    {
+      provide: DeviationCostService,
+      inject: [VariationDecisions, VariationRecords],
+      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
+        new DeviationCostService({ decisions, records }),
     },
     {
       provide: VariationReads,

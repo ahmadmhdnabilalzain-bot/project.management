@@ -76,6 +76,8 @@ export const deviation = pgTable(
     conditions: text('conditions'),
     conditionsMetAt: timestamp('conditions_met_at', { withTimezone: true }),
     noAdjustmentReason: text('no_adjustment_reason'),
+    /** Why it was withdrawn or marked a duplicate. */
+    endReason: text('end_reason'),
     resultingVariationId: uuid('resulting_variation_id'),
     disciplineCode: text('discipline_code'),
     locationNodeId: uuid('location_node_id'),

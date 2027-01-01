@@ -26,6 +26,7 @@ CREATE TABLE "deviations" (
 	"conditions" text,
 	"conditions_met_at" timestamp with time zone,
 	"no_adjustment_reason" text,
+	"end_reason" text,
 	"resulting_variation_id" uuid,
 	"discipline_code" text,
 	"location_node_id" uuid,
@@ -82,8 +83,8 @@ CREATE UNIQUE INDEX "deviations_ref_uq" ON "deviations" USING btree ("tenant_id"
 CREATE INDEX "deviations_list_idx" ON "deviations" USING btree ("tenant_id","project_id","created_at","id");--> statement-breakpoint
 CREATE INDEX "deviations_location_idx" ON "deviations" USING btree ("tenant_id","project_id","location_node_id");--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "deviations" AS PERMISSIVE FOR ALL TO "pm_app" USING ("deviations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "deviations"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("deviations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "deviations"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "deviation_own_name" ON "deviations" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("deviations"."raised_by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and "deviations"."raised_by_participant_id" = nullif(current_setting('app.participant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "deviation_party_update" ON "deviations" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (case when "deviations"."raised_by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true when exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'engineer', 'pmc')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) then true else exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) end) WITH CHECK (case when "deviations"."raised_by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true when exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'engineer', 'pmc')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) then true else exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) end);--> statement-breakpoint
+CREATE POLICY "deviation_own_name" ON "deviations" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("deviations"."raised_by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and "deviations"."raised_by_participant_id" = nullif(current_setting('app.participant_id', true), '')::uuid and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
+CREATE POLICY "deviation_party_update" ON "deviations" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (case when "deviations"."raised_by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) when exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'engineer', 'pmc')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) then true else exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) end) WITH CHECK (case when "deviations"."raised_by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) when exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'engineer', 'pmc')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) then true else exists (select 1 from contract_party c where c.tenant_id = "deviations"."tenant_id" and c.contract_id = "deviations"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "deviations"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) end);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "deviation_commercial" AS PERMISSIVE FOR ALL TO "pm_app" USING ("deviation_commercial"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "deviation_commercial"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("deviation_commercial"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "deviation_commercial"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "con_contract_party" ON "deviation_commercial" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from contract_party c where c.tenant_id = "deviation_commercial"."tenant_id" and c.contract_id = "deviation_commercial"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid) and exists (select 1 from participants p where p.tenant_id = "deviation_commercial"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null)) WITH CHECK (exists (select 1 from contract_party c where c.tenant_id = "deviation_commercial"."tenant_id" and c.contract_id = "deviation_commercial"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid) and exists (select 1 from participants p where p.tenant_id = "deviation_commercial"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
 CREATE POLICY "con_money_side" ON "deviation_commercial" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from contract_party c where c.tenant_id = "deviation_commercial"."tenant_id" and c.contract_id = "deviation_commercial"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'contractor')) and exists (select 1 from participants p where p.tenant_id = "deviation_commercial"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null)) WITH CHECK (exists (select 1 from contract_party c where c.tenant_id = "deviation_commercial"."tenant_id" and c.contract_id = "deviation_commercial"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'contractor')) and exists (select 1 from participants p where p.tenant_id = "deviation_commercial"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
@@ -111,38 +112,36 @@ BEGIN
   IF OLD.status IN ('closed', 'withdrawn', 'superseded') THEN
     RAISE EXCEPTION 'an ended deviation is not changed' USING ERRCODE = 'check_violation';
   END IF;
-  IF NEW.status IS DISTINCT FROM OLD.status AND NOT (CASE OLD.status
-       WHEN 'raised' THEN NEW.status IN ('under_assessment', 'withdrawn', 'superseded')
-       WHEN 'under_assessment' THEN NEW.status IN ('awaiting_owner', 'accepted', 'rejected')
-       WHEN 'awaiting_owner' THEN NEW.status IN ('accepted', 'rejected')
-       WHEN 'accepted' THEN NEW.status IN ('ratified_as_variation', 'closed')
-       WHEN 'rejected' THEN NEW.status = 'closed'
-       WHEN 'ratified_as_variation' THEN NEW.status = 'closed'
+  -- This slice has no assessment: a finding is only taken back by its raiser, or marked a
+  -- duplicate by a consultant or the owner's manager on the contract. The assessment slice widens
+  -- this together with who may decide, and grants the decision columns then.
+  IF NEW.status IS DISTINCT FROM OLD.status AND NOT (OLD.status = 'raised' AND (CASE NEW.status
+       WHEN 'withdrawn' THEN
+         OLD.raised_by_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid
+       WHEN 'superseded' THEN EXISTS (
+         SELECT 1 FROM public.contract_party c
+          WHERE c.tenant_id = OLD.tenant_id AND c.contract_id = OLD.contract_id
+            AND c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid
+            AND c.role IN ('engineer', 'pmc'))
        ELSE false
-     END) THEN
+     END)) THEN
     RAISE EXCEPTION 'a deviation does not go that way' USING ERRCODE = 'check_violation';
   END IF;
-  IF OLD.ref IS NOT NULL AND NEW.ref IS DISTINCT FROM OLD.ref THEN
-    RAISE EXCEPTION 'a number is never changed' USING ERRCODE = 'check_violation';
+  IF NEW.end_reason IS DISTINCT FROM OLD.end_reason AND NEW.status IS NOT DISTINCT FROM OLD.status THEN
+    RAISE EXCEPTION 'a reason is given with the step' USING ERRCODE = 'check_violation';
   END IF;
-  -- What was found is said by the company that found it, and only before it is assessed.
-  IF (NEW.title_en, NEW.title_ar, NEW.description, NEW.lang, NEW.category, NEW.spec_section_ref,
-      NEW.affects_authority_approval, NEW.discipline_code, NEW.location_node_id)
+  -- What was found, and how grave it is, is said by the company that found it.
+  IF (NEW.title_en, NEW.title_ar, NEW.description, NEW.lang, NEW.category, NEW.severity,
+      NEW.spec_section_ref, NEW.affects_authority_approval, NEW.discipline_code,
+      NEW.location_node_id)
      IS DISTINCT FROM
-     (OLD.title_en, OLD.title_ar, OLD.description, OLD.lang, OLD.category, OLD.spec_section_ref,
-      OLD.affects_authority_approval, OLD.discipline_code, OLD.location_node_id)
-     AND NOT (OLD.status = 'raised'
-              AND OLD.raised_by_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)
+     (OLD.title_en, OLD.title_ar, OLD.description, OLD.lang, OLD.category, OLD.severity,
+      OLD.spec_section_ref, OLD.affects_authority_approval, OLD.discipline_code,
+      OLD.location_node_id)
+     AND OLD.raised_by_org_id IS DISTINCT FROM
+         nullif(current_setting('app.party_org_id', true), '')::uuid
   THEN
-    RAISE EXCEPTION 'only its raiser changes a finding, before assessment' USING ERRCODE = 'check_violation';
-  END IF;
-  IF NEW.severity IS DISTINCT FROM OLD.severity AND OLD.status NOT IN ('raised', 'under_assessment') THEN
-    RAISE EXCEPTION 'the severity is set at assessment' USING ERRCODE = 'check_violation';
-  END IF;
-  IF OLD.decided_at IS NOT NULL AND (NEW.decision, NEW.conditions, NEW.decided_at)
-     IS DISTINCT FROM (OLD.decision, OLD.conditions, OLD.decided_at)
-     AND NOT (NEW.status = 'ratified_as_variation' AND NEW.decided_at = OLD.decided_at) THEN
-    RAISE EXCEPTION 'a decision is not rewritten' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'only its raiser changes a finding' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD.has_cost AND NOT NEW.has_cost THEN
     RAISE EXCEPTION 'a cost is not unsaid' USING ERRCODE = 'check_violation';
@@ -170,6 +169,6 @@ REVOKE ALL ON FUNCTION "public"."deviations_mark_priced"() FROM PUBLIC;--> state
 CREATE TRIGGER "deviation_commercial_marks_priced" AFTER INSERT ON "deviation_commercial"
   FOR EACH ROW EXECUTE FUNCTION "public"."deviations_mark_priced"();--> statement-breakpoint
 GRANT SELECT, INSERT ON "deviations", "deviation_commercial" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("ref", "title_en", "title_ar", "description", "lang", "category", "severity", "spec_section_ref", "affects_authority_approval", "status", "has_cost", "owner_approval_required", "decision", "conditions", "conditions_met_at", "no_adjustment_reason", "resulting_variation_id", "discipline_code", "location_node_id", "workflow_instance_id", "decided_at", "updated_at", "row_version") ON "deviations" TO "pm_app";--> statement-breakpoint
+GRANT UPDATE ("title_en", "title_ar", "description", "lang", "category", "severity", "spec_section_ref", "affects_authority_approval", "status", "has_cost", "discipline_code", "location_node_id", "end_reason", "updated_at", "row_version") ON "deviations" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("currency", "cost_impact_minor", "contractor_share_minor", "notes", "updated_by_participant_id", "updated_at", "row_version") ON "deviation_commercial" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("owner_reserved_deviation_severities") ON "contract_approval_policies" TO "pm_app";

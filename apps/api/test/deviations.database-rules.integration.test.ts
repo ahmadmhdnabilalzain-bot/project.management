@@ -55,8 +55,7 @@ async function raised(author: PartyKey = 'mainContractor'): Promise<string> {
   return id;
 }
 
-const assess = (id: string) =>
-  rows('mainContractor', set(id, sql`status = 'under_assessment', ref = ${`DEV-${id}`}`));
+const withdraw = (id: string) => rows('mainContractor', set(id, sql`status = 'withdrawn'`));
 
 describe('the register row of a deviation', () => {
   it('is read by every party and starts as raised, under the name of its writer', async () => {
@@ -72,31 +71,37 @@ describe('the register row of a deviation', () => {
     );
   });
 
-  it('keeps the finding to its raiser, and only before it is assessed', async () => {
+  it('keeps the finding and its gravity to its raiser', async () => {
     const id = await raised('leadConsultant');
-    const reword = set(id, sql`title_en = 'Reworded'`);
-    expect(await refused('mainContractor', reword)).toBe(CHECK);
-    await rows('leadConsultant', reword);
-    await rows('leadConsultant', set(id, sql`status = 'under_assessment'`));
-    expect(await refused('leadConsultant', set(id, sql`title_en = 'Again'`))).toBe(CHECK);
-  });
-
-  it('goes only the ways of its lifecycle, and an ended one stays as it is', async () => {
-    const id = await raised();
-    for (const status of ['accepted', 'closed', 'awaiting_owner', 'ratified_as_variation']) {
-      expect(await refused('mainContractor', set(id, sql`status = ${status}`)), status).toBe(CHECK);
+    for (const change of [sql`title_en = 'Reworded'`, sql`severity = 'critical'`]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
+      await rows('leadConsultant', set(id, change));
     }
-    await rows('mainContractor', set(id, sql`status = 'withdrawn'`));
-    expect(await refused('mainContractor', set(id, sql`status = 'raised'`))).toBe(CHECK);
   });
 
-  it('keeps its number and its source', async () => {
+  it('is only withdrawn by its raiser, or marked a duplicate on the contract', async () => {
+    const id = await raised('leadConsultant');
+    expect(await refused('mainContractor', set(id, sql`status = 'withdrawn'`))).toBe(CHECK);
+    expect(await refused('mainContractor', set(id, sql`status = 'superseded'`))).toBe(CHECK);
+    await rows('supervision', set(id, sql`status = 'superseded', end_reason = 'Twice'`));
+    expect(await refused('leadConsultant', set(id, sql`status = 'raised'`))).toBe(CHECK);
+  });
+
+  it('is not assessed or decided by anybody yet', async () => {
     const id = await raised();
-    await assess(id);
-    expect(await refused('mainContractor', set(id, sql`ref = 'DEV-OTHER'`))).toBe(CHECK);
-    expect(await refused('mainContractor', set(id, sql`source_kind = 'value_engineering'`))).toBe(
-      DENIED,
-    );
+    for (const status of ['under_assessment', 'accepted', 'rejected', 'closed']) {
+      for (const who of ['mainContractor', 'supervision', 'developer'] as const) {
+        expect(await refused(who, set(id, sql`status = ${status}`)), status).toBe(CHECK);
+      }
+    }
+    for (const change of [
+      sql`ref = 'DEV-1'`,
+      sql`source_kind = 'value_engineering'`,
+      sql`owner_approval_required = false`,
+      sql`decision = 'accepted'`,
+    ]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(DENIED);
+    }
   });
 
   it('says there is a cost only when there is one', async () => {
@@ -131,12 +136,32 @@ describe('the cost row of a deviation', () => {
     }
   });
 
-  it('is no longer changed once the assessment has started', async () => {
+  it('is no longer changed once the deviation has ended', async () => {
     const id = await raised();
     await rows('mainContractor', insertCost(id, 'mainContractor'));
-    await assess(id);
+    await withdraw(id);
     const change = sql`update deviation_commercial set cost_impact_minor = 1
                        where deviation_id = ${id} returning deviation_id`;
     expect(await rows('mainContractor', change)).toEqual([]);
+  });
+});
+
+describe('a suspended party', () => {
+  it('neither raises a finding nor changes one it raised before', async () => {
+    const id = await raised('leadConsultant');
+    const status = (value: string) =>
+      world.postgres.adminPool.query(`update participants set status = $2 where id = $1`, [
+        PARTY.leadConsultant,
+        value,
+      ]);
+    await status('suspended');
+    try {
+      expect(await refused('leadConsultant', insertDeviation(randomUUID(), 'leadConsultant'))).toBe(
+        DENIED,
+      );
+      expect(await rows('leadConsultant', set(id, sql`title_en = 'Later'`))).toEqual([]);
+    } finally {
+      await status('active');
+    }
   });
 });

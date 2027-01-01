@@ -82,6 +82,18 @@ export type DeviationCategory = (typeof DEVIATION_CATEGORIES)[number];
 export const DEVIATION_SEVERITIES = ['minor', 'major', 'critical'] as const;
 export type DeviationSeverity = (typeof DEVIATION_SEVERITIES)[number];
 
+/** The kinds a person raises. The others come from the module that found them. */
+export const RAISABLE_DEVIATION_KINDS = [
+  'substitution_request',
+  'value_engineering',
+  'technical_query',
+  'sample_mismatch',
+] as const;
+export type RaisableDeviationKind = (typeof RAISABLE_DEVIATION_KINDS)[number];
+
+export const DEVIATION_ACTIONS = ['edit', 'withdraw', 'supersede'] as const;
+export type DeviationRegisterAction = (typeof DEVIATION_ACTIONS)[number];
+
 export const DEVIATION_STATUSES = [
   'raised',
   'under_assessment',

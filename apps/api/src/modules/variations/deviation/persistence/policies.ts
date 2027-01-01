@@ -11,7 +11,12 @@ import {
   currentParticipantId,
   currentPartyOrgId,
 } from '../../../../platform/database/schema/current-scope.js';
-import { activeContractorOf, activeReviewerOf, pmApp } from '../../../contracts/index.js';
+import {
+  activeContractorOf,
+  activeReviewerOf,
+  callerIsActive,
+  pmApp,
+} from '../../../contracts/index.js';
 
 interface RegisterColumns {
   readonly tenantId: AnyPgColumn;
@@ -25,13 +30,13 @@ export const ownNameOnDeviation = (table: RegisterColumns) =>
     as: 'restrictive',
     for: 'insert',
     to: pmApp,
-    withCheck: sql`${table.raisedByOrgId} = ${currentPartyOrgId} and ${table.raisedByParticipantId} = ${currentParticipantId}`,
+    withCheck: sql`${table.raisedByOrgId} = ${currentPartyOrgId} and ${table.raisedByParticipantId} = ${currentParticipantId} and ${callerIsActive(table)}`,
   });
 
 export const raiserOrPartyUpdates = (table: RegisterColumns) => {
   // CASE, not a disjunction: policies never use OR (RULINGS R9).
   // The contractor writes the flag that says a cost effect exists, on another's finding too.
-  const either = sql`case when ${table.raisedByOrgId} = ${currentPartyOrgId} then true when ${activeReviewerOf(table)} then true else ${activeContractorOf(table)} end`;
+  const either = sql`case when ${table.raisedByOrgId} = ${currentPartyOrgId} then ${callerIsActive(table)} when ${activeReviewerOf(table)} then true else ${activeContractorOf(table)} end`;
   return pgPolicy('deviation_party_update', {
     as: 'restrictive',
     for: 'update',
