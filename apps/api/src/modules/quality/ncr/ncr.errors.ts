@@ -57,3 +57,18 @@ export const ncrNotClosed = refused(
   QUALITY_PROBLEM_CODES.ncrNotClosed,
   'The report is not waiting for a check of effectiveness.',
 );
+
+export const ncrCostNotFound = (): DomainError =>
+  new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
+export const ncrHasNoContract = refused(
+  QUALITY_PROBLEM_CODES.ncrHasNoContract,
+  'There is no contract to hold a cost for this company.',
+);
+export const ncrHasContract = refused(
+  QUALITY_PROBLEM_CODES.ncrHasContract,
+  'This company has a contract: record the decision as its cost.',
+);
+export const ncrContractAmbiguous = refused(
+  QUALITY_PROBLEM_CODES.ncrContractAmbiguous,
+  'Name the contract: there is more than one with this company.',
+);

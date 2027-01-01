@@ -356,6 +356,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'NcrController.reinspection',
   'NcrController.respond',
   'NcrController.withdraw',
+  'NcrCostController.decide',
+  'NcrCostController.decideWithoutContract',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

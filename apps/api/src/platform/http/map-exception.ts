@@ -123,6 +123,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [QUALITY_PROBLEM_CODES.authorityInspectionNotOpen]: 'Authority Inspection Not Open',
   [QUALITY_PROBLEM_CODES.authorityActionNotOpen]: 'Authority Action Not Open',
   [QUALITY_PROBLEM_CODES.ncrHasNoContract]: 'NCR Has No Contract',
+  [QUALITY_PROBLEM_CODES.ncrHasContract]: 'NCR Has A Contract',
+  [QUALITY_PROBLEM_CODES.ncrContractAmbiguous]: 'NCR Contract Not Named',
   [QUALITY_PROBLEM_CODES.ncrNotOpen]: 'NCR Not Open',
   [QUALITY_PROBLEM_CODES.ncrNotDraft]: 'NCR Not Draft',
   [QUALITY_PROBLEM_CODES.ncrNotIssued]: 'NCR Not Issued',

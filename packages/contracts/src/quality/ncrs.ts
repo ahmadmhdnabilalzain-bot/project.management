@@ -190,6 +190,10 @@ export const ncrDetailSchema = ncrSummarySchema.extend({
   closedAt: instant.nullable(),
   effectivenessCheckedAt: instant.nullable(),
   effectivenessNote: z.string().nullable(),
+  /** The decision taken where there is no contract to hold a cost. */
+  noContractBasis: z.enum(NCR_NO_CONTRACT_BASES).nullable(),
+  noContractReason: z.string().nullable(),
+  costDecidedAt: instant.nullable(),
   /** The step the action is accepted or sent back on, for whoever may decide it. */
   openStep: z.object({ stepId: z.uuid(), rowVersion: z.number().int() }).nullable(),
 });

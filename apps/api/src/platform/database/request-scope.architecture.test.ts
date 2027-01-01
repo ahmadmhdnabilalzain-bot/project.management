@@ -155,6 +155,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/quality/ncr/ncr.describe.ts',
   // Non-conformance reports: the scope of the request, as the guard built it from the seat.
   'modules/quality/ncr/ncr.controller.ts',
+  'modules/quality/ncr/ncr-cost.controller.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
   'modules/signatures/services/step-challenge.commands.ts',

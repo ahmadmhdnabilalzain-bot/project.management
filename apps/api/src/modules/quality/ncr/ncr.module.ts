@@ -16,6 +16,9 @@ import { InspectionRepository } from '../inspections/inspection.repository.js';
 import { InspectionReviewers } from '../inspections/inspection.reviewers.js';
 import { PlatformQualityNumbering } from '../quality.numbering.js';
 import { NcrCloseService } from './ncr-close.service.js';
+import { NcrCostController } from './ncr-cost.controller.js';
+import { NcrCostRepository } from './ncr-cost.repository.js';
+import { NcrCostService } from './ncr-cost.service.js';
 import { NcrDraftService } from './ncr-draft.service.js';
 import { NcrResponseService } from './ncr-response.service.js';
 import { NcrActions } from './ncr.actions.js';
@@ -32,7 +35,7 @@ const reviewers = () => new InspectionReviewers(new ParticipationRepository());
 /** Non-conformance reports (design `docs/design/04-quality.md` §2.6, §3.3). */
 @Module({
   imports: [IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [NcrController],
+  controllers: [NcrController, NcrCostController],
   providers: [
     { provide: NcrRepository, useFactory: () => new NcrRepository() },
     {
@@ -98,12 +101,25 @@ const reviewers = () => new InspectionReviewers(new ParticipationRepository());
         }),
     },
     {
+      provide: NcrCostService,
+      inject: [NcrReads, NcrWrites, MoneyGuard],
+      useFactory: (reads: NcrReads, writes: NcrWrites, moneyGuard: MoneyGuard) =>
+        new NcrCostService({
+          costs: new NcrCostRepository(),
+          reads,
+          writes,
+          moneyGuard,
+          clock: systemClock,
+        }),
+    },
+    {
       provide: NcrCloseService,
       inject: [NcrRepository, NcrWrites, MoneyGuard],
       useFactory: (repository: NcrRepository, writes: NcrWrites, moneyGuard: MoneyGuard) =>
         new NcrCloseService({
           repository,
           writes,
+          costs: new NcrCostRepository(),
           inspections: new InspectionRepository(),
           moneyGuard,
           outbox: new Outbox(),

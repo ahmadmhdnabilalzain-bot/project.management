@@ -110,6 +110,9 @@ export class NcrReads {
       closedAt: iso(ncr.closedAt),
       effectivenessCheckedAt: iso(ncr.effectivenessCheckedAt),
       effectivenessNote: ncr.effectivenessNote,
+      noContractBasis: ncr.noContractBasis as NcrDetail['noContractBasis'],
+      noContractReason: ncr.noContractReason,
+      costDecidedAt: iso(ncr.costDecidedAt),
       openStep,
     };
   }
