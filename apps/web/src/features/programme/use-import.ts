@@ -5,6 +5,7 @@ import {
   applyProgrammeImportRoute,
   createProgrammeImportRoute,
   listAttachmentsRoute,
+  type ProgrammeCodePage,
   type ProgrammeImport,
 } from '@pm/contracts';
 import { useMutation } from '@tanstack/react-query';
@@ -60,10 +61,12 @@ export function useImportFile(scope: ProjectScope, projectId: string) {
       readonly file: File;
       readonly defaultWbsNodeId: string;
       readonly version: number;
+      /** For an XER whose encoding the server could not tell. */
+      readonly codePage?: ProgrammeCodePage | undefined;
     }): Promise<ProgrammeImport> => {
-      const { file, defaultWbsNodeId, version } = input;
+      const { file, defaultWbsNodeId, version, codePage } = input;
       const format = /\.xml$/i.test(file.name) ? 'xml' : 'xer';
-      const operation = [file.name, file.size, file.lastModified, version];
+      const operation = [file.name, file.size, file.lastModified, version, codePage ?? ''];
       setStep('sending');
       const opened = await client.call(createProgrammeImportRoute, {
         params: { projectId },
@@ -94,7 +97,11 @@ export function useImportFile(scope: ProjectScope, projectId: string) {
       setStep('applying');
       const applied = await client.call(applyProgrammeImportRoute, {
         params: { projectId, importId },
-        body: { attachmentId: attached.id, defaultWbsNodeId },
+        body: {
+          attachmentId: attached.id,
+          defaultWbsNodeId,
+          ...(codePage === undefined ? {} : { codePage }),
+        },
         ifMatch: version,
         idempotencyKey: keyFor(['apply', ...operation, defaultWbsNodeId]),
       });

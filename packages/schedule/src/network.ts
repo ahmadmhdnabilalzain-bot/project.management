@@ -68,7 +68,9 @@ function statusOf(activity: ActivityInput, dataDay: number | null): Node['status
     }
   }
   if (kind !== 'task') {
-    const reached = kind === 'start_milestone' ? start : finish;
+    const [reached, other] = kind === 'start_milestone' ? [start, finish] : [finish, start];
+    if (other !== null)
+      refuse('A start milestone is reached by a start, a finish one by a finish.');
     return reached === null ? 'planned' : 'done';
   }
   if (finish !== null) {

@@ -1,20 +1,48 @@
 /** What the activity dialog holds, and the change it sends. Pure. */
-import type {
-  ChangeProgramme,
-  Programme,
-  ProgrammeActivity,
-  ProgrammeActivityInput,
-  ProgrammeLink,
+import {
+  type ChangeProgramme,
+  CONSTRAINT_TYPES,
+  type ConstraintSlots,
+  type ConstraintType,
+  isAllowedConstraints,
+  NO_CONSTRAINTS,
+  type Programme,
+  type ProgrammeActivity,
+  type ProgrammeActivityInput,
+  type ProgrammeLink,
 } from '@pm/contracts';
 
-export const CONSTRAINTS = [
-  'startNoEarlierThan',
-  'startNoLaterThan',
-  'finishNoEarlierThan',
-  'finishNoLaterThan',
-] as const;
+type DateField = 'constraintDate' | 'constraint2Date' | 'actualStart' | 'actualFinish';
 
-type DateField = (typeof CONSTRAINTS)[number] | 'actualStart' | 'actualFinish';
+/** What may stand as the second limit beside this first one. */
+export const secondaryTypesOf = (primary: string): ConstraintType[] =>
+  CONSTRAINT_TYPES.filter((second) =>
+    isAllowedConstraints({
+      constraintType: typeOf(primary),
+      constraintDate: ANY_DAY,
+      constraint2Type: second,
+      constraint2Date: ANY_DAY,
+    }),
+  );
+
+/** Only the types decide which pair is allowed. */
+const ANY_DAY = '2000-01-01';
+
+const typeOf = (text: string): ConstraintType | null =>
+  CONSTRAINT_TYPES.find((type) => type === text) ?? null;
+
+/** The two slots as the form states them; a second one that no longer fits is left out. */
+function constraintsOf(values: Values): ConstraintSlots {
+  const first = typeOf(values.constraintType);
+  if (first === null) return NO_CONSTRAINTS;
+  const second = secondaryTypesOf(first).find((type) => type === values.constraint2Type) ?? null;
+  return {
+    constraintType: first,
+    constraintDate: orNull(values.constraintDate),
+    constraint2Type: second,
+    constraint2Date: second === null ? null : orNull(values.constraint2Date),
+  };
+}
 
 export type Values = Record<
   | 'code'
@@ -24,6 +52,8 @@ export type Values = Record<
   | 'remainingDays'
   | 'wbsNodeId'
   | 'calendarId'
+  | 'constraintType'
+  | 'constraint2Type'
   | DateField,
   string
 > & { kind: ProgrammeActivity['kind'] };
@@ -46,10 +76,10 @@ export const valuesOf = (
   remainingDays: activity?.remainingDays?.toString() ?? '',
   wbsNodeId: activity?.wbsNodeId ?? defaults.wbsNodeId,
   calendarId: activity?.calendarId ?? defaults.calendarId,
-  startNoEarlierThan: activity?.startNoEarlierThan ?? '',
-  startNoLaterThan: activity?.startNoLaterThan ?? '',
-  finishNoEarlierThan: activity?.finishNoEarlierThan ?? '',
-  finishNoLaterThan: activity?.finishNoLaterThan ?? '',
+  constraintType: activity?.constraintType ?? '',
+  constraintDate: activity?.constraintDate ?? '',
+  constraint2Type: activity?.constraint2Type ?? '',
+  constraint2Date: activity?.constraint2Date ?? '',
   actualStart: activity?.actualStart ?? '',
   actualFinish: activity?.actualFinish ?? '',
 });
@@ -81,6 +111,10 @@ export function errorsOf(values: Values): Partial<Record<keyof Values, FieldErro
   if (values.remainingDays !== '' && !(whole(values.remainingDays) && +values.remainingDays >= 0)) {
     errors.remainingDays = 'number';
   }
+  const { constraintType, constraintDate, constraint2Type, constraint2Date } =
+    constraintsOf(values);
+  if (constraintType !== null && constraintDate === null) errors.constraintDate = 'required';
+  if (constraint2Type !== null && constraint2Date === null) errors.constraint2Date = 'required';
   return errors;
 }
 
@@ -100,10 +134,7 @@ function activityOf(
     kind: values.kind,
     durationDays: values.kind === 'task' ? Number(values.durationDays) : 0,
     calendarId: values.calendarId,
-    startNoEarlierThan: orNull(values.startNoEarlierThan),
-    startNoLaterThan: orNull(values.startNoLaterThan),
-    finishNoEarlierThan: orNull(values.finishNoEarlierThan),
-    finishNoLaterThan: orNull(values.finishNoLaterThan),
+    ...constraintsOf(values),
     actualStart: orNull(values.actualStart),
     actualFinish: orNull(values.actualFinish),
     remainingDays: values.remainingDays === '' ? null : Number(values.remainingDays),

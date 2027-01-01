@@ -5,12 +5,15 @@ import {
   foreignKey,
   integer,
   jsonb,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { currentPartyOrgId } from './current-scope.js';
+import { organisations } from './organisations.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -20,6 +23,8 @@ export const programmeImport = pgTable(
   {
     tenantId: uuid('tenant_id').notNull(),
     projectId: uuid('project_id').notNull(),
+    /** The company that uploaded it: its file holds costs and rates, so it alone reads it. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
     id: uuid('id').notNull().defaultRandom(),
     format: text('format').notNull(),
     status: text('status').notNull().default('awaiting_file'),
@@ -52,6 +57,18 @@ export const programmeImport = pgTable(
       sql`${table.status} in ('awaiting_file', 'invalid', 'applied')`,
     ),
     check('programme_import_report_size', sql`octet_length(${table.report}::text) <= 262144`),
+    foreignKey({
+      name: 'programme_import_owner_org_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
     projectScopePolicy(table),
+    pgPolicy('prv_owner_org', {
+      as: 'restrictive',
+      for: 'all',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    }),
   ],
 ).enableRLS();

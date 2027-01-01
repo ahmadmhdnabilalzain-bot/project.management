@@ -33,6 +33,26 @@ const activity = (key: string, wbsKey: string | null, more: Partial<FileActivity
   ...more,
 });
 
+const DATED = {
+  earlyStart: '2027-01-04',
+  earlyFinish: '2027-01-06',
+  lateStart: '2027-01-04',
+  lateFinish: '2027-01-06',
+  totalFloatDays: 0,
+};
+const EMPTY: Programme = {
+  projectId: uuid(1),
+  rowVersion: 1,
+  projectStart: '2027-01-04',
+  dataDate: null,
+  mustFinishBy: null,
+  lagCalendar: 'predecessor',
+  projectFinish: null,
+  calendars: [],
+  activities: [],
+  links: [],
+};
+
 const file = (more: Partial<FileProgramme>): FileProgramme => ({
   projectStart: '2027-01-04',
   dataDate: null,
@@ -90,6 +110,51 @@ describe('where an imported activity goes', () => {
 
   it('ends at a breakdown that goes round in a circle', () => {
     expect(nodesOf([node('10', '20', 'X'), node('20', '10', 'Y')], [])).toBe(REST);
+  });
+});
+
+describe('the constraints of an imported activity', () => {
+  /** "Start on" and "finish no later than": three limits, which two constraints cannot hold. */
+  const THREE = {
+    startNoEarlierThan: '2027-01-05',
+    startNoLaterThan: '2027-01-05',
+    finishNoLaterThan: '2027-02-01',
+  };
+  const imported = () =>
+    fromFileProgramme(file({ activities: [activity('1', null, THREE)] }), [], REST, ids());
+
+  it('go into the two slots, and what does not fit is reported', () => {
+    const { activities, warnings } = imported();
+    expect(activities[0]).toMatchObject({
+      constraintType: 'startOn',
+      constraintDate: '2027-01-05',
+      constraint2Type: null,
+    });
+    expect(warnings).toContainEqual({ code: 'CONSTRAINT_UNSUPPORTED', ref: 'A1' });
+  });
+
+  it("stay the file's own in a write-back while the planner did not change them", () => {
+    const [input] = imported().activities;
+    if (input === undefined) throw new Error('No activity.');
+    const written = (constraints: object) => {
+      const held = { ...input, ...constraints, status: 'planned' as const, ...DATED };
+      const programme: Programme = {
+        ...EMPTY,
+        activities: [{ ...held, freeFloatDays: 0, critical: true }],
+      };
+      const mapping = {
+        activities: { [input.id]: { key: '100', wbsKey: null, nodeId: REST } },
+        calendars: {},
+        dates: {},
+      };
+      const original = { wbs: [], activities: [activity('100', null, THREE)] };
+      return toImportedProgramme(programme, [], mapping, original, 'xer').programme.activities[0];
+    };
+    expect(written({})).toMatchObject(THREE);
+    expect(written({ constraintDate: '2027-01-06' })).toMatchObject({
+      startNoEarlierThan: '2027-01-06',
+      finishNoLaterThan: null,
+    });
   });
 });
 
@@ -152,10 +217,10 @@ describe('the programme in the ids of its file', () => {
         kind: 'task',
         durationDays: 3,
         calendarId: uuid(20),
-        startNoEarlierThan: null,
-        startNoLaterThan: null,
-        finishNoEarlierThan: null,
-        finishNoLaterThan: null,
+        constraintType: null,
+        constraintDate: null,
+        constraint2Type: null,
+        constraint2Date: null,
         actualStart: null,
         actualFinish: null,
         remainingDays: null,
@@ -173,14 +238,17 @@ describe('the programme in the ids of its file', () => {
     calendars: { [uuid(20)]: '1' },
     dates: { [uuid(10)]: datesOf(dated) },
   };
-  const original = { wbs: [node('10', null, 'ROOT'), node('20', '10', 'SUB')] };
+  const original = {
+    wbs: [node('10', null, 'ROOT'), node('20', '10', 'SUB')],
+    activities: [activity('100', '20')],
+  };
   const nodes = [
     { id: ROOT, parentId: null, code: 'ROOT', nameEn: 'Tower' },
     { id: SUB, parentId: ROOT, code: 'SUB', nameEn: 'Substructure' },
   ];
 
   it('keeps the file node and hands over no date while nothing changed', () => {
-    const back = toImportedProgramme(programme(ROOT), nodes, mapping, original);
+    const back = toImportedProgramme(programme(ROOT), nodes, mapping, original, 'xer');
     expect(back.programme.activities[0]).toMatchObject({
       key: '100',
       wbsKey: '20',
@@ -191,7 +259,7 @@ describe('the programme in the ids of its file', () => {
   });
 
   it('adds the node a moved activity went to, with the nodes above it', () => {
-    const back = toImportedProgramme(programme(SUB), nodes, mapping, original);
+    const back = toImportedProgramme(programme(SUB), nodes, mapping, original, 'xer');
     expect(back.programme.activities[0]?.wbsKey).toBe(SUB);
     expect(back.programme.wbs.map((n) => n.key)).toEqual(['10', '20', ROOT, SUB]);
   });

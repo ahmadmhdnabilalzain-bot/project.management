@@ -35,10 +35,10 @@ export function programmeActivity(
     kind: 'task',
     durationDays: 5,
     calendarId: id('0c001'),
-    startNoEarlierThan: null,
-    startNoLaterThan: null,
-    finishNoEarlierThan: null,
-    finishNoLaterThan: null,
+    constraintType: null,
+    constraintDate: null,
+    constraint2Type: null,
+    constraint2Date: null,
     actualStart: null,
     actualFinish: null,
     remainingDays: null,
@@ -92,9 +92,16 @@ export interface FakeProgramme {
   /** `null`: not started. */
   readonly programme?: Programme | null;
   readonly imports?: readonly ProgrammeImport[];
+  /** What opening and applying an import answer, with a file that passes the scan. */
+  readonly importResult?: ProgrammeImport;
+  /** Headers of every downloaded file. */
+  readonly fileHeaders?: Readonly<Record<string, string>>;
   /** Makes every change fail; reading still works. */
   readonly refuseChanges?: Error;
 }
+
+/** The attachment id of a file uploaded to an import. */
+export const UPLOADED = 'uploaded';
 
 export function fakeProgramme(server: FakeProgramme = {}) {
   const current = server.programme === undefined ? programme() : server.programme;
@@ -110,9 +117,10 @@ export function fakeProgramme(server: FakeProgramme = {}) {
       case listProgrammeImportsRoute.operationId:
         return answer(200, { imports: server.imports ?? [] });
       case listAttachmentsRoute.operationId:
-        return answer(200, { items: [], nextCursor: null });
+        return answer(200, { items: [{ id: UPLOADED, status: 'clean' }], nextCursor: null });
       case createProgrammeImportRoute.operationId:
       case applyProgrammeImportRoute.operationId:
+        return answer(200, server.importResult);
       case createProgrammeRoute.operationId:
       case changeProgrammeRoute.operationId:
         if (server.refuseChanges) return Promise.reject(server.refuseChanges);
@@ -125,6 +133,8 @@ export function fakeProgramme(server: FakeProgramme = {}) {
         return Promise.reject(new Error(`The fake programme has no ${route.operationId}.`));
     }
   });
-  const file = vi.fn(() => Promise.resolve({ blob: new Blob(['x']), headers: new Headers() }));
+  const file = vi.fn(() =>
+    Promise.resolve({ blob: new Blob(['x']), headers: new Headers(server.fileHeaders) }),
+  );
   return { client: { call, file } as unknown as ApiClient, call, file };
 }

@@ -237,6 +237,8 @@ const PARTY_BINDING_FILES = [
   'platform/database/scope-transaction.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/forms/idempotent-create.ts',
+  // The same, for the imports, which are the uploading company's own.
+  'modules/programme/programme.caller.ts',
   // Gives the idempotency service the principal's organisation, never one from the request.
   'modules/document-control/register/drawing.controller.ts',
   // Binds the organisation of the principal, never one from the request.

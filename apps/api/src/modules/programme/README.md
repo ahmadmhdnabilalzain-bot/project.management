@@ -10,9 +10,21 @@ and critical path. Design: `docs/design/programme.md`.
 | `programme.state.ts`      | A change applied to a programme, and its calculation. Pure |
 | `programme.repository.ts` | All SQL                                                    |
 | `programme.errors.ts`     | The refusals, and those of the calculation mapped to them  |
+| `programme.writer.ts`     | Calendars and the rows that differ                         |
+| `import.*.ts`             | Import of a programme file and writing it back             |
+| `programme.file.ts`       | The programme as a file built from modelled values         |
 
 The calculation itself is `@pm/schedule`. The module requires `progress`: it reuses its plan
 resource, so the programme is read and written by the same companies as the baseline.
 
 A change is all or nothing: the programme row is locked, the next state is calculated in memory,
 and only rows that differ are written.
+
+## Files
+
+- Only the company that owns the programme imports, and it alone writes a file back: the stored
+  file may hold costs. The import record is private to the uploading company (PRV), and the file is
+  reached only through it.
+- A file is taken whole or not at all; the report names places and codes, never text of the file.
+- Project XML holds one constraint, so the primary one is written and the response header
+  `x-pm-constraints-not-kept` names the activities that had a second.

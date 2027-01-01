@@ -10,6 +10,7 @@ import {
   type ProgrammeImportReport,
   type ProgrammeLink,
   programmeLinkSchema,
+  slotsOf,
 } from '@pm/contracts';
 import type { FileActivity, FileProgramme } from '@pm/schedule-files';
 import type { ImportMapping } from './import.mapping.js';
@@ -87,9 +88,12 @@ export function fromFileProgramme(
     if (matched === undefined) unmatched.add(activity.wbsKey ?? '');
     const nodeId = matched ?? defaultNodeId;
     placed[id] = { key: activity.key, wbsKey: activity.wbsKey, nodeId };
-    const parsed = programmeActivityInputSchema.safeParse(
-      activityOf(id, nodeId, calendarIds.get(activity.calendarKey), activity),
-    );
+    const { slots, dropped } = slotsOf(activity);
+    if (dropped) warnings.push({ code: 'CONSTRAINT_UNSUPPORTED', ref: shownRef(activity.code) });
+    const parsed = programmeActivityInputSchema.safeParse({
+      ...activityOf(id, nodeId, calendarIds.get(activity.calendarKey), activity),
+      ...slots,
+    });
     if (!parsed.success) refuse('activity', activity.key, parsed.error.issues);
     return parsed.success ? [parsed.data] : [];
   });
@@ -142,10 +146,6 @@ const activityOf = (
   kind: activity.kind,
   durationDays: activity.durationDays,
   calendarId,
-  startNoEarlierThan: activity.startNoEarlierThan,
-  startNoLaterThan: activity.startNoLaterThan,
-  finishNoEarlierThan: activity.finishNoEarlierThan,
-  finishNoLaterThan: activity.finishNoLaterThan,
   actualStart: activity.actualStart,
   actualFinish: activity.actualFinish,
   remainingDays: activity.remainingDays,

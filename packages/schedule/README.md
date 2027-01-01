@@ -13,5 +13,7 @@ the same `schedule(input)`.
 | `backward.ts` | Late dates and free float                                       |
 | `schedule.ts` | The entry point and the floats                                  |
 
-A refusal is a `ScheduleError` with a code and the activities to look at. About 20 000
-activities and 60 000 links take under half a second on a build machine.
+A refusal is a `ScheduleError` with a code and the activities to look at.
+
+Measured: 20 000 activities and 60 000 links, five runs in one process, took 0.29 to 0.50 s on
+Node 22 with four cores.

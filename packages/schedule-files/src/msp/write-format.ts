@@ -17,6 +17,7 @@ export const TASK_ORDER = [
   'Duration',
   'Milestone',
   'Summary',
+  'PercentComplete',
   'ActualStart',
   'ActualFinish',
   'RemainingDuration',

@@ -11,6 +11,7 @@ import type {
   ProgrammeImportReport,
 } from '@pm/contracts';
 import {
+  type CodePage,
   type FileProgramme,
   readMspXml,
   readXer,
@@ -38,7 +39,12 @@ export interface Applied {
   readonly rowVersion: number;
 }
 
-const READERS = { xer: readXer, xml: readMspXml } as const;
+/** Project XML names its own code page; an XER may need the caller to. */
+const read = (
+  format: 'xer' | 'xml',
+  bytes: Uint8Array,
+  codePage: CodePage | undefined,
+): FileProgramme => (format === 'xer' ? readXer(bytes, { codePage }) : readMspXml(bytes));
 
 const formatOf = (row: ProgrammeImportRow): 'xer' | 'xml' => (row.format === 'xml' ? 'xml' : 'xer');
 
@@ -81,16 +87,23 @@ export class ProgrammeImportService {
     input: CreateProgrammeImport,
   ): Promise<ProgrammeImport> {
     await this.deps.programmes.assertMayWrite(tx, caller, projectId);
+    await this.deps.programmes.assertOwns(tx, caller, projectId);
     const row = await this.deps.imports.insert(tx, {
       tenantId: caller.tenantId,
       projectId,
+      ownerOrgId: caller.orgId,
       format: input.format,
       createdBy: caller.userId,
     });
     return toImport(row);
   }
 
-  async list(tx: TenantTransaction, projectId: string): Promise<ProgrammeImportList> {
+  async list(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+  ): Promise<ProgrammeImportList> {
+    await this.deps.programmes.assertOwns(tx, caller, projectId);
     const rows = await this.deps.imports.latestApplied(tx, projectId);
     return { imports: rows.map(toImport) };
   }
@@ -169,7 +182,7 @@ export class ProgrammeImportService {
     });
     let file: FileProgramme;
     try {
-      file = READERS[formatOf(row)](bytes);
+      file = read(formatOf(row), bytes, input.codePage);
     } catch (error) {
       if (!(error instanceof ScheduleFileError)) throw error;
       const faults = error.faults.map((fault) => ({ ...fault, ref: shownRef(fault.ref) }));
@@ -198,7 +211,7 @@ export class ProgrammeImportService {
           links: imported.links.length,
           warnings,
         }),
-        mapping: { ...imported.mapping, dates },
+        mapping: { ...imported.mapping, dates, codePage: input.codePage },
         rowVersion: saved.rowVersion,
       };
     } catch (error) {
@@ -209,7 +222,7 @@ export class ProgrammeImportService {
   }
 
   /** What an export of the imported file needs from the database. */
-  async forExport(tx: TenantTransaction, projectId: string, id: string) {
+  async forExport(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string, id: string) {
     const row = await this.require(tx, projectId, id);
     if (row.status !== 'applied') {
       throw new ProgrammeError('fileUnusable', 'Only an applied import can be written back.');
@@ -217,7 +230,7 @@ export class ProgrammeImportService {
     return {
       format: formatOf(row),
       mapping: row.mapping as ImportMapping,
-      ...(await this.deps.programmes.forExport(tx, projectId)),
+      ...(await this.deps.programmes.forExport(tx, caller, projectId)),
     };
   }
 
@@ -227,10 +240,12 @@ export class ProgrammeImportService {
     original: Uint8Array,
   ): Uint8Array {
     const { format, mapping, programme, nodes } = source;
+    const { codePage } = mapping;
     try {
-      const target = toImportedProgramme(programme, nodes, mapping, READERS[format](original));
+      const was = read(format, original, codePage);
+      const target = toImportedProgramme(programme, nodes, mapping, was, format);
       return format === 'xer'
-        ? writeXer({ original, ...target })
+        ? writeXer({ original, codePage, ...target })
         : writeMspXml({ original, ...target }).bytes;
     } catch (error) {
       if (!(error instanceof ScheduleFileError) || error.code !== 'FILE_CANNOT_HOLD') throw error;

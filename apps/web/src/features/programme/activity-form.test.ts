@@ -1,6 +1,6 @@
 import type { Programme, ProgrammeActivity } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { changeOf, errorsOf, predecessorsOf, valuesOf } from './activity-form';
+import { changeOf, errorsOf, predecessorsOf, secondaryTypesOf, valuesOf } from './activity-form';
 
 const defaults = { wbsNodeId: 'n', calendarId: 'c' };
 const empty = valuesOf(undefined, defaults);
@@ -57,5 +57,49 @@ describe('the activity form', () => {
     ]);
     expect(change.removeLinks).toEqual([{ predecessorId: 'y', successorId: 'a', type: 'SS' }]);
     expect(change.upsertActivities?.[0]?.responsibleOrgId).toBe('org');
+  });
+});
+
+describe('the two date limits', () => {
+  const sent = (limits: Partial<typeof filled>) =>
+    changeOf(programme, undefined, 'new', { ...filled, ...limits }, []).upsertActivities?.[0];
+  const first = { constraintType: 'startNoEarlierThan', constraintDate: '2027-01-05' };
+  const second = { constraint2Type: 'finishNoLaterThan', constraint2Date: '2027-02-01' };
+
+  it('are sent as chosen, and as nothing when not chosen', () => {
+    expect(sent({ ...first, ...second })).toMatchObject({ ...first, ...second });
+    expect(sent({ constraintDate: '2027-01-05' })).toMatchObject({
+      constraintType: null,
+      constraintDate: null,
+      constraint2Type: null,
+      constraint2Date: null,
+    });
+  });
+
+  it('offer as second only what can stand beside the first', () => {
+    expect(secondaryTypesOf('')).toEqual([]);
+    expect(secondaryTypesOf('startOn')).toEqual([]);
+    expect(secondaryTypesOf('startNoEarlierThan')).toEqual([
+      'startNoLaterThan',
+      'finishNoLaterThan',
+    ]);
+  });
+
+  it('leave out a second one that the first no longer allows', () => {
+    expect(sent({ ...first, ...second, constraintType: 'finishOn' })).toMatchObject({
+      constraintType: 'finishOn',
+      constraint2Type: null,
+      constraint2Date: null,
+    });
+  });
+
+  it('need a date each', () => {
+    expect(
+      errorsOf({
+        ...filled,
+        constraintType: 'startNoEarlierThan',
+        constraint2Type: 'finishNoLaterThan',
+      }),
+    ).toEqual({ constraintDate: 'required', constraint2Date: 'required' });
   });
 });

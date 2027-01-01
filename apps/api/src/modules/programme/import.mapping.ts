@@ -1,5 +1,9 @@
 /** What an import keeps so that the same file can be written back. */
+import type { CodePage } from '@pm/schedule-files';
+
 export interface ImportMapping {
+  /** The code page the caller named for the file, when it could not be told. */
+  readonly codePage?: CodePage | undefined;
   /** Activity id to the file's ids and the node it was put under. */
   readonly activities: Readonly<
     Record<

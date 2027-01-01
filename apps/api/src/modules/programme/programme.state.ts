@@ -2,13 +2,16 @@
  * A programme in memory, and a change applied to it. Pure: the service loads the state, changes
  * it, calculates it and writes what differs.
  */
-import type {
-  ChangeProgramme,
-  Programme,
-  ProgrammeActivity,
-  ProgrammeActivityInput,
-  ProgrammeCalendar,
-  ProgrammeLink,
+import {
+  type ChangeProgramme,
+  type DateLimits,
+  isAllowedConstraints,
+  limitsOf,
+  type Programme,
+  type ProgrammeActivity,
+  type ProgrammeActivityInput,
+  type ProgrammeCalendar,
+  type ProgrammeLink,
 } from '@pm/contracts';
 import { schedule, type ActivityInput, type ScheduleInput } from '@pm/schedule';
 import { ProgrammeError, refusalOf } from './programme.errors.js';
@@ -33,6 +36,14 @@ export interface Calculated {
 
 export const linkKey = (link: Pick<ProgrammeLink, 'predecessorId' | 'successorId' | 'type'>) =>
   `${link.predecessorId}/${link.successorId}/${link.type}`;
+
+/** A programme with nothing in it yet. */
+export const emptyState = (projectStart: string): ProgrammeState => ({
+  settings: { projectStart, dataDate: null, mustFinishBy: null, lagCalendar: 'predecessor' },
+  calendars: new Map(),
+  activities: new Map(),
+  links: new Map(),
+});
 
 /** The state after the change. Removals first, so an id may be removed and added at once. */
 export function applyChange(state: ProgrammeState, change: ChangeProgramme): ProgrammeState {
@@ -72,11 +83,19 @@ function assertConsistent(
       });
     }
     codes.add(activity.code);
+    if (!isAllowedConstraints(activity)) {
+      throw new ProgrammeError('activityInvalid', 'The two constraints do not go together.', {
+        clientParams: { activities: activity.code },
+      });
+    }
   }
 }
 
 const optional = <K extends string>(key: K, value: string | null): Partial<Record<K, string>> =>
   value === null ? {} : ({ [key]: value } as Record<K, string>);
+
+const statedLimits = (limits: DateLimits): Partial<ActivityInput> =>
+  Object.fromEntries(Object.entries(limits).filter(([, date]) => date !== null));
 
 function inputOf(activity: ProgrammeActivityInput): ActivityInput {
   return {
@@ -84,10 +103,7 @@ function inputOf(activity: ProgrammeActivityInput): ActivityInput {
     kind: activity.kind,
     duration: activity.durationDays,
     calendarId: activity.calendarId,
-    ...optional('startNoEarlierThan', activity.startNoEarlierThan),
-    ...optional('startNoLaterThan', activity.startNoLaterThan),
-    ...optional('finishNoEarlierThan', activity.finishNoEarlierThan),
-    ...optional('finishNoLaterThan', activity.finishNoLaterThan),
+    ...statedLimits(limitsOf(activity)),
     ...optional('actualStart', activity.actualStart),
     ...optional('actualFinish', activity.actualFinish),
     ...(activity.remainingDays === null ? {} : { remainingDuration: activity.remainingDays }),

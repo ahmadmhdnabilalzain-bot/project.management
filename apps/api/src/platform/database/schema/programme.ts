@@ -16,6 +16,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { calendar } from './calendar.js';
+import { organisations } from './organisations.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
@@ -31,6 +32,8 @@ export const programme = pgTable(
   'programme',
   {
     ...scope,
+    /** The main contractor that started it; only this company writes it. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
     projectStart: date('project_start').notNull(),
     dataDate: date('data_date'),
     mustFinishBy: date('must_finish_by'),
@@ -47,6 +50,11 @@ export const programme = pgTable(
       name: 'programme_project_fk',
       columns: [table.tenantId, table.projectId],
       foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'programme_owner_org_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'programme_author_fk',
@@ -77,10 +85,10 @@ export const programmeActivity = pgTable(
     kind: text('kind').notNull(),
     durationDays: integer('duration_days').notNull(),
     calendarRef: uuid('calendar_ref').notNull(),
-    startNoEarlierThan: date('start_no_earlier_than'),
-    startNoLaterThan: date('start_no_later_than'),
-    finishNoEarlierThan: date('finish_no_earlier_than'),
-    finishNoLaterThan: date('finish_no_later_than'),
+    constraintType: text('constraint_type'),
+    constraintDate: date('constraint_date'),
+    constraint2Type: text('constraint2_type'),
+    constraint2Date: date('constraint2_date'),
     actualStart: date('actual_start'),
     actualFinish: date('actual_finish'),
     remainingDays: integer('remaining_days'),
@@ -120,6 +128,15 @@ export const programmeActivity = pgTable(
     check(
       'programme_activity_duration',
       sql`case when ${table.kind} = 'task' then ${table.durationDays} between 1 and 20000 else ${table.durationDays} = 0 end`,
+    ),
+    // Design §3.6: a type goes with its date; a secondary is one "no earlier" with one "no later".
+    check(
+      'programme_activity_constraint',
+      sql`(${table.constraintType} is null) = (${table.constraintDate} is null) and (${table.constraintType} is null or ${table.constraintType} in ('startNoEarlierThan', 'startNoLaterThan', 'finishNoEarlierThan', 'finishNoLaterThan', 'startOn', 'finishOn'))`,
+    ),
+    check(
+      'programme_activity_constraint2',
+      sql`(${table.constraint2Type} is null and ${table.constraint2Date} is null) or (${table.constraint2Date} is not null and ((${table.constraintType} in ('startNoEarlierThan', 'finishNoEarlierThan') and ${table.constraint2Type} in ('startNoLaterThan', 'finishNoLaterThan')) or (${table.constraintType} in ('startNoLaterThan', 'finishNoLaterThan') and ${table.constraint2Type} in ('startNoEarlierThan', 'finishNoEarlierThan'))) is true)`,
     ),
     check('programme_activity_status', sql`${table.status} in ('planned', 'started', 'done')`),
     projectScopePolicy(table),

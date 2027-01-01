@@ -2,6 +2,7 @@ export type FileErrorCode =
   | 'FILE_TOO_LARGE'
   | 'FILE_NOT_RECOGNISED'
   | 'FILE_UNSAFE'
+  | 'FILE_ENCODING_UNKNOWN'
   | 'FILE_MALFORMED'
   | 'FILE_ROW_INVALID'
   | 'FILE_NO_PROJECT'

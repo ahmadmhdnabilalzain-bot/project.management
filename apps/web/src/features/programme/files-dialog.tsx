@@ -2,7 +2,9 @@ import {
   exportImportedProgrammeRoute,
   exportProgrammeMspRoute,
   exportProgrammeXerRoute,
+  PROGRAMME_CODE_PAGES,
   type Programme,
+  type ProgrammeCodePage,
   type ProgrammeImport,
 } from '@pm/contracts';
 import { useId, useState, type SyntheticEvent } from 'react';
@@ -36,6 +38,11 @@ export function FilesDialog({
       <div className="grid gap-6">
         {download.error && (
           <ErrorState title={t('files.downloadFailed')} error={download.error} headingLevel={3} />
+        )}
+        {download.data !== undefined && download.data.notKept.length > 0 && (
+          <p role="status" className="text-sm">
+            {t('files.notKept', { codes: download.data.notKept.join(', ') })}
+          </p>
         )}
         <section aria-labelledby="programme-export">
           <h3 id="programme-export" className="mb-1 font-semibold">
@@ -77,11 +84,14 @@ function Import({ programme }: { readonly programme: Programme }) {
   const run = useImportFile(user, programme.projectId);
   const [file, setFile] = useState<File>();
   const [nodeId, setNodeId] = useState('');
+  const [codePage, setCodePage] = useState<ProgrammeCodePage>();
+  const asksCodePage =
+    codePage !== undefined || run.data?.report?.refusal === 'FILE_ENCODING_UNKNOWN';
   const chosen = nodeId === '' ? (nodes.data?.[0]?.id ?? '') : nodeId;
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (file === undefined || chosen === '') return;
-    run.mutate({ file, defaultWbsNodeId: chosen, version: programme.rowVersion });
+    run.mutate({ file, defaultWbsNodeId: chosen, version: programme.rowVersion, codePage });
   };
   return (
     <section aria-labelledby="programme-import">
@@ -100,6 +110,7 @@ function Import({ programme }: { readonly programme: Programme }) {
           className="min-h-11"
           onChange={(event) => {
             setFile(event.target.files?.[0]);
+            setCodePage(undefined);
             run.reset();
           }}
         />
@@ -115,6 +126,21 @@ function Import({ programme }: { readonly programme: Programme }) {
             setNodeId(event.target.value);
           }}
         />
+        {asksCodePage && (
+          <Select
+            label={t('files.codePage')}
+            hint={t('files.codePageHint')}
+            placeholder={t('files.codePageChoose')}
+            options={PROGRAMME_CODE_PAGES.map((page) => ({
+              value: page,
+              label: t(`files.codePages.${page}`),
+            }))}
+            value={codePage ?? ''}
+            onChange={(event) => {
+              setCodePage(PROGRAMME_CODE_PAGES.find((page) => page === event.target.value));
+            }}
+          />
+        )}
         <div>
           <Button type="submit" disabled={file === undefined} isLoading={run.isPending}>
             {t('files.replace')}

@@ -40,13 +40,13 @@
     "wbsChoose": "Choose a node",
     "calendar": "Calendar",
     "durationDays": "Duration (working days)",
-    "startNoEarlierThan": "Start no earlier than",
-    "startNoLaterThan": "Start no later than",
-    "finishNoEarlierThan": "Finish no earlier than",
-    "finishNoLaterThan": "Finish no later than",
     "actualStart": "Actual start",
     "actualFinish": "Actual finish",
-    "remainingDays": "Remaining working days"
+    "remainingDays": "Remaining working days",
+    "constraintType": "Date limit",
+    "constraintDate": "Date of the limit",
+    "constraint2Type": "Second date limit",
+    "constraint2Date": "Date of the second limit"
   },
   "kind": {
     "task": "Task",
@@ -122,7 +122,18 @@
     },
     "writtenBack": "Your imported file, with changes",
     "writtenBackHint": "The last imported file with the changes made here since. Everything else in it stays as it came.",
-    "writtenBackGet": "Download the imported file"
+    "writtenBackGet": "Download the imported file",
+    "codePage": "Text encoding",
+    "codePageHint": "The file does not say how its text is written.",
+    "codePageChoose": "Choose an encoding",
+    "codePages": {
+      "utf-8": "Unicode (UTF-8)",
+      "windows-1250": "Central European (Windows-1250)",
+      "windows-1251": "Cyrillic (Windows-1251)",
+      "windows-1252": "Western European (Windows-1252)",
+      "windows-1256": "Arabic (Windows-1256)"
+    },
+    "notKept": "Project XML holds one date limit per activity. The second limit was left out for: {{codes}}"
   },
   "report": {
     "applied": "Imported {{activities}} activities and {{links}} links.",
@@ -137,12 +148,22 @@
       "FILE_MALFORMED": "The file is damaged or incomplete.",
       "FILE_ROW_INVALID": "Some rows of the file cannot be read.",
       "FILE_NO_PROJECT": "The file holds no project.",
-      "FILE_SEVERAL_PROJECTS": "The file holds more than one project. Export one project at a time."
+      "FILE_SEVERAL_PROJECTS": "The file holds more than one project. Export one project at a time.",
+      "FILE_ENCODING_UNKNOWN": "The text encoding of the file could not be told. Choose it and try again."
     }
   },
   "saveFailedBody": "Check the programme as it now stands, then try again.",
   "noAccess": {
     "title": "The programme is not open to you",
     "body": "Your role on this project does not include the programme. Ask your company's administrator."
+  },
+  "constraint": {
+    "none": "None",
+    "startNoEarlierThan": "Start no earlier than",
+    "startNoLaterThan": "Start no later than",
+    "finishNoEarlierThan": "Finish no earlier than",
+    "finishNoLaterThan": "Finish no later than",
+    "startOn": "Start on",
+    "finishOn": "Finish on"
   }
 }

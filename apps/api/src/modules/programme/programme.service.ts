@@ -21,7 +21,14 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { ProgressRepository } from '../progress/progress.repository.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeRepository, ProgrammeRow } from './programme.repository.js';
-import { applyChange, calculate, linkKey, type ProgrammeState } from './programme.state.js';
+import {
+  applyChange,
+  calculate,
+  emptyState,
+  linkKey,
+  type ProgrammeState,
+} from './programme.state.js';
+import { calendarsOf, changedActivities, writeCalendars, writeState } from './programme.writer.js';
 
 export interface ProgrammeCaller {
   readonly tenantId: string;
@@ -32,8 +39,15 @@ export interface ProgrammeCaller {
 export interface ProgrammeDeps {
   readonly repository: ProgrammeRepository;
   readonly calendars: ProjectCalendarRepository;
-  readonly participants: Pick<ProgressRepository, 'participation'>;
+  readonly participants: Pick<ProgressRepository, 'participation' | 'mainContractors'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+}
+
+/** Only the company that started the programme writes it; to another it is not there. */
+function assertOwner(caller: ProgrammeCaller, ownerOrgId: string): void {
+  if (caller.orgId !== ownerOrgId) {
+    throw new ProgrammeError('notFound', 'The project has no programme.');
+  }
 }
 
 interface Loaded {
@@ -51,22 +65,23 @@ export interface ProgrammeContent {
 export class ProgrammeService {
   constructor(private readonly deps: ProgrammeDeps) {}
 
-  async get(tx: TenantTransaction, projectId: string): Promise<Programme> {
-    const row = await this.require(tx, projectId);
+  async get(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string): Promise<Programme> {
+    const { ownerOrgId, ...row } = await this.require(tx, projectId, 'share');
+    await this.assertNotAnotherContractor(tx, caller, projectId, ownerOrgId);
     const { repository } = this.deps;
     return {
       projectId,
       ...row,
-      calendars: await this.calendarsOf(tx, projectId),
+      calendars: await calendarsOf(this.deps, tx, projectId),
       activities: await repository.activities(tx, projectId),
       links: await repository.links(tx, projectId),
     };
   }
 
   /** The programme with the names of the breakdown, for a file of it. */
-  async forExport(tx: TenantTransaction, projectId: string) {
+  async forExport(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string) {
     return {
-      programme: await this.get(tx, projectId),
+      programme: await this.get(tx, caller, projectId),
       nodes: await this.deps.repository.nodeNames(tx, projectId),
     };
   }
@@ -79,14 +94,23 @@ export class ProgrammeService {
     input: CreateProgramme,
   ): Promise<ProgrammeReceipt> {
     await this.assertMayWrite(tx, caller, projectId);
+    // The calculation refuses a start outside its calendar; an empty programme is calculated so
+    // that such a start is never stored.
+    calculate(emptyState(input.projectStart));
     const scope = { tenantId: caller.tenantId, projectId };
     const made = await this.deps.repository.create(tx, scope, {
+      ownerOrgId: caller.orgId,
       projectStart: input.projectStart,
       createdBy: caller.userId,
     });
-    if (!made) throw new ProgrammeError('exists', 'The project has a programme already.');
+    if (!made) {
+      // Another main contractor's programme answers as if it were not there.
+      const held = await this.require(tx, projectId, 'share');
+      assertOwner(caller, held.ownerOrgId);
+      throw new ProgrammeError('exists', 'The project has a programme already.');
+    }
     const company = await readCalendar(tx);
-    await this.writeCalendars(tx, scope, [
+    await writeCalendars(this.deps, tx, scope, [
       {
         id: randomUUID(),
         name: 'Site week',
@@ -112,7 +136,8 @@ export class ProgrammeService {
     change: ChangeProgramme,
   ): Promise<ProgrammeReceipt> {
     await this.assertMayWrite(tx, caller, projectId);
-    const row = await this.require(tx, projectId, true);
+    const row = await this.require(tx, projectId, 'update');
+    assertOwner(caller, row.ownerOrgId);
     assertRowVersionMatches(expectedVersion, row.rowVersion);
     await this.assertReferences(tx, projectId, change);
     const loaded = await this.load(tx, projectId, row);
@@ -130,7 +155,8 @@ export class ProgrammeService {
     content: ProgrammeContent,
   ) {
     await this.assertMayWrite(tx, caller, projectId);
-    const row = await this.require(tx, projectId, true);
+    const row = await this.require(tx, projectId, 'update');
+    assertOwner(caller, row.ownerOrgId);
     assertRowVersionMatches(expectedVersion, row.rowVersion);
     const loaded = await this.load(tx, projectId, row);
     const next = applyChange(loaded.state, {
@@ -142,6 +168,16 @@ export class ProgrammeService {
       settings: content.settings,
     });
     return this.store(tx, caller, projectId, row, loaded, next);
+  }
+
+  /** Refused as "not found" to every company but the one that owns the programme. */
+  async assertOwns(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+  ): Promise<void> {
+    const row = await this.require(tx, projectId, 'share');
+    assertOwner(caller, row.ownerOrgId);
   }
 
   async nodes(tx: TenantTransaction, projectId: string) {
@@ -169,7 +205,8 @@ export class ProgrammeService {
       rowVersion: row.rowVersion + 1,
       projectFinish: calculated.projectFinish,
     };
-    await this.write(
+    await writeState(
+      this.deps,
       tx,
       { tenantId: caller.tenantId, projectId },
       state,
@@ -188,10 +225,10 @@ export class ProgrammeService {
 
   private async load(tx: TenantTransaction, projectId: string, row: ProgrammeRow): Promise<Loaded> {
     const { repository } = this.deps;
-    const calendars = await this.calendarsOf(tx, projectId);
+    const calendars = await calendarsOf(this.deps, tx, projectId);
     const activities = await repository.activities(tx, projectId);
     const links = await repository.links(tx, projectId);
-    const { rowVersion: _version, projectFinish: _finish, ...settings } = row;
+    const { ownerOrgId: _owner, rowVersion: _version, projectFinish: _finish, ...settings } = row;
     return {
       state: {
         settings,
@@ -224,72 +261,26 @@ export class ProgrammeService {
     }
   }
 
-  /** Removals before additions, calendars before the activities that use them. */
-  private async write(
-    tx: TenantTransaction,
-    scope: { tenantId: string; projectId: string },
-    before: ProgrammeState,
-    after: ProgrammeState,
-    activities: readonly ProgrammeActivity[],
-  ): Promise<void> {
-    const { repository } = this.deps;
-    const gone = <T>(from: ReadonlyMap<string, T>, to: ReadonlyMap<string, T>): [string, T][] =>
-      [...from].filter(([key]) => !to.has(key));
-    const differs = <T>(from: ReadonlyMap<string, T>, to: ReadonlyMap<string, T>): T[] =>
-      [...to].filter(([key, value]) => from.get(key) !== value).map(([, value]) => value);
-
-    await repository.removeLinks(
-      tx,
-      scope.projectId,
-      gone(before.links, after.links).map(([, link]) => link),
-    );
-    await repository.removeActivities(
-      tx,
-      scope.projectId,
-      gone(before.activities, after.activities).map(([id]) => id),
-    );
-    await this.writeCalendars(tx, scope, differs(before.calendars, after.calendars));
-    await repository.upsertActivities(tx, scope, activities);
-    await this.deps.calendars.remove(
-      tx,
-      scope.projectId,
-      'schedule',
-      gone(before.calendars, after.calendars).map(([id]) => id),
-    );
-    await repository.upsertLinks(tx, scope, differs(before.links, after.links));
-  }
-
-  private async calendarsOf(
-    tx: TenantTransaction,
-    projectId: string,
-  ): Promise<ProgrammeCalendar[]> {
-    const rows = await this.deps.calendars.list(tx, projectId, 'schedule');
-    return rows.map((row) => ({
-      ...row,
-      weekdaysOff: [...row.weekdaysOff],
-      holidays: [...row.holidays],
-      extraWorkingDays: [...row.extraWorkingDays],
-    }));
-  }
-
-  private async writeCalendars(
-    tx: TenantTransaction,
-    scope: { tenantId: string; projectId: string },
-    calendars: readonly ProgrammeCalendar[],
-  ): Promise<void> {
-    if (!(await this.deps.calendars.upsert(tx, scope, 'schedule', calendars))) {
-      throw new ProgrammeError('referenceInvalid', 'A calendar id is in use for another kind.');
-    }
-  }
-
   private async require(
     tx: TenantTransaction,
     projectId: string,
-    forUpdate = false,
+    lock: 'share' | 'update',
   ): Promise<ProgrammeRow> {
-    const row = await this.deps.repository.find(tx, projectId, forUpdate);
+    const row = await this.deps.repository.find(tx, projectId, lock);
     if (row === null) throw new ProgrammeError('notFound', 'The project has no programme.');
     return row;
+  }
+
+  /** A consultant or the developer reads it; a main contractor that does not own it may not. */
+  private async assertNotAnotherContractor(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+    ownerOrgId: string,
+  ): Promise<void> {
+    if (caller.orgId === ownerOrgId) return;
+    const contractors = await this.deps.participants.mainContractors(tx, projectId);
+    if (contractors.includes(caller.orgId)) assertOwner(caller, ownerOrgId);
   }
 
   /** RULINGS §15: a suspended party reads and does not write. */
@@ -320,18 +311,4 @@ export class ProgrammeService {
       after: { projectId, ...facts },
     });
   }
-}
-
-/** The activities whose stored row differs, so that a small edit writes few rows. */
-function changedActivities(
-  stored: ReadonlyMap<string, ProgrammeActivity>,
-  calculated: readonly ProgrammeActivity[],
-): ProgrammeActivity[] {
-  return calculated.filter((activity) => {
-    const before = stored.get(activity.id);
-    if (before === undefined) return true;
-    return (Object.keys(activity) as (keyof ProgrammeActivity)[]).some(
-      (key) => activity[key] !== before[key],
-    );
-  });
 }

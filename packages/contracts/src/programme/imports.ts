@@ -5,6 +5,20 @@ import { defineRoute } from '../route-contract.js';
 
 export const PROGRAMME_FILE_FORMATS = ['xer', 'xml'] as const;
 
+/** The code pages an XER may be in; it states none, so the caller may have to. */
+export const PROGRAMME_CODE_PAGES = [
+  'utf-8',
+  'windows-1250',
+  'windows-1251',
+  'windows-1252',
+  'windows-1256',
+] as const;
+
+export type ProgrammeCodePage = (typeof PROGRAMME_CODE_PAGES)[number];
+
+/** Names, on a download, the activities whose second constraint the file could not hold. */
+export const CONSTRAINTS_NOT_KEPT_HEADER = 'x-pm-constraints-not-kept';
+
 export const createProgrammeImportSchema = z.strictObject({
   format: z.enum(PROGRAMME_FILE_FORMATS),
 });
@@ -13,6 +27,8 @@ export const applyProgrammeImportSchema = z.strictObject({
   attachmentId: z.uuid(),
   /** Where an activity goes whose breakdown in the file matches no node of the project. */
   defaultWbsNodeId: z.uuid(),
+  /** For an XER whose code page cannot be told (`FILE_ENCODING_UNKNOWN` in the report). */
+  codePage: z.enum(PROGRAMME_CODE_PAGES).optional(),
 });
 
 /** Places and codes only: nothing read from the file is repeated, but an id or an activity code. */

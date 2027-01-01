@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/index.js';
+import { CONSTRAINT_TYPES } from './constraints.js';
 
 export const ACTIVITY_KINDS = ['task', 'start_milestone', 'finish_milestone'] as const;
 export const LINK_TYPES = ['FS', 'SS', 'FF', 'SF'] as const;
@@ -47,10 +48,11 @@ const activityShape = {
   kind: z.enum(ACTIVITY_KINDS),
   durationDays: days,
   calendarId: z.uuid(),
-  startNoEarlierThan: civilDate.nullable(),
-  startNoLaterThan: civilDate.nullable(),
-  finishNoEarlierThan: civilDate.nullable(),
-  finishNoLaterThan: civilDate.nullable(),
+  /** The primary and secondary constraint; which pairs are allowed is in `constraints.ts`. */
+  constraintType: z.enum(CONSTRAINT_TYPES).nullable(),
+  constraintDate: civilDate.nullable(),
+  constraint2Type: z.enum(CONSTRAINT_TYPES).nullable(),
+  constraint2Date: civilDate.nullable(),
   actualStart: civilDate.nullable(),
   actualFinish: civilDate.nullable(),
   remainingDays: days.nullable(),

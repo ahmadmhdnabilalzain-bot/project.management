@@ -44,13 +44,13 @@
     "wbsChoose": "اختر عنصراً",
     "calendar": "التقويم",
     "durationDays": "المدة (أيام عمل)",
-    "startNoEarlierThan": "لا يبدأ قبل",
-    "startNoLaterThan": "لا يبدأ بعد",
-    "finishNoEarlierThan": "لا ينتهي قبل",
-    "finishNoLaterThan": "لا ينتهي بعد",
     "actualStart": "البدء الفعلي",
     "actualFinish": "الانتهاء الفعلي",
-    "remainingDays": "أيام العمل المتبقية"
+    "remainingDays": "أيام العمل المتبقية",
+    "constraintType": "قيد التاريخ",
+    "constraintDate": "تاريخ القيد",
+    "constraint2Type": "قيد التاريخ الثاني",
+    "constraint2Date": "تاريخ القيد الثاني"
   },
   "kind": {
     "task": "مهمة",
@@ -126,7 +126,18 @@
     },
     "writtenBack": "ملفك المستورد مع التغييرات",
     "writtenBackHint": "آخر ملف مستورد مع التغييرات التي أُجريت هنا بعده. يبقى كل ما عدا ذلك كما ورد.",
-    "writtenBackGet": "تنزيل الملف المستورد"
+    "writtenBackGet": "تنزيل الملف المستورد",
+    "codePage": "ترميز النص",
+    "codePageHint": "لا يذكر الملف طريقة كتابة نصوصه.",
+    "codePageChoose": "اختر الترميز",
+    "codePages": {
+      "utf-8": "يونيكود (UTF-8)",
+      "windows-1250": "أوروبا الوسطى (Windows-1250)",
+      "windows-1251": "السيريلية (Windows-1251)",
+      "windows-1252": "أوروبا الغربية (Windows-1252)",
+      "windows-1256": "العربية (Windows-1256)"
+    },
+    "notKept": "يحمل ملف Project XML قيد تاريخ واحداً لكل نشاط. أُغفل القيد الثاني في: {{codes}}"
   },
   "report": {
     "applied": "استُورد: الأنشطة {{activities}}، العلاقات {{links}}.",
@@ -145,12 +156,22 @@
       "FILE_MALFORMED": "الملف تالف أو ناقص.",
       "FILE_ROW_INVALID": "تعذرت قراءة بعض صفوف الملف.",
       "FILE_NO_PROJECT": "لا يحتوي الملف على أي مشروع.",
-      "FILE_SEVERAL_PROJECTS": "يحتوي الملف على أكثر من مشروع. صدّر مشروعاً واحداً في كل مرة."
+      "FILE_SEVERAL_PROJECTS": "يحتوي الملف على أكثر من مشروع. صدّر مشروعاً واحداً في كل مرة.",
+      "FILE_ENCODING_UNKNOWN": "تعذّر تحديد ترميز نص الملف. اختره ثم أعد المحاولة."
     }
   },
   "saveFailedBody": "راجع البرنامج الزمني بحالته الآن ثم حاول مرة أخرى.",
   "noAccess": {
     "title": "البرنامج الزمني غير متاح لكم",
     "body": "دوركم في هذا المشروع لا يشمل البرنامج الزمني. راجعوا مسؤول النظام في شركتكم."
+  },
+  "constraint": {
+    "none": "بدون",
+    "startNoEarlierThan": "لا يبدأ قبل",
+    "startNoLaterThan": "لا يبدأ بعد",
+    "finishNoEarlierThan": "لا ينتهي قبل",
+    "finishNoLaterThan": "لا ينتهي بعد",
+    "startOn": "يبدأ في",
+    "finishOn": "ينتهي في"
   }
 }

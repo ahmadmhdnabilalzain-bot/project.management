@@ -1,8 +1,13 @@
 import type { Programme, ProgrammeActivity } from '@pm/contracts';
 import { readMspXml, readXer } from '@pm/schedule-files';
 import { describe, expect, it } from 'vitest';
-import { ProgrammeError } from './programme.errors.js';
-import { buildFile, toFileProgramme, type WbsNodeName } from './programme.file.js';
+import { constraintsNotKeptHeader } from './programme-export.headers.js';
+import {
+  buildFile,
+  constraintsNotKept,
+  toFileProgramme,
+  type WbsNodeName,
+} from './programme.file.js';
 
 const nodes: WbsNodeName[] = [
   { id: 'root', parentId: null, code: 'R', nameEn: 'Tower' },
@@ -19,10 +24,10 @@ const activity: ProgrammeActivity = {
   kind: 'task',
   durationDays: 5,
   calendarId: 'c',
-  startNoEarlierThan: null,
-  startNoLaterThan: null,
-  finishNoEarlierThan: null,
-  finishNoLaterThan: null,
+  constraintType: null,
+  constraintDate: null,
+  constraint2Type: null,
+  constraint2Date: null,
   actualStart: null,
   actualFinish: null,
   remainingDays: null,
@@ -61,7 +66,10 @@ const programme: Programme = {
 
 describe('a file built from the programme', () => {
   it('holds the nodes that have activities and the nodes above them, no others', () => {
-    expect(toFileProgramme(programme, nodes).wbs.map((node) => node.key)).toEqual(['root', 'leaf']);
+    expect(toFileProgramme(programme, nodes, 'xer').wbs.map((node) => node.key)).toEqual([
+      'root',
+      'leaf',
+    ]);
   });
 
   it.each([
@@ -75,15 +83,41 @@ describe('a file built from the programme', () => {
     expect(new TextDecoder().decode(bytes)).toContain('2027-01-08');
   });
 
-  it.each(['xer', 'xml'] as const)('is refused as %s when the format cannot hold it', (format) => {
-    const limited = {
-      ...activity,
+  const constrained = (constraints: Partial<ProgrammeActivity>): Programme => ({
+    ...programme,
+    activities: [{ ...activity, ...constraints }],
+  });
+  const two = constrained({
+    constraintType: 'startNoEarlierThan',
+    constraintDate: '2027-01-05',
+    constraint2Type: 'finishNoLaterThan',
+    constraint2Date: '2027-02-01',
+  });
+
+  it('keeps two constraints in an XER', () => {
+    const [file] = readXer(buildFile('xer', two, nodes)).activities;
+    expect(file).toMatchObject({
       startNoEarlierThan: '2027-01-05',
-      startNoLaterThan: '2027-01-06',
       finishNoLaterThan: '2027-02-01',
-    };
-    expect(() => buildFile(format, { ...programme, activities: [limited] }, nodes)).toThrow(
-      ProgrammeError,
-    );
+    });
+    expect(constraintsNotKept('xer', two)).toEqual([]);
+  });
+
+  it('puts the primary one into Project XML and names what it left out', () => {
+    const [file] = readMspXml(buildFile('xml', two, nodes)).activities;
+    expect(file).toMatchObject({ startNoEarlierThan: '2027-01-05', finishNoLaterThan: null });
+    expect(constraintsNotKept('xml', two)).toEqual(['A10']);
+    expect(constraintsNotKeptHeader('xml', two)).toEqual({
+      'x-pm-constraints-not-kept': 'A10',
+    });
+  });
+
+  it.each(['xer', 'xml'] as const)('reads "start on" back from %s', (format) => {
+    const on = constrained({ constraintType: 'startOn', constraintDate: '2027-01-05' });
+    const read = format === 'xer' ? readXer : readMspXml;
+    expect(read(buildFile(format, on, nodes)).activities[0]).toMatchObject({
+      startNoEarlierThan: '2027-01-05',
+      startNoLaterThan: '2027-01-05',
+    });
   });
 });

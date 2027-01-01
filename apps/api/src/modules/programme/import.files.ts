@@ -7,26 +7,32 @@ import type { Database } from '../../platform/database/database.js';
 import { type ObjectStorage, ObjectTooLargeError } from '../../platform/storage/object-storage.js';
 import type { AttachableRecordType } from '../attachments/attachable-record-registry.js';
 import { planResourceOf } from '../progress/plan.resource.js';
-import type { ProgressRepository } from '../progress/progress.repository.js';
 import { IMPORT_RECORD_TYPE, type ProgrammeImportRepository } from './import.repository.js';
+import { partyScope } from './programme.caller.js';
 import { ProgrammeError } from './programme.errors.js';
 
 export function programmeImportAttachments(
   database: Pick<Database, 'withScope'>,
   imports: ProgrammeImportRepository,
-  participants: ProgressRepository,
 ): AttachableRecordType {
   return {
     recordType: IMPORT_RECORD_TYPE,
+    // The files are rows of the WSH table; who reaches them is decided by this record, which is
+    // private to its company (PRV).
     recordClass: 'WSH',
     parentViewPermission: 'schedule:import',
     parentWritePermission: 'schedule:import',
-    resolve: ({ tenantId, projectId }, id) =>
-      database.withScope({ tenantId, projectId }, async (tx) => {
-        if ((await imports.find(tx, projectId, id)) === null) return undefined;
-        const [owner] = await participants.mainContractors(tx, projectId);
-        return owner === undefined ? undefined : planResourceOf(tenantId, projectId, owner);
-      }),
+    generalDownload: 'refused',
+    resolve: ({ tenantId, projectId, principal }, id) => {
+      if (principal === undefined) return undefined;
+      return database.withScope(
+        partyScope({ tenantId, orgId: principal.orgId }, projectId),
+        async (tx) => {
+          const row = await imports.find(tx, projectId, id);
+          return row === null ? undefined : planResourceOf(tenantId, projectId, row.ownerOrgId);
+        },
+      );
+    },
   };
 }
 

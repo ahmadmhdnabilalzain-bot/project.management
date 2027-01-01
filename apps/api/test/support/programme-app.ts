@@ -30,6 +30,7 @@ const PARTIES = {
   developer: ['developer', 'developer_representative'],
   otherContractor: ['enabling_contractor', 'project_manager'],
   outsider: ['main_contractor', 'project_manager'],
+  secondMain: ['main_contractor', 'project_manager'],
 } as const;
 type Party = keyof typeof PARTIES;
 
@@ -131,10 +132,10 @@ export const activity = (id: string, code: string, calendarId: string, more: obj
   kind: 'task',
   durationDays: 3,
   calendarId,
-  startNoEarlierThan: null,
-  startNoLaterThan: null,
-  finishNoEarlierThan: null,
-  finishNoLaterThan: null,
+  constraintType: null,
+  constraintDate: null,
+  constraint2Type: null,
+  constraint2Date: null,
   actualStart: null,
   actualFinish: null,
   remainingDays: null,

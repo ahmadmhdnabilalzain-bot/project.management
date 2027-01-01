@@ -51,8 +51,6 @@ export class ProgrammeModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.attachable.register(
-      programmeImportAttachments(this.database, this.imports, new ProgressRepository()),
-    );
+    this.attachable.register(programmeImportAttachments(this.database, this.imports));
   }
 }

@@ -3,7 +3,7 @@
  * list of modelled values, so a file made from it holds nothing a reader of the programme may not
  * see: no cost, resource or rate exists here to leave out.
  */
-import type { Programme } from '@pm/contracts';
+import { limitsOf, type Programme, type ProgrammeActivity } from '@pm/contracts';
 import {
   type CalculatedDates,
   type FileProgramme,
@@ -43,9 +43,30 @@ function breakdown(nodes: readonly WbsNodeName[], used: ReadonlySet<string>): Fi
     }));
 }
 
+/** Project XML holds one constraint: the primary one (design §3.6). */
+const limitsFor = (format: ProgrammeFileFormat, activity: ProgrammeActivity) =>
+  limitsOf(
+    format === 'xml' ? { ...activity, constraint2Type: null, constraint2Date: null } : activity,
+  );
+
+const CODES_NAMED = 200;
+
+/** The codes of the activities whose secondary constraint a file of this format leaves out. */
+export const constraintsNotKept = (
+  format: ProgrammeFileFormat,
+  programme: Programme,
+): readonly string[] =>
+  format === 'xml'
+    ? programme.activities
+        .filter((activity) => activity.constraint2Type !== null)
+        .map((activity) => activity.code)
+        .slice(0, CODES_NAMED)
+    : [];
+
 export function toFileProgramme(
   programme: Programme,
   nodes: readonly WbsNodeName[],
+  format: ProgrammeFileFormat,
 ): FileProgramme {
   const used = new Set(programme.activities.map((activity) => activity.wbsNodeId));
   return {
@@ -65,10 +86,7 @@ export function toFileProgramme(
       actualStart: activity.actualStart,
       actualFinish: activity.actualFinish,
       remainingDays: activity.remainingDays,
-      startNoEarlierThan: activity.startNoEarlierThan,
-      startNoLaterThan: activity.startNoLaterThan,
-      finishNoEarlierThan: activity.finishNoEarlierThan,
-      finishNoLaterThan: activity.finishNoLaterThan,
+      ...limitsFor(format, activity),
     })),
     links: programme.links.map((link) => ({
       predecessorKey: link.predecessorId,
@@ -90,7 +108,7 @@ export function buildFile(
   nodes: readonly WbsNodeName[],
 ): Uint8Array {
   const source = {
-    programme: toFileProgramme(programme, nodes),
+    programme: toFileProgramme(programme, nodes, format),
     calculated: calculatedOf(programme),
   };
   try {

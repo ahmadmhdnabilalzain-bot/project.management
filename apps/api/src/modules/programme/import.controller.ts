@@ -25,8 +25,10 @@ import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { planResource } from '../progress/plan.resource.js';
 import { readProgrammeFile } from './import.files.js';
 import { ProgrammeImportService } from './import.service.js';
-import { callerOf } from './programme.caller.js';
+import { callerOf, partyScope } from './programme.caller.js';
 import { runProgrammeCommand } from './programme.commands.js';
+import { constraintsNotKeptHeader } from './programme-export.headers.js';
+import type { ProgrammeCaller } from './programme.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -64,9 +66,9 @@ export class ProgrammeImportController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<ProgrammeImportList> {
-    const { tenantId } = callerOf(request);
-    return this.database.withScope({ tenantId, projectId }, (tx) =>
-      this.service.list(tx, projectId),
+    const caller = callerOf(request);
+    return this.database.withScope(partyScope(caller, projectId), (tx) =>
+      this.service.list(tx, caller, projectId),
     );
   }
 
@@ -77,8 +79,7 @@ export class ProgrammeImportController {
     @Param('projectId', idPipe) projectId: string,
     @Param('importId', idPipe) importId: string,
   ): Promise<ProgrammeImport> {
-    const { tenantId } = callerOf(request);
-    return this.database.withScope({ tenantId, projectId }, (tx) =>
+    return this.database.withScope(partyScope(callerOf(request), projectId), (tx) =>
       this.service.get(tx, projectId, importId),
     );
   }
@@ -94,8 +95,7 @@ export class ProgrammeImportController {
     @Body(new ZodValidationPipe(applyProgrammeImportSchema)) body: ApplyProgrammeImport,
   ): Promise<unknown> {
     const version = parseIfMatch(ifMatch);
-    const { tenantId } = callerOf(request);
-    const file = await this.deferred(tenantId, projectId, importId, body.attachmentId);
+    const file = await this.deferred(callerOf(request), projectId, importId, body.attachmentId);
     return runProgrammeCommand(this.idempotency, request, reply, {
       route: applyProgrammeImportRoute,
       status: 200,
@@ -125,17 +125,18 @@ export class ProgrammeImportController {
     @Param('projectId', idPipe) projectId: string,
     @Param('importId', idPipe) importId: string,
   ): Promise<Buffer> {
-    const { tenantId } = callerOf(request);
+    const caller = callerOf(request);
     const { source, storageKey } = await this.database.withScope(
-      { tenantId, projectId },
+      partyScope(caller, projectId),
       async (tx) => ({
-        source: await this.service.forExport(tx, projectId, importId),
+        source: await this.service.forExport(tx, caller, projectId, importId),
         storageKey: await this.service.fileOf(tx, projectId, importId, null),
       }),
     );
     const original = await readProgrammeFile(this.storage, storageKey);
     const bytes = ProgrammeImportService.writeBack(source, original);
     reply.header('content-type', 'application/octet-stream');
+    reply.headers(constraintsNotKeptHeader(source.format, source.programme));
     reply.header('content-disposition', `attachment; filename="programme.${source.format}"`);
     return Buffer.from(bytes);
   }
@@ -145,13 +146,13 @@ export class ProgrammeImportController {
    * when the command really runs, so that a repeated request still gets its stored answer.
    */
   private async deferred(
-    tenantId: string,
+    caller: ProgrammeCaller,
     projectId: string,
     importId: string,
     attachmentId: string,
   ): Promise<() => Uint8Array> {
     try {
-      const key = await this.database.withScope({ tenantId, projectId }, (tx) =>
+      const key = await this.database.withScope(partyScope(caller, projectId), (tx) =>
         this.service.fileOf(tx, projectId, importId, attachmentId),
       );
       const bytes = await readProgrammeFile(this.storage, key);

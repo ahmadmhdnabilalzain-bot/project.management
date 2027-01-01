@@ -5,13 +5,13 @@ import { Button, Dialog, ErrorState, Select, TextField } from '../../components/
 import { useSignedInUser } from '../auth/session-context';
 import {
   changeOf,
-  CONSTRAINTS,
   errorsOf,
   predecessorsOf,
   valuesOf,
   type Predecessor,
   type Values,
 } from './activity-form';
+import { ConstraintFields } from './constraint-fields';
 import { useName } from './names';
 import { useChangeProgramme, useProgrammeNodes } from './queries';
 
@@ -141,16 +141,7 @@ export function ActivityDialog({
           entries={predecessors}
           onChange={setPredecessors}
         />
-        <details className="sm:col-span-2">
-          <summary className="min-h-11 cursor-pointer py-2 font-medium">
-            {t('activity.constraints')}
-          </summary>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {CONSTRAINTS.map((key) => (
-              <TextField key={key} type="date" label={t(`field.${key}`)} {...field(key)} />
-            ))}
-          </div>
-        </details>
+        <ConstraintFields values={values} field={field} />
         <details className="sm:col-span-2" open={activity?.actualStart != null}>
           <summary className="min-h-11 cursor-pointer py-2 font-medium">
             {t('activity.progress')}

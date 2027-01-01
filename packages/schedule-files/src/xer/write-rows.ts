@@ -204,11 +204,15 @@ function writeTask(
   }
   if (changed('remainingDays', 'actualStart', 'actualFinish') || resized) {
     const open = activity.actualFinish === null ? activity.durationDays : 0;
-    put('remain_drtn_hr_cnt', hoursText(activity.remainingDays ?? open, place.perDay));
+    const text = hoursText(activity.remainingDays ?? open, place.perDay);
+    // Without a remaining duration of its own it follows from the rest.
+    if (activity.remainingDays === null) document.setIfHeld(row, 'remain_drtn_hr_cnt', text);
+    else put('remain_drtn_hr_cnt', text);
   }
   if (changed('actualStart')) date('act_start_date', activity.actualStart, '08:00');
   if (changed('actualFinish')) date('act_end_date', activity.actualFinish, '17:00');
-  if (changed('actualStart', 'actualFinish')) put('status_code', statusOf(activity));
+  if (changed('actualStart', 'actualFinish'))
+    document.setIfHeld(row, 'status_code', statusOf(activity));
   if (changed(...CONSTRAINT_FIELDS)) writeConstraints(document, row, activity);
 }
 
@@ -233,14 +237,14 @@ function writeConstraints(document: XerDocument, row: Row, activity: FileActivit
 
 function writeDates(document: XerDocument, row: Row, dates: CalculatedDates, perDay = 0): void {
   const put = (field: string, day: string | null, time: '08:00' | '17:00'): void => {
-    document.set(row, field, dateText(day, document.get(row, field), time));
+    document.setIfHeld(row, field, dateText(day, document.get(row, field), time));
   };
   put('early_start_date', dates.earlyStart, '08:00');
   put('early_end_date', dates.earlyFinish, '17:00');
   put('late_start_date', dates.lateStart, '08:00');
   put('late_end_date', dates.lateFinish, '17:00');
   const float = dates.totalFloatDays;
-  document.set(row, 'total_float_hr_cnt', float === null ? '' : hoursText(float, perDay));
+  document.setIfHeld(row, 'total_float_hr_cnt', float === null ? '' : hoursText(float, perDay));
 }
 
 /** Removes the activities and every row of another table that points at one of them. */

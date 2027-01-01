@@ -65,8 +65,8 @@ def change(nodes: dict[str, str], calendar: str, today: datetime.date) -> dict:
         activities.append({
             "id": _id(code), "wbsNodeId": nodes[node], "code": code, "kind": kind,
             "nameEn": name, "nameAr": name_ar, "durationDays": duration, "calendarId": calendar,
-            "startNoEarlierThan": None, "startNoLaterThan": None,
-            "finishNoEarlierThan": None, "finishNoLaterThan": None,
+            "constraintType": None, "constraintDate": None,
+            "constraint2Type": None, "constraint2Date": None,
             "actualStart": day(began), "actualFinish": day(finished), "remainingDays": remaining,
             "responsibleOrgId": None,
         })  # fmt: skip
