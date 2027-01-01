@@ -8,6 +8,7 @@ import { drawingRegisterConsumers } from '../../modules/document-control/registe
 import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.js';
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { formConsumers } from '../../modules/forms/register-consumers.js';
+import { progressConsumers } from '../../modules/progress/series/series.consumer.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
@@ -41,5 +42,6 @@ export function registeredConsumers(
     ...submittalConsumers(logger, switches, database),
     ...paymentClaimConsumers(switches, database),
     ...formConsumers(logger, switches, database),
+    ...progressConsumers(switches),
   ];
 }
