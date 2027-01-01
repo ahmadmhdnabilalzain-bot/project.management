@@ -92,7 +92,7 @@ async function papers(id: string) {
           : data.stamp === undefined && data.outcome !== undefined
             ? reviewStampV1
             : reviewSheetV1;
-      template.compose({ data: data as never, theme: { organisation: 'Host' }, locale: 'en' });
+      template.compose({ data, theme: { organisation: 'Host' }, locale: 'en' });
       const printed = review ?? data.stamp ?? data;
       return [
         steps.find((step) => step.stepId === stepId)?.stepKey,
@@ -233,6 +233,24 @@ describe('the review of a method statement', () => {
     } finally {
       await giveRole('hse', 'consultant_hse_adviser');
       await takeRole('hse', 'resident_engineer');
+    }
+  });
+
+  it('asks for the consultant’s own role again too: the adviser’s role is not enough', async () => {
+    await giveRole('resident', 'consultant_hse_adviser');
+    try {
+      const id = await withBoth();
+      const step = (await read('resident', id)).reviewSteps.find(
+        (each) => each.stepKey === 'consultantReview',
+      );
+      if (step === undefined) throw new Error('The consultant’s review is open.');
+      await takeRole('resident', 'resident_engineer');
+      const refused = await decide('resident', id, { outcome: 'approved' }, step);
+      await giveRole('resident', 'resident_engineer');
+
+      expect(refused.statusCode, refused.body).toBe(403);
+    } finally {
+      await takeRole('resident', 'consultant_hse_adviser');
     }
   });
 
