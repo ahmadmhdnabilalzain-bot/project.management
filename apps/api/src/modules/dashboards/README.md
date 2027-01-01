@@ -24,8 +24,13 @@ Both are in `platform/notifications/my-work`.
 - W02 is who holds each open record (ADR-0014 D7, design 02 §7.3): open `workflow_step` rows and
   the work sources' `held`. It names companies; it names a person only when that person is of
   the reader's own company (design 02 §7.3). Only a step assigns people.
-- W01 and W02 share a gate of three reads at a time in one process (`platform/concurrency`). A
+- W01 and W02 share a gate (`platform/concurrency`): one person runs three at a time, and all
+  people together as many as half the database pool (`DATABASE_POOL_MAX`), in one process. A
   read that waits five seconds is refused with 503 `SERVICE_UNAVAILABLE` and `Retry-After`.
+- **Limit:** a read costs in proportion to the open records the reader may not open that stand
+  before the ones they may, because only the record's describer decides, a hundred per call.
+  With 20,000 such rows one read took 2.4 s (W01) and 3.7 s (W02) on a development machine; with
+  200 rows 0.1 s.
 - A record is listed only if its describer shows it to the reader. Row security narrows first;
   the describer is the one visibility rule.
 - Both read page after page (`first-visible.ts`) until eleven visible records are found, so

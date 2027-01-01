@@ -14,6 +14,7 @@ import type {
 } from '@pm/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MyWork } from '../src/modules/platform/notifications/my-work/my-work.service.js';
+import type { WorkSource } from '../src/modules/platform/notifications/ports.js';
 import { IDS } from './grants/grants-fixture.js';
 import {
   application,
@@ -375,16 +376,30 @@ describe('ball in court', () => {
 
   it.each(['submittal', 'rfi'])('reads no %s while its module is switched off', async (type) => {
     const ids = { submittal: await sent(), rfi: await asked() };
-    // The switches are frozen, so the reader of work is given others for this one read.
-    const deps = Reflect.get(application().get(MyWork), 'deps') as { switches: ModuleSwitches };
-    const { switches } = deps;
+    // The switches are frozen, so the reader of work is given others for these reads.
+    const deps = Reflect.get(application().get(MyWork), 'deps') as {
+      switches: ModuleSwitches;
+      workSources: readonly WorkSource[];
+    };
+    const { switches, workSources } = deps;
+    const readTypes: string[] = [];
     deps.switches = { ...switches, isRecordTypeEnabled: (recordType) => recordType !== type };
+    deps.workSources = workSources.map((source) => ({
+      recordType: source.recordType,
+      waiting: (...args) => (readTypes.push(source.recordType), source.waiting(...args)),
+      held: (...args) => (readTypes.push(source.recordType), source.held(...args)),
+    }));
     try {
       const listed = await records('manager', 'W02');
       expect(listed).not.toContain(ids[type as keyof typeof ids]);
       expect(listed).toHaveLength(1);
+      await records('manager', 'W01');
+      // The other module's records are still read; this one's are not even asked for.
+      expect(readTypes).not.toHaveLength(0);
+      expect(readTypes).not.toContain(type);
     } finally {
       deps.switches = switches;
+      deps.workSources = workSources;
     }
   });
 

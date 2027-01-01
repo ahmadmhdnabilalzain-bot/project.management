@@ -35,6 +35,8 @@ export async function openRecordSteps(
   query: Omit<OpenWorkItemQuery, 'userId'>,
 ): Promise<readonly OpenRecordStep[]> {
   if (query.recordTypes.length === 0) return [];
+  // Who holds a record is gathered for the page alone: unnesting the people of every open step
+  // of the project for each page is what a long run of rows would pay for.
   const result = await tx.execute<OpenRecordStep & Record<string, unknown>>(sql`
     with open_steps as (
       select s.id, s.step_key, s.due_at, coalesce(s.opened_at, s.created_at) as since,
@@ -46,21 +48,30 @@ export async function openRecordSteps(
     ), records as (
       select (array_agg(id order by due_at asc nulls last, id))[1] as id,
              (array_agg(step_key order by due_at asc nulls last, id))[1] as step_key,
-             project_id, record_type, record_id, min(due_at) as due_at, min(since) as since,
-             coalesce(jsonb_agg(distinct holder) filter (where holder is not null), '[]') as holders
+             project_id, record_type, record_id, min(due_at) as due_at, min(since) as since
         from open_steps
-        left join lateral jsonb_array_elements(candidates) holder on true
+       group by project_id, record_type, record_id
+    ), page as (
+      select * from records
+       where true
+         ${query.dueBy === undefined ? sql`` : sql`and due_at <= ${query.dueBy}::timestamptz`}
+         ${query.after === undefined ? sql`` : afterPosition(query.after)}
+       order by due_at asc nulls last, id asc
+       limit ${query.limit}
+    ), holders as (
+      select project_id, record_type, record_id, jsonb_agg(distinct holder) as holders
+        from page
+        join open_steps using (project_id, record_type, record_id)
+       cross join lateral jsonb_array_elements(candidates) holder
        group by project_id, record_type, record_id
     )
-    select id, project_id as "projectId", step_key as "stepKey", record_type as "recordType",
-           record_id as "recordId", holders,
+    select page.id, project_id as "projectId", step_key as "stepKey",
+           record_type as "recordType", record_id as "recordId",
+           coalesce(holders, '[]') as holders,
            to_char(due_at at time zone 'UTC', ${sql.raw(INSTANT)}) as "dueAt",
            to_char(since at time zone 'UTC', ${sql.raw(INSTANT)}) as "createdAt"
-      from records
-     where true
-       ${query.dueBy === undefined ? sql`` : sql`and due_at <= ${query.dueBy}::timestamptz`}
-       ${query.after === undefined ? sql`` : afterPosition(query.after)}
-     order by due_at asc nulls last, id asc
-     limit ${query.limit}`);
+      from page
+      left join holders using (project_id, record_type, record_id)
+     order by due_at asc nulls last, page.id asc`);
   return result.rows;
 }
