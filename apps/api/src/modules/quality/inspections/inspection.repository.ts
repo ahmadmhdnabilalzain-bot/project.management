@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import {
   inspectionAttempts,
   inspectionChecklistItems,
@@ -62,6 +74,24 @@ function withinReach(reach: InspectionReach) {
 
 /** Every read and write of the inspection tables. Each call runs inside `withScope`. */
 export class InspectionRepository {
+  /**
+   * How many requests a company sent that have no final result. A number only, for the host that
+   * removes it.
+   */
+  async countOpenOf(tx: TenantTransaction, projectId: string, orgId: string): Promise<number> {
+    const [found] = await tx
+      .select({ open: count() })
+      .from(inspectionRequests)
+      .where(
+        and(
+          eq(inspectionRequests.projectId, projectId),
+          eq(inspectionRequests.ownerOrgId, orgId),
+          inArray(inspectionRequests.status, ['submitted', 'scheduled', 'returned']),
+        ),
+      );
+    return found?.open ?? 0;
+  }
+
   async find(
     tx: TenantTransaction,
     id: string,

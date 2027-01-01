@@ -9,7 +9,10 @@ import type { Principal } from '@pm/policy';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
-import { DepartureTakeBacks } from '../../../platform/grants/departure-take-back.js';
+import {
+  DepartureTakeBacks,
+  type LeftBehindKind,
+} from '../../../platform/grants/departure-take-back.js';
 import { type HeldRecords, RecordGrantService } from '../../../platform/grants/index.js';
 import { assertAppointmentCanEnd, ContractError } from '../../contracts/index.js';
 import { noticesFor } from '../domain/removal-notices.js';
@@ -81,14 +84,12 @@ export class ParticipantRemovalService {
       : await workflowStandingOf(tx, appointment.organisationId);
     // A record that is taken back holds one open step, the company's own: not a blocker.
     const openSteps = open - takeBack.length;
-    const openBlockers = stays
-      ? 0
-      : await this.takeBacks.leftBehind(
-          'openBlockers',
-          tx,
-          caller.projectId,
-          appointment.organisationId,
-        );
+    const leftBehind = async (kind: LeftBehindKind): Promise<number> =>
+      stays ? 0 : this.takeBacks.leftBehind(kind, tx, bindingOf(appointment), caller.projectId);
+    // In turn: each count rebinds the party of the one transaction.
+    const openBlockers = await leftBehind('openBlockers');
+    const rfisAwaitingAnswer = await leftBehind('rfisAwaitingAnswer');
+    const openInspections = await leftBehind('openInspections');
     if (openSteps > 0) blockers.push('OPEN_STEPS');
     return {
       participantId,
@@ -97,7 +98,7 @@ export class ParticipantRemovalService {
       receivers: receiversOf(all, appointment.organisationId, records),
       notices: noticesFor(
         records.map((held) => held.recordType),
-        { namedLater, openBlockers },
+        { namedLater, openBlockers, rfisAwaitingAnswer, openInspections },
       ),
       takeBack,
       openSteps,

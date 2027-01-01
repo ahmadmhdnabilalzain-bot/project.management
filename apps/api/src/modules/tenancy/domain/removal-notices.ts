@@ -23,7 +23,7 @@ const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[
     code: 'SUBMITTALS_READ_ONLY',
     types: ['submittal', 'submittal_revision'],
     message:
-      'The receiving company can read these submittals but cannot change, send or resubmit them.',
+      'The receiving company can read these submittals but cannot change, send or resubmit them, and companies that join later will not be given them.',
   },
   {
     code: 'RFIS_READ_ONLY',
@@ -45,6 +45,10 @@ export interface LeftBehind {
   readonly namedLater: number;
   /** Blockers the company holds or raised that are not closed. */
   readonly openBlockers: number;
+  /** Requests for information addressed to the company and not answered. */
+  readonly rfisAwaitingAnswer: number;
+  /** Inspection requests the company sent that have no final result. */
+  readonly openInspections: number;
 }
 
 export function noticesFor(recordTypes: readonly string[], left: LeftBehind): Notice[] {
@@ -62,6 +66,18 @@ export function noticesFor(recordTypes: readonly string[], left: LeftBehind): No
     notices.push({
       code: 'OPEN_BLOCKERS',
       message: `This company holds or raised ${left.openBlockers} open blocker(s). Reassign them in the blockers register.`,
+    });
+  }
+  if (left.rfisAwaitingAnswer > 0) {
+    notices.push({
+      code: 'RFIS_AWAITING_ANSWER',
+      message: `${left.rfisAwaitingAnswer} request(s) for information wait for an answer from this company. Each goes back to the company that asked, to be sent to another one.`,
+    });
+  }
+  if (left.openInspections > 0) {
+    notices.push({
+      code: 'OPEN_INSPECTIONS',
+      message: `This company has ${left.openInspections} inspection request(s) without a final result. They stay with it: the reviewer can still decide them, but nobody can change or send them again.`,
     });
   }
   return notices;

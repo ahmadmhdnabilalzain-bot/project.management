@@ -21,6 +21,8 @@ export const REMOVAL_NOTICE_CODES = [
   'CLAIMS_WITHOUT_AMOUNT',
   'NAMED_AS_LATER_REVIEWER',
   'OPEN_BLOCKERS',
+  'RFIS_AWAITING_ANSWER',
+  'OPEN_INSPECTIONS',
 ] as const;
 
 const takeBackSchema = z.object({

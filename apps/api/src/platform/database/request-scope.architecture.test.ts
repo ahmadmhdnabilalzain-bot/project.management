@@ -387,6 +387,7 @@ const TAKE_BACK_USERS = [
   'modules/blockers/blockers.module.ts',
   'modules/document-control/document-control.module.ts',
   'modules/document-control/submittals/submittal-departure.ts',
+  'modules/quality/quality.module.ts',
   'modules/tenancy/services/participant-removal.service.ts',
   'modules/tenancy/tenancy.module.ts',
 ];

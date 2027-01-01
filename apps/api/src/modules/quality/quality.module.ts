@@ -22,6 +22,10 @@ import { InspectionReviewers } from './inspections/inspection.reviewers.js';
 import { InspectionService } from './inspections/inspection.service.js';
 import { InspectionWorkflow } from './inspections/inspection.workflow.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
+import {
+  DepartureTakeBacks,
+  DepartureTakeBacksModule,
+} from '../../platform/grants/departure-take-back.js';
 
 /**
  * Quality: inspections (WIR and MIR), NCRs and snags (spec 04, design `docs/design/04-quality.md`).
@@ -29,7 +33,7 @@ import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  imports: [DepartureTakeBacksModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
   controllers: [InspectionController],
   providers: [
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
@@ -136,9 +140,14 @@ export class QualityModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
+    @Inject(InspectionRepository) private readonly repository: InspectionRepository,
+    @Inject(DepartureTakeBacks) private readonly departures: DepartureTakeBacks,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(inspectionRegistration(this.inspections));
+    this.departures.countAs('openInspections', (tx, projectId, orgId) =>
+      this.repository.countOpenOf(tx, projectId, orgId),
+    );
   }
 }

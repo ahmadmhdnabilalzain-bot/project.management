@@ -561,6 +561,10 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(rfiAnswerFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
+    const rfiRepository = new RfiRepository();
+    this.takeBacks.countAs('rfisAwaitingAnswer', (tx, projectId, orgId) =>
+      rfiRepository.countAwaitingAnswerFrom(tx, projectId, orgId),
+    );
     this.takeBacks.register(
       submittalDeparture({
         repository: this.submittalRepository,

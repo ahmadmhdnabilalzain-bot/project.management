@@ -4,6 +4,7 @@
  */
 import type { RfiDetail, RfiListResponse, WorkItemResponse } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { RemovalPreview } from '../../src/modules/tenancy/participant-removal.contract.js';
 import { IDS } from '../grants/grants-fixture.js';
 import {
   BASE,
@@ -38,7 +39,22 @@ beforeAll(async () => {
   await addDesigner();
   await join('designer');
   await join('manager');
+  await join('lead');
 });
+
+/** The database never moves the host mark once set, so the test does with triggers off. */
+async function hostedByTheConsultant(): Promise<void> {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query(`set session_replication_role = replica`);
+    await client.query(`update participants set is_host = (organisation_id = $1)`, [
+      IDS.consultant,
+    ]);
+  } finally {
+    await client.query(`set session_replication_role = origin`);
+    client.release();
+  }
+}
 
 afterAll(stopWorld);
 
@@ -191,5 +207,32 @@ describe('a request whose company asked has left', () => {
         tx.execute(`update rfis set addressed_org_id = '${IDS.consultant}' where id = '${id}'`),
       ),
     ).rejects.toMatchObject({ cause: { code: '23514' } });
+  });
+});
+
+describe('the host, before it removes a company that was asked', () => {
+  it('is told how many questions wait for its answer, and nothing of what they ask', async () => {
+    await returns();
+    await hostedByTheConsultant();
+    const { rows } = await run<{ id: string; waiting: number }>(
+      `select p.id, (select count(*)::int from rfis r where r.addressed_org_id = p.organisation_id
+          and r.state in ('open', 'clarification_requested')
+          and exists (select 1 from record_party_grant g where g.record_type = 'rfi'
+            and g.record_id = r.id and g.org_id = r.addressed_org_id
+            and g.grant_role = 'addressee')) as waiting
+         from participants p where p.organisation_id = $1`,
+      [DESIGNER],
+    );
+    const [designer] = rows;
+    expect(designer?.waiting).toBeGreaterThan(0);
+
+    const preview = await call('lead', 'GET', `${BASE}/participants/${designer?.id}/removal`);
+
+    expect(preview.statusCode, preview.body).toBe(200);
+    const notice = preview
+      .json<RemovalPreview>()
+      .notices.find(({ code }) => code === 'RFIS_AWAITING_ANSWER');
+    expect(notice?.message).toContain(`${String(designer?.waiting)} request(s)`);
+    expect(preview.body).not.toContain('Facade bracket');
   });
 });

@@ -4,6 +4,7 @@
  * refuses.
  */
 import { inspectionDetailSchema, type InspectionDetail } from '@pm/contracts';
+import type { RemovalPreview } from '../src/modules/tenancy/participant-removal.contract.js';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
@@ -115,8 +116,8 @@ async function ok(response: Promise<{ statusCode: number; body: string }>, statu
   expect(got.statusCode, got.body).toBe(status);
 }
 
-async function draft(extra: object = {}): Promise<string> {
-  const response = await send(engineer, 'POST', '/inspection-requests', {
+async function draft(extra: object = {}, by: Person = engineer): Promise<string> {
+  const response = await send(by, 'POST', '/inspection-requests', {
     disciplineCode: 'CIVIL',
     wbsNodeId: activity,
     locationNodeId: place,
@@ -651,5 +652,47 @@ describe('a work inspection, from draft to result', () => {
       inspector.userId,
     ]);
     await ok(act(inspector, id, `${path}/accept`), 403);
+  });
+});
+
+// Last: it ends a company's appointment for good.
+describe('a company that leaves with an inspection still open', () => {
+  it('is counted for the host, and the request is decided and read without it', async () => {
+    const id = await draft({}, rival);
+    await ok(act(rival, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(rival, id, '/submit', SLOT));
+    await ok(act(inspector, id, '/slots', { action: 'accept' }));
+    const client = await fixture.adminPool.connect();
+    try {
+      // The host mark is set when a participant is created; the seats here came without one.
+      await client.query(`set session_replication_role = replica`);
+      await client.query(`update participants set is_host = true where id = $1`, [
+        inspector.participantId,
+      ]);
+    } finally {
+      await client.query(`set session_replication_role = default`);
+      client.release();
+    }
+    const lead = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      inspector,
+      'lead_consultant_design_manager',
+    );
+    const path = `/participants/${rival.participantId}/removal`;
+
+    const preview = await (await as(lead)).request('GET', `${BASE}${path}`);
+
+    expect(preview.statusCode, preview.body).toBe(200);
+    expect(preview.json<RemovalPreview>()).toMatchObject({ records: [], blockers: [] });
+    expect(preview.json<RemovalPreview>().notices).toMatchObject([{ code: 'OPEN_INSPECTIONS' }]);
+    expect(preview.json<RemovalPreview>().notices[0]?.message).toContain('1 inspection');
+
+    const removed = await send(lead, 'POST', path, { reason: 'Left the project.' });
+    expect(removed.statusCode, removed.body).toBe(200);
+
+    await ok(act(inspector, id, '/checklist', answers('yes'), 'PUT'));
+    const decided = await decide(id, 'approved');
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect(await read(inspector, id)).toMatchObject({ status: 'approved' });
   });
 });

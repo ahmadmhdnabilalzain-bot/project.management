@@ -44,7 +44,7 @@ export type LeftBehindCount = (
   orgId: string,
 ) => Promise<number>;
 
-export type LeftBehindKind = 'openBlockers';
+export type LeftBehindKind = 'openBlockers' | 'rfisAwaitingAnswer' | 'openInspections';
 
 @Injectable()
 export class DepartureTakeBacks {
@@ -55,14 +55,19 @@ export class DepartureTakeBacks {
     this.counts.set(kind, count);
   }
 
-  /** Asked in the host's own scope. Zero when no module counts that kind. */
+  /**
+   * Counted in the leaving company's scope: the host holds no grant on most of what is counted, and
+   * only the number leaves this call. Zero when no module counts that kind.
+   */
   async leftBehind(
     kind: LeftBehindKind,
     tx: TenantTransaction,
+    leaving: PartyBinding,
     projectId: string,
-    orgId: string,
   ): Promise<number> {
-    return (await this.counts.get(kind)?.(tx, projectId, orgId)) ?? 0;
+    const count = this.counts.get(kind);
+    if (count === undefined) return 0;
+    return asParty(tx, leaving, (scoped) => count(scoped, projectId, leaving.partyOrgId));
   }
 
   register(handler: DepartureTakeBack): void {

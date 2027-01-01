@@ -2,6 +2,7 @@ import type { RfiEntryKind, RfiState } from '@pm/contracts';
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   getTableColumns,
@@ -9,6 +10,7 @@ import {
   isNull,
   lt,
   ne,
+  not,
   or,
   sql,
   type SQL,
@@ -80,6 +82,30 @@ const toRfi = ({ row, ...joined }: Selected): RfiListRow => ({ ...(row as Rfi), 
 
 /** Reads and writes of the two tables. Row security decides what each company gets back. */
 export class RfiRepository {
+  /**
+   * How many requests wait for an answer of a company, one that asked back included. A number only,
+   * for the host that removes it.
+   */
+  async countAwaitingAnswerFrom(
+    tx: TenantTransaction,
+    projectId: string,
+    orgId: string,
+  ): Promise<number> {
+    const [found] = await tx
+      .select({ waiting: count() })
+      .from(rfis)
+      .where(
+        and(
+          eq(rfis.projectId, projectId),
+          eq(rfis.addressedOrgId, orgId),
+          inArray(rfis.state, ['open', 'clarification_requested']),
+          // One that already went back to its author waits for no answer of this company.
+          not(toBeSentAgain),
+        ),
+      );
+    return found?.waiting ?? 0;
+  }
+
   private rows(tx: TenantTransaction) {
     return tx
       .select(selection)
