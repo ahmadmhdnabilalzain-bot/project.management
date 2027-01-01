@@ -43,6 +43,7 @@ export {
   SheetIcon,
   RfiIcon,
   SubmittalIcon,
+  StampIcon,
   SlidersIcon,
   WeatherIcon,
   type IconComponent,
