@@ -11,7 +11,8 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { WidgetProvider } from '../../dashboards/widget-provider.js';
-import { figuresOf, registerWidget } from '../register-figures.js';
+import { scopedWidget } from '../../dashboards/scoped-widget.js';
+import { figuresOf } from '../register-figures.js';
 import { submittalAccess } from './submittal.access.js';
 import { stateSeen } from './submittal.repository.js';
 
@@ -49,7 +50,7 @@ const among =
 const inReview = among('submitted', 'in_review');
 
 export function submittalStatusWidget(database: ScopedDatabase, clock: Clock): WidgetProvider {
-  return registerWidget('W06', database, async (tx, { principal, projectId }) => {
+  return scopedWidget('W06', database, async (tx, { principal, projectId }) => {
     const access = submittalAccess(principal, projectId);
     const rows = (await standing(tx, projectId)).filter((row) => access.mayView(row));
     const today = dubaiDateOf(clock.now());

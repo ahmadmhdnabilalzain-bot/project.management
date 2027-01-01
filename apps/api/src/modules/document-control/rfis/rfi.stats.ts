@@ -6,7 +6,8 @@ import { locationNodes, rfis } from '../../../platform/database/schema/index.js'
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { WidgetProvider } from '../../dashboards/widget-provider.js';
-import { figuresOf, registerWidget } from '../register-figures.js';
+import { scopedWidget } from '../../dashboards/scoped-widget.js';
+import { figuresOf } from '../register-figures.js';
 import { rfiAccess } from './rfi.access.js';
 
 /** Sent and not yet closed or voided. */
@@ -30,7 +31,7 @@ const openRequests = (tx: TenantTransaction, projectId: string) =>
     .where(and(eq(rfis.projectId, projectId), inArray(rfis.state, [...OPEN_STATES])));
 
 export function rfiStatusWidget(database: ScopedDatabase, clock: Clock): WidgetProvider {
-  return registerWidget('W05', database, async (tx, { principal, projectId }) => {
+  return scopedWidget('W05', database, async (tx, { principal, projectId }) => {
     const access = rfiAccess(principal, projectId);
     const rows = (await openRequests(tx, projectId)).filter((row) => access.mayView(row));
     const today = dubaiDateOf(clock.now());

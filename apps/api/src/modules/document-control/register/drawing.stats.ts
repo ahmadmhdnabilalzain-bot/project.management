@@ -7,7 +7,7 @@ import type { ScopedDatabase } from '../../../platform/database/deferred-databas
 import { drawingRevisions, drawings } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { WidgetProvider } from '../../dashboards/widget-provider.js';
-import { registerWidget } from '../register-figures.js';
+import { scopedWidget } from '../../dashboards/scoped-widget.js';
 
 /** Counted in the database: a register holds thousands of drawings and no rule narrows them. */
 async function counts(tx: TenantTransaction, projectId: string) {
@@ -34,7 +34,7 @@ async function counts(tx: TenantTransaction, projectId: string) {
 }
 
 export function drawingStatusWidget(database: ScopedDatabase): WidgetProvider {
-  return registerWidget('W27', database, async (tx, { projectId }) => {
+  return scopedWidget('W27', database, async (tx, { projectId }) => {
     const found = await counts(tx, projectId);
     return {
       value: found.drawings,
