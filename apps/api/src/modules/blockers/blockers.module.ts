@@ -18,6 +18,8 @@ import { ResponsibilityModule } from '../platform/responsibility/responsibility.
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
 import { blockerAttachments } from './blocker.attachments.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
+import { blockerSearchSource } from './blocker.search.js';
 import { BlockerAccess } from './blocker.access.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { blockerPinSource } from './blocker.pins.js';
@@ -42,6 +44,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
     IdempotencyModule,
     PinSourcesModule,
     ResponsibilityModule,
+    SearchSourcesModule,
   ],
   controllers: [BlockerController],
   providers: [
@@ -139,6 +142,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(DepartureTakeBacks) private readonly departures: DepartureTakeBacks,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
@@ -147,6 +151,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     this.departures.countAs('openBlockers', (tx, projectId, orgId) =>
       this.repository.countOpenOf(tx, projectId, orgId),
     );
+    this.search.register(blockerSearchSource(this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),

@@ -35,6 +35,8 @@ import {
 import type { Rfi, RfiEntry } from './rfi.model.js';
 
 export interface RfiCriteria {
+  /** Only these records. */
+  readonly ids?: readonly string[] | undefined;
   readonly states?: readonly RfiState[] | undefined;
   /** Open requests due before this day. */
   readonly overdueOn?: string | undefined;
@@ -141,7 +143,7 @@ export class RfiRepository {
   async page(
     tx: TenantTransaction,
     projectId: string,
-    { states, overdueOn, waitingOn, after, limit }: RfiCriteria,
+    { ids, states, overdueOn, waitingOn, after, limit }: RfiCriteria,
   ): Promise<readonly RfiListRow[]> {
     const older: SQL | undefined =
       after === undefined
@@ -154,6 +156,7 @@ export class RfiRepository {
       .where(
         and(
           eq(rfis.projectId, projectId),
+          ids && inArray(rfis.id, [...ids]),
           states && inArray(rfis.state, [...states]),
           overdueOn === undefined
             ? undefined

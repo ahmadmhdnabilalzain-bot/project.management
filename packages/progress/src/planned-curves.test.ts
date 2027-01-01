@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createCalendar } from './calendar.js';
-import { linearPlannedPpm, overrideCurvePpm, plannedPpmAt } from './planned-curves.js';
+import { createCalendar, type WorkCalendar } from './calendar.js';
+import { addDays } from './dates.js';
+import {
+  type LeafPlan,
+  linearPlannedPpm,
+  overrideCurvePpm,
+  plannedPpmAt,
+  plannedSeriesByNode,
+} from './planned-curves.js';
 
 const calendar = createCalendar({ nonWorkingWeekdays: [0, 6], holidays: [] });
 
@@ -110,5 +117,83 @@ describe('plannedPpmAt', () => {
         '2026-03-02',
       ),
     ).toBe(1_000_000);
+  });
+});
+
+describe('plannedSeriesByNode', () => {
+  const holidays = createCalendar({ nonWorkingWeekdays: [0, 6], holidays: ['2026-03-20'] });
+
+  /** A repeatable stream of numbers below `limit`. */
+  function seeded(seed: number): (limit: number) => number {
+    let state = seed;
+    return (limit) => {
+      state = (state * 48_271) % 2_147_483_647;
+      return state % limit;
+    };
+  }
+
+  function randomPlan(random: (limit: number) => number): LeafPlan {
+    const start = addDays('2026-01-01', random(200));
+    if (random(2) === 0) {
+      return { kind: 'linear', plannedStart: start, plannedFinish: addDays(start, random(120)) };
+    }
+    let date = start;
+    let ppm = 0;
+    const points = Array.from({ length: 1 + random(6) }, () => {
+      date = addDays(date, 1 + random(40));
+      ppm = Math.min(ppm + random(400_000), 1_000_000);
+      return { date, ppm };
+    });
+    return { kind: 'override', points };
+  }
+
+  it('says on every date what plannedPpmAt says, for random plans', () => {
+    const random = seeded(7);
+    const plans = new Map(
+      Array.from({ length: 200 }, (_, i) => [`leaf-${String(i)}`, randomPlan(random)] as const),
+    );
+    let date = '2025-12-20';
+    const dates = Array.from({ length: 80 }, () => (date = addDays(date, 1 + random(12))));
+
+    const series = plannedSeriesByNode(plans, holidays, dates);
+
+    for (const [id, plan] of plans) {
+      expect(series.get(id), id).toEqual(dates.map((day) => plannedPpmAt(plan, holidays, day)));
+    }
+  });
+
+  it('asks the calendar about each day of the programme once', () => {
+    const asked: string[] = [];
+    const counting: WorkCalendar = {
+      isWorkingDay: (date) => {
+        asked.push(date);
+        return holidays.isWorkingDay(date);
+      },
+    };
+    const plans = new Map<string, LeafPlan>([
+      ['a', { kind: 'linear', plannedStart: '2026-03-02', plannedFinish: '2026-03-20' }],
+      ['b', { kind: 'linear', plannedStart: '2026-03-09', plannedFinish: '2026-03-31' }],
+    ]);
+
+    plannedSeriesByNode(plans, counting, ['2026-03-06', '2026-03-13', '2026-03-27']);
+
+    expect(asked).toHaveLength(30);
+    expect(new Set(asked).size).toBe(30);
+  });
+
+  it('refuses dates out of order and a plan that ends before it starts', () => {
+    const plans = new Map<string, LeafPlan>([
+      ['a', { kind: 'linear', plannedStart: '2026-03-09', plannedFinish: '2026-03-02' }],
+    ]);
+
+    expect(() => plannedSeriesByNode(new Map(), holidays, ['2026-03-13', '2026-03-06'])).toThrow(
+      'dates',
+    );
+    expect(() => plannedSeriesByNode(plans, holidays, ['2026-03-06'])).toThrow('plannedFinish');
+    expect(() =>
+      plannedSeriesByNode(new Map([['a', { kind: 'override', points: [] }]]), holidays, [
+        '2026-03-06',
+      ]),
+    ).toThrow('points');
   });
 });

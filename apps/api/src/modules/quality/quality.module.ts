@@ -26,6 +26,8 @@ import {
   DepartureTakeBacks,
   DepartureTakeBacksModule,
 } from '../../platform/grants/departure-take-back.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
+import { inspectionSearchSource } from './inspections/inspection.search.js';
 
 /**
  * Quality: inspections (WIR and MIR), NCRs and snags (spec 04, design `docs/design/04-quality.md`).
@@ -33,7 +35,13 @@ import {
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [DepartureTakeBacksModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  imports: [
+    DepartureTakeBacksModule,
+    IdempotencyModule,
+    MoneyGuardModule,
+    SearchSourcesModule,
+    WorkflowModule,
+  ],
   controllers: [InspectionController],
   providers: [
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
@@ -142,6 +150,7 @@ export class QualityModule implements OnModuleInit {
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
     @Inject(InspectionRepository) private readonly repository: InspectionRepository,
     @Inject(DepartureTakeBacks) private readonly departures: DepartureTakeBacks,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
@@ -149,5 +158,6 @@ export class QualityModule implements OnModuleInit {
     this.departures.countAs('openInspections', (tx, projectId, orgId) =>
       this.repository.countOpenOf(tx, projectId, orgId),
     );
+    this.search.register(inspectionSearchSource(this.repository));
   }
 }
