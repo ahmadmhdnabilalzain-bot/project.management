@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-01, 18:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 29 running workers; seven more wait for a place. Merged today: #520 (corrected tests, CI, documents; no feature). A package of nine approved pull requests is on its way in #559. Two pieces, both behind the scenes (P-MIG, M04-1), are proven in the sense of L-107; no feature is. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-01, 19:15 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with 30 running workers; six more wait for a place. Merged today: #520 (corrected tests, CI, documents) and #559 (ten approved pull requests: minutes, screens of inspections, set-up screens, the owner's tender, library updates). The second package is on its way. Two pieces, both behind the scenes (P-MIG, M04-1), are proven in the sense of L-107; no feature is. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -178,7 +178,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `d43ff817` (#520, merged at 17:16 with every check green: the dates that expired, and the queue of the browser checks). Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
+`main` is at `e616fd82` (#559, merged at 19:06 with every check green). Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -190,7 +190,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W6 | `session_01VEtrwnHEMgsFZXFrsx9p9s` | #449, #530, #502 |
 | W7 | `session_01VEtrwnhwQnn7KURjHu2VQv` | #524, #542 |
 | W8 | `session_01VEtrwnUdi9HoWLzgPDUcUK` | #523, mail (P-NTF3) |
-| W9 | `session_01VEtrwjbMSznKEk7EzsjD8R` | #527, #531, #577; next the widgets whose data is on main, in three groups (W05, W06, W27, W32; then W14, W22; then W07, W19). Waits for a free place since 18:36 |
+| W9 | `session_01VEtrwjbMSznKEk7EzsjD8R` | #527, #531, #577; next the widgets whose data is on main, in three groups (W05, W06, W27, W32; then W14, W22; then W07, W19). |
 | W10 | `session_01VEtrwm9tZxarAqz2HPeeBg` | #532, #544, #547 |
 | W11 | `session_01VEtrwmmde3Zd5wzv8kV2bJ` | #529, #536, #563, #574, then M04-7a, M04-8 |
 | W12 | `session_01VEtrwmAK7AhcX6BTMQwQF9` | Variations: #538, #561, #571 |
@@ -208,7 +208,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W24 | `session_01VEtrwjKTUjoZuF1FCUrC7g` | Search: #552, text of files; M11-9 after the private attachments |
 | W25 | `session_01VEtrwmsuAgEjgrmgaBJzDX` | #567, QR on drawings, P-MEDIA |
 | W26 | `session_01VEtrwoFqoHiZ4w4fjeE8bH` | #534, #570, one general way of signing, then stamps (M03-5a) |
-| W27 | `session_01VEtrwj6nxy3shnuNc2q3Uu` | #540, image builds, list of parts of each image, release workflow |
+| W27 | `session_01VEtrwj6nxy3shnuNc2q3Uu` | #540, #585, Dependabot (#510, #511, #513), P-GOV, then a restore drill |
 | W28 | `session_01VEtrwmWpQE635WATRfWeWH` | Programme of R2: #522, #525, #550, #553, #560 |
 
 **Created, start refused by the platform.** Their brief is kept; when a place is free, send one message to the next and confirm that it runs:
@@ -234,52 +234,48 @@ W30 (`session_01VEtrwnmM3Xz3wqrxzMdFNP`: contracts, certificates, bonds and risk
 
 The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of them carry a mark that some local commits were never pushed. The ones looked at belong to slices that are on `main` or in an open pull request; not every branch was compared.
 
-### The package on its way: #559
+### The packages
 
-GitHub runs about five of our jobs at once, and a full run has more than twenty. So the leader joined the approved branches into `claude/nifty-galileo-ulmd49` (#559), where the checks run once for all of them. Inside, each reviewed, walked in the running app by its worker, and its last corrections read by the leader:
+GitHub runs about five of our jobs at once, and a full run has more than twenty. So the leader joins approved branches into `claude/nifty-galileo-ulmd49`, where the checks run once for all of them.
 
-| PR | What | Head inside |
-| --- | --- | --- |
-| #411 | Minutes of a meeting, server; migration **0102** | `b96fff13` |
-| #539 | Library updates | `b7c2ecb0` |
-| #526, #495 | One spelling of a discipline; screens of inspection requests | `705b380c` |
-| #490 | Set-up screens for companies, projects and roles | `79cd3d98` |
-| #555 | NestJS and Fastify together; takes the place of #432 | `535a37dc` |
-| #533 | Tenders of an owner, server; migration **0103** (`m14_1a_owner`) | `2f8dd7ed` |
-| #554, #558 | The state of the system page opens for the host's administrator; a clear answer on the blocker page (found by W37) | `8025a636`, `5786b490` |
-| – | The demo data is checked in about half the time: the job `governance` was cancelled at its limit of five minutes | leader |
+**Package 1, #559, is merged** (`e616fd82`): #411, #539, #526 with #495, #490, #555, #533, #554, #558 and a faster check of the demo data; migrations 0102 and 0103. W37 walked exactly that content: an upgrade with data, set-up from empty, an inspection from request to result, minutes, the owner's tender. Nothing serious was found; two small faults (F-7, a refused person reads "could not be loaded"; F-8, the direction of English text on an Arabic page) are with W37. It counts as proven only when its refusals and both languages are walked too.
 
-**Its checks:** `test (packages and web)` failed once at 18:36: one test of the money guard ran over its 5 seconds on a busy machine. It is split into one test for each row on the leader's branch, not pushed yet so that the checks go on. The failed job runs once more when the run is finished; then the package merges if all is green.
+**Package 2** holds, each reviewed and its last corrections read by the leader:
 
-After the merge: close those pull requests with a word that #559 holds them, and #512 and #432 of Dependabot if they bring nothing more. The next free number is then **0104**. W37 walks the package on `main` before anything in it counts as proven.
+| PR | What | Head inside | Migration |
+| --- | --- | --- | --- |
+| #564 | No new submittal at a stage that takes none | `7002a037` | – |
+| #530 | Pins on the drawing page | `85892bb3` | – |
+| #529 | Curves of progress | `a8bc7d6d` | **0104** (`m04_4a`) |
+| #543 | Chat: conversations and members | `5599890c` | **0105** (`m21_1a`) |
+| #552 | Search | `23501000` | **0106** (`p_search`) |
+| #541 | Base of the assistant: switches and budget, no outside model | `59ab2a6e` | **0107** (`m19_1a`) |
+| #546 | Handover items and who supplies them | `3181b46e` | **0108** (`m15_1a`) |
 
-### State of the reviews on 1 January 2027, 18:45 UTC
+After its merge: close those pull requests with a word that the package holds them; the next free number is **0109**. W37 walks it on `main`.
+
+### State of the reviews on 1 January 2027, 19:15 UTC
 
 The exact points of each FIX were sent to the worker's session. Look at the top of the pull request for the newest head. None of these is built in the sense of L-107.
 
 | PR | What | Result |
 | --- | --- | --- |
-| #502 | DXF on a drawing or a submittal | **MERGE** (`35334446`); then `main` |
-| #543 | Chat: conversations and members | **MERGE** (`5599890c`) |
-| #525 | Calculation of the programme | **MERGE** (`e4796657`), after #522; three small corrections since |
-| #416 | Regulation reference | One sentence left in `docs/design/module-switch.md`; then approved |
-| #564 | No new submittal at a stage that takes none (found by W37) | **MERGE** (`7002a037`) |
-| #552 | Search | **MERGE** (`23501000`); its speed and its limit of 2,000 are corrected on the next branch (W24) |
-| #529 | Curves of progress | **MERGE** (`a8bc7d6d`) |
-| #536 | Milestones and alerts | FIX sent: 30 s and more with 2,000 activities (W11) |
-| #563 | The screen of who answers for what | FIX sent: places of the same name, filters that vanish, names of buttons (W11) |
-| #572 | A drawing file that the virus check refused | FIX sent: files with a password; a refused file above one that waits (W37) |
-| #527, #531, #549, #569 | Dashboards; non-conformance reports and their cost | Second look runs (#569: first) |
-| #534, #524, #523 | Checking signatures; exports; delegation and pause | Second look runs (#523: first) |
-| #541, #546, #449, #530 | Corrected after a FIX | Second look runs (#541 with the first review of #568) |
-| #348, #557, #522, #550, #553, #538, #545 | Corrected or in correction after a FIX | Second look when the top names the final head |
-| #573 after #543, #561 after #538, #571 after #561, #560 after #550, #544 and #547 after #532, #556 and #537 after #503 | Stacked work | First review, in this order |
-| #494, #500, #503, #505, #532, #540, #548, #562, #566, #567, #570 | Ready | First review or second look |
-| #575 after #494, #576 after #568, #577 after #531, #578 after #559, #579 after #557 | Amended daily reports; the panel of the assistant; the dashboard page; the blocker page; checks before a submittal is sent | #577 and #578 ready, the others not yet |
+| #502, #449, #416 | DXF files; notes on drawings; regulation reference | **MERGE**; their workers merge the new `main` first, then package 3 |
+| #538 | Variations: register and prices | **MERGE** (`d6008c15`) after one more test |
+| #549 | Non-conformance reports | **MERGE** (`9c6cbbb7`), together with #569 |
+| #531 | Templates of dashboards | **MERGE** (`40377677`), after #527 |
+| #525 | Calculation of the programme | **MERGE**, after #522 |
+| #583 | Notice of a new chat message | **MERGE** (`8ccac5c3`), after #573 |
+| #524, #534 | Exports; checking signatures | Approved but for one small change each; the leader reads it |
+| #523 | Delegation and pause | FIX, blocking: a delegate never decides more than the person they stand in for may decide at that moment |
+| #494, #575 | Daily report and its corrections | FIX, blocking: after a return the contractor cannot correct; a foreman cannot write in a report of another; the limit by discipline on reports by location |
+| #561, #571 | Approval of a variation; deviations | FIX, blocking: a variation was approved without a signature |
+| #557 | Kinds of submittal | FIX, sent again: the stamped file when the consultant answers before the safety review |
+| #527, #569, #568, #573, #536, #563 | Dashboards; cost of a report; questions to the assistant; chat messages; alerts; screen of who answers | FIX sent |
+| #348 with #562; #548 with #566; #572, #578, #505; #522, #545, #532 | | Review runs |
+| #500, #503, #544, #547, #540, #585, #551, #567, #570, #556, #537, #550, #553, #560, #576, #577, #579, #580, #581, #582, #586, #587, #501 | | Wait for a reviewer |
 
-**Not ready yet:** #501, #506, #528, #542, #551, #565, #574; #521 (no worker, review says FIX).
-
-**The next package** holds #502, #416, #543, #552, #529, #564, #522 with #525, and what is approved by then.
+**Not ready yet:** #506, #528, #542, #565, #574, #584, #588; #521 (no worker, review says FIX).
 
 **The automatic reviewer read #559** and raised 35 points, four of them rated major. None lets a company see what it may not. The leader confirmed three majors in the code: a half-filled follow-up action of an inspection result is dropped, places are offered for the wrong discipline, and a company that missed very long minutes cannot be given its copy. The fourth, a checklist answer that is not saved when the request is sent, is with W2. All points are with W1, W2, W3, W27 and W37 as follow-ups with tests. Inspections, set-up and minutes stay **not proven** until these are merged and walked.
 
@@ -316,6 +312,19 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Dashboards: the front page of a project stays the landing until its widgets are built; M09-6a waits for them (M09-5b).
 - Going back to code before migration 0103, once a tender of an owner exists, means restoring the backup: the older code cannot list such tenders.
 
+- Alerts of the programme: a consultant limited to disciplines gets the alerts of project-wide milestones, and those of activities only for their disciplines (#536).
+- Mail: no address of a user is stored; it is asked of the sign-in server at the moment of sending (#581).
+- Dashboards: at most three reads at once for one reader, and a limit for the whole process below the size of the connection pool (#527).
+- Cost of a non-conformance: the audit holds a keyed hash of the earlier and the new decision, never an amount; only the employer of the contract records it, not the PMC (#569).
+- Delegation: both persons must be allowed at the moment of the decision, and the sealed evidence says who acted for whom. An open question does not stop the person who asked, and closes with the decision (#523).
+- Evidence of signatures: of an earlier signer of another company it gives only position, digest, company and time (#534).
+- Site settings: with more than one active main contractor only the client side, and people of the host who may edit the project, change the settings of the whole project (#588).
+- Variations: none becomes approved without a signature, whoever decides; until signing of any record exists, the owner always decides (#561). Only a party of the contract raises a substitution or value engineering on it (#571).
+- Daily report: a return opens the section of the compiler again. The limit to own records counts on lines and files, not on the report. Amending stays with the author of the section and the contractor's project manager (#494, #575).
+- Submittals with a safety review: no approving stamp or sheet exists before both reviews are in, and it shows the worse code (#557).
+- A drawing sent as DXF without a PDF made of it cannot be sent for review (#502).
+- Handover: a stand-in reviewer is a consultant whose role covers the design or the supervision of the item; otherwise the item says that no reviewer is appointed (M15-2a).
+
 **What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
 
 **Points open on #521** (head `964a36af`): only employer and contractor may read a rate (`con_money_side`, and exclude both price permissions for PMC and cost consultant); the finance role of the developer reads prices, not the representative; a subcontract bill gives the client and the consultants no grant, step or notice; the priced source file and its import are private; `currency` moves to the price tables and money is named `*_minor`; the amount and the input columns for each kind, lump sums included; the consultant's reading is checked in BOQ-2. The package on `claude/p5-boq-structure` has four open security points: do not ship it.
@@ -328,15 +337,14 @@ The other open pull requests stand in the table of reviews above. Older ones car
 
 | PR | What it is | What is left |
 | --- | --- | --- |
-| #512, #510 | New versions of the container images | The pins in the compose files, the Helm chart, `render.yaml` and the Dockerfiles move together (`scripts/check_image_pins.py`). See what #559 leaves of #512 |
-| #432 | NestJS | Replaced by #555: close it after the merge of #559 |
-| #511, #513 | Two libraries of the DXF converter | Run the converter tests with the new versions installed |
+| #510 | New versions of the container images | With W27. The pins in the compose files, the Helm chart, `render.yaml` and the Dockerfiles move together (`scripts/check_image_pins.py`) |
+| #511, #513 | Two libraries of the DXF converter | With W27. Run the converter tests with the new versions installed |
 
 Dependabot opens such pull requests by itself after a merge and may renumber them: look at the live list.
 
 ### Order of the migration numbers
 
-Main ends at **0101**; 0102 and 0103 are taken by #559, the next free number is 0104. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0103**; 0104 to 0108 are taken by package 2, the next free number is 0109. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
