@@ -46,9 +46,6 @@ const selection = {
 };
 
 /** Reads and writes of filled-in forms. Row security decides what each company gets back. */
-/** As many places as a location field offers. */
-const PLACES_LIMIT = 500;
-
 export class SubmissionRepository {
   private rows(tx: TenantTransaction) {
     return tx
@@ -144,6 +141,7 @@ export class SubmissionRepository {
         code: locationNodes.code,
         nameEn: locationNodes.nameEn,
         nameAr: locationNodes.nameAr,
+        path: locationNodes.path,
       })
       .from(locationNodes)
       .where(
@@ -152,8 +150,7 @@ export class SubmissionRepository {
           ids === undefined ? isNull(locationNodes.deletedAt) : inArray(locationNodes.id, [...ids]),
         ),
       )
-      .orderBy(asc(locationNodes.path))
-      .limit(PLACES_LIMIT);
+      .orderBy(asc(locationNodes.path));
   }
 
   /** The files of this submission among `ids`: a file of another record is not among them. */

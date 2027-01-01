@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { FormDefinition } from '@pm/forms';
 import type {
   CreateFormSubmissionRequest,
   FormChoiceList,
@@ -23,7 +22,6 @@ import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may } from './submission.access.js';
-import { answerLocations } from './submission.answers.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
 import {
@@ -34,6 +32,7 @@ import {
   submissionNotFound,
 } from './submission.errors.js';
 import { toDetail, toSummary } from './submission.mapper.js';
+import { placesOf } from './submission.places.js';
 import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
 
 /** Rows read per query while a page is filled; above the largest page. */
@@ -147,17 +146,7 @@ export class SubmissionService {
     row: SubmissionListRow,
   ): Promise<FormSubmissionDetail> {
     const revisions = await this.dependencies.repository.revisions(tx, row.id);
-    // An open draft offers every place; otherwise only the places the answers name are told.
-    const open = row.status === 'draft' && row.ownerOrgId === principal.orgId;
-    const definition = row.document as FormDefinition;
-    const named = [row.draftValues ?? {}, ...revisions.map((revision) => revision.values)]
-      .flatMap((values) => answerLocations(definition, values))
-      .map((chosen) => chosen.lbsNodeId);
-    const places = await this.dependencies.repository.places(
-      tx,
-      row.projectId,
-      open ? undefined : [...new Set(named)],
-    );
+    const places = await placesOf(tx, this.dependencies.repository, principal, row, revisions);
     return toDetail(row, revisions, places, principal);
   }
 

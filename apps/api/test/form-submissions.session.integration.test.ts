@@ -409,6 +409,33 @@ describe('filling in a form', () => {
     expect(mine.items.map((item) => item.id)).toContain(made.id);
   });
 
+  it('offers_a_person_limited_to_part_of_the_site_only_the_places_there', async () => {
+    const limit = (locations: string) =>
+      run(
+        `update project_member_roles set abac_conditions =
+           jsonb_build_object('disciplines', 'all', 'locations', $2::jsonb) where project_member_id in
+           (select id from project_members where user_id = $1)`,
+        [filler.userId, locations],
+      );
+    await run(
+      `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+         created_by, updated_by)
+       values ($1, $2, 'building', 'B2', 'Block 2', '/B2', 0, $3, $3)`,
+      [TENANT, PROJECT, filler.userId],
+    );
+    const made = await draft({ area: { lbsNodeId: place } });
+    expect(made.places.map((known) => known.code)).toEqual(['B1', 'B2']);
+    await limit(JSON.stringify([place]));
+    try {
+      const mine = await get(filler, `/form-submissions/${made.id}`);
+      expect(mine.statusCode, mine.body).toBe(200);
+      const { places } = formSubmissionDetailSchema.parse(mine.json());
+      expect(places.map((known) => known.code)).toEqual(['B1']);
+    } finally {
+      await limit('"all"');
+    }
+  });
+
   it('keeps_the_version_it_was_started_on_and_refuses_a_revoked_one', async () => {
     const made = await draft(answers());
     await run(
