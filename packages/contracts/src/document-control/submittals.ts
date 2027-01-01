@@ -299,8 +299,40 @@ const detailedReviewStepSchema = submittalReviewStepSchema.extend({
 
 export const answerSubmittalClarificationSchema = z.strictObject({
   stepId: z.uuid(),
-  answer: clarificationTextSchema,
+  // Between two companies: no amount travels here (money wall, RULINGS).
+  answer: moneyFreeText(clarificationTextSchema),
 });
+
+export const SUBMITTAL_REVIEW_STEPS = ['contractorCheck', 'consultantReview'] as const;
+export const SUBMITTAL_REVIEW_DAYS_MAX = 90;
+export const SUBMITTAL_QUESTIONS_MAX = 3;
+
+/**
+ * What a project may set in its review chain. Who decides, with which permission and signature, is
+ * the module's and is never sent. Days and questions are the consultant step's.
+ */
+export const publishSubmittalReviewChainSchema = z.strictObject({
+  steps: z
+    .array(
+      z.strictObject({
+        key: z.enum(SUBMITTAL_REVIEW_STEPS),
+        dueDays: z.int().min(1).max(SUBMITTAL_REVIEW_DAYS_MAX).optional(),
+        questions: z.int().min(0).max(SUBMITTAL_QUESTIONS_MAX).optional(),
+      }),
+    )
+    .min(1)
+    .refine(
+      (steps) => new Set(steps.map((step) => step.key)).size === steps.length,
+      'A step is listed once.',
+    ),
+});
+export type PublishSubmittalReviewChain = z.infer<typeof publishSubmittalReviewChainSchema>;
+
+export const submittalReviewChainVersionSchema = z.object({
+  templateKey: z.string(),
+  version: z.int().positive(),
+});
+export type SubmittalReviewChainVersion = z.infer<typeof submittalReviewChainVersionSchema>;
 
 export const submittalDetailSchema = submittalSchema.extend({
   /** The work package of the revision shown, so that whoever reads the record sees its name. */
@@ -407,6 +439,21 @@ export const answerSubmittalClarificationRoute = defineRoute({
     404: hidden,
     409: problem('No question waits, or the same key is in progress'),
     422: problem('The key was reused'),
+  },
+});
+
+export const publishSubmittalReviewChainRoute = defineRoute({
+  operationId: 'publishSubmittalReviewChain',
+  method: 'post',
+  path: '/v1/projects/{projectId}/submittal-review-chain',
+  summary: "Publish the project's review chain for the submittals sent from now on",
+  tags,
+  responses: {
+    200: { description: 'The version published.', schema: submittalReviewChainVersionSchema },
+    400: problem('Not valid'),
+    401: problem('No authenticated caller'),
+    403: forbidden,
+    422: problem('A needed step is missing, or the key was reused'),
   },
 });
 

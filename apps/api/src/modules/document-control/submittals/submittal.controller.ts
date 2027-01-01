@@ -30,7 +30,6 @@ import {
   type UpdateSubmittalRequest,
   withdrawSubmittalRoute,
 } from '@pm/contracts';
-import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
@@ -285,12 +284,11 @@ export class SubmittalController {
     @Param('projectId', projectPipe) projectId: string,
     @Param('submittalId', submittalPipe) submittalId: string,
     @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
-    @Body() body: unknown,
+    @Body(new ZodValidationPipe(answerSubmittalClarificationSchema))
+    body: z.infer<typeof answerSubmittalClarificationSchema>,
   ): Promise<SubmittalDetail> {
-    const parsed = answerSubmittalClarificationSchema.safeParse(body);
-    if (!parsed.success) throw RequestValidationError.fromZod(parsed.error);
     const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch: undefined });
-    return answer(reply, await this.clarifications.answer({ ...target, ...parsed.data }));
+    return answer(reply, await this.clarifications.answer({ ...target, ...body }));
   }
 
   @Route(recallSubmittalRoute)

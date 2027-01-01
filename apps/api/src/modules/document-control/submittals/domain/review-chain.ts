@@ -129,3 +129,34 @@ export function approvalStillOpen(
 ): string | undefined {
   return steps.find((step) => step.stageIndex >= stageIndex && !decided.has(step.key))?.key;
 }
+
+/** The default chain with the steps a project listed, in the default order, and its two numbers. */
+export function projectChain(
+  steps: readonly {
+    readonly key: ReviewStepKey;
+    readonly dueDays?: number | undefined;
+    readonly questions?: number | undefined;
+  }[],
+): unknown {
+  const asked = new Map(steps.map((step) => [step.key, step]));
+  return {
+    stages: DEFAULT_SUBMITTAL_CHAIN.stages.flatMap(({ step }): unknown[] => {
+      const wanted = asked.get(step.key);
+      if (wanted === undefined) return [];
+      if (!('sla' in step)) return [{ step }];
+      const { clarification, sla, ...rest } = step;
+      const questions = wanted.questions ?? clarification.max;
+      const { pauseOn, ...clock } = sla;
+      const timed = { ...clock, due: { ...sla.due, amount: wanted.dueDays ?? sla.due.amount } };
+      // A clock that pauses for a question needs questions (the definition refuses it otherwise).
+      return [
+        {
+          step:
+            questions === 0
+              ? { ...rest, sla: timed }
+              : { ...rest, clarification: { max: questions }, sla: { ...timed, pauseOn } },
+        },
+      ];
+    }),
+  };
+}

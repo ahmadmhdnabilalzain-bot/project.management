@@ -80,6 +80,15 @@ describe('a question to the submitter', () => {
     expect((await ask('resident', '   ')).statusCode).toBe(BAD_REQUEST);
   });
 
+  it('carries no amount, as a question or as an answer', async () => {
+    const amount = 'Add AED 12,000 for the extra tiles.';
+    const asked = await ask('resident', amount);
+    const answered = await answerIt('engineer', amount);
+
+    expect(asked.json(), asked.body).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    expect(answered.json(), answered.body).toMatchObject({ code: 'MONEY_IN_TEXT' });
+  });
+
   it('cannot be answered before it is asked', async () => {
     const early = await answerIt('engineer');
     expect(early.statusCode, early.body).toBe(CONFLICT);
