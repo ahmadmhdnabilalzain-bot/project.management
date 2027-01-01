@@ -41,7 +41,7 @@ describe('removing a company that runs a tender', () => {
          update participants set is_host = true where id = '${developer.participantId}';
        end $$`,
     );
-    const director = await seatsOn(world.run, TENANT).colleague(
+    const director = await seatsOn((text, values) => world.run(text, values), TENANT).colleague(
       PROJECT,
       developer,
       'project_director',
