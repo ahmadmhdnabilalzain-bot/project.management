@@ -35,7 +35,8 @@ python3 scripts/release/run.py release --version v1.1.0 --code-rollback-safe yes
 - Publish release notes by hand. Describe a security fix neutrally: the master is public.
 
 It refuses when: a required check of the commit is not green; migrations are still in
-`apps/api/drizzle/drafts/`; a release gate is open; the version skips or repeats one; or, for
+`apps/api/drizzle/drafts/`; a migration of an earlier release was edited or removed (a database that
+ran it never runs it again: put the change in a new migration); a release gate is open; the version skips or repeats one; or, for
 `x.y.0`, a fix of a release branch is not on `main`. Carry the fix to `main` first. Where `main`
 fixes it by a different change, add `--carried <commit of the branch>`.
 

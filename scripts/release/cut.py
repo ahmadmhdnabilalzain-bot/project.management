@@ -12,7 +12,8 @@ from release.publish import Publisher
 from release.record import ReleaseRecord, migrations, read_record
 from release.versions import Version, released, require_next
 
-DRAFTS = "apps/api/drizzle/drafts"
+MIGRATIONS = "apps/api/drizzle"
+DRAFTS = f"{MIGRATIONS}/drafts"
 DESIGN = "docs/design/release-and-client-copies.md"
 NO_GATE = "No gate is open."
 
@@ -45,6 +46,7 @@ def cut(request: CutRequest, work: Path, publish: Publisher, gh: github.Runner) 
         raise ReleaseError(f"{commit[:12]} is not on {branch}: {version} is cut from there")
 
     _require_releasable(master, commit)
+    _require_released_migrations_unchanged(master, commit, [old for old in existing if old < version])
     carried_up_to = _require_patches_carried(master, commit, existing, request, version)
     github.require_green(request.master, commit, gh, request.unchecked_ci)
 
@@ -64,6 +66,33 @@ def _require_releasable(master: Repository, commit: str) -> None:
         raise ReleaseError(f"{DRAFTS} holds migrations without a number: number them first")
     if NO_GATE not in (master.read(commit, DESIGN) or ""):
         raise ReleaseError(f"a release gate is open (or {DESIGN} §1 no longer says {NO_GATE!r})")
+
+
+def _require_released_migrations_unchanged(
+    master: Repository, commit: str, earlier: list[Version]
+) -> None:
+    """A database that ran a migration never runs it again, so a released file is final."""
+    now = _migration_files(master, commit)
+    for release in earlier:
+        changed = sorted(
+            path for path, blob in _migration_files(master, str(release)).items() if now.get(path) != blob
+        )
+        if changed:
+            raise ReleaseError(
+                f"migrations released in {release} are edited or gone:\n  "
+                + "\n  ".join(changed)
+                + "\nRestore them as released, and make the change in a new migration."
+            )
+
+
+def _migration_files(master: Repository, reference: str) -> dict[str, str]:
+    """Each numbered migration of `reference`, and the id of its content."""
+    files = {}
+    for line in master.lines("ls-tree", reference, "--", f"{MIGRATIONS}/"):
+        entry, _, path = line.partition("\t")
+        if path.endswith(".sql"):
+            files[path] = entry.split()[2]
+    return files
 
 
 def _require_patches_carried(

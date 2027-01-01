@@ -109,6 +109,20 @@ class CutTests(World):
         with self.assertRaisesRegex(ReleaseError, "without a number"):
             self.release("v1.0.0")
 
+    def test_a_migration_an_earlier_release_applied_is_never_edited_or_removed(self) -> None:
+        # A database that ran the file does not run it again: the edit would reach fresh
+        # installations only, and no upgraded one.
+        self.commit("feat: a table", {"apps/api/drizzle/0001_a.sql": "CREATE TABLE a ();\n"})
+        self.release("v0.1.0")
+        self.commit("fix: the table", {"apps/api/drizzle/0001_a.sql": "CREATE TABLE a (id int);\n"})
+        with self.assertRaisesRegex(ReleaseError, r"(?s)v0\.1\.0.*0001_a\.sql"):
+            self.release("v0.2.0")
+        self.author.run("rm", "--quiet", "apps/api/drizzle/0001_a.sql")
+        self.author.run("commit", "--quiet", "-m", "fix: no table")
+        self.author.run("push", "--quiet", "origin", "main")
+        with self.assertRaisesRegex(ReleaseError, r"(?s)v0\.1\.0.*0001_a\.sql"):
+            self.release("v0.2.0")
+
     def test_an_open_release_gate_stops_the_release(self) -> None:
         self.commit("docs: a gate", {"docs/design/release-and-client-copies.md": "| a gate |\n"})
         with self.assertRaisesRegex(ReleaseError, "gate is open"):
