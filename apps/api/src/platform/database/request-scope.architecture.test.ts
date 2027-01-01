@@ -32,6 +32,11 @@ const WITH_SCOPE_CALLERS = [
   // principal's organisation.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // Presence counts by company: tenant and project of the route and no party. It calls one definer
+  // function, which returns company ids and numbers under the small-count rule.
+  'modules/attendance-presence/presence.counts.ts',
+  // Presence, muster, late, absent and manpower: the principal's organisation on the route's project.
+  'modules/attendance-presence/presence.read.ts',
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
@@ -245,6 +250,8 @@ const PARTY_BINDING_FILES = [
   // Entries typed by hand and their co-signing: the principal's organisation, never a request value.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // Presence reads bind the organisation of the principal, never one from the request.
+  'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a

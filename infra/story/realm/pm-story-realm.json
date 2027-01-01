@@ -148,6 +148,70 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000021",
+      "username": "story.security",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Khalid",
+      "lastName": "Saeed",
+      "email": "story.security@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000022",
+      "username": "story.timekeeper",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Huda",
+      "lastName": "Karim",
+      "email": "story.timekeeper@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000023",
+      "username": "story.client",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Faisal",
+      "lastName": "Amin",
+      "email": "story.client@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000024",
+      "username": "story.earlyworks",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Laila",
+      "lastName": "Hassan",
+      "email": "story.earlyworks@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

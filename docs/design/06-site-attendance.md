@@ -493,6 +493,20 @@ The port `AttendanceManpower.get(projectId, date, reportingOrgId)` returns, per 
 
 Inputs to the dashboards design: "on site now" and "present today" (headcount rows, so safe for every party), "late today" and "absent today" (own organisation or device owner), "review queue depth" (device owner), and "devices offline" (registry, every party). Reports: the muster PDF, and the weekly extract for the meeting agenda through port P-06 (counts only, filtered to what the viewer may see).
 
+### 9.7 As built in M10-3a
+
+These decisions replace the text above where they differ.
+
+| Subject | Decision | Reason |
+| --- | --- | --- |
+| Late and absent | Each company sees its own held workers only. The device owner does not get every worker (9.3). | A name goes only to the company that holds the worker (named-people privacy). |
+| Absent | No confirmed arrival so far that day, once the cutoff has passed. Someone who arrives later moves to late. | An absent list that keeps a person who is on site sends people looking for nobody. |
+| Settings | Product defaults in code (`DAY_RULES`); the `attendance_settings` table and route are not built. | Release 1 has one shift a project. |
+| Corrections at another gate | The gate company applies the holder's confirmed correction through `attendance_superseded()`, which returns direction and time only. | A correction is granted to the holder, and a muster must not show what was put right. |
+| Swipes dated ahead | A confirmed one more than 5 minutes ahead is ignored; a waiting arrival stays. They are read under their own limit. | A device with a wrong clock must not hide real people. |
+| Headcount (9.4) | Computed on read, not from a projection table. Numbers of other companies are `null` when they may not be shown. The caller's own counts are live. | RULINGS §27. |
+| Muster export | Not built; it waits for P-DOC2. | |
+
 ## 10. Audit, metrics, notifications and logs
 
 ### 10.1 Audit events
