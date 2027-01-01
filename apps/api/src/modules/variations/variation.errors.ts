@@ -15,7 +15,8 @@ const refuse = (code: Code, status: number, message: string) =>
   new DomainError(code, status, message);
 
 export const variationNotFound = () => refuse(PROBLEM_CODES.notFound, 404, 'Variation not found.');
-export const variationForbidden = () => refuse(PROBLEM_CODES.forbidden, 403, 'You may not do this.');
+export const variationForbidden = () =>
+  refuse(PROBLEM_CODES.forbidden, 403, 'You may not do this.');
 export const staleVariation = () =>
   refuse(PROBLEM_CODES.staleVersion, 409, 'It has changed. Read it again and retry.');
 export const variationNotEditable = () =>

@@ -78,6 +78,29 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'VariationController.list':
+    'VariationReads.list: variation:view; row security hides the drafts of other companies.',
+  'VariationController.get': 'VariationService.get: variation:view; 404 for a hidden draft.',
+  'VariationController.create':
+    'VariationService.create: variation:create, and the contractor of that main contract.',
+  'VariationController.edit':
+    'VariationService.edit: variation:edit, and the company that raised it.',
+  'VariationController.serveEarlyWarning':
+    'VariationService.serveEarlyWarning: variation:edit, and the company that raised it.',
+  'VariationController.submit':
+    'VariationService.submit: variation:submit, and the company that raised it.',
+  'VariationController.withdraw':
+    'VariationService.withdraw: variation:edit, and the company that raised it.',
+  'VariationMoneyController.price':
+    'VariationMoneyService.mayOpenPrice: the money side of the contract with contract:view_value.',
+  'VariationMoneyController.setPrice':
+    'VariationMoneyService.setPrice: the money side, variation:edit and the raising contractor.',
+  'VariationMoneyController.costEntries':
+    'VariationMoneyService.mayOpenPrice: the money side of the contract with contract:view_value.',
+  'VariationMoneyController.policy':
+    'VariationMoneyService.mayOpenPolicy: the money side of the contract with contract:view_value.',
+  'VariationMoneyController.setPolicy':
+    'VariationMoneyService.setPolicy: the money side, the employer and contract:edit.',
   'PaymentClaimController.list':
     'PaymentClaimService.list: ipc:view; row security gives only claims the company holds.',
   'PaymentClaimController.create':

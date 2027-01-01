@@ -24,7 +24,8 @@ export const draftIsPrivate = (table: RegisterColumns) =>
     as: 'restrictive',
     for: 'select',
     to: pmApp,
-    using: sql`${table.sharedAt} is not null or ${table.raisedByOrgId} = ${currentPartyOrgId}`,
+    // CASE, not a disjunction: policies never use OR (RULINGS R9).
+    using: sql`case when ${table.sharedAt} is null then ${table.raisedByOrgId} = ${currentPartyOrgId} else true end`,
   });
 
 const ownContractor = (table: RegisterColumns): SQL =>

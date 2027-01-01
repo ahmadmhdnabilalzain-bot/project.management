@@ -30,9 +30,7 @@ export class VariationReads {
     return {
       items: shown.map(({ row }) => toVariation(row)),
       next:
-        rows.length > limit && last !== undefined
-          ? { at: last.position, id: last.row.id }
-          : null,
+        rows.length > limit && last !== undefined ? { at: last.position, id: last.row.id } : null,
     };
   }
 }

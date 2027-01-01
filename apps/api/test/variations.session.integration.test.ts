@@ -269,6 +269,32 @@ describe('a draft', () => {
     expect((await edit(who.surveyor, rowVersion)).statusCode).toBe(409);
   });
 
+  it('once shown to every party, is still changed by its company alone', async () => {
+    const { id } = await submitted();
+    const open = await draft();
+    const served = await command(who.surveyor, open.id, 'serve-early-warning', {
+      awarenessDate: '2026-12-18',
+      servedOn: '2026-12-20',
+      servedTo: 'both',
+    });
+    expect(served.statusCode, served.body).toBe(200);
+    const { rowVersion } = await read(who.surveyor, open.id);
+
+    for (const person of [who.rival, who.director, who.certifier]) {
+      const edited = await call(person, 'PATCH', `${VARIATIONS}/${open.id}`, {
+        body: { titleEn: 'Theirs' },
+        version: rowVersion,
+      });
+      expect(edited.statusCode, `${nameOf(person)} ${edited.body}`).toBe(403);
+      for (const action of ['submit', 'withdraw']) {
+        const done = await command(person, open.id, action);
+        expect(done.statusCode, `${nameOf(person)} ${action} ${done.body}`).toBe(403);
+      }
+      const priced = await call(person, 'PUT', priceUrl(id), { body: priceBody(1) });
+      expect(priced.statusCode, `${nameOf(person)} ${priced.body}`).toBe(403);
+    }
+  });
+
   it('refuses a price in its words, and a creator who is not the contractor', async () => {
     const priced = await call(who.surveyor, 'POST', VARIATIONS, {
       body: draftBody({ titleEn: 'Extra for AED 4,500' }),
@@ -337,7 +363,11 @@ describe('submitting', () => {
     });
     expect(repriced.statusCode, repriced.body).toBe(422);
     expect(repriced.json()).toMatchObject({ code: 'VARIATION_NOT_EDITABLE' });
-    const entries = await call(who.director, 'GET', priceUrl(id).replace('commercial', 'cost-entries'));
+    const entries = await call(
+      who.director,
+      'GET',
+      priceUrl(id).replace('commercial', 'cost-entries'),
+    );
     expect(entries.json()).toMatchObject({
       items: [{ cycleNo: 1, kind: 'quotation', amountMinor: AMOUNT, currency: 'AED' }],
     });
@@ -411,7 +441,10 @@ describe('the price', () => {
       );
       if (rows.length > 0) holding.push(name);
     }
-    expect(holding.sort()).toEqual(['public.variation_commercial', 'public.variation_cost_entries']);
+    expect(holding.sort()).toEqual([
+      'public.variation_commercial',
+      'public.variation_cost_entries',
+    ]);
     expect(logLines.join('\n')).not.toContain(String(AMOUNT));
 
     for (const name of ['certifier', 'costConsultant', 'rival'] as const) {
@@ -454,6 +487,22 @@ describe('when the owner must approve', () => {
       expect(response.statusCode, response.body).toBe(403);
       expect(response.body).not.toContain(String(AUTHORITY));
     }
+  });
+
+  it('is never set by the contractor or a consultant', async () => {
+    const before = await call(who.director, 'GET', policyUrl());
+    for (const person of [who.manager, who.surveyor, who.certifier, who.costConsultant]) {
+      const response = await call(person, 'PUT', policyUrl(), {
+        body: {
+          currency: 'AED',
+          engineerAuthorityMinor: null,
+          ownerReservedCauses: [],
+          ownerApprovalAlways: false,
+        },
+      });
+      expect(response.statusCode, `${nameOf(person)} ${response.body}`).toBe(403);
+    }
+    expect((await call(who.director, 'GET', policyUrl())).body).toBe(before.body);
   });
 
   it('then follows the cause and the price', async () => {

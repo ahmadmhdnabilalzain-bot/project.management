@@ -39,7 +39,11 @@ describe('when the owner has to approve a variation', () => {
       { ...withPolicy({ engineerAuthorityMinor: null }), hasCost: false, price: null },
       false,
     ],
-    ['an authority of zero', { ...withPolicy({ engineerAuthorityMinor: 0n }), ...priced(1n) }, true],
+    [
+      'an authority of zero',
+      { ...withPolicy({ engineerAuthorityMinor: 0n }), ...priced(1n) },
+      true,
+    ],
     ['no policy at all', { policy: null }, true],
     ['no policy and no cost', { policy: null, hasCost: false, price: null }, true],
     ['the owner always approving', withPolicy({ ownerApprovalAlways: true }), true],

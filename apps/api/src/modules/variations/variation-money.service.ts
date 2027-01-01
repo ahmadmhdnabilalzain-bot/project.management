@@ -188,7 +188,7 @@ export class VariationMoneyService {
     { contractId, variationId }: PriceAddress,
   ): Promise<StoredVariation> {
     const row = await repository.findVariation(tx, variationId);
-    if (row === undefined || row.contractId !== contractId) throw variationNotFound();
+    if (row?.contractId !== contractId) throw variationNotFound();
     return row;
   }
 

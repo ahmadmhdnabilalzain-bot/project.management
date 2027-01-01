@@ -451,6 +451,16 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_revisions.sheet_number': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
   'drawing_revisions.sheet_revision': { guardedBy: 'createRevisionRequestSchema.sheetRevision' },
   'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
+  'variations.cause': { notFreeText: 'CHECK list' },
+  'variations.contract_kind': { notFreeText: 'CHECK keeps it main' },
+  'variations.description': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
+  'variations.early_warning_served_to': { notFreeText: 'CHECK list' },
+  'variations.lang': { notFreeText: 'CHECK list' },
+  'variations.origin': { notFreeText: 'CHECK list' },
+  'variations.ref': { notFreeText: 'issued by NumberingService' },
+  'variations.status': { notFreeText: 'CHECK list' },
+  'variations.title_ar': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
+  'variations.title_en': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
 };
 
 /**

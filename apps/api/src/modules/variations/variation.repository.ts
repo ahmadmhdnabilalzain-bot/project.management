@@ -38,10 +38,7 @@ export function listVariationRows(
       ? undefined
       : or(
           gt(variation.createdAt, sql`${after.at}::timestamptz`),
-          and(
-            eq(variation.createdAt, sql`${after.at}::timestamptz`),
-            gt(variation.id, after.id),
-          ),
+          and(eq(variation.createdAt, sql`${after.at}::timestamptz`), gt(variation.id, after.id)),
         ),
   ];
   return tx

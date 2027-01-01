@@ -5,7 +5,10 @@
 import type { VariationAction, VariationStatus } from '@pm/contracts';
 
 /** Text, cause, time and price may change in these statuses and in no other. */
-export const EDITABLE_STATUSES = ['draft', 'notified'] as const satisfies readonly VariationStatus[];
+export const EDITABLE_STATUSES = [
+  'draft',
+  'notified',
+] as const satisfies readonly VariationStatus[];
 export const PRICE_OPEN_STATUSES = EDITABLE_STATUSES;
 
 export const isEditable = (status: VariationStatus): boolean =>

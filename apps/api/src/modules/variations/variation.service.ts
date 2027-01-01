@@ -61,11 +61,7 @@ export class VariationService {
   constructor(private readonly deps: VariationServiceDependencies) {}
 
   /** `404` for a row the caller's company is not given. */
-  async get(
-    tx: TenantTransaction,
-    caller: ContractCaller,
-    id: string,
-  ): Promise<VariationDetail> {
+  async get(tx: TenantTransaction, caller: ContractCaller, id: string): Promise<VariationDetail> {
     await this.deps.decisions.require(tx, caller, 'variation:view');
     const row = await repository.findVariation(tx, id);
     if (row === undefined) throw variationNotFound();
@@ -79,8 +75,8 @@ export class VariationService {
     input: CreateVariation,
   ): Promise<VariationDetail> {
     await this.deps.decisions.require(tx, caller, 'variation:create');
-    const contract = await this.mainContractOf(tx, caller, input.contractId);
     this.guardText(input);
+    const contract = await this.mainContractOf(tx, caller, input.contractId);
     const { principal, projectId, participantId } = caller;
     const row = await repository.insertVariation(tx, {
       ...input,
@@ -172,8 +168,12 @@ export class VariationService {
     // Numbered before the audit entry, as the allocator asks.
     const ref =
       row.ref ??
-      (await this.deps.numbering.allocateNumber(tx, { projectId: caller.projectId, series: SERIES }))
-        .formatted;
+      (
+        await this.deps.numbering.allocateNumber(tx, {
+          projectId: caller.projectId,
+          series: SERIES,
+        })
+      ).formatted;
     const now = this.deps.clock.now();
     const stored = await repository.updateVariation(tx, id, {
       status: 'proposal_submitted',

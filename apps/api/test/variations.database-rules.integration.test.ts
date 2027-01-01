@@ -1,0 +1,191 @@
+/**
+ * What PostgreSQL itself refuses on the variation tables, whatever the service does (design
+ * variations §3.2). Each statement runs as the application role, in the scope of one party.
+ */
+import { randomUUID } from 'node:crypto';
+import { sql, type SQL } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
+import { PARTY, type PartyKey, PROJECT, scopeOf, TENANT } from './support/contract-fixtures.js';
+import { type ContractWorld, ids, refusal, startContractWorld } from './support/contract-world.js';
+
+const DENIED = '42501';
+const CHECK = '23514';
+/** Parties of the project that stand outside the money of the main contract. */
+const CONSULTANTS = ['supervision', 'costConsultant', 'pmc', 'leadConsultant'] as const;
+
+let world: ContractWorld;
+
+beforeAll(async () => {
+  world = await startContractWorld();
+}, 240_000);
+
+afterAll(async () => {
+  await world.postgres.stop();
+});
+
+/** The organisation of a seeded participant carries the same id. */
+const as = <T>(who: PartyKey, work: (tx: TenantTransaction) => Promise<T>) =>
+  world.database.withScope({ ...scopeOf(PARTY[who]), partyOrgId: PARTY[who] }, work);
+
+const rows = async (who: PartyKey, statement: SQL) =>
+  (await as(who, (tx) => tx.execute(statement))).rows;
+
+const refused = async (who: PartyKey, statement: SQL) => (await refusal(rows(who, statement))).code;
+
+const insertVariation = (id: string, author: PartyKey) => sql`
+  insert into variations (id, tenant_id, project_id, contract_id, title_en, lang, origin, cause,
+                          raised_by_org_id, raised_by_participant_id, created_by)
+  values (${id}, ${TENANT}, ${PROJECT}, ${ids.main}, 'Wall', 'en', 'contractor_request',
+          'scope_change', ${PARTY[author]}, ${PARTY[author]}, ${randomUUID()})`;
+
+const insertPrice = (id: string, author: PartyKey) => sql`
+  insert into variation_commercial (tenant_id, project_id, contract_id, variation_id, currency,
+                                    quoted_minor, updated_by_participant_id)
+  values (${TENANT}, ${PROJECT}, ${ids.main}, ${id}, 'AED', 100, ${PARTY[author]})`;
+
+const insertEntry = (id: string, author: PartyKey) => sql`
+  insert into variation_cost_entries (tenant_id, project_id, contract_id, variation_id, cycle_no,
+                                      kind, amount_minor, currency, entered_by_participant_id)
+  values (${TENANT}, ${PROJECT}, ${ids.main}, ${id}, 1, 'quotation', 100, 'AED', ${PARTY[author]})`;
+
+const insertPolicy = (author: PartyKey) => sql`
+  insert into contract_approval_policies (tenant_id, project_id, contract_id, currency,
+                                          set_by_participant_id)
+  values (${TENANT}, ${PROJECT}, ${ids.main}, 'AED', ${PARTY[author]})`;
+
+const set = (id: string, assignment: SQL) =>
+  sql`update variations set ${assignment} where id = ${id} returning id`;
+
+async function draft(): Promise<string> {
+  const id = randomUUID();
+  await rows('mainContractor', insertVariation(id, 'mainContractor'));
+  return id;
+}
+
+async function submitted(): Promise<string> {
+  const id = await draft();
+  await rows('mainContractor', insertPrice(id, 'mainContractor'));
+  await rows(
+    'mainContractor',
+    set(id, sql`status = 'proposal_submitted', ref = ${`VAR-${id}`}, shared_at = now()`),
+  );
+  return id;
+}
+
+describe('the register row', () => {
+  it('is written by the contractor of the main contract alone', async () => {
+    for (const who of ['developer', 'mepContractor', ...CONSULTANTS] as const) {
+      expect(await refused(who, insertVariation(randomUUID(), who)), who).toBe(DENIED);
+    }
+    const id = await draft();
+    await rows('mainContractor', set(id, sql`shared_at = now()`));
+    for (const who of ['developer', 'mepContractor', ...CONSULTANTS] as const) {
+      expect(await rows(who, set(id, sql`description = 'Changed'`)), who).toEqual([]);
+    }
+  });
+
+  it('is hidden from every other company while it is a draft', async () => {
+    const id = await draft();
+    const find = sql`select id from variations where id = ${id}`;
+    for (const who of ['developer', ...CONSULTANTS] as const) {
+      expect(await rows(who, find), who).toEqual([]);
+    }
+    await rows('mainContractor', set(id, sql`shared_at = now()`));
+    for (const who of ['developer', ...CONSULTANTS] as const) {
+      expect(await rows(who, find), who).toHaveLength(1);
+    }
+  });
+
+  it('keeps its placement and its author', async () => {
+    const id = await draft();
+    for (const change of [
+      sql`contract_id = ${ids.mep}`,
+      sql`origin = 'owner_request'`,
+      sql`raised_by_org_id = ${PARTY.developer}`,
+    ]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(DENIED);
+    }
+  });
+
+  it('keeps its history once sent or withdrawn', async () => {
+    const id = await submitted();
+    for (const change of [
+      sql`shared_at = null`,
+      sql`ref = 'VAR-OTHER'`,
+      sql`title_en = 'Another'`,
+      sql`time_effect_days_claimed = 9`,
+      sql`has_cost = false`,
+    ]) {
+      expect(await refused('mainContractor', set(id, change))).toBe(CHECK);
+    }
+    await rows('mainContractor', set(id, sql`status = 'withdrawn'`));
+    expect(await refused('mainContractor', set(id, sql`status = 'draft'`))).toBe(CHECK);
+  });
+
+  it('says there is a price only when there is one', async () => {
+    const id = await draft();
+    expect(await refused('mainContractor', set(id, sql`has_cost = true`))).toBe(CHECK);
+    await rows('mainContractor', insertPrice(id, 'mainContractor'));
+    expect(
+      await rows('mainContractor', sql`select has_cost from variations where id = ${id}`),
+    ).toEqual([{ has_cost: true }]);
+  });
+});
+
+describe('the price rows', () => {
+  it('are written by the contractor alone, and read by no consultant', async () => {
+    const id = await draft();
+    await rows('mainContractor', set(id, sql`shared_at = now()`));
+    for (const who of ['developer', ...CONSULTANTS] as const) {
+      expect(await refused(who, insertPrice(id, who)), who).toBe(DENIED);
+      expect(await refused(who, insertEntry(id, who)), who).toBe(DENIED);
+    }
+    await rows('mainContractor', insertPrice(id, 'mainContractor'));
+    await rows('mainContractor', insertEntry(id, 'mainContractor'));
+    for (const table of ['variation_commercial', 'variation_cost_entries']) {
+      const find = sql.raw(`select 1 from ${table} where variation_id = '${id}'`);
+      expect(await rows('developer', find), table).toHaveLength(1);
+      for (const who of [...CONSULTANTS, 'mepContractor'] as const) {
+        expect(await rows(who, find), `${who} ${table}`).toEqual([]);
+      }
+    }
+  });
+
+  it('are hidden from the employer while the variation is a draft', async () => {
+    const id = await draft();
+    await rows('mainContractor', insertPrice(id, 'mainContractor'));
+    const find = sql`select 1 from variation_commercial where variation_id = ${id}`;
+    expect(await rows('developer', find)).toEqual([]);
+  });
+
+  it('are closed once submitted, and a ledger line is never rewritten', async () => {
+    const id = await submitted();
+    const raise = sql`update variation_commercial set quoted_minor = 200
+                       where variation_id = ${id} returning 1`;
+    expect(await rows('mainContractor', raise)).toEqual([]);
+    expect(await refused('mainContractor', insertEntry(id, 'mainContractor'))).toBe(DENIED);
+    for (const statement of [
+      sql`update variation_cost_entries set amount_minor = 1`,
+      sql`delete from variation_cost_entries`,
+      sql`delete from variation_commercial`,
+      sql`delete from variations`,
+    ]) {
+      expect(await refused('mainContractor', statement)).toBe(DENIED);
+    }
+  });
+});
+
+describe('the approval policy', () => {
+  it('is written by the employer alone and read by the two parties', async () => {
+    for (const who of ['mainContractor', ...CONSULTANTS] as const) {
+      expect(await refused(who, insertPolicy(who)), who).toBe(DENIED);
+    }
+    await rows('developer', insertPolicy('developer'));
+    const find = sql`select 1 from contract_approval_policies where contract_id = ${ids.main}`;
+    expect(await rows('mainContractor', find)).toHaveLength(1);
+    for (const who of CONSULTANTS) expect(await rows(who, find), who).toEqual([]);
+    const raise = sql`update contract_approval_policies set engineer_authority_minor = 5 returning 1`;
+    expect(await rows('mainContractor', raise)).toEqual([]);
+  });
+});
