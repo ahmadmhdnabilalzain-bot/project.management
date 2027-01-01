@@ -1,8 +1,9 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { walkScreens } from './attendance-screens';
 
-// Who is on site, against the real product (M10-3a, server only: the screens are M10-6b). Each
-// party signs in; a gate is enrolled and approved; it sends signed swipes; the lists and the counts
+// Who is on site, against the real product (M10-3a, and the screens of M10-6b). Each party signs
+// in; a gate is enrolled and approved; it sends signed swipes; the lists and the counts
 // are read as every party. The set-up data is that of infra/story/attendance-seed.sql.
 
 const PROJECT = '20000000-0000-4000-8000-000000000001';
@@ -138,7 +139,7 @@ const names = (entries: readonly Entry[]) => entries.map((each) => each.person?.
 const LISTS = ['presence', 'muster', 'late', 'absent', 'manpower'] as const;
 
 test('who is on site, for each party', async ({ browser }) => {
-  test.setTimeout(WAIT_FOR_QUARTER ? 25 * 60_000 : 4 * 60_000);
+  test.setTimeout(WAIT_FOR_QUARTER ? 35 * 60_000 : 14 * 60_000);
   const security = await signIn(browser, 'security');
   const manager = await signIn(browser, 'manager');
   const timekeeper = await signIn(browser, 'timekeeper');
@@ -228,6 +229,13 @@ test('who is on site, for each party', async ({ browser }) => {
 
   const own = await call<Headcount>(manager, '/attendance/headcount');
   expect(own.body.own).toEqual({ onSiteNow: 4, presentToday: 5 });
+
+  // The first of the five has left: the emergency list of the screens holds the other four.
+  const onSite = NAMES.slice(1);
+  await walkScreens(manager, 'manager', 'holder', onSite);
+  await walkScreens(earlyWorks, 'earlyworks', 'other', onSite);
+  await walkScreens(engineer, 'consultant', 'counts', onSite);
+  await walkScreens(client, 'client', 'counts', onSite);
 
   if (WAIT_FOR_QUARTER) {
     await manager.waitForTimeout(QUARTER_HOUR_MS - (Date.now() % QUARTER_HOUR_MS) + 5_000);

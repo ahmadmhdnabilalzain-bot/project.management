@@ -3,6 +3,7 @@ import {
   headcountSchema,
   lateRoute,
   lateSchema,
+  musterRoute,
   musterSchema,
   presenceRoute,
   presenceSchema,
@@ -120,6 +121,17 @@ describe('attendance today', () => {
     expect(await screen.findAllByText('التكييف البارد')).not.toHaveLength(0);
     expect(document.documentElement.dir).toBe('rtl');
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('the pages of names', () => {
+  it.each(['muster', 'day'])('send_a_reader_of_counts_back_to_the_counts_from_%s', async (page) => {
+    const { call } = await open(`${TODAY}/${page}`, {}, { permissions: COUNTS_ONLY });
+
+    expect(await heading('Attendance today')).toBeInTheDocument();
+    expect(call.mock.calls.map(([route]) => route.operationId)).not.toContain(
+      musterRoute.operationId,
+    );
   });
 });
 
