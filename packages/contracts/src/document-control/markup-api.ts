@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { typedLine } from '../typed-line.js';
+import { moneyFreeText } from '../money-guard/zod.js';
 import { reviewDraftsSchema } from '../workflow/decision.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
@@ -81,6 +83,16 @@ export const putMarkupLayerRequestSchema = markupDocumentSchema;
 
 const commentBody = visibleTextSchema(REVIEW_COMMENT_LIMITS.bodyLength);
 
+export const DEVIATION_SEVERITIES = ['minor', 'major', 'critical'] as const;
+export type DeviationSeverity = (typeof DEVIATION_SEVERITIES)[number];
+
+/** A reviewer's flag that the submission departs from the specification (design 02 §2.13.2). */
+export const deviationFlagSchema = z.strictObject({
+  severity: z.enum(DEVIATION_SEVERITIES),
+  specSectionRef: moneyFreeText(typedLine(60)).optional(),
+});
+export type DeviationFlag = z.infer<typeof deviationFlagSchema>;
+
 const coordinate = z.number().int().min(0).max(MARKUP_UNIT);
 
 /** A point on a page of the canonical copy of a file of the revision. */
@@ -107,6 +119,8 @@ export const reviewCommentSchema = z.object({
   anchor: commentAnchorSchema.nullable(),
   /** Null in a draft that leaves it to the code: true for B and C when sealed. */
   requiresAction: z.boolean().nullable(),
+  /** Null unless the reviewer flagged a departure from the specification. */
+  deviation: deviationFlagSchema.nullable(),
   /**
    * `If-Match` of the change and delete routes; null once sealed, and on a draft whose step was
    * cancelled.
@@ -130,6 +144,7 @@ export const createReviewCommentRequestSchema = z.strictObject({
   lang: z.enum(COMMENT_LANGUAGES),
   anchor: commentAnchorSchema.nullable().optional(),
   requiresAction: z.boolean().nullable().optional(),
+  deviation: deviationFlagSchema.nullable().optional(),
 });
 export type CreateReviewCommentRequest = z.infer<typeof createReviewCommentRequestSchema>;
 
@@ -139,6 +154,7 @@ export const updateReviewCommentRequestSchema = z
     lang: z.enum(COMMENT_LANGUAGES).optional(),
     anchor: commentAnchorSchema.nullable().optional(),
     requiresAction: z.boolean().nullable().optional(),
+    deviation: deviationFlagSchema.nullable().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, { error: 'Send at least one field.' });
 export type UpdateReviewCommentRequest = z.infer<typeof updateReviewCommentRequestSchema>;

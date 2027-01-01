@@ -208,6 +208,7 @@ export async function serveMarkup(
             lang: body.lang,
             anchor: body.anchor ?? null,
             requiresAction: null,
+            deviation: body.deviation ?? null,
             rowVersion: 1,
             createdAt: `2026-12-23T06:00:${String(server.comments.length).padStart(2, '0')}.000Z`,
           };

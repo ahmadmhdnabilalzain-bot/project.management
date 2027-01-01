@@ -83,6 +83,12 @@ import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { PrecheckController } from './submittals/precheck/precheck.controller.js';
+import { MarkupSealing } from './markup/markup.sealing.js';
+import {
+  DEVIATION_REGISTER,
+  type DeviationRegister,
+  noDeviationRegister,
+} from './submittals/deviation-register.port.js';
 import { PrecheckService } from './submittals/precheck/precheck.service.js';
 import { BaselineController } from './baselines/baseline.controller.js';
 import { BaselineService } from './baselines/baseline.service.js';
@@ -343,14 +349,16 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       provide: SubmittalReviewersRepository,
       useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
     },
+    { provide: DEVIATION_REGISTER, useValue: noDeviationRegister },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, DEVIATION_REGISTER],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        deviations: DeviationRegister,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
@@ -358,7 +366,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           reviewers,
           reviews,
           new SubmittalReviewSheets(outbox, reviews),
-          undefined,
+          new MarkupSealing(deviations),
           submittalDays(clock),
         );
       },

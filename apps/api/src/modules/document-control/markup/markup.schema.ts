@@ -1,5 +1,11 @@
 import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
-import { COMMENT_LANGUAGES, MARKUP_COLOURS, MARKUP_LIMITS, MARKUP_UNIT } from '@pm/contracts';
+import {
+  COMMENT_LANGUAGES,
+  DEVIATION_SEVERITIES,
+  MARKUP_COLOURS,
+  MARKUP_LIMITS,
+  MARKUP_UNIT,
+} from '@pm/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -77,6 +83,9 @@ const commentColumns = () => ({
   anchorPage: integer('anchor_page'),
   anchorX: integer('anchor_x'),
   anchorY: integer('anchor_y'),
+  isDeviation: boolean('is_deviation').notNull().default(false),
+  deviationSeverity: text('deviation_severity', { enum: DEVIATION_SEVERITIES }),
+  specSectionRef: text('spec_section_ref'),
 });
 
 interface RowColumns {
@@ -112,8 +121,26 @@ const userKey = (tenantId: AnyPgColumn, userId: AnyPgColumn, name: string) =>
 
 const commentChecks = (
   prefix: string,
-  table: Record<'lang' | 'anchorAttachmentId' | 'anchorPage' | 'anchorX' | 'anchorY', AnyPgColumn>,
+  table: Record<
+    | 'lang'
+    | 'anchorAttachmentId'
+    | 'anchorPage'
+    | 'anchorX'
+    | 'anchorY'
+    | 'isDeviation'
+    | 'deviationSeverity'
+    | 'specSectionRef',
+    AnyPgColumn
+  >,
 ) => [
+  check(
+    `${prefix}_deviation_whole`,
+    sql`${table.isDeviation} = (${table.deviationSeverity} is not null) and (${table.isDeviation} or ${table.specSectionRef} is null)`,
+  ),
+  check(
+    `${prefix}_deviation_severity_valid`,
+    inList(table.deviationSeverity, DEVIATION_SEVERITIES),
+  ),
   check(`${prefix}_lang_valid`, inList(table.lang, COMMENT_LANGUAGES)),
   check(
     `${prefix}_anchor_whole`,
@@ -357,6 +384,8 @@ export const reviewComments = pgTable(
     authorOrgId: uuid('author_org_id').notNull(),
     ...commentColumns(),
     requiresAction: boolean('requires_action').notNull(),
+    /** What the register of deviations answered, if it kept the flag. */
+    deviationRef: text('deviation_ref'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     sealedAt: timestamp('sealed_at', { withTimezone: true }).notNull().defaultNow(),
   },

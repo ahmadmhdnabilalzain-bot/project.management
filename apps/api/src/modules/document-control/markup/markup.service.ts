@@ -43,6 +43,7 @@ import {
 } from './markup.errors.js';
 import {
   anchorColumns,
+  deviationColumns,
   type DraftCommentRow,
   type MarkedRevision,
   type MarkupRepository,
@@ -269,7 +270,7 @@ export class MarkupService {
     const { repository, clock, moneyGuard } = this.dependencies;
     const revision = await this.heldRevision(tx, request);
     const step = await this.holdWritableStep(tx, request, revision);
-    moneyGuard.checkAll({ body: input.body });
+    moneyGuard.checkAll({ body: input.body, specSectionRef: input.deviation?.specSectionRef });
     const anchor = input.anchor ?? null;
     if (anchor !== null) await this.assertPlaceable(tx, revision, anchor.fileId, [anchor.page]);
     const written = await repository.countDraftComments(tx, caller.userId, step.stepId);
@@ -286,6 +287,7 @@ export class MarkupService {
       body: input.body,
       lang: input.lang,
       ...anchorColumns(anchor),
+      ...deviationColumns(input.deviation ?? null),
       requiresAction: input.requiresAction ?? null,
       createdAt: clock.now(),
     });
@@ -306,8 +308,11 @@ export class MarkupService {
       const { revision, draft } = await this.stepDraft(tx, request, commentId, expectedRowVersion);
       // The words stay with their author; a colleague may only remove the draft.
       if (draft.authorUserId !== caller.userId) throw othersComment();
-      moneyGuard.checkAll({ body: input.body });
-      const { anchor, body, lang, requiresAction } = input;
+      moneyGuard.checkAll({
+        body: input.body,
+        specSectionRef: input.deviation?.specSectionRef,
+      });
+      const { anchor, body, lang, requiresAction, deviation } = input;
       if (anchor != null) {
         await this.assertPlaceable(tx, revision, anchor.fileId, [anchor.page]);
       }
@@ -316,6 +321,7 @@ export class MarkupService {
         ...(lang === undefined ? {} : { lang }),
         ...(requiresAction === undefined ? {} : { requiresAction }),
         ...(anchor === undefined ? {} : anchorColumns(anchor)),
+        ...(deviation === undefined ? {} : deviationColumns(deviation)),
       });
       const updated = await this.readDraft(tx, caller, revision, draft.id);
       await this.record(tx, caller, 'review_comment.update', revision, { commentId });

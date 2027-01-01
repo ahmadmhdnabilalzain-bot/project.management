@@ -2,7 +2,7 @@
 -- consultant.
 -- Also the frozen baseline sets of drawing revisions (section 2.13.1).
 -- Restore: drop `review_routing_rules`, `baseline_set_items`, `baseline_sets` and their two
--- guard functions.
+-- guard functions, and the deviation columns of `review_comment_drafts` and `review_comments`.
 CREATE TABLE "review_routing_rules" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -164,3 +164,25 @@ CREATE TRIGGER "baseline_set_items_frozen" BEFORE INSERT OR UPDATE OR DELETE ON 
 GRANT SELECT, INSERT, UPDATE ON "baseline_sets" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "baseline_set_items" TO "pm_app";
+--> statement-breakpoint
+ALTER TABLE "review_comment_drafts" ADD COLUMN "is_deviation" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "review_comment_drafts" ADD COLUMN "deviation_severity" text;
+--> statement-breakpoint
+ALTER TABLE "review_comment_drafts" ADD COLUMN "spec_section_ref" text;
+--> statement-breakpoint
+ALTER TABLE "review_comments" ADD COLUMN "is_deviation" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "review_comments" ADD COLUMN "deviation_severity" text;
+--> statement-breakpoint
+ALTER TABLE "review_comments" ADD COLUMN "spec_section_ref" text;
+--> statement-breakpoint
+ALTER TABLE "review_comments" ADD COLUMN "deviation_ref" text;
+--> statement-breakpoint
+ALTER TABLE "review_comment_drafts" ADD CONSTRAINT "review_comment_drafts_deviation_whole" CHECK ("review_comment_drafts"."is_deviation" = ("review_comment_drafts"."deviation_severity" is not null) and ("review_comment_drafts"."is_deviation" or "review_comment_drafts"."spec_section_ref" is null));
+--> statement-breakpoint
+ALTER TABLE "review_comment_drafts" ADD CONSTRAINT "review_comment_drafts_deviation_severity_valid" CHECK ("review_comment_drafts"."deviation_severity" in ('minor', 'major', 'critical'));
+--> statement-breakpoint
+ALTER TABLE "review_comments" ADD CONSTRAINT "review_comments_deviation_whole" CHECK ("review_comments"."is_deviation" = ("review_comments"."deviation_severity" is not null) and ("review_comments"."is_deviation" or "review_comments"."spec_section_ref" is null));
+--> statement-breakpoint
+ALTER TABLE "review_comments" ADD CONSTRAINT "review_comments_deviation_severity_valid" CHECK ("review_comments"."deviation_severity" in ('minor', 'major', 'critical'));
