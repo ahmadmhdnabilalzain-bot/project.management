@@ -114,7 +114,12 @@ describe('the delegation page', () => {
   it('is not offered to a person who may not delegate', async () => {
     const { sent } = await open(NONE, []);
 
-    expect(await screen.findByText('You cannot hand over steps on this project')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'You cannot hand over steps on this project',
+      }),
+    ).toBeVisible();
     expect(sent(listWorkflowDelegationsRoute)).toHaveLength(0);
   });
 

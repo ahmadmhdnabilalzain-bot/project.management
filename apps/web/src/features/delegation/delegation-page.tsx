@@ -25,7 +25,7 @@ export function DelegationPage() {
   useDocumentTitle(t('title'));
   const can = useCan();
   if (!can('approval_step:delegate')) {
-    return <EmptyState title={t('notAllowed')} />;
+    return <EmptyState headingLevel={1} title={t('notAllowed')} />;
   }
   return <Delegations />;
 }
