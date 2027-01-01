@@ -6,8 +6,20 @@ import { tenantBusinessCalendar } from '../tenant-business-calendar.js';
 import { definition, serial, step } from './fixtures.js';
 import { decide, makeDeps, start, stepOf, T0 } from './testing.js';
 import { validateDefinition } from './validate-definition.js';
+import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
 
 const HOUR = 3_600_000;
+
+/** The rule an act was refused by, or undefined when it went through. */
+function ruleOf(act: () => unknown): string | undefined {
+  try {
+    act();
+    return undefined;
+  } catch (error) {
+    if (error instanceof WorkflowRuleError) return error.rule;
+    throw error;
+  }
+}
 const at = (hours: number) => new Date(T0.getTime() + hours * HOUR);
 
 const review = (max: number) =>
@@ -159,6 +171,49 @@ describe('clarification', () => {
       'cancelled',
     ]);
     expect(state.status).toBe('closed');
+  });
+
+  it('gives a step decided while its question waits the due moment it had left', async () => {
+    const paused = ask((await start(asking)).state, at(4)).state;
+
+    const { state } = await decide(paused, asking, 'review', {}, { now: at(100) });
+
+    const review = stepOf(state, 'review');
+    // Six of the ten hours were left when the question stopped the clock.
+    expect(review.dueAt).toEqual(at(106));
+    expect(review.remainingBusinessMs).toBeNull();
+    expect(state.timers.every((timer) => timer.status === 'cancelled')).toBe(true);
+  });
+
+  it('refuses a question from a delegate when either person is barred by maker-checker', async () => {
+    const barred = definition(
+      serial(
+        step('review', {
+          clarification: { max: 1 },
+          constraints: { actorNot: ['instance.submitter'] },
+        }),
+      ),
+    );
+    const opened = (await start(barred, { candidates: { review: ['reviewer', 'author'] } })).state;
+    const [maker = ''] = opened.submitterIds;
+    const put = (actorId: string, actingForId: string) =>
+      requestClarification(
+        opened,
+        barred,
+        {
+          stepId: stepOf(opened, 'review').id,
+          actorId,
+          actingForId,
+          actorOrganisationId: 'org-a',
+          comment: 'Which grid line?',
+        },
+        makeDeps(),
+      );
+
+    expect(maker).not.toBe('');
+    // The maker standing in for the reviewer, and a deputy standing in for the maker.
+    expect(ruleOf(() => put(maker, 'reviewer'))).toBe(WORKFLOW_RULES.segregationOfDuties);
+    expect(ruleOf(() => put('deputy', maker))).toBe(WORKFLOW_RULES.segregationOfDuties);
   });
 
   it('refuses a second question while one waits, and one past the limit', async () => {

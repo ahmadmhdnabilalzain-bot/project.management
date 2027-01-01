@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './review-sheet-text.js';
+import {
+  actingName,
+  dubaiDate,
+  dubaiTime,
+  sheetLine,
+  sheetParagraph,
+} from './review-sheet-text.js';
 
 describe('text of a review sheet', () => {
   it('takes out the characters that only steer the layout, and keeps Arabic marks', () => {
@@ -29,5 +35,22 @@ describe('text of a review sheet', () => {
 
   it('tells the time as the Emirates do', () => {
     expect(dubaiTime(new Date('2026-12-31T20:05:00Z'))).toBe('00:05');
+  });
+});
+
+describe('the name of a delegate on a sheet', () => {
+  it('names both people when they fit', () => {
+    expect(actingName('Sara Nasser', 'Omar Haddad', 120)).toBe('Sara Nasser for Omar Haddad');
+  });
+
+  it.each([
+    ['both long', 'a'.repeat(120), 'b'.repeat(120)],
+    ['the first long', 'a'.repeat(120), 'Omar'],
+    ['the second long', 'Sara', 'b'.repeat(120)],
+  ])('fits the limit and keeps both people with %s', (_why, name, other) => {
+    const line = actingName(name, other, 120);
+
+    expect(line.length).toBeLessThanOrEqual(120);
+    expect(line).toMatch(new RegExp(`^${name.slice(0, 4)}.* for ${other.slice(0, 4)}`));
   });
 });

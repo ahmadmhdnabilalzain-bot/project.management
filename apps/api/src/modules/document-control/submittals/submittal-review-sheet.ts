@@ -34,7 +34,13 @@ import {
   isReviewStepKey,
   REVIEW_STEPS,
 } from './domain/review-chain.js';
-import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
+import {
+  dubaiDate,
+  dubaiTime,
+  actingName,
+  sheetLine,
+  sheetParagraph,
+} from './domain/review-sheet-text.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import { findDecisionSignature } from '../../signatures/signature-read.repository.js';
@@ -108,12 +114,15 @@ async function hostName(tx: TenantTransaction): Promise<string | undefined> {
   return sheetLine(row?.name, 160);
 }
 
+/** The longest a name may be on a sheet or a stamp. */
+const NAME_MAX = 120;
+
 async function personName(tx: TenantTransaction, userId: string) {
   const [row] = await tx
     .select({ name: users.displayName })
     .from(users)
     .where(eq(users.id, userId));
-  return sheetLine(row?.name, 120);
+  return sheetLine(row?.name, NAME_MAX);
 }
 
 /** A delegate is named with whom they stood in for, on every line that names them. */
@@ -123,7 +132,7 @@ async function namedAs(tx: TenantTransaction, userId: string, actingForId: strin
   const other = await personName(tx, actingForId);
   // A record that names somebody acted for must be able to say who.
   if (other === undefined) throw new Error(`The person acted for, ${actingForId}, has no name.`);
-  return `${name} for ${other}`;
+  return actingName(name, other, NAME_MAX);
 }
 
 /** What a document may say about the signature of a decision: only what its stored row holds. */

@@ -39,6 +39,18 @@ export function sheetLine(text: string | null | undefined, max: number): string 
   return line === '' ? undefined : line;
 }
 
+/**
+ * "A for B" on one line of at most `max`. When both do not fit, each is cut as little as leaves the
+ * other its half, so that neither person drops off the document.
+ */
+export function actingName(name: string, actingFor: string, max: number): string {
+  const joint = ' for ';
+  const room = max - joint.length;
+  const half = Math.floor(room / 2);
+  const first = within(name, Math.max(half, room - actingFor.length));
+  return `${first}${joint}${within(actingFor, room - first.length)}`;
+}
+
 /** Text that keeps its line breaks; `undefined` when nothing shows. */
 export function sheetParagraph(text: string | null | undefined, max: number): string | undefined {
   const paragraph = within(tidy(text ?? '').trim(), max);
