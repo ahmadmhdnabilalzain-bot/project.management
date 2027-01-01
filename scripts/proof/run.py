@@ -26,6 +26,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import os
 import secrets
 import shutil
 import subprocess
@@ -87,7 +88,9 @@ def make_environment() -> dict[str, str]:
 
 
 def write_environment(values: dict[str, str]) -> None:
-    STATE.mkdir(exist_ok=True)
+    # Private to this user: the key files below are readable so that the containers can use them.
+    STATE.mkdir(mode=0o700, exist_ok=True)
+    STATE.chmod(0o700)
     ENV_FILE.touch(mode=0o600)
     ENV_FILE.write_text("".join(f"{name}={value}\n" for name, value in values.items()))
 
@@ -96,12 +99,20 @@ def read_environment() -> dict[str, str]:
     return dict(line.split("=", 1) for line in ENV_FILE.read_text().splitlines() if line)
 
 
-def compose(*args: str, stdin: str | None = None, capture: bool = False) -> str:
+def compose(*args: str, stdin: str | None = None, capture: bool = False,
+            env: dict[str, str] | None = None) -> str:
+    """`env` is where a password goes, with `-e NAME` in the arguments: others can read arguments."""
     done = subprocess.run(
         [*COMPOSE, *args], cwd=ROOT, check=True, input=stdin, text=True,
+        env={**os.environ, **env} if env else None,
         stdout=subprocess.PIPE if capture else None,
     )
     return done.stdout or ""
+
+
+def by_name(env: dict[str, str]) -> list[str]:
+    """The flags that hand the variables of `env` into a container, without their values."""
+    return [item for name in env for item in ("-e", name)]
 
 
 def make_certificates() -> None:
@@ -117,9 +128,10 @@ def make_certificates() -> None:
 def create_database() -> None:
     """Section "Database roles" of the chart's README, then the migration job."""
     values = read_environment()
-    passwords = [item for name, source in DATABASE_PASSWORDS.items() for item in ("-e", f"{name}={values[source]}")]
-    compose("exec", "-T", *passwords, "postgres", "psql", "-U", "postgres", "-d", "pm", "-q",
-            "-v", "ON_ERROR_STOP=1", stdin=(ROOT / "infra/neon/01-app-roles.sql").read_text(encoding="utf-8"))
+    passwords = {name: values[source] for name, source in DATABASE_PASSWORDS.items()}
+    compose("exec", "-T", *by_name(passwords), "postgres", "psql", "-U", "postgres", "-d", "pm", "-q",
+            "-v", "ON_ERROR_STOP=1", stdin=(ROOT / "infra/neon/01-app-roles.sql").read_text(encoding="utf-8"),
+            env=passwords)
     compose("run", "--rm", "-T", "migrate")
 
 
@@ -140,14 +152,15 @@ def hold_key_ceremony() -> None:
     initialised = json.loads(compose(*bao, "operator", "init", "-key-shares=5", "-key-threshold=3",
                                      "-format=json", capture=True))
     for share in initialised["unseal_keys_b64"][:3]:
-        compose(*bao, "operator", "unseal", share, capture=True)
-    with_token = ("exec", "-T", "-e", f"BAO_TOKEN={initialised['root_token']}", "key-store")
-    compose(*with_token, "/openbao/pm/provision.sh", "setup")
+        compose(*bao, "write", "sys/unseal", "key=-", stdin=share, capture=True)
+    root = {"BAO_TOKEN": initialised["root_token"]}
+    with_token = ("exec", "-T", *by_name(root), "key-store")
+    compose(*with_token, "/openbao/pm/provision.sh", "setup", env=root)
     for policy, file in (("pm-sessions", "session-token"), ("pm-person-data", "data-token")):
-        token = compose(*with_token, "/openbao/pm/provision.sh", "token", policy, capture=True)
+        token = compose(*with_token, "/openbao/pm/provision.sh", "token", policy, capture=True, env=root)
         (KEYS / file).write_text(token.strip())
         (KEYS / file).chmod(0o644)
-    compose(*with_token, "bao", "token", "revoke", "-self", capture=True)
+    compose(*with_token, "bao", "token", "revoke", "-self", capture=True, env=root)
     KEYS.chmod(0o755)
 
 
@@ -175,23 +188,25 @@ def add_user(address: str, first: str, last: str) -> None:
     """A person in the client's identity provider, with a verified address."""
     values = read_environment()
     kcadm = ("exec", "-T", "keycloak", "/opt/keycloak/bin/kcadm.sh")
-    compose(*kcadm, "config", "credentials", "--server", "http://127.0.0.1:8080", "--realm", "master",
-            "--user", "admin", "--password", values["PROOF_OIDC_ADMIN_KEY"], capture=True)
-    compose(*kcadm, "create", "users", "-r", "pm-client", "-s", f"username={address}", "-s", f"email={address}",
-            "-s", f"firstName={first}", "-s", f"lastName={last}", "-s", "enabled=true",
-            "-s", "emailVerified=true", capture=True)
-    compose(*kcadm, "set-password", "-r", "pm-client", "--username", address,
-            "--new-password", values["PROOF_USER_PASSWORD"], capture=True)
+    admin = {"KC_CLI_PASSWORD": values["PROOF_OIDC_ADMIN_KEY"]}
+    compose("exec", "-T", *by_name(admin), *kcadm[2:], "config", "credentials", "--server",
+            "http://127.0.0.1:8080", "--realm", "master", "--user", "admin", capture=True, env=admin)
+    person = {
+        "username": address, "email": address, "firstName": first, "lastName": last,
+        "enabled": True, "emailVerified": True,
+        "credentials": [{"type": "password", "value": values["PROOF_USER_PASSWORD"], "temporary": False}],
+    }
+    compose(*kcadm, "create", "users", "-r", "pm-client", "-f", "-", stdin=json.dumps(person), capture=True)
 
 
 def node(script: str, *flags: str, as_owner: bool = False) -> None:
     """An operator command in the API container, with the API's own environment. The commands of
     docs/runbooks/first-administrator.md that write as the schema's owner take `as_owner`."""
-    login: list[str] = []
+    login: dict[str, str] = {}
     if as_owner:
         key = read_environment()["PROOF_DB_MIGRATOR_KEY"]
-        login = ["-e", f"DATABASE_MIGRATION_URL=postgres://pm_migrator:{key}@127.0.0.1:5432/pm"]
-    compose("exec", "-T", *login, "api", "node", script, *flags)
+        login = {"DATABASE_MIGRATION_URL": f"postgres://pm_migrator:{key}@127.0.0.1:5432/pm"}
+    compose("exec", "-T", *by_name(login), "api", "node", script, *flags, env=login)
 
 
 def main(argv: list[str]) -> int:
