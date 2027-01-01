@@ -307,6 +307,40 @@ describe('asking with a session', () => {
   });
 });
 
+describe('each party asks (RULINGS 15: a role limited to a trade asks too)', () => {
+  it.each([
+    ['developer', 'developer_representative'],
+    ['lead_consultant', 'resident_engineer'],
+    ['main_contractor', 'project_manager'],
+  ])('answers the %s', async (partyType, role) => {
+    const person = await seatsOn(run, TENANT).seat(PROJECT);
+    await run(`update participants set party_type = $2 where id = $1`, [
+      person.participantId,
+      partyType,
+    ]);
+    // The consultant is limited to one trade, as an engineer on site usually is.
+    const limits =
+      role === 'resident_engineer'
+        ? '{"disciplines":["STR"],"locations":"all"}'
+        : '{"disciplines":"all","locations":"all"}';
+    await run(
+      `update project_member_roles set abac_conditions = $2, role_key = $3
+        where project_member_id in (select id from project_members where participant_id = $1)`,
+      [person.participantId, limits, role],
+    );
+    const browser = await signedIn(person);
+
+    const status = await browser.request('GET', `${BASE}/status`);
+    const turn = await ask(person, 'Which requests are open?');
+    const listed = await browser.request('GET', `${BASE}/conversations`);
+
+    expect(status.statusCode, status.body).toBe(200);
+    expect(turn.status).toBe('done');
+    expect(turn.answer?.parts.length).toBeGreaterThan(0);
+    expect(listed.statusCode, listed.body).toBe(200);
+  });
+});
+
 describe('a conversation is the asker’s alone', () => {
   it.each([
     ['a colleague of the same company', () => colleague],
