@@ -1,0 +1,21 @@
+{
+  "launcher": "Assistant",
+  "title": "Assistant",
+  "close": "Close",
+  "intro": "I answer from what is registered on this project, and name the source.",
+  "newConversation": "New conversation",
+  "question": "Your question",
+  "ask": "Ask",
+  "working": "Looking at the project’s records…",
+  "you": "You asked",
+  "answer": "Answer",
+  "checked": "Checked {{time}}",
+  "noAnswer": "There is no answer. Nothing was changed.",
+  "unavailable": {
+    "refusal": "The model declined to answer. Nothing was changed.",
+    "timeout": "The answer took too long. Try again.",
+    "budget": "This question would cost more than one answer may. Ask something narrower.",
+    "provider_error": "The model could not be reached. Try again.",
+    "invalid_output": "No answer could be made from the records. Try asking another way."
+  }
+}

@@ -1,0 +1,191 @@
+import { askAssistantRoute, getAssistantStatusRoute, type RouteContract } from '@pm/contracts';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { TEST_PROJECT } from '../../test/fake-api';
+import {
+  assistantRefusal,
+  fakeAssistant,
+  type FakeAssistant,
+  RECORD_PATH,
+  turn,
+} from '../../test/fake-assistant';
+import { renderApp, type RenderAppOptions } from '../../test/render-app';
+
+const HOME = `/projects/${TEST_PROJECT.projectId}`;
+const MAY_ASK = ['ai_assistant:use'];
+
+async function open(server: FakeAssistant = {}, options: Partial<RenderAppOptions> = {}) {
+  const assistant = fakeAssistant(server);
+  const app = await renderApp({
+    path: HOME,
+    permissions: MAY_ASK,
+    apiClient: assistant.client,
+    ...options,
+  });
+  const sent = (route: RouteContract) =>
+    assistant.call.mock.calls
+      .filter(([called]) => called.operationId === route.operationId)
+      .map(([, callOptions]) => callOptions);
+  return { ...app, sent };
+}
+
+const launcher = () => screen.findByRole('button', { name: 'Assistant' });
+
+async function ask(question: string) {
+  await userEvent.type(screen.getByLabelText('Your question'), question);
+  await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+}
+
+async function openPanel() {
+  await userEvent.click(await launcher());
+  return screen.findByRole('dialog', { name: 'Assistant' });
+}
+
+describe('the assistant launcher', () => {
+  it('is_shown_where_the_assistant_can_be_asked', async () => {
+    await open();
+
+    expect(await launcher()).toBeInTheDocument();
+  });
+
+  it.each([['not_enabled'], ['statement_pending'], ['budget_exhausted'], ['no_model']] as const)(
+    'is_absent_when_the_status_says_%s',
+    async (reason) => {
+      const { sent, queryClient } = await open({ status: { available: false, reason } });
+
+      await waitFor(() => {
+        expect(sent(getAssistantStatusRoute)).toHaveLength(1);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('asks_nothing_for_a_person_without_the_permission', async () => {
+    const { sent } = await open({}, { permissions: [] });
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    expect(sent(getAssistantStatusRoute)).toEqual([]);
+  });
+
+  it('asks_nothing_where_the_module_is_switched_off', async () => {
+    const { sent } = await open({}, { disabledModules: ['assistant'] });
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    expect(sent(getAssistantStatusRoute)).toEqual([]);
+  });
+});
+
+describe('the assistant panel', () => {
+  it('answers_with_the_records_their_source_and_a_link', async () => {
+    const { sent } = await open();
+    const panel = await openPanel();
+
+    await ask('Which blockers are open?');
+
+    const link = await within(panel).findByRole('link', { name: /BLK-0001/ });
+    expect(link).toHaveAttribute('href', RECORD_PATH);
+    expect(panel).toHaveTextContent('Ceiling not ready');
+    expect(panel).toHaveTextContent('Needed by');
+    expect(panel).toHaveTextContent('Only the first are listed.');
+    expect(panel).toHaveTextContent(/Checked/);
+    expect(sent(askAssistantRoute)[0]?.body).toEqual({ question: 'Which blockers are open?' });
+  });
+
+  it('answers_in_the_language_of_the_question', async () => {
+    await open({ turns: [turn({ question: 'ما العوائق المفتوحة؟' })] });
+    const panel = await openPanel();
+
+    await ask('ما العوائق المفتوحة؟');
+
+    expect(await within(panel).findByText('عُرضت الأولى فقط.')).toBeInTheDocument();
+    expect(panel).toHaveTextContent('مطلوب بحلول');
+  });
+
+  it('continues_the_conversation_and_starts_a_new_one_on_request', async () => {
+    const { sent } = await open();
+    await openPanel();
+
+    await ask('First');
+    await screen.findByRole('link', { name: /BLK-0001/ });
+    await ask('Second');
+    await waitFor(() => {
+      expect(sent(askAssistantRoute)).toHaveLength(2);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    expect(screen.queryByRole('link', { name: /BLK-0001/ })).not.toBeInTheDocument();
+    await ask('Third');
+
+    await waitFor(() => {
+      expect(sent(askAssistantRoute)).toHaveLength(3);
+    });
+    expect(sent(askAssistantRoute).map((options) => options?.body)).toEqual([
+      { question: 'First' },
+      { question: 'Second', conversationId: turn().conversationId },
+      { question: 'Third' },
+    ]);
+  });
+
+  it('leaves_a_late_answer_out_of_a_conversation_started_meanwhile', async () => {
+    let arrive: () => void = () => undefined;
+    const assistant = fakeAssistant();
+    const answered =
+      assistant.call.getMockImplementation() ?? (() => Promise.reject(new Error('none')));
+    await renderApp({ path: HOME, permissions: MAY_ASK, apiClient: assistant.client });
+    await openPanel();
+    await ask('First');
+    await screen.findByRole('link', { name: /BLK-0001/ });
+    assistant.call.mockImplementation(async (route, options) => {
+      await new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      return answered(route, options);
+    });
+
+    await ask('Second');
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    arrive();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('link', { name: /BLK-0001/ })).not.toBeInTheDocument();
+  });
+
+  it('says_why_there_is_no_answer_and_keeps_the_question', async () => {
+    await open({ turns: [assistantRefusal(422, 'ASSISTANT_BUDGET_EXHAUSTED')] });
+    const panel = await openPanel();
+
+    await ask('Which blockers are open?');
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(/budget/i);
+    expect(screen.getByLabelText('Your question')).toHaveValue('Which blockers are open?');
+  });
+
+  it('says_so_when_the_answer_did_not_come', async () => {
+    await open({
+      turns: [turn({ status: 'unavailable', unavailableReason: 'timeout', answer: undefined })],
+    });
+    const panel = await openPanel();
+
+    await ask('Which blockers are open?');
+
+    expect(await within(panel).findByText(/took too long/)).toBeInTheDocument();
+  });
+
+  it('closes_with_escape_and_gives_the_focus_back', async () => {
+    await open();
+    await openPanel();
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await launcher()).toHaveFocus();
+  });
+});
