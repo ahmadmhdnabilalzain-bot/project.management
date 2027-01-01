@@ -205,6 +205,14 @@ export function SortIcon({
   );
 }
 
+export function ChatIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 5h16v11H10l-4 3v-3H4z" />
+    </Svg>
+  );
+}
+
 export function InboxIcon({ className = large }: IconProps) {
   return (
     <Svg className={className}>

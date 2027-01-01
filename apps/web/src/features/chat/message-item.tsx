@@ -1,0 +1,98 @@
+import type { ChatMessage } from '@pm/contracts';
+import { useTranslation } from 'react-i18next';
+import { Button } from '../../components/ui';
+import { useFormatters } from '../../i18n/use-formatters';
+
+/** One message: the writer's name over the first of a turn, own messages at the far side. */
+export function MessageItem({
+  message,
+  isOwn,
+  startsTurn,
+  canChange,
+  onEdit,
+  onRemove,
+}: {
+  readonly message: ChatMessage;
+  readonly isOwn: boolean;
+  readonly startsTurn: boolean;
+  readonly canChange: boolean;
+  readonly onEdit: () => void;
+  readonly onRemove: () => void;
+}) {
+  const { t } = useTranslation('chat');
+  const format = useFormatters();
+  return (
+    <li className={`flex flex-col gap-1 ${isOwn ? 'items-end' : 'items-start'}`}>
+      {startsTurn && !isOwn && (
+        <span className="mt-2 text-sm font-semibold">
+          <bdi>{message.senderName}</bdi>
+        </span>
+      )}
+      <div
+        className={`max-w-[85%] rounded-card border px-3 py-2 md:max-w-[70%] ${
+          isOwn ? 'border-transparent bg-accent-tint' : 'border-card-line bg-raised'
+        }`}
+      >
+        {message.body === null ? (
+          <p className="text-text-muted italic">{t('removed')}</p>
+        ) : (
+          <p dir="auto" className="wrap-anywhere whitespace-pre-wrap">
+            {message.body}
+          </p>
+        )}
+        <p className="text-end text-xs text-text-muted">
+          {isOwn && <span className="sr-only">{t('you')} </span>}
+          {message.editedAt !== null && message.body !== null && <span>{t('edited')} · </span>}
+          <time dateTime={message.createdAt}>{format.time(new Date(message.createdAt))}</time>
+        </p>
+      </div>
+      {canChange && (
+        <div className="flex gap-1">
+          <Button variant="quiet" size="sm" onClick={onEdit}>
+            {t('edit')}
+          </Button>
+          <Button variant="quiet" size="sm" onClick={onRemove}>
+            {t('remove')}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A message on its way, or one that did not get there. */
+export function PendingItem({
+  body,
+  hasFailed,
+  onRetry,
+  onDiscard,
+}: {
+  readonly body: string;
+  readonly hasFailed: boolean;
+  readonly onRetry: () => void;
+  readonly onDiscard: () => void;
+}) {
+  const { t } = useTranslation('chat');
+  return (
+    <li className="flex flex-col items-end gap-1">
+      <div className="max-w-[85%] rounded-card border border-dashed border-divider-strong px-3 py-2 md:max-w-[70%]">
+        <p dir="auto" className="wrap-anywhere whitespace-pre-wrap">
+          {body}
+        </p>
+      </div>
+      {hasFailed ? (
+        <div role="alert" className="flex items-center gap-1 text-sm text-critical">
+          {t('notSent')}
+          <Button variant="quiet" size="sm" onClick={onRetry}>
+            {t('retry')}
+          </Button>
+          <Button variant="quiet" size="sm" onClick={onDiscard}>
+            {t('discard')}
+          </Button>
+        </div>
+      ) : (
+        <span className="text-xs text-text-muted">{t('sending')}</span>
+      )}
+    </li>
+  );
+}
