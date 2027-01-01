@@ -1,0 +1,3 @@
+export { createTextReader, DEFAULT_TEXT_LIMITS, TextReadError } from './reader.js';
+export type { TextReader, TextReaderOptions } from './reader.js';
+export type { DocumentText, PageText, TextLimits, TextReadErrorCode } from './protocol.js';
