@@ -4,4 +4,6 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   tenders: 'TND',
   tender_party: 'TND',
+  tender_criteria: 'TND',
+  tender_boq_items: 'TND',
 };

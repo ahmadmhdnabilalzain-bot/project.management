@@ -1,6 +1,9 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
 import {
+  CONTRACT_FORMS,
+  ENVELOPE_MODES,
+  EVALUATION_METHODS,
   OWNER_TENDER_KINDS,
   TENDER_KINDS,
   TENDER_STATUSES,
@@ -38,16 +41,43 @@ export const createTenderRequestSchema = z
   });
 export type CreateTenderRequest = z.infer<typeof createTenderRequestSchema>;
 
+const instant = z.iso.datetime().transform((value) => new Date(value));
+const weight = z.number().int().min(0).max(100);
+const days = z.number().int().min(1).max(3650);
+
 export const changeTenderRequestSchema = z
   .strictObject({
     titleEn: title.nullable().optional(),
     titleAr: title.nullable().optional(),
     scopeLabel: scopeLabel.nullable().optional(),
+    envelopeMode: z.enum(ENVELOPE_MODES).optional(),
+    evaluationMethod: z.enum(EVALUATION_METHODS).optional(),
+    weightTechnicalPct: weight.nullable().optional(),
+    weightCommercialPct: weight.nullable().optional(),
+    clarificationDeadline: instant.nullable().optional(),
+    bidDeadline: instant.nullable().optional(),
+    bidValidityDays: days.nullable().optional(),
+    bidSecurityRequired: z.boolean().optional(),
+    bidSecurityPct: z.number().min(0.01).max(100).multipleOf(0.01).nullable().optional(),
+    bidSecurityValidityDays: days.nullable().optional(),
+    minBidders: z.number().int().min(1).max(100).optional(),
+    acknowledgementRequired: z.boolean().optional(),
+    contractForm: z.enum(CONTRACT_FORMS).nullable().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     error: 'nothing to change',
     path: ['titleEn'],
-  });
+  })
+  .refine(
+    // The two weights travel together: both absent, both cleared, or two that make 100.
+    ({ weightTechnicalPct: technical, weightCommercialPct: commercial }) =>
+      technical === undefined
+        ? commercial === undefined
+        : technical === null
+          ? commercial === null
+          : typeof commercial === 'number' && technical + commercial === 100,
+    { error: 'both weights, adding to 100', path: ['weightTechnicalPct'] },
+  );
 export type ChangeTenderRequest = z.infer<typeof changeTenderRequestSchema>;
 
 export const listTendersQuerySchema = z.strictObject({
@@ -65,6 +95,19 @@ export const tenderSchema = z.object({
   titleAr: z.string().nullable(),
   scopeLabel: z.string().nullable(),
   status: z.enum(TENDER_STATUSES),
+  envelopeMode: z.enum(ENVELOPE_MODES),
+  evaluationMethod: z.enum(EVALUATION_METHODS),
+  weightTechnicalPct: z.number().int().nullable(),
+  weightCommercialPct: z.number().int().nullable(),
+  clarificationDeadline: z.iso.datetime().nullable(),
+  bidDeadline: z.iso.datetime().nullable(),
+  bidValidityDays: z.number().int().nullable(),
+  bidSecurityRequired: z.boolean(),
+  bidSecurityPct: z.number().nullable(),
+  bidSecurityValidityDays: z.number().int().nullable(),
+  minBidders: z.number().int(),
+  acknowledgementRequired: z.boolean(),
+  contractForm: z.enum(CONTRACT_FORMS).nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   rowVersion: z.number().int(),
@@ -77,18 +120,18 @@ export const tenderListSchema = z.object({
 });
 export type TenderListResponse = z.infer<typeof tenderListSchema>;
 
-const problem = (description: string) => ({
+export const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
 });
-const common = {
+export const common = {
   401: problem('Not signed in.'),
   403: problem('Not permitted.'),
   404: problem('Not found, or a tender the caller is not on.'),
 };
-const BASE = '/v1/projects/{projectId}/tenders';
-const tags = ['tendering'];
+export const BASE = '/v1/projects/{projectId}/tenders';
+export const tags = ['tendering'];
 const ok = { description: 'The tender.', schema: tenderSchema };
 
 export const listTendersRoute = defineRoute({
@@ -129,7 +172,7 @@ export const changeTenderRoute = defineRoute({
   operationId: 'changeTender',
   method: 'patch',
   path: `${BASE}/{tenderId}`,
-  summary: 'Change the titles or the scope of a draft',
+  summary: 'Change the titles, the scope or the settings of a draft',
   tags,
   responses: {
     200: ok,

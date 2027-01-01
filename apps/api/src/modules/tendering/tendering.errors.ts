@@ -25,3 +25,8 @@ export const employerInvalid = (): DomainError =>
 
 export const titleRequired = (): RequestValidationError =>
   new RequestValidationError([{ path: 'titleEn', message: 'A title in English or Arabic.' }]);
+
+export const deadlinesOutOfOrder = (): RequestValidationError =>
+  new RequestValidationError([
+    { path: 'clarificationDeadline', message: 'Questions close no later than bids do.' },
+  ]);

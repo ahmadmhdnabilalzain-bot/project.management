@@ -47,7 +47,7 @@ function decodeCursor(cursor: string): TenderPosition {
 }
 
 /** `404` unless the caller is a participant of the project the path names. */
-function tenderRequest(request: FastifyRequest, projectId: string) {
+export function tenderRequest(request: FastifyRequest, projectId: string) {
   const principal = getRequestPrincipal(request);
   if (principal === undefined) {
     // The guard answers 401 first; this only protects a route wired without it.

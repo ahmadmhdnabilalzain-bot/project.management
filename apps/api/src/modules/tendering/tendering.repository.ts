@@ -12,10 +12,12 @@ import {
   tenders,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { Tender } from './tendering.model.js';
+import type { Tender, TenderSettings } from './tendering.model.js';
 
 export type NewTenderRow = Omit<typeof tenders.$inferInsert, 'id'>;
-export type TenderRowChange = Partial<Pick<NewTenderRow, 'titleEn' | 'titleAr' | 'scopeLabel'>> &
+export type TenderRowChange = Partial<
+  Pick<NewTenderRow, 'titleEn' | 'titleAr' | 'scopeLabel' | keyof TenderSettings>
+> &
   Pick<NewTenderRow, 'updatedBy' | 'updatedAt'>;
 
 export interface TenderPosition {
@@ -32,6 +34,19 @@ const columns = {
   titleAr: tenders.titleAr,
   scopeLabel: tenders.scopeLabel,
   status: tenders.status,
+  envelopeMode: tenders.envelopeMode,
+  evaluationMethod: tenders.evaluationMethod,
+  weightTechnicalPct: tenders.weightTechnicalPct,
+  weightCommercialPct: tenders.weightCommercialPct,
+  clarificationDeadline: tenders.clarificationDeadline,
+  bidDeadline: tenders.bidDeadline,
+  bidValidityDays: tenders.bidValidityDays,
+  bidSecurityRequired: tenders.bidSecurityRequired,
+  bidSecurityPct: tenders.bidSecurityPct,
+  bidSecurityValidityDays: tenders.bidSecurityValidityDays,
+  minBidders: tenders.minBidders,
+  acknowledgementRequired: tenders.acknowledgementRequired,
+  contractForm: tenders.contractForm,
   createdAt: tenders.createdAt,
   updatedAt: tenders.updatedAt,
   rowVersion: tenders.rowVersion,

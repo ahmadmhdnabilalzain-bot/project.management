@@ -32,6 +32,8 @@ export function toTenderResponse(tender: Tender): TenderResponse {
   // `parse` strips anything the response schema does not name.
   return tenderSchema.parse({
     ...tender,
+    clarificationDeadline: tender.clarificationDeadline?.toISOString() ?? null,
+    bidDeadline: tender.bidDeadline?.toISOString() ?? null,
     createdAt: tender.createdAt.toISOString(),
     updatedAt: tender.updatedAt.toISOString(),
   });

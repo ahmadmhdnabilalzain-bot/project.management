@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
   integer,
+  numeric,
   pgPolicy,
   pgRole,
   pgTable,
@@ -25,6 +27,9 @@ import { projects } from '../projects.js';
 export const OWNER_TENDER_KINDS = ['main_contract', 'mep_contract'] as const;
 export const TENDER_KINDS = [...OWNER_TENDER_KINDS, 'subcontract'] as const;
 export const TENDER_STATUSES = ['draft'] as const;
+export const ENVELOPE_MODES = ['single', 'two_envelope'] as const;
+export const EVALUATION_METHODS = ['lowest_compliant', 'weighted'] as const;
+export const CONTRACT_FORMS = ['fidic_red', 'fidic_yellow', 'fidic_silver_epc', 'bespoke'] as const;
 export const TENDER_PARTY_ROLES = ['employer', 'runner', 'pmc', 'pqs', 'evaluator'] as const;
 
 const pmTenderParty = pgRole('pm_tender_party').existing();
@@ -32,13 +37,13 @@ const pmTenderParty = pgRole('pm_tender_party').existing();
 /** Milliseconds, as a list cursor carries them. */
 const stamped = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
 
-const scoped = (table: {
+export const scoped = (table: {
   readonly tenantId: Parameters<typeof sql>[1];
   readonly projectId: Parameters<typeof sql>[1];
 }) => sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
 
 /** The participant acts now: a removed or record-only company reaches no tender. */
-const participantIn = (statuses: string) =>
+export const participantIn = (statuses: string) =>
   sql.raw(
     `exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in (${statuses}) and p.access_mode = 'user' and p.deleted_at is null)`,
   );
@@ -65,6 +70,22 @@ export const tenders = pgTable(
     titleAr: text('title_ar'),
     scopeLabel: text('scope_label'),
     status: text('status').notNull().default('draft'),
+    // What the tender asks of its bidders (design 4.4). Free to change while it is a draft.
+    envelopeMode: text('envelope_mode', { enum: ENVELOPE_MODES }).notNull().default('single'),
+    evaluationMethod: text('evaluation_method', { enum: EVALUATION_METHODS })
+      .notNull()
+      .default('lowest_compliant'),
+    weightTechnicalPct: integer('weight_technical_pct'),
+    weightCommercialPct: integer('weight_commercial_pct'),
+    clarificationDeadline: stamped('clarification_deadline'),
+    bidDeadline: stamped('bid_deadline'),
+    bidValidityDays: integer('bid_validity_days'),
+    bidSecurityRequired: boolean('bid_security_required').notNull().default(false),
+    bidSecurityPct: numeric('bid_security_pct', { precision: 5, scale: 2, mode: 'number' }),
+    bidSecurityValidityDays: integer('bid_security_validity_days'),
+    minBidders: integer('min_bidders').notNull().default(1),
+    acknowledgementRequired: boolean('acknowledgement_required').notNull().default(true),
+    contractForm: text('contract_form', { enum: CONTRACT_FORMS }),
     ...actorColumns(),
     createdAt: stamped('created_at').notNull().defaultNow(),
     updatedAt: stamped('updated_at').notNull().defaultNow(),
@@ -98,6 +119,25 @@ export const tenders = pgTable(
       'tenders_employer_by_kind',
       sql`(${table.kind} = 'subcontract') = (${table.employerParticipantId} is null)`,
     ),
+    check('tenders_envelope_mode_valid', inList(table.envelopeMode, ENVELOPE_MODES)),
+    check('tenders_evaluation_method_valid', inList(table.evaluationMethod, EVALUATION_METHODS)),
+    check('tenders_contract_form_valid', inList(table.contractForm, CONTRACT_FORMS)),
+    check(
+      'tenders_weights_together',
+      sql`(${table.weightTechnicalPct} is null) = (${table.weightCommercialPct} is null)`,
+    ),
+    check(
+      'tenders_weights_sum',
+      sql`${table.weightTechnicalPct} + ${table.weightCommercialPct} = 100 and least(${table.weightTechnicalPct}, ${table.weightCommercialPct}) >= 0`,
+    ),
+    check(
+      'tenders_deadlines_in_order',
+      sql`${table.clarificationDeadline} <= ${table.bidDeadline}`,
+    ),
+    check('tenders_bid_validity_positive', sql`${table.bidValidityDays} > 0`),
+    check('tenders_bid_security_pct_range', sql`${table.bidSecurityPct} between 0.01 and 100`),
+    check('tenders_bid_security_days_positive', sql`${table.bidSecurityValidityDays} > 0`),
+    check('tenders_min_bidders_positive', sql`${table.minBidders} >= 1`),
     check('tenders_title_present', sql`num_nonnulls(${table.titleEn}, ${table.titleAr}) > 0`),
     check('tenders_title_en_length', sql`char_length(${table.titleEn}) between 1 and 200`),
     check('tenders_title_ar_length', sql`char_length(${table.titleAr}) between 1 and 200`),

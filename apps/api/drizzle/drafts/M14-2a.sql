@@ -1,0 +1,136 @@
+-- M14-2a (tender slice T-2): what a draft tender asks of its bidders (docs/design/tender.md 4.4).
+-- Additive: settings on "tenders" with defaults, and two new tables (class TND) for the criteria and
+-- the quantities-only bill. Rollback: revert the code and leave them, or drop them while they hold
+-- nothing that must be kept.
+CREATE TABLE "tender_boq_items" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"tender_id" uuid NOT NULL,
+	"position" integer NOT NULL,
+	"issue_no" integer DEFAULT 0 NOT NULL,
+	"item_no" text NOT NULL,
+	"section" text,
+	"description_en" text,
+	"description_ar" text,
+	"uom" text NOT NULL,
+	"quantity" numeric(18, 4) NOT NULL,
+	"is_provisional" boolean DEFAULT false NOT NULL,
+	"is_alternative" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "tender_boq_items_item_uq" UNIQUE("tenant_id","tender_id","issue_no","item_no"),
+	CONSTRAINT "tender_boq_items_position_uq" UNIQUE("tenant_id","tender_id","issue_no","position"),
+	CONSTRAINT "tender_boq_items_issue_no_valid" CHECK ("tender_boq_items"."issue_no" >= 0),
+	CONSTRAINT "tender_boq_items_description_present" CHECK (num_nonnulls("tender_boq_items"."description_en", "tender_boq_items"."description_ar") > 0),
+	CONSTRAINT "tender_boq_items_item_no_length" CHECK (char_length("tender_boq_items"."item_no") between 1 and 30),
+	CONSTRAINT "tender_boq_items_section_length" CHECK (char_length("tender_boq_items"."section") between 1 and 120),
+	CONSTRAINT "tender_boq_items_description_en_length" CHECK (char_length("tender_boq_items"."description_en") between 1 and 1000),
+	CONSTRAINT "tender_boq_items_description_ar_length" CHECK (char_length("tender_boq_items"."description_ar") between 1 and 1000),
+	CONSTRAINT "tender_boq_items_uom_length" CHECK (char_length("tender_boq_items"."uom") between 1 and 20),
+	CONSTRAINT "tender_boq_items_quantity_positive" CHECK ("tender_boq_items"."quantity" > 0)
+);
+--> statement-breakpoint
+ALTER TABLE "tender_boq_items" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tender_boq_items" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "tender_criteria" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"tender_id" uuid NOT NULL,
+	"position" integer NOT NULL,
+	"kind" text NOT NULL,
+	"label_en" text,
+	"label_ar" text,
+	"max_score" integer NOT NULL,
+	"weight_pct" integer NOT NULL,
+	"is_pass_fail" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "tender_criteria_position_uq" UNIQUE("tenant_id","tender_id","position"),
+	CONSTRAINT "tender_criteria_kind_valid" CHECK ("tender_criteria"."kind" in ('technical', 'commercial')),
+	CONSTRAINT "tender_criteria_label_present" CHECK (num_nonnulls("tender_criteria"."label_en", "tender_criteria"."label_ar") > 0),
+	CONSTRAINT "tender_criteria_label_en_length" CHECK (char_length("tender_criteria"."label_en") between 1 and 200),
+	CONSTRAINT "tender_criteria_label_ar_length" CHECK (char_length("tender_criteria"."label_ar") between 1 and 200),
+	CONSTRAINT "tender_criteria_max_score_range" CHECK ("tender_criteria"."max_score" between 1 and 1000),
+	CONSTRAINT "tender_criteria_weight_range" CHECK ("tender_criteria"."weight_pct" between 0 and 100)
+);
+--> statement-breakpoint
+ALTER TABLE "tender_criteria" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tender_criteria" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "envelope_mode" text DEFAULT 'single' NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "evaluation_method" text DEFAULT 'lowest_compliant' NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "weight_technical_pct" integer;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "weight_commercial_pct" integer;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "clarification_deadline" timestamp (3) with time zone;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "bid_deadline" timestamp (3) with time zone;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "bid_validity_days" integer;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "bid_security_required" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "bid_security_pct" numeric(5, 2);
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "bid_security_validity_days" integer;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "min_bidders" integer DEFAULT 1 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "acknowledgement_required" boolean DEFAULT true NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD COLUMN "contract_form" text;
+--> statement-breakpoint
+ALTER TABLE "tender_boq_items" ADD CONSTRAINT "tender_boq_items_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_boq_items" ADD CONSTRAINT "tender_boq_items_tender_fk" FOREIGN KEY ("tenant_id","project_id","tender_id") REFERENCES "public"."tenders"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_criteria" ADD CONSTRAINT "tender_criteria_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_criteria" ADD CONSTRAINT "tender_criteria_tender_fk" FOREIGN KEY ("tenant_id","project_id","tender_id") REFERENCES "public"."tenders"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_envelope_mode_valid" CHECK ("tenders"."envelope_mode" in ('single', 'two_envelope'));
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_evaluation_method_valid" CHECK ("tenders"."evaluation_method" in ('lowest_compliant', 'weighted'));
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_contract_form_valid" CHECK ("tenders"."contract_form" in ('fidic_red', 'fidic_yellow', 'fidic_silver_epc', 'bespoke'));
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_weights_together" CHECK (("tenders"."weight_technical_pct" is null) = ("tenders"."weight_commercial_pct" is null));
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_weights_sum" CHECK ("tenders"."weight_technical_pct" + "tenders"."weight_commercial_pct" = 100 and least("tenders"."weight_technical_pct", "tenders"."weight_commercial_pct") >= 0);
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_deadlines_in_order" CHECK ("tenders"."clarification_deadline" <= "tenders"."bid_deadline");
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_bid_validity_positive" CHECK ("tenders"."bid_validity_days" > 0);
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_bid_security_pct_range" CHECK ("tenders"."bid_security_pct" between 0.01 and 100);
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_bid_security_days_positive" CHECK ("tenders"."bid_security_validity_days" > 0);
+--> statement-breakpoint
+ALTER TABLE "tenders" ADD CONSTRAINT "tenders_min_bidders_positive" CHECK ("tenders"."min_bidders" >= 1);
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "tender_boq_items" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tender_boq_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_boq_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tender_boq_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_boq_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tender_membership" ON "tender_boq_items" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (is_tender_member("tender_boq_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_insert" ON "tender_boq_items" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (is_tender_member("tender_boq_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_delete" ON "tender_boq_items" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (is_tender_member("tender_boq_items"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "tender_criteria" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tender_criteria"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_criteria"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tender_criteria"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_criteria"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tender_membership" ON "tender_criteria" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (is_tender_member("tender_criteria"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_insert" ON "tender_criteria" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (is_tender_member("tender_criteria"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_delete" ON "tender_criteria" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (is_tender_member("tender_criteria"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+-- A draft's criteria and bill are replaced as a set: rows are written and removed, never changed.
+GRANT SELECT, INSERT, DELETE ON "tender_criteria" TO "pm_app";
+--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON "tender_boq_items" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("envelope_mode", "evaluation_method", "weight_technical_pct", "weight_commercial_pct", "clarification_deadline", "bid_deadline", "bid_validity_days", "bid_security_required", "bid_security_pct", "bid_security_validity_days", "min_bidders", "acknowledgement_required", "contract_form") ON "tenders" TO "pm_app";

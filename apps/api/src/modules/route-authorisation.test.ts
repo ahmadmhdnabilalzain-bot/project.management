@@ -78,6 +78,14 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and the party type that runs the kind.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.criteria':
+    'PackageService.criteria: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceCriteria':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.boqItems':
+    'PackageService.boqItems: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceBoqItems':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
   'PaymentClaimController.list':
     'PaymentClaimService.list: ipc:view; row security gives only claims the company holds.',
   'PaymentClaimController.create':

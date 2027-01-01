@@ -5,6 +5,7 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { TenderAccess } from './tendering.access.js';
 import {
+  deadlinesOutOfOrder,
   employerInvalid,
   parentContractInvalid,
   tenderForbidden,
@@ -113,18 +114,54 @@ export class TenderService {
     id: string,
     { expectedRowVersion, ...change }: TenderChange & { expectedRowVersion: number },
   ): Promise<Tender> {
-    const before = await this.requireTender(tx, caller, id);
-    this.deps.access.require(caller, 'tender_package:edit', id);
-    await this.deps.access.requireStage(tx, caller, 'tender_package:edit', before.kind);
+    const before = await this.requireEditable(tx, caller, id);
     this.checkText(change);
     const merged = { ...before, ...definedOnly(change) };
     if (merged.titleEn === null && merged.titleAr === null) throw titleRequired();
+    const { clarificationDeadline: questions, bidDeadline: bids } = merged;
+    if (questions !== null && bids !== null && questions > bids) throw deadlinesOutOfOrder();
+    return this.write(tx, caller, id, {
+      expectedRowVersion,
+      change: definedOnly(change),
+      action: 'tender.draft_changed',
+      changedFields: Object.keys(definedOnly(change)),
+    });
+  }
+
+  /** The draft the caller may change now: `404`, `403` or `422 STAGE_GATE_CLOSED` otherwise. */
+  async requireEditable(tx: TenantTransaction, caller: TenderCaller, id: string): Promise<Tender> {
+    const tender = await this.requireTender(tx, caller, id);
+    this.deps.access.require(caller, 'tender_package:edit', id);
+    await this.deps.access.requireStage(tx, caller, 'tender_package:edit', tender.kind);
+    return tender;
+  }
+
+  /**
+   * Moves the tender's version on, which also locks its row until the transaction ends, so that
+   * whatever the caller writes after it cannot interleave with another writer. Then audits.
+   */
+  async write(
+    tx: TenantTransaction,
+    caller: TenderCaller,
+    id: string,
+    {
+      expectedRowVersion,
+      change = {},
+      action,
+      changedFields,
+    }: {
+      readonly expectedRowVersion: number;
+      readonly change?: TenderChange;
+      readonly action: 'tender.draft_changed' | 'tender.package_changed';
+      readonly changedFields: readonly string[];
+    },
+  ): Promise<Tender> {
     await this.deps.repository.update(tx, id, expectedRowVersion, {
-      ...definedOnly(change),
+      ...change,
       updatedBy: caller.principal.userId,
       updatedAt: this.deps.clock.now(),
     });
-    return this.record(tx, caller, 'tender.draft_changed', id, Object.keys(definedOnly(change)));
+    return this.record(tx, caller, action, id, changedFields);
   }
 
   /** What the new tender points at, checked: a contract of the caller's, or the developer. */
@@ -170,7 +207,7 @@ export class TenderService {
   private async record(
     tx: TenantTransaction,
     { principal, projectId }: TenderCaller,
-    action: 'tender.drafted' | 'tender.draft_changed',
+    action: 'tender.drafted' | 'tender.draft_changed' | 'tender.package_changed',
     id: string,
     changedFields: readonly string[] = [],
   ): Promise<Tender> {
@@ -190,7 +227,9 @@ export class TenderService {
   }
 }
 
+type Defined<T> = { [K in keyof T]?: Exclude<T[K], undefined> };
+
 /** The fields the request named; `null` stays, because it clears the column. */
-function definedOnly(change: TenderChange): TenderChange {
+function definedOnly(change: TenderChange): Defined<TenderChange> {
   return Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined));
 }

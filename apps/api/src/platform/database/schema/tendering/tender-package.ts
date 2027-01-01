@@ -1,0 +1,157 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  foreignKey,
+  integer,
+  numeric,
+  pgPolicy,
+  pgTable,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { inList, tenantIdColumn } from '../common.js';
+import { participantIn, scoped, tenders } from './tenders.js';
+
+export const CRITERION_KINDS = ['technical', 'commercial'] as const;
+
+/**
+ * The policies of a child record of a tender (class TND): the transaction's tenant and project, and
+ * a membership on the tender. A suspended company reads; only an active one writes. Rows are
+ * replaced as a set, so there is no update policy and no `UPDATE` grant.
+ */
+const tenderChildPolicies = (table: {
+  readonly tenantId: Parameters<typeof sql>[1];
+  readonly projectId: Parameters<typeof sql>[1];
+  readonly tenderId: Parameters<typeof sql>[1];
+}) => {
+  const member = (statuses: string) =>
+    sql`is_tender_member(${table.tenderId}) and ${participantIn(statuses)}`;
+  return [
+    pgPolicy('tenant_project_scope', {
+      for: 'all',
+      to: 'pm_app',
+      using: scoped(table),
+      withCheck: scoped(table),
+    }),
+    pgPolicy('tender_membership', {
+      as: 'restrictive',
+      for: 'select',
+      to: 'pm_app',
+      using: member(`'active', 'suspended'`),
+    }),
+    pgPolicy('tender_membership_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: member(`'active'`),
+    }),
+    pgPolicy('tender_membership_delete', {
+      as: 'restrictive',
+      for: 'delete',
+      to: 'pm_app',
+      using: member(`'active'`),
+    }),
+  ];
+};
+
+const ownColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: tenantIdColumn(),
+  projectId: uuid('project_id').notNull(),
+  tenderId: uuid('tender_id').notNull(),
+  /** The order the runner wrote the rows in. */
+  position: integer('position').notNull(),
+});
+
+/** What bids are scored on (design 4.4). Fixed at issue (Federal Art. 22: announced criteria only). */
+export const tenderCriteria = pgTable(
+  'tender_criteria',
+  {
+    ...ownColumns(),
+    kind: text('kind', { enum: CRITERION_KINDS }).notNull(),
+    labelEn: text('label_en'),
+    labelAr: text('label_ar'),
+    maxScore: integer('max_score').notNull(),
+    weightPct: integer('weight_pct').notNull(),
+    isPassFail: boolean('is_pass_fail').notNull().default(false),
+  },
+  (table) => [
+    unique('tender_criteria_position_uq').on(table.tenantId, table.tenderId, table.position),
+    foreignKey({
+      name: 'tender_criteria_tender_fk',
+      columns: [table.tenantId, table.projectId, table.tenderId],
+      foreignColumns: [tenders.tenantId, tenders.projectId, tenders.id],
+    }),
+    check('tender_criteria_kind_valid', inList(table.kind, CRITERION_KINDS)),
+    check(
+      'tender_criteria_label_present',
+      sql`num_nonnulls(${table.labelEn}, ${table.labelAr}) > 0`,
+    ),
+    check('tender_criteria_label_en_length', sql`char_length(${table.labelEn}) between 1 and 200`),
+    check('tender_criteria_label_ar_length', sql`char_length(${table.labelAr}) between 1 and 200`),
+    check('tender_criteria_max_score_range', sql`${table.maxScore} between 1 and 1000`),
+    check('tender_criteria_weight_range', sql`${table.weightPct} between 0 and 100`),
+    ...tenderChildPolicies(table),
+  ],
+).enableRLS();
+
+/**
+ * The bill of quantities, as issued to every bidder. **Quantities only, no rate**: what a bidder
+ * charges is its own sealed record.
+ */
+export const tenderBoqItems = pgTable(
+  'tender_boq_items',
+  {
+    ...ownColumns(),
+    /** 0 is the first issue; an addendum writes the next. */
+    issueNo: integer('issue_no').notNull().default(0),
+    itemNo: text('item_no').notNull(),
+    section: text('section'),
+    descriptionEn: text('description_en'),
+    descriptionAr: text('description_ar'),
+    uom: text('uom').notNull(),
+    quantity: numeric('quantity', { precision: 18, scale: 4 }).notNull(),
+    isProvisional: boolean('is_provisional').notNull().default(false),
+    isAlternative: boolean('is_alternative').notNull().default(false),
+  },
+  (table) => [
+    unique('tender_boq_items_item_uq').on(
+      table.tenantId,
+      table.tenderId,
+      table.issueNo,
+      table.itemNo,
+    ),
+    // Also the order a page of the bill is read in.
+    unique('tender_boq_items_position_uq').on(
+      table.tenantId,
+      table.tenderId,
+      table.issueNo,
+      table.position,
+    ),
+    foreignKey({
+      name: 'tender_boq_items_tender_fk',
+      columns: [table.tenantId, table.projectId, table.tenderId],
+      foreignColumns: [tenders.tenantId, tenders.projectId, tenders.id],
+    }),
+    check('tender_boq_items_issue_no_valid', sql`${table.issueNo} >= 0`),
+    check(
+      'tender_boq_items_description_present',
+      sql`num_nonnulls(${table.descriptionEn}, ${table.descriptionAr}) > 0`,
+    ),
+    check('tender_boq_items_item_no_length', sql`char_length(${table.itemNo}) between 1 and 30`),
+    check('tender_boq_items_section_length', sql`char_length(${table.section}) between 1 and 120`),
+    check(
+      'tender_boq_items_description_en_length',
+      sql`char_length(${table.descriptionEn}) between 1 and 1000`,
+    ),
+    check(
+      'tender_boq_items_description_ar_length',
+      sql`char_length(${table.descriptionAr}) between 1 and 1000`,
+    ),
+    check('tender_boq_items_uom_length', sql`char_length(${table.uom}) between 1 and 20`),
+    check('tender_boq_items_quantity_positive', sql`${table.quantity} > 0`),
+    ...tenderChildPolicies(table),
+  ],
+).enableRLS();

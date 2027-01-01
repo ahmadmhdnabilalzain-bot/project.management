@@ -7,16 +7,19 @@ import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
+import { PackageController } from './package/package.controller.js';
+import { PackageRepository } from './package/package.repository.js';
+import { PackageService } from './package/package.service.js';
 import { TenderAccess } from './tendering.access.js';
 import { TenderCommands } from './tendering.commands.js';
 import { TenderController } from './tendering.controller.js';
 import { TenderRepository } from './tendering.repository.js';
 import { TenderService } from './tendering.service.js';
 
-/** Tendering (design `docs/design/tender.md`): slice T-1, tender headers of the three kinds. */
+/** Tendering (design `docs/design/tender.md`): tender headers of the three kinds (T-1) and the package of a draft. */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [TenderController],
+  controllers: [TenderController, PackageController],
   providers: [
     { provide: TenderRepository, useFactory: () => new TenderRepository() },
     {
@@ -47,6 +50,12 @@ import { TenderService } from './tendering.service.js';
           logger,
         });
       },
+    },
+    {
+      provide: PackageService,
+      inject: [TenderService, MoneyGuard],
+      useFactory: (tenders: TenderService, moneyGuard: MoneyGuard): PackageService =>
+        new PackageService({ tenders, repository: new PackageRepository(), moneyGuard }),
     },
     {
       provide: TenderCommands,
