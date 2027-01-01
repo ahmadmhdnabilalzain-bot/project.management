@@ -26,7 +26,8 @@ export function mayOpen(
     permissions.has(permission as Permission);
   const { allOf, anyOf = [] } = widget.requires;
   if (!allOf.every(holds) || (anyOf.length > 0 && !anyOf.some(holds))) return false;
-  // A commercial widget also asks who the company is (L-039).
+  // A commercial widget also asks who the company is (L-039): its party type on this project, not
+  // its class, which is the same for a developer and its cost consultant. Unknown means no.
   const audience: readonly string[] | undefined = COMMERCIAL_AUDIENCE[widget.id];
-  return audience === undefined || audience.includes(principal.partyType);
+  return audience === undefined || audience.includes(principal.partyTypeId ?? '');
 }

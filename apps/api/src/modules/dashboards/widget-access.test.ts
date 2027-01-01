@@ -11,8 +11,8 @@ const widget = (id: string) => {
   return found;
 };
 
-const viewer = (partyType: string, permissions: readonly Permission[]) => ({
-  principal: { partyType } as RequestPrincipal,
+const viewer = (partyTypeId: string | undefined, permissions: readonly Permission[]) => ({
+  principal: { partyTypeId } as RequestPrincipal,
   permissions: new Set(permissions),
 });
 
@@ -46,5 +46,9 @@ describe('whether a widget exists for the caller', () => {
     expect(mayOpen(widget('W15'), viewer('supervision_consultant', permissions), ALL_ON)).toBe(
       false,
     );
+  });
+
+  it('keeps a commercial widget from a caller whose party type is not known', () => {
+    expect(mayOpen(widget('W15'), viewer(undefined, ['variation:view']), ALL_ON)).toBe(false);
   });
 });

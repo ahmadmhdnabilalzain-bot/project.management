@@ -84,6 +84,23 @@ describe('which widgets a person is offered', () => {
   );
 });
 
+describe('the money widgets', () => {
+  // The audience of a commercial widget is by party type, not by the company's class (L-039).
+  const offersVariations = async (who: Person) =>
+    (await dashboard(who)).widgets.some((entry) => entry.id === 'W15');
+
+  it('are offered to the client and the main contractor', async () => {
+    expect(await offersVariations('developer')).toBe(true);
+    expect(await offersVariations('manager')).toBe(true);
+  });
+
+  it('are not offered to the consultant or to another contractor', async () => {
+    expect(await offersVariations('resident')).toBe(false);
+    expect(await offersVariations('rivalManager')).toBe(false);
+    expect((await widget('resident', 'W15')).statusCode).toBe(404);
+  });
+});
+
 describe('a widget with no source', () => {
   it('says so and carries no number', async () => {
     const response = await widget('resident', 'W06');
