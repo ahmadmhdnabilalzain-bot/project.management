@@ -61,6 +61,20 @@ After accepting, the person holds `tenant_admin` and `organisation_admin`, and s
 until they are seated on a project. The audit chain records the invitation and the acceptance,
 without the name or the address.
 
+## Plant the key canary
+
+Do this once, in the same shell. The canary is what proves after a restore that the keys open the
+database. Until it is planted the command above warns "No key canary is planted".
+
+The log line "The invitation of the first administrator is issued" carries `tenantId`:
+
+```sh
+node dist/platform/crypto/cli/key-canary.js plant <tenantId>
+node dist/platform/crypto/cli/key-canary.js check <tenantId>
+```
+
+More in the [key store runbook](../../infra/key-store/README.md), section 8.
+
 ## Fill the lists
 
 An installation also needs its site trades, its staff-document catalogue and its site checklists.
@@ -89,7 +103,10 @@ of its own, or for a trade under other names, so the shipped rows were left out.
 
 ## A project, its companies and their people
 
-The host's administrator does this in the product, in this order:
+The host's administrator does this, in this order. Projects, companies, invitations, appointments and
+seats have no screens yet: until they do, each step is a request to the API by the signed-in
+administrator, in the form shown under [The stage of the project](#the-stage-of-the-project).
+`apps/web/story/proof/setup.spec.ts` sends all of them.
 
 1. **Project.** Create it. The host company takes part in it from the start.
 2. **Company.** Put each other company on record. A company that is on record only (a
@@ -114,6 +131,12 @@ until the appointment is made.
 | Administrator of another company | the host's administrator | the host's administrator |
 | Anybody else of another company | that company's administrator | that company's administrator |
 
+One kind of role is the company's own to give: a role that opens money, which shows a contract
+value, a certified amount, a price, a payment, a budget or a wage (project manager, quantity
+surveyor, commercial manager, finance manager and others). The host's administrator is refused such a
+role for a person of another company. For that company's first administrator, who may not take it
+either, a second administrator of the company gives it.
+
 Nobody gives or takes their own role. The one exception: while the host has only one administrator
 who has signed in, that person may seat themselves, and end that seat. The audit entry says so.
 
@@ -122,8 +145,43 @@ A company's own administrator takes its people off too, but not while a person i
 can act on an open review step: have the step reassigned first. Removing a member from a company
 ends their seats and staff roles there, with the same rule.
 
-Then add the project's work packages and locations:
+### Work packages and locations
+
+Import them before anybody gets a role that is limited to a location or a work package (a resident
+engineer, a site engineer): such a role cannot be given before they exist. See
 [structure import](project-structure-import.md).
+
+### The stage of the project
+
+A new project is not yet in construction, and submittals and requests for information are refused
+until it reaches the award. A project already on site is moved once, to the stage it is really at.
+There is no screen for this yet.
+
+The tenant administrator may not do it. The client's side does: a person of the developer or its
+project manager with the role `tender_employer_representative`. On a project without a developer
+side, the design manager of the lead consultant that hosts it does.
+
+That person signs in, opens the browser's console on the installation's own address, and sends:
+
+```js
+await fetch('/api/v1/projects/<project id>/stage/open', {
+  method: 'POST',
+  credentials: 'same-origin',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-PM-CSRF': '1',
+    'Idempotency-Key': `"${crypto.randomUUID()}"`,
+  },
+  body: JSON.stringify({
+    stage: 'construction',
+    reason: 'The works were on site before the system.',
+    evidence: { kind: 'contract', id: '<id of the record that shows it>' },
+  }),
+}).then(async (answer) => [answer.status, await answer.text()]);
+```
+
+`200` means the stage moved. The evidence is recorded with the change; the id must be a UUID, and no
+check looks the record up today.
 
 ## A mistyped company or person name
 

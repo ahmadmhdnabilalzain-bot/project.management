@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 import stat
 import subprocess
 import tempfile
@@ -30,6 +31,29 @@ VALUES = {
     "PROOF_DB_TIMER_KEY": "timer-value",
     "PROOF_DB_AUDITOR_KEY": "auditor-value",
 }
+
+
+class FirstAdministratorRunbookTest(unittest.TestCase):
+    """The runbook a client's operator follows says what the proof runner does."""
+
+    def setUp(self) -> None:
+        self.runbook = (ROOT / "docs/runbooks/first-administrator.md").read_text(encoding="utf-8")
+        self.runner = (ROOT / "scripts/proof/run.py").read_text(encoding="utf-8")
+
+    def test_every_command_of_a_new_installation_is_in_the_runbook(self) -> None:
+        seed = self.runner.split("def seed()")[1].split("def test()")[0]
+        commands = re.findall(r'"(dist/[\w./-]+\.js)"', seed)
+        self.assertTrue(commands)
+        self.assertEqual([c for c in commands if c not in self.runbook], [])
+
+    def test_the_request_to_move_the_stage_is_one_the_api_takes(self) -> None:
+        client = (ROOT / "apps/web/src/api/client.ts").read_text(encoding="utf-8")
+        header = re.search(r"CSRF_HEADER = '([^']+)'", client)
+        assert header is not None
+        for needed in (header.group(1), "Idempotency-Key", "/stage/open", "tender_employer_representative"):
+            self.assertIn(needed, self.runbook)
+        # The API takes a quoted string only.
+        self.assertIn("""'Idempotency-Key': `"${crypto.randomUUID()}"`""", self.runbook)
 
 
 class ProofRunnerTest(unittest.TestCase):
