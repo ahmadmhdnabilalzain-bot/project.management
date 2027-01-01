@@ -236,6 +236,17 @@ export const PRODUCT_MODULES = {
     ],
     recordTypes: ['tender'],
   },
+  variations: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'contracts',
+        because: 'a variation changes a contract of the register (design variations 3.2)',
+      },
+    ],
+    resources: ['variation'],
+    recordTypes: ['variation'],
+  },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;
 

@@ -38,3 +38,14 @@ export {
   type ContractPartyRow,
   type ParticipantContracts,
 } from './contracts.repository.js';
+/** The row-level rules of the contract register, for tables that hang on a contract. */
+export {
+  activeContractorOf,
+  activeEmployerOf,
+  conContractParty,
+  conMoneySide,
+  pmApp,
+  tenantProjectScope,
+} from './persistence/policies.js';
+export { contract } from './persistence/schema.js';
+export { MONEY_SIDE_ROLES } from './contract-values.js';

@@ -201,3 +201,9 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export {
+  contractApprovalPolicy,
+  variation,
+  variationCommercial,
+  variationCostEntry,
+} from '../../../modules/variations/persistence/schema.js';

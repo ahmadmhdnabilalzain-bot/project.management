@@ -32,4 +32,5 @@ export * from './quality/index.js';
 export * from './signatures/index.js';
 export * from './site/index.js';
 export * from './tenancy/index.js';
+export * from './variations/index.js';
 export * from './workflow/index.js';

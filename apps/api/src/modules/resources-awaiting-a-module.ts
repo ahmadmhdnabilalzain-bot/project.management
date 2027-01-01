@@ -133,7 +133,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   tp
   trn
   user_session
-  variation
   vat
   vatpolicy
   vatreturn

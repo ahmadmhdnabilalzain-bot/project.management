@@ -1,0 +1,66 @@
+/** The refusals of the module. None carries an amount, nor says whether one was entered. */
+import {
+  CONTRACT_PROBLEM_CODES,
+  PROBLEM_CODES,
+  type ProblemCode,
+  type ContractProblemCode,
+  VARIATION_PROBLEM_CODES,
+  type VariationProblemCode,
+} from '@pm/contracts';
+import { DomainError } from '../../platform/errors/domain-error.js';
+
+type Code = ProblemCode | ContractProblemCode | VariationProblemCode;
+
+const refuse = (code: Code, status: number, message: string) =>
+  new DomainError(code, status, message);
+
+export const variationNotFound = () => refuse(PROBLEM_CODES.notFound, 404, 'Variation not found.');
+export const variationForbidden = () => refuse(PROBLEM_CODES.forbidden, 403, 'You may not do this.');
+export const staleVariation = () =>
+  refuse(PROBLEM_CODES.staleVersion, 409, 'It has changed. Read it again and retry.');
+export const variationNotEditable = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.variationNotEditable,
+    422,
+    'A submitted or withdrawn variation is no longer changed.',
+  );
+export const variationAlreadyDecided = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.variationAlreadyDecided,
+    422,
+    'The variation no longer allows this step.',
+  );
+export const proposalIncomplete = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.proposalIncomplete,
+    422,
+    'With cost, give the quotation and how it was valued. Without cost, say what it does to the programme.',
+  );
+export const contractKindNotSupported = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.variationContractKindNotSupported,
+    422,
+    'A variation is raised under a main contract.',
+  );
+/** The same answer whether or not a price exists. */
+export const priceNotShown = () =>
+  refuse(
+    CONTRACT_PROBLEM_CODES.contractValueNotShown,
+    403,
+    'Prices under this contract are not shown to you or your company.',
+  );
+export const priceNotEntered = () =>
+  refuse(PROBLEM_CODES.notFound, 404, 'No price has been entered.');
+export const policyNotEntered = () =>
+  refuse(PROBLEM_CODES.notFound, 404, 'No approval policy has been set for this contract.');
+
+/**
+ * A failure of a statement that carried a figure, without the statement: the driver's error holds
+ * its parameters, and an error is logged.
+ */
+export const redactedMoneyError = (error: unknown): Error => {
+  const code = (error as { cause?: { code?: unknown }; code?: unknown }).cause?.code;
+  return new Error(
+    `A variation figure could not be stored (${typeof code === 'string' ? code : 'unknown'}).`,
+  );
+};
