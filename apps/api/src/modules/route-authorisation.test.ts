@@ -198,6 +198,29 @@ describe('company routes', () => {
 });
 
 describe('route authorisation', () => {
+  // The session reads a seat from the project of the path (RULINGS 15): a permission checked
+  // route without one, and not declared otherwise, refuses every signed-in person.
+  it('leaves no permission checked route without a way to a principal', () => {
+    const unreachable = controllers.flatMap((controller) => {
+      const prototype = controller.prototype as object;
+      const base = String(Reflect.getMetadata('path', controller) ?? '');
+      return Object.getOwnPropertyNames(prototype)
+        .map((key) => ({ key, handler: Reflect.get(prototype, key) as object }))
+        .filter(
+          ({ handler }) =>
+            typeof handler === 'function' &&
+            Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined &&
+            ![COMPANY_ROUTE_KEY, OWN_DATA_KEY, REFERENCE_KEY, IS_PUBLIC_KEY].some(
+              (marker) => Reflect.getMetadata(marker, handler) !== undefined,
+            ) &&
+            !`${base}/${String(Reflect.getMetadata('path', handler))}`.includes(':projectId'),
+        )
+        .map(({ key }) => `${controller.name}.${key}`);
+    });
+
+    expect(unreachable).toEqual([]);
+  });
+
   it('walks every controller file of the application', () => {
     const files = readdirSync(fileURLToPath(new URL('..', import.meta.url)), {
       recursive: true,
