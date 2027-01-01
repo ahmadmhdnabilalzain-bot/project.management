@@ -64,6 +64,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['tender_package:view', 'tender_package:create', 'tender_package:edit'],
     reason: 'A tender is read by the participants on it, not by a discipline or place.',
   },
+  emergency_plan: {
+    permissions: ['emergency_plan:view', 'emergency_plan:edit'],
+    reason: 'One call tree for the whole site: no trade and no area.',
+  },
   progress_plan: {
     permissions: [
       'wbs:view',
