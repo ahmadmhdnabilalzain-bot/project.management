@@ -20,7 +20,7 @@ import { assertHandles } from './incident.access.js';
 import { identifierInText, notClassifiable, reasonRequired } from './incident.errors.js';
 import type { IncidentNoticeRepository, NoticeRow } from './incident.notice.repository.js';
 import type { IncidentReads } from './incident.read.js';
-import type { CaseRow, IncidentRepository, StoredIncident } from './incident.repository.js';
+import type { CaseRow, IncidentRepository, FoundIncident } from './incident.repository.js';
 
 const CLASSIFIABLE: ReadonlySet<string> = new Set([
   'reported',
@@ -59,7 +59,7 @@ export class IncidentClassifyService {
     input: ClassifyIncident,
   ): Promise<void> {
     const { principal } = caller;
-    await this.deps.notices.lock(tx, id);
+    await this.deps.incidents.lock(tx, id);
     const incident = await this.deps.reads.visible(tx, caller, id);
     assertHandles(principal, incident, 'incident:investigate');
     if (!CLASSIFIABLE.has(incident.status)) throw notClassifiable('Its stage takes no new class.');
@@ -70,7 +70,7 @@ export class IncidentClassifyService {
     if (
       changes.picture &&
       incident.reportedBy === principal.userId &&
-      (await this.deps.notices.wasFatal(tx, id))
+      (await this.deps.incidents.wasClassed(tx, id, ['fatality']))
     ) {
       throw hseForbidden();
     }
@@ -113,7 +113,7 @@ export class IncidentClassifyService {
 
   /** Every rule of the body that needs no write. Returns the authority area. */
   private checked(
-    incident: StoredIncident,
+    incident: FoundIncident,
     cases: readonly CaseRow[],
     input: ClassifyIncident,
   ): { readonly area: Area | null; readonly changes: Changes } {
@@ -162,7 +162,7 @@ export class IncidentClassifyService {
    */
   private async replaceNotices(
     tx: TenantTransaction,
-    incident: StoredIncident,
+    incident: FoundIncident,
     input: ClassifyIncident,
     { area, changes, now }: { area: Area | null; changes: Changes; now: Date },
   ): Promise<void> {
@@ -221,7 +221,7 @@ interface Changes {
 
 /** What a second classification changes. The first one changes nothing. */
 function changesFacts(
-  incident: StoredIncident,
+  incident: FoundIncident,
   cases: readonly CaseRow[],
   input: ClassifyIncident,
   area: Area | null,
@@ -245,7 +245,7 @@ function changesFacts(
  */
 function historyRows(
   principal: Principal,
-  incident: StoredIncident,
+  incident: FoundIncident,
   cases: readonly CaseRow[],
   input: ClassifyIncident,
   { area, changes, now }: { area: Area | null; changes: Changes; now: Date },

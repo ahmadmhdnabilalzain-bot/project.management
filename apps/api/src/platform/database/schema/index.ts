@@ -216,3 +216,4 @@ export {
 export { incidentCases, incidentClassHistory, incidents } from './incidents.js';
 export { incidentMedical, incidentPersons, incidentPrivateAccess } from './incident-private.js';
 export { incidentAuthorityNotices } from './incident-notices.js';
+export { incidentActions, incidentCauses, incidentInvestigations } from './incident-followup.js';

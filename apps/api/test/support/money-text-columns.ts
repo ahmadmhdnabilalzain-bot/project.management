@@ -220,6 +220,33 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'incidents.site_authority_area': { notFreeText: 'A closed list (the service).' },
   'incidents.site_emirate': { notFreeText: 'A closed list (the contract).' },
   'incident_cases.injury_class': { notFreeText: 'A closed list (CHECK constraint).' },
+  'incident_actions.description': { guardedBy: 'IncidentActionService.add: MoneyGuard.checkAll' },
+  'incident_actions.shared_description': {
+    guardedBy: 'IncidentActionService.add: MoneyGuard.checkAll',
+  },
+  'incident_actions.done_note': { guardedBy: 'IncidentActionService.done: MoneyGuard.checkAll' },
+  'incident_actions.returned_reason': {
+    guardedBy: 'IncidentActionService.verify: MoneyGuard.checkAll',
+  },
+  'incident_actions.ref': { notFreeText: 'Built by the server from the incident number.' },
+  'incident_actions.type': { notFreeText: 'A closed list (check constraint).' },
+  'incident_actions.status': { notFreeText: 'A closed list (check constraint).' },
+  'incident_actions.language': { notFreeText: 'A closed list (check constraint).' },
+  'incident_actions.effectiveness_result': { notFreeText: 'A closed list (check constraint).' },
+  'incident_causes.statement': {
+    guardedBy: 'IncidentInvestigationService.setCauses: MoneyGuard.checkAll',
+  },
+  'incident_causes.kind': { notFreeText: 'A closed list (check constraint).' },
+  'incident_causes.category': { notFreeText: 'A closed list (check constraint).' },
+  'incident_investigations.returned_reason': {
+    guardedBy: 'IncidentInvestigationService.review: MoneyGuard.checkAll',
+  },
+  'incident_investigations.level': { notFreeText: 'A closed list (check constraint).' },
+  'incident_investigations.method': { notFreeText: 'A closed list (check constraint).' },
+  'incident_investigations.status': { notFreeText: 'A closed list (check constraint).' },
+  'incidents.work_resumed_note': {
+    guardedBy: 'IncidentCloseService.resumeWork: MoneyGuard.checkAll',
+  },
   'incident_class_history.occurrence_type': { notFreeText: 'A closed list (the contract).' },
   'incident_class_history.site_authority_area': { notFreeText: 'A closed list (the service).' },
   'incident_class_history.site_emirate': { notFreeText: 'A closed list (the contract).' },

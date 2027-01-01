@@ -141,6 +141,12 @@ Each entry has a structured value: `{ recipient, appliesTo: { caseClasses[], eve
 - **A second classification needs a reason** for a change of class, occurrence, place or lost days. The reason and the facts are kept in `incident_class_history`: the audit log holds no text.
 - **After new facts, a notice judged not required is asked again.** The superseded row keeps its reason.
 - **A death:** whoever reported an incident that was ever classified as a fatality cannot change its class or place, or waive a notice of it.
+- **Investigation:** the person who starts it is the investigator. The investigation and its causes are read by the companies that handle the incident only.
+- **Review by the consultant is not built.** A holder of `incident:close` in a handling company accepts or returns; for a serious class not the investigator and not the submitter. A class lowered later keeps the incident serious.
+- **Actions** go to a contractor with a login: nobody else could mark one done. A company that owns one reads the incident's shared view. Others read `sharedDescription`, never the description or the notes.
+- **Work started again** is recorded by the main contractor (`incident:resume_work`). The blocker register is not linked yet.
+- **Reopen and void are not built,** nor the engine steps, reminders and work items.
+- **The private record** stops at classification (section 3.4): starting the investigation ends the time to record it.
 - **Who handles an incident:** a holder of the right in the reporting company or in the main contractor.
 
 ## 3. Data model

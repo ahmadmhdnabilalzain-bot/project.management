@@ -52,6 +52,8 @@ export const incidentSummarySchema = z.object({
   /** `null` to another company than the reporting one. */
   personsInjured: z.number().int().nullable(),
   lostDaysTotal: z.number().int(),
+  workResumedAt: instant.nullable(),
+  closedAt: instant.nullable(),
   sharedSummary: z.string(),
   summaryLanguage: lang,
   rowVersion: z.number().int(),

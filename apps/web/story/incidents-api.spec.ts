@@ -170,8 +170,104 @@ test('an incident, as every party reads it', async ({ browser }) => {
     'an employer of an injured person reads',
   );
 
+  await investigate(walk, incident.id);
+
   const list = await walk.get('client', '/incidents');
   await expectStatus(list, 200, 'client lists');
   expect(await list.text()).not.toMatch(/wet stair|Invented/);
   seen('client: the list carries no description and no name');
 });
+
+/** From the classified incident to a closed one, and what the other companies read of it. */
+async function investigate(walker: typeof walk, id: string): Promise<void> {
+  const base = `/incidents/${id}`;
+  const current = async (path = '') => {
+    const response = await walker.get('manager', `${base}${path}`);
+    await expectStatus(response, 200, `manager reads ${path}`);
+    return (await response.json()) as {
+      rowVersion: number;
+      status: string;
+      investigation: { rowVersion: number } | null;
+      items: { id: string; status: string; rowVersion: number }[];
+    };
+  };
+  const put = async (
+    party: (typeof parties)[number],
+    path: string,
+    data: object,
+    version: number,
+    status = 200,
+  ) =>
+    expectStatus(
+      await walker.send(party, 'PUT', `${base}${path}`, data, version),
+      status,
+      `${party} ${path}`,
+    );
+  const reviewVersion = async () =>
+    (await current('/investigation')).investigation?.rowVersion ?? 0;
+
+  await put('holder', '/investigation', {}, (await current()).rowVersion);
+  const causes = {
+    method: 'five_whys',
+    causes: [
+      { kind: 'root', category: 'management_system', statement: 'Invented root cause.' },
+      { kind: 'contributing', category: 'site_conditions', statement: 'Invented other cause.' },
+    ],
+  };
+  await put('holder', '/investigation/causes', causes, await reviewVersion());
+  await put('holder', '/investigation/submission', {}, await reviewVersion());
+  await expectStatus(
+    await walker.get('client', `${base}/investigation`),
+    403,
+    'client reads the investigation',
+  );
+  const accept = { decision: 'accepted' };
+  await put('holder', '/investigation/review', accept, await reviewVersion(), 403);
+  await put('manager', '/investigation/review', accept, await reviewVersion());
+  seen('officer investigated and submitted; accepting their own refused (403); manager accepted');
+  seen('client: reading the investigation and its causes refused (403)');
+
+  const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const added = await walker.send('holder', 'POST', `${base}/actions`, {
+    type: 'corrective',
+    description: 'Invented full instruction.',
+    sharedDescription: 'Invented shared instruction.',
+    language: 'en',
+    ownerOrgId: CONTRACTOR,
+    dueOn: day,
+  });
+  await expectStatus(added, 201, 'officer adds an action');
+  for (const party of ['adviser', 'client', 'rival'] as const) {
+    const response = await walker.get(party, `${base}/actions`);
+    await expectStatus(response, 200, `${party} reads the actions`);
+    expect(await response.json()).toMatchObject({
+      items: [{ description: null, sharedDescription: 'Invented shared instruction.' }],
+    });
+    seen(`${party}: reads the shared words of the action only`);
+  }
+
+  await put('manager', '/closure', {}, (await current()).rowVersion, 409);
+  seen('manager: closing with open notices, work and actions refused (409)');
+  const notices = (await current('/notices')).items.filter((one) => one.status === 'pending');
+  for (const one of notices) {
+    const reason = { reason: 'Invented reason.' };
+    await put('manager', `/notices/${one.id}/not-required`, reason, one.rowVersion);
+  }
+  const resumed = { resumedAt: new Date().toISOString(), note: 'Invented note.' };
+  await put('manager', '/work-resumed', resumed, (await current()).rowVersion);
+  const [action] = (await current('/actions')).items;
+  if (action === undefined) throw new Error('The action is gone.');
+  await put('manager', `/actions/${action.id}/done`, {}, action.rowVersion);
+  const [done] = (await current('/actions')).items;
+  const verified = { decision: 'verified' };
+  await put('manager', `/actions/${action.id}/verification`, verified, done?.rowVersion ?? 0, 403);
+  await put('holder', `/actions/${action.id}/verification`, verified, done?.rowVersion ?? 0);
+  seen('manager did the action; verifying it themselves refused (403); officer verified it');
+  await put('holder', '/closure', {}, (await current()).rowVersion, 403);
+  await put('manager', '/closure', {}, (await current()).rowVersion);
+  seen('investigator: closing refused (403); HSE manager: closed');
+
+  const closed = await walker.get('client', base);
+  expect(await closed.json()).toMatchObject({ status: 'closed', summary: null });
+  seen('client: sees the incident closed, and still no description');
+}

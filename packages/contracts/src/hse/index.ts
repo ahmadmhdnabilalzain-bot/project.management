@@ -7,3 +7,4 @@ export * from './incident-values.js';
 export * from './incidents.js';
 export * from './incident-private.js';
 export * from './incident-classify.js';
+export * from './incident-followup.js';

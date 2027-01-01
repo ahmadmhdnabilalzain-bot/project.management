@@ -9,6 +9,12 @@ import { IdempotencyService } from '../../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../../platform/money-guard/index.js';
 import { NumberingService } from '../../../platform/numbering/index.js';
 import { IdempotentCommands } from '../hse.commands.js';
+import { IncidentActionController } from './incident.action.controller.js';
+import { IncidentActionService } from './incident.action.service.js';
+import { IncidentCloseService } from './incident.close.service.js';
+import { IncidentFollowupRepository } from './incident.followup.repository.js';
+import { IncidentInvestigationController } from './incident.investigation.controller.js';
+import { IncidentInvestigationService } from './incident.investigation.service.js';
 import { IncidentClassificationController } from './incident.classification.controller.js';
 import { IncidentClassifyService } from './incident.classify.service.js';
 import { IncidentNoticeRepository } from './incident.notice.repository.js';
@@ -26,7 +32,11 @@ export const incidentControllers = [
   IncidentController,
   IncidentPrivateController,
   IncidentClassificationController,
+  IncidentInvestigationController,
+  IncidentActionController,
 ];
+
+const FOLLOWUP = [IncidentReads, IncidentRepository, IncidentFollowupRepository] as const;
 
 /** The authority time limits. */
 export const INCIDENT_RULES = Symbol('INCIDENT_RULES');
@@ -79,9 +89,17 @@ export const incidentProviders: Provider[] = [
   },
   {
     provide: IncidentNoticeService,
-    inject: [IncidentReads, IncidentNoticeRepository, INCIDENT_RULES, MoneyGuard, AuditWriter],
+    inject: [
+      IncidentReads,
+      IncidentRepository,
+      IncidentNoticeRepository,
+      INCIDENT_RULES,
+      MoneyGuard,
+      AuditWriter,
+    ],
     useFactory: (
       reads: IncidentReads,
+      incidents: IncidentRepository,
       notices: IncidentNoticeRepository,
       registry: RuleRegistry,
       moneyGuard: MoneyGuard,
@@ -89,8 +107,69 @@ export const incidentProviders: Provider[] = [
     ) =>
       new IncidentNoticeService({
         reads,
+        incidents,
         notices,
         registry,
+        moneyGuard,
+        audit,
+        clock: systemClock,
+      }),
+  },
+  { provide: IncidentFollowupRepository, useFactory: () => new IncidentFollowupRepository() },
+  {
+    provide: IncidentInvestigationService,
+    inject: [...FOLLOWUP, MoneyGuard, AuditWriter],
+    useFactory: (
+      reads: IncidentReads,
+      incidents: IncidentRepository,
+      followup: IncidentFollowupRepository,
+      moneyGuard: MoneyGuard,
+      audit: AuditWriter,
+    ) =>
+      new IncidentInvestigationService({
+        reads,
+        incidents,
+        followup,
+        moneyGuard,
+        audit,
+        clock: systemClock,
+      }),
+  },
+  {
+    provide: IncidentActionService,
+    inject: [...FOLLOWUP, MoneyGuard, AuditWriter],
+    useFactory: (
+      reads: IncidentReads,
+      incidents: IncidentRepository,
+      followup: IncidentFollowupRepository,
+      moneyGuard: MoneyGuard,
+      audit: AuditWriter,
+    ) =>
+      new IncidentActionService({
+        reads,
+        incidents,
+        followup,
+        moneyGuard,
+        audit,
+        clock: systemClock,
+      }),
+  },
+  {
+    provide: IncidentCloseService,
+    inject: [...FOLLOWUP, IncidentNoticeRepository, MoneyGuard, AuditWriter],
+    useFactory: (
+      reads: IncidentReads,
+      incidents: IncidentRepository,
+      followup: IncidentFollowupRepository,
+      notices: IncidentNoticeRepository,
+      moneyGuard: MoneyGuard,
+      audit: AuditWriter,
+    ) =>
+      new IncidentCloseService({
+        reads,
+        incidents,
+        followup,
+        notices,
         moneyGuard,
         audit,
         clock: systemClock,

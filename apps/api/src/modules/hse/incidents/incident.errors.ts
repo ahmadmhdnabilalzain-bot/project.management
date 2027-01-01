@@ -1,4 +1,4 @@
-import { HSE_PROBLEM_CODES } from '@pm/contracts';
+import { type CloseBlocker, HSE_PROBLEM_CODES } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 
 export const occurredInFuture = (): DomainError =>
@@ -35,6 +35,30 @@ export const notClassifiable = (detail: string): DomainError =>
 
 export const reasonRequired = (): DomainError =>
   new DomainError(HSE_PROBLEM_CODES.incidentReasonRequired, 422, 'Say why the class changes.');
+
+export const stageNotAllowed = (detail: string): DomainError =>
+  new DomainError(HSE_PROBLEM_CODES.incidentStageNotAllowed, 409, detail);
+
+export const causesIncomplete = (missing: readonly string[]): DomainError =>
+  new DomainError(
+    HSE_PROBLEM_CODES.incidentCausesIncomplete,
+    422,
+    `Add a cause of each of these kinds: ${missing.join(', ')}.`,
+    { clientParams: { missing: missing.join(',') } },
+  );
+
+const BLOCKED: Record<CloseBlocker, string> = {
+  notices: 'Say for each authority notice that it was sent, or that it is not required.',
+  work_not_resumed: 'Record that the stopped work started again.',
+  investigation: 'The investigation is not accepted, or lacks a cause.',
+  actions: 'Every corrective and preventive action has to be verified.',
+  effectiveness: 'A preventive action still has to prove that it worked.',
+};
+
+export const closeBlocked = (blocker: CloseBlocker): DomainError =>
+  new DomainError(HSE_PROBLEM_CODES.incidentCloseBlocked, 409, BLOCKED[blocker], {
+    clientParams: { blocker },
+  });
 
 export const noticeNotPending = (): DomainError =>
   new DomainError(

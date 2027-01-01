@@ -7,7 +7,7 @@ import { may } from '../hse.access.js';
 import type { Caller } from '../hse.commands.js';
 import { hseNotFound } from '../hse.errors.js';
 import { canReadIncident } from './incident.access.js';
-import type { IncidentRepository, IncidentRow, StoredIncident } from './incident.repository.js';
+import type { FoundIncident, IncidentRepository, IncidentRow } from './incident.repository.js';
 import { seesEveryIncident } from './incident.visibility.js';
 
 /** A company that is not this one: the policy tells own records from others' by it alone. */
@@ -30,6 +30,8 @@ const summaryOf = (principal: Principal, incident: IncidentRow): IncidentSummary
   workStopped: incident.workStopped,
   personsInjured: reportedIt(principal, incident) ? incident.personsInjured : null,
   lostDaysTotal: incident.lostDaysTotal,
+  workResumedAt: incident.workResumedAt?.toISOString() ?? null,
+  closedAt: incident.closedAt?.toISOString() ?? null,
   sharedSummary: incident.sharedSummary,
   summaryLanguage: incident.summaryLanguage as IncidentSummary['summaryLanguage'],
   rowVersion: incident.rowVersion,
@@ -39,16 +41,12 @@ export class IncidentReads {
   constructor(private readonly repository: IncidentRepository) {}
 
   /** An incident the caller may see; else `404`. */
-  async visible(tx: TenantTransaction, caller: Caller, id: string): Promise<StoredIncident> {
+  async visible(tx: TenantTransaction, caller: Caller, id: string): Promise<FoundIncident> {
     const { principal, projectId } = caller;
     const incident = await this.repository.find(tx, id);
     if (
       incident?.projectId !== projectId ||
-      !canReadIncident(
-        principal,
-        incident,
-        await this.repository.employsInjured(tx, id, principal.orgId),
-      )
+      !canReadIncident(principal, incident, await this.repository.involves(tx, id, principal.orgId))
     ) {
       throw hseNotFound();
     }
@@ -115,7 +113,7 @@ export class IncidentReads {
   private async full(
     tx: TenantTransaction,
     principal: Principal,
-    incident: StoredIncident,
+    incident: FoundIncident,
   ): Promise<IncidentDetail> {
     const own = reportedIt(principal, incident);
     const every = await this.repository.cases(tx, incident.id);

@@ -20,11 +20,12 @@ import { assertHandles, handles } from './incident.access.js';
 import { identifierInText, noticeNotPending, sentOutOfRange } from './incident.errors.js';
 import type { IncidentNoticeRepository, NoticeRow } from './incident.notice.repository.js';
 import type { IncidentReads } from './incident.read.js';
-import type { StoredIncident } from './incident.repository.js';
+import type { IncidentRepository, FoundIncident } from './incident.repository.js';
 
 export interface NoticeDependencies {
   readonly reads: IncidentReads;
   readonly notices: IncidentNoticeRepository;
+  readonly incidents: Pick<IncidentRepository, 'lock' | 'wasClassed'>;
   readonly registry: Pick<RuleRegistry, 'listPacks'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -80,7 +81,7 @@ export class IncidentNoticeService {
     // Nobody alone both reports a death and decides that an authority is not told of it.
     if (
       incident.reportedBy === command.caller.principal.userId &&
-      (await this.deps.notices.wasFatal(tx, incident.id))
+      (await this.deps.incidents.wasClassed(tx, incident.id, ['fatality']))
     ) {
       throw hseForbidden();
     }
@@ -97,7 +98,7 @@ export class IncidentNoticeService {
   }
 
   private async pending(tx: TenantTransaction, command: NoticeCommand) {
-    await this.deps.notices.lock(tx, command.incidentId);
+    await this.deps.incidents.lock(tx, command.incidentId);
     const incident = await this.deps.reads.visible(tx, command.caller, command.incidentId);
     assertHandles(command.caller.principal, incident, 'incident:notify_authority');
     const notice = (await this.deps.notices.list(tx, incident.id)).find(
@@ -138,7 +139,7 @@ export class IncidentNoticeService {
   private async listOf(
     tx: TenantTransaction,
     principal: Principal,
-    incident: StoredIncident,
+    incident: FoundIncident,
   ): Promise<IncidentNoticeList> {
     // Method, reference and reason are the notifiers' own; everybody else learns that it was sent.
     const own = handles(principal, incident, 'incident:notify_authority');

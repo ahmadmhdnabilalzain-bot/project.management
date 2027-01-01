@@ -19,6 +19,9 @@ export const HSE_PROBLEM_CODES = {
   incidentReasonRequired: 'INCIDENT_RECLASSIFY_REASON_REQUIRED',
   incidentNoticeNotPending: 'INCIDENT_NOTICE_NOT_PENDING',
   incidentNoticeSentOutOfRange: 'INCIDENT_NOTICE_SENT_OUT_OF_RANGE',
+  incidentStageNotAllowed: 'INCIDENT_STAGE_NOT_ALLOWED',
+  incidentCausesIncomplete: 'INCIDENT_CAUSES_INCOMPLETE',
+  incidentCloseBlocked: 'INCIDENT_CLOSE_BLOCKED',
   personalIdentifierInText: 'PERSONAL_IDENTIFIER_IN_TEXT',
 } as const;
 

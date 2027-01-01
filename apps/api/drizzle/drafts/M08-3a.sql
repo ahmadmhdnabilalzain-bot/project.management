@@ -1,3 +1,44 @@
+CREATE TABLE "incident_actions" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"incident_id" uuid NOT NULL,
+	"seq" smallint NOT NULL,
+	"ref" text NOT NULL,
+	"type" text NOT NULL,
+	"status" text DEFAULT 'open' NOT NULL,
+	"description" text NOT NULL,
+	"shared_description" text NOT NULL,
+	"language" text NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"due_on" date NOT NULL,
+	"done_at" timestamp with time zone,
+	"done_by" uuid,
+	"done_note" text,
+	"verified_at" timestamp with time zone,
+	"verified_by" uuid,
+	"returned_reason" text,
+	"effectiveness_check_on" date,
+	"effectiveness_result" text,
+	"effectiveness_by" uuid,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	"row_version" integer DEFAULT 1 NOT NULL,
+	CONSTRAINT "incident_actions_seq_uq" UNIQUE("tenant_id","incident_id","seq"),
+	CONSTRAINT "incident_actions_type_valid" CHECK ("incident_actions"."type" in ('immediate', 'corrective', 'preventive')),
+	CONSTRAINT "incident_actions_status_valid" CHECK ("incident_actions"."status" in ('open', 'done', 'verified')),
+	CONSTRAINT "incident_actions_lang_valid" CHECK ("incident_actions"."language" in ('en', 'ar')),
+	CONSTRAINT "incident_actions_effectiveness_valid" CHECK ("incident_actions"."effectiveness_result" in ('effective', 'not_effective')),
+	CONSTRAINT "incident_actions_done" CHECK (("incident_actions"."status" = 'open') = ("incident_actions"."done_by" is null)),
+	CONSTRAINT "incident_actions_verified" CHECK (("incident_actions"."status" = 'verified') = ("incident_actions"."verified_by" is not null)),
+	CONSTRAINT "incident_actions_verifier_differs" CHECK ("incident_actions"."verified_by" is null or "incident_actions"."verified_by" <> "incident_actions"."done_by"),
+	CONSTRAINT "incident_actions_description_length" CHECK (char_length("description") between 1 and 1000),
+	CONSTRAINT "incident_actions_shared_length" CHECK (char_length("shared_description") between 1 and 1000)
+);
+--> statement-breakpoint
+ALTER TABLE "incident_actions" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 CREATE TABLE "incident_authority_notices" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -58,6 +99,23 @@ CREATE TABLE "incident_cases" (
 --> statement-breakpoint
 ALTER TABLE "incident_cases" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
+CREATE TABLE "incident_causes" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"investigation_id" uuid NOT NULL,
+	"kind" text NOT NULL,
+	"category" text NOT NULL,
+	"statement" text NOT NULL,
+	"position" smallint NOT NULL,
+	CONSTRAINT "incident_causes_position_uq" UNIQUE("tenant_id","investigation_id","position"),
+	CONSTRAINT "incident_causes_kind_valid" CHECK ("incident_causes"."kind" in ('immediate', 'contributing', 'root')),
+	CONSTRAINT "incident_causes_category_valid" CHECK ("incident_causes"."category" in ('task_or_method', 'people_or_competence', 'equipment_or_material', 'site_conditions', 'supervision_or_planning', 'management_system', 'design', 'third_party', 'other')),
+	CONSTRAINT "incident_causes_statement_length" CHECK (char_length("statement") between 1 and 1000)
+);
+--> statement-breakpoint
+ALTER TABLE "incident_causes" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 CREATE TABLE "incident_class_history" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -78,6 +136,35 @@ CREATE TABLE "incident_class_history" (
 );
 --> statement-breakpoint
 ALTER TABLE "incident_class_history" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "incident_investigations" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"incident_id" uuid NOT NULL,
+	"investigator_user_id" uuid NOT NULL,
+	"investigator_org_id" uuid NOT NULL,
+	"level" text NOT NULL,
+	"due_on" date NOT NULL,
+	"method" text,
+	"status" text DEFAULT 'in_progress' NOT NULL,
+	"submitted_at" timestamp with time zone,
+	"submitted_by" uuid,
+	"accepted_at" timestamp with time zone,
+	"accepted_by" uuid,
+	"returned_reason" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	"row_version" integer DEFAULT 1 NOT NULL,
+	CONSTRAINT "incident_investigations_one_uq" UNIQUE("tenant_id","incident_id"),
+	CONSTRAINT "incident_investigations_project_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "incident_investigations_level_valid" CHECK ("incident_investigations"."level" in ('basic', 'full')),
+	CONSTRAINT "incident_investigations_method_valid" CHECK ("incident_investigations"."method" in ('five_whys', 'fishbone', 'barrier', 'other')),
+	CONSTRAINT "incident_investigations_status_valid" CHECK ("incident_investigations"."status" in ('in_progress', 'submitted', 'accepted')),
+	CONSTRAINT "incident_investigations_accepted" CHECK (("incident_investigations"."status" = 'accepted') = ("incident_investigations"."accepted_by" is not null))
+);
+--> statement-breakpoint
+ALTER TABLE "incident_investigations" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE TABLE "incident_medical" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -167,6 +254,9 @@ CREATE TABLE "incidents" (
 	"workflow_instance_id" uuid,
 	"closed_at" timestamp with time zone,
 	"closed_by" uuid,
+	"work_resumed_at" timestamp with time zone,
+	"work_resumed_by" uuid,
+	"work_resumed_note" text,
 	"void_reason" text,
 	"updated_by" uuid,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -188,6 +278,14 @@ CREATE TABLE "incidents" (
 --> statement-breakpoint
 ALTER TABLE "incidents" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
+ALTER TABLE "incident_actions" ADD CONSTRAINT "incident_actions_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_actions" ADD CONSTRAINT "incident_actions_incident_fk" FOREIGN KEY ("tenant_id","project_id","incident_id") REFERENCES "public"."incidents"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_actions" ADD CONSTRAINT "incident_actions_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_actions" ADD CONSTRAINT "incident_actions_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
 ALTER TABLE "incident_authority_notices" ADD CONSTRAINT "incident_authority_notices_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "incident_authority_notices" ADD CONSTRAINT "incident_notices_incident_fk" FOREIGN KEY ("tenant_id","project_id","incident_id") REFERENCES "public"."incidents"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
@@ -204,6 +302,10 @@ ALTER TABLE "incident_cases" ADD CONSTRAINT "incident_cases_participant_fk" FORE
 --> statement-breakpoint
 ALTER TABLE "incident_cases" ADD CONSTRAINT "incident_cases_employer_fk" FOREIGN KEY ("tenant_id","employer_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
+ALTER TABLE "incident_causes" ADD CONSTRAINT "incident_causes_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_causes" ADD CONSTRAINT "incident_causes_investigation_fk" FOREIGN KEY ("tenant_id","project_id","investigation_id") REFERENCES "public"."incident_investigations"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
 ALTER TABLE "incident_class_history" ADD CONSTRAINT "incident_class_history_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "incident_class_history" ADD CONSTRAINT "incident_class_history_incident_fk" FOREIGN KEY ("tenant_id","project_id","incident_id") REFERENCES "public"."incidents"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
@@ -211,6 +313,14 @@ ALTER TABLE "incident_class_history" ADD CONSTRAINT "incident_class_history_inci
 ALTER TABLE "incident_class_history" ADD CONSTRAINT "incident_class_history_case_fk" FOREIGN KEY ("tenant_id","project_id","case_id") REFERENCES "public"."incident_cases"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "incident_class_history" ADD CONSTRAINT "incident_class_history_by_fk" FOREIGN KEY ("tenant_id","by_user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_investigations" ADD CONSTRAINT "incident_investigations_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_investigations" ADD CONSTRAINT "incident_investigations_incident_fk" FOREIGN KEY ("tenant_id","project_id","incident_id") REFERENCES "public"."incidents"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_investigations" ADD CONSTRAINT "incident_investigations_investigator_fk" FOREIGN KEY ("tenant_id","investigator_user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "incident_investigations" ADD CONSTRAINT "incident_investigations_company_fk" FOREIGN KEY ("tenant_id","investigator_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "incident_medical" ADD CONSTRAINT "incident_medical_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -239,6 +349,10 @@ ALTER TABLE "incidents" ADD CONSTRAINT "incidents_location_fk" FOREIGN KEY ("ten
 ALTER TABLE "incidents" ADD CONSTRAINT "incidents_wbs_fk" FOREIGN KEY ("tenant_id","project_id","wbs_node_id") REFERENCES "public"."wbs_nodes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "incidents" ADD CONSTRAINT "incidents_reported_by_fk" FOREIGN KEY ("tenant_id","reported_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+CREATE INDEX "incident_actions_owner_idx" ON "incident_actions" USING btree ("tenant_id","project_id","owner_org_id");
+--> statement-breakpoint
+CREATE INDEX "incident_actions_incident_idx" ON "incident_actions" USING btree ("tenant_id","project_id","incident_id");
 --> statement-breakpoint
 CREATE INDEX "incident_notices_incident_idx" ON "incident_authority_notices" USING btree ("tenant_id","project_id","incident_id");
 --> statement-breakpoint
@@ -270,13 +384,19 @@ CREATE INDEX "incidents_reported_by_idx" ON "incidents" USING btree ("tenant_id"
 --> statement-breakpoint
 CREATE POLICY "hse_definer_select" ON "participants" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "participants"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "incident_actions" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_actions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_actions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_actions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_actions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incident_authority_notices" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_authority_notices"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_authority_notices"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_authority_notices"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_authority_notices"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incident_cases" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "hse_definer_select" ON "incident_cases" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incident_cases"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_cases"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "incident_causes" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_causes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_causes"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_causes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_causes"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incident_class_history" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_class_history"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_class_history"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_class_history"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_class_history"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "incident_investigations" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_investigations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_investigations"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_investigations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_investigations"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "incident_medical" AS PERMISSIVE FOR ALL TO "pm_app" USING ("incident_medical"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_medical"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("incident_medical"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_medical"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
@@ -331,6 +451,12 @@ ALTER TABLE "incident_persons" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "incident_medical" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "incident_private_access" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "incident_investigations" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "incident_causes" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "incident_actions" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 -- The count on the event is the number of its cases, checked when the transaction ends, so that a
 -- report writes both in any order. A report is never deleted, and history is never changed.
@@ -416,9 +542,25 @@ CREATE TRIGGER "incident_cases_bump_row_version" BEFORE UPDATE ON "incident_case
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "incidents", "incident_cases", "incident_class_history" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("status", "class", "occurrence_type", "site_emirate", "site_authority_area", "potential_severity", "occurred_at", "discovered_at", "location_node_id", "wbs_node_id", "summary", "summary_language", "work_stopped", "persons_injured", "lost_days_total", "has_cost", "retain_until", "workflow_instance_id", "closed_at", "closed_by", "void_reason", "updated_by", "updated_at", "row_version") ON "incidents" TO "pm_app";
+GRANT UPDATE ("status", "class", "occurrence_type", "site_emirate", "site_authority_area", "potential_severity", "occurred_at", "discovered_at", "location_node_id", "wbs_node_id", "summary", "summary_language", "work_stopped", "persons_injured", "lost_days_total", "has_cost", "retain_until", "workflow_instance_id", "closed_at", "closed_by", "work_resumed_at", "work_resumed_by", "work_resumed_note", "void_reason", "updated_by", "updated_at", "row_version") ON "incidents" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("injury_class", "trade_id", "lost_days", "restricted_days", "returned_to_work_on", "row_version") ON "incident_cases" TO "pm_app";
+--> statement-breakpoint
+CREATE TRIGGER "incident_investigations_bump_row_version" BEFORE UPDATE ON "incident_investigations"
+	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();
+--> statement-breakpoint
+CREATE TRIGGER "incident_actions_bump_row_version" BEFORE UPDATE ON "incident_actions"
+	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "incident_investigations", "incident_causes", "incident_actions" TO "pm_app";
+--> statement-breakpoint
+-- The causes are a list that is written again as a whole while the investigation is open.
+GRANT DELETE ON "incident_causes" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("level", "method", "status", "submitted_at", "submitted_by", "accepted_at", "accepted_by", "returned_reason", "updated_at", "row_version") ON "incident_investigations" TO "pm_app";
+--> statement-breakpoint
+-- What an action asks, of whom and by when never changes: only how far it is.
+GRANT UPDATE ("status", "done_at", "done_by", "done_note", "verified_at", "verified_by", "returned_reason", "effectiveness_result", "effectiveness_by", "updated_at", "row_version") ON "incident_actions" TO "pm_app";
 --> statement-breakpoint
 -- The private record of an injured person (design 04-hse-incidents §3.4, RULINGS §14). The
 -- application reads it under an access row and never writes it: this function does. pm_hse owns
