@@ -12,7 +12,10 @@ export interface CourtRowProps {
   readonly canOpen: boolean;
 }
 
-/** One open record: which companies hold it and since when. It asks nothing of the reader. */
+/**
+ * One open record: which companies hold it, which of the reader's own colleagues, and since when.
+ * It asks nothing of the reader.
+ */
 export function CourtRow({ item, group, canOpen }: CourtRowProps) {
   const { t } = useTranslation('dashboard');
   const format = useFormatters();
@@ -32,6 +35,13 @@ export function CourtRow({ item, group, canOpen }: CourtRowProps) {
           <bdi>{item.reference}</bdi>
           <span className="block text-ink">
             <Holders names={item.holders} />
+            {item.people.length > 0 && (
+              <>
+                {' ('}
+                <Names names={item.people} />
+                {')'}
+              </>
+            )}
             {' · '}
             {t('board.since', { date: format.date(new Date(item.since)) })}
           </span>
@@ -46,21 +56,26 @@ const HERE = '\u0000';
 
 function Holders({ names }: { readonly names: readonly string[] }) {
   const { t } = useTranslation('dashboard');
-  const language = useLanguage();
   if (names.length === 0) return t('board.noHolder');
   const [before, after] = t('board.with', { names: HERE }).split(HERE);
-  const parts = new Intl.ListFormat(language, { type: 'conjunction' }).formatToParts(names);
   return (
     <>
       {before}
-      {parts.map((part, at) =>
-        part.type === 'element' ? (
-          <bdi key={at}>{part.value}</bdi>
-        ) : (
-          <Fragment key={at}>{part.value}</Fragment>
-        ),
-      )}
+      <Names names={names} />
       {after}
     </>
+  );
+}
+
+/** Names as a list of the reader's language, each in its own direction. */
+function Names({ names }: { readonly names: readonly string[] }) {
+  const language = useLanguage();
+  const parts = new Intl.ListFormat(language, { type: 'conjunction' }).formatToParts(names);
+  return parts.map((part, at) =>
+    part.type === 'element' ? (
+      <bdi key={at}>{part.value}</bdi>
+    ) : (
+      <Fragment key={at}>{part.value}</Fragment>
+    ),
   );
 }

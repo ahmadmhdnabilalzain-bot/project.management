@@ -30,7 +30,7 @@ const row = (number: number, title: string, dueAt: string | null, overdue = fals
   link: `/projects/${PROJECT.projectId}/document-control/submittals/0190c7a1-0000-7000-8000-${String(number).padStart(12, '0')}`,
 });
 
-type Row = ReturnType<typeof row> & { holders?: string[]; since?: string };
+type Row = ReturnType<typeof row> & { holders?: string[]; people?: string[]; since?: string };
 
 const LISTS: Record<string, { items: Row[]; hasMore: boolean }> = {
   W01: {
@@ -45,6 +45,7 @@ const LISTS: Record<string, { items: Row[]; hasMore: boolean }> = {
       {
         ...row(3, 'Chilled water pipe supports', null),
         holders: ['Gulf Design Consultants'],
+        people: [],
         since: '2026-12-10T06:00:00.000000Z',
       },
     ],

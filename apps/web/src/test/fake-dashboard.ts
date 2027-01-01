@@ -45,6 +45,7 @@ export function testCourtRow(
   return {
     ...testWorkRow(number),
     holders: ['Gulf Design Consultants'],
+    people: [],
     since: '2026-12-10T06:00:00.000000Z',
     ...changes,
   };

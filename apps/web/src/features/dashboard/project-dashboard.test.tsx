@@ -68,6 +68,26 @@ describe("a project's dashboard", () => {
     expect(court.queryByText(/Review:/)).toBeNull();
   });
 
+  it("names the reader's own colleagues beside their company", async () => {
+    const fake = story();
+    fake.lists['W02'] = {
+      items: [
+        testCourtRow(2, {
+          holders: ['Gulf Build Contracting'],
+          people: ['Omar Noor', 'Sara Ali'],
+        }),
+      ],
+      hasMore: false,
+    };
+    await open(fake);
+
+    const court = await region('Ball in court');
+    const link = await court.findByRole('link', { name: 'Stone sample 2' });
+    expect(link).toHaveAccessibleDescription(
+      /With Gulf Build Contracting \(Omar Noor and Sara Ali\) · since/,
+    );
+  });
+
   it('says so when a step names no company', async () => {
     const fake = story();
     fake.lists['W02'] = { items: [testCourtRow(2, { holders: [] })], hasMore: false };
