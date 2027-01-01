@@ -1,0 +1,167 @@
+/**
+ * The notes of the revision on screen, as a host for the sheet's drawing tools: the caller's
+ * private layer and its autosave, what may be seen beside it, and sharing and deleting.
+ */
+import type { DrawingNoteLayer, DrawingNotesResponse } from '@pm/contracts';
+import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
+import { createContext, useContext, type ReactNode } from 'react';
+import { useApiClient } from '../../../api/api-client-context';
+import { useOperationKey } from '../../../api/use-operation-key';
+import { useSignedInUser } from '../../auth/session-context';
+import {
+  isFileFull,
+  MarkHostContext,
+  useMarkTools,
+  type FileMarks,
+  type MarkHost,
+} from '../../submittals/markup/host';
+import { useDraftStores } from '../../submittals/markup/use-draft-stores';
+import { useWriting } from '../../submittals/markup/use-writing';
+import {
+  deleteNote,
+  layerBeingWritten,
+  noteIo,
+  notesKey,
+  ownDraft,
+  ownLayer,
+  shareNote,
+  useNotes,
+  type NotedRevision,
+} from './note-queries';
+
+export interface Notes {
+  readonly host: MarkHost;
+  /** The file the notes lie on; undefined until known, or where there is none. */
+  readonly fileId: string | undefined;
+  readonly data: DrawingNotesResponse | undefined;
+  readonly error: Error | null;
+  readonly retry: () => void;
+  /** The caller may write now. */
+  readonly isEditable: boolean;
+  readonly mine: FileMarks<DrawingNoteLayer> | undefined;
+  readonly share: UseMutationResult;
+  readonly remove: UseMutationResult<unknown, Error, DrawingNoteLayer>;
+}
+
+const NotesContext = createContext<Notes | undefined>(undefined);
+
+/** Undefined outside a revision that can carry notes. */
+export const useNotesOfSheet = (): Notes | undefined => useContext(NotesContext);
+
+interface ProviderProps extends NotedRevision {
+  /** The revision is or was published: only such a one has notes. */
+  readonly isOffered: boolean;
+  readonly children: ReactNode;
+}
+
+export function NotesProvider({ isOffered, children, ...revision }: ProviderProps) {
+  const client = useApiClient();
+  const user = useSignedInUser();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  const query = useNotes(user, revision, isOffered);
+  const data = query.data;
+  const fileId = data?.canvasFileId ?? undefined;
+  const person = `${user.identityId}:${user.organisationId ?? ''}`;
+  const { storeOf, colours, drop } = useDraftStores({
+    revisionId: revision.revisionId,
+    person,
+    files: fileId ? [{ fileId, own: data && { ...ownDraft(data), editable: data.editable } }] : [],
+    ioOf: () => noteIo(client, queries, user, revision),
+  });
+
+  const store = fileId ? storeOf(fileId) : undefined;
+  const own = data && ownLayer(data);
+  const file: FileMarks<DrawingNoteLayer> | undefined = fileId
+    ? {
+        fileId,
+        filename: '',
+        canvasFileId: fileId,
+        isPending: query.isPending,
+        hasFailed: query.isError,
+        store,
+        draft: store?.getSnapshot(),
+        colour: colours[fileId] ?? own?.colour ?? 'markup-1',
+        layers: (data?.data ?? []).filter((layer) => !store || layer !== own),
+        retry: () => void query.refetch(),
+      }
+    : undefined;
+  const files = new Map(file ? [[file.fileId, file]] : []);
+
+  const tools = useMarkTools();
+  const note = useWriting({
+    owner: `${person}:${revision.revisionId}`,
+    storeOf,
+    reveal: () => undefined,
+  });
+  const canDraw = (id: string) => {
+    const state = files.get(id)?.draft?.state;
+    return state !== undefined && state !== 'closed';
+  };
+  const host: MarkHost = {
+    ...tools,
+    canDraw,
+    canComment: false,
+    comments: [],
+    files,
+    note,
+    isFull: (id, tool) => isFileFull(files.get(id), tool),
+  };
+
+  const read = () => queries.invalidateQueries({ queryKey: notesKey(user, revision) });
+
+  /** The private layer is gone or has become a shared copy: the next mark starts a new one. */
+  const startAfresh = async () => {
+    await queries.refetchQueries({ queryKey: notesKey(user, revision) });
+    if (fileId) drop(fileId);
+  };
+
+  const share = useMutation({
+    mutationFn: async (_: unknown) => {
+      if (!store) return;
+      await store.flush();
+      const layerId = layerBeingWritten(queries, user, revision);
+      // What is shared is what is on this screen, or nothing.
+      if (!layerId || store.isDirty()) throw new NotAllSavedError();
+      const layer = { layerId, rowVersion: store.version() };
+      await shareNote(client, revision, { ...layer, key: keyFor([layerId, layer.rowVersion]) });
+      await startAfresh();
+    },
+    onError: read,
+  });
+
+  const remove = useMutation({
+    mutationFn: async (layer: DrawingNoteLayer) => {
+      const isOwn = layer.layerId === layerBeingWritten(queries, user, revision);
+      if (isOwn) await store?.flush();
+      const rowVersion = isOwn && store ? store.version() : (layer.rowVersion ?? 0);
+      await deleteNote(client, revision, { layerId: layer.layerId, rowVersion });
+      if (isOwn) await startAfresh();
+      else await read();
+    },
+    onError: read,
+  });
+
+  const notes: Notes = {
+    host,
+    fileId,
+    data,
+    error: query.error,
+    retry: () => void query.refetch(),
+    isEditable: data?.editable === true,
+    mine: file,
+    share,
+    remove,
+  };
+
+  return (
+    <NotesContext.Provider value={isOffered ? notes : undefined}>
+      <MarkHostContext.Provider value={isOffered ? host : undefined}>
+        {children}
+      </MarkHostContext.Provider>
+    </NotesContext.Provider>
+  );
+}
+
+/** Something on the screen has not reached the server, so it cannot be shared yet. */
+export class NotAllSavedError extends Error {}

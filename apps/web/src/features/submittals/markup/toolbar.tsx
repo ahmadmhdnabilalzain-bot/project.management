@@ -275,7 +275,14 @@ export function MarkHeader({
 }
 
 /** Whether the server has what is on the screen, and what to do when it does not. */
-export function SaveState({ file }: { readonly file: FileMarks<SeenLayer> }) {
+export function SaveState({
+  file,
+  closedText,
+}: {
+  readonly file: FileMarks<SeenLayer>;
+  /** Why nothing can be saved any more, where it is not a review step that was taken away. */
+  readonly closedText?: string;
+}) {
   const { t } = useTranslation(['document-control', 'errors']);
   const { draft, store } = file;
   if (!draft || !store) return null;
@@ -290,7 +297,7 @@ export function SaveState({ file }: { readonly file: FileMarks<SeenLayer> }) {
         data-state={state}
         className={isTrouble ? 'font-medium text-attention' : 'text-text-muted'}
       >
-        {t(`markup.save.${state}`)}
+        {state === 'closed' && closedText !== undefined ? closedText : t(`markup.save.${state}`)}
         {state === 'refused' && why && ` ${t(why, { ns: 'errors' })}`}
       </p>
       {state === 'conflict' && <Conflict store={store} />}

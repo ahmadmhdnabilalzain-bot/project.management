@@ -117,6 +117,11 @@ export class DraftStore {
     return this.snapshot;
   };
 
+  /** The version of what the server holds, as far as this tab knows. */
+  version(): number {
+    return this.rowVersion;
+  }
+
   /** Takes what the server has now, when that is newer and nothing here is unsent. */
   adopt(server: Saved): void {
     if (this.isDirty() || this.sending || server.rowVersion <= this.rowVersion) return;
