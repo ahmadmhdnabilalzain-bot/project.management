@@ -2,6 +2,7 @@
 // the work lines and under the same rules.
 import { randomUUID } from 'node:crypto';
 import { DSR_LIMITS, type Dsr, dsrSchema } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lockReport, storedReportHash } from '../src/modules/site/reports/report-lock.js';
 import { ReportRepository } from '../src/modules/site/reports/report.repository.js';
@@ -120,6 +121,27 @@ describe('a line of equipment', () => {
     const response = await w.call('PUT', `${base()}/${randomUUID()}`, CRANE, 1);
 
     expect(response.statusCode).toBe(404);
+  });
+
+  it('is written under its own company only, which the database holds', async () => {
+    const section = own();
+    // The compiling company's scope, so the open section is seen; the row names another company.
+    const write = (ownerOrgId: string) =>
+      w.f.db.database.withScope(
+        { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: w.engineer.orgId },
+        (tx) =>
+          tx.execute(
+            sql`insert into dsr_equipment_lines
+                    (tenant_id, project_id, section_id, owner_org_id, plant_category, quantity,
+                     status)
+                  values (${TENANT_A}, ${PROJECT_A1}, ${section.id}, ${ownerOrgId},
+                          'truck', 1, 'idle')`,
+          ),
+      );
+
+    await expect(write(w.consultant.orgId)).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('row-level security') as string },
+    });
   });
 
   it('is enough for a report to be sent, with no line of work', async () => {

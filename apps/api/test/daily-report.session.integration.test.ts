@@ -241,6 +241,7 @@ beforeAll(async () => {
   );
   const theirs = withSection.sections.find((section) => !section.isCompilerSection)?.id ?? '';
   dsr(await w.call('sectionWriter', 'POST', `dsr-sections/${theirs}/work-lines`, LINE));
+  dsr(await w.call('sectionWriter', 'POST', `dsr-sections/${theirs}/equipment-lines`, MACHINE));
   report = dsr(await w.call('engineer', 'GET', `daily-reports/${opened.id}`));
 });
 
@@ -254,6 +255,17 @@ describe('a draft report, through real sessions', () => {
 
     expect(real).toEqual(DRAFT);
     expect(leaks).toEqual([]);
+  });
+
+  it("finds no machine of another company's section under one's own", async () => {
+    const { own, theirs } = ids();
+    const other = report.sections.find((one) => one.id === theirs)?.equipmentLines[0];
+    const path = `dsr-sections/${own}/equipment-lines/${other?.id ?? ''}`;
+
+    const rewritten = await w.call('engineer', 'PUT', path, MACHINE, 1);
+    const removed = await w.call('engineer', 'DELETE', path, undefined, 1);
+
+    expect([rewritten.statusCode, removed.statusCode]).toEqual([404, 404]);
   });
 
   it('is listed only to the companies that write in it', async () => {
@@ -421,7 +433,14 @@ describe('the report once locked', () => {
       workLines: [{ lineId: other?.id, description: 'Not mine' }],
     });
 
-    expect([nowhere.statusCode, foreign.statusCode]).toEqual([404, 404]);
+    const machine = report.sections.find((one) => one.id === theirs)?.equipmentLines[0];
+    const foreignMachine = await amend('engineer', own, {
+      equipmentLines: [{ lineId: machine?.id, quantity: 3 }],
+    });
+
+    expect([nowhere.statusCode, foreign.statusCode, foreignMachine.statusCode]).toEqual([
+      404, 404, 404,
+    ]);
   });
 
   it('shows the amendments to every party that reads the report, and to no other', async () => {
