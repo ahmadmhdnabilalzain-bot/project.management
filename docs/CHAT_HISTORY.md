@@ -689,6 +689,13 @@ half an hour after the first.
 - Leader, 17:46: the live demo holds its data (104 records, no error), dated back and saved as the state to return to. Every menu page of the three parties opens (53, 55 and 60). The tester walks the main story on the real address; then the owner gets the link.
 - Leader, 17:50 to 18:05: told the owner that the link comes at about 23:00 UAE. The main story passed on the live demo. Before the link: the first update (the new logo, the photo-like building, the developer's home that said "0 waiting" while two variations waited, and large figures that touched on a tablet), then a short second round.
 
+### 1 January 2027
+
+- Owner, about 15:20: check the handover, audit the plan, and open as many sub sessions as needed to finish the project perfectly (L-100).
+- Owner, about 15:25: remove the sub sessions that are done or irrelevant (L-101). Leader: the twenty of 21 to 23 December are archived. The leader first said that none held unsaved work; the results then showed a mark for unpushed work on eighteen, and the leader corrected that to the owner.
+- Leader, 15:29: eleven workers started. The plan was corrected: step 1 no longer holds up the lanes that need nothing from it, and the dashboards come before the screens that use them.
+- Owner, about 15:30 and 15:33: take the project off Render, and spend nothing there until it is fully done (L-102, L-103). Leader: the ten services are suspended. The database has to be deleted by the owner in the dashboard; no tool here can do it.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

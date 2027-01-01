@@ -1,8 +1,8 @@
 # Handover
 
-**Last updated:** 2026-12-23, 20:05 UTC. The owner closed the day at 18:21 (L-098): nothing more is deployed, all sub sessions are closed, what was approved is merged, and this page says what is left. The leader was `session_01MHFn2pmJyvNikjPxyrMQCK`. No session is working now.
+**Last updated:** 2027-01-01, 15:50 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again, and eleven workers run since 15:29. The demo on Render is switched off (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-099), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-103), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
@@ -25,12 +25,12 @@ brought up to date every 30 minutes (L-067).
 | Example pages only, in the demo build | Quality, safety, permits, authority approvals, materials and deliveries, budget and cost, claims, variations, tender, decisions, handover, chat, specified against submitted |
 | Not there at all | Payroll, company accounts, the phone app, the 3D model viewer, the AI assistant and hints |
 
-### The demo is online
+### The demo is off until the product is finished
 
-- **Version `853e0159` runs on Render since 17:33 UTC on 23 December**, eleven parts named `pm-demo-*` in the project `mubinflow-project-management`, in Frankfurt. The whole story passed on the real address (#483), and the data was reset afterwards. Touch nothing else in that Render account.
-- **It costs about 4.17 USD a day while it is on.** `demo.py off` pauses it and `demo.py on` brings it back. A scheduled task pauses it on 24 December at 21:47 in Dubai.
-- **The only copy of its passwords and of the link key** is the state file `~/.config/mubinflow-demo/state.json` on the machine of the leader's session. It is never committed. If that machine is lost, the demo keeps running and nobody can operate it: then build it again with `render_up.py`. The link goes to the owner only.
-- **Update 1 is built and not deployed**: the one-piece logo, the photo-like building, the developer's home counting the variations that wait, and the figures that touched at 1024 to 1300 px. The branch that Render builds from, `claude/p4-demo-host-final`, already points at it (`db538b88`), and automatic deployment is off. So a manual deployment of a part now builds update 1. To put it online, from a checkout of that branch: `python3 scripts/demo/render_up.py --only pm-demo-keycloak,pm-demo-web`, then open the start page, enter as each person, and look at Home and Progress. Its full checks have not run on that head.
+- **The owner spends nothing on Render until the project is fully done (L-102, L-103).** Deploy nothing there and switch nothing on.
+- **Its ten services were suspended on 1 January 2027 at about 15:35 UTC.** The pause planned for 24 December had not happened, so they had run since 23 December. The database `pm-demo-db` cannot be suspended or deleted with the tools of a session: the owner deletes the project `mubinflow-project-management` in the Render dashboard. Until then the database and a 1 GB disk may still cost money. Touch nothing else in that Render account.
+- The version that ran was `853e0159`; the whole story had passed on the real address (#483). All its data is invented, so nothing is lost with it. `render_up.py` builds a demo again from nothing.
+- **Update 1 was built and never deployed:** branch `claude/p4-demo-host-final`, `db538b88` (the one-piece logo, the photo-like building, two corrections on Home and Progress). Its full checks have not run on that head.
 - **For the presenter:** `docs/runbooks/demo-presenter.md`. A laptop of 1440 px is best. Print the saved stamped drawing, not the page.
 - The assistant is off. Nobody types a password (L-080). All data is invented.
 
@@ -144,14 +144,14 @@ Every session named in this repository is closed or out of reach. Their work is 
 
 ### Open owner actions
 
-1. Whether the demo stays on or is paused until the meeting (asked on 23 December).
+1. Delete the project `mubinflow-project-management` in the Render dashboard, database included (asked on 1 January 2027).
 2. After the meeting: about 20 real AutoCAD drawings, to try the free converter on. They never go into the repository.
 3. Not urgent, for a session with admin rights: part C of `docs/research/local-session-brief.md` (old branches, scan settings).
 4. Before the first client installation: the leader tells the owner from which server size on the virus scanner costs nothing extra (L-064), and proposes the host in the UAE.
 
 ## Recommendation
 
-1. **Put update 1 online** when the owner says so, and walk it once.
+1. **Keep the lanes running** that "Active work" lists; nothing is deployed (L-103).
 2. **Finish the open pull requests** in the order of the table below. Most are built and need one correction, a review or a clean run of the checks.
 3. **Then the short pieces that make built things visible:** the screens of claims, pins, transmittals, attendance and expiry dates.
 4. **Then the areas that the demo only shows**, in the order the buyer asks about them: inspections and NCRs (M07), authority approvals (M12), variations (M13), material samples (M16), dashboards (M09), specified against submitted (M23), tender (M14), handover (M15), client decisions (M17), safety (M08), chat (M21).
@@ -164,7 +164,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 | Step | Lanes, with their slices in order | Done when |
 | --- | --- | --- |
-| 1. Close what is open | Small rules first; Meetings (M06-3a, M06-4a, M06-5b); Site (M06-6a, M05-4b); Inspections (M07-2a); Set-up of an installation (P-INSTALL); Documents of people (M11-7b); Drawings; Rules | No pull request is older than the newest merge, and update 1 of the demo is online. |
+| 1. Close what is open | Small rules first; Meetings (M06-3a, M06-4a, M06-5b); Site (M06-6a, M05-4b); Inspections (M07-2a); Set-up of an installation (P-INSTALL); Documents of people (M11-7b); Drawings; Rules | No pull request is older than the newest merge. |
 | 2. Finish the base and show what is already built | Platform (P-ENG2, P-NTF3, P-DOC2); Portals (L61-PORTAL, L61-RECORD); Documents (M02-6a, M02-10a, M02-7a, M02-8a, M02-13b); Stamps (M03-5a, M03-6b); Claims (L62-PAY-b); Programme (M04-4a, M04-5a, M04-6b); People and attendance (M11-3a, M11-5a, M11-8a, M10-3a, M10-6b); Dashboards (M09-3a, M09-4a, M09-5b) | Each of these areas replaces its example page in the demo, or adds a page, and a browser test walks it as three parties. |
 | 3. Quality, authorities, specified against submitted | Forms (M18-3a, M18-4b, M18-5a); Quality (M07-3a, M07-4a, M07-5a, M07-7a, M07-6b, L61-SITE); Site (M06-7a, M06-8b, L61-DELIV); Authorities (M12-2a, M12-3a, L61-VISIT, L61-FINE, M12-5b); Specified against submitted (L-083) (M23-1a, M23-1b, M23-2a, M23-2b, M23-3a, M23-5a, M23-6a, M23-7a, M23-7b) | A submittal shows by itself where it differs from the specification. An inspection goes from request to result with photos. The deviation of an unlisted maker follows with step 4. |
 | 4. Money, tender, samples, decisions, handover | Variations (M13-1a, M13-2a, M13-3a, M13-4a, M13-5a, M13-6b); Tender (M14-1a, M14-2a, M14-3a, M14-4a, M14-5b); Material samples (M16-1a, M16-2a, M16-3a, M16-4a, M16-5b, M16-6); Client decisions (M17-1a, M17-2a, M17-3a, M17-4a, M17-5b); Handover (M15-1a, M15-2a, M15-3a, M15-4b) | A project can be walked from tender to handover without an example page. |
@@ -175,7 +175,27 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-Nothing runs. `main` is at `3720eb49` (#509) plus this page. It holds every pull request that was approved on 23 December, through #488, #508 and #509. All sub sessions are closed; each open pull request says at its top what is left. The half-hourly and hourly reminders of the leader are off: a new leader sets up its own (L-067).
+`main` is at `6c61d5f8` (#514). Eleven Sonnet workers run as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every five minutes (L-093).
+
+| Worker | Session | Lane, in order |
+| --- | --- | --- |
+| W1 | `session_01VEtrwmgcWA5gdxPn5tgnHH` | Set-up screens #490, import #505 |
+| W2 | `session_01VEtrwjeaRa6qkKar69Hswv` | One rule for the spelling of a discipline, #495, #501, rest of M07-2a |
+| W3 | `session_01VEtrwjEngZMcZzC47PXbaR` | Meetings #411, #500, #506 |
+| W4 | `session_01VEtrwoSJ6tr7i7XDWYdzKJ` | Daily report #494, its second half, M06-7a |
+| W5 | `session_01VEtrwn3k1EVYueWTebdih4` | #503, M11-3a, M11-5a, M11-8a |
+| W6 | `session_01VEtrwnHEMgsFZXFrsx9p9s` | #502, #449, pins on the drawing page |
+| W7 | `session_01VEtrwnhwQnn7KURjHu2VQv` | P-DOC2, M02-8a, M02-13b |
+| W8 | `session_01VEtrwnUdi9HoWLzgPDUcUK` | P-ENG2, P-NTF3 |
+| W9 | `session_01VEtrwjbMSznKEk7EzsjD8R` | M09-3a, M09-4a, M09-5b |
+| W10 | `session_01VEtrwm9tZxarAqz2HPeeBg` | M18-3a, M18-4b, M18-5a |
+| W11 | `session_01VEtrwmmde3Zd5wzv8kV2bJ` | M04-4a, M04-5a, the page of M05-4b, M04-6b |
+
+**Next, as places free up:** #348, #416 then M19-1a, documents (M02-6a), variations (M13-1a), the portals (L61-PORTAL, L61-RECORD), the slice plan of releases 2 to 5, Dependabot.
+
+**Decided:** the consultant who reviews a document may also download its CAD file; a client and other contractors may not (#502).
+
+The twenty sub sessions of 21 to 23 December are archived (L-101). Eighteen of them carry a mark that some local commits were never pushed. The ones looked at belong to slices that are on `main` or in an open pull request; not every branch was compared.
 
 ### Open pull requests
 

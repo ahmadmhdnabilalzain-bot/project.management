@@ -25,7 +25,7 @@ One worker for each lane. The step does not hold up the others (audit of the pla
 | Drawings | #502 DXF, #449 notes, pins on the screen | none in the build plan |
 | Rules | #416 the regulation reference | none in the build plan |
 
-**Done when:** No pull request is older than the newest merge, and update 1 of the demo is online.
+**Done when:** No pull request is older than the newest merge.
 
 ### Step 2: Finish the base and show what is already built
 

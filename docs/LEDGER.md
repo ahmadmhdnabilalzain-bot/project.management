@@ -1220,3 +1220,25 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** a sub session of this project is archived, not deleted, once its work is on `main` or replaced. The sessions of other projects stay as they are. From now on the leader archives a worker as soon as its lane is finished.
 - **Enforced in:** the leader's loop.
 - **Status:** active
+
+### L-102 — 2027-01-01 — Take the project off Render until it is fully done
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:30 UTC.
+- **Verbatim:**
+
+  > and if this project is deployed on render you can remove that also. we will do that once the project is fully done
+
+- **Interpretation:** the demo on Render goes, and comes back only when the product is finished. This replaces the part of L-079 that keeps the demo between meetings. Only the parts of this project are touched; the owner's other projects on Render stay.
+- **Enforced in:** `docs/HANDOVER.md`, "The demo is off until the product is finished".
+- **Status:** active
+
+### L-103 — 2027-01-01 — Nothing is spent on Render until the project is fully done
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 15:33 UTC.
+- **Verbatim:**
+
+  > i dont wanna spend anything on render at the moment until the project is fully done
+
+- **Interpretation:** the approval of up to 50 USD a month (L-081, L-089) is suspended until the owner says that the project is done. No session switches a Render service on or creates one.
+- **Enforced in:** `docs/HANDOVER.md`.
+- **Status:** active
