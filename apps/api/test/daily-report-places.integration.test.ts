@@ -219,7 +219,10 @@ describe('a hindrance of a report of one place, and an engineer limited to its z
     const report = dsr(await open(L1));
     const path = `dsr-sections/${report.sections[0]?.id ?? ''}/hindrances`;
     const elsewhere = dsr(await manager('POST', path, heldUp(OTHER)));
-    const there = elsewhere.sections[0]?.hindrances[0];
+    const there = elsewhere.sections[0]?.hindrances.find((one) => one.locationId === OTHER);
+    const theirs = dsr(await limited('POST', path, heldUp(L1))).sections[0]?.hindrances.find(
+      (one) => one.locationId === L1,
+    );
 
     const status = async (...request: Parameters<Caller>) => (await limited(...request)).statusCode;
 
@@ -228,7 +231,15 @@ describe('a hindrance of a report of one place, and an engineer limited to its z
       inThePlace: await status('POST', path, heldUp(L1)),
       outside: await status('POST', path, heldUp(OTHER)),
       removed: await status('DELETE', `${path}/${there?.id ?? ''}`, undefined, 1),
-      moved: await status('PUT', `${path}/${there?.id ?? ''}`, heldUp(L1), 1),
-    }).toEqual({ ofThePlace: 201, inThePlace: 201, outside: 403, removed: 403, moved: 403 });
+      movedIn: await status('PUT', `${path}/${there?.id ?? ''}`, heldUp(L1), 1),
+      movedOut: await status('PUT', `${path}/${theirs?.id ?? ''}`, heldUp(OTHER), 1),
+    }).toEqual({
+      ofThePlace: 201,
+      inThePlace: 201,
+      outside: 403,
+      removed: 403,
+      movedIn: 403,
+      movedOut: 403,
+    });
   });
 });
