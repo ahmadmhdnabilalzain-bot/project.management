@@ -123,7 +123,10 @@ export const markChatReadRoute = defineRoute({
   path: `${BASE}/conversations/{conversationId}/read`,
   summary: 'Records how far the caller has read',
   tags: TAGS,
-  responses: { 200: { description: 'The conversation', schema: chatConversationSchema }, ...COMMON },
+  responses: {
+    200: { description: 'The conversation', schema: chatConversationSchema },
+    ...COMMON,
+  },
 });
 
 export const CHAT_ROUTES = [
