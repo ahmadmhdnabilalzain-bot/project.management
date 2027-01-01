@@ -335,6 +335,33 @@ describe('raising a blocker', () => {
     expect(screen.queryByLabelText('Title in English')).not.toBeInTheDocument();
   });
 
+  it('stays_refused_over_a_lost_signal_until_an_answer_says_otherwise', async () => {
+    const server: FakeBlockers = {};
+    await open(`${REGISTER}/new`, server);
+    await screen.findByLabelText('Title in English');
+    const refetch = () => {
+      act(() => {
+        draftsChanged();
+      });
+    };
+    server.failOnce = { getBlockerChoices: [refusal(404, 'NOT_FOUND', 'getBlockerChoices')] };
+    refetch();
+    await heading('Page not found');
+
+    const lost = refusal(503, 'SERVICE_UNAVAILABLE', 'getBlockerChoices');
+    server.failOnce = { getBlockerChoices: [lost, lost, lost, lost] };
+    refetch();
+    await waitFor(() => {
+      expect(server.failOnce?.['getBlockerChoices']?.length).toBeLessThan(4);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByLabelText('Title in English')).not.toBeInTheDocument();
+
+    server.failOnce = {};
+    refetch();
+    expect(await screen.findByLabelText('Title in English')).toBeInTheDocument();
+  });
+
   it('asks_for_what_is_missing_and_sends_nothing', async () => {
     const user = userEvent.setup();
     const { sent } = await open(`${REGISTER}/new`);
