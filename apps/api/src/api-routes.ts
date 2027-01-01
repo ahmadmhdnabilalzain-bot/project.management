@@ -199,6 +199,10 @@ import {
   getProjectFormRoute,
   listProjectFormsRoute,
 } from './modules/forms/project-form.contract.js';
+import {
+  getRegulationRoute,
+  searchRegulationsRoute,
+} from './modules/regulations/regulations.contract.js';
 
 import {
   createDrawingRoute,
@@ -389,6 +393,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   openMeetingRoute,
   recordAttendanceRoute,
   rescheduleMeetingRoute,
+  searchRegulationsRoute,
+  getRegulationRoute,
   listNotificationsRoute,
   unreadCountRoute,
   listWorkItemsRoute,

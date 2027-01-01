@@ -25,7 +25,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   cashflow_forecast
   client_decision
   cobie
-  code_basis
   commitment
   competency_requirement
   contract_event
