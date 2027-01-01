@@ -23,6 +23,14 @@ export const employerInvalid = (): DomainError =>
     'The value of "employerParticipantId" does not name a record you can use.',
   );
 
+/** One answer for an unknown, removed, conflicting or already invited company. */
+export const bidderInvalid = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'The value of "bidderOrgId" does not name a company you can invite.',
+  );
+
 export const titleRequired = (): RequestValidationError =>
   new RequestValidationError([{ path: 'titleEn', message: 'A title in English or Arabic.' }]);
 

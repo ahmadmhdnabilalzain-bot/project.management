@@ -134,3 +134,39 @@ GRANT SELECT, INSERT, DELETE ON "tender_criteria" TO "pm_app";
 GRANT SELECT, INSERT, DELETE ON "tender_boq_items" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("envelope_mode", "evaluation_method", "weight_technical_pct", "weight_commercial_pct", "clarification_deadline", "bid_deadline", "bid_validity_days", "bid_security_required", "bid_security_pct", "bid_security_validity_days", "min_bidders", "acknowledgement_required", "contract_form") ON "tenders" TO "pm_app";
+--> statement-breakpoint
+CREATE TABLE "tender_invitations" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"tender_id" uuid NOT NULL,
+	"bidder_org_id" uuid NOT NULL,
+	"status" text DEFAULT 'invited' NOT NULL,
+	"invited_by" uuid NOT NULL,
+	"invited_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "tender_invitations_bidder_uq" UNIQUE("tenant_id","tender_id","bidder_org_id"),
+	CONSTRAINT "tender_invitations_status_valid" CHECK ("tender_invitations"."status" in ('invited', 'acknowledged', 'declined', 'lapsed', 'withdrawn_by_runner'))
+);
+--> statement-breakpoint
+ALTER TABLE "tender_invitations" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tender_invitations" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tender_invitations" ADD CONSTRAINT "tender_invitations_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_invitations" ADD CONSTRAINT "tender_invitations_tender_fk" FOREIGN KEY ("tenant_id","project_id","tender_id") REFERENCES "public"."tenders"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_invitations" ADD CONSTRAINT "tender_invitations_bidder_fk" FOREIGN KEY ("tenant_id","bidder_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "tender_invitations" ADD CONSTRAINT "tender_invitations_invited_by_fk" FOREIGN KEY ("tenant_id","invited_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "tender_invitations" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tender_invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_invitations"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tender_invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tender_invitations"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "tender_membership" ON "tender_invitations" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (is_tender_member("tender_invitations"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_insert" ON "tender_invitations" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (is_tender_member("tender_invitations"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+CREATE POLICY "tender_membership_delete" ON "tender_invitations" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (is_tender_member("tender_invitations"."tender_id") and exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));
+--> statement-breakpoint
+-- A draft's invitations are added and removed; who may answer one comes with the bidder's sign-in.
+GRANT SELECT, INSERT, DELETE ON "tender_invitations" TO "pm_app";

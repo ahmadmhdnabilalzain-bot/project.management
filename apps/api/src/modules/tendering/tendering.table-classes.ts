@@ -6,4 +6,5 @@ export const tableClasses: AreaTableClasses = {
   tender_party: 'TND',
   tender_criteria: 'TND',
   tender_boq_items: 'TND',
+  tender_invitations: 'TND',
 };

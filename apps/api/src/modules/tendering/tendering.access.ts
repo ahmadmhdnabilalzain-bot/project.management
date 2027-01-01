@@ -67,7 +67,7 @@ export class TenderAccess {
       !stageAllows(permission, state.stage, state.earlyWorks) ||
       (stages !== null && !stages.includes(state.stage))
     ) {
-      throw new StageGateClosedError('tender_package', state.stage);
+      throw new StageGateClosedError(permission.slice(0, permission.indexOf(':')), state.stage);
     }
   }
 }

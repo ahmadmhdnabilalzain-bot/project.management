@@ -8,13 +8,23 @@ import {
   pgPolicy,
   pgTable,
   text,
+  timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../common.js';
+import { organisations } from '../organisations.js';
+import { users } from '../users.js';
 import { participantIn, scoped, tenders } from './tenders.js';
 
 export const CRITERION_KINDS = ['technical', 'commercial'] as const;
+export const INVITATION_STATUSES = [
+  'invited',
+  'acknowledged',
+  'declined',
+  'lapsed',
+  'withdrawn_by_runner',
+] as const;
 
 /**
  * The policies of a child record of a tender (class TND): the transaction's tenant and project, and
@@ -152,6 +162,45 @@ export const tenderBoqItems = pgTable(
     ),
     check('tender_boq_items_uom_length', sql`char_length(${table.uom}) between 1 and 20`),
     check('tender_boq_items_quantity_positive', sql`${table.quantity} > 0`),
+    ...tenderChildPolicies(table),
+  ],
+).enableRLS();
+
+/**
+ * Which companies a tender is sent to (design 4.4). Only members of the tender read it: a bidder
+ * must never learn who else was invited.
+ */
+export const tenderInvitations = pgTable(
+  'tender_invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    tenderId: uuid('tender_id').notNull(),
+    bidderOrgId: uuid('bidder_org_id').notNull(),
+    status: text('status', { enum: INVITATION_STATUSES }).notNull().default('invited'),
+    invitedBy: uuid('invited_by').notNull(),
+    invitedAt: timestamp('invited_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    // One organisation bids once per tender; a joint venture is one organisation.
+    unique('tender_invitations_bidder_uq').on(table.tenantId, table.tenderId, table.bidderOrgId),
+    foreignKey({
+      name: 'tender_invitations_tender_fk',
+      columns: [table.tenantId, table.projectId, table.tenderId],
+      foreignColumns: [tenders.tenantId, tenders.projectId, tenders.id],
+    }),
+    foreignKey({
+      name: 'tender_invitations_bidder_fk',
+      columns: [table.tenantId, table.bidderOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    foreignKey({
+      name: 'tender_invitations_invited_by_fk',
+      columns: [table.tenantId, table.invitedBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    check('tender_invitations_status_valid', inList(table.status, INVITATION_STATUSES)),
     ...tenderChildPolicies(table),
   ],
 ).enableRLS();

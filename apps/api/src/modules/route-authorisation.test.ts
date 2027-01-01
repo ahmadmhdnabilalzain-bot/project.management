@@ -78,6 +78,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and the party type that runs the kind.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'InvitationController.list':
+    'TenderService.requireReadable: 404 unless on the tender, then tender_invitation:view.',
+  'InvitationController.invite':
+    'InvitationService.assertMayInvite: 404 unless on the tender, then tender_invitation:create.',
+  'InvitationController.remove':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_invitation:edit.',
   'PackageController.criteria':
     'PackageService.criteria: 404 unless on the tender, then tender_package:view.',
   'PackageController.replaceCriteria':

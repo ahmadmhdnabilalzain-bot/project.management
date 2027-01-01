@@ -7,6 +7,9 @@ import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
+import { InvitationController } from './invitations/invitation.controller.js';
+import { InvitationRepository } from './invitations/invitation.repository.js';
+import { InvitationService } from './invitations/invitation.service.js';
 import { PackageController } from './package/package.controller.js';
 import { PackageRepository } from './package/package.repository.js';
 import { PackageService } from './package/package.service.js';
@@ -19,7 +22,7 @@ import { TenderService } from './tendering.service.js';
 /** Tendering (design `docs/design/tender.md`): tender headers of the three kinds (T-1) and the package of a draft. */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [TenderController, PackageController],
+  controllers: [TenderController, PackageController, InvitationController],
   providers: [
     { provide: TenderRepository, useFactory: () => new TenderRepository() },
     {
@@ -56,6 +59,23 @@ import { TenderService } from './tendering.service.js';
       inject: [TenderService, MoneyGuard],
       useFactory: (tenders: TenderService, moneyGuard: MoneyGuard): PackageService =>
         new PackageService({ tenders, repository: new PackageRepository(), moneyGuard }),
+    },
+    {
+      provide: InvitationService,
+      inject: [TenderService, AuditWriter, PinoLogger],
+      useFactory: (
+        tenders: TenderService,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): InvitationService => {
+        logger.setContext(InvitationService.name);
+        return new InvitationService({
+          tenders,
+          repository: new InvitationRepository(),
+          audit,
+          logger,
+        });
+      },
     },
     {
       provide: TenderCommands,

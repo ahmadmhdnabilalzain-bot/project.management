@@ -73,6 +73,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'tender_criteria.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'tender_criteria.label_ar': { guardedBy: 'PackageService.replaceCriteria: MoneyGuard.check' },
   'tender_criteria.label_en': { guardedBy: 'PackageService.replaceCriteria: MoneyGuard.check' },
+  'tender_invitations.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'tenders.contract_form': { notFreeText: 'A closed list (CHECK constraint).' },
   'tenders.envelope_mode': { notFreeText: 'A closed list (CHECK constraint).' },
   'tenders.evaluation_method': { notFreeText: 'A closed list (CHECK constraint).' },

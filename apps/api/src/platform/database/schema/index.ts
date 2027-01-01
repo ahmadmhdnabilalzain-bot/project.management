@@ -175,7 +175,13 @@ export {
   RESPONSIBILITY_STATUSES,
   responsibilityRows,
 } from './responsibility.js';
-export { CRITERION_KINDS, tenderBoqItems, tenderCriteria } from './tendering/tender-package.js';
+export {
+  CRITERION_KINDS,
+  INVITATION_STATUSES,
+  tenderBoqItems,
+  tenderCriteria,
+  tenderInvitations,
+} from './tendering/tender-package.js';
 export {
   CONTRACT_FORMS,
   ENVELOPE_MODES,

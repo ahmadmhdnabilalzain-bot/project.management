@@ -1,3 +1,4 @@
+import type { Permission } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -63,9 +64,7 @@ export class TenderService {
   }
 
   async get(tx: TenantTransaction, caller: TenderCaller, id: string): Promise<Tender> {
-    const tender = await this.requireTender(tx, caller, id);
-    this.deps.access.require(caller, 'tender_package:view', id);
-    return tender;
+    return this.requireReadable(tx, caller, id, 'tender_package:view');
   }
 
   /** Also asked before a stored answer is replayed. */
@@ -129,10 +128,26 @@ export class TenderService {
   }
 
   /** The draft the caller may change now: `404`, `403` or `422 STAGE_GATE_CLOSED` otherwise. */
-  async requireEditable(tx: TenantTransaction, caller: TenderCaller, id: string): Promise<Tender> {
+  async requireEditable(
+    tx: TenantTransaction,
+    caller: TenderCaller,
+    id: string,
+    permission: Permission = 'tender_package:edit',
+  ): Promise<Tender> {
+    const tender = await this.requireReadable(tx, caller, id, permission);
+    await this.deps.access.requireStage(tx, caller, permission, tender.kind);
+    return tender;
+  }
+
+  /** The tender the caller is on and may `permission`: `404` or `403` otherwise. */
+  async requireReadable(
+    tx: TenantTransaction,
+    caller: TenderCaller,
+    id: string,
+    permission: Permission,
+  ): Promise<Tender> {
     const tender = await this.requireTender(tx, caller, id);
-    this.deps.access.require(caller, 'tender_package:edit', id);
-    await this.deps.access.requireStage(tx, caller, 'tender_package:edit', tender.kind);
+    this.deps.access.require(caller, permission, id);
     return tender;
   }
 
