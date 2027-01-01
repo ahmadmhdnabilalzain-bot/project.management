@@ -29,6 +29,7 @@
     "siteWeather": "Site weather",
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
+    "handover": "Handover",
     "orgChart": "Organisation"
   },
   "projects": {
@@ -64,6 +65,7 @@
     "siteWeather": "The weather of each day, and the days that reached your limits.",
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
+    "handover": "What is left before the project is handed over.",
     "orgChart": "Companies, seats and who holds them."
   },
   "partyType": {

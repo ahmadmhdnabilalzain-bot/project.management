@@ -1,0 +1,139 @@
+{
+  "title": "Handover",
+  "packageTitle": "Close-out package",
+  "certificatesTitle": "Taking-over certificates",
+  "item": "Close-out item",
+  "certificate": "Taking-over certificate",
+  "views": "Parts of handover",
+  "tab": {
+    "readiness": "Readiness",
+    "package": "Package",
+    "certificates": "Certificates"
+  },
+  "errorTitle": "This could not be loaded",
+  "noAccessTitle": "Not open to you",
+  "noAccessBody": "Your role on this project does not show this part of handover.",
+  "notFoundTitle": "Not found",
+  "notFoundBody": "There is no such record for you on this project.",
+  "readiness": "Readiness",
+  "meterState": {
+    "not_started": "Not started",
+    "in_progress": "In progress",
+    "ready": "Ready to be handed over"
+  },
+  "blockingCount_one": "{{count}} thing blocks it",
+  "blockingCount_other": "{{count}} things block it",
+  "component": {
+    "authority": "Authority approvals",
+    "package": "Close-out package",
+    "quality": "Quality records"
+  },
+  "metOfTotal": "{{met}} of {{total}}",
+  "notCounted": "Not counted",
+  "warning": {
+    "authority_outputs_unverified": "The authority approvals have not been verified.",
+    "authority_outputs_attested": "The employer has attested the authority approvals.",
+    "package_empty": "The package has no required item.",
+    "package_not_required_declared": "The employer has declared that no package is needed.",
+    "package_all_waived": "Every required item of the package has been waived.",
+    "quality_records_unkept": "Nobody records the quality records on this project yet.",
+    "quality_records_attested": "The employer has attested the quality records.",
+    "quality_not_started": "Quality records have not started."
+  },
+  "whatBlocks": "What blocks the handover",
+  "nothingBlocks": "Nothing blocks the handover",
+  "listCut": "The list is longer than what is shown.",
+  "heldBy": {
+    "provider": "With the provider",
+    "reviewer": "With the reviewer",
+    "employer": "With the employer",
+    "unassigned": "With nobody"
+  },
+  "attestation": {
+    "authority_outputs": "The employer attests the authority approvals",
+    "package_not_required": "The employer declares that no package is needed",
+    "quality_records": "The employer attests the quality records"
+  },
+  "due": "Due {{day}}",
+  "overdue": "Overdue",
+  "optional": "Optional",
+  "required": "Required",
+  "untitled": "Untitled",
+  "loadMore": "Show more",
+  "noItemsTitle": "The package is empty",
+  "noItemsBody": "No item of the close-out package has been listed yet.",
+  "itemStatus": {
+    "draft": "To be provided",
+    "in_review": "In review",
+    "returned": "Returned",
+    "accepted": "Accepted",
+    "reopened": "Reopened",
+    "waived": "Waived",
+    "not_applicable": "Does not apply"
+  },
+  "category": {
+    "om_manual": "Operation and maintenance manuals",
+    "as_built_drawing": "As-built drawings",
+    "test_commissioning_certificate": "Testing and commissioning certificates",
+    "warranty_guarantee": "Warranties and guarantees",
+    "asset_register": "Asset registers",
+    "training_record": "Training records",
+    "spare_parts": "Spare parts",
+    "keys": "Keys",
+    "other": "Other"
+  },
+  "field": {
+    "category": "Category",
+    "provider": "Provided by",
+    "namedCompany": "For",
+    "reviewer": "Reviewed by",
+    "dueOn": "Due date",
+    "required": "Counts towards handover",
+    "system": "System",
+    "rounds": "Rounds so far",
+    "requestedBy": "Requested by",
+    "issuer": "Certified by (appointed)",
+    "completionDate": "Date of completion",
+    "certifiedBy": "Certificate signed by"
+  },
+  "nobody": "None",
+  "noDate": "No date",
+  "notYetKnown": "Fixed when it is requested",
+  "notCertified": "Not signed",
+  "notApplicableBecause": "Why it does not apply",
+  "rounds": "Rounds",
+  "round": "Round {{number}}",
+  "roundOutcome": {
+    "pending": "In review",
+    "accepted": "Accepted",
+    "returned": "Returned"
+  },
+  "reviewerSays": "Reviewer:",
+  "waivers": "Waiver requests",
+  "dueRequests": "Requests for a new due date",
+  "requestOutcome": {
+    "pending": "Waiting",
+    "approved": "Approved",
+    "rejected": "Refused",
+    "withdrawn": "Withdrawn"
+  },
+  "askedFor": "Asked for {{day}}",
+  "answer": "Answer:",
+  "dueChanges": "Moves of the due date",
+  "moved": "From {{from}} to {{to}}",
+  "reopenings": "Reopenings",
+  "certificateStatus": {
+    "draft": "Draft",
+    "requested": "Requested",
+    "under_inspection": "Under inspection",
+    "recommended": "Recommended",
+    "certified": "Certified",
+    "refused": "Refused",
+    "withdrawn": "Withdrawn"
+  },
+  "noCertificatesTitle": "No certificate yet",
+  "noCertificatesBody": "The main contractor drafts one when the works are near completion.",
+  "conditions": "Conditions",
+  "outstanding": "Still open",
+  "nothingOutstanding": "Nothing is listed as open."
+}

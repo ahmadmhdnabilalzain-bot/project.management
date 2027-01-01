@@ -1,0 +1,155 @@
+import {
+  getCloseoutItemRoute,
+  getHandoverMeterRoute,
+  getTocRoute,
+  listCloseoutItemsRoute,
+  listTocsRoute,
+  type CloseoutItemDetail,
+  type HandoverMeter,
+  type TocDetail,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient } from '../api/client';
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const contractor = { organisationId: ID(1), name: 'Gulf Build', nameAr: 'بناء الخليج' };
+const consultant = { organisationId: ID(2), name: 'Design House', nameAr: 'دار التصميم' };
+
+export const handoverItem = (over: Partial<CloseoutItemDetail> = {}): CloseoutItemDetail => ({
+  id: ID(10),
+  ref: 'COP-0001',
+  category: 'om_manual',
+  titleEn: 'Pump manual',
+  titleAr: 'دليل المضخة',
+  systemLabel: null,
+  disciplineCode: null,
+  provider: contractor,
+  namedCompany: null,
+  reviewer: consultant,
+  required: true,
+  status: 'returned',
+  dueOn: '2027-03-01',
+  overdue: false,
+  currentRoundNo: 1,
+  notApplicableReason: null,
+  rowVersion: 3,
+  actions: [],
+  rounds: [
+    {
+      roundNo: 1,
+      submittedBy: contractor,
+      submittedAt: '2027-01-02T08:00:00.000Z',
+      note: null,
+      outcome: 'returned',
+      decidedAt: '2027-01-05T08:00:00.000Z',
+      comment: 'Pages are missing.',
+      manifestSha256: 'a'.repeat(64),
+      files: [{ attachmentId: ID(11), drawingRevisionId: null, name: 'manual.pdf' }],
+    },
+  ],
+  dueChanges: [],
+  review: null,
+  waivers: [],
+  waiverDecision: null,
+  reopenings: [],
+  dueRequests: [],
+  dueDateDecision: null,
+  ...over,
+});
+
+export const handoverMeter = (over: Partial<HandoverMeter> = {}): HandoverMeter => ({
+  readinessBp: 4250,
+  blockingCount: 2,
+  waivedUnits: 0,
+  state: 'in_progress',
+  components: {
+    authority: { applicable: true, met: 0, total: 1 },
+    package: { applicable: true, met: 1, total: 2 },
+    quality: { applicable: false, met: 0, total: 0 },
+  },
+  warnings: ['authority_outputs_unverified'],
+  blocking: [
+    {
+      component: 'package',
+      kind: 'closeout_item',
+      recordId: ID(10),
+      attestation: null,
+      ref: 'COP-0001',
+      titleEn: 'Pump manual',
+      titleAr: 'دليل المضخة',
+      state: 'returned',
+      heldByRole: 'provider',
+      heldBy: contractor,
+      dueOn: '2027-03-01',
+    },
+    {
+      component: 'authority',
+      kind: 'attestation',
+      recordId: null,
+      attestation: 'authority_outputs',
+      ref: null,
+      titleEn: null,
+      titleAr: null,
+      state: 'unmet',
+      heldByRole: 'employer',
+      heldBy: null,
+      dueOn: null,
+    },
+  ],
+  truncated: false,
+  ...over,
+});
+
+export const certificate = (over: Partial<TocDetail> = {}): TocDetail => ({
+  id: ID(20),
+  ref: 'TOC-0001',
+  status: 'draft',
+  issuerKind: null,
+  issuer: null,
+  roundNo: 0,
+  requestedBy: contractor,
+  requestedAt: null,
+  completionDate: null,
+  conditions: null,
+  certifiedAt: null,
+  certifiedBy: null,
+  rowVersion: 1,
+  actions: [],
+  outstanding: [{ recordId: ID(10), ref: 'COP-0001', status: 'returned', owner: contractor }],
+  step: null,
+  ...over,
+});
+
+export interface FakeHandover {
+  readonly meter?: HandoverMeter | Error;
+  readonly items?: readonly CloseoutItemDetail[] | Error;
+  readonly item?: CloseoutItemDetail | Error;
+  readonly certificates?: readonly TocDetail[];
+  readonly certificate?: TocDetail | Error;
+}
+
+export function fakeHandover(server: FakeHandover = {}) {
+  const answers: Record<string, () => unknown> = {
+    [getHandoverMeterRoute.operationId]: () => server.meter ?? handoverMeter(),
+    [listCloseoutItemsRoute.operationId]: () => {
+      const items = server.items ?? [handoverItem()];
+      return items instanceof Error
+        ? items
+        : {
+            data: items,
+            page: { limit: 50, nextCursor: null },
+            mayCreate: false,
+            mayGenerate: false,
+          };
+    },
+    [getCloseoutItemRoute.operationId]: () => server.item ?? handoverItem(),
+    [listTocsRoute.operationId]: () => ({ data: server.certificates ?? [certificate()] }),
+    [getTocRoute.operationId]: () => server.certificate ?? certificate(),
+  };
+  const call = vi.fn((route: { operationId: string }) => {
+    const answer = answers[route.operationId]?.();
+    if (answer instanceof Error) return Promise.reject(answer);
+    return Promise.resolve({ status: 200, data: answer });
+  });
+  return { call, client: { call } as unknown as ApiClient };
+}

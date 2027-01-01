@@ -1,0 +1,143 @@
+{
+  "title": "التسليم",
+  "packageTitle": "حزمة الإغلاق",
+  "certificatesTitle": "شهادات الاستلام",
+  "item": "بند إغلاق",
+  "certificate": "شهادة استلام",
+  "views": "أقسام التسليم",
+  "tab": {
+    "readiness": "الجاهزية",
+    "package": "الحزمة",
+    "certificates": "الشهادات"
+  },
+  "errorTitle": "تعذّر التحميل",
+  "noAccessTitle": "غير متاح لك",
+  "noAccessBody": "دورك في هذا المشروع لا يعرض هذا القسم من التسليم.",
+  "notFoundTitle": "غير موجود",
+  "notFoundBody": "لا يوجد سجل كهذا لك في هذا المشروع.",
+  "readiness": "الجاهزية",
+  "meterState": {
+    "not_started": "لم يبدأ",
+    "in_progress": "قيد الإعداد",
+    "ready": "جاهز للتسليم"
+  },
+  "blockingCount_zero": "لا شيء يعيقه",
+  "blockingCount_one": "أمر واحد يعيقه",
+  "blockingCount_two": "أمران يعيقانه",
+  "blockingCount_few": "{{count}} أمور تعيقه",
+  "blockingCount_many": "{{count}} أمرًا يعيقه",
+  "blockingCount_other": "{{count}} أمر يعيقه",
+  "component": {
+    "authority": "موافقات الجهات",
+    "package": "حزمة الإغلاق",
+    "quality": "سجلات الجودة"
+  },
+  "metOfTotal": "{{met}} من {{total}}",
+  "notCounted": "غير محتسب",
+  "warning": {
+    "authority_outputs_unverified": "لم يتم التحقق من موافقات الجهات.",
+    "authority_outputs_attested": "أقرّ صاحب العمل بموافقات الجهات.",
+    "package_empty": "لا يوجد بند مطلوب في الحزمة.",
+    "package_not_required_declared": "أقرّ صاحب العمل بأنه لا حاجة إلى حزمة.",
+    "package_all_waived": "أُعفيت جميع البنود المطلوبة في الحزمة.",
+    "quality_records_unkept": "لا أحد يسجّل سجلات الجودة في هذا المشروع بعد.",
+    "quality_records_attested": "أقرّ صاحب العمل بسجلات الجودة.",
+    "quality_not_started": "لم تبدأ سجلات الجودة."
+  },
+  "whatBlocks": "ما يعيق التسليم",
+  "nothingBlocks": "لا شيء يعيق التسليم",
+  "listCut": "القائمة أطول مما هو معروض.",
+  "heldBy": {
+    "provider": "لدى المورِّد",
+    "reviewer": "لدى المراجع",
+    "employer": "لدى صاحب العمل",
+    "unassigned": "لا أحد"
+  },
+  "attestation": {
+    "authority_outputs": "إقرار صاحب العمل بموافقات الجهات",
+    "package_not_required": "إقرار صاحب العمل بعدم الحاجة إلى حزمة",
+    "quality_records": "إقرار صاحب العمل بسجلات الجودة"
+  },
+  "due": "مستحق {{day}}",
+  "overdue": "متأخر",
+  "optional": "اختياري",
+  "required": "مطلوب",
+  "untitled": "بلا عنوان",
+  "loadMore": "عرض المزيد",
+  "noItemsTitle": "الحزمة فارغة",
+  "noItemsBody": "لم يُدرج أي بند في حزمة الإغلاق بعد.",
+  "itemStatus": {
+    "draft": "بانتظار التقديم",
+    "in_review": "قيد المراجعة",
+    "returned": "مُعاد",
+    "accepted": "مقبول",
+    "reopened": "أُعيد فتحه",
+    "waived": "مُعفى",
+    "not_applicable": "لا ينطبق"
+  },
+  "category": {
+    "om_manual": "أدلة التشغيل والصيانة",
+    "as_built_drawing": "مخططات حسب التنفيذ",
+    "test_commissioning_certificate": "شهادات الفحص والتشغيل",
+    "warranty_guarantee": "الضمانات والكفالات",
+    "asset_register": "سجلات الأصول",
+    "training_record": "سجلات التدريب",
+    "spare_parts": "قطع الغيار",
+    "keys": "المفاتيح",
+    "other": "أخرى"
+  },
+  "field": {
+    "category": "الفئة",
+    "provider": "يقدّمه",
+    "namedCompany": "لصالح",
+    "reviewer": "يراجعه",
+    "dueOn": "تاريخ الاستحقاق",
+    "required": "يُحتسب في التسليم",
+    "system": "النظام",
+    "rounds": "الجولات حتى الآن",
+    "requestedBy": "طلبها",
+    "issuer": "جهة الإصدار المعيّنة",
+    "completionDate": "تاريخ الإنجاز",
+    "certifiedBy": "وقّع الشهادة"
+  },
+  "nobody": "لا يوجد",
+  "noDate": "بلا تاريخ",
+  "notYetKnown": "تُحدَّد عند الطلب",
+  "notCertified": "غير موقّعة",
+  "notApplicableBecause": "سبب عدم الانطباق",
+  "rounds": "الجولات",
+  "round": "الجولة {{number}}",
+  "roundOutcome": {
+    "pending": "قيد المراجعة",
+    "accepted": "مقبولة",
+    "returned": "مُعادة"
+  },
+  "reviewerSays": "المراجع:",
+  "waivers": "طلبات الإعفاء",
+  "dueRequests": "طلبات تاريخ استحقاق جديد",
+  "requestOutcome": {
+    "pending": "بالانتظار",
+    "approved": "موافق عليه",
+    "rejected": "مرفوض",
+    "withdrawn": "مسحوب"
+  },
+  "askedFor": "المطلوب {{day}}",
+  "answer": "الرد:",
+  "dueChanges": "تغييرات تاريخ الاستحقاق",
+  "moved": "من {{from}} إلى {{to}}",
+  "reopenings": "مرات إعادة الفتح",
+  "certificateStatus": {
+    "draft": "مسودة",
+    "requested": "مطلوبة",
+    "under_inspection": "قيد المعاينة",
+    "recommended": "موصى بها",
+    "certified": "معتمدة",
+    "refused": "مرفوضة",
+    "withdrawn": "مسحوبة"
+  },
+  "noCertificatesTitle": "لا شهادة بعد",
+  "noCertificatesBody": "يعدّها المقاول الرئيسي عند اقتراب إنجاز الأعمال.",
+  "conditions": "الشروط",
+  "outstanding": "ما يزال مفتوحًا",
+  "nothingOutstanding": "لا شيء مدرج على أنه مفتوح."
+}
