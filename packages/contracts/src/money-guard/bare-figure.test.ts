@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { BARE_FIGURE_RULE } from './bare-figure.js';
+import { BARE_FIGURE_RULE, findBareFigure } from './bare-figure.js';
+import { HOSTILE_LIMIT_UNITS, costInReferenceUnits } from './cpu-cost.test-support.js';
 import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // Characters that render as nothing, inside the word and where a space would stand.
+  'The co\u200bst is 45000',
+  'cost\u200b45000',
+  'cost\u200b: 45000',
+  'السعر\u200f987654',
+  // Marks round the figure, as the currency rules read them.
+  'price `45000`',
+  'price |45000|',
+  'cost ±45000',
+  'cost ≈45000',
+  'fee ≤ 45000',
+  'price 45000/',
+  'price 45000/–',
+  'price 45000/=',
   'The cost is 45000. Days were lost',
   'Reduce the quotation to 987654000 please',
   'The cost is 45,000',
@@ -60,6 +75,23 @@ describe('a figure after a price word', () => {
     if (result.clean) throw new Error('expected a refusal');
     expect(text.slice(result.match.start, result.match.end)).toBe('cost is ٤٥٬٠٠٠');
   });
+
+  it('points at the original text across an invisible character', () => {
+    const text = 'Note: co\u200bst 45000';
+
+    const found = findBareFigure(text);
+
+    expect(text.slice(found?.start, found?.end)).toBe('co\u200bst 45000');
+  });
+
+  it.each(['.', '!', '…', '/-', '"', '_', '\u200b'])(
+    'reads a long run of %j before a letter quickly',
+    (mark) => {
+      const text = `price 1${mark.repeat(9_990)}a`.slice(0, 9_999);
+
+      expect(costInReferenceUnits(() => scanForMoney(text))).toBeLessThan(HOSTILE_LIMIT_UNITS);
+    },
+  );
 
   it('reads a long text of near misses quickly', () => {
     const text = 'price of the 123 '.repeat(580);

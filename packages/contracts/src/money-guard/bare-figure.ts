@@ -6,7 +6,12 @@
  *
  * A guard rail, not a wall: a figure written before the word, or in words, is not found.
  */
-import { letterFormsIn, normaliseForMoneyScan } from './normalize.js';
+import {
+  INVISIBLE_MARK,
+  letterFormsIn,
+  normaliseForMoneyScan,
+  type NormalisedText,
+} from './normalize.js';
 
 export const BARE_FIGURE_RULE = 'MG-BARE';
 
@@ -42,11 +47,23 @@ const BEFORE_YEAR = words('in since year عام سنة');
 /** A full stop after these does not end a sentence. */
 const ABBREVIATIONS = words('approx no ref incl excl dwg ch');
 
-/** Runs of anything that is not space or a mark that separates a label from its value. */
-const TOKEN = /[^\s\u0001:=()[\]{}]+|\n/g;
-const LEADING = /^["'*_~<>#+\-−–—]+/;
-const TRAILING = /(?:\/[-=]|["'*_~<>.,!?;،؛؟])+$/;
-const SENTENCE_END = /[.!?;؛؟]["'*_]*$/;
+/** Runs of anything that is not a space or a mark that separates a figure from what is round it. */
+const TOKEN = /[^\s:=()[\]{}|`±≃≅≈∼≤≥]+|\n/g;
+/** Marks that decorate a word or a figure, the "/-" that closes an amount included. */
+const DECORATION: ReadonlySet<string> = new Set('"\'*_~<>#+-−–—―.,!?;،؛؟/');
+const SENTENCE_END = /[.!?;؛؟]/;
+
+/**
+ * The token without its decoration. Walked by hand: a pattern anchored at the end is tried from
+ * every character of a long run, and so takes time with the square of its length.
+ */
+function undecorated(raw: string): { core: string; lead: number; suffix: string } {
+  let end = raw.length;
+  while (end > 0 && DECORATION.has(raw.charAt(end - 1))) end -= 1;
+  let lead = 0;
+  while (lead < end && DECORATION.has(raw.charAt(lead))) lead += 1;
+  return { core: raw.slice(lead, end), lead, suffix: raw.slice(end) };
+}
 
 interface Token {
   readonly core: string;
@@ -58,12 +75,11 @@ interface Token {
 function tokensOf(text: string): readonly Token[] {
   return Array.from(text.matchAll(TOKEN), (found) => {
     const raw = found[0];
-    const core = raw.replace(TRAILING, '').replace(LEADING, '');
-    const lead = Math.max(raw.indexOf(core), 0);
+    const { core, lead, suffix } = undecorated(raw);
     return {
       core,
       endsSentence:
-        raw === '\n' || (SENTENCE_END.test(raw) && !ABBREVIATIONS.has(core.toLowerCase())),
+        raw === '\n' || (SENTENCE_END.test(suffix) && !ABBREVIATIONS.has(core.toLowerCase())),
       start: found.index + lead,
       end: found.index + lead + core.length,
     };
@@ -82,9 +98,33 @@ function isPrice(before: Token, figure: Token, after: Token | undefined): boolea
   return figure.endsSentence || after === undefined || !UNITS.has(after.core.toLowerCase());
 }
 
-/** The half-open range of the ORIGINAL text holding a price word and its figure, or undefined. */
-export function findBareFigure(input: string): { start: number; end: number } | undefined {
-  const normalised = normaliseForMoneyScan(input, new Set(letterFormsIn(input)));
+/** The text without the marks that stand for an invisible character inside a word. */
+function joined({ text, starts, ends }: NormalisedText): NormalisedText {
+  if (!text.includes(INVISIBLE_MARK)) return { text, starts, ends };
+  const kept = Array.from({ length: text.length }, (_, at) => at).filter(
+    (at) => text[at] !== INVISIBLE_MARK,
+  );
+  return {
+    text: kept.map((at) => text[at]).join(''),
+    starts: kept.map((at) => starts[at] ?? 0),
+    ends: kept.map((at) => ends[at] ?? 0),
+  };
+}
+
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
+
+/**
+ * An invisible character may hide inside a word or stand for a space, so the text is read both
+ * ways. Spaces replace it unit for unit, which keeps every position.
+ */
+function readingsOf(input: string): readonly NormalisedText[] {
+  const forms = new Set(letterFormsIn(input));
+  const spaced = input.replace(INVISIBLE, (mark) => ' '.repeat(mark.length));
+  const asWritten = joined(normaliseForMoneyScan(input, forms));
+  return spaced === input ? [asWritten] : [asWritten, normaliseForMoneyScan(spaced, forms)];
+}
+
+function findIn(normalised: NormalisedText): { start: number; end: number } | undefined {
   const tokens = tokensOf(normalised.text);
   for (const [at, word] of tokens.entries()) {
     if (word.endsSentence || !isPriceWord(word.core)) continue;
@@ -94,10 +134,20 @@ export function findBareFigure(input: string): { start: number; end: number } | 
       if (figure === undefined || before === undefined) break;
       if (isPrice(before, figure, tokens[next + 1])) {
         const start = normalised.starts[word.start] ?? 0;
-        return { start, end: normalised.ends[figure.end - 1] ?? input.length };
+        return { start, end: normalised.ends[figure.end - 1] ?? start };
       }
       if (figure.endsSentence) break;
     }
+  }
+  return undefined;
+}
+
+/** The half-open range of the ORIGINAL text holding a price word and its figure, or undefined. */
+export function findBareFigure(input: string): { start: number; end: number } | undefined {
+  for (const reading of readingsOf(input)) {
+    if (!/\d/.test(reading.text)) continue;
+    const found = findIn(reading);
+    if (found !== undefined) return found;
   }
   return undefined;
 }
