@@ -88,7 +88,7 @@ const stored = async (id: string): Promise<unknown[]> =>
         where v.submittal_id = $1`,
       [id],
     )
-  ).rows;
+  ).rows as unknown[];
 
 const titleBlock = (severity: 'block' | 'warn'): PrecheckSetting => ({
   checkKey: 'title_block_present',
