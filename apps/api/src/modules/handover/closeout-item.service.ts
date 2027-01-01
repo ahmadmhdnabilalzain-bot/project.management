@@ -226,6 +226,9 @@ export class CloseoutItemService {
     }
     await this.note(tx, caller, 'closeout_item.updated', item.id, {
       fields: Object.keys(input),
+      ...(fields.disciplineCode === undefined || fields.disciplineCode === item.disciplineCode
+        ? {}
+        : { discipline: { from: item.disciplineCode, to: fields.disciplineCode } }),
       ...(moves ? { provider: { from: item.ownerOrgId, to: providerOrgId } } : {}),
     });
     return this.reread(tx, item.id, context);
