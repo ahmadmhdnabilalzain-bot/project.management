@@ -17,26 +17,29 @@ export function transmittalSheetFiles(database: Database): AttachableRecordType 
     recordClass: 'GRT',
     parentViewPermission: 'transmittal:view',
     parentWritePermission: 'transmittal:create',
-    resolve: async ({ tenantId, projectId, partyOrgId }, id) => {
-      if (partyOrgId === undefined) return undefined;
+    // A person's discipline and location limits are those of everything the sheet lists.
+    resolve: async ({ tenantId, projectId, partyOrgId, principal }, id) => {
+      if (partyOrgId === undefined || principal === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
         const [row] = await tx
           .select({ ownerOrgId: transmittals.ownerOrgId })
           .from(transmittals)
           .where(and(eq(transmittals.projectId, projectId), eq(transmittals.id, id)));
-        return row === undefined
-          ? undefined
-          : { tenantId, projectId, id, ownerOrgId: row.ownerOrgId, assignedOrgId: partyOrgId };
-      });
-    },
-    // A person's discipline and location limits are those of what the sheet lists.
-    mayReadFile: async ({ tenantId, projectId, partyOrgId, principal }, fileId) => {
-      if (partyOrgId === undefined || principal === undefined) return false;
-      return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
-        const recordId = await repository.recordOfSheet(tx, fileId);
-        if (recordId === undefined) return false;
-        const records = await repository.itemScopes(tx, [recordId]);
-        return transmittalAccess(principal, projectId).mayView(records);
+        if (row === undefined) return undefined;
+        const records = await repository.itemScopes(tx, [id]);
+        if (!transmittalAccess(principal, projectId).mayView(records)) return undefined;
+        // Every listed record passed. The attachment rules judge one trade and area, so they
+        // are given those of one that did: without any, a limited person is refused outright.
+        const { disciplineCode = null, locationPath = null } = records[0] ?? {};
+        return {
+          tenantId,
+          projectId,
+          id,
+          ownerOrgId: row.ownerOrgId,
+          assignedOrgId: partyOrgId,
+          ...(disciplineCode === null ? {} : { discipline: disciplineCode }),
+          ...(locationPath === null ? {} : { locationPath }),
+        };
       });
     },
     admitFile: () => Promise.resolve(undefined),

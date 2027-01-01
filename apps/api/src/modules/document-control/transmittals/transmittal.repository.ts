@@ -123,15 +123,6 @@ export class TransmittalRepository {
       .where(inArray(transmittalItems.transmittalId, [...ids]));
   }
 
-  /** The transmittal a sheet was made for. */
-  async recordOfSheet(tx: TenantTransaction, fileId: string): Promise<string | undefined> {
-    const [job] = await tx
-      .select({ recordId: grtDocumentRenderJobs.recordId })
-      .from(grtDocumentRenderJobs)
-      .where(eq(grtDocumentRenderJobs.resultAttachmentId, fileId));
-    return job?.recordId;
-  }
-
   /** The made sheet of a transmittal, null until the worker has made it. */
   async sheetOf(tx: TenantTransaction, id: string): Promise<string | null> {
     const [job] = await tx
