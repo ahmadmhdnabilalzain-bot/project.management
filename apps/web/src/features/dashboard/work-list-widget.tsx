@@ -1,0 +1,114 @@
+import { workListWidgetSchema, type DashboardWidget, type WorkListWidget } from '@pm/contracts';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { WidgetFrame } from '../../components/widgets/widget-frame';
+import { useFormatters } from '../../i18n/use-formatters';
+import { useLanguage } from '../../i18n/use-language';
+import { useNow } from '../../i18n/use-now';
+import { useSignedInUser } from '../auth/session-context';
+import { useOpensScreen } from '../notifications/opens-screen';
+import { groupOf } from './work-groups';
+import { WorkRow } from './work-row';
+import { useWidgetData } from './widget-queries';
+
+/** What differs between the two lists of work. */
+const WORK_LISTS = {
+  W01: { empty: 'work.emptyTitle', waitsForReader: true, allAt: '/my-work' },
+  W02: { empty: 'board.companyEmpty', waitsForReader: false, allAt: undefined },
+} as const;
+
+export type WorkListId = keyof typeof WORK_LISTS;
+
+export const isWorkList = (id: string): id is WorkListId => Object.hasOwn(WORK_LISTS, id);
+
+export interface WorkListWidgetCardProps {
+  readonly widget: DashboardWidget & { readonly id: WorkListId };
+  readonly projectId: string;
+}
+
+/** My Work, or the ball in the company's court. It loads, fails and is tried again on its own. */
+export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProps) {
+  const { t } = useTranslation('dashboard');
+  const language = useLanguage();
+  const format = useFormatters();
+  const now = useNow();
+  const opensScreen = useOpensScreen();
+  const read = useWidgetData(useSignedInUser(), projectId, widget.id, language);
+  const { empty, waitsForReader, allAt } = WORK_LISTS[widget.id];
+  const title = widget.title[language];
+  const retry = () => void read.retry();
+
+  // The server held the answer against this schema; the type is all that is taken from it here.
+  const list: WorkListWidget | undefined =
+    read.data?.status === 'ready' ? workListWidgetSchema.safeParse(read.data.data).data : undefined;
+
+  if (!list) {
+    return read.isPending ? (
+      <WidgetFrame title={title} status="loading" loadingLabel={t('board.loading', { title })} />
+    ) : (
+      <WidgetFrame
+        title={title}
+        status="error"
+        errorTitle={t('board.widgetFailed')}
+        {...(read.error ? { error: read.error } : {})}
+        onRetry={retry}
+      />
+    );
+  }
+  if (list.items.length === 0) {
+    return <WidgetFrame title={title} status="empty" emptyTitle={t(empty)} />;
+  }
+
+  const computedAt = read.data?.status === 'ready' ? read.data.meta.computedAt : undefined;
+  return (
+    <WidgetFrame
+      title={title}
+      status="ready"
+      isWaiting={waitsForReader}
+      onRetry={retry}
+      {...(computedAt === undefined
+        ? {}
+        : {
+            freshness: {
+              staleness: read.isError ? ('failed' as const) : ('fresh' as const),
+              updatedLabel: t('board.updated', { at: format.dateTime(new Date(computedAt)) }),
+              warning: t('board.outOfDate'),
+              retryLabel: t('board.retry'),
+            },
+          })}
+    >
+      <div className="@container">
+        <ul>
+          {list.items.map((item) => (
+            <WorkRow
+              key={`${item.recordId}:${item.kind}`}
+              item={{
+                id: `${item.recordId}:${item.kind}`,
+                kind: item.kind,
+                dueAt: item.dueAt,
+                record: {
+                  title: item.title,
+                  typeLabel: item.typeLabel,
+                  reference: item.reference,
+                  deepLink: item.link,
+                },
+              }}
+              group={groupOf(item, now)}
+              canOpen={opensScreen(item.link)}
+            />
+          ))}
+        </ul>
+      </div>
+      {list.hasMore && (
+        <p className="mt-3 flex flex-wrap gap-x-3 text-sm text-text-muted">
+          <span>{t('board.firstOnly', { count: list.items.length })}</span>
+          {allAt && (
+            <Link to={allAt} className="text-accent-text underline underline-offset-4">
+              {t('board.allMyWork')}
+            </Link>
+          )}
+        </p>
+      )}
+    </WidgetFrame>
+  );
+}

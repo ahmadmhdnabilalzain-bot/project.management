@@ -255,3 +255,11 @@ export function ExpandIcon({ className = small }: IconProps) {
     </Svg>
   );
 }
+
+export function DashboardIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />
+    </Svg>
+  );
+}

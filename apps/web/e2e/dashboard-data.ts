@@ -1,0 +1,65 @@
+import { type Page } from '@playwright/test';
+import { PROJECT } from './support';
+
+const card = (id: string, en: string, ar: string, status: 'ready' | 'not_built') => ({
+  id,
+  version: 2,
+  class: 'list',
+  title: { en, ar },
+  status,
+});
+
+const WIDGETS = [
+  card('W01', 'My Work', 'أعمالي', 'ready'),
+  card('W02', 'Ball in court', 'الطرف المسؤول عن الإجراء التالي', 'ready'),
+  card('W06', 'Submittals status', 'حالة طلبات الاعتماد', 'not_built'),
+  card('W05', 'Open RFIs', 'طلبات المعلومات المفتوحة', 'not_built'),
+  card('W22', 'Meetings and actions', 'الاجتماعات والإجراءات', 'not_built'),
+];
+
+const row = (number: number, title: string, dueAt: string | null, overdue = false) => ({
+  recordId: `0190c7a1-0000-7000-8000-${String(number).padStart(12, '0')}`,
+  recordType: 'submittal',
+  kind: 'consultantReview',
+  typeLabel: 'Submittal',
+  reference: `MT1-MAS-${String(number).padStart(4, '0')}`,
+  title,
+  status: 'in_review',
+  dueAt,
+  overdue,
+  link: `/projects/${PROJECT.projectId}/document-control/submittals/0190c7a1-0000-7000-8000-${String(number).padStart(12, '0')}`,
+});
+
+const LISTS: Record<string, { items: ReturnType<typeof row>[]; hasMore: boolean }> = {
+  W01: {
+    items: [
+      row(1, 'Lobby floor stone', '2000-01-01T06:00:00.000000Z', true),
+      row(2, 'Curtain wall mock-up', '2099-01-01T06:00:00.000000Z'),
+    ],
+    hasMore: true,
+  },
+  W02: { items: [row(3, 'Chilled water pipe supports', null)], hasMore: false },
+};
+
+/** Answers the dashboard's routes. Call it after `signIn`: the later route wins. */
+export async function serveDashboard(page: Page): Promise<void> {
+  const base = `/api/v1/projects/${PROJECT.projectId}`;
+  await page.route(
+    (url) =>
+      url.pathname.startsWith(`${base}/dashboards/`) || url.pathname.startsWith(`${base}/widgets/`),
+    (route) => {
+      const path = new URL(route.request().url()).pathname.slice(base.length);
+      if (path === '/dashboards/default') return route.fulfill({ json: { widgets: WIDGETS } });
+      const widgetId = path.split('/')[2] ?? '';
+      return route.fulfill({
+        json: {
+          widgetId,
+          widgetVersion: 2,
+          status: 'ready',
+          data: LISTS[widgetId],
+          meta: { source: 'live', computedAt: '2026-12-22T10:00:00.000Z', durationMs: 4 },
+        },
+      });
+    },
+  );
+}

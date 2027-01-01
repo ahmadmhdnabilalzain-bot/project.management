@@ -23,8 +23,19 @@ const VERBS: Readonly<Record<WorkKind, ParseKeys<'dashboard'>>> = {
 /** Where the title goes in the sentence, so that it can be given a direction of its own. */
 const HERE = '\u0000';
 
+/** What a row says of one item: the part of a work item that a widget holds too. */
+export type WorkRowItem = Pick<WorkItemResponse, 'id' | 'kind' | 'dueAt'> & {
+  readonly record: Pick<
+    WorkItemResponse['record'],
+    'title' | 'typeLabel' | 'reference' | 'deepLink'
+  > & {
+    /** Left out on a page that is already about one project. */
+    readonly projectName?: string;
+  };
+};
+
 export interface WorkRowProps {
-  readonly item: WorkItemResponse;
+  readonly item: WorkRowItem;
   readonly group: WorkGroup;
   /** Whether this build has a screen for the record. */
   readonly canOpen: boolean;
@@ -73,8 +84,12 @@ export function WorkRow({ item, group, canOpen }: WorkRowProps) {
           {record.typeLabel}
           {' · '}
           <bdi>{record.reference}</bdi>
-          {' · '}
-          <bdi>{record.projectName}</bdi>
+          {record.projectName !== undefined && (
+            <>
+              {' · '}
+              <bdi>{record.projectName}</bdi>
+            </>
+          )}
         </p>
       </div>
       <p className="shrink-0 text-sm">

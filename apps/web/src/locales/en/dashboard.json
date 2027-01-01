@@ -53,5 +53,23 @@
   "home": {
     "title": "Choose a project",
     "failed": "Your projects could not be loaded"
+  },
+  "board": {
+    "title": "Dashboard",
+    "intro": "What this project asks of you and your company.",
+    "failed": "The dashboard could not be loaded",
+    "loading": "Loading {{title}}…",
+    "widgetFailed": "This part could not be loaded",
+    "updated": "Updated {{at}}",
+    "outOfDate": "This may be out of date",
+    "retry": "Try again",
+    "firstOnly": "The first {{count}} are shown.",
+    "allMyWork": "All my work",
+    "companyEmpty": "Nothing waits for your company",
+    "notBuiltTitle": "Not on this page yet",
+    "notBuiltBody": "These parts are planned for your dashboard and are not built. No figures are shown for them.",
+    "reload": "Reload the page to see this part.",
+    "emptyTitle": "Nothing is on your dashboard",
+    "emptyBody": "Your role on this project has no dashboard parts."
   }
 }

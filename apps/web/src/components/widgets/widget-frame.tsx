@@ -60,6 +60,8 @@ export type WidgetFrameProps = FrameBase &
     | {
         readonly status: 'ready';
         readonly freshness?: WidgetFreshness;
+        /** What is listed waits for the reader. */
+        readonly isWaiting?: boolean;
         /** Retry for the failed-recompute state, where the last good value stays on screen. */
         readonly onRetry?: () => void;
         readonly children: ReactNode;
@@ -114,6 +116,7 @@ export function WidgetFrame(props: WidgetFrameProps) {
       title={props.title}
       headingLevel={headingLevel}
       actions={props.actions}
+      isWaiting={props.status === 'ready' && props.isWaiting === true}
       className={cx('flex flex-col', props.className)}
     >
       <div style={{ minBlockSize: minHeight }} aria-busy={props.status === 'loading'}>
