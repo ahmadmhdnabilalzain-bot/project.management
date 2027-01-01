@@ -12,8 +12,10 @@ const card = (id: string, en: string, ar: string, status: 'ready' | 'not_built')
 const WIDGETS = [
   card('W01', 'My Work', 'أعمالي', 'ready'),
   card('W02', 'Ball in court', 'الطرف المسؤول عن الإجراء التالي', 'ready'),
-  card('W06', 'Submittals status', 'حالة طلبات الاعتماد', 'not_built'),
-  card('W05', 'Open RFIs', 'طلبات المعلومات المفتوحة', 'not_built'),
+  card('W06', 'Submittals status', 'حالة طلبات الاعتماد', 'ready'),
+  card('W05', 'Open RFIs', 'طلبات المعلومات المفتوحة', 'ready'),
+  card('W32', 'Approval queue', 'قائمة الاعتماد', 'ready'),
+  card('W27', 'Drawing register status', 'حالة سجل المخططات', 'ready'),
   card('W22', 'Meetings and actions', 'الاجتماعات والإجراءات', 'not_built'),
 ];
 
@@ -53,6 +55,19 @@ const LISTS: Record<string, { items: Row[]; hasMore: boolean }> = {
   },
 };
 
+const figures = (value: number, entries: Record<string, number>) => ({
+  value,
+  figures: Object.entries(entries).map(([key, each]) => ({ key, value: each })),
+});
+
+const ANSWERS: Record<string, unknown> = {
+  ...LISTS,
+  W05: figures(7, { awaitingAnswer: 4, clarification: 1, answered: 2, overdue: 2 }),
+  W06: figures(12, { sentBack: 3, approved: 41, reviewLate: 0 }),
+  W27: figures(1284, { published: 1102, inProgress: 96 }),
+  W32: LISTS['W01'],
+};
+
 /** Answers the dashboard's routes. Call it after `signIn`: the later route wins. */
 export async function serveDashboard(page: Page): Promise<void> {
   const base = `/api/v1/projects/${PROJECT.projectId}`;
@@ -68,7 +83,7 @@ export async function serveDashboard(page: Page): Promise<void> {
           widgetId,
           widgetVersion: 2,
           status: 'ready',
-          data: LISTS[widgetId],
+          data: ANSWERS[widgetId],
           meta: { source: 'live', computedAt: '2026-12-22T10:00:00.000Z', durationMs: 4 },
         },
       });

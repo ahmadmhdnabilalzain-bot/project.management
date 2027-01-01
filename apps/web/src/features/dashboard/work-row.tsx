@@ -36,10 +36,12 @@ export interface WorkRowProps {
   readonly group: WorkGroup;
   /** Whether this build has a screen for the record. */
   readonly canOpen: boolean;
+  /** Whether the row also counts the days to its date, or past it. */
+  readonly showsClock?: boolean;
 }
 
 /** One thing to do: the verb and what it is about, then which record, then by when. */
-export function WorkRow({ item, group, canOpen }: WorkRowProps) {
+export function WorkRow({ item, group, canOpen, showsClock = false }: WorkRowProps) {
   const { t } = useTranslation('dashboard');
   const { record } = item;
   const [before, after] = t(VERBS[item.kind], { title: HERE }).split(HERE);
@@ -51,6 +53,7 @@ export function WorkRow({ item, group, canOpen }: WorkRowProps) {
       dueAt={item.dueAt}
       link={record.deepLink}
       canOpen={canOpen}
+      showsClock={showsClock}
       name={
         <>
           {before}

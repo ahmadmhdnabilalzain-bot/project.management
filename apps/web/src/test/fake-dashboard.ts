@@ -3,6 +3,7 @@ import {
   getDefaultDashboardRoute,
   getWidgetDataRoute,
   type DashboardWidget,
+  type RegisterWidget,
   type RouteContract,
   type WorkListWidget,
 } from '@pm/contracts';
@@ -53,7 +54,7 @@ export function testCourtRow(
 
 export interface FakeDashboard {
   widgets: DashboardWidget[];
-  lists: Partial<Record<string, WorkListWidget | BallInCourtWidget>>;
+  lists: Partial<Record<string, WorkListWidget | BallInCourtWidget | RegisterWidget>>;
   /** By operation id, or by widget id for one widget's data. */
   failures: Partial<Record<string, Error>>;
 }

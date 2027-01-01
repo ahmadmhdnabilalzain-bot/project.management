@@ -221,6 +221,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
   'modules/payment-claims/demo-seed.ts',
+  // The register widgets of the dashboard: the principal's organisation on the route's project, as
+  // the registers themselves bind it; it reads, and writes nothing.
+  'modules/document-control/register-figures.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -367,6 +370,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Binds the organisation of the principal for a register widget, never one from the request.
+  'modules/document-control/register-figures.ts',
 ];
 
 /**

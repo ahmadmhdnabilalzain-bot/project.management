@@ -5,6 +5,7 @@ import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../compon
 import { useLanguage } from '../../i18n/use-language';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useSignedInUser } from '../auth/session-context';
+import { isRegisterWidget, RegisterWidgetCard } from './register-widget-card';
 import { useDashboard } from './widget-queries';
 import { isWorkList, WorkListWidgetCard } from './work-list-widget';
 
@@ -54,11 +55,13 @@ function Widgets({
     <div className="grid items-start gap-8 xl:grid-cols-2">
       {built.map((widget) => {
         const { id } = widget;
-        return isWorkList(id) ? (
-          <WorkListWidgetCard key={id} widget={{ ...widget, id }} projectId={projectId} />
-        ) : (
-          <UnknownWidget key={id} widget={widget} />
-        );
+        if (isWorkList(id)) {
+          return <WorkListWidgetCard key={id} widget={{ ...widget, id }} projectId={projectId} />;
+        }
+        if (isRegisterWidget(id)) {
+          return <RegisterWidgetCard key={id} widget={{ ...widget, id }} projectId={projectId} />;
+        }
+        return <UnknownWidget key={id} widget={widget} />;
       })}
     </div>
   );
