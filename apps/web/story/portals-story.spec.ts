@@ -66,6 +66,8 @@ async function visit(browser: Browser, language: Language, width: number, asked:
   await page.goto('/sign-in');
   if (language === 'ar') {
     await page.getByRole('button', { name: /Switch language to/ }).click();
+    // Arabic loads on demand: the choice is kept once it has been applied.
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   }
   await page.goto(asked);
   const words = WORDS[language];

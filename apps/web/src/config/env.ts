@@ -22,12 +22,20 @@ const envSchema = z.object({
   VITE_DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES, {
     error: 'is required and must be one of: local, demo, production',
   }),
+  /**
+   * `true` only where the sign-in service shows one card per person (the hosted demo's realm):
+   * that card is the choice of party, so the app asks for none before it.
+   */
+  VITE_SIGN_IN_CARDS: z
+    .enum(['true', 'false'], { error: 'must be true or false' })
+    .default('false'),
 });
 
 export interface AppConfig {
   /** Path prefix for API calls, without a trailing slash (may be empty). */
   readonly apiBasePath: string;
   readonly deploymentProfile: DeploymentProfile;
+  readonly hasSignInCards: boolean;
 }
 
 /** Defaults for the local docker-compose stack. Applied in development builds only. */
@@ -72,6 +80,7 @@ export function loadConfig(
   return {
     apiBasePath: result.data.VITE_API_BASE_PATH,
     deploymentProfile: result.data.VITE_DEPLOYMENT_PROFILE,
+    hasSignInCards: result.data.VITE_SIGN_IN_CARDS === 'true',
   };
 }
 

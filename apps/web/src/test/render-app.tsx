@@ -20,6 +20,7 @@ export interface RenderAppOptions extends FakeServer {
   /** Answers the routes that are not about sign-in or projects. */
   readonly apiClient?: ApiClient;
   readonly deploymentProfile?: DeploymentProfile;
+  readonly hasSignInCards?: boolean;
   /** Modules the installation has switched off. `null`: let the app ask `apiClient`. */
   readonly disabledModules?: readonly string[] | null;
 }
@@ -36,6 +37,7 @@ export async function renderApp(options: RenderAppOptions = {}) {
     language = 'en',
     apiClient = unusedApiClient,
     deploymentProfile,
+    hasSignInCards = false,
     disabledModules = [],
     ...server
   } = options;
@@ -62,7 +64,7 @@ export async function renderApp(options: RenderAppOptions = {}) {
 
   const view = render(
     <AuthPlatformProvider
-      platform={{ apiBasePath: '/api', assign, storage: sessionStorage, stepUp }}
+      platform={{ apiBasePath: '/api', assign, storage: sessionStorage, stepUp, hasSignInCards }}
     >
       <AppServices
         i18n={i18n}

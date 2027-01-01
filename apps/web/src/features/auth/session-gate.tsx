@@ -2,7 +2,6 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
-import { useDeploymentProfile } from '../../config/deployment-profile';
 import { removeAllDrafts } from '../submittals/signing/draft-storage';
 import { describeError, logger } from '../../observability/logger';
 import { useIsStatusPage } from '../../shell/use-is-status-page';
@@ -101,10 +100,8 @@ function SendToSignIn({
 }: {
   readonly reason: Extract<SessionState, { signedIn: false }>['reason'];
 }) {
-  const { apiBasePath, assign, storage } = useAuthPlatform();
+  const { apiBasePath, assign, storage, hasSignInCards = false } = useAuthPlatform();
   const router = useRouter();
-  // A demo's sign-in service shows one card per person: that pick is the party, so no page before it.
-  const isDemo = useDeploymentProfile() === 'demo';
   const location = useRouterState({ select: (state) => state.location.href });
   // Decided once per visit, so a re-render cannot turn the first redirect into a "loop".
   const [isLooping] = useState(
@@ -125,7 +122,8 @@ function SendToSignIn({
         });
         return;
       }
-      if (isDemo) {
+      // One card per person is the choice of party: no page of our own before it.
+      if (hasSignInCards) {
         markSentToSignIn(storage, Date.now());
         assign(loginUrl(apiBasePath, returnTo));
         return;

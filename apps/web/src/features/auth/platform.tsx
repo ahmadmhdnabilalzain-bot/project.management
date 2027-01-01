@@ -9,6 +9,8 @@ export interface AuthPlatform {
   readonly assign: (url: string) => void;
   /** Remembers that sign-in was just started (see `redirect-guard.ts`). */
   readonly storage: Storage;
+  /** The sign-in service shows one card per person, which is their choice of party. */
+  readonly hasSignInCards?: boolean;
   /** Actions waiting for a fresh sign-in. */
   readonly stepUp: StepUpRequests;
 }
