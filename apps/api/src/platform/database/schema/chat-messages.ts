@@ -19,7 +19,12 @@ import {
 import { tenantIdColumn, tenantPolicy } from './common.js';
 import { currentParticipantId, currentUserId } from './current-scope.js';
 import { chatConversations } from './chat.js';
-import { definerRead, membershipPolicies, tenantProjectScope } from './chat-policies.js';
+import {
+  definerRead,
+  historyWindow,
+  membershipPolicies,
+  tenantProjectScope,
+} from './chat-policies.js';
 import { users } from './users.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -114,6 +119,7 @@ export const chatMessages = pgTable(
     }),
     tenantProjectScope(t),
     definerRead('chat_message_pm_chat_read', t),
+    historyWindow(sql`chat_seq_shown(${t.conversationId}, ${t.seq})`),
     ...membershipPolicies(
       sql`chat_is_member(${t.conversationId})`,
       sql`chat_is_member(${t.conversationId}) and ${t.senderUserId} = ${currentUserId} and ${t.senderParticipantId} = ${currentParticipantId}`,
@@ -154,6 +160,9 @@ export const chatMessageRevisions = pgTable(
     }),
     tenantProjectScope(t),
     definerRead('chat_message_revision_pm_chat_read', t),
+    historyWindow(
+      sql`exists (select 1 from ${chatMessages} where ${chatMessages.tenantId} = ${t.tenantId} and ${chatMessages.id} = ${t.messageId})`,
+    ),
     ...membershipPolicies(
       sql`chat_is_member(${t.conversationId})`,
       sql`chat_is_member(${t.conversationId})`,

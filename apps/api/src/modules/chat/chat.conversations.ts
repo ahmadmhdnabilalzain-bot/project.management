@@ -6,6 +6,7 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { chatNotFound, chatTargetInvalid, partyNotReachable } from './chat.errors.js';
+import { hiddenPeriods, isShown, unreadIn } from './chat.history.js';
 import { newDirectMessageLimits, takeFromLimits } from './chat.limits.js';
 import type { ChatViewer } from './chat.model.js';
 import { callerParty, partyOf } from './chat.reach.js';
@@ -124,10 +125,10 @@ export interface ConversationPage {
 }
 
 function describe(row: MyConversation): ChatConversation {
-  const { conversation, lastReadSeq, counterpart } = row;
+  const { conversation, lastReadSeq, counterpart, history } = row;
   const isDm = conversation.kind === 'dm';
   const lastSeq = conversation.nextSeq - 1;
-  const unread = lastSeq - lastReadSeq;
+  const unread = unreadIn(history, lastReadSeq, lastSeq);
   return {
     id: conversation.id,
     kind: isDm ? 'dm' : 'channel',
@@ -136,11 +137,14 @@ function describe(row: MyConversation): ChatConversation {
     readOnly:
       conversation.state !== 'open' || !(isDm ? counterpart?.live === true : row.takesMyWriting),
     lastSeq,
-    lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
+    lastMessageAt: isShown(history, lastSeq)
+      ? (conversation.lastMessageAt?.toISOString() ?? null)
+      : null,
     lastReadSeq,
     unread: Math.min(unread, CHAT_UNREAD_CAP),
     unreadCapped: unread > CHAT_UNREAD_CAP,
     lastChangeNo: conversation.nextChangeNo - 1,
+    hidden: hiddenPeriods(history),
   };
 }
 

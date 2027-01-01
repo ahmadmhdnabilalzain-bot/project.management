@@ -19,7 +19,7 @@ import { newChannelLimits, takeFromLimits } from './chat.limits.js';
 import type { ChatViewer } from './chat.model.js';
 import { membersAsPeople, peopleWhoChat, type ProjectPerson } from './chat.people.js';
 import { callerParty, partyOf } from './chat.reach.js';
-import { findMine } from './chat.repository.js';
+import { findMine, lockConversation } from './chat.repository.js';
 
 export interface ChannelDeps {
   readonly conversations: ChatConversations;
@@ -114,6 +114,9 @@ export class ChatChannels {
     viewer: ChatViewer,
     conversationId: string,
   ): Promise<void> {
+    // A change of members reads the next message number: the same lock as a send, and first, so
+    // that neither waits on the other.
+    await lockConversation(tx, conversationId);
     const found = await findMine(tx, viewer, conversationId);
     if (found?.conversation.kind !== 'channel') throw chatNotFound();
   }

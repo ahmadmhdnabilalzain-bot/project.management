@@ -84,6 +84,16 @@ export type ChatMember = z.infer<typeof chatMemberSchema>;
 export const chatMemberListResponseSchema = z.object({ items: z.array(chatMemberSchema) });
 export type ChatMemberListResponse = z.infer<typeof chatMemberListResponseSchema>;
 
+/** Messages written while the reader's company was not in the channel: they are not shown. */
+export const chatHiddenPeriodSchema = z.object({
+  /** The first message shown after them. */
+  beforeSeq: z.number().int(),
+  /** When the company left; `null` when it had not yet joined. */
+  from: z.iso.datetime().nullable(),
+  to: z.iso.datetime(),
+});
+export type ChatHiddenPeriod = z.infer<typeof chatHiddenPeriodSchema>;
+
 export const chatConversationSchema = z.object({
   id: z.uuid(),
   kind: z.enum(CHAT_KINDS),
@@ -99,6 +109,8 @@ export const chatConversationSchema = z.object({
   unreadCapped: z.boolean(),
   /** Grows with every message, edit and deletion: ask for the messages changed since it. */
   lastChangeNo: z.number().int(),
+  /** Empty for a direct message and for a company that was there from the start. */
+  hidden: z.array(chatHiddenPeriodSchema),
 });
 export type ChatConversation = z.infer<typeof chatConversationSchema>;
 
