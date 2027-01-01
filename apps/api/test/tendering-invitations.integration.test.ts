@@ -135,14 +135,14 @@ describe('the runner of an owner tender', () => {
     async (who) => {
       const removed = await company('Closed Trading');
       await world.run(`update organisations set deleted_at = now() where id = $1`, [removed]);
-      const target = {
+      const targets: Record<string, string> = {
         nobody: randomUUID(),
         'the employer': await organisationOf(developer),
         'the runner itself': await organisationOf(consultant),
         'a removed company': removed,
-      }[who]!;
+      };
 
-      const response = await invite(consultant, await drafted(), target);
+      const response = await invite(consultant, await drafted(), targets[who] ?? '');
 
       expect(response.statusCode, response.body).toBe(422);
       expect(response.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
