@@ -61,6 +61,19 @@ export function may(
   return decide({ principal, permission, resource }).effect === 'allow';
 }
 
+/** As {@link may}, and for every place the answers name, not only the one the form is about. */
+export const mayAt = (
+  principal: Principal,
+  permission: Permission,
+  projectId: string,
+  record: SubmissionAttributes,
+  placePaths: readonly string[],
+): boolean =>
+  may(principal, permission, projectId, record) &&
+  placePaths.every((locationPath) =>
+    may(principal, permission, projectId, { ...record, locationPath }),
+  );
+
 /** The form says which kinds of company fill it in. */
 export const fillsIn = (principal: Principal, definition: FormDefinition): boolean =>
   definition.audience.parties.includes(principal.partyType);

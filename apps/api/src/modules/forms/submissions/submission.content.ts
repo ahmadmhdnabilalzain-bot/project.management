@@ -20,6 +20,8 @@ export interface CheckedContent {
   /** The node the form is about, from its primary location answer. */
   readonly locationNodeId: string | null;
   readonly locationPath: string | null;
+  /** Every place any answer names, the primary one included. */
+  readonly placePaths: readonly string[];
   readonly files: readonly { readonly id: string; readonly sha256: string; fileName: string }[];
 }
 
@@ -73,7 +75,7 @@ export class SubmissionContent {
     projectId: string,
     definition: CompiledForm['definition'],
     values: Answers,
-  ): Promise<Pick<CheckedContent, 'locationNodeId' | 'locationPath'>> {
+  ): Promise<Pick<CheckedContent, 'locationNodeId' | 'locationPath' | 'placePaths'>> {
     const chosen = answerLocations(definition, values);
     // Pins have no check of their own here yet.
     if (chosen.some((one) => one.drawingPinId !== undefined)) throw badReference('drawing pin');
@@ -84,6 +86,7 @@ export class SubmissionContent {
     return {
       locationNodeId: primary,
       locationPath: primary === null ? null : (paths.get(primary) ?? null),
+      placePaths: [...paths.values()],
     };
   }
 

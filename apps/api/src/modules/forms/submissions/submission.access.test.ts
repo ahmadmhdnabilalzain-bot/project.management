@@ -1,6 +1,6 @@
 import type { Principal } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
-import { may } from './submission.access.js';
+import { may, mayAt } from './submission.access.js';
 
 const PROJECT = '00000000-0000-4000-8000-0000000000aa';
 const limited = {
@@ -30,6 +30,14 @@ const submit = (locationPath: string | null, placeDue?: boolean) =>
 describe('a person limited to a trade and to a place', () => {
   it('submits_a_form_that_asks_for_no_place', () => {
     expect(submit(null, false)).toBe(true);
+  });
+
+  it('names_no_place_outside_their_limit_in_any_answer', () => {
+    const save = (paths: readonly string[]) =>
+      mayAt(limited, 'form_submission:edit', PROJECT, { ...own, locationPath: null }, paths);
+    expect(save([])).toBe(true);
+    expect(save(['/B1/L1'])).toBe(true);
+    expect(save(['/B1', '/B2'])).toBe(false);
   });
 
   it('needs_one_of_their_places_where_the_form_asks_for_one', () => {

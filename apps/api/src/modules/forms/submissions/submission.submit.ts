@@ -23,9 +23,9 @@ import { CHALLENGES_PER_MINUTE } from '../../signatures/services/step-challenge.
 import { recentChallenges } from '../../signatures/signature-challenge.repository.js';
 import { SigningRateLimitedError } from '../../signatures/signature.errors.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { may } from './submission.access.js';
+import { may, mayAt } from './submission.access.js';
 import { asksForPlace, signatureFields } from './submission.answers.js';
-import type { SubmissionContent } from './submission.content.js';
+import type { CheckedContent, SubmissionContent } from './submission.content.js';
 import { badReference, locked, notAllowed, signatureNeeded } from './submission.errors.js';
 import type { SubmissionListRow } from './submission.repository.js';
 import type { SubmissionContext, SubmissionService } from './submission.service.js';
@@ -65,7 +65,8 @@ export class SubmissionSubmitService {
       const row = await this.submittable(tx, context, id, expectedRowVersion);
       const permission = this.signerPermission(context, row);
       if (permission === null) throw badReference('signature');
-      this.placed(context, row);
+      const answered = row.draftValues ?? {};
+      this.placed(context, row, await content.check(tx, row, answered, 'lock', clock.now()));
       // Everything the submission would be refused for is refused now.
       await signableSubmission(tx, content, row, clock.now());
       const authentication = await signing.authenticate(request, DEFAULT_SIGNING_ACR);
@@ -138,9 +139,9 @@ export class SubmissionSubmitService {
     const { submissions, content, signing, clock, logger } = this.dependencies;
     const { principal, projectId } = context;
     const before = await this.submittable(tx, context, id, expectedRowVersion);
-    this.placed(context, before);
     const at = clock.now();
     const checked = await content.check(tx, before, before.draftValues ?? {}, 'lock', at);
+    this.placed(context, before, checked);
     const permission = this.signerPermission(context, before);
     const signature = await this.sign(tx, context, id, permission, input, request);
     const revisionNo = before.revisionNo + 1;
@@ -176,9 +177,13 @@ export class SubmissionSubmitService {
   }
 
   /** A person limited to places submits only a form that names one of theirs. */
-  private placed({ principal, projectId }: SubmissionContext, row: SubmissionListRow): void {
+  private placed(
+    { principal, projectId }: SubmissionContext,
+    row: SubmissionListRow,
+    { placePaths }: CheckedContent,
+  ): void {
     const due = { ...row, placeDue: asksForPlace(row.document as FormDefinition) };
-    if (!may(principal, 'form_submission:submit', projectId, due)) throw notAllowed();
+    if (!mayAt(principal, 'form_submission:submit', projectId, due, placePaths)) throw notAllowed();
   }
 
   private async submittable(

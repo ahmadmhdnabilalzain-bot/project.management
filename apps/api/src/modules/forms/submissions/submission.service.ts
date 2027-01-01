@@ -22,7 +22,7 @@ import type { NumberingService } from '../../../platform/numbering/numbering.ser
 import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { may } from './submission.access.js';
+import { may, mayAt } from './submission.access.js';
 import { answerLocations, type Answers } from './submission.answers.js';
 import { assertTakesAnswers } from './submission.version.js';
 import { offeredForms } from './submission.offer.js';
@@ -101,7 +101,9 @@ export class SubmissionService {
     };
     const checked = await content.check(tx, source, input.values, 'draft', at);
     const attributes = { ownerOrgId: principal.orgId, locationPath: checked.locationPath };
-    if (!may(principal, 'form_submission:create', projectId, attributes)) throw notAllowed();
+    if (!mayAt(principal, 'form_submission:create', projectId, attributes, checked.placePaths)) {
+      throw notAllowed();
+    }
     const allocated = await numbering.allocateNumber(tx, { projectId, series: FORM_SERIES });
     // No `RETURNING`: the row is hidden even from its inserter until the originator grant exists.
     await tx.insert(formSubmissions).values({
@@ -198,7 +200,9 @@ export class SubmissionService {
       if (before.status !== 'draft') throw locked();
       const checked = await content.check(tx, before, values, 'draft', clock.now());
       const moved = { ...before, locationPath: checked.locationPath };
-      if (!may(principal, 'form_submission:edit', projectId, moved)) throw notAllowed();
+      if (!mayAt(principal, 'form_submission:edit', projectId, moved, checked.placePaths)) {
+        throw notAllowed();
+      }
       await this.write(tx, principal, id, {
         draftValues: checked.values,
         locationNodeId: checked.locationNodeId,
@@ -250,7 +254,7 @@ export class SubmissionService {
     const latest = (await repository.revisions(tx, id)).at(-1);
     if (latest === undefined) throw new Error(`Form ${id} under correction has no revision.`);
     const definition = before.document as FormDefinition;
-    const chosen = answerLocations(definition, latest.values as Answers);
+    const chosen = answerLocations(definition, latest.values);
     await this.write(tx, principal, id, {
       status: 'submitted',
       draftValues: null,
