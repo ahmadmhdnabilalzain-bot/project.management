@@ -178,6 +178,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.attachments.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/pins/pins.controller.ts',
+  // A scanned code: the reader's own seat on the project the code names, built by the shared seat
+  // reader from the session's tenant, person and company.
+  'modules/document-control/drawing-qr/drawing-qr.service.ts',
   'modules/document-control/register/demo-seed.ts',
   'modules/document-control/register/drawing-print.service.ts',
   // Issues published drawings to a company that became active: one scope per originating company,

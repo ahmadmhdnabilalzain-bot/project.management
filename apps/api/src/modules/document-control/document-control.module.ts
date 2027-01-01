@@ -1,7 +1,9 @@
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { DecideOptions } from '@pm/policy';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
 import { CalendarService, DrizzleCalendarSettings } from '../../platform/calendar/index.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
@@ -54,6 +56,9 @@ import { printFonts } from './register/print-fonts.js';
 import { printSlots } from './register/print-slots.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
+import { DrawingScanController } from './drawing-qr/drawing-qr.controller.js';
+import { DrawingScanService } from './drawing-qr/drawing-qr.service.js';
+import { seatReader } from '../platform/notifications/seat-reader.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
 import { ParticipationRepository } from '../auth-session/index.js';
 import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-approval.js';
@@ -109,6 +114,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   controllers: [
     CloseoutController,
     DrawingController,
+    DrawingScanController,
     LocationController,
     MarkupController,
     PinController,
@@ -234,6 +240,25 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           clock,
           webOrigin: config.auth?.publicOrigin,
         }),
+    },
+    {
+      provide: DrawingScanService,
+      inject: [Database, AuditWriter, PinoLogger, { token: AUTHZ_OPTIONS, optional: true }],
+      useFactory: (
+        database: Database,
+        audit: AuditWriter,
+        logger: PinoLogger,
+        policy?: DecideOptions,
+      ) => {
+        logger.setContext(DrawingScanService.name);
+        return new DrawingScanService({
+          database,
+          seatOf: seatReader(logger),
+          audit,
+          policy: policy ?? {},
+          logger,
+        });
+      },
     },
     {
       provide: WorkPackageChoices,
