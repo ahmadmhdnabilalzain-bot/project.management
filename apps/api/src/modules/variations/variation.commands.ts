@@ -2,7 +2,6 @@
  * The `POST` routes, at most once per key (conventions section 4), in one participant-scoped
  * transaction. A stored answer is a register row, which holds no amount.
  */
-import type { VariationDetail } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
 import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
@@ -47,7 +46,7 @@ export class VariationCommands {
   run(
     { caller, scope, headers }: VariationCommand,
     route: VariationRoute,
-    work: (tx: TenantTransaction) => Promise<VariationDetail>,
+    work: (tx: TenantTransaction) => Promise<{ readonly rowVersion: number }>,
   ): Promise<VariationCommandResult> {
     if (!this.decisions.may(caller, route.permission)) throw variationForbidden();
     const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');

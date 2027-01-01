@@ -28,6 +28,7 @@ import { meetingChangedV1 } from './site/meeting-changed.v1.js';
 import { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 import { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
 import { weatherObservedV1 } from './site/weather-observed.v1.js';
+import { eotClaimChangedV1 } from './variations/eot-claim-changed.v1.js';
 import { variationChangedV1 } from './variations/variation-changed.v1.js';
 import { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 import { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
@@ -75,6 +76,7 @@ export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js'
 export { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 export { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
 export { weatherObservedV1 } from './site/weather-observed.v1.js';
+export { eotClaimChangedV1 } from './variations/eot-claim-changed.v1.js';
 export { variationChangedV1 } from './variations/variation-changed.v1.js';
 export { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
@@ -120,6 +122,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   companyInvitationRenewedV1,
   weatherObservedV1,
   variationChangedV1,
+  eotClaimChangedV1,
   formVersionPublishedV1,
   workflowClosedV1,
   workflowReturnedV1,

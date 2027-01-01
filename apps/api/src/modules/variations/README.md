@@ -36,6 +36,22 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
   The database refuses the other moves (triggers `variations_keep_history` and
   `variations_guard_review`).
 
+## Extension of time (`eot/`, slice M13-4a part 1)
+
+The record of a claim for time: days, cause, notice and basis. Every party reads it once a notice
+is recorded or it is submitted; a draft is the raising company's alone. It holds no amount, only
+`has_cost`.
+
+`draft` → `notice_served` (shown from here) → `submitted`, or `withdrawn` before submission.
+
+- A submission needs days (1 to 3650) and a variation of the same contract that the other parties
+  can read and that was not withdrawn. A link to a hidden variation is hidden from them too.
+- The owner's acceptance is always asked for (fail closed): no policy can drop it yet.
+- Weather is refused as a ground (`WEATHER_GROUND_NOT_CONFIGURED`): no approval policy can offer
+  it yet (rule R-EOT-7).
+- Not built: delay event links (they need M04-5a), the determination and acceptance chain and the
+  entry in the contract-date ledger (part 2).
+
 ## Where to look
 
 | Question                            | File                                                                |

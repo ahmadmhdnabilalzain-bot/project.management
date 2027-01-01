@@ -15,6 +15,10 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { EotController } from './eot/eot.controller.js';
+import { EotReads } from './eot/eot.reads.js';
+import { EotRecords } from './eot/eot.records.js';
+import { EotService } from './eot/eot.service.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -32,9 +36,45 @@ import { VariationService } from './variation.service.js';
 /** Variations of a main contract (design `docs/design/variations-and-deviations.md`). */
 @Module({
   imports: [IdempotencyModule, WorkflowModule],
-  controllers: [VariationController, VariationMoneyController],
+  controllers: [VariationController, VariationMoneyController, EotController],
   providers: [
     VariationPriceStore,
+    {
+      provide: EotRecords,
+      inject: [AuditWriter],
+      useFactory: (audit: AuditWriter) => new EotRecords(audit, new Outbox({ clock: systemClock })),
+    },
+    // The claim's own decisions: the same rules, logged under its own record type.
+    {
+      provide: EotReads,
+      inject: [PinoLogger, { token: AUTHZ_OPTIONS, optional: true }],
+      useFactory: (logger: PinoLogger, policy?: DecideOptions) =>
+        new EotReads(new VariationDecisions(policy ?? {}, logger, 'eot_claim')),
+    },
+    {
+      provide: EotService,
+      inject: [
+        EotRecords,
+        NumberingService,
+        MoneyGuard,
+        PinoLogger,
+        { token: AUTHZ_OPTIONS, optional: true },
+      ],
+      useFactory: (
+        records: EotRecords,
+        numbering: NumberingService,
+        moneyGuard: MoneyGuard,
+        logger: PinoLogger,
+        policy?: DecideOptions,
+      ) =>
+        new EotService({
+          decisions: new VariationDecisions(policy ?? {}, logger, 'eot_claim'),
+          records,
+          numbering,
+          moneyGuard,
+          clock: systemClock,
+        }),
+    },
     {
       provide: VariationRecords,
       inject: [AuditWriter],

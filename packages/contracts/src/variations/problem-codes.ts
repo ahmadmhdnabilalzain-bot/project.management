@@ -5,6 +5,11 @@ export const VARIATION_PROBLEM_CODES = {
   variationAlreadyDecided: 'VARIATION_ALREADY_DECIDED',
   proposalIncomplete: 'PROPOSAL_INCOMPLETE',
   variationReviewerMissing: 'VARIATION_REVIEWER_MISSING',
+  eotBasisRequired: 'EOT_BASIS_REQUIRED',
+  eotDaysInvalid: 'EOT_DAYS_INVALID',
+  eotNotEditable: 'EOT_NOT_EDITABLE',
+  eotNoticeKept: 'EOT_NOTICE_KEPT',
+  weatherGroundNotConfigured: 'WEATHER_GROUND_NOT_CONFIGURED',
 } as const;
 
 export type VariationProblemCode =
