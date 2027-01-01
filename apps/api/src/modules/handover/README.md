@@ -5,14 +5,14 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 
 ## Where to look
 
-| To understand | Read |
-| --- | --- |
-| What may be done to an item, and by whom | `domain/item-rules.ts` |
-| The standard list | `domain/checklist.ts` |
-| Adding, changing, setting aside | `closeout-item.service.ts` |
-| A submission and its evidence | `closeout-submission.service.ts` |
+| To understand                                | Read                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------- |
+| What may be done to an item, and by whom     | `domain/item-rules.ts`                                            |
+| The standard list                            | `domain/checklist.ts`                                             |
+| Adding, changing, setting aside              | `closeout-item.service.ts`                                        |
+| A submission and its evidence                | `closeout-submission.service.ts`                                  |
 | The employer's attestations and the settings | `handover-attestation.service.ts`, `handover-settings.service.ts` |
-| Tables, checks and row security | `persistence/schema.ts` |
+| Tables, checks and row security              | `persistence/schema.ts`                                           |
 
 ## Rules that hold
 
@@ -25,6 +25,14 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   `platform/as-built/as-built-drawings.ts`, never copied. While the register is switched off, none
   can be linked.
 - No table holds an amount, and every typed text passes the money guard.
+- Every party reads the whole package: a discipline or place limit does not narrow
+  `closeout:view` or `toc:view`. It narrows every write, by the item's discipline.
+- A contractor does not choose who reviews its evidence, nor move its own due date. Every move of a
+  due date is kept on the item (`closeout_item_due_change`), because the audit log keeps digests.
+- The as-built drawings that count are the provider's own, which the reviewer holds a grant on.
+- A company that has left (no appointment stands; a suspended one has not left) has its item handed
+  to another by the host, with `closeout:approve` and nothing else changed.
+- Only the host changes the settings, whoever else holds `closeout:admin`.
 
 ## When something is refused
 

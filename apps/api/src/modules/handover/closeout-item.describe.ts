@@ -67,5 +67,12 @@ export async function describeDetail(
         name,
       })),
   }));
-  return { ...describeItem(item, context), rounds: told };
+  const moves = await repository.dueChangesOf(tx, item.id);
+  const dueChanges = moves.map((move) => ({
+    from: move.fromOn,
+    to: move.toOn,
+    changedBy: context.companies.named(move.changedOrgId),
+    changedAt: move.changedAt.toISOString(),
+  }));
+  return { ...describeItem(item, context), rounds: told, dueChanges };
 }

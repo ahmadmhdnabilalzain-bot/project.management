@@ -10,6 +10,7 @@ interface Appointment {
   readonly partyClass: string;
   readonly signsIn: boolean;
   readonly active: boolean;
+  readonly removed: boolean;
 }
 
 const REVIEWER_ORDER = ['lead_consultant', 'supervision_consultant'];
@@ -44,6 +45,7 @@ export class ProjectCompanies {
       partyClass: row.partyClass,
       signsIn: row.accessMode === 'user',
       active: row.status === 'active',
+      removed: row.status === 'removed',
     }));
     const names = new Map(
       rows.map(({ organisationId, name, nameAr }) => [
@@ -61,6 +63,11 @@ export class ProjectCompanies {
 
   isContractorSide(organisationId: string): boolean {
     return this.any(organisationId, (a) => CONTRACTOR_SIDE.includes(a.partyClass));
+  }
+
+  /** No appointment on the project stands any more. A suspended company has not left. */
+  hasLeft(organisationId: string): boolean {
+    return !this.any(organisationId, (a) => !a.removed);
   }
 
   /** A contractor that signs in: the only kind of company that submits an item. */

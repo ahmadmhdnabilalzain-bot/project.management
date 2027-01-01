@@ -31,7 +31,7 @@ describe('the files of a close-out item', () => {
   it('are as private as the item: its provider is what permission is decided on', async () => {
     stored('draft');
 
-    await expect(files.resolve(scope('rival'), 'i')).resolves.toMatchObject({
+    await expect(files.resolve(scope('rival'), 'i', 'write')).resolves.toMatchObject({
       ownerOrgId: 'provider',
     });
   });
@@ -39,7 +39,7 @@ describe('the files of a close-out item', () => {
   it('belong to no item that does not exist', async () => {
     vi.spyOn(repository, 'findItem').mockResolvedValue(undefined);
 
-    await expect(files.resolve(scope('provider'), 'i')).resolves.toBeUndefined();
+    await expect(files.resolve(scope('provider'), 'i', 'write')).resolves.toBeUndefined();
     await expect(files.takesFiles?.(scope('provider'), 'i')).resolves.toBe(false);
   });
 });

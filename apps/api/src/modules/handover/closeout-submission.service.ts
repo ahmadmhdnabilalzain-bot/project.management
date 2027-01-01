@@ -70,7 +70,7 @@ export class CloseoutSubmissionService {
     await this.deps.access.require(tx, caller, 'closeout:view');
     const item = await repository.findItem(tx, itemId, { lock: true });
     if (item === undefined) throw handoverNotFound();
-    await this.deps.access.require(tx, caller, 'closeout:submit', item.ownerOrgId);
+    await this.deps.access.require(tx, caller, 'closeout:submit', item);
     if (item.ownerOrgId !== caller.principal.orgId) throw handoverForbidden();
     if (!isEditable(item.status)) throw itemNotEditable();
     if (!input.priceFreeDeclared) throw priceFreeRequired();
@@ -79,7 +79,7 @@ export class CloseoutSubmissionService {
     const context = await itemContext(tx, caller, this.deps.access, this.deps.clock);
     const reviewer = item.reviewerOrgId ?? context.companies.defaultReviewer();
     if (reviewer === null || !context.companies.mayReview(reviewer)) throw noReviewer();
-    const files = await this.evidence(tx, caller, item, input);
+    const files = await this.evidence(tx, caller, item, reviewer, input);
 
     const roundNo = item.currentRoundNo + 1;
     const roundId = randomUUID();
@@ -130,6 +130,7 @@ export class CloseoutSubmissionService {
     tx: TenantTransaction,
     caller: HandoverCaller,
     item: StoredItem,
+    reviewerOrgId: string,
     input: SubmitCloseoutItem,
   ): Promise<Evidence[]> {
     const attachmentIds = [...new Set(input.attachmentIds)];
@@ -140,7 +141,10 @@ export class CloseoutSubmissionService {
     );
     if (uploaded.length !== attachmentIds.length) throw filesRequired();
 
-    const drawings = await this.deps.asBuilt.published(tx, caller.projectId, revisionIds);
+    const drawings = await this.deps.asBuilt.published(tx, caller.projectId, revisionIds, {
+      originatorOrgId: item.ownerOrgId,
+      readerOrgId: reviewerOrgId,
+    });
     if (drawings.length !== revisionIds.length) throw asBuiltRequired();
     if (item.category === 'as_built_drawing' && drawings.length === 0) throw asBuiltRequired();
     if (uploaded.length + drawings.length === 0) throw filesRequired();

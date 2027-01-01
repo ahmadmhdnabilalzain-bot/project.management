@@ -62,10 +62,17 @@ async function drawing(drawingType: 'as_built' | 'shop_drawing', publish: boolea
   return { revisionId: revision.id, number: created.ref, code: revision.code };
 }
 
-const published = (partyOrgId: string, ids: string[]) =>
+type Parties = Record<'originatorOrgId' | 'readerOrgId', string>;
+
+const published = (
+  partyOrgId: string,
+  ids: string[],
+  { originatorOrgId = IDS.contractor, readerOrgId = IDS.consultant }: Partial<Parties> = {},
+) =>
   fixture.database.withScope(
     { tenantId: IDS.tenantA, projectId: IDS.projectA1, partyOrgId },
-    (tx) => asBuiltDrawingSource.published(tx, IDS.projectA1, ids),
+    (tx) =>
+      asBuiltDrawingSource.published(tx, IDS.projectA1, ids, { originatorOrgId, readerOrgId }),
   );
 
 describe('the published as-built drawings', () => {
@@ -79,6 +86,18 @@ describe('the published as-built drawings', () => {
     ).resolves.toEqual([
       { revisionId: asBuilt.revisionId, name: `${asBuilt.number} ${asBuilt.code}` },
     ]);
+  });
+
+  it("offers only the named originator's drawings, and only those the reader was given", async () => {
+    const asBuilt = await drawing('as_built', true);
+    const ids = [asBuilt.revisionId];
+
+    await expect(
+      published(IDS.contractor, ids, { originatorOrgId: IDS.consultant }),
+    ).resolves.toEqual([]);
+    await expect(published(IDS.contractor, ids, { readerOrgId: IDS.outsider })).resolves.toEqual(
+      [],
+    );
   });
 
   it('offers nothing to a company the register gave no copy to', async () => {

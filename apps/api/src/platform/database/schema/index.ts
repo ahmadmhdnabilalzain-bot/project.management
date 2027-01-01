@@ -203,6 +203,7 @@ export {
 } from '../../../modules/payment-claims/persistence/schema.js';
 export {
   closeoutItem,
+  closeoutItemDueChange,
   closeoutItemRound,
   closeoutItemRoundFile,
   handoverAttestation,

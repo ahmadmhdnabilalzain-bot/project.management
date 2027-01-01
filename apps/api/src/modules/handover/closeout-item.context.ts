@@ -16,7 +16,7 @@ export async function itemContext(
   const viewer: ItemViewer = {
     orgId: caller.principal.orgId,
     contractorSide: companies.isContractorSide(caller.principal.orgId),
-    may: (permission, ownerOrgId) => access.may(caller, permission, ownerOrgId),
+    may: (permission, item) => access.may(caller, permission, item),
   };
   return { companies, viewer, now: clock.now() };
 }

@@ -94,8 +94,17 @@ export const closeoutRoundSchema = z.strictObject({
 });
 export type CloseoutRound = z.infer<typeof closeoutRoundSchema>;
 
+/** One move of an item's due date, oldest first. */
+export const closeoutDueChangeSchema = z.strictObject({
+  from: z.iso.date().nullable(),
+  to: z.iso.date().nullable(),
+  changedBy: company,
+  changedAt: z.iso.datetime(),
+});
+
 export const closeoutItemDetailSchema = closeoutItemSchema.extend({
   rounds: z.array(closeoutRoundSchema),
+  dueChanges: z.array(closeoutDueChangeSchema),
 });
 export type CloseoutItemDetail = z.infer<typeof closeoutItemDetailSchema>;
 

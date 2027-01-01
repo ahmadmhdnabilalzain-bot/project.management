@@ -20,7 +20,7 @@ import {
 } from '../../platform/idempotency/index.js';
 import type { CloseoutItemService } from './closeout-item.service.js';
 import type { CloseoutSubmissionService } from './closeout-submission.service.js';
-import type { HandoverAccess, HandoverCaller } from './handover.access.js';
+import type { HandoverAccess, HandoverCaller, HandoverRecord } from './handover.access.js';
 import { handoverForbidden } from './handover.errors.js';
 
 export interface HandoverCommand {
@@ -43,7 +43,7 @@ export class HandoverCommands {
   ) {}
 
   create(command: HandoverCommand, body: CreateCloseoutItem): Promise<HandoverCommandResult> {
-    this.assertStill(command, 'closeout:create');
+    this.assertStill(command, 'closeout:create', { disciplineCode: body.disciplineCode });
     const route = { template: createCloseoutItemRoute.path, params: {}, body };
     return this.run(command, route, (tx) => this.items.create(tx, command.caller, body));
   }
@@ -61,8 +61,12 @@ export class HandoverCommands {
   }
 
   /** Before the key is looked up, so a replay is refused to whoever lost the permission. */
-  private assertStill({ caller }: HandoverCommand, permission: Permission): void {
-    if (!this.access.may(caller, permission)) throw handoverForbidden();
+  private assertStill(
+    { caller }: HandoverCommand,
+    permission: Permission,
+    record?: HandoverRecord,
+  ): void {
+    if (!this.access.may(caller, permission, record)) throw handoverForbidden();
   }
 
   private run(

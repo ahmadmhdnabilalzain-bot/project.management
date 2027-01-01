@@ -6,16 +6,21 @@ const EDITABLE: readonly CloseoutStatus[] = ['draft', 'returned', 'reopened'];
 
 export const isEditable = (status: CloseoutStatus): boolean => EDITABLE.includes(status);
 
+/** What a permission is asked about: whose item, and in which discipline. */
+export interface ItemRecord {
+  readonly ownerOrgId: string;
+  readonly disciplineCode: string | null;
+}
+
 export interface ItemViewer {
   readonly orgId: string;
   /** A contractor or subcontractor class company writes only what it provides itself. */
   readonly contractorSide: boolean;
-  may(permission: Permission, ownerOrgId: string): boolean;
+  may(permission: Permission, item: ItemRecord): boolean;
 }
 
-export interface ItemStanding {
+export interface ItemStanding extends ItemRecord {
   readonly status: CloseoutStatus;
-  readonly ownerOrgId: string;
 }
 
 export const mayWriteItem = (viewer: ItemViewer, ownerOrgId: string): boolean =>
@@ -24,7 +29,7 @@ export const mayWriteItem = (viewer: ItemViewer, ownerOrgId: string): boolean =>
 export function actionsFor(viewer: ItemViewer, item: ItemStanding): CloseoutAction[] {
   const { status, ownerOrgId } = item;
   const own = viewer.orgId === ownerOrgId;
-  const may = (permission: Permission) => viewer.may(permission, ownerOrgId);
+  const may = (permission: Permission) => viewer.may(permission, item);
   const editable = isEditable(status);
   const offered: [CloseoutAction, boolean][] = [
     ['edit', editable && mayWriteItem(viewer, ownerOrgId) && may('closeout:edit')],

@@ -225,6 +225,34 @@ export const closeoutItemRound = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Every move of an item's due date, insert-only. The audit log keeps only digests, so the history
+ * a person reads is kept here.
+ */
+export const closeoutItemDueChange = pgTable(
+  'closeout_item_due_change',
+  {
+    id: uuid('id').primaryKey(),
+    ...scopeColumns(),
+    itemId: uuid('item_id').notNull(),
+    fromOn: date('from_on'),
+    toOn: date('to_on'),
+    changedBy: uuid('changed_by').notNull(),
+    changedOrgId: uuid('changed_org_id').notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('closeout_item_due_change_item_idx').on(table.tenantId, table.projectId, table.itemId),
+    foreignKey({
+      name: 'closeout_item_due_change_item_fk',
+      columns: [table.tenantId, table.projectId, table.itemId],
+      foreignColumns: [closeoutItem.tenantId, closeoutItem.projectId, closeoutItem.id],
+    }).onDelete('restrict'),
+    companyKey(table.tenantId, table.changedOrgId, 'closeout_item_due_change_company_fk'),
+    ...wshPolicies(table),
+  ],
+).enableRLS();
+
 /** The files of a round: an uploaded file, or a published as-built revision that is only linked. */
 export const closeoutItemRoundFile = pgTable(
   'closeout_item_round_file',
