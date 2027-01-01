@@ -4,6 +4,7 @@ import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js'
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+import { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
 import { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 import { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
 import { documentGeneratedV1 } from './documents/document-generated.v1.js';
@@ -56,6 +57,7 @@ export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-act
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+export { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
 export { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 export { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
 export { documentGeneratedV1 } from './documents/document-generated.v1.js';
@@ -104,6 +106,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentDrawingConversionRequestedV1,
   documentGeneratedV1,
   rfiChangedV1,
+  chatMessagePostedV1,
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   documentSendRequestedV1,

@@ -6,7 +6,7 @@ import { EVENT_ERROR_CODES, EventError } from '../errors.js';
  * scoped) is the one that restricts who may consume: its records are visible only to
  * the parties of one contract (ADR-0005 Amendment 4, rule R9).
  */
-export type EventScopeClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
+export type EventScopeClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'MBR';
 
 /**
  * What a consumer declares about contract-scoped (CON) events.
@@ -45,6 +45,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'blocker.raised.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
+  // A conversation's rows are read by its members only: ids only.
+  'chat.message_posted.v1': 'MBR',
   // Meetings are reached by record grants.
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',

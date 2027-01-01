@@ -53,6 +53,10 @@ const WITH_SCOPE_CALLERS = [
   // Both bind the participant scope the session built for the route's project, unchanged.
   // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
   'modules/chat/chat.controller.ts',
+  // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
+  'modules/chat/chat.describe.ts',
+  // Who is told of a message is read as its sender: user and seat from the signed event.
+  'modules/chat/chat.notifications.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',

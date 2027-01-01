@@ -1,118 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { verifyChain } from '../src/modules/chat/chat.seals.js';
-import { KEY_PORT } from '../src/platform/crypto/crypto.tokens.js';
 import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
-import { type Person, seatsOn } from './support/seats.js';
+  call,
+  client,
+  consultant,
+  contractor,
+  conversationOf,
+  idOf,
+  open,
+  outsider,
+  people,
+  post,
+  PROJECT,
+  run,
+  type Signed,
+  signedIn,
+  startChatSession,
+  stopChatSession,
+  TENANT,
+} from './support/chat-session.js';
 import { keyPort } from './support/signature-commit.js';
 
 /** Chat through its routes, as people who really sign in: each party, and those refused. */
-let fixture: MigratedPostgres;
-let app: StartedAuthApp;
-let people: ReturnType<typeof seatsOn>;
-
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const OTHER_PROJECT = randomUUID();
-const CHAT = `/api/v1/projects/${PROJECT}/chat`;
-
-const run = <Row extends object = Record<string, unknown>>(text: string, values: unknown[] = []) =>
-  fixture.adminPool.query<Row>(text, values);
-
-interface Signed {
-  readonly person: Person;
-  readonly browser: Browser;
-}
-
-/** A role that fits each kind of company, so that the person is a real user of the product. */
-const ROLE_OF: Readonly<Record<string, string>> = {
-  developer: 'developer_representative',
-  lead_consultant: 'lead_consultant_design_manager',
-  main_contractor: 'project_manager',
-  supervision_consultant: 'consultant_document_controller',
-};
-
-async function signedIn(name: string, partyType: string, project = PROJECT): Promise<Signed> {
-  const person = await people.seat(project);
-  await run(`update users set display_name = $2 where id = $1`, [person.userId, name]);
-  await run(`update participants set party_type = $2 where id = $1`, [
-    person.participantId,
-    partyType,
-  ]);
-  await run(
-    // A consultant's role is held to disciplines, as on a real project.
-    `update project_member_roles set role_key = $2,
-            abac_conditions = '{"disciplines": ["STR"]}'
-      where project_member_id in (select id from project_members where user_id = $1)`,
-    [person.userId, ROLE_OF[partyType]],
-  );
-  const browser = new Browser(app);
-  await browser.signIn(person.subject);
-  return { person, browser };
-}
-
-let consultant: Signed;
-let client: Signed;
-let contractor: Signed;
-let outsider: Signed;
-
-beforeAll(async () => {
-  fixture = await startMigratedPostgres();
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  for (const id of [PROJECT, OTHER_PROJECT]) {
-    await run(`insert into projects (id, tenant_id, name) values ($1, $2, 'Tower')`, [id, TENANT]);
-  }
-  people = seatsOn(run, TENANT);
-  app = await startAuthApp({}, undefined, fixture.createAppDatabase(4), [], (builder) => {
-    builder.overrideProvider(KEY_PORT).useValue(keyPort);
-  });
-  consultant = await signedIn('Consultant', 'lead_consultant');
-  client = await signedIn('Client', 'developer');
-  contractor = await signedIn('Contractor', 'main_contractor');
-  outsider = await signedIn('Outsider', 'lead_consultant', OTHER_PROJECT);
-});
-
-afterAll(async () => {
-  vi.useRealTimers();
-  await closeAuthApps();
-  await fixture.stop();
-});
-
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-
-const call = (
-  who: Signed,
-  method: Method,
-  path: string,
-  payload?: object,
-  headers: Record<string, string> = {},
-) =>
-  who.browser.request(
-    method,
-    `${CHAT}${path}`,
-    { 'x-pm-csrf': '1', origin: ORIGIN, ...headers },
-    undefined,
-    payload,
-  );
-
-const open = (who: Signed, other: Signed) =>
-  call(who, 'POST', '/dms', { targetUserId: other.person.userId });
-
-const post = (who: Signed, conversation: string, body: string, key: string = randomUUID()) =>
-  call(
-    who,
-    'POST',
-    `/conversations/${conversation}/messages`,
-    { body, clientMsgId: randomUUID() },
-    { 'idempotency-key': `"${key}"` },
-  );
+beforeAll(startChatSession);
+afterAll(stopChatSession);
 
 const read = (who: Signed, conversation: string, query = '') =>
   call(who, 'GET', `/conversations/${conversation}/messages${query}`);
@@ -127,14 +39,6 @@ const names = async (who: Signed) =>
   (await call(who, 'GET', '/recipients'))
     .json<{ items: { name: string }[] }>()
     .items.map((person) => person.name);
-
-const idOf = (response: { json(): unknown }) => (response.json() as { id: string }).id;
-
-async function conversationOf(a: Signed, b: Signed): Promise<string> {
-  const response = await open(a, b);
-  expect([200, 201], response.body).toContain(response.statusCode);
-  return idOf(response);
-}
 
 describe('who can be written to (L-055 j)', () => {
   it('never lists the client side to a contractor', async () => {
