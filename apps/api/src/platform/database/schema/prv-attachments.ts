@@ -88,7 +88,10 @@ export const prvAttachments = pgTable(
         .where(sql`${table.status} = 'pending_upload'`),
       uniqueIndex('prv_attachments_storage_key_uq').on(table.storageKey),
       check('prv_attachments_status_valid', sql`${table.status} in (${statusList})`),
-      check('prv_attachments_record_type_format', sql`${table.recordType} ~ '^[a-z][a-z0-9_]{1,62}$'`),
+      check(
+        'prv_attachments_record_type_format',
+        sql`${table.recordType} ~ '^[a-z][a-z0-9_]{1,62}$'`,
+      ),
       check(
         'prv_attachments_filename_length',
         sql`char_length(${table.originalFilename}) between 1 and 255`,
