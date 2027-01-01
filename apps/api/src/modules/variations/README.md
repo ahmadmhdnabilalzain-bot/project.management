@@ -49,6 +49,8 @@ the contractor alone, and stated by the contractor while the row is `raised`.
 - The consultant and the contractor raise any kind; the owner's side and the
   subcontractors only a mismatch with an approved sample
   (`domain/raisable.ts`).
+- Only a party of the contract raises against it, in the service and in the database. A
+  mismatch with an approved sample stays open to whoever sees it.
 - The raiser changes or withdraws its finding. A consultant on the contract
   marks a duplicate.
 - Assessment, the owner's decision, conversion to a variation and closing are not

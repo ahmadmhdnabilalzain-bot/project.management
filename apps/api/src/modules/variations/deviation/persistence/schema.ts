@@ -39,6 +39,7 @@ import {
   contractorCostInsert,
   contractorCostUpdate,
   ownNameOnDeviation,
+  raisedByParty,
   onVisibleDeviation,
   raiserOrPartyUpdates,
 } from './policies.js';
@@ -144,6 +145,7 @@ export const deviation = pgTable(
     }).onDelete('restrict'),
     tenantProjectScope(table),
     ownNameOnDeviation(table),
+    raisedByParty(table),
     raiserOrPartyUpdates(table),
   ],
 ).enableRLS();

@@ -14,7 +14,7 @@ import type { Permission } from '@pm/policy';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
-import { getContract, type ContractCaller } from '../../contracts/index.js';
+import { contractParties, getContract, type ContractCaller } from '../../contracts/index.js';
 import type { VariationDecisions } from '../variation.decisions.js';
 import {
   contractKindNotSupported,
@@ -98,6 +98,7 @@ export class DeviationService {
     const contract = await getContract(tx, input.contractId);
     if (contract?.projectId !== projectId) throw deviationNotFound();
     if (contract.kind !== 'main') throw contractKindNotSupported();
+    await this.assertParty(tx, caller, input);
     const row = await repository.insertDeviation(tx, {
       ...input,
       tenantId: principal.tenantId,
@@ -196,6 +197,17 @@ export class DeviationService {
   ): boolean {
     if (action === 'supersede') return principal.partyType === 'consultant';
     return row.raisedByOrgId === principal.orgId;
+  }
+
+  /** Only a party of the contract raises against it, a mismatch with a sample aside. */
+  private async assertParty(
+    tx: TenantTransaction,
+    { participantId }: ContractCaller,
+    { contractId, sourceKind }: CreateDeviation,
+  ): Promise<void> {
+    if (sourceKind === 'sample_mismatch') return;
+    const parties = await contractParties(tx, contractId);
+    if (!parties.some((party) => party.participantId === participantId)) throw variationForbidden();
   }
 
   private async assertLocation(
