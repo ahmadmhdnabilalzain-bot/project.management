@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -21,6 +22,24 @@ from release.versions import Version, released
 RULE_PATHS = ("apps/api/src/config", "packages/client-config/src", "packages/contracts/src/modules")
 
 Validator = Callable[[Path], None]
+
+MANIFEST = f"{CLIENT_FOLDER}manifest.yaml"
+
+
+def named_in(manifest: str) -> str | None:
+    """The client a copy's manifest names, as `_write_client_folder` writes it."""
+    found = re.search(r'^client: "([a-z0-9-]+)"$', manifest, re.MULTILINE)
+    return None if found is None else found[1]
+
+
+def _require_named_after_the_client(target: str, slug: str) -> None:
+    """A repository is told apart by its name: one client's files must not go to another's."""
+    name = (github.repository_name(target) or target).rstrip("/").rsplit("/", 1)[-1]
+    if name.removesuffix(".git").casefold() != slug.casefold():
+        raise ReleaseError(
+            f"the repository {redact(target)} is not named {slug!r}: a copy's repository bears "
+            "the client's short name"
+        )
 
 
 @dataclass(frozen=True)
@@ -71,6 +90,7 @@ def create(
     names = [github.repository_name(url) for url in (request.target, request.master)]
     if request.target == request.master or (names[0] and names[0].lower() == (names[1] or "").lower()):
         raise ReleaseError("the target is the master itself")
+    _require_named_after_the_client(request.target, request.slug)
     github.require_private(request.target, gh)
 
     copy = Repository.clone(request.master, work / "copy")

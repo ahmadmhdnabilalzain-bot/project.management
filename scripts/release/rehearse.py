@@ -29,6 +29,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(HERE / "scripts"))
+
+from release.client import named_in  # noqa: E402  (the path above has to come first)
+
 SERVICES = ("api", "relay", "worker", "web", "tls")
 IMAGES = ("pm-story-api", "pm-story-web")
 
@@ -71,10 +75,10 @@ def client_name(checkout: Path) -> str:
     manifest = checkout / "client/manifest.yaml"
     if not manifest.exists():
         return "story"
-    found = re.search(r'^client: "([a-z0-9-]+)"$', manifest.read_text(encoding="utf-8"), re.MULTILINE)
-    if found is None:
+    slug = named_in(manifest.read_text(encoding="utf-8"))
+    if slug is None:
         raise SystemExit(f"{manifest} names no client")
-    return found[1]
+    return slug
 
 
 def load_story() -> object:

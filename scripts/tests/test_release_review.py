@@ -11,14 +11,14 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_world import World, v
+from release_world import World, no_gh, v
 
 from release import client, github
 from release.drift import require_no_drift
 from release.errors import ReleaseError
 from release.git import Repository
 from release.record import read_record
-from release.upgrade import Client, Outcome, upgrade
+from release.upgrade import Client, Outcome, upgrade, upgrade_all
 
 JOURNAL = "apps/api/drizzle/meta/_journal.json"
 ROOT = Path(__file__).resolve().parents[2]
@@ -294,6 +294,60 @@ class WaitingBranchTests(Lines):
         self.commit("chore: a label", {"client/labels.json": "{}\n"}, repository=self.clone(copy))
         outcome, detail = self.outcome(copy, "v1.0.1")
         self.assertEqual(outcome, Outcome.WAITING, detail)
+
+
+class OnlyAClientsOwnRepositoryTests(Lines):
+    def test_a_public_repository_is_never_upgraded(self) -> None:
+        # The upgrade would push the copy's files to it. It is refused before anything is read.
+        with mock.patch.object(Repository, "clone", side_effect=AssertionError("cloned")):
+            with self.assertRaisesRegex(ReleaseError, "not private"):
+                upgrade(
+                    Client("acme", "https://github.com/owner/acme.git"), self.master, v("v1.0.0"),
+                    self.work(), self.publisher(), lambda arguments: "false\n",
+                )  # fmt: skip
+
+    def test_a_merge_of_the_right_commits_with_other_files_is_refused(self) -> None:
+        copy = self.new_client("v1.0.0")
+        self.fix_on("release/1.0")
+        self.release("v1.0.1")
+        self.upgrade("v1.0.1", copy)
+        clone = self.clone(copy)
+        clone.run("checkout", "--quiet", "-B", "upgrade/v1.0.1", "origin/upgrade/v1.0.1")
+        parents = clone.run("log", "-1", "--format=%P").split()
+        (clone.path / "app/shared.txt").write_text("slipped into the merge\n", encoding="utf-8")
+        clone.run("add", "--all")
+        amended = clone.run("commit-tree", clone.run("write-tree"), "-p", parents[0], "-p", parents[1],
+                            "-m", "chore: upgrade to v1.0.1")  # fmt: skip
+        clone.run("push", "--quiet", "origin", f"+{amended}:refs/heads/upgrade/v1.0.1")
+        outcome, detail = self.outcome(copy, "v1.0.1")
+        self.assertEqual(outcome, Outcome.FAILED, detail)
+        self.assertIn("is not the upgrade", detail)
+
+    def test_a_copy_is_made_only_in_a_repository_of_its_client_s_name(self) -> None:
+        target = self.bare("other")
+        with self.assertRaisesRegex(ReleaseError, "is not named 'acme'"):
+            self.new_client("v1.0.0", slug="acme", target=target)
+        self.assertEqual(self.refs(target), {})
+
+    def test_the_list_of_clients_must_agree_with_the_copy(self) -> None:
+        copy = self.new_client("v1.0.0")
+        self.fix_on("release/1.0")
+        self.release("v1.0.1")
+        results = upgrade_all(
+            [Client("someone-else", copy)], self.master, v("v1.0.1"), self.work(), self.publisher(), no_gh
+        )
+        self.assertEqual(results[0].outcome, Outcome.FAILED)
+        self.assertIn("is the copy of 'acme'", results[0].detail)
+        self.assertNotIn("refs/heads/upgrade/v1.0.1", self.refs(copy))
+
+    def test_a_repository_without_a_manifest_is_not_a_copy(self) -> None:
+        bare = self.bare("acme")
+        self.author.run("push", "--quiet", bare, "refs/remotes/origin/main:refs/heads/main")
+        self.fix_on("release/1.0")
+        self.release("v1.0.1")
+        outcome, detail = self.outcome(bare, "v1.0.1")
+        self.assertEqual(outcome, Outcome.FAILED, detail)
+        self.assertIn("is not a copy", detail)
 
 
 class CiTests(unittest.TestCase):
