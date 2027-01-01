@@ -44,10 +44,10 @@ const insertPrice = (id: string, author: PartyKey) => sql`
                                     quoted_minor, updated_by_participant_id)
   values (${TENANT}, ${PROJECT}, ${ids.main}, ${id}, 'AED', 100, ${PARTY[author]})`;
 
-const insertEntry = (id: string, author: PartyKey) => sql`
+const insertEntry = (id: string, author: PartyKey, kind = 'quotation') => sql`
   insert into variation_cost_entries (tenant_id, project_id, contract_id, variation_id, cycle_no,
                                       kind, amount_minor, currency, entered_by_participant_id)
-  values (${TENANT}, ${PROJECT}, ${ids.main}, ${id}, 1, 'quotation', 100, 'AED', ${PARTY[author]})`;
+  values (${TENANT}, ${PROJECT}, ${ids.main}, ${id}, 1, ${kind}, 100, 'AED', ${PARTY[author]})`;
 
 const insertPolicy = (author: PartyKey) => sql`
   insert into contract_approval_policies (tenant_id, project_id, contract_id, currency,
@@ -126,6 +126,12 @@ describe('the register row', () => {
     expect(await refused('mainContractor', set(id, sql`status = 'draft'`))).toBe(CHECK);
   });
 
+  it('stays private when it was withdrawn as a draft', async () => {
+    const id = await draft();
+    await rows('mainContractor', set(id, sql`status = 'withdrawn'`));
+    expect(await refused('mainContractor', set(id, sql`shared_at = now()`))).toBe(CHECK);
+  });
+
   it('says there is a price only when there is one', async () => {
     const id = await draft();
     expect(await refused('mainContractor', set(id, sql`has_cost = true`))).toBe(CHECK);
@@ -160,6 +166,15 @@ describe('the price rows', () => {
     const id = await draft();
     await rows('mainContractor', insertPrice(id, 'mainContractor'));
     const find = sql`select 1 from variation_commercial where variation_id = ${id}`;
+    expect(await rows('developer', find)).toEqual([]);
+  });
+
+  it('show no ledger line of a private draft, not even the estimate', async () => {
+    const id = await draft();
+    await rows('mainContractor', insertPrice(id, 'mainContractor'));
+    await rows('mainContractor', insertEntry(id, 'mainContractor', 'estimate'));
+    const find = sql`select 1 from variation_cost_entries where variation_id = ${id}`;
+    expect(await rows('mainContractor', find)).toHaveLength(1);
     expect(await rows('developer', find)).toEqual([]);
   });
 
@@ -213,6 +228,15 @@ describe('the course of a variation', () => {
     expect(await rows('mainContractor', to(sent, 'withdrawn'))).toHaveLength(1);
   });
 
+  it('takes a submission date from a submission alone', async () => {
+    // A date without a submission would open the working quotation to the employer.
+    const id = await notified();
+    expect(await refused('mainContractor', set(id, sql`submitted_at = now()`))).toBe(CHECK);
+    expect(
+      await refused('mainContractor', set(id, sql`status = 'withdrawn', submitted_at = now()`)),
+    ).toBe(CHECK);
+  });
+
   it('keeps, once submitted, what the submission fixed', async () => {
     const id = await submitted();
     for (const change of [
@@ -231,6 +255,7 @@ describe('the course of a variation', () => {
     for (const [column, value] of [
       ['has_cost', sql`true`],
       ['status', sql`'notified'`],
+      ['submitted_at', sql`now()`],
     ] as const) {
       const insert = sql`
         insert into variations (id, tenant_id, project_id, contract_id, title_en, lang, origin,
