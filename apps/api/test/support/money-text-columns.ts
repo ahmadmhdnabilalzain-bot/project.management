@@ -73,6 +73,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'form_submission_revisions.correction_reason': {
     guardedBy: 'A copy of form_submissions.correction_reason, taken at the signature.',
   },
+  'form_submission_revisions.ref': {
+    notFreeText: 'A copy of form_submissions.ref, issued by NumberingService.',
+  },
   'form_submission_revisions.sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'form_submission_revisions.values': {
     guardedBy: 'A copy of the draft values, checked again by SubmissionContent.check at submit.',
