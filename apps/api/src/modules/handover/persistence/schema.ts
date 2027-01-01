@@ -205,6 +205,9 @@ export const closeoutItemRound = pgTable(
     note: text('note'),
     /** SHA-256 over the round's files, so that a changed list is visible. */
     manifestSha256: text('manifest_sha256').notNull(),
+    /** The approval instance and cycle that review this round; its decision holds the comment. */
+    reviewInstanceId: uuid('review_instance_id').notNull(),
+    reviewCycle: integer('review_cycle').notNull(),
     outcome: text('outcome', { enum: CLOSEOUT_ROUND_OUTCOMES }).notNull().default('pending'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
   },

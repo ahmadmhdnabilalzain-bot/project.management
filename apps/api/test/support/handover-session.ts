@@ -32,7 +32,10 @@ export const who = {} as Record<
 export let subcontractor: string;
 const browsers = new Map<Person, Browser>();
 
-export const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+export const run = <Row extends object = Record<string, unknown>>(
+  text: string,
+  values: unknown[] = [],
+) => fixture.adminPool.query<Row>(text, values);
 
 async function browserOf(person: Person): Promise<Browser> {
   const known = browsers.get(person);

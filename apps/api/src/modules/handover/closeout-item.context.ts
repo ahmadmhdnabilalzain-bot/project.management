@@ -14,6 +14,7 @@ export async function itemContext(
 ): Promise<DescribeContext> {
   const companies = await ProjectCompanies.of(tx, caller.projectId);
   const viewer: ItemViewer = {
+    userId: caller.principal.userId,
     orgId: caller.principal.orgId,
     contractorSide: companies.isContractorSide(caller.principal.orgId),
     may: (permission, item) => access.may(caller, permission, item),

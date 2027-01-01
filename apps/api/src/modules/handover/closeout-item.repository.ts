@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { HandoverCaller } from './handover.access.js';
 import {
@@ -99,4 +99,18 @@ export async function recordDueMove(
     changedOrgId: principal.orgId,
     changedAt,
   });
+}
+
+/** The instance that reviewed the latest round, or null before the first one. */
+export async function lastReviewInstance(
+  tx: TenantTransaction,
+  itemId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ instanceId: closeoutItemRound.reviewInstanceId })
+    .from(closeoutItemRound)
+    .where(eq(closeoutItemRound.itemId, itemId))
+    .orderBy(desc(closeoutItemRound.roundNo))
+    .limit(1);
+  return row?.instanceId ?? null;
 }

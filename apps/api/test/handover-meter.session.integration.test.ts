@@ -102,7 +102,9 @@ describe('the readiness meter', () => {
   });
 
   it('reads 100% only when nothing blocks', async () => {
-    await run(`update closeout_item set status = 'accepted' where status <> 'not_applicable'`);
+    await run(
+      `update closeout_item set status = 'accepted' where status not in ('not_applicable', 'accepted')`,
+    );
     await attest('authority_outputs');
     expect(await meter()).toMatchObject({ blockingCount: 1, state: 'in_progress' });
     await attest('quality_records');

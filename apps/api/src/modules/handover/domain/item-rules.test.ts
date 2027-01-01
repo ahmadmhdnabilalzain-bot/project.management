@@ -5,6 +5,7 @@ import { actionsFor, isEditable, type ItemViewer, mayWriteItem } from './item-ru
 
 const PROVIDER = 'provider';
 const viewer = (orgId: string, contractorSide: boolean): ItemViewer => ({
+  userId: 'user',
   orgId,
   contractorSide,
   may: () => true,
@@ -35,7 +36,12 @@ describe('what may be done to an item', () => {
   });
 
   it('offers nothing the roles do not give', () => {
-    const none: ItemViewer = { orgId: PROVIDER, contractorSide: true, may: () => false };
+    const none: ItemViewer = {
+      userId: 'user',
+      orgId: PROVIDER,
+      contractorSide: true,
+      may: () => false,
+    };
 
     expect(
       actionsFor(none, { status: 'draft', ownerOrgId: PROVIDER, disciplineCode: null }),

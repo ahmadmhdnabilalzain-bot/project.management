@@ -17,6 +17,11 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
 import { NumberingModule, NumberingService } from '../../platform/numbering/index.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { CloseoutItemController } from './closeout-item.controller.js';
@@ -29,6 +34,10 @@ import { HandoverSettingsService } from './handover-settings.service.js';
 import { HandoverAccess } from './handover.access.js';
 import { HandoverCommands } from './handover.commands.js';
 import { HandoverController } from './handover.controller.js';
+import {
+  buildCloseoutReviewWorkflow,
+  closeoutReviewRegistration,
+} from './review/closeout-review.registration.js';
 
 /** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a and M15-2a). */
 @Module({
@@ -39,6 +48,7 @@ import { HandoverController } from './handover.controller.js';
     IdempotencyModule,
     MoneyGuardModule,
     NumberingModule,
+    WorkflowModule,
   ],
   controllers: [CloseoutItemController, HandoverController],
   providers: [
@@ -52,24 +62,41 @@ import { HandoverController } from './handover.controller.js';
     },
     {
       provide: CloseoutItemService,
-      inject: [HandoverAccess, AuditWriter, MoneyGuard, NumberingService],
+      inject: [HandoverAccess, AuditWriter, MoneyGuard, NumberingService, WorkflowEngineService],
       useFactory: (
         access: HandoverAccess,
         audit: AuditWriter,
         moneyGuard: MoneyGuard,
         numbering: NumberingService,
-      ) => new CloseoutItemService({ access, audit, moneyGuard, numbering, clock: systemClock }),
+        engine: WorkflowEngineService,
+      ) =>
+        new CloseoutItemService({
+          access,
+          audit,
+          moneyGuard,
+          numbering,
+          engine,
+          clock: systemClock,
+        }),
     },
     {
       provide: CloseoutSubmissionService,
-      inject: [HandoverAccess, AuditWriter, MoneyGuard, AsBuiltDrawings],
+      inject: [HandoverAccess, AuditWriter, MoneyGuard, AsBuiltDrawings, WorkflowEngineService],
       useFactory: (
         access: HandoverAccess,
         audit: AuditWriter,
         moneyGuard: MoneyGuard,
         asBuilt: AsBuiltDrawings,
+        engine: WorkflowEngineService,
       ) =>
-        new CloseoutSubmissionService({ access, audit, moneyGuard, asBuilt, clock: systemClock }),
+        new CloseoutSubmissionService({
+          access,
+          audit,
+          moneyGuard,
+          asBuilt,
+          engine,
+          clock: systemClock,
+        }),
     },
     {
       provide: HandoverSettingsService,
@@ -108,9 +135,11 @@ export class HandoverModule implements OnModuleInit {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(closeoutAttachments(this.database));
+    this.workflows.register(closeoutReviewRegistration(buildCloseoutReviewWorkflow()));
   }
 }

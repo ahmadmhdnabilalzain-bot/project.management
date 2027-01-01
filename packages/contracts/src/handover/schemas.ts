@@ -86,6 +86,8 @@ export const closeoutRoundSchema = z.strictObject({
   note: z.string().nullable(),
   outcome: z.enum(CLOSEOUT_ROUND_OUTCOMES),
   decidedAt: z.iso.datetime().nullable(),
+  /** What the reviewer wrote with the decision. */
+  comment: z.string().nullable(),
   manifestSha256: z.string(),
   files: z.array(
     z.strictObject({
@@ -108,6 +110,8 @@ export const closeoutDueChangeSchema = z.strictObject({
 export const closeoutItemDetailSchema = closeoutItemSchema.extend({
   rounds: z.array(closeoutRoundSchema),
   dueChanges: z.array(closeoutDueChangeSchema),
+  /** The review step the caller may decide now (`recordWorkflowDecision`); null for others. */
+  review: z.strictObject({ stepId: z.uuid(), rowVersion: z.int().min(1) }).nullable(),
 });
 export type CloseoutItemDetail = z.infer<typeof closeoutItemDetailSchema>;
 

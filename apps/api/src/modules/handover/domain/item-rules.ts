@@ -13,6 +13,7 @@ export interface ItemRecord {
 }
 
 export interface ItemViewer {
+  readonly userId: string;
   readonly orgId: string;
   /** A contractor or subcontractor class company writes only what it provides itself. */
   readonly contractorSide: boolean;

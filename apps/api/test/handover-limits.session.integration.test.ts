@@ -27,6 +27,24 @@ useHandoverProject();
 const people = {} as Record<'mepEngineer' | 'blockEngineer' | 'mepLead', Person>;
 let secondConsultant: string;
 
+/** A signed-in person of the company, who may review. */
+async function seatReviewer(organisationId: string): Promise<void> {
+  const { rows } = await run<{ id: string }>(
+    `select id from participants where project_id = $1 and organisation_id = $2`,
+    [PROJECT, organisationId],
+  );
+  await run(`update organisations set party_types = '{supervision_consultant}' where id = $1`, [
+    organisationId,
+  ]);
+  const companyOnly = { userId: '', identityId: '', subject: '' };
+  const person = await seatsOn(run, TENANT).colleague(
+    PROJECT,
+    { ...companyOnly, organisationId, participantId: rows[0]?.id ?? '' },
+    'resident_engineer',
+  );
+  await limit(person, { disciplines: 'all', locations: 'all' });
+}
+
 const limit = (person: Person, conditions: object) =>
   run(
     `update project_member_roles set abac_conditions = $2
@@ -185,7 +203,21 @@ describe('a company that is suspended or gone', () => {
       ]),
     ]);
 
+  it('refuses a submission while nobody of the stand-in can review', async () => {
+    const item = await add(who.lead, {});
+    await standing(who.lead, 'suspended');
+
+    const response = await submitting(item);
+
+    await standing(who.lead, 'active');
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json<{ code: string }>().code).toBe('CLOSEOUT_NO_REVIEWER');
+    expect((await read(who.contractor, item.id)).status).toBe('draft');
+  });
+
   it('passes the review to the one other consultant, when there is just one', async () => {
+    await seatReviewer(secondConsultant);
+
     const item = await add(who.lead, {});
     await standing(who.lead, 'suspended');
 

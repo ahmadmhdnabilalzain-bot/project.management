@@ -20,6 +20,7 @@ import {
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
+import { describeCloseoutItems } from './handover/closeout-item.notify-describe.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -89,6 +90,7 @@ export function notificationSources(
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
+        ['closeout_item', describeCloseoutItems(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],

@@ -24,6 +24,7 @@ import { actingMainContractor } from '../../platform/parties/acting-main-contrac
 import { itemContext } from './closeout-item.context.js';
 import { assertCompanies, assertNotItsOwnJudge, isRepair } from './closeout-item.guards.js';
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
+import type { ReviewEngine } from './review/closeout-review.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 import { STANDARD_ITEMS } from './domain/checklist.js';
@@ -45,6 +46,7 @@ export interface CloseoutItemDependencies {
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly engine: Pick<ReviewEngine, 'get'>;
   readonly clock: Clock;
 }
 
@@ -71,7 +73,7 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:view');
     const item = await repository.findItem(tx, itemId);
     if (item === undefined) throw handoverNotFound();
-    return describeDetail(tx, item, await this.context(tx, caller));
+    return describeDetail(tx, item, await this.context(tx, caller), this.deps.engine);
   }
 
   async create(
@@ -309,6 +311,6 @@ export class CloseoutItemService {
   ): Promise<CloseoutItemDetail> {
     const item = await repository.findItem(tx, itemId);
     if (item === undefined) throw new Error(`Item ${itemId} cannot be read back.`);
-    return describeDetail(tx, item, context);
+    return describeDetail(tx, item, context, this.deps.engine);
   }
 }

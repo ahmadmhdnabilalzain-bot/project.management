@@ -1,0 +1,55 @@
+/** Starting the review of a submitted round, and reading where it stands. */
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { ActorContext, WorkflowEngineService } from '../../platform/workflow/index.js';
+import type { StoredItem } from '../closeout-item.repository.js';
+import { CLOSEOUT_ITEM_RECORD_TYPE } from '../persistence/schema.js';
+import {
+  CLOSEOUT_REVIEW_TEMPLATE_KEY,
+  ensureCloseoutReviewChain,
+} from './closeout-review.chain.js';
+
+export interface ReviewRound {
+  readonly instanceId: string;
+  readonly cycle: number;
+}
+
+export type ReviewEngine = Pick<
+  WorkflowEngineService,
+  'get' | 'submit' | 'resubmit' | 'systemWithdraw'
+>;
+
+/**
+ * A returned item goes round again on the same instance. A new instance follows it when another
+ * company submits, which the engine does not allow on the old one (a provider that left).
+ */
+export async function startReview(
+  tx: TenantTransaction,
+  engine: ReviewEngine,
+  submission: {
+    readonly actor: ActorContext;
+    /** As stored after the submission: its reviewer is the one that decides this round. */
+    readonly item: StoredItem;
+    readonly previousInstanceId: string | null;
+  },
+): Promise<ReviewRound> {
+  const { actor, item, previousInstanceId } = submission;
+  const round = { actor, factsPublic: { itemId: item.id, reviewerOrg: item.reviewerOrgId ?? '' } };
+  if (previousInstanceId !== null) {
+    const { state } = await engine.get(tx, previousInstanceId);
+    if (state.status === 'awaiting_resubmission') {
+      if (state.submitterOrganisationId === actor.organisationId) {
+        const next = await engine.resubmit(tx, { ...round, instanceId: state.id });
+        return { instanceId: next.state.id, cycle: next.state.cycle };
+      }
+      await engine.systemWithdraw(tx, { instanceId: state.id, reasonCode: 'cancelled' });
+    }
+  }
+  await ensureCloseoutReviewChain(tx, item.tenantId);
+  const { state } = await engine.submit(tx, {
+    ...round,
+    record: { type: CLOSEOUT_ITEM_RECORD_TYPE, id: item.id },
+    templateKey: CLOSEOUT_REVIEW_TEMPLATE_KEY,
+    ...(previousInstanceId === null ? {} : { previousInstanceId }),
+  });
+  return { instanceId: state.id, cycle: state.cycle };
+}

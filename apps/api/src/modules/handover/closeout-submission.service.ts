@@ -13,6 +13,7 @@ import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { findSharedRecordFiles } from '../attachments/record-files.js';
 import { itemContext } from './closeout-item.context.js';
 import { describeDetail } from './closeout-item.describe.js';
+import { type ReviewEngine, startReview } from './review/closeout-review.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 import { isEditable } from './domain/item-rules.js';
@@ -38,6 +39,7 @@ export interface CloseoutSubmissionDependencies {
   readonly access: Pick<HandoverAccess, 'require' | 'may'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly engine: ReviewEngine;
   readonly asBuilt: Pick<AsBuiltDrawingSource, 'published'>;
   readonly clock: Clock;
 }
@@ -84,6 +86,27 @@ export class CloseoutSubmissionService {
     const roundNo = item.currentRoundNo + 1;
     const roundId = randomUUID();
     const scope = { tenantId: caller.principal.tenantId, projectId: caller.projectId };
+    await tx
+      .update(closeoutItem)
+      .set({
+        status: 'in_review',
+        currentRoundNo: roundNo,
+        reviewerOrgId: reviewer,
+        updatedBy: caller.principal.userId,
+        updatedAt: context.now,
+      })
+      .where(eq(closeoutItem.id, itemId));
+    const updated = await repository.findItem(tx, itemId);
+    if (updated === undefined) throw new Error(`Item ${itemId} cannot be read back.`);
+    const review = await startReview(tx, this.deps.engine, {
+      actor: {
+        userId: caller.principal.userId,
+        organisationId: caller.principal.orgId,
+        participantId: caller.participantId,
+      },
+      item: updated,
+      previousInstanceId: await repository.lastReviewInstance(tx, itemId),
+    });
     await tx.insert(closeoutItemRound).values({
       ...scope,
       id: roundId,
@@ -95,6 +118,8 @@ export class CloseoutSubmissionService {
       priceFreeDeclared: input.priceFreeDeclared,
       note: input.note ?? null,
       manifestSha256: manifestOf(files),
+      reviewInstanceId: review.instanceId,
+      reviewCycle: review.cycle,
     });
     await tx.insert(closeoutItemRoundFile).values(
       files.map(({ attachmentId, drawingRevisionId, name }) => ({
@@ -106,23 +131,13 @@ export class CloseoutSubmissionService {
         name,
       })),
     );
-    await tx
-      .update(closeoutItem)
-      .set({
-        status: 'in_review',
-        currentRoundNo: roundNo,
-        reviewerOrgId: reviewer,
-        updatedBy: caller.principal.userId,
-        updatedAt: context.now,
-      })
-      .where(eq(closeoutItem.id, itemId));
     const record = { type: CLOSEOUT_ITEM_RECORD_TYPE, id: itemId };
     await noteHandover(this.deps.audit, tx, caller, 'closeout_item.submitted', record, {
       roundNo,
     });
     const after = await repository.findItem(tx, itemId);
     if (after === undefined) throw new Error(`Item ${itemId} cannot be read back.`);
-    return describeDetail(tx, after, context);
+    return describeDetail(tx, after, context, this.deps.engine);
   }
 
   /** The files named, each checked to be this item's and clean, and the as-built sheets linked. */

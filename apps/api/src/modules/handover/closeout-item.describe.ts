@@ -4,6 +4,8 @@ import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { actionsFor, type ItemViewer } from './domain/item-rules.js';
 import type { ProjectCompanies } from './handover.parties.js';
+import type { ReviewEngine } from './review/closeout-review.js';
+import { readReview } from './review/closeout-review.reader.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 
@@ -45,8 +47,10 @@ export async function describeDetail(
   tx: TenantTransaction,
   item: StoredItem,
   context: DescribeContext,
+  engine: Pick<ReviewEngine, 'get'>,
 ): Promise<CloseoutItemDetail> {
   const rounds = await repository.roundsOf(tx, item.id);
+  const review = await readReview(tx, engine, rounds, context.viewer);
   const files = await repository.filesOfRounds(
     tx,
     rounds.map((round) => round.id),
@@ -58,6 +62,7 @@ export async function describeDetail(
     note: round.note,
     outcome: round.outcome,
     decidedAt: round.decidedAt?.toISOString() ?? null,
+    comment: review.commentOf(round),
     manifestSha256: round.manifestSha256,
     files: files
       .filter((file) => file.roundId === round.id)
@@ -74,5 +79,5 @@ export async function describeDetail(
     changedBy: context.companies.named(move.changedOrgId),
     changedAt: move.changedAt.toISOString(),
   }));
-  return { ...describeItem(item, context), rounds: told, dueChanges };
+  return { ...describeItem(item, context), rounds: told, dueChanges, review: review.step };
 }
