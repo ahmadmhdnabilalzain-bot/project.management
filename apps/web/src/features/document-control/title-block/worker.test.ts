@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { findTitleBlock, type Word } from './find';
+import { findTitleBlock, type Word } from '@pm/contracts/title-block';
 import { inWorker, type Reader } from './in-worker';
 import { answerFor, runReadJob, type ReadJob } from './job';
 

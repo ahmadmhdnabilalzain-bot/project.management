@@ -1,5 +1,5 @@
 /** The work of the reader's worker: a file's words, and what its title block says. */
-import { findTitleBlock, type Found, type Word } from './find';
+import { findTitleBlock, type Found, type Word } from '@pm/contracts/title-block';
 import { MAX_DXF_BYTES } from './limits';
 import { readDxf } from './read-dxf';
 

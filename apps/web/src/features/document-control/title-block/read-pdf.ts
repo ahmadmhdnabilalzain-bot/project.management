@@ -1,6 +1,6 @@
 /** The words of the first page of a PDF and their places. A scan has no words. */
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import type { Word } from './find';
+import type { Word } from '@pm/contracts/title-block';
 import { MAX_WORDS } from './limits';
 
 const MM_PER_POINT = 25.4 / 72;

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import truth from './demo-sheets.truth.json';
-import { FIELDS, findTitleBlock, paperName, type Found } from './find';
+import { FIELDS, findTitleBlock, paperName, type Found } from '@pm/contracts/title-block';
 import { readDxf } from './read-dxf';
 import { readPdf } from './read-pdf';
 

@@ -1,4 +1,10 @@
-import { MAX_LABELS, MAX_TEXT, MAX_WORDS } from './limits';
+/** The most words of a sheet that are looked at: the file is untrusted. */
+export const MAX_WORDS = 20_000;
+/** A longer run of text is not a title-block value. */
+export const MAX_TEXT = 500;
+/** More places for one field than any title block has: the field is then left empty. */
+export const MAX_LABELS = 20;
+
 /**
  * Finds a title block's values among the words of a sheet and their places. A value is taken only
  * from beside or below its label; where two places disagree, none is taken.
@@ -19,8 +25,11 @@ export interface Word {
 export const FIELDS = ['number', 'title', 'revision', 'scale'] as const;
 export type Field = (typeof FIELDS)[number];
 export type Found = Partial<Record<Field, string>>;
+/** The date is only asked after, never suggested: a sheet carries many. */
+export type AnyField = Field | 'date';
 
-const LABELS: Readonly<Record<Field, RegExp>> = {
+const LABELS: Readonly<Record<AnyField, RegExp>> = {
+  date: /^(?:date|التاريخ|تاريخ\s+(?:الإصدار|الرسم))/i,
   number: /^(?:(?:dwg|drg|drawing|sheet)\.?\s*(?:no|number|#)\.?|رقم\s+(?:اللوحة|الرسم|المخطط))/i,
   title: /^(?:(?:drawing|sheet)\s+title|title|(?:عنوان|اسم)\s+(?:اللوحة|الرسم|المخطط))/i,
   revision: /^(?:rev(?:ision)?\.?(?:\s*no\.?)?|المراجعة|رقم\s+(?:المراجعة|الإصدار))/i,
@@ -28,7 +37,8 @@ const LABELS: Readonly<Record<Field, RegExp>> = {
 };
 
 const SCALE = String.raw`(?:1\s*:\s*\d{1,5}|n\.?t\.?s\.?|not to scale|as shown|as indicated)`;
-const VALUES: Readonly<Record<Field, RegExp>> = {
+const VALUES: Readonly<Record<AnyField, RegExp>> = {
+  date: /^(?:\d{1,2}[-./ ](?:\d{1,2}|\p{L}{3,9})[-./ ]\d{2,4}|\d{4}[-./]\d{1,2}[-./]\d{1,2}|\p{L}{3,9}\.? \d{4})$/u,
   number: /^(?=.*\d)[A-Z0-9][A-Z0-9\-_./]{2,39}$/i,
   title: /^(?=.*\p{L}{2}).{3,200}$/u,
   revision: /^(?:[A-Z]{1,2}|[A-Z]?\d{1,3})$/,
@@ -36,7 +46,8 @@ const VALUES: Readonly<Record<Field, RegExp>> = {
 };
 
 /** The names title blocks give their attributes. */
-const TAGS: Readonly<Record<Field, RegExp>> = {
+const TAGS: Readonly<Record<AnyField, RegExp>> = {
+  date: /^date$/i,
   number: /^(?:dwg|drg|drawing|sheet)[\s_.-]*(?:no|num|number)\.?$/i,
   title: /^(?:(?:drawing|dwg|sheet)[\s_.-]*)?title[\s_.-]*\d?$/i,
   revision: /^rev(?:ision)?(?:[\s_.-]*no)?\.?$/i,
@@ -110,7 +121,7 @@ function lines(first: Word, words: readonly Word[], labels: ReadonlySet<Word>): 
   }
 }
 
-function valueAt(field: Field, label: Word, { words, labels }: Level): string | undefined {
+function valueAt(field: AnyField, label: Word, { words, labels }: Level): string | undefined {
   // "Scale: 1:50" in one piece.
   const rest = clean(label.text.replace(LABELS[field], '').replace(/^\s*[:.-]?/, ''));
   if (rest !== '') {
@@ -143,40 +154,59 @@ function isHeading(label: Word, words: readonly Word[]): boolean {
 const only = (values: readonly string[]): string | undefined =>
   new Set(values).size === 1 ? values[0] : undefined;
 
+/** Every value a sheet gives for a field, from wherever it is labelled. */
+function valuesOfField(
+  field: AnyField,
+  words: readonly Word[],
+  levels: readonly Level[],
+): string[] {
+  const tagged = words
+    .filter((word) => word.tag !== undefined && TAGS[field].test(word.tag))
+    .map((word) => ({ tag: word.tag ?? '', text: clean(word.text) }))
+    .filter((word) => word.text !== '');
+  if (tagged.length === 0) {
+    return levels.flatMap((level) => {
+      const places = [...level.labels].filter((word) => LABELS[field].test(word.text));
+      // Each place is looked round for its value, so their number is bounded first.
+      if (places.length > MAX_LABELS) return [];
+      return places
+        .filter((label) => field !== 'revision' || !isHeading(label, level.words))
+        .flatMap((label) => valueAt(field, label, level) ?? []);
+    });
+  }
+  // TITLE1 and TITLE2 are one title; another field given twice must agree with itself.
+  const values =
+    field === 'title'
+      ? [
+          [...tagged]
+            .sort((a, b) => a.tag.localeCompare(b.tag))
+            .map((w) => w.text)
+            .join(' '),
+        ]
+      : tagged.map((word) => word.text);
+  // A name is no proof: what the file names must look like its field too.
+  return values.filter((value) => VALUES[field].test(value));
+}
+
+const levelsOf = (words: readonly Word[]) =>
+  [0, 1, 2, 3].map((turn) => levelOf(upright(words, turn)));
+
+/** What a sheet says for each field asked, every place counted: is it written at all? */
+export function titleBlockValues(
+  all: readonly Word[],
+  fields: readonly AnyField[],
+): Partial<Record<AnyField, readonly string[]>> {
+  const words = all.slice(0, MAX_WORDS);
+  const levels = levelsOf(words);
+  return Object.fromEntries(fields.map((field) => [field, valuesOfField(field, words, levels)]));
+}
+
 export function findTitleBlock(all: readonly Word[]): Found {
   const words = all.slice(0, MAX_WORDS);
   const found: Found = {};
-  const levels = [0, 1, 2, 3].map((turn) => levelOf(upright(words, turn)));
+  const levels = levelsOf(words);
   for (const field of FIELDS) {
-    const tagged = words
-      .filter((word) => word.tag !== undefined && TAGS[field].test(word.tag))
-      .map((word) => ({ tag: word.tag ?? '', text: clean(word.text) }))
-      .filter((word) => word.text !== '');
-    let values: string[];
-    if (tagged.length > 0) {
-      // TITLE1 and TITLE2 are one title; another field given twice must agree with itself.
-      values =
-        field === 'title'
-          ? [
-              [...tagged]
-                .sort((a, b) => a.tag.localeCompare(b.tag))
-                .map((w) => w.text)
-                .join(' '),
-            ]
-          : tagged.map((word) => word.text);
-      // A name is no proof: what the file names must look like its field too.
-      values = values.filter((value) => VALUES[field].test(value));
-    } else {
-      values = levels.flatMap((level) => {
-        const places = [...level.labels].filter((word) => LABELS[field].test(word.text));
-        // Each place is looked round for its value, so their number is bounded first.
-        if (places.length > MAX_LABELS) return [];
-        return places
-          .filter((label) => field !== 'revision' || !isHeading(label, level.words))
-          .flatMap((label) => valueAt(field, label, level) ?? []);
-      });
-    }
-    const value = only(values);
+    const value = only(valuesOfField(field, words, levels));
     if (value !== undefined) found[field] = value;
   }
   return found;

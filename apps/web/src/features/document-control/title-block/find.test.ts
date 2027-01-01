@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTitleBlock, paperName, type Word } from './find';
+import { findTitleBlock, paperName, type Word } from '@pm/contracts/title-block';
 import { readDxf } from './read-dxf';
 
 const word = (text: string, x: number, y: number, more: Partial<Word> = {}): Word => ({

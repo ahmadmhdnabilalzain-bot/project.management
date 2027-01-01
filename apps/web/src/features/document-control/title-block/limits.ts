@@ -4,11 +4,7 @@
  */
 export const MAX_DXF_BYTES = 30 * 1024 * 1024;
 export const MAX_PDF_BYTES = 50 * 1024 * 1024;
-export const MAX_WORDS = 20_000;
-/** A longer run of text is not a title-block value. */
-export const MAX_TEXT = 500;
-/** More places for one field than any title block has: the field is then left empty. */
-export const MAX_LABELS = 20;
+export { MAX_LABELS, MAX_TEXT, MAX_WORDS } from '@pm/contracts/title-block';
 /** How many files are read at a time. */
 export const READ_AT_ONCE = 2;
 export const READ_MS = 10_000;

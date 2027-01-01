@@ -3,7 +3,7 @@
  * read first and the PDF fills what it lacks; where the two disagree, neither is taken.
  */
 import { logger } from '../../../observability/logger';
-import { FIELDS, paperName, type Field, type Found } from './find';
+import { FIELDS, paperName, type Field, type Found } from '@pm/contracts/title-block';
 import { inWorker } from './in-worker';
 import type { ReadJob, Reading } from './job';
 import { MAX_DXF_BYTES, MAX_PDF_BYTES, PDF_MS, READ_MS } from './limits';
