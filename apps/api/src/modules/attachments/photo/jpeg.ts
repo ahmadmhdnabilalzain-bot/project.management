@@ -22,14 +22,18 @@ const HITS_PER_TURN = 100_000;
 /** Cameras pad a marker with a few bytes at most. */
 const MAX_PADDING = 1024;
 
+/** `FF` bytes met so far, counted over all scans of a file: each scan alone may hold few. */
+interface Walk {
+  hits: number;
+}
+
 /** The place of the next marker after the picture data that starts at `from`. */
-async function markerAfterScan(file: Buffer, from: number): Promise<number> {
-  let hits = 0;
+async function markerAfterScan(file: Buffer, from: number, walk: Walk): Promise<number> {
   for (let at = file.indexOf(0xff, from); at >= 0; at = file.indexOf(0xff, at + 1)) {
     const marker = file[at + 1];
     if (marker !== undefined && marker !== 0xff && !insideScan(marker)) return at;
-    hits += 1;
-    if (hits % HITS_PER_TURN === 0) await nextTurn();
+    walk.hits += 1;
+    if (walk.hits % HITS_PER_TURN === 0) await nextTurn();
   }
   need(false);
 }
@@ -44,6 +48,7 @@ function readSegment(file: Buffer, marker: number, body: number, end: number, pl
 
 export async function readJpeg(file: Buffer, plan: Plan): Promise<void> {
   let at = 2;
+  const walk: Walk = { hits: 0 };
   for (let parts = 0; ; parts += 1) {
     need(parts < MAX_PARTS && file[at] === 0xff);
     const marked = at;
@@ -62,6 +67,6 @@ export async function readJpeg(file: Buffer, plan: Plan): Promise<void> {
     const end = at + 2 + length;
     need(length >= 2 && end <= file.length);
     readSegment(file, marker, at + 4, end, plan);
-    at = marker === START_OF_SCAN ? await markerAfterScan(file, end) : end;
+    at = marker === START_OF_SCAN ? await markerAfterScan(file, end, walk) : end;
   }
 }

@@ -69,13 +69,18 @@ describe('removePhotoLocation', () => {
     expect(text(repeated.bytes)).not.toContain(LATITUDE);
   });
 
-  it('gives the process back while it walks picture data made of markers', async () => {
-    const input = Buffer.concat([
-      Buffer.from([0xff, 0xd8]),
+  const scan = (pairs: number) =>
+    Buffer.concat([
       segment(0xda, Buffer.alloc(6)),
-      Buffer.alloc(3 * 1024 * 1024, Buffer.from([0xff, 0x00])),
-      Buffer.from([0xff, 0xd9]),
+      Buffer.alloc(pairs * 2, Buffer.from([0xff, 0x00])),
     ]);
+
+  it.each([
+    ['one long scan', [scan(1_500_000)]],
+    // None long enough on its own to reach the count for a turn.
+    ['many short scans', Array<Buffer>(30).fill(scan(50_000))],
+  ])('gives the process back while it walks %s made of markers', async (_name, scans) => {
+    const input = Buffer.concat([Buffer.from([0xff, 0xd8]), ...scans, Buffer.from([0xff, 0xd9])]);
     let turns = 0;
     let running = true;
     const count = () => {
