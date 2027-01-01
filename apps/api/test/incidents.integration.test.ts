@@ -36,6 +36,7 @@ const report = async (changes: object = {}) => ({
   occurredAt: new Date(Date.now() - 60_000).toISOString(),
   locationNodeId: await newPlace(),
   summary: 'A worker cut a hand on a steel offcut.',
+  sharedSummary: 'A minor cut on the steel area.',
   summaryLanguage: 'en',
   workStopped: false,
   injured: [{ employerOrgId: firstSub.organisationId }],
@@ -105,10 +106,6 @@ describe('reporting an incident', () => {
       await refused(send(holder, 'POST', '/incidents', body), 422, 'REFERENCE_INVALID');
     }
   });
-
-  it('is refused to the client’s representative, who has no right to report', async () => {
-    await refused(send(developer, 'POST', '/incidents', await report()), 404);
-  });
 });
 
 describe('who reads which incident', () => {
@@ -132,11 +129,6 @@ describe('who reads which incident', () => {
     }
     expect((await get(firstSub, `/incidents/${theirs.id}`)).statusCode).toBe(200);
     await refused(get(secondSub, `/incidents/${randomUUID()}`), 404);
-  });
-
-  // Design §9 and spec 04 §3.2 let the client side view; no client role carries `incident:view`.
-  it('is refused to the client’s representative, whose role does not carry the right', async () => {
-    await refused(get(developer, '/incidents'), 404);
   });
 
   it('is refused to a role that may report and not read', async () => {
@@ -167,5 +159,63 @@ describe('who reads which incident', () => {
     expect(page.items.map((item) => item.id)).toEqual([second.id]);
     const next = await get(holder, `/incidents?limit=1&cursor=${page.nextCursor ?? ''}`);
     expect(incidentListSchema.parse(next.json()).items.map((item) => item.id)).toEqual([first.id]);
+  });
+});
+
+describe('what each company reads', () => {
+  const read = async (person: Person, id: string): Promise<IncidentDetail> => {
+    const response = await get(person, `/incidents/${id}`);
+    expect(response.statusCode, response.body).toBe(200);
+    return incidentDetailSchema.strict().parse(response.json());
+  };
+  const injuredOfTwo = () => ({
+    reportedOnBehalfOf: 'Steel crew Qzx',
+    injured: [{ employerOrgId: firstSub.organisationId }, { employerOrgId: holder.organisationId }],
+  });
+
+  it('gives the reporting company the whole of its report', async () => {
+    const { id } = await reported(holder, injuredOfTwo());
+    const own = await read(holder, id);
+    expect(own).toMatchObject({
+      summary: 'A worker cut a hand on a steel offcut.',
+      reportedOnBehalfOf: 'Steel crew Qzx',
+      reportedBy: holder.userId,
+      personsInjured: 2,
+    });
+    expect(own.cases).toHaveLength(2);
+  });
+
+  it('gives the client side and the consultants the shared words and no person', async () => {
+    const pmc = await company('pmc', 'developer_representative');
+    const { id } = await reported(holder, injuredOfTwo());
+    for (const [who, person] of Object.entries({ developer, pmc, adviser })) {
+      const seen = await read(person, id);
+      expect(seen, who).toMatchObject({
+        sharedSummary: 'A minor cut on the steel area.',
+        summary: null,
+        reportedOnBehalfOf: null,
+        reportedBy: null,
+        personsInjured: null,
+        lostDaysTotal: 0,
+        cases: [],
+      });
+      const list = await get(person, '/incidents?limit=100');
+      expect(list.statusCode, `${who}: ${list.body}`).toBe(200);
+      expect(list.body, who).not.toMatch(/offcut|Qzx/);
+      const item = incidentListSchema.parse(list.json()).items.find((one) => one.id === id);
+      expect(item?.personsInjured, who).toBeNull();
+    }
+  });
+
+  it('gives an employer of an injured person its own case and no other', async () => {
+    const { id } = await reported(holder, injuredOfTwo());
+    const seen = await read(firstSub, id);
+    expect(seen).toMatchObject({ summary: null, reportedBy: null, personsInjured: null });
+    expect(seen.cases.map((one) => one.employerOrgId)).toEqual([firstSub.organisationId]);
+  });
+
+  it('refuses the client side a report of its own', async () => {
+    const response = await send(developer, 'POST', '/incidents', await report());
+    expect([403, 404], response.body).toContain(response.statusCode);
   });
 });

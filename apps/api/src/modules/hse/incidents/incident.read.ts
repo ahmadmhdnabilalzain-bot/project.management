@@ -13,7 +13,11 @@ import { seesEveryIncident } from './incident.visibility.js';
 /** A company that is not this one: the policy tells own records from others' by it alone. */
 const ANOTHER_COMPANY = '00000000-0000-0000-0000-000000000000';
 
-const summaryOf = (incident: IncidentRow): IncidentSummary => ({
+/** Whether the caller works for the company that reported: only it reads more than the shared view. */
+const reportedIt = (principal: Principal, incident: IncidentRow): boolean =>
+  incident.ownerOrgId === principal.orgId;
+
+const summaryOf = (principal: Principal, incident: IncidentRow): IncidentSummary => ({
   id: incident.id,
   ref: incident.ref,
   status: incident.status as IncidentSummary['status'],
@@ -23,7 +27,10 @@ const summaryOf = (incident: IncidentRow): IncidentSummary => ({
   locationNodeId: incident.locationNodeId,
   ownerOrgId: incident.ownerOrgId,
   workStopped: incident.workStopped,
-  personsInjured: incident.personsInjured,
+  personsInjured: reportedIt(principal, incident) ? incident.personsInjured : null,
+  lostDaysTotal: incident.lostDaysTotal,
+  sharedSummary: incident.sharedSummary,
+  summaryLanguage: incident.summaryLanguage as IncidentSummary['summaryLanguage'],
   rowVersion: incident.rowVersion,
 });
 
@@ -65,23 +72,27 @@ export class IncidentReads {
     );
     const page = rows.slice(0, limit);
     return {
-      items: page.map(summaryOf),
+      items: page.map((row) => summaryOf(principal, row)),
       next: rows.length > limit ? (page.at(-1)?.position ?? null) : null,
     };
   }
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<IncidentDetail> {
-    return this.full(tx, await this.visible(tx, caller, id));
+    return this.full(tx, caller.principal, await this.visible(tx, caller, id));
   }
 
   /**
    * The report as its writer gets it back. Not every role that reports has `incident:view`, and
    * each reads what it has just written: the command names the record, never the request.
    */
-  async written(tx: TenantTransaction, { projectId }: Caller, id: string): Promise<IncidentDetail> {
+  async written(
+    tx: TenantTransaction,
+    { principal, projectId }: Caller,
+    id: string,
+  ): Promise<IncidentDetail> {
     const incident = await this.repository.find(tx, id);
     if (incident?.projectId !== projectId) throw hseNotFound();
-    return this.full(tx, incident);
+    return this.full(tx, principal, incident);
   }
 
   private async reach(tx: TenantTransaction, principal: Principal, projectId: string) {
@@ -100,17 +111,22 @@ export class IncidentReads {
     };
   }
 
-  private async full(tx: TenantTransaction, incident: StoredIncident): Promise<IncidentDetail> {
-    const cases = await this.repository.cases(tx, incident.id);
+  private async full(
+    tx: TenantTransaction,
+    principal: Principal,
+    incident: StoredIncident,
+  ): Promise<IncidentDetail> {
+    const own = reportedIt(principal, incident);
+    const every = await this.repository.cases(tx, incident.id);
+    const cases = own ? every : every.filter((one) => one.employerOrgId === principal.orgId);
     return {
-      ...summaryOf(incident),
+      ...summaryOf(principal, incident),
       wbsNodeId: incident.wbsNodeId,
-      summary: incident.summary,
-      summaryLanguage: incident.summaryLanguage as IncidentDetail['summaryLanguage'],
-      reportedOnBehalfOf: incident.reportedOnBehalfOf,
+      summary: own ? incident.summary : null,
+      reportedOnBehalfOf: own ? incident.reportedOnBehalfOf : null,
       potentialSeverity: incident.potentialSeverity as IncidentDetail['potentialSeverity'],
       reportedAt: incident.reportedAt.toISOString(),
-      reportedBy: incident.reportedBy,
+      reportedBy: own ? incident.reportedBy : null,
       cases: cases.map((one) => ({
         id: one.id,
         caseNo: one.caseNo,

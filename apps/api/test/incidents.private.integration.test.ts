@@ -47,6 +47,7 @@ async function injured(employerOrgId = employer.organisationId): Promise<string>
     occurredAt: new Date(Date.now() - 60_000).toISOString(),
     locationNodeId: await newPlace(),
     summary: 'A worker was hurt on the slab.',
+    sharedSummary: 'Work on the slab was interrupted.',
     summaryLanguage: 'en',
     workStopped: false,
     injured: [{ employerOrgId }],
@@ -231,7 +232,7 @@ describe('in the database, under the application’s login', () => {
   const sqlState = async (work: Promise<unknown>) =>
     work.then(
       () => 'done',
-      (error: { cause?: { code?: string } }) => error.cause?.code,
+      (error: unknown) => (error as { cause?: { code?: string } }).cause?.code,
     );
 
   const caseOf = (at: string) => at.split('/').at(-1) ?? '';
@@ -251,8 +252,8 @@ describe('in the database, under the application’s login', () => {
     for (const kind of ['identity', 'medical']) {
       await run(
         `insert into incident_private_access (tenant_id, project_id, incident_id, case_id,
-           owner_org_id, scope, principal_key, basis, granted_by)
-         select tenant_id, project_id, incident_id, case_id, $2, $3, $4, 'grant', $5
+           owner_org_id, scope, principal_key, granted_by)
+         select tenant_id, project_id, incident_id, case_id, $2, $3, $4, $5
            from incident_persons where case_id = $1`,
         [id, bystander.organisationId, kind, `user:${bystander.userId}`, bystander.userId],
       );
@@ -270,9 +271,9 @@ describe('in the database, under the application’s login', () => {
     const insert = appDatabase().withScope(scope(), (tx) =>
       tx.execute(
         sql`insert into incident_private_access (tenant_id, project_id, incident_id, case_id,
-              owner_org_id, scope, principal_key, basis, granted_by)
+              owner_org_id, scope, principal_key, granted_by)
             values (${TENANT}, ${PROJECT}, ${at.split('/')[2]}::uuid, ${caseOf(at)}::uuid,
-              ${employer.organisationId}, 'identity', ${`user:${employer.userId}`}, 'grant',
+              ${employer.organisationId}, 'identity', ${`user:${employer.userId}`},
               ${employer.userId})`,
       ),
     );

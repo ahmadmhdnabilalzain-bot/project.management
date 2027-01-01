@@ -187,7 +187,6 @@ export const STAGE_FAMILY_RESOURCES = {
     'chat_hold',
     'incident',
     'incident_action',
-    'incident_access',
     'incident_cost',
     'hse_observation',
     'ptw',

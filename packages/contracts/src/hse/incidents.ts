@@ -23,8 +23,10 @@ export const reportIncidentSchema = z.strictObject({
   occurredAt: instant,
   locationNodeId: z.uuid(),
   wbsNodeId: z.uuid().optional(),
-  /** What happened, without names. */
+  /** What happened, without names. Only the reporting company reads it. */
   summary: visibleTextSchema(INCIDENT_LIMITS.summary),
+  /** What other companies on the project read: the form marks it as shared. */
+  sharedSummary: visibleTextSchema(INCIDENT_LIMITS.summary),
   summaryLanguage: lang,
   /** A crew or work-group label, never a person's name. */
   reportedOnBehalfOf: visibleTextSchema(INCIDENT_LIMITS.crewLabel).optional(),
@@ -45,19 +47,24 @@ export const incidentSummarySchema = z.object({
   locationNodeId: z.uuid(),
   ownerOrgId: z.uuid(),
   workStopped: z.boolean(),
-  personsInjured: z.number().int(),
+  /** `null` to another company than the reporting one. */
+  personsInjured: z.number().int().nullable(),
+  lostDaysTotal: z.number().int(),
+  sharedSummary: z.string(),
+  summaryLanguage: lang,
   rowVersion: z.number().int(),
 });
 export type IncidentSummary = z.infer<typeof incidentSummarySchema>;
 
 export const incidentDetailSchema = incidentSummarySchema.extend({
   wbsNodeId: z.uuid().nullable(),
-  summary: z.string(),
-  summaryLanguage: lang,
+  /** The description, the crew label and the reporter: `null` to another company. */
+  summary: z.string().nullable(),
   reportedOnBehalfOf: z.string().nullable(),
   potentialSeverity: z.enum(POTENTIAL_SEVERITIES).nullable(),
   reportedAt: instant,
-  reportedBy: z.uuid(),
+  reportedBy: z.uuid().nullable(),
+  /** To another company than the reporting one: the cases of its own employees only. */
   cases: z.array(
     z.object({
       id: z.uuid(),

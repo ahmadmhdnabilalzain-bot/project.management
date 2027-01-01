@@ -60,6 +60,8 @@ export const incidents = pgTable(
     locationNodeId: uuid('location_node_id').notNull(),
     wbsNodeId: uuid('wbs_node_id'),
     summary: text('summary').notNull(),
+    /** What other companies read in place of `summary`. */
+    sharedSummary: text('shared_summary').notNull(),
     summaryLanguage: text('summary_language').notNull(),
     workStopped: boolean('work_stopped').notNull().default(false),
     personsInjured: smallint('persons_injured').notNull().default(0),
@@ -123,6 +125,10 @@ export const incidents = pgTable(
     check(
       'incidents_summary_length',
       sql.raw(`char_length("summary") between 1 and ${String(INCIDENT_LIMITS.summary)}`),
+    ),
+    check(
+      'incidents_shared_summary_length',
+      sql.raw(`char_length("shared_summary") between 1 and ${String(INCIDENT_LIMITS.summary)}`),
     ),
     check(
       'incidents_closed_is_classified',

@@ -213,6 +213,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'incidents.reported_on_behalf_of': {
     guardedBy: 'IncidentReportService.report: MoneyGuard.checkAll',
   },
+  'incidents.shared_summary': { guardedBy: 'IncidentReportService.report: MoneyGuard.checkAll' },
   'incidents.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'incidents.summary': { guardedBy: 'IncidentReportService.report: MoneyGuard.checkAll' },
   'incidents.summary_language': { notFreeText: 'A closed list (CHECK constraint).' },

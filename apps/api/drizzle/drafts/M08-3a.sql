@@ -86,13 +86,9 @@ CREATE TABLE "incident_private_access" (
 	"owner_org_id" uuid NOT NULL,
 	"scope" text NOT NULL,
 	"principal_key" text NOT NULL,
-	"basis" text NOT NULL,
 	"granted_by" uuid NOT NULL,
 	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"expires_on" date,
-	"revoked_at" timestamp with time zone,
 	CONSTRAINT "incident_private_access_scope" CHECK ("incident_private_access"."scope" in ('identity', 'medical')),
-	CONSTRAINT "incident_private_access_basis" CHECK ("incident_private_access"."basis" in ('employer', 'grant')),
 	CONSTRAINT "incident_private_access_key" CHECK ("incident_private_access"."principal_key" ~ '^(participant|user|role):')
 );
 --> statement-breakpoint
@@ -117,6 +113,7 @@ CREATE TABLE "incidents" (
 	"location_node_id" uuid NOT NULL,
 	"wbs_node_id" uuid,
 	"summary" text NOT NULL,
+	"shared_summary" text NOT NULL,
 	"summary_language" text NOT NULL,
 	"work_stopped" boolean DEFAULT false NOT NULL,
 	"persons_injured" smallint DEFAULT 0 NOT NULL,
@@ -139,6 +136,7 @@ CREATE TABLE "incidents" (
 	CONSTRAINT "incidents_severity_valid" CHECK ("incidents"."potential_severity" in ('minor', 'major', 'critical')),
 	CONSTRAINT "incidents_lang_valid" CHECK ("incidents"."summary_language" in ('en', 'ar')),
 	CONSTRAINT "incidents_summary_length" CHECK (char_length("summary") between 1 and 2000),
+	CONSTRAINT "incidents_shared_summary_length" CHECK (char_length("shared_summary") between 1 and 2000),
 	CONSTRAINT "incidents_closed_is_classified" CHECK ("incidents"."status" <> 'closed' or "incidents"."class" is not null),
 	CONSTRAINT "incidents_void_has_reason" CHECK ("incidents"."status" <> 'void' or length(btrim(coalesce("incidents"."void_reason", ''))) > 0),
 	CONSTRAINT "incidents_not_in_the_future" CHECK ("incidents"."occurred_at" <= "incidents"."reported_at")
@@ -198,7 +196,7 @@ CREATE INDEX "incident_cases_participant_idx" ON "incident_cases" USING btree ("
 --> statement-breakpoint
 CREATE INDEX "incident_class_history_idx" ON "incident_class_history" USING btree ("tenant_id","project_id","incident_id");
 --> statement-breakpoint
-CREATE UNIQUE INDEX "incident_private_access_live_uq" ON "incident_private_access" USING btree ("tenant_id","case_id","scope","principal_key") WHERE "incident_private_access"."revoked_at" is null;
+CREATE UNIQUE INDEX "incident_private_access_key_uq" ON "incident_private_access" USING btree ("tenant_id","case_id","scope","principal_key");
 --> statement-breakpoint
 CREATE INDEX "incident_private_access_case_idx" ON "incident_private_access" USING btree ("tenant_id","project_id","case_id");
 --> statement-breakpoint
@@ -228,8 +226,7 @@ CREATE POLICY "prv_owner_org" ON "incident_medical" AS RESTRICTIVE FOR ALL TO "p
 --> statement-breakpoint
 CREATE POLICY "prv_access" ON "incident_medical" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from incident_private_access a where a.tenant_id = "incident_medical"."tenant_id"
   and a.incident_id = "incident_medical"."incident_id" and a.case_id = "incident_medical"."case_id"
-  and a.scope = 'medical' and a.revoked_at is null
-  and coalesce(a.expires_on, 'infinity'::date) >= current_date
+  and a.scope = 'medical'
   and a.principal_key = any (string_to_array(nullif(current_setting('app.principal_keys', true), ''), ','))));
 --> statement-breakpoint
 CREATE POLICY "hse_definer_select" ON "incident_medical" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incident_medical"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_medical"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
@@ -242,8 +239,7 @@ CREATE POLICY "prv_owner_org" ON "incident_persons" AS RESTRICTIVE FOR ALL TO "p
 --> statement-breakpoint
 CREATE POLICY "prv_access" ON "incident_persons" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from incident_private_access a where a.tenant_id = "incident_persons"."tenant_id"
   and a.incident_id = "incident_persons"."incident_id" and a.case_id = "incident_persons"."case_id"
-  and a.scope = 'identity' and a.revoked_at is null
-  and coalesce(a.expires_on, 'infinity'::date) >= current_date
+  and a.scope = 'identity'
   and a.principal_key = any (string_to_array(nullif(current_setting('app.principal_keys', true), ''), ','))));
 --> statement-breakpoint
 CREATE POLICY "hse_definer_select" ON "incident_persons" AS PERMISSIVE FOR SELECT TO "pm_hse" USING ("incident_persons"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "incident_persons"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
@@ -330,6 +326,9 @@ GRANT SELECT ("tenant_id", "project_id", "id", "status") ON "incidents" TO "pm_h
 GRANT SELECT ("tenant_id", "project_id", "id", "incident_id", "employer_participant_id", "employer_org_id") ON "incident_cases" TO "pm_hse";
 --> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "id", "organisation_id", "party_type", "access_mode", "status", "deleted_at") ON "participants" TO "pm_hse";
+--> statement-breakpoint
+-- Says that this draft changes the table (a policy), for the schema-snapshot check.
+ALTER TABLE "participants" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 -- No tenant, project, company or holder is an argument: all are read from the transaction and
 -- the rows. Errors are fixed codes with no value in them. It returns the id of the row written.
@@ -423,9 +422,9 @@ BEGIN
 	END IF;
 
 	INSERT INTO public.incident_private_access (tenant_id, project_id, incident_id, case_id,
-		owner_org_id, scope, principal_key, basis, granted_by)
+		owner_org_id, scope, principal_key, granted_by)
 	VALUES (v_tenant, v_project, v_incident, p_case_id, v_holder_org, v_scope,
-		'participant:' || v_holder::text, 'employer', v_user);
+		'participant:' || v_holder::text, v_user);
 	RETURN v_row;
 END;
 $$;

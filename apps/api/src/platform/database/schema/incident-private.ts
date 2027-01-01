@@ -11,7 +11,6 @@ import {
   boolean,
   check,
   customType,
-  date,
   foreignKey,
   index,
   pgPolicy,
@@ -44,8 +43,7 @@ const granted = (
   scope: 'identity' | 'medical',
 ) => sql`exists (select 1 from incident_private_access a where a.tenant_id = ${table.tenantId}
   and a.incident_id = ${table.incidentId} and a.case_id = ${table.caseId}
-  and a.scope = '${sql.raw(scope)}' and a.revoked_at is null
-  and coalesce(a.expires_on, 'infinity'::date) >= current_date
+  and a.scope = '${sql.raw(scope)}'
   and a.principal_key = any (${currentPrincipalKeys}))`;
 
 const definerPolicies = (table: { tenantId: AnyColumn; projectId: AnyColumn }) => [
@@ -168,16 +166,16 @@ export const incidentPrivateAccess = pgTable(
     ownerOrgId: uuid('owner_org_id').notNull(),
     scope: text('scope').notNull(),
     principalKey: text('principal_key').notNull(),
-    basis: text('basis').notNull(),
     grantedBy: uuid('granted_by').notNull(),
     grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
-    expiresOn: date('expires_on'),
-    revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex('incident_private_access_live_uq')
-      .on(table.tenantId, table.caseId, table.scope, table.principalKey)
-      .where(sql`${table.revokedAt} is null`),
+    uniqueIndex('incident_private_access_key_uq').on(
+      table.tenantId,
+      table.caseId,
+      table.scope,
+      table.principalKey,
+    ),
     index('incident_private_access_case_idx').on(table.tenantId, table.projectId, table.caseId),
     foreignKey({
       name: 'incident_private_access_case_fk',
@@ -185,7 +183,6 @@ export const incidentPrivateAccess = pgTable(
       foreignColumns: [incidentCases.tenantId, incidentCases.projectId, incidentCases.id],
     }).onDelete('restrict'),
     check('incident_private_access_scope', sql`${table.scope} in ('identity', 'medical')`),
-    check('incident_private_access_basis', sql`${table.basis} in ('employer', 'grant')`),
     check('incident_private_access_key', sql`${table.principalKey} ~ '^(participant|user|role):'`),
     tenantProjectScope(table),
     ownerOnly(table),

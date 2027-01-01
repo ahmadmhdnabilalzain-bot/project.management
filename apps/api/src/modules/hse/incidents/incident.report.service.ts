@@ -49,7 +49,11 @@ export class IncidentReportService {
     const now = clock.now();
     const occurredAt = new Date(input.occurredAt);
     if (occurredAt > now) throw occurredInFuture();
-    const texts = { summary: input.summary, reportedOnBehalfOf: input.reportedOnBehalfOf };
+    const texts = {
+      summary: input.summary,
+      sharedSummary: input.sharedSummary,
+      reportedOnBehalfOf: input.reportedOnBehalfOf,
+    };
     for (const [field, text] of Object.entries(texts)) {
       if (text !== undefined && containsPersonalIdentifier(text)) throw identifierInText(field);
     }
@@ -90,6 +94,7 @@ export class IncidentReportService {
         locationNodeId: input.locationNodeId,
         wbsNodeId: input.wbsNodeId,
         summary: input.summary,
+        sharedSummary: input.sharedSummary,
         summaryLanguage: input.summaryLanguage,
         workStopped: input.workStopped,
         personsInjured: cases.length,
