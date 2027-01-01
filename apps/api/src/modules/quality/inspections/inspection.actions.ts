@@ -43,6 +43,10 @@ export function actionsFor(on: ActingOn): InspectionAction[] {
     edit: edits && status === 'draft',
     move: edits && status === 'draft' && on.isFirstAttempt,
     answer: (edits && status === 'draft') || (inspects && status === 'scheduled'),
+    // The same sides and states as the upload admits (`inspection.files.ts`).
+    attach:
+      (edits && status === 'draft') ||
+      (inspects && (status === 'submitted' || status === 'scheduled')),
     submit: requester && status === 'draft' && may('wir:submit'),
     accept: books('accept'),
     propose: books('propose'),

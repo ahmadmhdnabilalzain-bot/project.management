@@ -10,6 +10,7 @@ import { CancelDialog } from './cancel-dialog';
 import { ChecklistCard } from './checklist-card';
 import { ChoicesError } from './choices-error';
 import { CommandError } from './command-error';
+import { InspectionFiles } from './inspection-files';
 import { attemptRef, STATUS_TONE, useNames } from './names';
 import { NodePath } from './node-path';
 import {
@@ -224,6 +225,7 @@ function Record({
               </ResultForm>
             )}
             <ResultWords record={record} />
+            <InspectionFiles projectId={projectId} record={record} />
             <FollowUps record={record} isBusy={command.isPending} onRun={run}>
               {refused('done', 'accept')}
             </FollowUps>

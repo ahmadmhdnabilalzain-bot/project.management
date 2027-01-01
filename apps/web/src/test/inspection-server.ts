@@ -1,13 +1,16 @@
-import type { InspectionDetail, RouteContract } from '@pm/contracts';
+import type { AttachmentResponse, InspectionDetail, RouteContract } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient } from '../api/client';
 import { CHOICES, summary } from './fake-inspections';
+
+const SLOT = '00000000-0000-4000-8000-0000000000aa';
 
 /** A fake API of the inspection screens: one record, its row and the choices. */
 export function inspectionServer(
   record: InspectionDetail,
   rows = [summary(record)],
   canCreate = true,
+  files: readonly AttachmentResponse[] = [],
 ) {
   const call = vi.fn((route: RouteContract, _options?: unknown) => {
     const answers: Readonly<Record<string, unknown>> = {
@@ -16,6 +19,12 @@ export function inspectionServer(
         ? CHOICES
         : { canCreate, disciplines: [], anyDiscipline: false, locations: [], workPackages: [] },
       getInspectionRequest: record,
+      listAttachments: { items: files, nextCursor: null },
+      createAttachment: {
+        attachment: { id: SLOT },
+        upload: { url: 'https://storage.example.test/slot', headers: {} },
+      },
+      completeAttachmentUpload: { id: SLOT, status: 'quarantined' },
     };
     return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
   });

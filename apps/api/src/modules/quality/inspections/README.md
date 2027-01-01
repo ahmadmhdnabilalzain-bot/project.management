@@ -46,6 +46,10 @@ Each attempt has its own set, record type `wir` with the attempt's id
 Before the result or return, the inspector's files are not listed to anyone else:
 a file's name could tell the finding early.
 
+The screen lists the files of the attempt shown and of the attempts before it, and offers to add
+one only when the record's `actions` hold `attach` (`inspection.actions.ts`, the same sides and
+states as the upload admits).
+
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice
 period, the drawing-revision and geotagged-photo checks, and the

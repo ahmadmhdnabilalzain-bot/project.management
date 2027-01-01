@@ -36,6 +36,8 @@ export const INSPECTION_ACTIONS = [
   /** The place and the work package of a draft may still change. */
   'move',
   'answer',
+  /** Photos and files may be added to the attempt shown. */
+  'attach',
   'submit',
   'accept',
   'propose',
