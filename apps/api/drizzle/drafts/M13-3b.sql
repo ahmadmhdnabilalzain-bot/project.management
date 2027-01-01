@@ -5,7 +5,8 @@ CREATE TABLE "deviation_owner_rules" (
 	"contract_id" uuid NOT NULL,
 	"owner_always" boolean NOT NULL,
 	"reserved_severities" text[] NOT NULL,
-	CONSTRAINT "deviation_owner_rules_pk" PRIMARY KEY("tenant_id","contract_id")
+	CONSTRAINT "deviation_owner_rules_pk" PRIMARY KEY("tenant_id","contract_id"),
+	CONSTRAINT "deviation_owner_rules_severities_valid" CHECK ("deviation_owner_rules"."reserved_severities" <@ array['minor', 'major', 'critical']::text[])
 );
 --> statement-breakpoint
 ALTER TABLE "deviation_owner_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

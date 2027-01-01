@@ -203,6 +203,10 @@ export const deviationOwnerRule = pgTable(
       columns: [table.tenantId, table.projectId, table.contractId],
       foreignColumns: [contract.tenantId, contract.projectId, contract.id],
     }).onDelete('restrict'),
+    check(
+      'deviation_owner_rules_severities_valid',
+      sql`${table.reservedSeverities} <@ array['minor', 'major', 'critical']::text[]`,
+    ),
     tenantProjectScope(table),
     ...employerPolicyWrites(table),
   ],
