@@ -16,7 +16,13 @@ interface Pattern {
 /** Day types are numbered from Sunday (1); ISO from Monday. */
 const isoOf = (dayType: number): number => ((dayType + 5) % 7) + 1;
 
-function periodOf(element: XmlElement | undefined, ref: string, report: Report): IsoDate[] {
+/** `budget` is how many more days the calendar may still write out. */
+function periodOf(
+  element: XmlElement | undefined,
+  ref: string,
+  report: Report,
+  budget: { days: number },
+): IsoDate[] {
   const from = dayOf(value(element, 'FromDate'));
   const to = dayOf(value(element, 'ToDate'));
   if (from === undefined || to === undefined || to < from) {
@@ -24,8 +30,10 @@ function periodOf(element: XmlElement | undefined, ref: string, report: Report):
     return [];
   }
   const length = toEpochDay(to) - toEpochDay(from) + 1;
-  if (length > FILE_LIMITS.calendarDates) {
-    throw new ScheduleFileError('FILE_TOO_LARGE', 'A calendar exception is too long.');
+  // Counted before the days are written out: the same period repeated costs the same again.
+  budget.days -= length;
+  if (budget.days < 0) {
+    throw new ScheduleFileError('FILE_TOO_LARGE', 'A calendar has too many exception days.');
   }
   return Array.from({ length }, (_, i) => fromEpochDay(toEpochDay(from) + i));
 }
@@ -38,11 +46,11 @@ function assertDates(dates: Pattern['dates']): void {
 
 function ownPattern(calendar: XmlElement, ref: string, report: Report): Pattern {
   const pattern: Pattern = { week: new Map(), dates: new Map() };
+  const budget = { days: FILE_LIMITS.calendarDates as number };
   const except = (element: XmlElement, working: boolean): void => {
-    for (const day of periodOf(child(element, 'TimePeriod'), ref, report)) {
+    for (const day of periodOf(child(element, 'TimePeriod'), ref, report, budget)) {
       pattern.dates.set(day, working);
     }
-    assertDates(pattern.dates);
   };
   for (const day of childrenOf(child(calendar, 'WeekDays'), 'WeekDay')) {
     const type = Number(value(day, 'DayType'));

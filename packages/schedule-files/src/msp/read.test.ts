@@ -228,6 +228,15 @@ describe('calendars that multiply', () => {
     expect(refusal(file(chain)).code).toBe('FILE_TOO_LARGE');
   });
 
+  it('counts a period repeated over and over', () => {
+    const again = exception('2027-01-01', '2027-12-31', 0).repeat(20_000);
+    const started = performance.now();
+    expect(refusal(file(calendar(1, `<Exceptions>${again}</Exceptions>`))).code).toBe(
+      'FILE_TOO_LARGE',
+    );
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
   it('refuses too many calendars', () => {
     const many = Array.from({ length: 201 }, (_, i) => calendar(i + 1, '')).join('');
     expect(refusal(file(many)).code).toBe('FILE_TOO_LARGE');
