@@ -58,7 +58,7 @@ function peopleOf(
     let companies = await companiesSeenBy(acting ?? contractorOrgId);
     if (companies === undefined && actor.type === 'user' && actor.id !== null) {
       const seat = await seatOf(tx, { tenantId, userId: actor.id, projectId });
-      if (seat !== null && seat !== undefined) {
+      if (seat !== null) {
         companies = await companiesSeenBy(seat.principal.orgId);
       }
     }
