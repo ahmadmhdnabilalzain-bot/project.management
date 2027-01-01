@@ -28,6 +28,8 @@ export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>
  */
 export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
   'public.users.mobile': "a signed-in user's own contact number, not a worker's record",
+  'public.meeting_minute_attendees.person_name':
+    'a signed-in user invited to a meeting, never a worker: issued minutes name who attended',
   'public.grt_signature_event.subject_id':
     'the id of the grt_signed_subject row, the record that was signed, not of a person',
   'public.drawing_pins.subject_id': 'the id of the record pinned on a drawing, not of a person',
