@@ -66,14 +66,18 @@ export const setStanding = async (who: Party, status: 'active' | 'suspended' | '
   ]);
 };
 
-/** A transaction of the administrator that holds a row, so that requests queue behind it. */
-export const holding = async (text: string, values: unknown[]) => {
+/** Runs `work` while the administrator holds a row, so that requests queue behind it. */
+export const holding = async <T>(
+  text: string,
+  values: unknown[],
+  /** `waiters` resolves once that many other sessions wait for a lock. */
+  work: (waiters: (count: number) => Promise<void>) => Promise<T>,
+): Promise<T> => {
   const client = await fixture.adminPool.connect();
-  await client.query('begin');
-  await client.query(text, values);
-  return {
-    /** Resolves once that many other sessions wait for a lock. */
-    waiters: async (count: number) => {
+  try {
+    await client.query('begin');
+    await client.query(text, values);
+    return await work(async (count) => {
       await vi.waitFor(
         async () => {
           const { rows } = await fixture.adminPool.query<{ n: string }>(
@@ -83,12 +87,11 @@ export const holding = async (text: string, values: unknown[]) => {
         },
         { timeout: 15_000, interval: 50 },
       );
-    },
-    release: async () => {
-      await client.query('commit');
-      client.release();
-    },
-  };
+    });
+  } finally {
+    await client.query('commit');
+    client.release();
+  }
 };
 
 /** For a test that has to move a stored date into the past. */

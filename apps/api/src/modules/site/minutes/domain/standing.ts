@@ -6,7 +6,10 @@ export type Standing = 'active' | NoCopyReason;
 export interface Company {
   readonly organisationId: string;
   readonly standing: Standing;
+  /** A login on the places it stands in now: what decides who can be asked and shared with. */
   readonly hasLogin: boolean;
+  /** A login on any place it has or had: counts only for naming a copy that was held back. */
+  readonly hadLogin: boolean;
   /** The party types of its places that are not ended. */
   readonly partyTypes: readonly string[];
 }
@@ -29,20 +32,35 @@ const standingOf = ({ status, deleted }: Place): Standing => {
 
 /** One company per organisation, from every place it has or had: the best of them counts. */
 export function companiesOf(places: readonly Place[]): ReadonlyMap<string, Company> {
-  const companies = new Map<string, Company>();
+  const byCompany = new Map<string, Place[]>();
   for (const place of places) {
-    const found = companies.get(place.organisationId);
-    const standing = standingOf(place);
-    const better = !found || ORDER.indexOf(standing) < ORDER.indexOf(found.standing);
-    companies.set(place.organisationId, {
-      organisationId: place.organisationId,
-      standing: better ? standing : found.standing,
-      hasLogin: (found?.hasLogin ?? false) || place.accessMode === 'user',
-      partyTypes: [...(found?.partyTypes ?? []), ...(standing === 'left' ? [] : [place.partyType])],
-    });
+    byCompany.set(place.organisationId, [...(byCompany.get(place.organisationId) ?? []), place]);
   }
-  return companies;
+  return new Map([...byCompany].map(([id, own]) => [id, companyOf(id, own)]));
 }
+
+function companyOf(organisationId: string, places: readonly Place[]): Company {
+  const standing = ORDER[Math.min(...places.map((place) => ORDER.indexOf(standingOf(place))))];
+  if (standing === undefined) throw new Error('A company has at least one place.');
+  const login = (place: Place) => place.accessMode === 'user';
+  return {
+    organisationId,
+    standing,
+    hasLogin: standing !== 'left' && places.some((p) => standingOf(p) === standing && login(p)),
+    hadLogin: places.some(login),
+    partyTypes: places
+      .filter((place) => standingOf(place) !== 'left')
+      .map((place) => place.partyType),
+  };
+}
+
+/** Whether a record is meant to reach the company: now, or once what holds it back is over. */
+export const expectsCopy = (company: Company): boolean =>
+  company.standing === 'active' ? company.hasLogin : company.hadLogin;
+
+/** Whether a held-back copy can be given: the company is active and has a login now. */
+export const mayTakeCopy = (company: Company | undefined): boolean =>
+  company?.standing === 'active' && company.hasLogin;
 
 /** A company with a login that is to have a copy, and why it cannot have it now. */
 export interface Withheld {
@@ -58,7 +76,7 @@ export function splitByStanding(
   const withheld: Withheld[] = [];
   for (const organisationId of new Set(organisationIds)) {
     const company = companies.get(organisationId);
-    if (!company?.hasLogin) continue;
+    if (!company || !expectsCopy(company)) continue;
     if (company.standing === 'active') given.add(organisationId);
     else withheld.push({ organisationId, reason: company.standing });
   }

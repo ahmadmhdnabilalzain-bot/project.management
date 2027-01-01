@@ -1,8 +1,6 @@
 import type {
-  IssuedMinutesResponse,
   MeetingActionDetailResponse,
   MeetingDetailResponse,
-  MeetingMinutesResponse,
   MeetingSeriesResponse,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
@@ -32,6 +30,12 @@ export interface MeetingCommand {
   readonly status: 200 | 201;
   /** Logged once the change is committed: never for a replay or a rolled back transaction. */
   readonly committed?: string;
+}
+
+/** What a command on minutes answers with: read after the commit, with the row version if any. */
+export interface MinutesAnswer<Body> {
+  readonly read: () => Promise<Body>;
+  readonly versionOf?: (body: Body) => number | undefined;
 }
 
 export interface MeetingCommandResponse<Body = MeetingDetailResponse> {
@@ -149,64 +153,65 @@ export class MeetingCommands {
     return { status, headers: { etag: formatRowVersionEtag(body.rowVersion) }, body };
   }
 
-  /** A command on the minutes. */
-  async runOnMinutes(
+  /**
+   * A command on issued or draft minutes. They can outgrow the store of repeated requests, so only
+   * a pointer is stored and the answer is read again after the commit, within the caller's own
+   * rights, for the first request and for a repeat.
+   */
+  async runOnMinutes<Body>(
     command: MeetingCommand,
-    work: (tx: TenantTransaction) => Promise<MeetingMinutesResponse>,
+    work: (tx: TenantTransaction) => Promise<unknown>,
     authorise: (tx: TenantTransaction) => Promise<unknown>,
-  ): Promise<MeetingCommandResponse<MeetingMinutesResponse>> {
-    return this.runForPage(command, work, authorise, {
-      versionOf: (page) => page.draft?.rowVersion,
-      /** An answer too large to store: a repeat is told to read the page again. */
-      tooLarge: ({ meetingId }) => ({
-        meetingId,
-        draft: null,
-        issued: null,
-        carriedActions: [],
-        actions: [],
-      }),
-    });
+    { read, versionOf }: MinutesAnswer<Body>,
+  ): Promise<MeetingCommandResponse<Body>> {
+    const result = await this.once(
+      command,
+      async (tx) => {
+        await work(tx);
+        return {
+          status: command.status,
+          headers: { 'content-type': 'application/json' },
+          body: command.pathParams,
+        };
+      },
+      authorise,
+    );
+    return this.answer(command, result, await read(), versionOf);
   }
 
-  /** A step of an action. */
+  /** A step of an action. An answer too large to store is repeated without its history. */
   async runOnAction(
     command: MeetingCommand,
     work: (tx: TenantTransaction) => Promise<MeetingActionDetailResponse>,
     authorise: (tx: TenantTransaction) => Promise<unknown>,
   ): Promise<MeetingCommandResponse<MeetingActionDetailResponse>> {
-    return this.runForPage(command, work, authorise, {
-      versionOf: (action) => action.rowVersion,
-      tooLarge: (action) => ({ ...action, history: [] }),
-    });
-  }
-
-  private async runForPage<Body>(
-    command: MeetingCommand,
-    work: (tx: TenantTransaction) => Promise<Body>,
-    authorise: (tx: TenantTransaction) => Promise<unknown>,
-    {
-      versionOf,
-      tooLarge,
-    }: { versionOf: (body: Body) => number | undefined; tooLarge: (body: Body) => Body },
-  ): Promise<MeetingCommandResponse<Body>> {
-    let fresh: Body | undefined;
+    let fresh: MeetingActionDetailResponse | undefined;
     const result = await this.once(
       command,
       async (tx) => {
         fresh = await work(tx);
         const size = Buffer.byteLength(JSON.stringify(fresh), 'utf8');
-        const stored = size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes ? tooLarge(fresh) : fresh;
         return {
           status: command.status,
           headers: { 'content-type': 'application/json' },
-          body: stored as object,
+          body: size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes ? { ...fresh, history: [] } : fresh,
         };
       },
       authorise,
     );
+    const body = fresh ?? (result.response.body as MeetingActionDetailResponse);
+    return this.answer(command, result, body, (action) => action.rowVersion);
+  }
+
+  /** The reply of a command: a repeat is marked, a first run is logged. */
+  private answer<Body>(
+    command: MeetingCommand,
+    result: { readonly replayed: boolean; readonly response: { readonly status: number } },
+    body: Body,
+    versionOf?: (body: Body) => number | undefined,
+  ): MeetingCommandResponse<Body> {
     const { status } = result.response;
-    const body = fresh ?? (result.response.body as Body);
-    const version = versionOf(body);
+    const version = versionOf?.(body);
     const headers: Record<string, string> =
       version === undefined ? {} : { etag: formatRowVersionEtag(version) };
     if (result.replayed) {
@@ -216,29 +221,6 @@ export class MeetingCommands {
       const { projectId, pathParams } = command;
       this.logger.info({ projectId, ...pathParams }, command.committed);
     }
-    return { status, headers, body };
-  }
-
-  /** Giving a company the copy of minutes it missed. */
-  async runOnCopy(
-    command: MeetingCommand,
-    work: (tx: TenantTransaction) => Promise<IssuedMinutesResponse>,
-    authorise: (tx: TenantTransaction) => Promise<unknown>,
-  ): Promise<MeetingCommandResponse<IssuedMinutesResponse>> {
-    const result = await this.once(
-      command,
-      async (tx) => ({
-        status: command.status,
-        headers: { 'content-type': 'application/json' },
-        body: await work(tx),
-      }),
-      authorise,
-    );
-    const { status } = result.response;
-    const body = result.response.body as IssuedMinutesResponse;
-    const headers: Record<string, string> = result.replayed
-      ? { 'idempotent-replayed': 'true' }
-      : {};
     return { status, headers, body };
   }
 

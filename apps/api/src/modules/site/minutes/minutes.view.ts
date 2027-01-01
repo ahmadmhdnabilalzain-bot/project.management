@@ -1,7 +1,7 @@
 import type { IssuedMinutesResponse, MinuteItemInput, NoCopyReason } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { companyOf, toAction } from '../actions/action.view.js';
-import { companiesOf } from './domain/standing.js';
+import { companiesOf, mayTakeCopy } from './domain/standing.js';
 import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 
 /** What the reader's company is to the series these minutes belong to. */
@@ -62,7 +62,7 @@ export async function presentMinutes(
       organisationId: entry.organisationId,
       organisationName: companyOf(names, entry.organisationId),
       reason: entry.reason as NoCopyReason,
-      mayGive: mayGive && standings.get(entry.organisationId)?.standing === 'active',
+      mayGive: mayGive && mayTakeCopy(standings.get(entry.organisationId)),
     })),
     items: items.map((item) => {
       const found = item.actionId === null ? undefined : actions.get(item.actionId);

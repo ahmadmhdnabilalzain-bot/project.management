@@ -12,7 +12,13 @@ import {
 } from './domain/audience.js';
 import { type CheckedItem, checkForIssue } from './domain/issue-rules.js';
 import { whoCame } from './domain/attendance.js';
-import { type Company, companiesOf, isReader, splitByStanding } from './domain/standing.js';
+import {
+  type Company,
+  companiesOf,
+  expectsCopy,
+  isReader,
+  splitByStanding,
+} from './domain/standing.js';
 import { actingMainContractor } from '../../../platform/parties/acting-main-contractor.js';
 import type { MinutesDependencies } from './minutes.service.js';
 
@@ -88,10 +94,15 @@ export class MinutesIssue {
       attended: new Set(came.map(({ organisationId, userId }) => `${organisationId} ${userId}`)),
     });
     const invited = [...new Set(attendees.map((attendee) => attendee.organisationId))].filter(
-      (id) => companies.get(id)?.hasLogin === true,
+      (id) => {
+        const company = companies.get(id);
+        return company !== undefined && expectsCopy(company);
+      },
     );
     const readers = [...companies.values()]
-      .filter((c) => c.hasLogin && c.standing === 'active' && isReader(c, READS_ISSUED_MINUTES))
+      // A suspended reader stays in: it is named as held back and gets its copy once reinstated.
+      .filter((c) => c.standing === 'active' || c.standing === 'suspended')
+      .filter((c) => expectsCopy(c) && isReader(c, READS_ISSUED_MINUTES))
       .map((company) => company.organisationId);
     const audiences: MinutesCompanies = { issuer, invited, readers };
 
