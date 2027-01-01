@@ -13,6 +13,13 @@ import {
   type InstantPosition,
 } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  childWords,
+  referenceWords,
+  SEARCH_LIMITS,
+  type SearchMatch,
+  storedWords,
+} from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
 import type { InspectionReach } from './inspection.access.js';
 import { notInDisciplines, sameDiscipline } from '../../../platform/database/discipline-key.sql.js';
@@ -83,19 +90,60 @@ export class InspectionRepository {
     return row ? { ...row.request, locationPath: row.locationPath } : null;
   }
 
+  /**
+   * Search's prefilter, inside the caller's reach. Of a request whose status alone they read (the
+   * client side, neither its writer nor its inspector) only the reference is matched.
+   */
+  async matchingIds(
+    tx: TenantTransaction,
+    projectId: string,
+    reach: InspectionReach,
+    match: SearchMatch,
+  ): Promise<readonly string[]> {
+    const { id, ref, ownerOrgId, counterpartOrgId, status, createdAt } = inspectionRequests;
+    const words = match(
+      ref,
+      storedWords(inspectionRequests),
+      childWords(inspectionAttempts, eq(inspectionAttempts.requestId, id)),
+    );
+    const readsWords = or(
+      eq(ownerOrgId, reach.organisationId),
+      and(eq(counterpartOrgId, reach.organisationId), ne(status, 'draft')),
+    );
+    const rows = await tx
+      .select({ id })
+      .from(inspectionRequests)
+      .where(
+        and(
+          eq(inspectionRequests.projectId, projectId),
+          withinReach(reach),
+          reach.clientSide ? or(and(readsWords, words), match(ref, referenceWords(ref))) : words,
+        ),
+      )
+      .orderBy(desc(createdAt))
+      .limit(SEARCH_LIMITS.candidatesPerKind);
+    return rows.map((row) => row.id);
+  }
+
   async list(
     tx: TenantTransaction,
     projectId: string,
     reach: InspectionReach,
-    filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
+    filter: {
+      /** Only these requests. */
+      readonly ids?: readonly string[] | undefined;
+      readonly status?: string | undefined;
+      readonly after?: InstantPosition | undefined;
+    },
     limit: number,
   ): Promise<(StoredRequest & { readonly position: InstantPosition })[]> {
-    const { status, after } = filter;
+    const { ids, status, after } = filter;
     const rows = await this.requests(tx)
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
           withinReach(reach),
+          ids === undefined ? undefined : inArray(inspectionRequests.id, [...ids]),
           status === undefined ? undefined : eq(shownStatus(reach), status),
           after === undefined
             ? undefined
@@ -221,6 +269,15 @@ export class InspectionRepository {
       .select()
       .from(inspectionAttempts)
       .where(eq(inspectionAttempts.requestId, requestId))
+      .orderBy(asc(inspectionAttempts.attemptNo));
+  }
+
+  /** The attempts of several requests, in the order they were made. */
+  attemptsOf(tx: TenantTransaction, requestIds: readonly string[]): Promise<AttemptRow[]> {
+    return tx
+      .select()
+      .from(inspectionAttempts)
+      .where(inArray(inspectionAttempts.requestId, [...requestIds]))
       .orderBy(asc(inspectionAttempts.attemptNo));
   }
 
