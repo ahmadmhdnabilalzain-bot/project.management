@@ -1,0 +1,99 @@
+import { MEDIA_LIMITS, PROBLEM_CODES } from '@pm/contracts';
+import { createHash } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { setup, uploaded } from '../../../test/support/attachment-service-context.js';
+import { callerA1 } from '../../../test/support/attachments-fixtures.js';
+import { ObjectStorageError } from '../../platform/storage/index.js';
+import { AttachmentStorageUnavailableError } from './attachment.errors.js';
+import { fixture, PLACE } from './media/iso-media.fixture.js';
+
+const hashOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
+async function sent(bytes: Uint8Array, contentType = 'video/mp4') {
+  const context = setup();
+  const attachment = await uploaded(context, {
+    filename: 'slab.mp4',
+    contentType,
+    sizeBytes: bytes.length,
+  });
+  context.memory.simulateUpload(attachment.storageKey, bytes, contentType);
+  const complete = () => context.service.completeUpload(callerA1, attachment.id, hashOf(bytes));
+  const row = () => context.repository.rows.get(attachment.id);
+  return { context, attachment, complete, row };
+}
+
+describe('a video or voice note on upload', () => {
+  it('is stored without the place of recording, under the hash of what is stored', async () => {
+    const { context, complete } = await sent(fixture({ placeIn: 'movieUserData' }));
+    const transition = vi.spyOn(context.repository, 'transition');
+
+    expect((await complete()).status).toBe('clean');
+
+    const [key, ...others] = context.memory.keys();
+    expect(others).toEqual([]);
+    const stored = context.memory.read(key ?? '') ?? new Uint8Array();
+    expect(Buffer.from(stored).toString('latin1')).not.toContain(PLACE);
+    expect(transition).toHaveBeenCalledWith(expect.objectContaining({ sha256: hashOf(stored) }));
+  });
+
+  it('is scanned after it was cleaned', async () => {
+    const { context, complete } = await sent(fixture({ placeIn: 'movieUserData' }));
+    const scanned: string[] = [];
+    vi.spyOn(context.scanner, 'scan').mockImplementation(({ key }) => {
+      scanned.push(Buffer.from(context.memory.read(key) ?? []).toString('latin1'));
+      return Promise.resolve({ outcome: 'clean' });
+    });
+
+    await complete();
+
+    expect(scanned).toHaveLength(1);
+    expect(scanned[0]).not.toContain(PLACE);
+  });
+
+  it.each([
+    [
+      'too long',
+      fixture({ seconds: MEDIA_LIMITS.video.maxSeconds + 1 }),
+      PROBLEM_CODES.attachmentMediaTooLong,
+    ],
+    ['not readable', Buffer.alloc(64, 7), PROBLEM_CODES.attachmentMediaUnreadable],
+  ])('is refused when it is %s, and nothing of it is kept', async (_why, bytes, code) => {
+    const { context, complete, row } = await sent(bytes);
+
+    await expect(complete()).rejects.toMatchObject({ code });
+
+    expect(row()?.status).toBe('rejected');
+    expect(context.memory.keys()).toEqual([]);
+  });
+
+  it.each(['readBytes', 'put'] as const)(
+    'stays pending and can be confirmed again when %s fails',
+    async (operation) => {
+      const { context, attachment, complete, row } = await sent(
+        fixture({ placeIn: 'movieUserData' }),
+      );
+      vi.spyOn(context.memory, operation).mockRejectedValueOnce(new ObjectStorageError(operation));
+
+      await expect(complete()).rejects.toBeInstanceOf(AttachmentStorageUnavailableError);
+
+      expect(row()?.status).toBe('pending_upload');
+      expect(context.memory.keys()).toEqual([attachment.storageKey]);
+      expect((await complete()).status).toBe('clean');
+    },
+  );
+});
+
+describe('the size limit of a recording', () => {
+  it.each([
+    ['video', 'video/mp4'],
+    ['audio', 'audio/mp4'],
+  ] as const)('is enforced when the slot is asked for, for %s', async (kind, contentType) => {
+    const context = setup();
+    const limit = MEDIA_LIMITS[kind].maxBytes;
+
+    await expect(uploaded(context, { contentType, sizeBytes: limit })).resolves.toBeDefined();
+    await expect(uploaded(context, { contentType, sizeBytes: limit + 1 })).rejects.toMatchObject({
+      code: PROBLEM_CODES.payloadTooLarge,
+    });
+  });
+});

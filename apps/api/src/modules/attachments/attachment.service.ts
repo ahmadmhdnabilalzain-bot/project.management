@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
+import { type ModuleSwitches, PROBLEM_CODES, MEDIA_LIMITS, mediaKindOf } from '@pm/contracts';
 import { ReasonCode } from '@pm/policy';
 import { ModuleDisabledError } from '../../platform/modules/module-disabled.error.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
@@ -130,8 +130,13 @@ export class AttachmentService {
     ) {
       throw new AttachmentContentTypeNotAllowedError(request.contentType.slice(0, 100));
     }
-    if (request.sizeBytes > this.config.attachments.maxSizeBytes) {
-      throw new AttachmentTooLargeError(this.config.attachments.maxSizeBytes);
+    const kind = mediaKindOf(contentType);
+    const maxSizeBytes = Math.min(
+      this.config.attachments.maxSizeBytes,
+      kind === undefined ? Number.POSITIVE_INFINITY : MEDIA_LIMITS[kind].maxBytes,
+    );
+    if (request.sizeBytes > maxSizeBytes) {
+      throw new AttachmentTooLargeError(maxSizeBytes);
     }
     const filename = normaliseFilename(request.filename);
     if (filename === undefined) {

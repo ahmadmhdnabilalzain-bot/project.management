@@ -71,6 +71,26 @@ export class AttachmentUploadContentMismatchError extends DomainError {
   }
 }
 
+export class AttachmentMediaTooLongError extends DomainError {
+  constructor(maxSeconds: number) {
+    super(
+      PROBLEM_CODES.attachmentMediaTooLong,
+      422,
+      `The recording is longer than ${String(maxSeconds / 60)} minutes and was refused.`,
+    );
+  }
+}
+
+export class AttachmentMediaUnreadableError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.attachmentMediaUnreadable,
+      422,
+      'The recording cannot be checked and was refused. Send the file as the phone saved it.',
+    );
+  }
+}
+
 /** The file is locked with a password, so no scan can say what it holds. It is refused. */
 export class AttachmentEncryptedError extends DomainError {
   constructor() {

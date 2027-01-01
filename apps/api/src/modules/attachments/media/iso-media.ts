@@ -1,0 +1,139 @@
+/**
+ * Checks a video or voice note and removes where it was recorded (P-MEDIA). Only what playback
+ * needs is kept: every other box, which is where phones, cameras and drones write positions, names
+ * and notes, becomes empty space, and so do the samples of any track that is neither picture,
+ * sound nor time code. Nothing moves, so no offset in the file has to be rewritten.
+ *
+ * Not covered: a position a camera encodes inside the picture stream itself.
+ */
+import { MEDIA_LIMITS, type MediaKind } from '@pm/contracts';
+import {
+  blank,
+  boxesIn,
+  childOf,
+  childrenOf,
+  read32,
+  read64,
+  UnreadableMediaError,
+  type Box,
+} from './iso-boxes.js';
+import { eraseSamples } from './iso-samples.js';
+
+export type CleanedMedia =
+  | {
+      readonly ok: true;
+      readonly bytes: Uint8Array;
+      readonly changed: boolean;
+      readonly seconds: number;
+    }
+  | { readonly ok: false; readonly reason: 'unreadable' | 'too_long' };
+
+/** What is kept inside each container; everything else is blanked. */
+const KEPT: Readonly<Record<string, ReadonlySet<string>>> = {
+  file: new Set(['ftyp', 'moov', 'mdat', 'wide']),
+  moov: new Set(['mvhd', 'trak', 'iods']),
+  trak: new Set(['tkhd', 'tref', 'edts', 'mdia', 'tapt', 'load']),
+  mdia: new Set(['mdhd', 'hdlr', 'minf', 'elng']),
+  minf: new Set(['vmhd', 'smhd', 'gmhd', 'nmhd', 'hmhd', 'sthd', 'hdlr', 'dinf', 'stbl']),
+  stbl: new Set(
+    'stsd stts ctts stsc stsz stz2 stco co64 stss stsh sdtp sgpd sbgp cslg padb stdp subs'.split(
+      ' ',
+    ),
+  ),
+};
+
+const KEPT_TRACKS: ReadonlySet<string> = new Set(['vide', 'soun', 'tmcd']);
+
+interface Reading {
+  readonly file: Buffer;
+  readonly mediaData: readonly Box[];
+  changed: boolean;
+  seconds: number;
+  readonly handlers: string[];
+}
+
+/** Blanks what is not kept and returns what is. */
+function keep(reading: Reading, container: string, boxes: readonly Box[]): Box[] {
+  return boxes.filter((box) => {
+    if (KEPT[container]?.has(box.type) === true) return true;
+    reading.changed = blank(reading.file, box) || reading.changed;
+    return false;
+  });
+}
+
+/** `mvhd` and `mdhd`: two times, then the units of one second, then the length in those units. */
+function secondsOf(file: Buffer, header: Box): number {
+  const wide = header.body < header.end && file[header.body] === 1;
+  const timescale = read32(file, header, wide ? 20 : 12);
+  const length = wide ? read64(file, header, 24) : read32(file, header, 16);
+  const unknown = !wide && length === 0xffffffff;
+  if (timescale === 0 || unknown) throw new UnreadableMediaError();
+  return length / timescale;
+}
+
+function readTrack(reading: Reading, trak: Box): void {
+  const { file } = reading;
+  const mdia = childOf(file, trak, 'mdia');
+  const handler = childOf(file, mdia, 'hdlr');
+  read32(file, handler, 8);
+  const type = file.toString('latin1', handler.body + 8, handler.body + 12);
+  const stbl = childOf(file, childOf(file, mdia, 'minf'), 'stbl');
+
+  if (!KEPT_TRACKS.has(type)) {
+    reading.changed = eraseSamples(file, stbl, reading.mediaData) || reading.changed;
+    reading.changed = blank(file, trak) || reading.changed;
+    return;
+  }
+  reading.handlers.push(type);
+  reading.seconds = Math.max(reading.seconds, secondsOf(file, childOf(file, mdia, 'mdhd')));
+  keep(reading, 'trak', childrenOf(file, trak));
+  keep(reading, 'mdia', childrenOf(file, mdia));
+  keep(reading, 'minf', childrenOf(file, childOf(file, mdia, 'minf')));
+  keep(reading, 'stbl', childrenOf(file, stbl));
+}
+
+function read(file: Buffer, kind: MediaKind): Reading {
+  const top = boxesIn(file, 0, file.length);
+  const movies = top.filter((box) => box.type === 'moov');
+  const [movie] = movies;
+  // A recording in fragments states no length and keeps its samples elsewhere.
+  const fragmented = top.some((box) => box.type === 'moof');
+  if (top[0]?.type !== 'ftyp' || movie === undefined || movies.length > 1 || fragmented) {
+    throw new UnreadableMediaError();
+  }
+  const reading: Reading = {
+    file,
+    mediaData: top.filter((box) => box.type === 'mdat'),
+    changed: false,
+    seconds: 0,
+    handlers: [],
+  };
+  keep(reading, 'file', top);
+  const inMovie = childrenOf(file, movie);
+  if (inMovie.some((box) => box.type === 'mvex')) throw new UnreadableMediaError();
+  const kept = keep(reading, 'moov', inMovie);
+  const movieSeconds = secondsOf(file, childOf(file, movie, 'mvhd'));
+  for (const trak of kept.filter((box) => box.type === 'trak')) readTrack(reading, trak);
+  reading.seconds = Math.max(reading.seconds, movieSeconds);
+
+  const pictured = reading.handlers.includes('vide');
+  const playable = pictured || reading.handlers.includes('soun');
+  if (!playable || (kind === 'audio' && pictured) || reading.seconds <= 0) {
+    throw new UnreadableMediaError();
+  }
+  return reading;
+}
+
+export function cleanIsoMedia(input: Uint8Array, kind: MediaKind): CleanedMedia {
+  const file = Buffer.from(input);
+  let reading: Reading;
+  try {
+    reading = read(file, kind);
+  } catch (error) {
+    if (error instanceof UnreadableMediaError) return { ok: false, reason: 'unreadable' };
+    throw error;
+  }
+  const { changed, seconds } = reading;
+  if (seconds > MEDIA_LIMITS[kind].maxSeconds) return { ok: false, reason: 'too_long' };
+  return { ok: true, bytes: file, changed, seconds };
+}
