@@ -136,6 +136,10 @@ export const PROBLEM_CODES = {
   formVersionNotPublished: 'FORM_VERSION_NOT_PUBLISHED',
   /** 422: the form version is revoked, which is final. */
   formVersionRevoked: 'FORM_VERSION_REVOKED',
+  /** 422: a submitted form does not change; a correction makes a new revision of it. */
+  formSubmissionLocked: 'FORM_SUBMISSION_LOCKED',
+  /** 422: the form version was retired more than the allowed days ago; start the newest one. */
+  formVersionRetired: 'FORM_VERSION_RETIRED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 422: the drawing already has a revision that is not yet published or withdrawn. */

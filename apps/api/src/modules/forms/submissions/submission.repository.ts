@@ -1,0 +1,160 @@
+import type { FormSubmissionStatus } from '@pm/contracts';
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import {
+  formDefinition,
+  formSubmissionRevisions,
+  formSubmissions,
+  formVersion,
+  grtAttachments,
+  locationNodes,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  exactInstant,
+  type InstantPosition,
+} from '../../../platform/http/cursor/instant-position.js';
+import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
+
+export type SubmissionRow = typeof formSubmissions.$inferSelect;
+export type RevisionRow = typeof formSubmissionRevisions.$inferSelect;
+
+/** A submission with what its definition, its pinned version and its location say. */
+export interface Submission extends SubmissionRow {
+  readonly formKey: string;
+  readonly formKind: string;
+  readonly versionNumber: number;
+  readonly versionStatus: 'published' | 'retired' | 'revoked';
+  readonly versionRetiredAt: Date | null;
+  readonly documentSha256: string;
+  readonly document: unknown;
+  readonly locationPath: string | null;
+}
+
+export type SubmissionListRow = Submission & { readonly cursorAt: string };
+
+const selection = {
+  row: formSubmissions,
+  formKey: formDefinition.key,
+  formKind: formDefinition.kind,
+  versionNumber: formVersion.number,
+  versionStatus: formVersion.status,
+  versionRetiredAt: formVersion.retiredAt,
+  documentSha256: formVersion.documentSha256,
+  document: formVersion.document,
+  locationPath: locationNodes.path,
+  cursorAt: exactInstant(formSubmissions.createdAt),
+};
+
+/** Reads and writes of filled-in forms. Row security decides what each company gets back. */
+export class SubmissionRepository {
+  private rows(tx: TenantTransaction) {
+    return tx
+      .select(selection)
+      .from(formSubmissions)
+      .innerJoin(formDefinition, eq(formDefinition.id, formSubmissions.definitionId))
+      .innerJoin(formVersion, eq(formVersion.id, formSubmissions.versionId))
+      .leftJoin(locationNodes, eq(locationNodes.id, formSubmissions.locationNodeId));
+  }
+
+  async find(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    { lock = false }: { readonly lock?: boolean } = {},
+  ): Promise<SubmissionListRow | undefined> {
+    // The first lock of every command, so that two of them never pass each other.
+    if (lock) {
+      await tx
+        .select({ id: formSubmissions.id })
+        .from(formSubmissions)
+        .where(eq(formSubmissions.id, id))
+        .for('update');
+    }
+    const [found] = await this.rows(tx).where(
+      and(eq(formSubmissions.projectId, projectId), eq(formSubmissions.id, id)),
+    );
+    return found === undefined ? undefined : flat(found);
+  }
+
+  /** Newest first. */
+  async page(
+    tx: TenantTransaction,
+    projectId: string,
+    criteria: {
+      readonly status?: FormSubmissionStatus | undefined;
+      readonly after?: InstantPosition | undefined;
+      readonly limit: number;
+    },
+  ): Promise<SubmissionListRow[]> {
+    const { status, after, limit } = criteria;
+    const older =
+      after === undefined
+        ? undefined
+        : or(
+            sql`${formSubmissions.createdAt} < ${after.at}::timestamptz`,
+            and(
+              sql`${formSubmissions.createdAt} = ${after.at}::timestamptz`,
+              lt(formSubmissions.id, after.id),
+            ),
+          );
+    const found = await this.rows(tx)
+      .where(
+        and(
+          eq(formSubmissions.projectId, projectId),
+          status === undefined ? undefined : eq(formSubmissions.status, status),
+          older,
+        ),
+      )
+      .orderBy(desc(formSubmissions.createdAt), desc(formSubmissions.id))
+      .limit(limit);
+    return found.map(flat);
+  }
+
+  revisions(tx: TenantTransaction, submissionId: string): Promise<RevisionRow[]> {
+    return tx
+      .select()
+      .from(formSubmissionRevisions)
+      .where(eq(formSubmissionRevisions.submissionId, submissionId))
+      .orderBy(asc(formSubmissionRevisions.revisionNo));
+  }
+
+  /** The location nodes of `ids` that belong to the project, by id. */
+  async locationPaths(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+  ): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await tx
+      .select({ id: locationNodes.id, path: locationNodes.path })
+      .from(locationNodes)
+      .where(and(eq(locationNodes.projectId, projectId), inArray(locationNodes.id, [...ids])));
+    return new Map(rows.map((row) => [row.id, row.path]));
+  }
+
+  /** The files of this submission among `ids`: a file of another record is not among them. */
+  files(tx: TenantTransaction, submissionId: string, ids: readonly string[]) {
+    if (ids.length === 0) return Promise.resolve([]);
+    return tx
+      .select({
+        id: grtAttachments.id,
+        status: grtAttachments.status,
+        sha256: grtAttachments.sha256,
+        fileName: grtAttachments.originalFilename,
+      })
+      .from(grtAttachments)
+      .where(
+        and(
+          eq(grtAttachments.recordType, FORM_SUBMISSION_RECORD_TYPE),
+          eq(grtAttachments.recordId, submissionId),
+          inArray(grtAttachments.id, [...ids]),
+        ),
+      )
+      .orderBy(asc(grtAttachments.id));
+  }
+}
+
+const flat = <T extends { row: SubmissionRow; versionStatus: string }>({
+  row,
+  ...joined
+}: T): SubmissionListRow => ({ ...row, ...joined }) as unknown as SubmissionListRow;

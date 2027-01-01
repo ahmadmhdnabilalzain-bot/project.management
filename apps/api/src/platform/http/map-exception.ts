@@ -103,6 +103,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.formKeyTaken]: 'Form Key Taken',
   [PROBLEM_CODES.formVersionNotPublished]: 'Form Version Not Published',
   [PROBLEM_CODES.formVersionRevoked]: 'Form Version Revoked',
+  [PROBLEM_CODES.formVersionRetired]: 'Form Version Retired',
+  [PROBLEM_CODES.formSubmissionLocked]: 'Form Submission Locked',
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentEncrypted]: 'Password-protected file',

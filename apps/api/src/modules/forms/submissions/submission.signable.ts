@@ -1,0 +1,83 @@
+import type { FormDefinition } from '@pm/forms';
+import { canonicalBytes } from '@pm/signature-core';
+import { eq } from 'drizzle-orm';
+import { formSubmissions } from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
+import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
+import type { SubmissionContent } from './submission.content.js';
+import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
+
+const SNAPSHOT_SCHEMA_VERSION = 1;
+
+/** What signing a draft would submit: its answers as they would be stored, and its files. */
+export async function signableSubmission(
+  tx: TenantTransaction,
+  content: SubmissionContent,
+  row: SubmissionListRow,
+  at: Date,
+): Promise<SignableRecord> {
+  const checked = await content.check(tx, row, row.draftValues ?? {}, 'lock', at);
+  const definition = row.document as FormDefinition;
+  const revisionNo = row.revisionNo + 1;
+  return {
+    recordType: FORM_SUBMISSION_RECORD_TYPE,
+    recordId: row.id,
+    ref: row.ref,
+    projectId: row.projectId,
+    rowVersion: row.rowVersion,
+    snapshot: canonicalBytes({
+      versionId: row.versionId,
+      documentSha256: row.documentSha256,
+      revisionNo,
+      correctionReason: row.correctionReason,
+      values: checked.values,
+    }),
+    snapshotSchemaVersion: SNAPSHOT_SCHEMA_VERSION,
+    attachments: checked.files.map((file) => ({
+      documentVersionId: file.id,
+      sha256: file.sha256,
+      role: 'form_file',
+    })),
+    // The company that fills a form in sees the whole of it: no field is masked.
+    fullyVisible: true,
+    context: { workflowInstanceId: null, stepId: null, cycle: null, outcome: null },
+    intents: row.status === 'draft' ? ['certify'] : [],
+    shown: {
+      revisionNo,
+      title: definition.title,
+      fileNames: new Map(checked.files.map((file) => [file.id, file.fileName])),
+    },
+  };
+}
+
+/** The project of a form, as far as row security lets the bound company see it. */
+export async function projectOfSubmission(
+  tx: TenantTransaction,
+  id: string,
+): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ projectId: formSubmissions.projectId })
+    .from(formSubmissions)
+    .where(eq(formSubmissions.id, id));
+  return row?.projectId;
+}
+
+/** How the signing service reads a form, for the challenge and again under lock at the commit. */
+export function submissionSigningPort(
+  repository: Pick<SubmissionRepository, 'find'>,
+  content: SubmissionContent,
+  projectOf: typeof projectOfSubmission,
+  clock: Clock,
+): SignableRecordPort {
+  return {
+    recordType: FORM_SUBMISSION_RECORD_TYPE,
+    load: async (tx, { recordId, forUpdate }) => {
+      const projectId = await projectOf(tx, recordId);
+      if (projectId === undefined) return undefined;
+      const row = await repository.find(tx, projectId, recordId, { lock: forUpdate });
+      return row === undefined ? undefined : signableSubmission(tx, content, row, clock.now());
+    },
+  };
+}

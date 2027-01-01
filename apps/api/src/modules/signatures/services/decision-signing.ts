@@ -12,7 +12,8 @@ import type { CommitRequest, CommitService, CommittedSignature } from './commit.
 export const DEFAULT_SIGNING_ACR: AcrLevel = 'pm-mfa';
 
 export interface DecisionToCommit extends DecisionToSign {
-  readonly stepId: string;
+  /** Null for a signature outside a workflow step, such as a submitted form. */
+  readonly stepId: string | null;
   readonly permission: CommitRequest['permission'];
   readonly minimumAcr: AcrLevel;
   readonly signature: DecisionSignature;
