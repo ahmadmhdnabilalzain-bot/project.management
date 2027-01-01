@@ -51,6 +51,7 @@ export function RegisterFilterBar({ filters, onChange }: FilterProps) {
             isOpen={isOpen}
             title={t('filter.open')}
             onClose={close}
+            appliesAtOnce
             footer={<Button onClick={close}>{t('filter.done')}</Button>}
           >
             <Selects filters={filters} onChange={onChange} />

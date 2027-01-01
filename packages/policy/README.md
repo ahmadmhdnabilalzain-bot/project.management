@@ -7,6 +7,9 @@ and party ceilings in `src/generated/` come from spec 01 through
 
 ## Rules for callers
 
+- **One discipline, one key.** `MEP`, `mep` and ` Mep ` are one discipline. `disciplineKey` gives
+  the comparable form and `decide` uses it; whoever compares discipline codes does the same (in the
+  API's queries: `platform/database/discipline-key.sql.ts`). Stored values stay as typed.
 - **A3 and A4 fail closed.** A role that carries A3 (discipline) or A4 (location) needs a non-empty
   `disciplines` or `locationPrefixes` list on the assignment. `validateAssignment` rejects an
   assignment without one; `decide` denies it if one slips through. Wire it into the
