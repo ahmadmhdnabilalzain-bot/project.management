@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TEST_PROJECT, testUser } from '../../test/fake-api';
 import { renderApp } from '../../test/render-app';
+import { wasJustSentToSignIn } from '../auth/redirect-guard';
 
 const CHOICE_KEY = 'pm.portal-choice';
 const otherProject = { ...TEST_PROJECT, projectId: '0190c7a1-0000-7000-8000-0000000000f2' };
@@ -30,6 +31,8 @@ describe('the sign-in page', () => {
       '/api/auth/login?return_to=%2Fprojects%2Fp%3Frev%3D2',
     );
     expect(window.sessionStorage.getItem(CHOICE_KEY)).toBe('consultant');
+    // Coming back without a session must now be read as a loop, not as a new visit.
+    expect(wasJustSentToSignIn(window.sessionStorage, Date.now())).toBe(true);
   });
 
   it('never_returns_to_another_site', async () => {
@@ -107,7 +110,10 @@ describe('after signing in with a party picked', () => {
 
     await renderApp({ path: '/my-work', user: testUser(), projects: [TEST_PROJECT] });
 
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument();
+    // Forgotten only once the projects are known: by then a notice would be on the screen.
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(CHOICE_KEY)).toBeNull();
+    });
     expect(notice()).not.toBeInTheDocument();
   });
 });
