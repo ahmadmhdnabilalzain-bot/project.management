@@ -64,7 +64,9 @@ const delayed = (input: ScheduleInput, id: string, start: string): ScheduleInput
   activities: input.activities.map((a) => (a.id === id ? { ...a, startNoEarlierThan: start } : a)),
 });
 
-describe('what holds for every network', () => {
+// Each case is a hundred networks, each building its calendars over a hundred years of days. Under
+// coverage, beside every other package on a shared CI machine, that passes the default 5 seconds.
+describe('what holds for every network', { timeout: 30_000 }, () => {
   it('has float of zero or more, late not before early, and a critical activity', () => {
     fc.assert(
       fc.property(networks, (input) => {
