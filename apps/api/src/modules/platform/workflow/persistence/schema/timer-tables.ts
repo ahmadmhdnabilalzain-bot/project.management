@@ -12,7 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
-  unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
@@ -76,17 +76,16 @@ type TimerColumns = { readonly [K in keyof ReturnType<typeof timerColumns>]: Any
  */
 const timerConstraints = (prefix: string, table: TimerColumns, classKey: AnyPgColumn[] = []) => [
   check(`${prefix}_kind_valid`, inList(table.kind, WORKFLOW_TIMER_KINDS)),
-  check(`${prefix}_status_valid`, inList(table.status, ['pending', 'fired', 'cancelled'])),
-  check(`${prefix}_level_valid`, sql`${table.level} >= 0`),
-  // One timer per step, kind and level: replanning can never double-schedule.
-  unique(`${prefix}_step_kind_level_uq`).on(
-    table.tenantId,
-    table.projectId,
-    ...classKey,
-    table.stepId,
-    table.kind,
-    table.level,
+  check(
+    `${prefix}_status_valid`,
+    inList(table.status, ['pending', 'paused', 'fired', 'cancelled']),
   ),
+  check(`${prefix}_level_valid`, sql`${table.level} >= 0`),
+  // One live timer per step, kind and level: replanning can never double-schedule. A cancelled
+  // one stays, as the record of what was planned before a clock stopped.
+  uniqueIndex(`${prefix}_step_kind_level_uq`)
+    .on(table.tenantId, table.projectId, ...classKey, table.stepId, table.kind, table.level)
+    .where(sql`${table.status} <> 'cancelled'`),
   // The tick's query: pending timers in fire order, a switched-off record type left out.
   index(`${prefix}_due_idx`)
     .on(table.fireAt, table.recordType)

@@ -12,6 +12,8 @@ export type * from './ports.js';
 export {
   WorkflowEngineService,
   type DecideCommand,
+  type ClarificationReplyCommand,
+  type ClarificationRequestCommand,
   type InstanceCommand,
   type ResubmitCommand,
   type SubmitCommand,

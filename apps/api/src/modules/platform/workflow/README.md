@@ -275,3 +275,13 @@ PM_LOCAL_PG_SOCKET=/tmp PM_LOCAL_PG_PORT=54329 \
 
 It rebuilds the database `pm_workflow_test` and the roles from every script in `infra/docker/postgres/init/`.
 In CI the same tests run on the Testcontainers harness.
+
+## A question to the submitter
+
+A step whose template has `clarification` lets an assignee ask the submitting organisation
+something without deciding (ADR-0014 D3). The module calls `requestClarification` from its own
+route, after the same authorisation as a decision, and `reply` when the submitter answers. The
+step stays open in the same cycle and its work item moves to the submitter. Where
+`sla.pauseOn` names `request_clarification`, the clock stops: timers wait as `paused` and go on
+with the business time that was left. The questions and answers are kept on the step,
+append-only in the database. An assignee may decide without waiting.

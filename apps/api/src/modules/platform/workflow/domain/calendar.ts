@@ -14,4 +14,11 @@ export interface BusinessCalendar {
    * public holiday: for a due date people read as a day.
    */
   endOfWorkingDayFrom(moment: Date): Date;
+  /**
+   * The business time from `from` to `to` in the unit's own measure, as milliseconds: only working
+   * days count for `working_days`. 0 when `to` is not after `from`.
+   */
+  businessTimeBetween(from: Date, to: Date, unit: Duration['unit']): number;
+  /** The inverse: the moment `ms` of business time after `start`. A clock that stopped goes on. */
+  addBusinessMs(start: Date, ms: number, unit: Duration['unit']): Date;
 }

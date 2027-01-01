@@ -25,6 +25,16 @@ export function tenantBusinessCalendar(calendar: WorkingCalendar): BusinessCalen
       // The UAE keeps no daylight saving, so the offset is fixed.
       return new Date(`${workingDayFrom(calendar, dubaiDateOf(moment))}T23:59:59+04:00`);
     },
+    businessTimeBetween(from, to, unit) {
+      return unit === 'working_days'
+        ? calendar.workingMsBetween(from, to)
+        : Math.max(0, to.getTime() - from.getTime());
+    },
+    addBusinessMs(start, ms, unit) {
+      return unit === 'working_days'
+        ? calendar.addWorkingMs(start, ms)
+        : new Date(start.getTime() + ms);
+    },
     addBusinessTime(start, { unit, amount }) {
       switch (unit) {
         case 'working_days':

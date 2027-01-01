@@ -37,6 +37,22 @@ export interface StepState {
   /** When a deemed outcome was due but not granted because the system was late; a person decides. */
   readonly deemedWithheldAt: Date | null;
   readonly rowVersion: number;
+  /** When the question that waits for the submitter was put, or null when none waits. */
+  readonly awaitingSince: Date | null;
+  /** The business time left when the question stopped the clock; null while it runs. */
+  readonly remainingBusinessMs: number | null;
+  /** The questions of this step and their answers, oldest first. Append-only. */
+  readonly clarifications: readonly ClarificationEntry[];
+}
+
+export interface ClarificationEntry {
+  readonly kind: 'requested' | 'answered';
+  /** ISO instant. */
+  readonly at: string;
+  readonly by: string;
+  readonly organisationId: string;
+  /** The question's words, or the module's reference to the answer. Never logged or emitted. */
+  readonly text: string;
 }
 
 export interface DecisionState {
@@ -59,10 +75,11 @@ export interface TimerState {
   readonly id: string;
   readonly stepId: string;
   readonly kind: WorkflowTimerKind;
-  /** 0 for reminders and the breach, the escalation level (1 and up) otherwise. */
+  /** The reminder's place (0 and up), 0 for the breach and the deemed moment, the escalation level (1 and up). */
   readonly level: number;
   readonly fireAt: Date;
-  readonly status: 'pending' | 'fired' | 'cancelled';
+  /** `paused` while a question waits: the tick only ever takes `pending`. */
+  readonly status: 'pending' | 'paused' | 'fired' | 'cancelled';
 }
 
 /** Whether a step applies to this cycle: decided once from the facts at start, or when its stage becomes next. */
@@ -138,6 +155,9 @@ export type WorkflowEffect =
   /** A maker-checker rule now bars someone who holds a work item of this open step. */
   | { readonly type: 'assignees_changed'; readonly stepId: string; readonly userId: string }
   | { readonly type: 'step_unassignable'; readonly stepId: string }
+  /** The ball is with the submitter, and comes back with the answer. */
+  | { readonly type: 'clarification_requested'; readonly stepId: string }
+  | { readonly type: 'clarification_answered'; readonly stepId: string }
   | { readonly type: 'step_skipped'; readonly stepId: string }
   | { readonly type: 'step_cancelled'; readonly stepId: string }
   | { readonly type: 'step_decided'; readonly stepId: string; readonly decisionId: string }

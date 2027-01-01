@@ -39,6 +39,7 @@ import {
   grtInternalDecisionPolicy,
   grtWritePolicies,
 } from '../../../../../platform/grants/grt-table.js';
+import type { ClarificationEntry } from '../../domain/state.js';
 import { workflowTemplateVersion } from './template.js';
 
 /**
@@ -274,6 +275,12 @@ const stepColumns = () => ({
   breachLevel: integer('breach_level').notNull().default(0),
   /** Set when a deemed outcome was withheld because the system was late. */
   deemedWithheldAt: timestamp('deemed_withheld_at', { withTimezone: true }),
+  awaitingSince: timestamp('awaiting_since', { withTimezone: true }),
+  remainingBusinessMs: bigint('remaining_business_ms', { mode: 'number' }),
+  clarifications: jsonb('clarifications')
+    .$type<readonly ClarificationEntry[]>()
+    .notNull()
+    .default([]),
   rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -283,6 +290,7 @@ type StepColumns = Columns<ReturnType<typeof stepColumns>>;
 
 const stepChecks = (prefix: string, table: StepColumns) => [
   check(`${prefix}_reassignments_list`, sql`jsonb_typeof(${table.reassignments}) = 'array'`),
+  check(`${prefix}_clarifications_list`, sql`jsonb_typeof(${table.clarifications}) = 'array'`),
   check(`${prefix}_status_valid`, inList(table.status, WORKFLOW_STEP_STATUSES)),
   check(
     `${prefix}_outcome_valid`,

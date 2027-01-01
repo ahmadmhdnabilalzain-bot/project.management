@@ -8,7 +8,9 @@ import {
   decideStep,
   type EngineDeps,
   fireTimer as fireTimerTransition,
+  answerClarification,
   reassignStep,
+  requestClarification,
   recallWorkflow,
   resubmitWorkflow,
   startWorkflow,
@@ -20,6 +22,8 @@ import type { DeemedWithheldReason } from './domain/state.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
 import type {
   DecideCommand,
+  ClarificationReplyCommand,
+  ClarificationRequestCommand,
   InstanceCommand,
   ReassignCommand,
   ResubmitCommand,
@@ -51,6 +55,8 @@ import {
 
 export type {
   DecideCommand,
+  ClarificationReplyCommand,
+  ClarificationRequestCommand,
   InstanceCommand,
   ReassignCommand,
   ResubmitCommand,
@@ -217,6 +223,68 @@ export class WorkflowEngineService {
         },
         deps,
       ),
+    );
+  }
+
+  /**
+   * An assignee asks the submitter something (ADR-0014 D3). Not a decision. The module calls this
+   * from its own route, which has authorised the assignee as for a decision.
+   */
+  async requestClarification(
+    tx: TenantTransaction,
+    command: ClarificationRequestCommand,
+  ): Promise<WorkflowSnapshot> {
+    const question = this.checkedText('comment', command.comment);
+    return this.mutate(
+      tx,
+      command,
+      'workflow.clarification_requested',
+      (loaded, template, deps) =>
+        Promise.resolve(
+          requestClarification(
+            loaded.state,
+            template.definition,
+            {
+              stepId: command.stepId,
+              actorId: command.actor.userId,
+              actorOrganisationId: command.actor.organisationId,
+              expectedStepRowVersion: command.expectedStepRowVersion,
+              comment: question.text,
+            },
+            deps,
+          ),
+        ),
+      'pinned',
+      () => ({ before: {}, after: { stepId: command.stepId, questionSha256: question.sha256 } }),
+    );
+  }
+
+  /** The module calls this when the submitter answers: the same step and cycle go on. */
+  async reply(
+    tx: TenantTransaction,
+    command: ClarificationReplyCommand,
+  ): Promise<WorkflowSnapshot> {
+    return this.mutate(
+      tx,
+      command,
+      'workflow.clarification_answered',
+      (loaded, template, deps) =>
+        Promise.resolve(
+          answerClarification(
+            loaded.state,
+            {
+              stepId: command.stepId,
+              actorId: command.actor.userId,
+              actorOrganisationId: command.actor.organisationId,
+              expectedStepRowVersion: command.expectedStepRowVersion,
+              replyRef: command.replyRef,
+            },
+            template.definition,
+            deps,
+          ),
+        ),
+      'pinned',
+      () => ({ before: {}, after: { stepId: command.stepId, replyRef: command.replyRef } }),
     );
   }
 

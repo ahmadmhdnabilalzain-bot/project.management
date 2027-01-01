@@ -182,6 +182,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.signatureKeyUnavailable]: 'Signing Unavailable',
   [PROBLEM_CODES.recallNotAllowed]: 'Recall Not Allowed',
   [PROBLEM_CODES.decisionWouldStrandStep]: 'Decision Would Strand A Step',
+  [PROBLEM_CODES.clarificationLimitReached]: 'Clarification Limit Reached',
   [PROBLEM_CODES.noEligibleAssignee]: 'No Eligible Assignee',
   [PROBLEM_CODES.assigneesUnchanged]: 'Assignees Unchanged',
   [PROBLEM_CODES.templateInvalid]: 'Template Invalid',

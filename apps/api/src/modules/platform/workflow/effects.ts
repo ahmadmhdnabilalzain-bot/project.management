@@ -93,6 +93,15 @@ export class EffectApplier {
         });
         return;
       }
+      // The ball changes side: whoever held the step stops seeing it as theirs, the other gets it.
+      case 'clarification_requested':
+        await this.workItems.close(tx, effect.stepId, 'cancelled');
+        await this.handOut(tx, context, effect.stepId);
+        return;
+      case 'clarification_answered':
+        await this.workItems.close(tx, effect.stepId, 'closed');
+        await this.handOut(tx, context, effect.stepId);
+        return;
       case 'step_cancelled':
         await this.workItems.close(tx, effect.stepId, 'cancelled');
         return;
@@ -135,7 +144,10 @@ export class EffectApplier {
     }
   }
 
-  /** A work item for each person who may act on the step. A barred candidate gets none. */
+  /**
+   * A work item for each person who may act on the step; a barred candidate gets none. While a
+   * question waits, the one item is the submitter's.
+   */
   private async handOut(
     tx: TenantTransaction,
     context: EffectContext,
@@ -143,7 +155,10 @@ export class EffectApplier {
   ): Promise<WorkflowState['steps'][number]> {
     const { after } = context;
     const step = stepOf(after, stepId);
-    const owners = eligibleCandidates(after, context.definition, stepId);
+    const owners =
+      step.awaitingSince === null
+        ? eligibleCandidates(after, context.definition, stepId)
+        : [{ userId: after.submitterId, organisationId: after.submitterOrganisationId }];
     for (const owner of new Map(owners.map((c) => [c.userId, c])).values()) {
       await this.workItems.open(tx, {
         key: context.key,

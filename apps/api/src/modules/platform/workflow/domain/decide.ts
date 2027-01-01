@@ -27,19 +27,13 @@ export interface DecideInput {
   readonly comment?: string | undefined;
 }
 
-/**
- * Everything that refuses a decision except the signature itself, in the order of
- * docs/api/conventions.md section 6.5: the step must be visible and the actor a candidate (403),
- * then the precondition (409 STALE_VERSION), then the step state (409 STEP_NOT_OPEN), then the
- * business rules (422), each with its own code. Writes nothing, so that a caller can ask before a
- * person signs what would be refused.
- */
-export function assertDecisionAllowed(
+/** What anybody acting on a step must satisfy, whatever they then do with it. */
+export function assertMayActOnStep(
   current: WorkflowState,
   definition: WorkflowDefinition,
-  input: DecideInput & { readonly signed: boolean },
+  input: Pick<DecideInput, 'stepId' | 'actorId' | 'actorOrganisationId' | 'expectedStepRowVersion'>,
   deps: EngineDeps,
-): StepState {
+): { readonly existing: StepState; readonly entry: ReturnType<typeof entryFor> } {
   const existing = current.steps.find((step) => step.id === input.stepId);
   if (existing === undefined) {
     throw new WorkflowRuleError(WORKFLOW_RULES.notFound, 'The workflow step was not found.');
@@ -78,6 +72,23 @@ export function assertDecisionAllowed(
       status: existing.status,
     });
   }
+  return { existing, entry };
+}
+
+/**
+ * Everything that refuses a decision except the signature itself, in the order of
+ * docs/api/conventions.md section 6.5: the step must be visible and the actor a candidate (403),
+ * then the precondition (409 STALE_VERSION), then the step state (409 STEP_NOT_OPEN), then the
+ * business rules (422), each with its own code. Writes nothing, so that a caller can ask before a
+ * person signs what would be refused.
+ */
+export function assertDecisionAllowed(
+  current: WorkflowState,
+  definition: WorkflowDefinition,
+  input: DecideInput & { readonly signed: boolean },
+  deps: EngineDeps,
+): StepState {
+  const { existing, entry } = assertMayActOnStep(current, definition, input, deps);
   if (!stepOutcomePermissions(entry.step).has(input.outcome)) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.outcomeNotAllowed,

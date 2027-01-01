@@ -34,6 +34,9 @@ export async function insertStep(
     breach_level: step.breachLevel,
     deemed_withheld_at: step.deemedWithheldAt,
     row_version: step.rowVersion,
+    awaiting_since: step.awaitingSince,
+    remaining_business_ms: step.remainingBusinessMs,
+    clarifications: jsonb(step.clarifications),
     ...classKeyColumns(key, state),
   });
 }

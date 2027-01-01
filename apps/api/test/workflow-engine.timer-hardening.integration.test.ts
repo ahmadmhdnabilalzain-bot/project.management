@@ -175,16 +175,19 @@ describe('a hidden step id gives an outsider no answer a random one would not', 
     ['grt_workflow_timer', 'tenant_id,project_id,record_type,record_id,step_id,kind,level'],
     ['con_workflow_timer', 'tenant_id,project_id,contract_id,step_id,kind,level'],
   ])('keys the one-timer rule of %s by what the writer must be able to see', async (table, key) => {
-    const { rows } = await postgres.adminPool.query<{ columns: string }>(
-      `select string_agg(a.attname, ',' order by k.position) as columns
-         from pg_constraint c
-         cross join lateral unnest(c.conkey) with ordinality as k(attnum, position)
-         join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.attnum
-        where c.conname = $1`,
+    // A partial unique index, not a constraint: cancelled timers stay beside their replacements.
+    const { rows } = await postgres.adminPool.query<{ columns: string; live: string }>(
+      `select string_agg(a.attname, ',' order by k.position) as columns,
+              pg_get_expr(i.indpred, i.indrelid) as live
+         from pg_index i
+         cross join lateral unnest(i.indkey::int2[]) with ordinality as k(attnum, position)
+         join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum
+        where i.indexrelid = to_regclass($1) and i.indisunique
+        group by i.indexrelid, i.indpred, i.indrelid`,
       [`${table}_step_kind_level_uq`],
     );
 
-    expect(rows).toEqual([{ columns: key }]);
+    expect(rows).toEqual([{ columns: key, live: "(status <> 'cancelled'::text)" }]);
   });
 });
 

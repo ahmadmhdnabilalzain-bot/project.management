@@ -43,3 +43,26 @@ describe('the business calendar the engine reads', () => {
     );
   });
 });
+
+describe('business time for a clock that stops', () => {
+  // Thursday 10:00 in Dubai to the Monday after it, 10:00: a weekend lies between.
+  const thursday = new Date('2026-12-10T06:00:00Z');
+  const monday = new Date('2026-12-14T06:00:00Z');
+  const calendar = tenantBusinessCalendar(defaultWorkingCalendar());
+
+  it('counts working days only for working_days, and every hour otherwise', () => {
+    expect(calendar.businessTimeBetween(thursday, monday, 'working_days')).toBe(48 * 3_600_000);
+    expect(calendar.businessTimeBetween(thursday, monday, 'hours')).toBe(96 * 3_600_000);
+    expect(calendar.businessTimeBetween(monday, thursday, 'working_days')).toBe(0);
+  });
+
+  it('gives back on resuming exactly what was left', () => {
+    const left = calendar.businessTimeBetween(thursday, monday, 'working_days');
+    // Resumed on a Saturday, the two days run on Monday and Tuesday.
+    const saturday = new Date('2026-12-19T09:00:00Z');
+    const due = calendar.addBusinessMs(saturday, left, 'working_days');
+
+    expect(due).toEqual(new Date('2026-12-22T20:00:00Z'));
+    expect(calendar.businessTimeBetween(saturday, due, 'working_days')).toBe(left);
+  });
+});

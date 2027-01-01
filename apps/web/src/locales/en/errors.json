@@ -110,6 +110,7 @@
     "SIGNATURE_CHALLENGE_USED": "This signing request was already used.",
     "SIGNATURE_KEY_UNAVAILABLE": "Signing is not available right now. Nothing was recorded.",
     "DECISION_COMMENT_REQUIRED": "This decision needs a reason. Write a comment and send it again.",
+    "CLARIFICATION_LIMIT_REACHED": "No more questions can be asked on this step. Please decide with what you have.",
     "DECISION_WOULD_STRAND_STEP": "Someone else has to take this step. Your decision would leave another step with nobody.",
     "NO_ELIGIBLE_ASSIGNEE": "Nobody who holds the role can take this step.",
     "ASSIGNEES_UNCHANGED": "The role still resolves to the same people.",

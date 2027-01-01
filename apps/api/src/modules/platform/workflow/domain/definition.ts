@@ -57,6 +57,11 @@ const slaSchema = z.strictObject({
     .default([]),
   /** Where the step allows a system `deemed_accepted`, how long after the due moment it happens. */
   deemedAfter: durationSchema.optional(),
+  /**
+   * What stops the clock until the submitter answers (ADR-0014 D3). Only a question keeps the
+   * step open, so no outcome that ends the cycle can be named here.
+   */
+  pauseOn: z.array(z.literal('request_clarification')).max(1).optional(),
 });
 export type SlaDefinition = z.infer<typeof slaSchema>;
 
@@ -71,6 +76,8 @@ export const stepSchema = z.strictObject({
   constraints: z.strictObject({ actorNot: z.array(z.string().max(60)).max(8) }).optional(),
   distinctActors: z.boolean().default(true),
   sla: slaSchema.optional(),
+  /** An assignee may put a question to the submitter, `max` times in a cycle. */
+  clarification: z.strictObject({ max: z.number().int().min(1).max(5).default(1) }).optional(),
   signatureRequired: z.boolean().default(false),
   /** The weakest sign-in that may sign this step. Without it a signature needs `pm-mfa`. */
   signatureMinAcr: z.enum(['pm-password', 'pm-mfa']).optional(),

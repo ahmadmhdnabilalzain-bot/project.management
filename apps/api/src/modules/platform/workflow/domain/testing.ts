@@ -15,6 +15,8 @@ export const by = (userId: string, organisationId = 'org-a') => ({ userId, organ
 
 export const everyDayCalendar: BusinessCalendar = {
   endOfWorkingDayFrom: (moment) => moment,
+  businessTimeBetween: (from, to) => Math.max(0, to.getTime() - from.getTime()),
+  addBusinessMs: (start, ms) => new Date(start.getTime() + ms),
   addBusinessTime(start: Date, duration: Duration): Date {
     const unit = duration.unit === 'hours' ? HOUR_MS : DAY_MS;
     return new Date(start.getTime() + duration.amount * unit);

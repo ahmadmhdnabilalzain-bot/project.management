@@ -86,6 +86,9 @@ function definitionIssues(
     const where = `stages.${String(entry.stageIndex)}.${entry.step.key}`;
     checkStep(entry, flat, commercial, where, add);
     checkCatalogue(entry, options.catalogue, where, add);
+    if ((entry.step.sla?.pauseOn?.length ?? 0) > 0 && entry.step.clarification === undefined) {
+      add(`${where}.sla.pauseOn`, 'The clock can only pause on a question the step may ask.');
+    }
   }
   checkDeemed(definition, flat, add);
   checkRequiredSteps(flat, options.requiredSteps ?? [], add);

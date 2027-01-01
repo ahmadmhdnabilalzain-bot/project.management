@@ -45,6 +45,9 @@ export const MAX_WORKING_DAY_OFFSET = 40_000;
 
 const ALL_WEEKDAYS: readonly IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
 
+// The UAE keeps no daylight saving, so a Dubai day starts at a fixed offset.
+const dubaiStartOf = (date: CivilDate): number => Date.parse(`${date}T00:00:00+04:00`);
+
 /**
  * A working-day calendar: pure, immutable, with no clock and no database. Dates in and out are
  * civil dates (`YYYY-MM-DD`); instants meet it only through the `...Instant` helpers, which read
@@ -160,6 +163,42 @@ export class WorkingCalendar {
     }
     const clockStart = this.clockStartDate(start);
     return daysBetween(clockStart, end) <= 0 ? 0 : this.workingDaysBetween(clockStart, end);
+  }
+
+  /**
+   * The working time from `from` to `to`, in milliseconds: every instant whose Dubai date is a
+   * working day. 0 when `to` is not after `from`.
+   */
+  workingMsBetween(from: Date, to: Date): number {
+    let total = 0;
+    let cursor = from.getTime();
+    while (cursor < to.getTime()) {
+      const day = dubaiDateOf(new Date(cursor));
+      const end = Math.min(dubaiStartOf(addDays(day, 1)), to.getTime());
+      if (this.isWorkingDay(day)) {
+        total += end - cursor;
+      }
+      cursor = end;
+    }
+    return total;
+  }
+
+  /** The inverse of `workingMsBetween`: the moment `ms` of working time after `from`. */
+  addWorkingMs(from: Date, ms: number): Date {
+    let remaining = Math.max(0, ms);
+    let cursor = from.getTime();
+    while (remaining > 0) {
+      const day = dubaiDateOf(new Date(cursor));
+      const end = dubaiStartOf(addDays(day, 1));
+      if (this.isWorkingDay(day)) {
+        const used = Math.min(end - cursor, remaining);
+        remaining -= used;
+        cursor += used;
+      } else {
+        cursor = end;
+      }
+    }
+    return new Date(cursor);
   }
 
   /** The day a clock that starts on `date` runs from: `date`, or the next working day. */

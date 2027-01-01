@@ -60,6 +60,9 @@ export function createCycleSteps(run: Run, commercial: CommercialInput | undefin
     remindersFired: 0,
     breachLevel: 0,
     deemedWithheldAt: null,
+    awaitingSince: null,
+    remainingBusinessMs: null,
+    clarifications: [],
     rowVersion: 1,
   }));
   for (const step of state.steps) {
