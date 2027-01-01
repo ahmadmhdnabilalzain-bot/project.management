@@ -1,5 +1,5 @@
 import { PROBLEM_CODES } from '@pm/contracts';
-import type { DecideOptions, Principal } from '@pm/policy';
+import { type DecideOptions, type Principal, stageAllows } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import { readProjectStage } from '../authz/project-stage-reader.js';
 import type { Database } from '../database/database.js';
@@ -48,6 +48,7 @@ export class ProjectStageService {
         ...state,
         mayOpen: allowed && (await this.stages.canOpen(tx, { tenantId, projectId })),
         mayMarkEarlyWorks: allowed && !state.earlyWorks,
+        submissionsOpen: stageAllows('submittal:create', state.stage, state.earlyWorks),
       };
     });
   }

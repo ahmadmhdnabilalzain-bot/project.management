@@ -241,6 +241,12 @@
     "waiting": "Waiting for us",
     "all": "All",
     "new": "New submittal",
+    "closed": {
+      "body": "Submittals open when the project is awarded. The client’s representative, or the lead consultant that hosts the project, moves the stage.",
+      "appointment": "The project is at appointment.",
+      "design": "The project is at the design stage.",
+      "tender": "The project is at the tender stage."
+    },
     "tableCaption": "Submittal register",
     "emptyTitle": "No submittals yet",
     "emptyBody": "Materials and shop drawings appear here once your company holds them.",

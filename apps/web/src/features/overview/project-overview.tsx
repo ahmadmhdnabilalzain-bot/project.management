@@ -14,11 +14,11 @@ import { Figures, type Figure } from './figures';
 import { Hero, HeroWaits } from './hero';
 import {
   useCompletionDate,
-  useProjectStage,
   useLatestDrawings,
   useProgressOverview,
   useWholeRegister,
 } from './overview-queries';
+import { useProjectStage } from '../../api/use-project-stage';
 import { hasProgress, ProgressPanel, usePercent } from './progress-panel';
 import { sideOf } from './side';
 import { chosenTiles, EXHIBITS, useShowcaseFigures } from './tiles';
@@ -266,7 +266,7 @@ export function ProjectOverview({
 
   return (
     <div className="flex flex-col gap-8">
-      <Hero intro={intro} stage={stage.data}>
+      <Hero intro={intro} stage={stage.data?.stage}>
         {(back.length > 0 || waiting.data) && (
           <HeroWaits
             count={back.length > 0 ? back.length : mine.length}

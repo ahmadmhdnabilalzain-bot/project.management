@@ -1,8 +1,9 @@
-import { SUBMITTAL_STATES } from '@pm/contracts';
+import { SUBMITTAL_STATES, type StageView } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { useProjectStage } from '../../api/use-project-stage';
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
@@ -54,6 +55,11 @@ export function RegisterPage() {
     arrived.current = true;
     if (opensOnAll) void navigate({ to: '.', search: { view: 'all' }, replace: true });
   }, [isRead, opensOnAll, navigate]);
+  const mayCreate = can(SUBMITTAL_PERMISSIONS.create);
+  const stage = useProjectStage(user, projectId, mayCreate && can('project_stage:view'));
+  // Offered once the stage is known. A stage that cannot be read leaves the decision to the server.
+  const closedAt = stage.data?.submissionsOpen === false ? stage.data.stage : undefined;
+  const offersNew = mayCreate && !stage.isLoading && closedAt === undefined;
   const now = new Date();
 
   const apply = (next: RegisterView) => {
@@ -92,7 +98,7 @@ export function RegisterPage() {
       <PageHeader
         title={t('submittals.title')}
         actions={
-          can(SUBMITTAL_PERMISSIONS.create) && (
+          offersNew && (
             <Button
               onClick={() => {
                 setCreating(true);
@@ -114,6 +120,7 @@ export function RegisterPage() {
         />
       </div>
       {!isQueue && view.state !== undefined && <StateFilter view={view} state={view.state} />}
+      {mayCreate && closedAt !== undefined && <ClosedNotice stage={closedAt} />}
       {register.error && (
         <ErrorState
           title={t('submittals.errorTitle')}
@@ -177,6 +184,21 @@ export function RegisterPage() {
         }}
       />
     </>
+  );
+}
+
+/** Why nothing new can be raised yet, and who can change that. */
+function ClosedNotice({ stage }: { readonly stage: StageView['stage'] }) {
+  const { t } = useTranslation('document-control');
+  const at =
+    stage === 'appointment' || stage === 'design' || stage === 'tender'
+      ? `${t(`submittals.closed.${stage}`)} `
+      : '';
+  return (
+    <p className="mb-4 rounded-card border border-accent-line bg-accent-soft p-4">
+      {at}
+      {t('submittals.closed.body')}
+    </p>
   );
 }
 

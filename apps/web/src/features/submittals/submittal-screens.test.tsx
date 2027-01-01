@@ -92,6 +92,29 @@ describe('submittal register', () => {
     expect(screen.queryByRole('button', { name: 'New submittal' })).not.toBeInTheDocument();
   });
 
+  it('offers_no_new_submittal_at_a_stage_that_takes_none_and_says_who_moves_it', async () => {
+    const stage = {
+      stage: 'design',
+      earlyWorks: false,
+      mayOpen: false,
+      mayMarkEarlyWorks: false,
+      submissionsOpen: false,
+    } as const;
+    await open(REGISTER, { stage }, [...PERMISSIONS, 'project_stage:view']);
+
+    const notice = await screen.findByText(/Submittals open when the project is awarded/);
+    expect(notice).toHaveTextContent('The project is at the design stage');
+    expect(notice).toHaveTextContent(/client’s representative/);
+    expect(screen.queryByRole('button', { name: 'New submittal' })).not.toBeInTheDocument();
+  });
+
+  it('offers_a_new_submittal_at_a_stage_that_takes_them', async () => {
+    await open(REGISTER, {}, [...PERMISSIONS, 'project_stage:view']);
+
+    expect(await screen.findByRole('button', { name: 'New submittal' })).toBeInTheDocument();
+    expect(screen.queryByText(/Submittals open when/)).not.toBeInTheDocument();
+  });
+
   it('opens_on_the_whole_register_for_a_company_that_only_reads', async () => {
     await open(REGISTER, {}, ['submittal:view']);
     const table = await screen.findByRole('table', { name: 'Submittal register' });

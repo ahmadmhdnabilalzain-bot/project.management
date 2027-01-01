@@ -106,6 +106,7 @@ describe('project stage HTTP API', () => {
       earlyWorks: false,
       mayOpen: true,
       mayMarkEarlyWorks: true,
+      submissionsOpen: false,
     });
   });
 
@@ -131,6 +132,8 @@ describe('project stage HTTP API', () => {
     expect(retry.headers['idempotent-replayed']).toBe('true');
     expect(retry.json()).toEqual(first.json());
     expect(codeOf(again)).toBe('STAGE_TRANSITION_BLOCKED');
+    // Tender takes no submittal: the screens must not offer one.
+    expect((await get()).json()).toMatchObject({ stage: 'tender', submissionsOpen: false });
   });
 
   it('marks early works and keeps one mark', async () => {
@@ -139,6 +142,7 @@ describe('project stage HTTP API', () => {
 
     expect(first.json()).toEqual({ stage: 'tender', earlyWorks: true });
     expect(second.json()).toEqual(first.json());
+    expect((await get()).json()).toMatchObject({ earlyWorks: true, submissionsOpen: true });
     const audited = await postgres.adminPool.query(
       `select count(*)::int as n from audit_event where action = 'project.early_works_marked'`,
     );

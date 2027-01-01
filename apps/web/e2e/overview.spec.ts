@@ -101,6 +101,7 @@ async function serve(page: Page, language: 'en' | 'ar', side: keyof typeof SEATS
       route.fulfill({
         json: {
           stage: 'construction',
+          submissionsOpen: true,
           earlyWorks: false,
           mayOpen: false,
           mayMarkEarlyWorks: false,
