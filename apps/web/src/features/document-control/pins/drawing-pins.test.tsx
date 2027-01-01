@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../../test/fake-api';
 import { blocker } from '../../../test/fake-blockers';
-import { detail, SUPERSEDED } from '../../../test/fake-drawings';
+import { detail, revision, SUPERSEDED } from '../../../test/fake-drawings';
 import { fakePins, pin, type FakePins } from '../../../test/fake-pins';
 import { renderApp } from '../../../test/render-app';
 
@@ -266,6 +266,24 @@ describe('pins on a drawing', () => {
 
     expect(screen.queryByRole('button', { name: 'Add a pin' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
+  });
+
+  // The server refuses each of these; the screen does not offer what it would refuse.
+  it.each([
+    ['a_void_drawing', detail({ status: 'void' })],
+    ['a_revision_that_is_not_the_current_one', detail({ currentRevision: null })],
+    [
+      'a_current_revision_that_is_not_published',
+      detail({ revisions: [revision({ container: 'shared' })] }),
+    ],
+  ])('offers_no_change_on_%s', async (_case, shown) => {
+    const { user } = await open({ detail: shown });
+
+    await user.click(await marker());
+
+    expect(await screen.findByRole('link', { name: 'Open the blocker' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a pin' })).not.toBeInTheDocument();
   });
 
   it('shows_the_pins_of_closed_blockers_only_when_asked', async () => {

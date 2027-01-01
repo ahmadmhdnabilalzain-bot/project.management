@@ -117,7 +117,7 @@ export function usePinnableBlockers(scope: ProjectScope, projectId: string, isWa
   const client = useApiClient();
   const query = useQuery({
     // Under the blockers' key, so that a blocker raised meanwhile is offered.
-    queryKey: [...projectQueryKeys.detail(scope, projectId), 'blockers', 'to-pin'],
+    queryKey: [...projectQueryKeys.detail(scope, projectId), 'blockers', 'pinnable'],
     enabled: isWanted,
     queryFn: async ({ signal }): Promise<readonly BlockerResponse[]> => {
       const { items } = await everyPage<BlockerResponse>(async (at) => {
