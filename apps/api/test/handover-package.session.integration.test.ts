@@ -284,6 +284,8 @@ describe('a submission', () => {
       sql`update closeout_item_round set note = 'rewritten'`,
       sql`delete from closeout_item_round`,
       sql`delete from closeout_item_round_file`,
+      sql`update closeout_item_due_change set to_on = null`,
+      sql`delete from closeout_item_due_change`,
       sql`delete from closeout_item`,
     ]) {
       await expect(attempt(statement)).rejects.toMatchObject({ cause: { code: '42501' } });

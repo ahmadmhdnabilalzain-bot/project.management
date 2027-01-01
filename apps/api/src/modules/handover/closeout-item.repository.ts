@@ -1,6 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { closeoutItem, closeoutItemRound, closeoutItemRoundFile } from './persistence/schema.js';
+import type { HandoverCaller } from './handover.access.js';
+import {
+  closeoutItem,
+  closeoutItemDueChange,
+  closeoutItemRound,
+  closeoutItemRoundFile,
+} from './persistence/schema.js';
 
 export type StoredItem = typeof closeoutItem.$inferSelect;
 export type StoredRound = typeof closeoutItemRound.$inferSelect;
@@ -63,4 +70,33 @@ export function requiredItems(tx: TenantTransaction): Promise<StoredItem[]> {
     .from(closeoutItem)
     .where(and(eq(closeoutItem.required, true), ne(closeoutItem.status, 'not_applicable')))
     .orderBy(sql`${closeoutItem.dueOn} asc nulls last`, asc(closeoutItem.ref));
+}
+
+export function dueChangesOf(tx: TenantTransaction, itemId: string) {
+  return tx
+    .select()
+    .from(closeoutItemDueChange)
+    .where(eq(closeoutItemDueChange.itemId, itemId))
+    .orderBy(closeoutItemDueChange.changedAt, closeoutItemDueChange.id);
+}
+
+/** Keeps a move of an item's due date; `item` is the item as it was before the move. */
+export async function recordDueMove(
+  tx: TenantTransaction,
+  { principal, projectId }: HandoverCaller,
+  item: StoredItem,
+  toOn: string | null,
+  changedAt: Date,
+): Promise<void> {
+  await tx.insert(closeoutItemDueChange).values({
+    id: randomUUID(),
+    tenantId: principal.tenantId,
+    projectId,
+    itemId: item.id,
+    fromOn: item.dueOn,
+    toOn,
+    changedBy: principal.userId,
+    changedOrgId: principal.orgId,
+    changedAt,
+  });
 }

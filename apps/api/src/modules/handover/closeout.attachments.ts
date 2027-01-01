@@ -19,12 +19,17 @@ export function closeoutAttachments(database: Pick<Database, 'withScope'>): Atta
         const item = await repository.findItem(tx, id);
         return item !== undefined && item.ownerOrgId === partyOrgId && isEditable(item.status);
       }),
-    resolve: ({ tenantId, projectId }, id) =>
+    resolve: ({ tenantId, projectId }, id, purpose) =>
       database.withScope({ tenantId, projectId }, async (tx) => {
         const item = await repository.findItem(tx, id);
-        return item === undefined
-          ? undefined
-          : { tenantId, projectId, ownerOrgId: item.ownerOrgId };
+        if (item === undefined) return undefined;
+        const record = { tenantId, projectId, ownerOrgId: item.ownerOrgId };
+        // A file is read by whoever reads the package; adding one keeps the item's discipline.
+        if (purpose === 'read') {
+          return { ...record, resourceType: CLOSEOUT_ITEM_RECORD_TYPE, dimensions: 'none' };
+        }
+        const { disciplineCode } = item;
+        return disciplineCode === null ? record : { ...record, discipline: disciplineCode };
       }),
   };
 }

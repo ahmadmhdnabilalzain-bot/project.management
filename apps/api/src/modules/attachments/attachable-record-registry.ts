@@ -107,6 +107,11 @@ interface AttachableRecordBase {
   readonly resolve: (
     scope: RecordScope,
     recordId: string,
+    /**
+     * Whether the record is asked about to read a file or to add one, for a record that every
+     * holder reads whatever their discipline but only some may write.
+     */
+    purpose?: 'read' | 'write',
   ) => Promise<ResourceContext | undefined> | ResourceContext | undefined;
 }
 

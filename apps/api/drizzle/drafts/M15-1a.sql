@@ -85,6 +85,19 @@ CREATE TABLE "handover_attestation" (
 );
 --> statement-breakpoint
 ALTER TABLE "handover_attestation" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "closeout_item_due_change" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"item_id" uuid NOT NULL,
+	"from_on" date,
+	"to_on" date,
+	"changed_by" uuid NOT NULL,
+	"changed_org_id" uuid NOT NULL,
+	"changed_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "closeout_item_due_change" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "handover_settings" (
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
@@ -116,6 +129,10 @@ ALTER TABLE "handover_attestation" ADD CONSTRAINT "handover_attestation_project_
 ALTER TABLE "handover_attestation" ADD CONSTRAINT "handover_attestation_company_fk" FOREIGN KEY ("tenant_id","attested_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "handover_settings" ADD CONSTRAINT "handover_settings_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "handover_settings" ADD CONSTRAINT "handover_settings_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "closeout_item_due_change" ADD CONSTRAINT "closeout_item_due_change_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "closeout_item_due_change" ADD CONSTRAINT "closeout_item_due_change_item_fk" FOREIGN KEY ("tenant_id","project_id","item_id") REFERENCES "public"."closeout_item"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "closeout_item_due_change" ADD CONSTRAINT "closeout_item_due_change_company_fk" FOREIGN KEY ("tenant_id","changed_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "closeout_item_due_change_item_idx" ON "closeout_item_due_change" USING btree ("tenant_id","project_id","item_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "closeout_item_standard_uq" ON "closeout_item" USING btree ("tenant_id","project_id","standard_key") WHERE "closeout_item"."standard_key" is not null;--> statement-breakpoint
 CREATE INDEX "closeout_item_status_idx" ON "closeout_item" USING btree ("tenant_id","project_id","status");--> statement-breakpoint
 CREATE INDEX "closeout_item_owner_idx" ON "closeout_item" USING btree ("tenant_id","project_id","owner_org_id");--> statement-breakpoint
@@ -143,13 +160,18 @@ CREATE POLICY "tenant_project_scope" ON "handover_settings" AS PERMISSIVE FOR AL
 CREATE POLICY "grt_writer_insert" ON "handover_settings" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "handover_settings" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "handover_settings" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
--- Rollback: drop closeout_item_round_file, closeout_item_round, closeout_item, handover_attestation and
+CREATE POLICY "tenant_project_scope" ON "closeout_item_due_change" AS PERMISSIVE FOR ALL TO "pm_app" USING ("closeout_item_due_change"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "closeout_item_due_change"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("closeout_item_due_change"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "closeout_item_due_change"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "closeout_item_due_change" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "closeout_item_due_change" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "closeout_item_due_change" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+-- Rollback: drop closeout_item_due_change, closeout_item_round_file, closeout_item_round, closeout_item, handover_attestation and
 -- handover_settings, in that order. Nothing else refers to them.
 CREATE TRIGGER "closeout_item_bump_row_version" BEFORE UPDATE ON "closeout_item"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 CREATE TRIGGER "handover_settings_bump_row_version" BEFORE UPDATE ON "handover_settings"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 ALTER TABLE "closeout_item" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "closeout_item_due_change" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "closeout_item_round" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "closeout_item_round_file" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "handover_attestation" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -157,6 +179,7 @@ ALTER TABLE "handover_settings" FORCE ROW LEVEL SECURITY;--> statement-breakpoin
 -- Nothing is deleted. A round is history: only its outcome is written after it is made, its files
 -- never, and an attestation is only revoked.
 GRANT SELECT, INSERT ON "closeout_item", "closeout_item_round", "closeout_item_round_file", "handover_attestation", "handover_settings" TO "pm_app";--> statement-breakpoint
+GRANT SELECT, INSERT ON "closeout_item_due_change" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("title_en", "title_ar", "system_label", "discipline_code", "owner_org_id", "named_org_id", "reviewer_org_id", "required", "status", "not_applicable_reason", "due_on", "current_round_no", "accepted_round_no", "updated_by", "updated_at") ON "closeout_item" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("outcome", "decided_at") ON "closeout_item_round" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("revoked_by", "revoked_at") ON "handover_attestation" TO "pm_app";--> statement-breakpoint

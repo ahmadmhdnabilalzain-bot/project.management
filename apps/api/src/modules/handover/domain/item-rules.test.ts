@@ -22,7 +22,7 @@ describe('what may be done to an item', () => {
   });
 
   it('offers submit and attach to the provider alone', () => {
-    const item = { status: 'draft', ownerOrgId: PROVIDER } as const;
+    const item = { status: 'draft', ownerOrgId: PROVIDER, disciplineCode: null } as const;
 
     expect(actionsFor(viewer(PROVIDER, true), item)).toEqual([
       'edit',
@@ -37,18 +37,22 @@ describe('what may be done to an item', () => {
   it('offers nothing the roles do not give', () => {
     const none: ItemViewer = { orgId: PROVIDER, contractorSide: true, may: () => false };
 
-    expect(actionsFor(none, { status: 'draft', ownerOrgId: PROVIDER })).toEqual([]);
+    expect(
+      actionsFor(none, { status: 'draft', ownerOrgId: PROVIDER, disciplineCode: null }),
+    ).toEqual([]);
   });
 
   it.each(['in_review', 'accepted', 'waived'] as const)(
     'offers nothing on an item %s',
     (status) => {
-      expect(actionsFor(viewer(PROVIDER, true), { status, ownerOrgId: PROVIDER })).toEqual([]);
+      expect(
+        actionsFor(viewer(PROVIDER, true), { status, ownerOrgId: PROVIDER, disciplineCode: null }),
+      ).toEqual([]);
     },
   );
 
   it('offers only restoring on an item that does not apply', () => {
-    const item = { status: 'not_applicable', ownerOrgId: PROVIDER } as const;
+    const item = { status: 'not_applicable', ownerOrgId: PROVIDER, disciplineCode: null } as const;
 
     expect(actionsFor(viewer(PROVIDER, true), item)).toEqual(['restore']);
   });

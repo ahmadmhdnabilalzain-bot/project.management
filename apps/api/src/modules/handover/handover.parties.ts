@@ -10,6 +10,7 @@ interface Appointment {
   readonly partyClass: string;
   readonly signsIn: boolean;
   readonly active: boolean;
+  readonly removed: boolean;
 }
 
 const REVIEWER_ORDER = ['lead_consultant', 'supervision_consultant'];
@@ -44,6 +45,7 @@ export class ProjectCompanies {
       partyClass: row.partyClass,
       signsIn: row.accessMode === 'user',
       active: row.status === 'active',
+      removed: row.status === 'removed',
     }));
     const names = new Map(
       rows.map(({ organisationId, name, nameAr }) => [
@@ -63,6 +65,11 @@ export class ProjectCompanies {
     return this.any(organisationId, (a) => CONTRACTOR_SIDE.includes(a.partyClass));
   }
 
+  /** No appointment on the project stands any more. A suspended company has not left. */
+  hasLeft(organisationId: string): boolean {
+    return !this.any(organisationId, (a) => !a.removed);
+  }
+
   /** A contractor that signs in: the only kind of company that submits an item. */
   mayProvide(organisationId: string): boolean {
     return this.any(organisationId, (a) => a.active && a.signsIn && a.partyClass === 'contractor');
@@ -76,19 +83,38 @@ export class ProjectCompanies {
     );
   }
 
+  /** A consultant that signs in. Nobody of the contractor's side reviews, whatever else it holds. */
   mayReview(organisationId: string): boolean {
-    return this.any(organisationId, (a) => a.active && a.signsIn && a.partyClass === 'consultant');
+    return (
+      !this.isContractorSide(organisationId) &&
+      this.any(organisationId, (a) => a.active && a.signsIn && a.partyClass === 'consultant')
+    );
   }
 
   /** The longest appointed lead consultant that signs in, else supervision consultant. */
   defaultReviewer(): string | null {
     for (const partyType of REVIEWER_ORDER) {
       const found = this.appointments.find(
-        (a) => a.partyType === partyType && a.active && a.signsIn,
+        (a) => a.partyType === partyType && this.mayReview(a.organisationId),
       );
       if (found !== undefined) return found.organisationId;
     }
     return null;
+  }
+
+  /**
+   * Who reviews a submission now: the company set on the item, or the default when none is. When
+   * the one set can no longer review, the one other consultant if there is exactly one, else none:
+   * a person chooses.
+   */
+  reviewerFor(standing: string | null): string | null {
+    if (standing === null) return this.defaultReviewer();
+    if (this.mayReview(standing)) return standing;
+    const others = new Set(
+      this.appointments.map((a) => a.organisationId).filter((id) => this.mayReview(id)),
+    );
+    const [only] = others;
+    return others.size === 1 ? (only ?? null) : null;
   }
 
   private any(organisationId: string, matches: (appointment: Appointment) => boolean): boolean {

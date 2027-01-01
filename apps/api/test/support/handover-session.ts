@@ -93,7 +93,7 @@ export async function cleanFile(itemId: string, person: Person, status = 'clean'
     `insert into attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
        original_filename, declared_content_type, size_bytes, status, storage_key)
      values ($1, $2, $3, 'closeout_item', $4, $5, 'manual.pdf', 'application/pdf', 1024, $6, $7)`,
-    [id, TENANT, PROJECT, itemId, person.userId, status, `${TENANT}/${id}`],
+    [id, TENANT, PROJECT, itemId, person.userId, status, `t/${TENANT}/${PROJECT}/stored/${id}`],
   );
   return id;
 }
@@ -117,7 +117,7 @@ async function company(person: Person, partyType: string, role: string, name: st
 }
 
 /** Seeds the project before the tests of a file and stops everything after them. */
-export function useHandoverProject(): void {
+export function useHandoverProject(host: 'director' | 'lead' = 'director'): void {
   beforeAll(async () => {
     fixture = await startWorkflowPostgres();
     await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
@@ -149,6 +149,10 @@ export function useHandoverProject(): void {
     await company(who.contractor, 'main_contractor', 'project_manager', 'Ironbark');
     await company(who.rival, 'enabling_contractor', 'project_manager', 'Rival');
     await company(who.director, 'developer', 'project_director', 'Cedar Developments');
+    // The developer or the consultant hosts the installation (L-084), and it never changes.
+    await run(`update organisations set tenant_owned = true where id = $1`, [
+      who[host].organisationId,
+    ]);
     await company(who.lead, 'lead_consultant', 'lead_consultant_design_manager', 'Keystone');
     await company(who.surveyor, 'enabling_contractor', 'quantity_surveyor', 'Surveyors');
     await company(who.representative, 'developer', 'developer_representative', 'Cedar Holding');

@@ -11,6 +11,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import { noteHandover } from './handover.audit.js';
+import { handoverForbidden } from './handover.errors.js';
 import { handoverSettings } from './persistence/schema.js';
 
 export interface HandoverSettingsDependencies {
@@ -35,6 +36,8 @@ export class HandoverSettingsService {
     expectedRowVersion: number | undefined,
   ): Promise<HandoverSettings> {
     await this.deps.access.require(tx, caller, 'closeout:admin');
+    // The weights are the host's to set, whoever else holds the permission (design section 2.1).
+    if (caller.principal.hostTenant !== true) throw handoverForbidden();
     const before = await this.read(tx, caller.projectId, { lock: true });
     if (before.rowVersion > 0 && expectedRowVersion === undefined) {
       throw new PreconditionRequiredError();

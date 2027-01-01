@@ -1,10 +1,25 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import type { AsBuiltDrawingSource } from '../../../platform/as-built/as-built-drawings.js';
-import { drawingRevisions, drawings } from './drawings.schema.js';
+import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
+import { DRAWING_REVISION_RECORD_TYPE, drawingRevisions, drawings } from './drawings.schema.js';
 
-/** Published revisions of `as_built` drawings; row security decides which the company sees. */
+/**
+ * Published revisions of `as_built` drawings of one originator that the reader holds a grant on;
+ * row security decides which of them the caller's company sees.
+ */
 export const asBuiltDrawingSource: AsBuiltDrawingSource = {
-  async published(tx, projectId, revisionIds) {
+  async published(tx, projectId, revisionIds, { originatorOrgId, readerOrgId }) {
+    const readerHoldsIt = tx
+      .select({ found: sql`1` })
+      .from(recordPartyGrant)
+      .where(
+        and(
+          eq(recordPartyGrant.projectId, projectId),
+          eq(recordPartyGrant.recordType, DRAWING_REVISION_RECORD_TYPE),
+          eq(recordPartyGrant.recordId, drawingRevisions.id),
+          eq(recordPartyGrant.orgId, readerOrgId),
+        ),
+      );
     const rows = await tx
       .select({
         revisionId: drawingRevisions.id,
@@ -18,6 +33,8 @@ export const asBuiltDrawingSource: AsBuiltDrawingSource = {
           eq(drawingRevisions.projectId, projectId),
           eq(drawingRevisions.container, 'published'),
           eq(drawings.drawingType, 'as_built'),
+          eq(drawings.ownerOrgId, originatorOrgId),
+          exists(readerHoldsIt),
           inArray(drawingRevisions.id, [...revisionIds]),
         ),
       );

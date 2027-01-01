@@ -307,14 +307,14 @@ The snapshot is derived data. The meter never reads it for the answer (HO-5), on
 
 ### 2.8 Attestations (fail-closed conditions)
 
-Two conditions cannot be decided by the platform and fail closed: an authority list that is not verified or is empty, and a scope with no required package item. Each needs a person to take responsibility.
+Three conditions cannot be decided by the platform and fail closed: an authority list that is not verified or is empty, a scope with no required package item, and quality records (hold points and critical snags) while the quality module keeps neither. Each needs a person to take responsibility.
 
 #### `handover_attestations` (class WSH)
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id`, `tenant_id`, `project_id` | | |
-| `kind` | text NOT NULL | `authority_outputs` or `package_not_required` |
+| `kind` | text NOT NULL | `authority_outputs`, `package_not_required` or `quality_records` |
 | `section_id` | uuid NULL | NULL is the whole project. A section attestation applies to that section only |
 | `reason` | text NOT NULL | Why the attester accepts it, for example "the emirate list is not seeded and the building completion certificate and the civil defence certificate are filed under ARQ-12 and ARQ-14". Money guard applies |
 | `attested_by`, `attested_org_id`, `attested_at` | | The user and the **employer participant** of the main contract. Needs `toc:approve` |
