@@ -10,10 +10,10 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import {
   type Caller,
-  isHostAdmin,
+  isHostOfficer,
   isResponsibleParty,
   may,
-  speaksFor,
+  mayAnswer,
 } from './authority.access.js';
 import {
   dependencyUnmet,
@@ -92,6 +92,8 @@ export class AuthorityRegisterService {
     );
     if (previous !== undefined) await repository.supersede(tx, previous.id);
     const documentId = await this.file(tx, caller, row, input, previous?.id ?? null);
+    // The version moves with the file, so nobody accepts a file they have not read.
+    await repository.update(tx, id, {}, principal.userId);
     await this.record(tx, principal.userId, 'authority_document.uploaded', id, {
       documentId,
       supersedesDocumentId: previous?.id ?? null,
@@ -110,12 +112,7 @@ export class AuthorityRegisterService {
     const current = (await repository.documentsOf(tx, caller.projectId, row.id)).find(
       (document) => document.status === 'current',
     );
-    if (
-      row.decision !== 'open' ||
-      !row.needsAcceptance ||
-      current === undefined ||
-      current.acceptedAt !== null
-    ) {
+    if (row.decision !== 'open' || !row.needsAcceptance || current?.acceptedAt !== null) {
       throw notOpen();
     }
     await repository.accept(tx, current.id, caller.principal.userId, clock.now());
@@ -144,7 +141,7 @@ export class AuthorityRegisterService {
     input: Extract<AuthorityRequirementPatch, { obtainedByOrgId: string }>,
   ): Promise<void> {
     const { repository, moneyGuard } = this.deps;
-    if (!isHostAdmin(caller)) throw forbidden();
+    if (!isHostOfficer(caller)) throw forbidden();
     if (row.decision !== 'open') throw notOpen();
     moneyGuard.checkAll({ obtainedByReason: input.obtainedByReason });
     const types = (await repository.activeParticipants(tx, caller.projectId))
@@ -180,7 +177,7 @@ export class AuthorityRegisterService {
     input: Extract<AuthorityRequirementPatch, { applicability: string }>,
   ): Promise<void> {
     const { repository, moneyGuard } = this.deps;
-    if (!speaksFor(caller, row.obtainedByOrgId)) throw forbidden();
+    if (!mayAnswer(caller, row, input.applicability)) throw forbidden();
     // What the law requires is dropped only by a waiver, which the developer decides.
     const drops = input.applicability === 'not_applicable' && row.ruleStatus === 'required';
     if (row.decision !== 'open' || drops) throw notOpen();

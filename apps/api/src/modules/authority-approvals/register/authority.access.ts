@@ -26,9 +26,13 @@ export const may = ({ principal, projectId }: Caller, permission: Permission): b
   decide({ principal, permission, resource: registerResource(principal, projectId) }).effect ===
   'allow';
 
-/** The project administrator of the hosting organisation (L-043): sets facts and obtainers. */
-export const isHostAdmin = (caller: Caller): boolean =>
-  caller.principal.hostTenant === true && may(caller, 'project:edit');
+/**
+ * A senior seat of the hosting organisation (L-043): sets the facts and the obtainers. The host is a
+ * developer or a consultant (L-084) and `project:edit` is held on a seat only by a contractor, so
+ * the right to approve or accept an authority item marks the seat.
+ */
+export const isHostOfficer = (caller: Caller): boolean =>
+  caller.principal.hostTenant === true && (may(caller, 'noc:approve') || may(caller, 'noc:accept'));
 
 const isMainContractor = ({ principal }: Caller): boolean =>
   principal.partyTypeId === 'main_contractor';
@@ -39,9 +43,22 @@ export const isResponsibleParty = (caller: Caller, obtainedByOrgId: string | nul
   isMainContractor(caller) ||
   obtainedByOrgId === caller.principal.orgId;
 
-/** The host's administrator, or a member of the obtaining company who may edit approvals. */
+/** A senior seat of the host, or a member of the obtaining company who may edit approvals. */
 export const speaksFor = (caller: Caller, obtainedByOrgId: string | null): boolean =>
-  isHostAdmin(caller) || (obtainedByOrgId === caller.principal.orgId && may(caller, 'noc:edit'));
+  isHostOfficer(caller) || (obtainedByOrgId === caller.principal.orgId && may(caller, 'noc:edit'));
+
+/**
+ * May this caller say whether the item applies. The obtaining company answers an open question and
+ * may say "it applies". Dropping an item that is already settled as applying takes it off a gate,
+ * so that is the host officer's alone (or a waiver, which the developer decides).
+ */
+export const mayAnswer = (
+  caller: Caller,
+  item: { readonly obtainedByOrgId: string | null; readonly applicability: string },
+  answer: 'applies' | 'not_applicable',
+): boolean =>
+  speaksFor(caller, item.obtainedByOrgId) &&
+  (answer === 'applies' || item.applicability !== 'applies' || isHostOfficer(caller));
 
 /** No route here names a trade or a place, so every route asks about the same resource. */
 export const registerRoute: ResourceResolver = (request) => {

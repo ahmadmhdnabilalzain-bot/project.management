@@ -71,6 +71,10 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'StepDecisionService.assertMaySign: the decision permission of the step, then signature:create.',
   'WorkflowDecisionController.reassign':
     "StepReassignService.assertMayReassign: approval_step:reassign on the step's company, 404 when hidden.",
+  'AuthorityController.saveProfile':
+    'AuthorityProfileService.save: a host-company seat that may approve or accept; 403 without noc:view.',
+  'AuthorityController.refresh':
+    'AuthorityProfileService.refresh: a host-company seat that may approve or accept; 403 without noc:view.',
   'AuthorityController.patch':
     "AuthorityRegisterService.patch: the host's administrator sets the obtainer; the host or the obtaining company (noc:edit) answers applicability; 403 without noc:view.",
   'AuthorityController.requestWaiver':

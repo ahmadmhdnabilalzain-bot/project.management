@@ -19,7 +19,7 @@ import type { RequestScope } from '../../../platform/database/scope-transaction.
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { RefreshAuthorityRequirementsJob } from '../refresh-requirements.job.js';
-import { type Caller, isHostAdmin } from './authority.access.js';
+import { type Caller, isHostOfficer } from './authority.access.js';
 import { forbidden, profileMissing } from './authority.errors.js';
 import type { AuthorityRegisterRepository, ProfileRow } from './authority-register.repository.js';
 
@@ -36,21 +36,25 @@ const toView = (row: ProfileRow | null): AuthorityProfileView => ({
   rowVersion: row?.rowVersion ?? 0,
 });
 
+/** Each zod issue as the problem's field error, under the part of the body it came from. */
+const fieldErrors = (
+  root: string,
+  error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] } | undefined,
+) =>
+  (error?.issues ?? []).map(({ path, message }) => ({
+    path: [root, ...path.map(String)].join('.'),
+    message,
+  }));
+
 /** The rules own the words a jurisdiction and a fact may take; anything else is a bad request. */
 function parseProfile(profile: AuthorityProfile) {
   const jurisdiction = jurisdictionSchema.safeParse(profile.jurisdiction);
   const attributes = projectAttributesSchema.safeParse(profile.attributes);
   if (!jurisdiction.success || !attributes.success) {
-    const issues = [
-      ...(jurisdiction.success ? [] : jurisdiction.error.issues.map((i) => ['jurisdiction', i])),
-      ...(attributes.success ? [] : attributes.error.issues.map((i) => ['attributes', i])),
-    ] as const;
-    throw new RequestValidationError(
-      issues.map(([root, issue]) => {
-        const { path, message } = issue as { path: PropertyKey[]; message: string };
-        return { path: [root, ...path].join('.'), message };
-      }),
-    );
+    throw new RequestValidationError([
+      ...fieldErrors('jurisdiction', jurisdiction.error),
+      ...fieldErrors('attributes', attributes.error),
+    ]);
   }
   return { jurisdiction: jurisdiction.data, attributes: attributes.data as ProjectAttributes };
 }
@@ -140,6 +144,6 @@ export class AuthorityProfileService {
   }
 
   private assertHost(caller: Caller): void {
-    if (!isHostAdmin(caller)) throw forbidden();
+    if (!isHostOfficer(caller)) throw forbidden();
   }
 }

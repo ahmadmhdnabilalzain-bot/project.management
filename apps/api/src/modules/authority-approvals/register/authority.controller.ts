@@ -44,7 +44,7 @@ import { Database } from '../../../platform/database/database.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
-import { type Caller, isHostAdmin, may, registerRoute } from './authority.access.js';
+import { type Caller, isHostOfficer, may, registerRoute } from './authority.access.js';
 import { forbidden, requirementNotFound } from './authority.errors.js';
 import { AuthorityProfileService } from './authority-profile.service.js';
 import { AuthorityRegisterCommands, type Answered } from './authority-register.commands.js';
@@ -88,15 +88,16 @@ export class AuthorityController {
     return view;
   }
 
+  /** A senior seat of the host: the service says which. */
   @Route(putAuthorityProfileRoute)
-  @RequirePermission('project:edit', registerRoute)
+  @AuthorisedInService()
   async saveProfile(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(authorityProfileSchema)) body: AuthorityProfile,
   ): Promise<AuthorityProfileView> {
-    const { caller, scope } = this.callerOf(request, projectId);
+    const { caller, scope } = this.callerOfRegister(request, projectId);
     const expected = optionalIfMatch(request);
     const view = await this.database.withScope(scope, (tx) =>
       this.profiles.save(tx, caller, expected, body),
@@ -109,13 +110,13 @@ export class AuthorityController {
   }
 
   @Route(refreshAuthorityRequirementsRoute)
-  @RequirePermission('project:edit', registerRoute)
+  @AuthorisedInService()
   @HttpCode(200)
   refresh(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<AuthorityRefreshResult> {
-    const { caller, scope } = this.callerOf(request, projectId);
+    const { caller, scope } = this.callerOfRegister(request, projectId);
     return this.profiles.refresh(caller, scope);
   }
 
@@ -129,7 +130,7 @@ export class AuthorityController {
   ): Promise<AuthorityRequirementList> {
     const { caller, scope } = this.callerOf(request, projectId);
     const items = await this.database.withScope(scope, (tx) => this.reads.list(tx, caller, query));
-    return { items, mayRefresh: isHostAdmin(caller) };
+    return { items, mayRefresh: isHostOfficer(caller) };
   }
 
   @Route(getAuthorityRequirementRoute)

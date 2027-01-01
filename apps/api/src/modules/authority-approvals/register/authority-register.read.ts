@@ -17,9 +17,10 @@ import { evaluateGate } from '../domain/gate.js';
 import { computeState, countsAsMet, type RequirementState } from '../domain/requirement-state.js';
 import {
   type Caller,
-  isHostAdmin,
+  isHostOfficer,
   isResponsibleParty,
   may,
+  mayAnswer,
   speaksFor,
 } from './authority.access.js';
 import { requirementNotFound } from './authority.errors.js';
@@ -201,9 +202,14 @@ function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequ
       current !== null &&
       current.document.acceptedAt === null &&
       may(caller, 'noc:accept'),
+    // Offered when some answer would change something.
     answerApplicability:
-      open && speaks && (row.ruleStatus !== 'required' || row.applicability === 'unanswered'),
-    assignObtainer: open && isHostAdmin(caller),
+      open &&
+      (row.applicability === 'unanswered'
+        ? speaks
+        : row.ruleStatus !== 'required' &&
+          mayAnswer(caller, row, row.applicability === 'applies' ? 'not_applicable' : 'applies')),
+    assignObtainer: open && isHostOfficer(caller),
     requestWaiver: open && speaks && !isWaiverPending(row) && !countsAsMet(state),
   };
 }

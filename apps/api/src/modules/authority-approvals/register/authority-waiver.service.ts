@@ -17,7 +17,7 @@ import { AUTHORITY_REQUIREMENT_RECORD_TYPE } from './authority-waiver.registrati
 export interface WaiverDependencies {
   readonly repository: AuthorityRegisterRepository;
   readonly reads: Pick<AuthorityRegisterReads, 'judged'>;
-  readonly engine: Pick<WorkflowEngineService, 'submit'>;
+  readonly engine: Pick<WorkflowEngineService, 'submit' | 'get' | 'systemWithdraw'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
@@ -65,6 +65,7 @@ export class AuthorityWaiverService {
       },
       principal.userId,
     );
+    if (row.waiverInstanceId !== null) await this.closeReturned(tx, row.waiverInstanceId);
     await ensureWaiverChain(tx, row.tenantId);
     const snapshot = await engine.submit(tx, {
       actor: change.actor,
@@ -83,5 +84,17 @@ export class AuthorityWaiverService {
       recordId: row.id,
       after: { instanceId: snapshot.state.id },
     });
+  }
+
+  /**
+   * A turned-down request waits in the engine for its sender to send it again. Whoever may ask
+   * now need not be of that company, so the old one is closed and the new one follows it.
+   */
+  private async closeReturned(tx: TenantTransaction, instanceId: string): Promise<void> {
+    const { engine } = this.deps;
+    const { state } = await engine.get(tx, instanceId);
+    if (state.status !== 'closed') {
+      await engine.systemWithdraw(tx, { instanceId, reasonCode: 'voided' });
+    }
   }
 }

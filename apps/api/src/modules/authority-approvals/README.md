@@ -1,7 +1,8 @@
-# Authority approvals (slice AA-1)
+# Authority approvals (slices AA-1 and M12-2a)
 
 Derives a project's authority requirements (approvals, NOCs, permits, certificates) from the rule pack
-and stores them in `authority_requirements` (class WSH). Design:
+and stores them in `authority_requirements` (class WSH). The register over them keeps the project's facts,
+the certificates, the gates and the waivers. Design:
 `docs/design/authority-approvals-and-inspections.md` §2.3, §2.4 and §12. Rule packs: ADR-0006.
 
 ## What is here
@@ -12,11 +13,21 @@ and stores them in `authority_requirements` (class WSH). Design:
 | `authority-requirement.repository.ts` | The only code that reads or writes the table. Never deletes.                                          |
 | `authority-requirement.generator.ts`  | Loads the entries in force, plans (pure `@pm/rules`), numbers and writes in the caller's transaction. |
 | `refresh-requirements.job.ts`         | Opens a transaction scoped to the project and calls the generator.                                    |
-| `requirement-evidence.ts`             | Port: which requirements have evidence. `NoEvidenceRecordedYet` until AA-2.                           |
+| `requirement-evidence.ts`             | Port: which requirements have evidence. Bound to `register/authority-evidence.probe.ts`.              |
 | `authority-approvals.module.ts`       | Wiring. The demo pack loads outside production, nothing loads in production.                          |
 
 The pure logic (key families, entry schema, pack validation, predicates, the plan) is in
 `packages/rules/src/authority/`, so it is testable without a database.
+
+| `domain/` | Pure rules: the computed state of a requirement and the result of a gate. |
+| `stage-gate.ports.ts` | What other modules ask: `StageGate.assertOpen`, `HandoverGate`. Nothing calls them yet. |
+| `register/authority.controller.ts` | The routes: profile, refresh, requirements, documents, gates, waiver. |
+| `register/authority.access.ts` | Who may do what, in one place. |
+| `register/authority-*.service.ts` | The commands: profile and refresh, obtainer, applicability, upload, accept, waiver. |
+| `register/authority-register.read.ts` | The judged views: state, gate sum, what the caller may do. |
+| `register/authority-waiver.*.ts` | The approval chain `02.authority_waiver` and what the engine needs from this module. |
+
+The refresh job runs when the profile is saved and on `POST .../authority-requirements/refresh`.
 
 ## What a rerun does
 
@@ -62,8 +73,17 @@ pnpm --filter @pm/api test:integration   # needs Docker (Testcontainers)
 - **Log line `Authority requirements refreshed`:** carries the counts and the ids only. The audit event
   stores only a hash of them, so this line is where the ids can be read.
 
+- **`403` or `404` on a register route:** a seat without `noc:view` gets `404`. Saving the profile and
+  refreshing need a host-company seat that holds `noc:approve` or `noc:accept`.
+- **`AUTHORITY_PROFILE_MISSING` on refresh:** save the profile first.
+- **A gate stays `blocked` after an upload:** the file is still `quarantined` (state `in_progress`), the
+  certificate has expired, or the item needs acceptance.
+- **`REFERENCE_INVALID` on a waiver request:** nobody of the developer other than the requester holds
+  `noc:approve` on the project.
+
 ## Not here yet
 
-The tenant's private requirements (`authority_tenant_requirements`), the waiver and acceptance columns,
-documents, gates, the real Dubai and Sharjah packs, and the triggers (rule pack published, participants
-joining or leaving, a project attribute changing) arrive in later slices.
+Inspection results as evidence, fines and visit windows, revision requests, approved-sets checks, the
+tenant's own requirements, marking not applicable with `noc:close`, due notifications, the stage-gate
+status table and its event, the real Dubai and Sharjah packs, and the other triggers (rule pack
+published, participants joining or leaving).

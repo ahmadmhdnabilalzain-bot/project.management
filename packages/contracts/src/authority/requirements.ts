@@ -176,7 +176,7 @@ export const authorityDocumentRequestSchema = z
   })
   .refine((body) => (body.expiryDate === undefined) !== (body.noExpiryReason === undefined), {
     path: ['noExpiryReason'],
-    message: 'Give an expiry date or the reason there is none, and only one of them.',
+    error: 'Give an expiry date or the reason there is none, and only one of them.',
   });
 export type AuthorityDocumentRequest = z.infer<typeof authorityDocumentRequestSchema>;
 
