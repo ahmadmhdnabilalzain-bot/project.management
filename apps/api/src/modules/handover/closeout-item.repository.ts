@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { HandoverCaller } from './handover.access.js';
 import {
@@ -14,8 +14,18 @@ export type StoredItem = typeof closeoutItem.$inferSelect;
 export type StoredRound = typeof closeoutItemRound.$inferSelect;
 export type StoredRoundFile = typeof closeoutItemRoundFile.$inferSelect;
 
-export function listItems(tx: TenantTransaction, limit: number): Promise<StoredItem[]> {
-  return tx.select().from(closeoutItem).orderBy(asc(closeoutItem.ref)).limit(limit);
+/** By reference, which is unique in a project; `after` is the last reference of the page before. */
+export function listItems(
+  tx: TenantTransaction,
+  limit: number,
+  after?: string,
+): Promise<StoredItem[]> {
+  return tx
+    .select()
+    .from(closeoutItem)
+    .where(after === undefined ? undefined : gt(closeoutItem.ref, after))
+    .orderBy(asc(closeoutItem.ref))
+    .limit(limit);
 }
 
 /** `lock` takes the row for the rest of the transaction, so a second writer waits. */

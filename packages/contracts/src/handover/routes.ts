@@ -71,7 +71,8 @@ export const listCloseoutItemsRoute = defineRoute({
   summary: 'The handover package: every item, its status and who holds it',
   tags,
   responses: {
-    200: { description: 'The items.', schema: closeoutItemListSchema },
+    200: { description: 'A page of items, by reference.', schema: closeoutItemListSchema },
+    400: problem('Invalid query or cursor.'),
     ...readProblems,
   },
 });

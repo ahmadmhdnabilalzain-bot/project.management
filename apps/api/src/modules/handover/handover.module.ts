@@ -13,6 +13,7 @@ import {
 import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
@@ -60,13 +61,21 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
     },
     {
       provide: CloseoutItemService,
-      inject: [HandoverAccess, AuditWriter, MoneyGuard, NumberingService, WorkflowEngineService],
+      inject: [
+        HandoverAccess,
+        AuditWriter,
+        MoneyGuard,
+        NumberingService,
+        WorkflowEngineService,
+        CursorSigner,
+      ],
       useFactory: (
         access: HandoverAccess,
         audit: AuditWriter,
         moneyGuard: MoneyGuard,
         numbering: NumberingService,
         engine: WorkflowEngineService,
+        cursors: CursorSigner,
       ) =>
         new CloseoutItemService({
           access,
@@ -75,6 +84,7 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
           numbering,
           engine,
           clock: systemClock,
+          cursors,
         }),
     },
     {
@@ -133,16 +143,29 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
         CloseoutItemService,
         CloseoutSubmissionService,
         CloseoutExceptionService,
+        HandoverAttestationService,
         IdempotencyService,
         HandoverAccess,
+        Database,
       ],
       useFactory: (
         items: CloseoutItemService,
         submissions: CloseoutSubmissionService,
         exceptions: CloseoutExceptionService,
+        attestations: HandoverAttestationService,
         idempotency: IdempotencyService,
         access: HandoverAccess,
-      ) => new HandoverCommands(items, submissions, exceptions, idempotency, access),
+        database: Database,
+      ) =>
+        new HandoverCommands({
+          items,
+          submissions,
+          exceptions,
+          attestations,
+          idempotency,
+          access,
+          database,
+        }),
     },
   ],
 })

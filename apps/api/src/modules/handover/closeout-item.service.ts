@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
-  CLOSEOUT_LIST_MAX,
+  type ListCloseoutItemsQuery,
   type CloseoutApplicability,
   type CloseoutItemDetail,
   type CloseoutItemList,
@@ -17,6 +17,7 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
+import type { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
@@ -26,6 +27,7 @@ import { assertCompanies, assertNotItsOwnJudge, isRepair } from './closeout-item
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
 import type { ReviewEngine } from './review/closeout-review.js';
 import { withdrawPendingWaiver } from './review/closeout-waiver.js';
+import { CLOSEOUT_ITEM_CURSOR } from './closeout-item.cursor.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 import { STANDARD_ITEMS } from './domain/checklist.js';
@@ -49,19 +51,39 @@ export interface CloseoutItemDependencies {
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly engine: ReviewEngine;
   readonly clock: Clock;
+  readonly cursors: Pick<CursorSigner, 'encode' | 'decode'>;
 }
 
 export class CloseoutItemService {
   constructor(private readonly deps: CloseoutItemDependencies) {}
 
-  async list(tx: TenantTransaction, caller: HandoverCaller): Promise<CloseoutItemList> {
+  async list(
+    tx: TenantTransaction,
+    caller: HandoverCaller,
+    { limit, cursor }: ListCloseoutItemsQuery,
+  ): Promise<CloseoutItemList> {
     await this.deps.access.require(tx, caller, 'closeout:view');
     const context = await this.context(tx, caller);
-    // One more than the list holds, to say when it is cut.
-    const items = await repository.listItems(tx, CLOSEOUT_LIST_MAX + 1);
+    const bound = {
+      tenantId: caller.principal.tenantId,
+      filters: { projectId: caller.projectId },
+    };
+    const after =
+      cursor === undefined
+        ? undefined
+        : this.deps.cursors.decode(CLOSEOUT_ITEM_CURSOR, bound, cursor).ref;
+    // One more than the page holds, to know whether another follows.
+    const items = await repository.listItems(tx, limit + 1, after);
+    const last = items.length > limit ? items[limit - 1] : undefined;
     return {
-      items: items.slice(0, CLOSEOUT_LIST_MAX).map((item) => describeItem(item, context)),
-      truncated: items.length > CLOSEOUT_LIST_MAX,
+      data: items.slice(0, limit).map((item) => describeItem(item, context)),
+      page: {
+        limit,
+        nextCursor:
+          last === undefined
+            ? null
+            : this.deps.cursors.encode(CLOSEOUT_ITEM_CURSOR, bound, { ref: last.ref }),
+      },
       mayCreate: this.deps.access.may(caller, 'closeout:create'),
     };
   }
