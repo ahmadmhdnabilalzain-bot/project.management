@@ -165,3 +165,25 @@ describe('a method statement whose activity was archived after it was written', 
     expect((await read('engineer', id)).state).toBe('draft');
   });
 });
+
+describe('a shop drawing whose copy for review is not made yet', () => {
+  it('is not sent: the reviewer reads, stamps and signs that copy', async () => {
+    const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') };
+    const id = await create({
+      kind: 'shop_drawing',
+      wbsNodeId: await seedWorkPackage(run, owner),
+      drawingRef: 'A-101',
+      countryOfOrigin: undefined,
+    });
+    const drawing = await addFile(id, 'primary', false);
+
+    const refused = await command('engineer', id, 'submit');
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({
+      code: 'SUBMITTAL_COPY_NOT_READY',
+      errors: [{ path: `files.${drawing}` }],
+    });
+    expect((await read('engineer', id)).state).toBe('draft');
+  });
+});
