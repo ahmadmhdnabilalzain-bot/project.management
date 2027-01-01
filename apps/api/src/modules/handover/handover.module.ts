@@ -207,9 +207,13 @@ import { TocService } from './toc/toc.service.js';
     },
     {
       provide: TocCommands,
-      inject: [TocService, IdempotencyService, HandoverAccess],
-      useFactory: (tocs: TocService, idempotency: IdempotencyService, access: HandoverAccess) =>
-        new TocCommands(tocs, idempotency, access),
+      inject: [TocService, IdempotencyService, HandoverAccess, Database],
+      useFactory: (
+        tocs: TocService,
+        idempotency: IdempotencyService,
+        access: HandoverAccess,
+        database: Database,
+      ) => new TocCommands(tocs, idempotency, access, database),
     },
   ],
 })

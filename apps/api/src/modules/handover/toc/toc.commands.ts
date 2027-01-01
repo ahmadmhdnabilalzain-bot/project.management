@@ -7,6 +7,7 @@ import {
   withdrawTocRoute,
 } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
+import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { IdempotencyService } from '../../../platform/idempotency/index.js';
 import type { HandoverAccess } from '../handover.access.js';
@@ -21,9 +22,10 @@ import type { TocService } from './toc.service.js';
 
 export class TocCommands {
   constructor(
-    private readonly tocs: Pick<TocService, 'create' | 'request' | 'withdraw'>,
+    private readonly tocs: Pick<TocService, 'create' | 'get' | 'request' | 'withdraw'>,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
     private readonly access: Pick<HandoverAccess, 'may'>,
+    private readonly database: Pick<Database, 'withScope'>,
   ) {}
 
   create(command: HandoverCommand, body: CreateToc): Promise<HandoverCommandResult> {
@@ -60,6 +62,9 @@ export class TocCommands {
     route: Omit<OnceRoute, 'collection'>,
     work: (tx: TenantTransaction) => Promise<TocDetail>,
   ): Promise<HandoverCommandResult> {
-    return runOnce(this.idempotency, command, { ...route, collection: 'tocs' }, work);
+    const { idempotency, database, tocs } = this;
+    const reread = (tx: TenantTransaction, id: string) => tocs.get(tx, command.caller, id);
+    const once = { idempotency, database, reread };
+    return runOnce(once, command, { ...route, collection: 'tocs' }, work);
   }
 }

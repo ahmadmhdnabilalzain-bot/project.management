@@ -36,10 +36,9 @@ export async function engineer(): Promise<Person> {
 /** An engineer of another consultant company, appointed to nothing on the certificate. */
 export async function otherConsultant(): Promise<Person> {
   const person = await seatsOn(run, TENANT).seat(PROJECT);
-  await run(
-    `update organisations set party_types = array['design_subconsultant'] where id = $1`,
-    [person.organisationId],
-  );
+  await run(`update organisations set party_types = array['design_subconsultant'] where id = $1`, [
+    person.organisationId,
+  ]);
   await run(`update participants set party_type = 'design_subconsultant' where id = $1`, [
     person.participantId,
   ]);
