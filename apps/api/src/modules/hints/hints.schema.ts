@@ -26,7 +26,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { projects } from '../../platform/database/schema/projects.js';
 import { inList, tenantIdColumn, tenantPolicy } from '../../platform/database/schema/common.js';
-import { grtChildPolicies, grtPolicies } from '../../platform/grants/index.js';
+import { grtChildPolicies, grtPolicies } from '../../platform/grants/grt-table.js';
 
 export const HINT_RUN_RECORD_TYPE = 'ai_hint_run';
 export const HINT_RECORD_TYPE = 'ai_hint';
