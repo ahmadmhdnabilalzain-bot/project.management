@@ -5,8 +5,14 @@ import type { CalendarInput } from './types.js';
 const FIRST_DAY = toEpochDay('2000-01-01');
 const LAST_DAY = toEpochDay('2099-12-31');
 
-export function outOfRange(): ScheduleError {
-  return new ScheduleError('SCHEDULE_OUT_OF_RANGE', 'A date falls outside 2000 to 2099.');
+/**
+ * A date outside the calendar. It says on which side, because a search over days has to tell a
+ * day that is too early to count from apart from one that is too late.
+ */
+export class OutOfRange extends ScheduleError {
+  constructor(readonly before: boolean) {
+    super('SCHEDULE_OUT_OF_RANGE', 'A date falls outside 2000 to 2099.');
+  }
 }
 
 /** A date as a day number since 1970, refused when it is not a real date of the range. */
@@ -17,7 +23,7 @@ export function dayOf(date: IsoDate): number {
   } catch (error) {
     throw new ScheduleError('SCHEDULE_INPUT_INVALID', (error as Error).message);
   }
-  if (day < FIRST_DAY || day > LAST_DAY) throw outOfRange();
+  if (day < FIRST_DAY || day > LAST_DAY) throw new OutOfRange(day < FIRST_DAY);
   return day;
 }
 
@@ -64,7 +70,7 @@ export class WorkDays {
   /** The working day at a position, refused outside the calendar's range. */
   at(position: number): number {
     const day = this.days[position];
-    if (day === undefined) throw outOfRange();
+    if (day === undefined) throw new OutOfRange(position < 0);
     return day;
   }
 

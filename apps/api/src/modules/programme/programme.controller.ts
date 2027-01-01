@@ -59,9 +59,10 @@ export class ProgrammeController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<Programme> {
-    const { tenantId } = callerOf(request);
-    const programme = await this.database.withScope({ tenantId, projectId }, (tx) =>
-      this.service.get(tx, projectId),
+    const caller = callerOf(request);
+    const programme = await this.database.withScope(
+      { tenantId: caller.tenantId, projectId },
+      (tx) => this.service.get(tx, caller, projectId),
     );
     reply.header('etag', formatRowVersionEtag(programme.rowVersion));
     return programme;

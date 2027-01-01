@@ -21,6 +21,7 @@ ALTER TABLE "calendar" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "programme" (
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
 	"project_start" date NOT NULL,
 	"data_date" date,
 	"must_finish_by" date,
@@ -46,10 +47,10 @@ CREATE TABLE "programme_activity" (
 	"kind" text NOT NULL,
 	"duration_days" integer NOT NULL,
 	"calendar_ref" uuid NOT NULL,
-	"start_no_earlier_than" date,
-	"start_no_later_than" date,
-	"finish_no_earlier_than" date,
-	"finish_no_later_than" date,
+	"constraint_type" text,
+	"constraint_date" date,
+	"constraint2_type" text,
+	"constraint2_date" date,
 	"actual_start" date,
 	"actual_finish" date,
 	"remaining_days" integer,
@@ -66,6 +67,8 @@ CREATE TABLE "programme_activity" (
 	CONSTRAINT "programme_activity_code_uq" UNIQUE("tenant_id","project_id","code"),
 	CONSTRAINT "programme_activity_kind" CHECK ("programme_activity"."kind" in ('task', 'start_milestone', 'finish_milestone')),
 	CONSTRAINT "programme_activity_duration" CHECK (case when "programme_activity"."kind" = 'task' then "programme_activity"."duration_days" between 1 and 20000 else "programme_activity"."duration_days" = 0 end),
+	CONSTRAINT "programme_activity_constraint" CHECK (("programme_activity"."constraint_type" is null) = ("programme_activity"."constraint_date" is null) and ("programme_activity"."constraint_type" is null or "programme_activity"."constraint_type" in ('startNoEarlierThan', 'startNoLaterThan', 'finishNoEarlierThan', 'finishNoLaterThan', 'startOn', 'finishOn'))),
+	CONSTRAINT "programme_activity_constraint2" CHECK (("programme_activity"."constraint2_type" is null and "programme_activity"."constraint2_date" is null) or ("programme_activity"."constraint2_date" is not null and (("programme_activity"."constraint_type" in ('startNoEarlierThan', 'finishNoEarlierThan') and "programme_activity"."constraint2_type" in ('startNoLaterThan', 'finishNoLaterThan')) or ("programme_activity"."constraint_type" in ('startNoLaterThan', 'finishNoLaterThan') and "programme_activity"."constraint2_type" in ('startNoEarlierThan', 'finishNoEarlierThan'))) is true)),
 	CONSTRAINT "programme_activity_status" CHECK ("programme_activity"."status" in ('planned', 'started', 'done'))
 );
 --> statement-breakpoint
@@ -85,6 +88,7 @@ CREATE TABLE "programme_link" (
 ALTER TABLE "programme_link" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "calendar" ADD CONSTRAINT "calendar_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme" ADD CONSTRAINT "programme_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "programme" ADD CONSTRAINT "programme_owner_org_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme" ADD CONSTRAINT "programme_author_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_programme_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."programme"("tenant_id","project_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_node_fk" FOREIGN KEY ("tenant_id","project_id","wbs_node_id") REFERENCES "public"."wbs_nodes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint

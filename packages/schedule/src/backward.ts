@@ -1,4 +1,3 @@
-import { ScheduleError } from './errors.js';
 import type { Early } from './forward.js';
 import type { Edge, Node } from './network.js';
 import {
@@ -10,6 +9,7 @@ import {
   readSide,
   type Side,
 } from './rules.js';
+import { OutOfRange } from './work-days.js';
 
 export interface Late {
   readonly remainingStart: number;
@@ -27,18 +27,20 @@ const boundBy = (node: Node, projectEnd: number): number =>
 /** The last own day of the predecessor's side from which the link still allows `limit`. */
 function latestFor(edge: Edge, limit: number, lagCalendar: LagCalendar): number {
   const side = readSide(edge);
-  return edge.from.calendar.lastWhere(
-    // Past the end of a calendar a rule cannot answer: such a day is too late by definition.
-    (day) => withinRange(() => linkDay(edge, eventOf(edge.from, side, day), lagCalendar) <= limit),
+  return edge.from.calendar.lastWhere((day) =>
+    allows(() => linkDay(edge, eventOf(edge.from, side, day), lagCalendar) <= limit),
   );
 }
 
-/** False when the rule runs off the calendar; any other failure is a fault and passes on. */
-function withinRange(holds: () => boolean): boolean {
+/**
+ * `holds`, also where the rule runs off the calendar: a day from which the lead counts back past
+ * its start is early enough by definition, one that counts past its end is too late.
+ */
+function allows(holds: () => boolean): boolean {
   try {
     return holds();
   } catch (error) {
-    if (error instanceof ScheduleError && error.code === 'SCHEDULE_OUT_OF_RANGE') return false;
+    if (error instanceof OutOfRange) return error.before;
     throw error;
   }
 }
