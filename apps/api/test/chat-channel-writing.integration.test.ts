@@ -125,6 +125,30 @@ describe('a channel with the client that every consultant has left', () => {
     }
   });
 
+  it('dates a suspension from itself, not from an older seat that was removed', async () => {
+    const id = await channelOfThree();
+    const { participantId, userId } = who('lead_consultant');
+    const seat = randomUUID();
+    await run(`update project_members set deleted_at = now() where user_id = $1`, [userId]);
+    await run(
+      `insert into project_members (id, tenant_id, project_id, user_id, participant_id)
+       values ($1, $2, $3, $4, $5)`,
+      [seat, TENANT, PROJECT, userId, participantId],
+    );
+    try {
+      await write('developer', id);
+      await run(`update participants set status = 'suspended', updated_at = now() where id = $1`, [
+        participantId,
+      ]);
+
+      expect(await write('main_contractor', id)).toBe(SILENT);
+    } finally {
+      await run(`update participants set status = 'active' where id = $1`, [participantId]);
+      await run(`delete from project_members where id = $1`, [seat]);
+      await run(`update project_members set deleted_at = null where user_id = $1`, [userId]);
+    }
+  });
+
   it('leaves a channel that never had a consultant, or has no client, as it was', async () => {
     const withClient = await channel('developer', ['main_contractor']);
     const without = await channel('lead_consultant', ['main_contractor', 'contractor_two']);

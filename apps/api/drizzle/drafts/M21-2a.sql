@@ -216,7 +216,9 @@ BEGIN
       JOIN public.participants p
         ON p.tenant_id = m.tenant_id AND p.project_id = m.project_id AND p.id = m.participant_id
      CROSS JOIN LATERAL (
-       SELECT bool_or(s.deleted_at IS NULL) AS live, max(s.deleted_at) AS removed_at
+       SELECT bool_or(s.deleted_at IS NULL) AS live,
+              CASE WHEN bool_or(s.deleted_at IS NULL) IS NOT TRUE THEN max(s.deleted_at) END
+                AS removed_at
          FROM public.project_members s
         WHERE s.tenant_id = m.tenant_id AND s.project_id = m.project_id
           AND s.user_id = m.user_id AND s.participant_id = m.participant_id) AS seat
