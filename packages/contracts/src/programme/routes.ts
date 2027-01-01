@@ -126,7 +126,6 @@ export const changeProgrammeOwnerAsHostRoute = defineRoute({
 export const PROGRAMME_ROUTES = [
   exportProgrammeXerRoute,
   exportProgrammeMspRoute,
-
   changeProgrammeOwnerRoute,
   changeProgrammeOwnerAsHostRoute,
   getProgrammeRoute,
