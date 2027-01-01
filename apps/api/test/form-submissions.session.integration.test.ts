@@ -239,6 +239,16 @@ const limitFiller = (disciplines: unknown, locations: unknown) =>
     [filler.userId, JSON.stringify(disciplines), JSON.stringify(locations)],
   );
 
+/** Another building, made once. */
+let third: Promise<string> | undefined;
+const blockThree = (): Promise<string> =>
+  (third ??= run(
+    `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+       created_by, updated_by)
+     values ($1, $2, 'building', 'B3', 'Block 3', '/B3', 0, $3, $3) returning id`,
+    [TENANT, PROJECT, filler.userId],
+  ).then(({ rows }) => (rows[0] as { id: string }).id));
+
 describe('a person limited to a trade or to part of the site', () => {
   afterAll(() => limitFiller('all', 'all'));
 
@@ -252,13 +262,7 @@ describe('a person limited to a trade or to part of the site', () => {
   });
 
   it('keeps_a_draft_without_a_place_and_submits_only_with_one_of_their_own', async () => {
-    const other = await run(
-      `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
-         created_by, updated_by)
-       values ($1, $2, 'building', 'B3', 'Block 3', '/B3', 0, $3, $3) returning id`,
-      [TENANT, PROJECT, filler.userId],
-    );
-    const elsewhere = (other.rows[0] as { id: string }).id;
+    const elsewhere = await blockThree();
     await limitFiller('all', [place]);
     const made = await draft({ walkways_clear: { value: 'yes' } });
     const put = (values: object, version: number) =>
@@ -274,6 +278,35 @@ describe('a person limited to a trade or to part of the site', () => {
     const placed = await put(answers(), formSubmissionDetailSchema.parse(saved.json()).rowVersion);
     expect(placed.statusCode, placed.body).toBe(200);
     expect(await submit(made.id)).toMatchObject({ status: 'submitted' });
+  });
+
+  it('does_not_drop_a_correction_back_into_a_place_outside_their_limit', async () => {
+    await limitFiller('all', 'all');
+    const first = await submit((await draft(answers())).id);
+    const opened = await send(
+      filler,
+      'POST',
+      `/form-submissions/${first.id}/correct`,
+      { reason: 'Wrong block.' },
+      first.rowVersion,
+    );
+    const { area: _area, ...unplaced } = answers();
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${first.id}/values`,
+      { values: unplaced },
+      formSubmissionDetailSchema.parse(opened.json()).rowVersion,
+    );
+    await limitFiller('all', [randomUUID(), await blockThree()]);
+    const dropped = await send(
+      filler,
+      'POST',
+      `/form-submissions/${first.id}/drop-correction`,
+      {},
+      formSubmissionDetailSchema.parse(saved.json()).rowVersion,
+    );
+    expect(dropped.statusCode, dropped.body).toBe(403);
   });
 });
 
@@ -528,7 +561,12 @@ describe('filling in a form', () => {
 
   it('keeps_the_version_it_was_started_on_and_refuses_a_revoked_one', async () => {
     const made = await draft(answers());
-    const signed = await submit((await draft(answers())).id);
+    // One signed by an earlier test: signing once more here would meet the rate limit.
+    const log = formSubmissionListSchema.parse(
+      (await get(filler, '/form-submissions?status=submitted&limit=100')).json(),
+    );
+    const [earlier] = log.items.filter((item) => item.definitionId === made.definitionId);
+    const signed = await read(filler, earlier?.id ?? '');
     await run(
       `update form_version set status = 'revoked', revoked_at = now(), revoked_by = $2,
          status_reason = 'Wrong' where id = $1`,

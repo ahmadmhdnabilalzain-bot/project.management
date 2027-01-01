@@ -23,7 +23,7 @@ import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may, mayAt } from './submission.access.js';
-import { answerLocations, type Answers } from './submission.answers.js';
+import { answerLocations } from './submission.answers.js';
 import { assertTakesAnswers } from './submission.version.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
@@ -255,11 +255,25 @@ export class SubmissionService {
     if (latest === undefined) throw new Error(`Form ${id} under correction has no revision.`);
     const definition = before.document as FormDefinition;
     const chosen = answerLocations(definition, latest.values);
+    const paths = await repository.locationPaths(
+      tx,
+      projectId,
+      chosen.map((one) => one.lbsNodeId),
+    );
+    const restored = chosen.find((one) => one.primary)?.lbsNodeId ?? null;
+    // The place it goes back to is judged like a place that is saved.
+    const back = {
+      ...before,
+      locationPath: restored === null ? null : (paths.get(restored) ?? null),
+    };
+    if (!mayAt(principal, 'form_submission:edit', projectId, back, [...paths.values()])) {
+      throw notAllowed();
+    }
     await this.write(tx, principal, id, {
       status: 'submitted',
       draftValues: null,
       correctionReason: null,
-      locationNodeId: chosen.find((one) => one.primary)?.lbsNodeId ?? null,
+      locationNodeId: restored,
     });
     const after = await this.visible(tx, context, id);
     await this.record(tx, principal, 'form_submission.drop_correction', before, after);
