@@ -16,3 +16,8 @@ export function removeFormDrafts(storage: Storage, keepIdentityId?: string): voi
     if (key.startsWith(FORM_DRAFT_PREFIX) && !isKept) storage.removeItem(key);
   }
 }
+
+export const hasFormDrafts = (storage: Storage): boolean =>
+  Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? '').some((key) =>
+    key.startsWith(FORM_DRAFT_PREFIX),
+  );

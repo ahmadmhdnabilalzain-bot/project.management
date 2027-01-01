@@ -44,7 +44,8 @@
     "notSaved": "لم يتم الحفظ",
     "notSavedMarked": "لم يتم الحفظ. صحّح ما هو مُعلَّم.",
     "notSubmitted": "لم يتم التقديم",
-    "notSubmittedMarked": "لم يتم التقديم. صحّح ما هو مُعلَّم."
+    "notSubmittedMarked": "لم يتم التقديم. صحّح ما هو مُعلَّم.",
+    "offline": "لا يوجد اتصال. إجاباتك محفوظة على هذا الجهاز."
   },
   "check": {
     "yes": "نعم",
@@ -64,7 +65,8 @@
     "download": "تنزيل",
     "downloadName": "تنزيل {{name}}",
     "downloadFailed": "لم يتم تنزيل الملف",
-    "noPicture": "تعذّر عرض الصورة"
+    "noPicture": "تعذّر عرض الصورة",
+    "removed": "ملف محذوف"
   },
   "sign": {
     "title": "التوقيع والتقديم",

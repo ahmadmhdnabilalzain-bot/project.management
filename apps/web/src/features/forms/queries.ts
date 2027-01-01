@@ -114,6 +114,8 @@ export function useCommands(scope: ProjectScope, projectId: string, submissionId
   const params = { projectId, submissionId };
 
   const save = useMutation({
+    // Without a connection it fails at once, and is sent again only on the person's word.
+    networkMode: 'always',
     mutationFn: async ({
       values,
       rowVersion,
@@ -136,6 +138,8 @@ export function useCommands(scope: ProjectScope, projectId: string, submissionId
   });
 
   const challenge = useMutation({
+    // Without a connection it fails at once, and is sent again only on the person's word.
+    networkMode: 'always',
     mutationFn: async (rowVersion: number): Promise<FormSignatureChallengeResponse> => {
       const { data, status } = await client.call(createFormSignatureChallengeRoute, {
         params,
@@ -151,6 +155,8 @@ export function useCommands(scope: ProjectScope, projectId: string, submissionId
   });
 
   const submit = useMutation({
+    // Without a connection it fails at once, and is sent again only on the person's word.
+    networkMode: 'always',
     mutationFn: async ({
       body,
       rowVersion,

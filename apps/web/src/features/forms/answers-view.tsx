@@ -28,9 +28,24 @@ const isFailed = (field: FormField, answer: unknown): boolean => {
   return value !== 'na' && value !== (field.passValue ?? 'yes');
 };
 
-/** The answered and unanswered fields of one part, as they showed; what failed comes first. */
-function linesOf(section: FormSection, values: Values, visible: ReadonlySet<string>): Line[] {
-  const of = (from: Values, row?: Row) =>
+/** The lines that are read together: one row of a repeating part, or a part without rows. */
+interface Group {
+  readonly key: string;
+  /** The row's place in what was submitted, and what names it; absent for a part without rows. */
+  readonly row?: { readonly number: number; readonly name: string | undefined };
+  readonly lines: readonly Line[];
+}
+
+const hasFailed = (group: Group): boolean => group.lines.some((line) => line.isFailed);
+const failedFirst = <T,>(items: readonly T[], failed: (item: T) => boolean): T[] =>
+  [...items].sort((a, b) => Number(failed(b)) - Number(failed(a)));
+
+/**
+ * The answered and unanswered fields of one part, as they showed. What failed comes first: a single
+ * answer in a part without rows, a whole row in a repeating one, so that no answer leaves its row.
+ */
+function groupsOf(section: FormSection, values: Values, visible: ReadonlySet<string>): Group[] {
+  const of = (from: Values, row?: Row): Line[] =>
     section.fields
       .filter((field) => field.type !== 'info' && field.type !== 'signature')
       .filter((field) => visible.has(fieldKey(section, field, row)))
@@ -40,11 +55,20 @@ function linesOf(section: FormSection, values: Values, visible: ReadonlySet<stri
         answer: from[field.key],
         isFailed: isFailed(field, from[field.key]),
       }));
-  const lines =
-    section.repeat === undefined
-      ? of(values)
-      : rowsOf(values, section).flatMap((row) => of(row, row));
-  return lines.sort((a, b) => Number(b.isFailed) - Number(a.isFailed));
+  if (section.repeat === undefined) {
+    const lines = failedFirst(of(values), (line) => line.isFailed);
+    return lines.length === 0 ? [] : [{ key: section.key, lines }];
+  }
+  const label = section.repeat.rowLabelField;
+  const rows = rowsOf(values, section).map((row, index) => {
+    const name = label === undefined ? undefined : row[label];
+    return {
+      key: row.rowId,
+      row: { number: index + 1, name: name === undefined ? undefined : plain(name) },
+      lines: of(row, row),
+    };
+  });
+  return failedFirst(rows, hasFailed);
 }
 
 /** What was submitted: nothing here can be changed, and what did not pass is seen first. */
@@ -61,11 +85,20 @@ export function AnswersView({
   const parts = definitionOf(submission.document)
     .sections.map((section) => ({
       section,
-      lines: linesOf(section, submission.values, visible),
+      groups: groupsOf(section, submission.values, visible),
     }))
-    .filter(({ lines }) => lines.length > 0);
-  const checks = parts.flatMap(({ lines }) => lines.filter((line) => line.field.type === 'check'));
+    .filter(({ groups }) => groups.length > 0);
+  const checks = parts
+    .flatMap(({ groups }) => groups.flatMap((group) => group.lines))
+    .filter((line) => line.field.type === 'check');
   const failed = checks.filter((line) => line.isFailed).length;
+  const list = (lines: readonly Line[]) => (
+    <dl className="flex flex-col divide-y divide-divider">
+      {lines.map((line) => (
+        <Answer key={line.key} line={line} projectId={projectId} submission={submission} />
+      ))}
+    </dl>
+  );
 
   return (
     <>
@@ -76,13 +109,28 @@ export function AnswersView({
           </Badge>
         </p>
       )}
-      {parts.map(({ section, lines }) => (
+      {parts.map(({ section, groups }) => (
         <Card key={section.key} title={words(section.title)}>
-          <dl className="flex flex-col divide-y divide-divider">
-            {lines.map((line) => (
-              <Answer key={line.key} line={line} projectId={projectId} submission={submission} />
-            ))}
-          </dl>
+          <div className="flex flex-col gap-4">
+            {groups.map(({ key, row, lines }) =>
+              row === undefined ? (
+                <div key={key}>{list(lines)}</div>
+              ) : (
+                <fieldset key={key} className="min-w-0 border-s-4 border-divider ps-3">
+                  <legend className="text-sm font-medium break-words">
+                    {t('fill.row', { number: row.number })}
+                    {row.name !== undefined && (
+                      <>
+                        {': '}
+                        <bdi>{row.name}</bdi>
+                      </>
+                    )}
+                  </legend>
+                  {list(lines)}
+                </fieldset>
+              ),
+            )}
+          </div>
         </Card>
       ))}
     </>
@@ -156,11 +204,11 @@ function Answer({
           <ul className="flex flex-wrap gap-4">
             {named.map((id) => {
               const file = files.data?.find((found) => found.id === id);
-              return file ? (
-                <SubmittedFile key={id} projectId={projectId} file={file} />
-              ) : (
-                <li key={id}>{t('files.unnamed')}</li>
-              );
+              if (file && file.status !== 'deleted') {
+                return <SubmittedFile key={id} projectId={projectId} file={file} />;
+              }
+              // Until the list is here, nothing is known about the file.
+              return <li key={id}>{t(files.data ? 'files.removed' : 'files.unnamed')}</li>;
             })}
           </ul>
         )}

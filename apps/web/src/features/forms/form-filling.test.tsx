@@ -372,13 +372,28 @@ describe('a submitted form', () => {
       'fetch',
       vi.fn(() => Promise.resolve(new Response(new Uint8Array([1, 2, 3])))),
     );
+    // The browser's own pieces jsdom lacks: everything is on screen, and a blob has an address.
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly seen: IntersectionObserverCallback) {}
+        observe() {
+          this.seen([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
+        }
+        disconnect = vi.fn();
+      },
+    );
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:photo', revokeObjectURL: () => undefined }),
+    );
     const user = userEvent.setup();
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
     await open({ record: submitted, files: [photo] });
     const picture = await screen.findByRole('img', { name: 'walkway.png' });
-    expect(picture.getAttribute('src')).toMatch(/^data:image\/png/);
+    expect(picture.getAttribute('src')).toBe('blob:photo');
     await user.click(screen.getByRole('button', { name: 'Download walkway.png' }));
     await waitFor(() => {
       expect(click).toHaveBeenCalled();

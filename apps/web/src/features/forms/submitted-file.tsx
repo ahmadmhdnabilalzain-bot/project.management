@@ -1,4 +1,5 @@
 import type { AttachmentResponse } from '@pm/contracts';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
@@ -37,6 +38,28 @@ export function SubmittedFile({
   );
 }
 
+/** True once the element has come near the screen, and from then on. */
+function useSeen() {
+  const [isSeen, setSeen] = useState(false);
+  const watch = useCallback((element: Element | null) => {
+    if (!element) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setSeen(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return { isSeen, watch };
+}
+
 function Picture({
   projectId,
   file,
@@ -45,14 +68,34 @@ function Picture({
   readonly file: AttachmentResponse;
 }) {
   const { t } = useTranslation('forms');
-  const picture = usePicture(useSignedInUser(), projectId, file);
+  const { isSeen, watch } = useSeen();
+  const picture = usePicture(useSignedInUser(), projectId, file, isSeen);
+  const blob = picture.data;
+  // The address lives as long as the element: a revoked one keeps no photo in memory.
+  const show = useCallback(
+    (image: HTMLImageElement | null) => {
+      if (!image || !blob) return undefined;
+      const address = URL.createObjectURL(blob);
+      image.src = address;
+      return () => {
+        URL.revokeObjectURL(address);
+      };
+    },
+    [blob],
+  );
   if (picture.isError) {
     return <p className="text-sm text-text-muted">{t('files.noPicture')}</p>;
   }
-  if (picture.data === undefined) return <Skeleton className="h-28 w-40" />;
+  if (blob === undefined) {
+    return (
+      <div ref={watch}>
+        <Skeleton className="h-28 w-40" />
+      </div>
+    );
+  }
   return (
     <img
-      src={picture.data}
+      ref={show}
       alt={file.filename}
       className="h-28 w-40 rounded-control border border-card-line object-cover"
     />
