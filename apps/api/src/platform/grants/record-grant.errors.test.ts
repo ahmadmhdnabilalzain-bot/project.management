@@ -29,7 +29,7 @@ describe('toRecordGrantError', () => {
     ['GR018', 'REFERENCE_INVALID', 422],
     ['GR019', 'FORBIDDEN', 403],
     ['GR020', 'REFERENCE_INVALID', 422],
-    ['GR021', 'INTERNAL_ERROR', 500],
+    ['GR021', 'CONFLICT', 409],
     ['GR022', 'RECORDS_TO_HAND_OVER', 409],
   ])('maps SQLSTATE %s to %s (%i)', (state, code, status) => {
     const mapped = toRecordGrantError(drizzleError(state));

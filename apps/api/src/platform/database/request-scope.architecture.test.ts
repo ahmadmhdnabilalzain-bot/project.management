@@ -380,6 +380,18 @@ const PARTY_BINDING_FILES = [
 const PARTY_REBINDERS = ['platform/grants/departure-take-back.ts'];
 
 /**
+ * Who may reach the take-backs, which run in the leaving company's scope: the removal calls them,
+ * and a module registers what it takes back or counts.
+ */
+const TAKE_BACK_USERS = [
+  'modules/blockers/blockers.module.ts',
+  'modules/document-control/document-control.module.ts',
+  'modules/document-control/submittals/submittal-departure.ts',
+  'modules/tenancy/services/participant-removal.service.ts',
+  'modules/tenancy/tenancy.module.ts',
+];
+
+/**
  * `set_config` whose setting name is not a literal outside `app.`, or a `SET app.*` statement:
  * only `platform/database` binds request settings (RULINGS §2).
  */
@@ -407,6 +419,12 @@ describe('who may bind a request scope', () => {
   it('only reviewed files rebind the party of a transaction', () => {
     expect(filesMatching(/(?:from|import\()\s*'[^']*\/party-binding(?:\.js)?'/)).toEqual(
       PARTY_REBINDERS,
+    );
+  });
+
+  it('only reviewed files reach the take-backs of a departing company', () => {
+    expect(filesMatching(/(?:from|import\()\s*'[^']*\/departure-take-back(?:\.js)?'/)).toEqual(
+      TAKE_BACK_USERS,
     );
   });
 

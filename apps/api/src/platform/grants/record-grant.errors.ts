@@ -153,9 +153,10 @@ const REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.referenceInvalid,
     status: HTTP_UNPROCESSABLE,
   },
+  // The service asks only for a company it has just suspended: another removal got there first.
   [RECORD_GRANT_REASONS.handOverNotAllowed]: {
-    code: PROBLEM_CODES.internalError,
-    status: HTTP_INTERNAL,
+    code: PROBLEM_CODES.conflict,
+    status: HTTP_CONFLICT,
   },
   [RECORD_GRANT_REASONS.typeNotHandedOver]: {
     code: PROBLEM_CODES.recordsToHandOver,
@@ -190,7 +191,8 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
   [RECORD_GRANT_REASONS.notHost]: 'Only the host organisation of the project hands records over.',
   [RECORD_GRANT_REASONS.receiverNotAllowed]:
     'Records can be handed over only to the host or to an active main contractor of this project.',
-  [RECORD_GRANT_REASONS.handOverNotAllowed]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.handOverNotAllowed]:
+    'This company was changed meanwhile. Load the page again to see where it stands.',
   [RECORD_GRANT_REASONS.typeNotHandedOver]:
     'The company holds records of a kind that cannot be handed over yet. It stays on the project.',
 };

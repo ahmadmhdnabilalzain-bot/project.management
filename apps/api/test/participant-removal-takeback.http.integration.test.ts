@@ -226,11 +226,21 @@ describe('a lead consultant that hosts', () => {
       blockers: [],
     });
 
-    const done = await call('host', 'POST', path, {
-      body: { reason: 'Left.', handOverTo: IDS.consultant },
-    });
+    // Suspended first, as a host does: the hand-over is then the first step of each removal.
+    await run(`update participants set status = 'suspended' where organisation_id = $1`, [
+      IDS.contractor,
+    ]);
 
-    expect(done.statusCode, done.body).toBe(200);
+    // Two at the same moment, as from two open windows: one removes, the other is told it is done.
+    const remove = () =>
+      call('host', 'POST', path, { body: { reason: 'Left.', handOverTo: IDS.consultant } });
+    const both = await Promise.all([remove(), remove()]);
+
+    expect(
+      both.map(({ statusCode }) => statusCode).sort(),
+      both.map(({ body }) => body).join('\n'),
+    ).toEqual([200, 409]);
+    const done = both.find(({ statusCode }) => statusCode === 200)!;
     expect(done.json<RemovalResult>().takenBack).toMatchObject([{ recordId: id }]);
     expect(await read('host', id)).toMatchObject({ state: 'draft' });
     expect((await call('engineer', 'GET', `/submittals/${id}`)).statusCode).not.toBe(200);
