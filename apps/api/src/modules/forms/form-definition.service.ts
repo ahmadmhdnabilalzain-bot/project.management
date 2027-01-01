@@ -8,6 +8,7 @@ import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import { libraryPage } from './form-library.query.js';
 import { listPage } from './list-page.js';
 import { withAssignedKey } from './definition-key.js';
 import { type DraftDocument, parseDraftDocument } from './draft-document.js';
@@ -73,7 +74,7 @@ export class FormDefinitionService {
 
   async list(actor: Actor, query: ListDefinitionsQuery): Promise<DefinitionListResponse> {
     const rows = await this.database.withTenant(actor.tenantId, (tx) =>
-      this.repository.listDefinitions(tx, actor, { limit: query.limit + 1, after: query.cursor }),
+      libraryPage(tx, actor, { limit: query.limit + 1, after: query.cursor }),
     );
     return listPage(rows, query.limit, toListItem);
   }

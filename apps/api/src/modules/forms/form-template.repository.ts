@@ -23,9 +23,6 @@ import {
 import type { Viewer } from './template-access.js';
 
 export type DefinitionRow = typeof formDefinition.$inferSelect;
-export type ListedDefinitionRow = Awaited<
-  ReturnType<FormTemplateRepository['listDefinitions']>
->[number];
 export type DraftRow = typeof formVersionDraft.$inferSelect;
 export type VersionRow = typeof formVersion.$inferSelect;
 export type VersionSummaryRow = Omit<VersionRow, 'document'>;
@@ -116,54 +113,6 @@ export class FormTemplateRepository {
             .innerJoin(formVersion, eq(formVersion.definitionId, formDefinition.id))
             .where(eq(formVersion.id, ref.versionId));
     return row?.ownerOrgId;
-  }
-
-  /**
-   * The viewer's own company's, so that paging counts only what the viewer gets. Each row carries
-   * the title of its draft (of its newest version where it has none) and where that version stands.
-   */
-  listDefinitions(
-    tx: TenantTransaction,
-    viewer: Viewer,
-    page: { readonly limit: number; readonly after?: string | undefined },
-  ) {
-    const newest = tx
-      .selectDistinctOn([formVersion.definitionId], {
-        definitionId: formVersion.definitionId,
-        number: formVersion.number,
-        status: formVersion.status,
-        title: sql<unknown>`${formVersion.document} -> 'title'`.as('version_title'),
-      })
-      .from(formVersion)
-      .where(isNull(formVersion.projectId))
-      .orderBy(formVersion.definitionId, desc(formVersion.number))
-      .as('newest');
-    return tx
-      .select({
-        ...getTableColumns(formDefinition),
-        title: sql<unknown>`coalesce(${formVersionDraft.document} -> 'title', ${newest.title})`,
-        latestNumber: newest.number,
-        latestStatus: newest.status,
-      })
-      .from(formDefinition)
-      .leftJoin(
-        formVersionDraft,
-        and(
-          eq(formVersionDraft.definitionId, formDefinition.id),
-          isNull(formVersionDraft.projectId),
-        ),
-      )
-      .leftJoin(newest, eq(newest.definitionId, formDefinition.id))
-      .where(
-        and(
-          // A company route shows a company its own library; the host's forms reach everyone
-          // else through their projects.
-          eq(formDefinition.ownerOrgId, viewer.orgId),
-          page.after === undefined ? undefined : gt(formDefinition.key, page.after),
-        ),
-      )
-      .orderBy(asc(formDefinition.key))
-      .limit(page.limit);
   }
 
   /**

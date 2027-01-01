@@ -8,11 +8,11 @@ import type {
 import type {
   DefinitionRow,
   DraftRow,
-  ListedDefinitionRow,
   ResolvedRow,
   VersionRow,
   VersionSummaryRow,
 } from './form-template.repository.js';
+import type { LibraryRow } from './form-library.query.js';
 import type { ProjectFormResponse } from './project-form.contract.js';
 
 const HASH_PREFIX = 'sha256:';
@@ -35,7 +35,7 @@ const titleOf = (value: unknown): FormDefinitionListItem['title'] => {
   return { en: typeof en === 'string' ? en : '', ar: typeof ar === 'string' ? ar : '' };
 };
 
-export const toListItem = (row: ListedDefinitionRow): FormDefinitionListItem => ({
+export const toListItem = (row: LibraryRow): FormDefinitionListItem => ({
   ...toDefinition(row),
   title: titleOf(row.title),
   latestVersion:
