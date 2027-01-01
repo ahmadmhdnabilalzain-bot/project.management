@@ -364,7 +364,7 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     roles: ['pm_timer'],
     command: 'SELECT',
     reason:
-      'Design 04-hse-core §3.1: the expiry sweep lists permits that ended, across companies. Only unfinished permits; the role holds SELECT on the id, tenant, project, holder, status and end columns, and writes nothing. Tested in permits.session.integration.test.ts.',
+      'Design 04-hse-core §3.1: the expiry sweep lists permits that ended, across companies. Only unfinished permits; the role holds SELECT on the id, tenant, project, holder, status and end columns, and writes nothing. Tested in permits.ended.integration.test.ts.',
   },
   'public.notification.prv_owner_org': {
     roles: ['pm_app'],

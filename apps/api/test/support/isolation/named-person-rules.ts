@@ -19,6 +19,7 @@ export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>
   'public.person_document': 'owner-only',
   'public.person_record': 'owner-only',
   'public.project_person': 'owner-only',
+  'public.ptw_team_members': 'owner-only',
   'public.worker': 'owner-only',
 };
 

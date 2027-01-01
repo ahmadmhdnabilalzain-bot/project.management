@@ -174,6 +174,32 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.retired_reason': {
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
+  'project_hse_limits.limit_key': { notFreeText: 'A closed list (CHECK constraint).' },
+  'project_hse_limits.source_note': { guardedBy: 'HseLimitService.put: MoneyGuard.checkAll' },
+  'ptw_checks.check_key': { notFreeText: 'A closed list of the server checks.' },
+  'ptw_checks.detail': { notFreeText: 'A closed list of the server checks.' },
+  'ptw_checks.phase': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ptw_conflict_acks.reason': {
+    guardedBy: 'PermitLifecycleService.acknowledge: MoneyGuard.checkAll',
+  },
+  'ptw_permits.description': { guardedBy: 'PermitService create and edit: MoneyGuard.checkAll' },
+  'ptw_permits.files': { notFreeText: 'File roles of a closed list and attachment ids.' },
+  'ptw_permits.handback_note': { guardedBy: 'PermitLifecycleService.close: MoneyGuard.checkAll' },
+  'ptw_permits.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ptw_permits.ref': { notFreeText: 'A number the numbering service made.' },
+  'ptw_permits.rejected_reason': {
+    guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
+  },
+  'ptw_permits.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ptw_permits.suspended_reason': {
+    guardedBy: 'PermitLifecycleService.suspend: MoneyGuard.checkAll',
+  },
+  'ptw_permits.type_key': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ptw_readings.instrument_ref': { guardedBy: 'PermitService.addReading: MoneyGuard.checkAll' },
+  'ptw_readings.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ptw_status_history.cause': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ptw_status_history.from_status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ptw_status_history.to_status': { notFreeText: 'A closed list (CHECK constraint).' },
   'inspection_attempts.lang': { notFreeText: 'A closed list (CHECK constraint).' },
   'inspection_attempts.notes': {
     guardedBy: 'InspectionService create and edit: MoneyGuard.checkAll',
