@@ -379,6 +379,28 @@ describe('what waits for a company', () => {
   });
 });
 
+describe('a contractor that also reads every instruction as a second part', () => {
+  beforeAll(async () => {
+    await run(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       values ($1, $2, $3, 'cost_consultant', 'active', 'user')`,
+      [IDS.tenantA, IDS.projectA1, IDS.contractor],
+    );
+  });
+  afterAll(async () => {
+    await run(`delete from participants where party_type = 'cost_consultant'`, []);
+  });
+
+  it('is still the company instructed, and confirms receipt', async () => {
+    const id = await sent('resident', INSTRUCTION);
+
+    const record = await done('manager', id, 'acknowledge');
+
+    expect(record.state).toBe('acknowledged');
+  });
+});
+
 describe('files', () => {
   const attach = (who: Person, recordId: string) =>
     call(who, 'POST', '/attachments', {
@@ -415,6 +437,37 @@ describe('files', () => {
       expect(listing.statusCode, who).toBe(200);
     }
     expect((await attach('resident', id)).statusCode).toBeGreaterThanOrEqual(403);
+  });
+
+  it('are taken off a draft by its writer, and no other way', async () => {
+    const id = await draft('resident', INSTRUCTION);
+    const file = (await attach('resident', id)).json<UploadSlotResponse>().attachment.id;
+    const other = await draft('resident', INSTRUCTION);
+    const remove = (who: Person, record: string) =>
+      call(who, 'DELETE', `/correspondence/${record}/files/${file}`);
+
+    expect((await remove('manager', id)).statusCode).toBe(404);
+    expect((await remove('stranger', id)).statusCode).toBe(404);
+    expect((await remove('resident', other)).statusCode).toBe(404);
+    expect((await remove('resident', id)).statusCode).toBe(204);
+    expect((await remove('resident', id)).statusCode).toBe(404);
+
+    await done('resident', id, 'send');
+  });
+
+  it('are fixed once the record is sent', async () => {
+    const id = await draft('resident', INSTRUCTION);
+    const file = (await attach('resident', id)).json<UploadSlotResponse>().attachment.id;
+    await backdate(
+      fixture.postgres.adminPool,
+      `update grt_attachments set status = 'clean', sha256 = repeat('a', 64) where record_id = $1`,
+      [id],
+    );
+    await done('resident', id, 'send');
+
+    const response = await call('resident', 'DELETE', `/correspondence/${id}/files/${file}`);
+
+    expect(response.statusCode, response.body).toBe(422);
   });
 });
 

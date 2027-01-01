@@ -14,6 +14,7 @@ import {
   listCorrespondenceRoute,
   type ListCorrespondenceQuery,
   PROBLEM_CODES,
+  removeCorrespondenceFileRoute,
   sendCorrespondenceRoute,
   stateCorrespondenceEffectRequestSchema,
   stateCorrespondenceEffectRoute,
@@ -40,6 +41,7 @@ import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
+import { RetiredObjects } from '../../attachments/retired-objects.js';
 import { correspondenceAccess } from './correspondence.access.js';
 import { CorrespondenceCommands } from './correspondence.commands.js';
 import { CorrespondenceReader } from './correspondence.reader.js';
@@ -88,6 +90,7 @@ export class CorrespondenceController {
     @Inject(CorrespondenceCommands) private readonly commands: CorrespondenceCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(CORRESPONDENCE_CLOCK) private readonly clock: Clock,
+    @Inject(RetiredObjects) private readonly objects: RetiredObjects,
   ) {}
 
   @Route(createCorrespondenceRoute)
@@ -170,6 +173,20 @@ export class CorrespondenceController {
     const thread = await this.service.update({ ...context, id }, parseIfMatch(ifMatch), body);
     reply.header('etag', formatRowVersionEtag(thread.record.rowVersion));
     return toCorrespondenceDetail(thread, { access: context.access, now: this.clock.now() });
+  }
+
+  @Route(removeCorrespondenceFileRoute)
+  @RequirePermission('correspondence:edit', correspondenceRouteResource('correspondence:edit'))
+  async removeFile(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('correspondenceId', idPipe) id: string,
+    @Param('attachmentId', idPipe) attachmentId: string,
+  ): Promise<void> {
+    const context = contextOf(request, projectId);
+    await this.objects.discard(await this.service.removeFile({ ...context, id }, attachmentId));
+    reply.status(204);
   }
 
   @Route(sendCorrespondenceRoute)

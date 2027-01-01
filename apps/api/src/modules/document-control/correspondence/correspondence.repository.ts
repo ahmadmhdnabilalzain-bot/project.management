@@ -220,7 +220,11 @@ export class CorrespondenceRepository {
   /** The files of a record that have not been taken off. */
   async files(tx: TenantTransaction, id: string) {
     return tx
-      .select({ filename: grtAttachments.originalFilename, status: grtAttachments.status })
+      .select({
+        id: grtAttachments.id,
+        filename: grtAttachments.originalFilename,
+        status: grtAttachments.status,
+      })
       .from(grtAttachments)
       .where(
         and(

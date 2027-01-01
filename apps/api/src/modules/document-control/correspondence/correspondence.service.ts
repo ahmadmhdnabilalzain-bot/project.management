@@ -21,6 +21,8 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import { retireUpload } from '../../attachments/retire-upload.js';
+import type { UncheckedObject } from '../../attachments/retired-objects.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { dueAfter } from '../rfis/domain/rfi-rules.js';
 import { readerCompanies } from '../submittals/submittal-readers.js';
@@ -33,6 +35,7 @@ import {
   draftOf,
 } from './correspondence.drafts.js';
 import {
+  fileNotFound,
   filesNotReady,
   nobodyToReceive,
   notAllowed,
@@ -202,6 +205,26 @@ export class CorrespondenceService {
     });
   }
 
+  /** Takes a file off a draft. Returns what is left to delete from storage. */
+  async removeFile(
+    target: CorrespondenceTarget,
+    attachmentId: string,
+  ): Promise<readonly UncheckedObject[]> {
+    const { repository, reader, logger } = this.dependencies;
+    const { caller, projectId, id } = target;
+    return reader.inScope(caller, projectId, async (tx) => {
+      // The lock of `send`: a file is not taken off a record that is going out.
+      await repository.lock(tx, id);
+      const record = await this.assertMay(tx, target, 'edit');
+      if (!stateAllows('edit', positionOf(record))) throw wrongState();
+      const files = await repository.files(tx, id);
+      if (!files.some((file) => file.id === attachmentId)) throw fileNotFound();
+      const unchecked = await retireUpload(tx, attachmentId);
+      logger.info({ projectId, correspondenceId: id, attachmentId }, 'Correspondence file removed');
+      return unchecked;
+    });
+  }
+
   /** May this caller run this command? Also asked before a stored answer is replayed to them. */
   async assertMay(
     tx: TenantTransaction,
@@ -299,8 +322,9 @@ export class CorrespondenceService {
       ? await readerCompanies(tx, projectId, record.disciplineCode)
       : [];
     const copies = new Set([...record.copyOrgIds, ...readers]);
-    // The writer is a consultant for an instruction, so it is among the readers: it holds its own.
+    // A company may hold a second part on the project that reads; the two named keep their own grant.
     copies.delete(record.ownerOrgId);
+    copies.delete(record.addressedOrgId);
     for (const orgId of copies) await give(orgId, 'copy');
     return {
       state: 'sent',

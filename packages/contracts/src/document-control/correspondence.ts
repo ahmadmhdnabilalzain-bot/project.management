@@ -341,3 +341,17 @@ export const voidCorrespondenceRoute = command(
   'void',
   'Withdraw it before its receipt is confirmed.',
 );
+
+export const removeCorrespondenceFileRoute = defineRoute({
+  operationId: 'removeCorrespondenceFile',
+  method: 'delete',
+  path: `${ITEM}/files/{attachmentId}`,
+  summary: 'Take a file off a draft, for good.',
+  tags,
+  responses: {
+    204: { description: 'Removed', schema: z.never() },
+    403: forbidden,
+    404: hidden,
+    422: problem('Not a draft'),
+  },
+});

@@ -17,6 +17,9 @@ export const badReference = (what: string) =>
     `The ${what} does not exist in this project.`,
   );
 
+export const fileNotFound = () =>
+  new DomainError(PROBLEM_CODES.notFound, 404, 'The file is not on this record.');
+
 export const nobodyToReceive = () =>
   new DomainError(
     PROBLEM_CODES.referenceInvalid,
