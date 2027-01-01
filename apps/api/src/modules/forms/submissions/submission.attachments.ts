@@ -1,10 +1,8 @@
 import type { FormDefinition } from '@pm/forms';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
 import {
-  formSubmissionRevisions,
   formSubmissions,
-  formVersion,
   grtAttachments,
   locationNodes,
 } from '../../../platform/database/schema/index.js';
@@ -16,8 +14,8 @@ import type {
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may, submissionDimensions } from './submission.access.js';
 import { answerFileIds } from './submission.answers.js';
-import { SubmissionRepository } from './submission.repository.js';
-import { asSeenBy } from './submission.sharing.js';
+import { SubmissionRepository, type SubmissionListRow } from './submission.repository.js';
+import { asSeen } from './submission.sharing.js';
 
 /** The form a file hangs on, as far as row security lets the bound company see it. */
 async function fileParent(
@@ -40,37 +38,51 @@ async function fileParent(
   return row;
 }
 
-/** A company's own uploads, and for the others what a submitted revision names. */
+/**
+ * Which of `fileIds` the company may open: every file of its own forms, and of another company's
+ * only those a submitted revision names.
+ */
 async function readable(
   tx: TenantTransaction,
+  repository: SubmissionRepository,
   projectId: string,
-  orgId: string,
-  fileId: string,
-): Promise<boolean> {
-  const [file] = await tx
-    .select({
-      submissionId: formSubmissions.id,
-      ownerOrgId: formSubmissions.ownerOrgId,
-      definition: formVersion.document,
-    })
+  fileIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const files = await tx
+    .select({ id: grtAttachments.id, submissionId: grtAttachments.recordId })
     .from(grtAttachments)
-    .innerJoin(formSubmissions, eq(formSubmissions.id, grtAttachments.recordId))
-    .innerJoin(formVersion, eq(formVersion.id, formSubmissions.versionId))
     .where(
       and(
-        eq(grtAttachments.id, fileId),
+        inArray(grtAttachments.id, [...fileIds]),
         eq(grtAttachments.recordType, FORM_SUBMISSION_RECORD_TYPE),
-        eq(formSubmissions.projectId, projectId),
       ),
     );
-  if (file === undefined) return false;
-  if (file.ownerOrgId === orgId) return true;
-  const revisions = await tx
-    .select({ values: formSubmissionRevisions.values })
-    .from(formSubmissionRevisions)
-    .where(eq(formSubmissionRevisions.submissionId, file.submissionId));
-  const definition = file.definition as FormDefinition;
-  return revisions.some(({ values }) => answerFileIds(definition, values).includes(fileId));
+  const open = new Set<string>();
+  // In turn: one connection, and a list holds the files of one form.
+  for (const submissionId of new Set(files.map((file) => file.submissionId))) {
+    const seen = await asSeen(tx, repository, projectId, submissionId);
+    if (seen === undefined) continue;
+    const named = await namedFiles(tx, repository, seen.row);
+    for (const file of files) {
+      if (file.submissionId === submissionId && (named === 'all' || named.has(file.id))) {
+        open.add(file.id);
+      }
+    }
+  }
+  return open;
+}
+
+/** `all` for the company's own form, which alone has a working row it can read. */
+async function namedFiles(
+  tx: TenantTransaction,
+  repository: SubmissionRepository,
+  row: SubmissionListRow,
+): Promise<'all' | ReadonlySet<string>> {
+  const own = await repository.find(tx, row.projectId, row.id);
+  if (own !== undefined) return 'all';
+  const definition = row.document as FormDefinition;
+  const revisions = await repository.revisions(tx, row.id);
+  return new Set(revisions.flatMap(({ values }) => answerFileIds(definition, values)));
 }
 
 /**
@@ -85,18 +97,18 @@ export function formSubmissionFiles(database: Database): AttachableRecordType {
     parentViewPermission: 'form_submission:view',
     parentWritePermission: 'form_submission:edit',
     // Another company sees the files a submitted revision names, never one of an open draft.
-    mayReadFile: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileId) => {
-      if (partyOrgId === undefined) return false;
+    // Another company sees the files a submitted revision names, never one of an open draft.
+    readableFiles: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileIds) => {
+      if (partyOrgId === undefined || fileIds.length === 0) return new Set<string>();
       return database.withScope({ tenantId, projectId, partyOrgId }, (tx) =>
-        readable(tx, projectId, partyOrgId, fileId),
+        readable(tx, repository, projectId, fileIds),
       );
     },
     resolve: async ({ tenantId, projectId, partyOrgId, principal }: RecordScope, id) => {
       if (partyOrgId === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
-        const stored = await repository.find(tx, projectId, id);
         // Another company's form is judged by what was submitted, never by an open draft.
-        const seen = stored && (await asSeenBy(tx, repository, partyOrgId, stored));
+        const seen = await asSeen(tx, repository, projectId, id);
         if (seen === undefined) return undefined;
         const { row, placePaths } = seen;
         // One answer for the whole record: a place the person may not see decides it.

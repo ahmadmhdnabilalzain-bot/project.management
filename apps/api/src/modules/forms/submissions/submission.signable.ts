@@ -1,7 +1,11 @@
 import type { FormDefinition } from '@pm/forms';
 import { canonicalBytes } from '@pm/signature-core';
 import { and, eq } from 'drizzle-orm';
-import { formSubmissions, grtAttachments } from '../../../platform/database/schema/index.js';
+import {
+  formSubmissionRevisions,
+  formSubmissions,
+  grtAttachments,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
@@ -58,16 +62,23 @@ export async function projectOfSubmission(
   tx: TenantTransaction,
   id: string,
 ): Promise<string | undefined> {
-  const [row] = await tx
+  const [own] = await tx
     .select({ projectId: formSubmissions.projectId })
     .from(formSubmissions)
     .where(eq(formSubmissions.id, id));
-  return row?.projectId;
+  if (own !== undefined) return own.projectId;
+  // Another company's form, which is read through what was submitted.
+  const [shared] = await tx
+    .select({ projectId: formSubmissionRevisions.projectId })
+    .from(formSubmissionRevisions)
+    .where(eq(formSubmissionRevisions.submissionId, id))
+    .limit(1);
+  return shared?.projectId;
 }
 
 /** How the signing service reads a form, for the challenge and again under lock at the commit. */
 export function submissionSigningPort(
-  repository: Pick<SubmissionRepository, 'find' | 'revisions'>,
+  repository: Pick<SubmissionRepository, 'find' | 'findShared' | 'revisions'>,
   content: SubmissionContent,
   projectOf: typeof projectOfSubmission,
   clock: Clock,
@@ -84,7 +95,10 @@ export function submissionSigningPort(
     // The files of every revision stay on record: a later correction adds to them and drops none.
     storedFiles: async (tx, { recordId }) => {
       const projectId = await projectOf(tx, recordId);
-      const row = projectId && (await repository.find(tx, projectId, recordId));
+      const row =
+        projectId &&
+        ((await repository.find(tx, projectId, recordId)) ??
+          (await repository.findShared(tx, projectId, recordId)));
       if (!row) return undefined;
       // A file that no revision names was never part of the record: it is not "added after".
       const named = new Set(

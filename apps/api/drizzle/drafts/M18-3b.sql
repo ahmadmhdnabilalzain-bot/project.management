@@ -11,6 +11,11 @@ CREATE TABLE "form_submission_revisions" (
 	"submitted_by" uuid NOT NULL,
 	"org_id" uuid NOT NULL,
 	"signature_event_id" uuid,
+	"ref" text NOT NULL,
+	"definition_id" uuid NOT NULL,
+	"version_id" uuid NOT NULL,
+	"location_node_id" uuid,
+	"submission_created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "form_submission_revisions_no_uq" UNIQUE("tenant_id","submission_id","revision_no"),
 	CONSTRAINT "form_submission_revisions_no_positive" CHECK ("form_submission_revisions"."revision_no" >= 1),
 	CONSTRAINT "form_submission_revisions_reason" CHECK (("form_submission_revisions"."correction_reason" is null) = ("form_submission_revisions"."revision_no" = 1)),
@@ -62,6 +67,9 @@ ALTER TABLE "form_submissions" ADD CONSTRAINT "form_submissions_version_fk" FORE
 ALTER TABLE "form_submissions" ADD CONSTRAINT "form_submissions_location_fk" FOREIGN KEY ("tenant_id","project_id","location_node_id") REFERENCES "public"."location_nodes"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "form_submissions" ADD CONSTRAINT "form_submissions_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "form_submissions" ADD CONSTRAINT "form_submissions_updated_by_fk" FOREIGN KEY ("tenant_id","updated_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "form_submission_revisions" ADD CONSTRAINT "form_submission_revisions_version_fk" FOREIGN KEY ("tenant_id","definition_id","version_id") REFERENCES "public"."form_version"("tenant_id","definition_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "form_submission_revisions" ADD CONSTRAINT "form_submission_revisions_location_fk" FOREIGN KEY ("tenant_id","project_id","location_node_id") REFERENCES "public"."location_nodes"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "form_submission_revisions_log_idx" ON "form_submission_revisions" USING btree ("tenant_id","project_id","submission_created_at","submission_id");--> statement-breakpoint
 CREATE INDEX "form_submissions_log_idx" ON "form_submissions" USING btree ("tenant_id","project_id","created_at","id");--> statement-breakpoint
 CREATE INDEX "form_submissions_version_idx" ON "form_submissions" USING btree ("tenant_id","definition_id","version_id");--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "form_submission_revisions" AS PERMISSIVE FOR ALL TO "pm_app" USING ("form_submission_revisions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "form_submission_revisions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("form_submission_revisions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "form_submission_revisions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
@@ -115,6 +123,7 @@ CREATE POLICY "grt_copy_delete" ON "form_submission_revisions" AS RESTRICTIVE FO
       and "record_party_grant"."grant_role" = 'copy'
   ));--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "form_submissions" AS PERMISSIVE FOR ALL TO "pm_app" USING ("form_submissions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "form_submissions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("form_submissions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "form_submissions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "form_submissions_owner_only" ON "form_submissions" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("form_submissions"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("form_submissions"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "form_submissions" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("form_submissions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     and "form_submissions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
     and exists (
@@ -212,3 +221,15 @@ CREATE TRIGGER "form_submissions_guard" BEFORE UPDATE ON "public"."form_submissi
 --> statement-breakpoint
 CREATE TRIGGER "form_submissions_bump_row_version" BEFORE UPDATE ON "public"."form_submissions"
 	FOR EACH ROW EXECUTE FUNCTION "public"."bump_row_version"();
+
+--> statement-breakpoint
+-- The three shipped forms were first seeded as plain checklists. A definition keeps its kind for
+-- good, and only inspection and safety forms are read by the other parties, so it is corrected
+-- here. Forced row security would hide every definition from this role.
+ALTER TABLE "form_definition" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+UPDATE "form_definition" SET "kind" = 'safety'
+ WHERE "origin" = 'system' AND "kind" = 'checklist'
+   AND "key" IN ('hse.housekeeping_weekly', 'hse.scaffold_weekly', 'hse.plant_prestart');
+--> statement-breakpoint
+ALTER TABLE "form_definition" FORCE ROW LEVEL SECURITY;

@@ -94,6 +94,14 @@ interface AttachableRecordBase {
    */
   readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
   /**
+   * `mayReadFile` for many files at once: the ids among `fileIds` that the caller may read. A
+   * record type states one of the two.
+   */
+  readonly readableFiles?: (
+    scope: RecordScope,
+    fileIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /**
    * Set when a record stops taking files, such as a closed one. Asked after the caller was found
    * allowed, when a slot is asked for and when the upload is confirmed; `false` answers
    * `ATTACHMENT_RECORD_CLOSED`. A grant-protected record says it in `admitFile` instead.

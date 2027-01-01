@@ -266,11 +266,11 @@ export class AttachmentService {
     );
     const read = rows.slice(0, page.limit);
     const last = read.at(-1);
-    const items: AttachmentRecord[] = [];
-    // The list names only what may be opened. In turn: each question reads the database.
-    for (const { cursorAt: _, ...file } of read) {
-      if (await this.policy.mayReadFile(caller, file)) items.push(file);
-    }
+    // The list names only what may be opened, asked once for the whole page.
+    const open = await this.policy.readableFiles(caller, read);
+    const items: AttachmentRecord[] = read
+      .filter((file) => open.has(file.id))
+      .map(({ cursorAt: _, ...file }) => file);
     return {
       items,
       next:
