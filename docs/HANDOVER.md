@@ -381,7 +381,7 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Authorities: where an item needs acceptance, one person never records the result and accepts it.
 - Handover: after the certificate no new required item; the meter never falls because of one.
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
-- Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, its project lead acknowledges and clears it; for the developer the representative and the project manager. Design note BR-2 is to be amended with the correction (W37).
+- Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
 **What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
