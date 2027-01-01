@@ -27,6 +27,9 @@ import {
   submitted,
   who,
   useVariationWorld,
+  TENANT,
+  run,
+  PROJECT,
 } from './support/variation-session.js';
 
 useVariationWorld();
@@ -287,5 +290,31 @@ describe('the register', () => {
     const next = first.json<VariationList>().nextCursor ?? '';
     const moved = await call(who.certifier, 'GET', `${VARIATIONS}?status=withdrawn&cursor=${next}`);
     expect(moved.statusCode).toBe(400);
+  });
+});
+
+describe('the trade and the place of a variation', () => {
+  it('are stored, read back by another party once shared, and fixed with the words', async () => {
+    const location = randomUUID();
+    await run(
+      `insert into location_nodes (id, tenant_id, project_id, node_type, code, name_en, path,
+                                   depth, created_by, updated_by)
+       values ($1, $2, $3, 'building', 'B1', 'Building 1', '/B1', 0, $4, $4)`,
+      [location, TENANT, PROJECT, who.surveyor.userId],
+    );
+    const { id } = await draft({ disciplineCode: 'MEP', locationNodeId: location });
+    const stored = { disciplineCode: 'MEP', locationNodeId: location };
+    expect(await read(who.surveyor, id)).toMatchObject(stored);
+
+    const unknown = await call(who.surveyor, 'PATCH', `${VARIATIONS}/${id}`, {
+      body: { locationNodeId: randomUUID() },
+      version: 1,
+    });
+    expect(unknown.statusCode, unknown.body).toBe(422);
+    expect(unknown.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+
+    await price(id);
+    expect((await command(who.surveyor, id, 'submit')).statusCode).toBe(200);
+    expect(await read(who.director, id)).toMatchObject(stored);
   });
 });

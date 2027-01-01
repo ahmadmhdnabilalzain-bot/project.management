@@ -30,6 +30,7 @@ const title = typedLine(MAX_TITLE);
 const description = moneyFreeText(z.string().trim().max(MAX_DESCRIPTION));
 const days = z.int().min(0).max(VARIATION_MAX_DAYS);
 const language = z.enum(['en', 'ar']);
+const disciplineCode = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
 const date = z.iso.date();
 /** Integer minor units (conventions §7.4); negative for a net omission. */
 const signedMinor = z.int();
@@ -43,6 +44,9 @@ const editable = {
   cause: z.enum(VARIATION_CAUSES),
   timeEffectDaysClaimed: days.nullable(),
   affectsCompletion: z.boolean(),
+  /** The trade and the place of the change, where it has one. */
+  disciplineCode: disciplineCode.nullable(),
+  locationNodeId: z.uuid().nullable(),
 };
 
 export const createVariationSchema = z
@@ -55,6 +59,8 @@ export const createVariationSchema = z
     cause: editable.cause,
     timeEffectDaysClaimed: editable.timeEffectDaysClaimed.default(null),
     affectsCompletion: editable.affectsCompletion.default(false),
+    disciplineCode: editable.disciplineCode.default(null),
+    locationNodeId: editable.locationNodeId.default(null),
   })
   .refine((body) => body.titleEn !== null || body.titleAr !== null, {
     path: ['titleEn'],
@@ -85,6 +91,8 @@ export const variationSchema = z.strictObject({
   hasCost: z.boolean(),
   timeEffectDaysClaimed: days.nullable(),
   affectsCompletion: z.boolean(),
+  disciplineCode: z.string().nullable(),
+  locationNodeId: z.uuid().nullable(),
   /** `null` until it is submitted. */
   ownerApprovalRequired: z.boolean().nullable(),
   raisedByOrganisationId: z.uuid(),

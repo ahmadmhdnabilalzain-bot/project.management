@@ -19,6 +19,12 @@ export const variationForbidden = () =>
   refuse(PROBLEM_CODES.forbidden, 403, 'You may not do this.');
 export const staleVariation = () =>
   refuse(PROBLEM_CODES.staleVersion, 409, 'It has changed. Read it again and retry.');
+export const unknownLocation = () =>
+  refuse(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'The value of "locationNodeId" does not name a record you can use.',
+  );
 export const variationNotEditable = () =>
   refuse(
     VARIATION_PROBLEM_CODES.variationNotEditable,

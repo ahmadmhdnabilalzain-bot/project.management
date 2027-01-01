@@ -135,6 +135,9 @@ CREATE POLICY "con_contract_party" ON "variation_cost_entries" AS RESTRICTIVE FO
 CREATE POLICY "con_money_side" ON "variation_cost_entries" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from contract_party c where c.tenant_id = "variation_cost_entries"."tenant_id" and c.contract_id = "variation_cost_entries"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'contractor')) and exists (select 1 from participants p where p.tenant_id = "variation_cost_entries"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null)) WITH CHECK (exists (select 1 from contract_party c where c.tenant_id = "variation_cost_entries"."tenant_id" and c.contract_id = "variation_cost_entries"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer', 'contractor')) and exists (select 1 from participants p where p.tenant_id = "variation_cost_entries"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
 CREATE POLICY "variation_visible" ON "variation_cost_entries" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from variations v where v.tenant_id = "variation_cost_entries"."tenant_id" and v.id = "variation_cost_entries"."variation_id")) WITH CHECK (exists (select 1 from variations v where v.tenant_id = "variation_cost_entries"."tenant_id" and v.id = "variation_cost_entries"."variation_id"));--> statement-breakpoint
 CREATE POLICY "variation_price_insert" ON "variation_cost_entries" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (exists (select 1 from contract_party c where c.tenant_id = "variation_cost_entries"."tenant_id" and c.contract_id = "variation_cost_entries"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "variation_cost_entries"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) and exists (select 1 from variations v where v.tenant_id = "variation_cost_entries"."tenant_id" and v.id = "variation_cost_entries"."variation_id" and v.status in ('draft', 'notified')));--> statement-breakpoint
+CREATE POLICY "variation_working_price" ON "variation_commercial" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from variations v where v.tenant_id = "variation_commercial"."tenant_id" and v.id = "variation_commercial"."variation_id" and case when v.raised_by_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid then true else v.submitted_at is not null end));--> statement-breakpoint
+CREATE POLICY "variation_working_entry" ON "variation_cost_entries" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (case when "variation_cost_entries"."kind" = 'estimate' then true else exists (select 1 from variations v where v.tenant_id = "variation_cost_entries"."tenant_id" and v.id = "variation_cost_entries"."variation_id" and case when v.raised_by_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid then true else v.submitted_at is not null end) end);--> statement-breakpoint
+CREATE POLICY "variation_entry_own_name" ON "variation_cost_entries" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("variation_cost_entries"."entered_by_participant_id" = nullif(current_setting('app.participant_id', true), '')::uuid);--> statement-breakpoint
 -- What a row may never do, whoever writes it: come back from withdrawn, be hidden again, change its
 -- words after it was sent, or claim a price that does not exist (or deny one that does).
 CREATE FUNCTION "public"."variations_keep_history"() RETURNS trigger
@@ -142,6 +145,22 @@ LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   IF OLD.status = 'withdrawn' THEN
     RAISE EXCEPTION 'a withdrawn variation is not changed' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.status IS DISTINCT FROM OLD.status AND NOT (CASE OLD.status
+       WHEN 'draft' THEN NEW.status IN ('notified', 'proposal_submitted', 'withdrawn')
+       WHEN 'notified' THEN NEW.status IN ('proposal_submitted', 'withdrawn')
+       WHEN 'proposal_submitted' THEN NEW.status = 'withdrawn'
+       ELSE false
+     END) THEN
+    RAISE EXCEPTION 'a variation does not go that way' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD.status NOT IN ('draft', 'notified') AND
+     (NEW.owner_approval_required, NEW.submitted_at, NEW.awareness_date,
+      NEW.early_warning_served_on, NEW.early_warning_served_to)
+     IS DISTINCT FROM
+     (OLD.owner_approval_required, OLD.submitted_at, OLD.awareness_date,
+      OLD.early_warning_served_on, OLD.early_warning_served_to) THEN
+    RAISE EXCEPTION 'a submitted variation keeps what was fixed' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD.shared_at IS NOT NULL AND NEW.shared_at IS DISTINCT FROM OLD.shared_at THEN
     RAISE EXCEPTION 'a shared variation stays shared' USING ERRCODE = 'check_violation';
@@ -171,6 +190,27 @@ END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."variations_keep_history"() FROM PUBLIC;--> statement-breakpoint
 CREATE TRIGGER "variations_keep_history" BEFORE UPDATE ON "variations"
   FOR EACH ROW EXECUTE FUNCTION "public"."variations_keep_history"();--> statement-breakpoint
+-- A new row is a draft without a price: the price row needs the variation first.
+CREATE FUNCTION "public"."variations_start_as_draft"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF NEW.status <> 'draft' OR NEW.has_cost THEN
+    RAISE EXCEPTION 'a variation starts as a draft without a price' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."variations_start_as_draft"() FROM PUBLIC;--> statement-breakpoint
+CREATE TRIGGER "variations_start_as_draft" BEFORE INSERT ON "variations"
+  FOR EACH ROW EXECUTE FUNCTION "public"."variations_start_as_draft"();--> statement-breakpoint
+-- The ledger is history for everyone, whatever is granted.
+CREATE FUNCTION "public"."variation_cost_entries_keep"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  RAISE EXCEPTION 'a ledger line is never changed or removed' USING ERRCODE = 'check_violation';
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."variation_cost_entries_keep"() FROM PUBLIC;--> statement-breakpoint
+CREATE TRIGGER "variation_cost_entries_keep" BEFORE UPDATE OR DELETE ON "variation_cost_entries"
+  FOR EACH ROW EXECUTE FUNCTION "public"."variation_cost_entries_keep"();--> statement-breakpoint
 -- Runs as the writer, so the register's own policies apply to the update. It counts no version: a
 -- price says nothing new to a reader of the register.
 CREATE FUNCTION "public"."variations_mark_priced"() RETURNS trigger

@@ -19,7 +19,7 @@ import {
   type ContractCaller,
   type ContractHeader,
 } from '../contracts/index.js';
-import { isEditable } from './domain/lifecycle.js';
+import { isEditable, isPriceStated } from './domain/lifecycle.js';
 import type { VariationPriceStore } from './variation-price.store.js';
 import type { VariationDecisions } from './variation.decisions.js';
 import {
@@ -87,6 +87,12 @@ export class VariationMoneyService {
     caller: ContractCaller,
     { variationId }: PriceAddress,
   ): Promise<VariationPrice> {
+    const row = await repository.findVariation(tx, variationId);
+    if (row === undefined) throw variationNotFound();
+    // The working row is theirs to see only while it says what was submitted.
+    if (row.raisedByOrgId !== caller.principal.orgId && !isPriceStated(row.status)) {
+      return this.lastStated(tx, caller, variationId);
+    }
     const stored = await this.deps.prices.find(tx, variationId);
     if (stored === undefined) throw priceNotEntered();
     await this.deps.records.note(tx, caller, 'variation.price_read', variationId);
@@ -97,6 +103,32 @@ export class VariationMoneyService {
       valuationBasis: stored.valuationBasis as VariationPrice['valuationBasis'],
       justification: stored.justification,
       rowVersion: stored.rowVersion,
+    };
+  }
+
+  /**
+   * What the other side was last told, from the ledger: the latest quotation submitted, or else the
+   * estimate of the early warning. Never the contractor's working figures or reasons.
+   */
+  private async lastStated(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    variationId: string,
+  ): Promise<VariationPrice> {
+    const entries = await this.deps.prices.entries(tx, variationId);
+    const quotation = entries.findLast((entry) => entry.kind !== 'estimate');
+    const told = quotation ?? entries.findLast((entry) => entry.kind === 'estimate');
+    if (told === undefined) throw priceNotEntered();
+    await this.deps.records.note(tx, caller, 'variation.price_read', variationId);
+    const amount = Number(told.amountMinor);
+    return {
+      currency: told.currency,
+      estimatedMinor: quotation === undefined ? amount : null,
+      quotedMinor: quotation === undefined ? null : amount,
+      valuationBasis: null,
+      justification: '',
+      // Nothing here is theirs to change, so there is no version to hold.
+      rowVersion: 1,
     };
   }
 
@@ -178,6 +210,7 @@ export class VariationMoneyService {
     const current = await this.deps.prices.storedPolicy(tx, contractId, { lock: true });
     if (current?.rowVersion !== ifMatch) throw staleVariation();
     const rowVersion = await this.deps.prices.savePolicy(tx, caller, contractId, input, current);
+    if (rowVersion === undefined) throw staleVariation();
     await this.deps.records.note(tx, caller, 'approval_policy.set', contractId);
     return { ...input, pricingBasis, rowVersion };
   }

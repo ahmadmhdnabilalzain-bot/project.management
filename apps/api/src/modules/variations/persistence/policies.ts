@@ -7,7 +7,10 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy } from 'drizzle-orm/pg-core';
-import { currentPartyOrgId } from '../../../platform/database/schema/current-scope.js';
+import {
+  currentParticipantId,
+  currentPartyOrgId,
+} from '../../../platform/database/schema/current-scope.js';
 import {
   activeContractorOf,
   activeEmployerOf,
@@ -15,7 +18,7 @@ import {
   pmApp,
 } from '../../contracts/index.js';
 import { REVIEW_STATUSES } from '../domain/approval.js';
-import { PRICE_OPEN_STATUSES } from '../domain/lifecycle.js';
+import { PRICE_OPEN_STATUSES, PRICE_STATED_STATUSES } from '../domain/lifecycle.js';
 
 interface RegisterColumns {
   readonly tenantId: AnyPgColumn;
@@ -96,6 +99,45 @@ export const contractorPriceUpdate = (table: PriceColumns) =>
     to: pmApp,
     using: openToContractor(table),
     withCheck: openToContractor(table),
+  });
+
+/**
+ * The working price row is given to the other side of the contract only while it says what was
+ * submitted. Before that, and whenever the contractor has it open again, the ledger is what they
+ * are told.
+ */
+export const workingPriceIsPrivate = (table: PriceColumns) => {
+  const stated = sql.raw(`(${PRICE_STATED_STATUSES.map((status) => `'${status}'`).join(', ')})`);
+  return pgPolicy('variation_working_price', {
+    as: 'restrictive',
+    for: 'select',
+    to: pmApp,
+    using: sql`exists (select 1 from variations v where v.tenant_id = ${table.tenantId} and v.id = ${table.variationId} and case when v.raised_by_org_id = ${currentPartyOrgId} then true else v.status in ${stated} end)`,
+  });
+};
+
+/**
+ * Quotations in the ledger were submitted, but the other side reads them only once a submission was
+ * made; the estimate of an early warning it reads at once.
+ */
+const ownOrSubmitted = (table: PriceColumns): SQL =>
+  sql`exists (select 1 from variations v where v.tenant_id = ${table.tenantId} and v.id = ${table.variationId} and case when v.raised_by_org_id = ${currentPartyOrgId} then true else v.submitted_at is not null end)`;
+
+export const workingEntriesArePrivate = (table: PriceColumns & { readonly kind: AnyPgColumn }) =>
+  pgPolicy('variation_working_entry', {
+    as: 'restrictive',
+    for: 'select',
+    to: pmApp,
+    using: sql`case when ${table.kind} = 'estimate' then true else ${ownOrSubmitted(table)} end`,
+  });
+
+/** A ledger line is written in the writer's own name. */
+export const ownNameOnEntry = (table: { readonly enteredByParticipantId: AnyPgColumn }) =>
+  pgPolicy('variation_entry_own_name', {
+    as: 'restrictive',
+    for: 'insert',
+    to: pmApp,
+    withCheck: sql`${table.enteredByParticipantId} = ${currentParticipantId}`,
   });
 
 interface ContractColumns {

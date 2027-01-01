@@ -28,6 +28,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
+import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import {
   conContractParty,
@@ -42,6 +43,9 @@ import {
   draftIsPrivate,
   employerPolicyWrites,
   onVisibleVariation,
+  ownNameOnEntry,
+  workingEntriesArePrivate,
+  workingPriceIsPrivate,
   partyUpdates,
 } from './policies.js';
 
@@ -69,6 +73,8 @@ export const variation = pgTable(
     hasCost: boolean('has_cost').notNull().default(false),
     timeEffectDaysClaimed: integer('time_effect_days_claimed'),
     affectsCompletion: boolean('affects_completion').notNull().default(false),
+    disciplineCode: text('discipline_code'),
+    locationNodeId: uuid('location_node_id'),
     awarenessDate: date('awareness_date'),
     earlyWarningServedOn: date('early_warning_served_on'),
     earlyWarningServedTo: text('early_warning_served_to'),
@@ -129,6 +135,12 @@ export const variation = pgTable(
       columns: [table.tenantId, table.contractId, table.contractKind],
       foreignColumns: [contract.tenantId, contract.id, contract.kind],
     }).onDelete('restrict'),
+    index('variations_location_idx').on(table.tenantId, table.projectId, table.locationNodeId),
+    foreignKey({
+      name: 'variations_location_fk',
+      columns: [table.tenantId, table.projectId, table.locationNodeId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'variations_raised_by_fk',
       columns: [table.tenantId, table.projectId, table.raisedByParticipantId],
@@ -171,6 +183,7 @@ export const variationCommercial = pgTable(
     conContractParty(table),
     conMoneySide(table),
     onVisibleVariation(table),
+    workingPriceIsPrivate(table),
     contractorPriceInsert(table),
     contractorPriceUpdate(table),
   ],
@@ -208,6 +221,8 @@ export const variationCostEntry = pgTable(
     conContractParty(table),
     conMoneySide(table),
     onVisibleVariation(table),
+    workingEntriesArePrivate(table),
+    ownNameOnEntry(table),
     contractorPriceInsert(table),
   ],
 ).enableRLS();

@@ -3,16 +3,23 @@
  * a price, what everyone else is told, and that nothing else carries the digits.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { Person } from './support/seats.js';
 import {
+  fixture,
   AMOUNT,
+  BASE,
   PROJECT,
   TENANT,
+  VARIATIONS,
   WALLED,
   call,
+  command,
   database,
   draft,
   logLines,
   mainContract,
+  nameOf,
+  policyUrl,
   priceBody,
   priceUrl,
   run,
@@ -31,7 +38,7 @@ describe('the price', () => {
   });
 
   it('is read by the client’s director and by the raising contractor', async () => {
-    for (const person of [who.director, who.surveyor, who.manager]) {
+    for (const person of [who.director, who.finance, who.surveyor, who.manager]) {
       const response = await call(person, 'GET', priceUrl(id));
       expect(response.statusCode, response.body).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
@@ -59,8 +66,6 @@ describe('the price', () => {
       const write = await call(person, 'PUT', priceUrl(id), { body: priceBody(1), version: 1 });
       expect(write.statusCode, `${name} ${write.body}`).toBe(403);
     }
-    // The client's finance officer holds no `variation:view`.
-    expect((await call(who.finance, 'GET', priceUrl(id))).statusCode).toBe(403);
     const after = await run(
       `select count(*)::int as n from audit_event where action = 'variation.price_refused'`,
     );
@@ -108,6 +113,139 @@ describe('the price', () => {
         const seen = await database.withScope(scope, (tx) => tx.execute(`select * from ${table}`));
         expect(seen.rows, `${name} ${table}`).toEqual([]);
       }
+    }
+  });
+});
+
+describe('the price after an early warning', () => {
+  const ESTIMATE = 111_222_333;
+  const WORKING = 444_555_666;
+  const warning = { awarenessDate: '2026-12-01', servedOn: '2026-12-02', servedTo: 'both' };
+  const figures = (estimatedMinor: number | null, quotedMinor: number | null) => ({
+    ...priceBody(quotedMinor),
+    estimatedMinor,
+    justification: 'Our own working.',
+  });
+  const save = (id: string, body: object, version?: number) =>
+    call(who.surveyor, 'PUT', priceUrl(id), {
+      body,
+      ...(version === undefined ? {} : { version }),
+    });
+  const entriesUrl = (id: string) => priceUrl(id).replace('commercial', 'cost-entries');
+
+  async function warned(estimatedMinor: number | null): Promise<string> {
+    const { id } = await draft();
+    expect((await save(id, figures(estimatedMinor, WORKING))).statusCode).toBe(200);
+    const served = await command(who.surveyor, id, 'serve-early-warning', warning);
+    expect(served.statusCode, served.body).toBe(200);
+    return id;
+  }
+
+  it('is the warning’s estimate for the client, and the working figures for the contractor', async () => {
+    const id = await warned(ESTIMATE);
+    // The contractor goes on working on its price; the client keeps what the warning said.
+    expect((await save(id, figures(ESTIMATE + 7, WORKING), 1)).statusCode).toBe(200);
+    for (const person of [who.director, who.finance]) {
+      const price = await call(person, 'GET', priceUrl(id));
+      expect(price.json(), price.body).toMatchObject({
+        estimatedMinor: ESTIMATE,
+        quotedMinor: null,
+        valuationBasis: null,
+        justification: '',
+      });
+      const entries = await call(person, 'GET', entriesUrl(id));
+      expect(entries.json()).toMatchObject({
+        items: [{ kind: 'estimate', amountMinor: ESTIMATE }],
+      });
+      for (const body of [price.body, entries.body]) {
+        expect(body).not.toContain(String(WORKING));
+        expect(body).not.toContain('Our own working');
+      }
+    }
+    const own = await call(who.surveyor, 'GET', priceUrl(id));
+    expect(own.json()).toMatchObject({ estimatedMinor: ESTIMATE + 7, quotedMinor: WORKING });
+
+    const sent = await command(who.surveyor, id, 'submit');
+    expect(sent.statusCode, sent.body).toBe(200);
+    const after = await call(who.director, 'GET', priceUrl(id));
+    expect(after.json()).toMatchObject({
+      estimatedMinor: ESTIMATE + 7,
+      quotedMinor: WORKING,
+      justification: 'Our own working.',
+    });
+  });
+
+  it('gives the client nothing where the warning carried no estimate', async () => {
+    const id = await warned(null);
+    const price = await call(who.director, 'GET', priceUrl(id));
+    expect(price.statusCode, price.body).toBe(404);
+    expect(price.body).not.toContain(String(WORKING));
+    const entries = await call(who.director, 'GET', entriesUrl(id));
+    expect(entries.json()).toEqual({ items: [] });
+  });
+});
+
+describe('a role limited to a discipline or a location', () => {
+  it('is refused every read of the register and of money (RULINGS 14)', async () => {
+    const { id } = await submitted();
+    const limit = (person: Person, disciplines: string) =>
+      run(
+        `update project_member_roles set abac_conditions = $2
+          where project_member_id = (select id from project_members where user_id = $1)`,
+        [person.userId, `{"disciplines": ${disciplines}, "locations": "all"}`],
+      );
+    for (const person of [who.director, who.manager]) {
+      await limit(person, '["architecture"]');
+      try {
+        for (const url of [
+          VARIATIONS,
+          `${VARIATIONS}/${id}`,
+          priceUrl(id),
+          priceUrl(id).replace('commercial', 'cost-entries'),
+          policyUrl(),
+        ]) {
+          const response = await call(person, 'GET', url);
+          expect(response.statusCode, `${nameOf(person)} ${url} ${response.body}`).toBe(403);
+          expect(response.body).not.toContain(String(AMOUNT));
+        }
+      } finally {
+        await limit(person, '"all"');
+      }
+    }
+  });
+});
+
+describe('two first entries of the approval policy', () => {
+  it('leave one stored and tell the other it has changed', async () => {
+    const other = await mainContract(who.surveyor, 'ORD-RACE');
+    const url = `${BASE}/contracts/${other}/approval-policy`;
+    const body = {
+      currency: 'AED',
+      engineerAuthorityMinor: 5,
+      ownerReservedCauses: [],
+      ownerApprovalAlways: false,
+    };
+    // Another writer's first entry, not yet committed: the request cannot see it, only meet it.
+    const rival = await fixture.adminPool.connect();
+    try {
+      await rival.query('begin');
+      await rival.query(
+        `insert into contract_approval_policies
+           (tenant_id, project_id, contract_id, currency, set_by_participant_id)
+         values ($1, $2, $3, 'AED', $4)`,
+        [TENANT, PROJECT, other, who.finance.participantId],
+      );
+      const answer = call(who.finance, 'PUT', url, { body });
+      await expect
+        .poll(async () => (await run(`select 1 from pg_locks where not granted`)).rowCount, {
+          timeout: 20_000,
+        })
+        .toBeGreaterThan(0);
+      await rival.query('commit');
+      const response = await answer;
+      expect(response.statusCode, response.body).toBe(409);
+    } finally {
+      rival.release();
     }
   });
 });

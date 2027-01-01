@@ -30,6 +30,7 @@ import type { VariationDecisions } from './variation.decisions.js';
 import {
   contractKindNotSupported,
   proposalIncomplete,
+  unknownLocation,
   staleVariation,
   variationAlreadyDecided,
   variationForbidden,
@@ -83,6 +84,7 @@ export class VariationService {
   ): Promise<VariationDetail> {
     await this.deps.decisions.require(tx, caller, 'variation:create');
     this.guardText(input);
+    await this.assertLocation(tx, caller, input.locationNodeId);
     const contract = await this.mainContractOf(tx, caller, input.contractId);
     const { principal, projectId, participantId } = caller;
     const row = await repository.insertVariation(tx, {
@@ -110,6 +112,7 @@ export class VariationService {
     if (!isEditable(statusOf(row))) throw variationNotEditable();
     assertVersion(row, ifMatch);
     this.guardText(patch);
+    await this.assertLocation(tx, caller, patch.locationNodeId);
     const stored = await repository.updateVariation(tx, id, given(patch));
     await this.deps.records.changed(tx, caller, 'variation.updated', stored);
     return this.detail(tx, caller, stored);
@@ -124,6 +127,12 @@ export class VariationService {
     ifMatch: number,
   ): Promise<VariationDetail> {
     const row = await this.step(tx, caller, id, 'serve_early_warning', ifMatch);
+    // The other side keeps this figure until the submission, whatever the draft price becomes.
+    const price = row.hasCost ? await this.deps.prices.find(tx, id) : undefined;
+    if (price?.estimatedMinor != null) {
+      const { estimatedMinor: amountMinor, currency } = price;
+      await this.deps.prices.appendEstimate(tx, caller, row, { amountMinor, currency });
+    }
     const stored = await repository.updateVariation(tx, id, {
       status: 'notified',
       awarenessDate: input.awarenessDate,
@@ -275,6 +284,15 @@ export class VariationService {
     if (!contractor) throw variationForbidden();
     if (contract.kind !== 'main') throw contractKindNotSupported();
     return contract;
+  }
+
+  private async assertLocation(
+    tx: TenantTransaction,
+    { projectId }: ContractCaller,
+    locationNodeId: string | null | undefined,
+  ): Promise<void> {
+    if (locationNodeId == null) return;
+    if (!(await repository.locationExists(tx, projectId, locationNodeId))) throw unknownLocation();
   }
 
   /** The register is read by every party, so no price may be written in its words. */

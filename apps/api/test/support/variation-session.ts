@@ -26,7 +26,7 @@ export const AMOUNT = 987_654_321_377;
 export const AUTHORITY = 555_444_333_222;
 
 type Fixture = Awaited<ReturnType<typeof startWorkflowPostgres>>;
-let fixture: Fixture;
+export let fixture: Fixture;
 export let app: StartedAuthApp;
 export let database: Database;
 

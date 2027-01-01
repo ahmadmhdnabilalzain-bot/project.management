@@ -4622,6 +4622,7 @@ export const ROLE_GRANTS: Grants = {
       'tp:view',
       'trn:verify',
       'trn:view',
+      'variation:view',
       'vat:view',
       'vatreturn:prepare',
       'vendorinvoice:approve',

@@ -13,6 +13,17 @@ export const EDITABLE_STATUSES = [
 ] as const satisfies readonly VariationStatus[];
 export const PRICE_OPEN_STATUSES = EDITABLE_STATUSES;
 
+/** The price row cannot change in these, so it is what the other side of the contract was given. */
+export const PRICE_STATED_STATUSES = [
+  'proposal_submitted',
+  'under_assessment',
+  'awaiting_owner',
+  'approved',
+] as const satisfies readonly VariationStatus[];
+
+export const isPriceStated = (status: string): boolean =>
+  (PRICE_STATED_STATUSES as readonly string[]).includes(status);
+
 export const isEditable = (status: VariationStatus): boolean =>
   (EDITABLE_STATUSES as readonly VariationStatus[]).includes(status);
 

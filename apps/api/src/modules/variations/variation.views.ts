@@ -16,6 +16,8 @@ export function toVariation(row: StoredVariation): Variation {
     hasCost: row.hasCost,
     timeEffectDaysClaimed: row.timeEffectDaysClaimed,
     affectsCompletion: row.affectsCompletion,
+    disciplineCode: row.disciplineCode,
+    locationNodeId: row.locationNodeId,
     ownerApprovalRequired: row.ownerApprovalRequired,
     raisedByOrganisationId: row.raisedByOrgId,
     createdAt: row.createdAt.toISOString(),
