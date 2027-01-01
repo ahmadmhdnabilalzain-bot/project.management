@@ -4,8 +4,10 @@ import { Browser, closeAuthApps } from './support/auth-session-harness.js';
 import { seatsOn } from './support/seats.js';
 import { issuedTender } from './support/tender-package.js';
 import {
+  draft,
   PROJECT,
   provisionTenderWorld,
+  subcontract,
   TENANT,
   tendersUrl,
   type TenderWorld,
@@ -146,6 +148,21 @@ describe('an invited company', () => {
     for (const url of [tendersUrl(), `/api/v1/projects/${PROJECT}/drawings`]) {
       expect((await gulfUser.request('GET', url)).statusCode, url).toBe(404);
     }
+  });
+
+  it('is never shown a subcontract tender, even one issued with its company on it', async () => {
+    const { runner } = world.members;
+    const id = (await draft(runner, subcontract(runner))).json<{ id: string }>().id;
+    // No route invites to a subcontract yet; the wall must hold when one does.
+    await world.run(
+      `insert into tender_invitations (tenant_id, project_id, tender_id, bidder_org_id, invited_by)
+       values ($1, $2, $3, $4, $5)`,
+      [TENANT, PROJECT, id, gulf, runner.userId],
+    );
+    await world.run(`update tenders set status = 'issued', issued_at = now() where id = $1`, [id]);
+
+    expect((await mine(gulfUser)).map((row) => row.tenderId)).toEqual([tenderId]);
+    expect((await gulfUser.request('GET', bidding(id))).statusCode).toBe(404);
   });
 
   it('loses the tender when its invitation closes', async () => {

@@ -113,7 +113,12 @@ describe('a person with more seats than the limit', () => {
       id: 'r',
     } as unknown as PrincipalRequest;
 
-    await source.authenticate(request, { ownData: false, company: false, reference: true, bidder: false });
+    await source.authenticate(request, {
+      ownData: false,
+      company: false,
+      reference: true,
+      bidder: false,
+    });
 
     expect(request.referenceSeats).toHaveLength(MAX_SESSION_PROJECTS);
     expect(warn).toHaveBeenCalledTimes(1);

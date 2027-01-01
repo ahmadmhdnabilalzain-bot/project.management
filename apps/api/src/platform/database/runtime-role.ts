@@ -75,12 +75,8 @@ const RUNTIME_ROLE_QUERY = `
       where r.rolname = 'pm_tender_party' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_tender_party,
     exists (
-      select 1 from logins l where l.name = 'pm_bidder'
-    ) as is_bidder,
-    exists (
-      select 1 from logins l, pg_auth_members m join pg_roles r on r.oid = m.roleid
-      where r.rolname = 'pm_bidder' and m.inherit_option
-        and m.member = (select oid from pg_roles where rolname = l.name)
+      select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_bidder' and pg_has_role(l.name, r.oid, 'USAGE')
     ) as inherits_bidder,
     exists (
       select 1 from logins l, pg_roles r
@@ -118,7 +114,6 @@ interface RuntimeRoleRow {
   is_identity_role: boolean;
   is_roster_definer: boolean;
   is_tender_party: boolean;
-  is_bidder: boolean;
   inherits_bidder: boolean;
   is_provisioning_definer: boolean;
   is_app_runtime: boolean;
@@ -147,8 +142,10 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_identity_role, 'is the identity lookup role or a member of it'],
   [(row) => row.is_roster_definer, 'is the roster definer role or a member of it'],
   [(row) => row.is_tender_party, 'is the tender membership role or a member of it'],
-  [(row) => row.is_bidder, 'is the bidder role'],
-  [(row) => row.inherits_bidder, 'inherits the bidder role, whose policies would widen what it reads'],
+  [
+    (row) => row.inherits_bidder,
+    'inherits the bidder role, whose policies would widen what it reads',
+  ],
   [(row) => row.is_provisioning_definer, 'is the provisioning definer role or a member of it'],
 ];
 

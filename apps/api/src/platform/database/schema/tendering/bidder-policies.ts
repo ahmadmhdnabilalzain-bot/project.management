@@ -26,16 +26,15 @@ const bidderScope = (table: ScopedColumns, tenderId: Parameters<typeof sql>[1]) 
 const read = (using: ReturnType<typeof sql>) =>
   pgPolicy('bidder_scope', { for: 'select', to: pmBidder, using });
 
-/** The tender itself: issued, an owner's tender, and the caller's company still invited. */
+/**
+ * The tender itself: one the caller has an invitation to read. Which invitations those are (the
+ * company, their state, the tender's) is said once, by the policy of `tender_invitations`.
+ */
 export const bidderReadsTender = (
-  table: ScopedColumns & {
-    readonly id: Parameters<typeof sql>[1];
-    readonly status: Parameters<typeof sql>[1];
-    readonly kind: Parameters<typeof sql>[1];
-  },
+  table: ScopedColumns & { readonly id: Parameters<typeof sql>[1] },
 ) =>
   read(
-    sql`${bidderScope(table, table.id)} and ${table.status} = 'issued' and ${table.kind} <> 'subcontract' and exists (select 1 from tender_invitations i where i.tenant_id = ${table.tenantId} and i.tender_id = ${table.id} and i.bidder_org_id = ${currentPartyOrgId} and i.status in ${OPEN_INVITATION})`,
+    sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId} and exists (select 1 from tender_invitations i where i.tenant_id = ${table.tenantId} and i.tender_id = ${table.id})`,
   );
 
 /**
