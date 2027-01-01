@@ -108,6 +108,33 @@ afterAll(async () => {
   await review.stop();
 });
 
+/** Stands in for the worker: one hint on a run, with its clause and its company's grant. */
+async function plant(runId: string, audience: 'uploader' | 'reviewer'): Promise<string> {
+  const hintId = randomUUID();
+  const clause = inventedCorpus().find(loadCatalogue().checks[0]?.clauseIds[0] ?? '');
+  const org = actors.resident.organisationId;
+  await fixture.asParty(org, async (tx) => {
+    await tx.execute(sql`
+      insert into ai_hints (id, tenant_id, project_id, owner_org_id, run_id,
+        submittal_revision_id, attachment_id, audience, check_id, category, message,
+        confidence, expires_at)
+      select ${hintId}, tenant_id, project_id, owner_org_id, id, submittal_revision_id,
+        attachment_id, ${audience}, 'R1-01', 'dimension', 'Check the clear width.', 'high',
+        now() + interval '1 day'
+        from ai_hint_runs where id = ${runId}`);
+    await tx.execute(
+      sql`select pm_grants.grant_record_access('ai_hint', ${hintId}::uuid, ${org}::uuid, 'originator')`,
+    );
+    await tx.execute(sql`
+      insert into ai_hint_clause_refs (id, tenant_id, project_id, hint_id, clause_id, code_id,
+        edition, clause_number, corpus_version)
+      values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, ${hintId},
+        ${clause?.clauseId}, ${clause?.codeId}, ${clause?.edition}, ${clause?.number},
+        ${inventedCorpus().version})`);
+  });
+  return hintId;
+}
+
 const caller = (who: 'resident' | 'engineer'): HintCaller => ({
   tenantId: IDS.tenantA,
   userId: actors[who].userId,
@@ -140,38 +167,30 @@ describe('the hints of a reviewer', () => {
 
     // Stand in for the worker: one hint of the consultant's run, made for the review.
     const runId = asked[0]?.id ?? '';
-    const hintId = randomUUID();
-    const clause = inventedCorpus().find(loadCatalogue().checks[0]?.clauseIds[0] ?? '');
     const org = actors.resident.organisationId;
-    await fixture.asParty(org, async (tx) => {
-      await tx.execute(sql`
-        insert into ai_hints (id, tenant_id, project_id, owner_org_id, run_id,
-          submittal_revision_id, attachment_id, audience, check_id, category, message,
-          confidence, expires_at)
-        select ${hintId}, tenant_id, project_id, owner_org_id, id, submittal_revision_id,
-          attachment_id, 'reviewer', 'R1-01', 'dimension', 'Check the clear width.', 'high',
-          now() + interval '1 day'
-          from ai_hint_runs where id = ${runId}`);
-      await tx.execute(
-        sql`select pm_grants.grant_record_access('ai_hint', ${hintId}::uuid, ${org}::uuid, 'originator')`,
-      );
-      await tx.execute(sql`
-        insert into ai_hint_clause_refs (id, tenant_id, project_id, hint_id, clause_id, code_id,
-          edition, clause_number, corpus_version)
-        values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, ${hintId},
-          ${clause?.clauseId}, ${clause?.codeId}, ${clause?.edition}, ${clause?.number},
-          ${inventedCorpus().version})`);
-    });
+    const hintId = await plant(runId, 'reviewer');
     const read = () => hints.list(caller('resident'), IDS.projectA1, revisionId);
 
     await expect(read()).resolves.toHaveLength(1);
     await expect(hints.list(caller('engineer'), IDS.projectA1, revisionId)).resolves.toEqual([]);
 
-    const adopt = (version: number, body: string) =>
+    // A reviewer answers with a comment or sets it aside: only a sender marks a hint dealt with.
+    await expect(
+      actions.address(caller('resident'), IDS.projectA1, hintId, 1),
+    ).rejects.toMatchObject({ code: 'AI_HINT_NOT_ACTIONABLE' });
+
+    // What one person said about a hint is not shown to a colleague as their own.
+    await actions.feedback(caller('resident'), IDS.projectA1, hintId, { verdict: 'useful' });
+    const colleague = { ...caller('resident'), userId: randomUUID() };
+    await expect(hints.list(colleague, IDS.projectA1, revisionId)).resolves.toMatchObject([
+      { myVerdict: null },
+    ]);
+
+    const adopt = (version: number, body: string, id = hintId) =>
       actions.adopt(
         { ...caller('resident'), submittals: mayAll },
         IDS.projectA1,
-        hintId,
+        id,
         version,
         `adopt-${randomUUID()}`,
         { body, lang: 'en' },
@@ -201,9 +220,19 @@ describe('the hints of a reviewer', () => {
       code: 'AI_HINT_NOT_ACTIONABLE',
     });
 
+    // A sender's hint is never a review comment, even for someone who holds the permission.
+    const senders = await plant(runId, 'uploader');
+    await expect(adopt(1, 'Seen.', senders)).rejects.toMatchObject({
+      code: 'AI_HINT_NOT_ACTIONABLE',
+    });
+
     await review.decide('resident', submittalId, 'revise_and_resubmit', 'Add the test report.');
     const sealed = await admin(`select source, ai_hint_ref from review_comments`);
     expect(sealed.rows).toEqual([{ source: 'ai_hint_copied', ai_hint_ref: hintId }]);
-    await expect(read()).resolves.toEqual([]);
+    // The step is decided: what was found for it is gone, and cannot be acted on either.
+    await expect(read()).resolves.toMatchObject([{ id: senders }]);
+    await expect(
+      actions.feedback(caller('resident'), IDS.projectA1, hintId, { verdict: 'wrong' }),
+    ).rejects.toThrow();
   });
 });
