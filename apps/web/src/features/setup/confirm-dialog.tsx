@@ -30,7 +30,7 @@ export function ConfirmDialog({
       footer={
         <>
           {/* Focus starts on the way out. */}
-          <Button variant="secondary" data-autofocus onClick={onClose}>
+          <Button variant="secondary" data-autofocus onClick={onClose} disabled={isPending}>
             {t('actions.cancel')}
           </Button>
           <Button variant="danger" isLoading={isPending} onClick={onConfirm}>

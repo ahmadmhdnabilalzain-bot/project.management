@@ -29,10 +29,14 @@ screen offers only what the signed-in person was told they may do.
 - Every step that takes something away opens a dialog with one plain sentence saying what happens.
 - Escape, the backdrop and the close button ask before they throw away what was entered. This is the
   shared dialog's behaviour, so every form has it; filter dialogs, which apply at once, do not.
+  A send keeps what was typed across its steps, and each step asks for it.
+- Cancel cannot be pressed while a change is on its way, so that a refusal is seen.
+- On a phone a table stacks rather than squeeze, and a dialog shows every choice without a list that
+  scrolls inside it. A long name wraps in the heading and is shortened in the breadcrumb.
 - Appointing offers only the parts a company does not hold yet. Send again shows on another company's
   page for an administrator's invitation only.
 - A refusal shows the words of its problem code. The server's own English text is not shown.
-- English and Arabic; Arabic addresses people in the plural. Widths 834 and 1440.
+- English and Arabic; Arabic addresses people in the plural. Widths 390, 834 and 1440.
 - Colours, type and spacing come from the tokens of the current look, by name.
 
 ## Roles

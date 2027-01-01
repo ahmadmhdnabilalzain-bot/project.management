@@ -121,6 +121,39 @@ describe('the people of a company on a project', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('keeps Cancel still while a person is being seated', async () => {
+    await open(
+      fakeSetup({
+        participations: [active],
+        members: [member()],
+        assignable: [engineer],
+        holds: 'seatPerson',
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Person/), member().userId);
+    await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Site engineer *' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'All disciplines' }));
+    await userEvent.click(await within(dialog).findByRole('radio', { name: 'All places' }));
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  it('keeps Cancel still while a removal is under way', async () => {
+    await open(
+      fakeSetup({ participations: [active], seats: [seat()], holds: 'removeProjectRole' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Site engineer' }));
+    const dialog = screen.getByRole('dialog');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
   it('names the roles in Arabic', async () => {
     await open(fakeSetup({ participations: [active], seats: [seat()] }), 'ar');
     expect(await screen.findByText('مهندس الموقع')).toBeInTheDocument();

@@ -69,7 +69,7 @@ export function AppointDialog({
       isDismissible={!appoint.isPending}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={appoint.isPending}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" form={form} isLoading={appoint.isPending}>

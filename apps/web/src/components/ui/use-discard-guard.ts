@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 
 /**
  * Asks before a person's entries are thrown away by Escape, the backdrop or the close button.
  * An entry counts while its field is still there: what was sent, and left the page, is not lost.
+ * A dialog that is one step of several also says what the other steps hold (`hasEntries`).
  */
 export function useDiscardGuard({
   isOpen,
   isOn,
+  hasEntries,
   onClose,
 }: {
   readonly isOpen: boolean;
   readonly isOn: boolean;
+  readonly hasEntries: boolean;
   readonly onClose: () => void;
 }) {
   const changed = useRef(new Set<Element>());
@@ -24,14 +27,8 @@ export function useDiscardGuard({
     setAsking(false);
   }
 
-  useEffect(() => {
-    const fields = changed.current;
-    return () => {
-      fields.clear();
-    };
-  }, [isOpen]);
-
-  const holdsEntries = () => isOn && [...changed.current].some((field) => field.isConnected);
+  const holdsEntries = () =>
+    isOn && (hasEntries || [...changed.current].some((field) => field.isConnected));
 
   return {
     isAsking,

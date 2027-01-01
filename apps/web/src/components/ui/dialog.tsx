@@ -30,12 +30,23 @@ export interface DialogProps {
    * backdrop and the close button ask before what was entered is thrown away.
    */
   readonly appliesAtOnce?: boolean;
+  /** Something the person entered is held outside this dialog's fields, by an earlier step. */
+  readonly hasEntries?: boolean;
   /** `wide` is for a picture or a drawing. */
   readonly size?: 'normal' | 'wide';
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Focus goes to what the dialog marks for it, and otherwise to its first control. */
+function focusInside(dialog: HTMLDialogElement) {
+  const wanted = dialog.querySelector<HTMLElement>('[data-autofocus]');
+  if (wanted) wanted.focus();
+  else if (!dialog.contains(document.activeElement)) {
+    dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+  }
+}
 
 /**
  * A modal built on the native `<dialog>`: `showModal()` makes the rest of the page inert (the
@@ -51,13 +62,15 @@ export function Dialog({
   footer,
   isDismissible = true,
   appliesAtOnce = false,
+  hasEntries = false,
   size = 'normal',
 }: DialogProps) {
   const { t } = useTranslation('ui');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-  const guard = useDiscardGuard({ isOpen, isOn: !appliesAtOnce, onClose });
+  const guard = useDiscardGuard({ isOpen, isOn: !appliesAtOnce, hasEntries, onClose });
+  const wasAsking = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -65,16 +78,26 @@ export function Dialog({
     document.dispatchEvent(new CustomEvent(DIALOG_OPENING, { detail: dialog }));
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.showModal();
-    const wanted = dialog.querySelector<HTMLElement>('[data-autofocus]');
-    if (wanted) wanted.focus();
-    else if (!dialog.contains(document.activeElement)) {
-      dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    }
+    focusInside(dialog);
     return () => {
       dialog.close();
       opener?.focus();
     };
   }, [isOpen]);
+
+  // The question took the focus with it: with no field to go back to, it stays in the dialog.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (
+      wasAsking.current &&
+      !guard.isAsking &&
+      dialog &&
+      !dialog.contains(document.activeElement)
+    ) {
+      focusInside(dialog);
+    }
+    wasAsking.current = guard.isAsking;
+  }, [guard.isAsking]);
 
   return (
     <dialog

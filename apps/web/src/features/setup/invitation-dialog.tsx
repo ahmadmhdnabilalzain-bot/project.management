@@ -74,7 +74,7 @@ export function InvitationDialog({
           <Button onClick={onClose}>{t('actions.done')}</Button>
         ) : (
           <>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" onClick={onClose} disabled={issue.isPending}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" form={form} isLoading={issue.isPending}>

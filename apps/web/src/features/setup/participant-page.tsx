@@ -96,11 +96,13 @@ function Seats({
     {
       key: 'roles',
       header: t('seats.roles'),
+      // Stacked on a phone, the roles take the row: beside the buttons they would run into them.
+      className: '[.stack-rows_&]:basis-full!',
       cell: (seat) => (
         <ul className="flex flex-col gap-1">
           {seat.roles.map((roleKey) => (
             <li key={roleKey} className="flex flex-wrap items-center gap-2">
-              {roleName(roleKey)}
+              <span className="whitespace-nowrap">{roleName(roleKey)}</span>
               {seat.removableRoles.includes(roleKey) && (
                 <Button
                   variant="quiet"
@@ -123,11 +125,12 @@ function Seats({
       header: '',
       align: 'end',
       cell: (seat) => (
-        <span className="flex flex-wrap justify-end gap-2">
+        <span className="flex flex-wrap gap-2 lg:justify-end">
           {seat.mayGiveRole && (
             <Button
               variant="quiet"
               size="sm"
+              className="whitespace-nowrap"
               onClick={() => {
                 setAdding({ seat });
               }}
@@ -139,6 +142,7 @@ function Seats({
             <Button
               variant="quiet"
               size="sm"
+              className="whitespace-nowrap"
               onClick={() => {
                 setConfirming({ takeOff: seat });
               }}

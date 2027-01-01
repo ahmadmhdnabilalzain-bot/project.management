@@ -226,4 +226,36 @@ describe('Dialog with something typed', () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('opens_again_without_the_question_and_closes_at_once', async () => {
+    const onClose = vi.fn();
+    function Reopens() {
+      const [isOpen, setOpen] = useState(true);
+      return (
+        <>
+          <Dialog isOpen={isOpen} onClose={onClose} title="Add">
+            <input aria-label="Name" />
+          </Dialog>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen((now) => !now);
+            }}
+          >
+            Toggle
+          </button>
+        </>
+      );
+    }
+    await renderUi(<Reopens />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Omar');
+    escape();
+    // Closed by its owner while it asks, then opened again.
+    fireEvent.click(screen.getByText('Toggle'));
+    fireEvent.click(screen.getByText('Toggle'));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    escape();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
