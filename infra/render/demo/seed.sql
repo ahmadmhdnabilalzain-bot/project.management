@@ -151,6 +151,8 @@ SELECT '10000000-0000-4000-8000-000000000001', subject::uuid, role_key,
     ('70000000-0000-4000-8000-000000000002', 'consultant_document_controller'),
     ('70000000-0000-4000-8000-000000000003', 'contractor_document_controller'),
     ('70000000-0000-4000-8000-000000000004', 'project_manager'),
+    -- The contractor's own amounts of its payment claims (L-062).
+    ('70000000-0000-4000-8000-000000000004', 'quantity_surveyor'),
     ('70000000-0000-4000-8000-000000000005', 'developer_representative')
   ) AS given(subject, role_key);
 

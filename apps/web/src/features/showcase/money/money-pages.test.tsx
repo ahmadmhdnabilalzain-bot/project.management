@@ -13,7 +13,6 @@ const developer = { ...TEST_PROJECT, partyType: 'developer' };
 
 describe('the money pages for the contractor', () => {
   it.each([
-    ['claims', 'Payment claims'],
     ['variations', 'Variations'],
     ['costs', 'Cost and cash flow'],
     ['contracts', 'Contracts'],
@@ -22,7 +21,6 @@ describe('the money pages for the contractor', () => {
     ['subcontracts', 'Subcontracts'],
     ['orders', 'Purchase orders and invoices'],
     ['bonds', 'Bonds and insurance'],
-    ['claims/clm-ic-13', '999-PC-IC-13'],
     ['variations/var-002', 'Upgrade the lobby floor finish from porcelain to natural stone'],
     ['orders/po-003', 'Concrete blocks, 200 and 100 mm'],
     ['orders/inv-002-2', '999-INV-002-2'],
@@ -77,15 +75,6 @@ describe('the money pages for the developer', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
-  it('shows_claims_and_their_delay_without_amounts', async () => {
-    await renderApp({ path: `${base}/claims`, projects: [developer] });
-
-    await screen.findByRole('link', { name: '999-PC-IC-13' });
-    expect(screen.queryByRole('columnheader', { name: /Work this month/ })).toBeNull();
-    expect(screen.getByRole('main')).not.toHaveTextContent('6,600,000');
-    expect(screen.queryByRole('link', { name: 'Subcontracts' })).toBeNull();
-  });
-
   it('does_not_open_the_subcontracts_by_address', async () => {
     await renderApp({ path: `${base}/subcontracts`, projects: [developer] });
 
@@ -93,10 +82,10 @@ describe('the money pages for the developer', () => {
   });
 
   it('reads_in_arabic', async () => {
-    await renderApp({ path: `${base}/claims`, projects: [developer], language: 'ar' });
+    await renderApp({ path: `${base}/variations`, projects: [developer], language: 'ar' });
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'مطالبات الدفع' }),
+      await screen.findByRole('heading', { level: 1, name: 'أوامر التغيير' }),
     ).toBeInTheDocument();
   });
 });
@@ -106,15 +95,6 @@ const figure = (label: string) =>
   screen.getByText(label, { selector: 'dt' }).parentElement?.querySelector('dd')?.textContent;
 
 describe('figures on the pages', () => {
-  it('keeps_the_amounts_of_a_claim_off_its_page_for_the_developer', async () => {
-    await renderApp({ path: `${base}/claims/clm-ic-11`, projects: [developer] });
-
-    await screen.findByRole('heading', { level: 1, name: '999-PC-IC-11' });
-    for (const amount of ['4,320,000', '5,400,000', '40,700,000']) {
-      expect(screen.getByRole('main')).not.toHaveTextContent(amount);
-    }
-  });
-
   it('counts_as_waiting_for_the_developer_only_what_waits_for_the_developer', async () => {
     await renderApp({ path: `${base}/variations`, projects: [developer] });
 

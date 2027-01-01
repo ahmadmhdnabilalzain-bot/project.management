@@ -25,13 +25,6 @@ export const area = defineArea({
       load: () => import('./contracts-page').then((m) => m.ContractsPage),
     },
     {
-      slug: 'claims',
-      icon: 'receipt',
-      title: { en: 'Payment claims', ar: 'مطالبات الدفع' },
-      isFor: (viewer) => isProjectParty(viewer.side),
-      load: () => import('./claims-page').then((m) => m.ClaimsPage),
-    },
-    {
       slug: 'variations',
       icon: 'variation',
       title: { en: 'Variations', ar: 'أوامر التغيير' },

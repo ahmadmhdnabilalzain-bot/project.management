@@ -1,6 +1,6 @@
 /**
  * `node dist/demo-host/seed-records.js`, in the API's container of the hosted demo: the calendar,
- * contracts, completion date and responsibility matrix of the demo, written by the modules' own seeds. Not the site
+ * contracts, completion date, payment claims and responsibility matrix of the demo, written by the modules' own seeds. Not the site
  * roster: its trades are an installation list that nothing fills yet.
  * The companies, project and work packages are those of `infra/render/demo/seed.sql`, which runs
  * first. A second run adds nothing.
@@ -22,9 +22,18 @@ import {
   primaryMainContract,
   seedDemoContracts,
 } from '../modules/contracts/index.js';
+import { seedDemoPaymentClaims } from '../modules/payment-claims/index.js';
 import { seedDemoResponsibility } from '../modules/platform/responsibility/index.js';
-import { DEMO_CALENDAR_SETTINGS, seedTenantCalendar } from '../platform/calendar/index.js';
+import { AuditWriter } from '../platform/audit/audit-writer.js';
+import {
+  CalendarService,
+  DEMO_CALENDAR_SETTINGS,
+  seedTenantCalendar,
+} from '../platform/calendar/index.js';
 import { Database } from '../platform/database/database.js';
+import { Outbox } from '../platform/events/outbox.js';
+import { RecordGrantService } from '../platform/grants/record-grant.service.js';
+import { MoneyGuard } from '../platform/money-guard/index.js';
 import {
   contract,
   participants,
@@ -71,6 +80,18 @@ async function main(): Promise<void> {
       { tenantId, projectId, actorId, organisationIds },
     );
     await seedCompletionDate(database, app.get(ContractDates, { strict: false }), organisationIds);
+    const calendars = app.get(CalendarService, { strict: false });
+    await seedDemoPaymentClaims(
+      {
+        database,
+        grants: app.get(RecordGrantService, { strict: false }),
+        audit: app.get(AuditWriter, { strict: false }),
+        outbox: app.get(Outbox, { strict: false }),
+        moneyGuard: app.get(MoneyGuard, { strict: false }),
+        calendar: (tx) => calendars.forTenant(tx),
+      },
+      { tenantId, projectId, actorId, today: new Date() },
+    );
     await seedDemoResponsibility(database, {
       tenantId,
       projectId,
@@ -78,7 +99,7 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
-    process.stdout.write('Demo calendar, contracts, dates and responsibilities are there.\n');
+    process.stdout.write('Demo calendar, contracts, dates, claims and responsibilities are there.\n');
   } finally {
     await app.close();
   }
