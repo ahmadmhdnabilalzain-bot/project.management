@@ -1,6 +1,7 @@
 -- M06-6a, first half: the daily site report (design 03 section 2.4). Six WSH tables. Row security
--- and the triggers below hold who writes what, that a draft is read only by the companies that
--- write in it, and that a locked report never changes. pm_app deletes nothing here.
+-- and the triggers below hold who writes what and that a locked report never changes. That a draft
+-- is read only by the companies that write in it is held by the report repository (design 03
+-- section 2.2), not here. pm_app deletes nothing here.
 --
 -- Needs the roles pm_timer and pm_roster_definer (database init scripts). The count of a report's
 -- day is a definer function of the roster (RULINGS R10), with the pooling of 0047.
@@ -389,14 +390,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 		SELECT nullif(current_setting('app.tenant_id', true), '')::uuid AS tenant,
 			nullif(current_setting('app.project_id', true), '')::uuid AS project
 	), "present" AS (
-		-- Who the day's events put on site. A typed entry counts once a second person confirmed
-		-- it, and an entry that a confirmed one corrects does not count.
+		-- Who the day's events put on site. An unverified event never counts until a second person
+		-- confirmed it (design 06 AD-10), and one that a confirmed entry corrects does not count.
 		SELECT DISTINCT e.worker_id
 		FROM public.attendance_event e, "scope" s
 		WHERE e.tenant_id = s.tenant AND e.project_id = s.project AND e.worker_id IS NOT NULL
 			AND e.device_time >= (p_day::timestamp AT TIME ZONE 'Asia/Dubai')
 			AND e.device_time < ((p_day + 1)::timestamp AT TIME ZONE 'Asia/Dubai')
-			AND (e.device_id IS NOT NULL OR EXISTS (
+			AND (e.verification = 'verified' OR EXISTS (
 				SELECT 1 FROM public.attendance_event_decision d
 				WHERE d.tenant_id = e.tenant_id AND d.event_id = e.id AND d.decision = 'confirmed'
 			))
@@ -488,7 +489,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 	SELECT 'none', NULL, NULL, 0 WHERE NOT EXISTS (SELECT 1 FROM "deployed")
 $$;
 --> statement-breakpoint
-GRANT SELECT ("tenant_id", "project_id", "id", "worker_id", "device_id", "device_time", "corrects_event_id") ON "attendance_event" TO "pm_roster_definer";
+GRANT SELECT ("tenant_id", "project_id", "id", "worker_id", "verification", "device_time", "corrects_event_id") ON "attendance_event" TO "pm_roster_definer";
 --> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "event_id", "decision") ON "attendance_event_decision" TO "pm_roster_definer";
 --> statement-breakpoint
