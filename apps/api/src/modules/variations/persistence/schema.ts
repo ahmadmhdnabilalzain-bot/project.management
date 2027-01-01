@@ -237,6 +237,10 @@ export const contractApprovalPolicy = pgTable(
     currency: text('currency').notNull(),
     engineerAuthorityMinor: bigint('engineer_authority_minor', { mode: 'bigint' }),
     ownerReservedCauses: text('owner_reserved_causes').array().notNull().default([]),
+    ownerReservedDeviationSeverities: text('owner_reserved_deviation_severities')
+      .array()
+      .notNull()
+      .default([]),
     ownerApprovalAlways: boolean('owner_approval_always').notNull().default(true),
     setByParticipantId: uuid('set_by_participant_id').notNull(),
     updatedAt: createdAt('updated_at'),

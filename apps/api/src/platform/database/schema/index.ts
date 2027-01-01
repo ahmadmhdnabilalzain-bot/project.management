@@ -207,3 +207,7 @@ export {
   variationCommercial,
   variationCostEntry,
 } from '../../../modules/variations/persistence/schema.js';
+export {
+  deviation,
+  deviationCommercial,
+} from '../../../modules/variations/deviation/persistence/schema.js';

@@ -1,0 +1,78 @@
+/**
+ * The access rules of the deviation tables (design variations §4.2).
+ *
+ * The register row is WSH: every party of the project reads it. It is changed by the company that
+ * raised it or by a party of the main contract, and the `deviations_keep_history` trigger keeps the
+ * finding itself to its raiser. The cost row uses the money wall of the contract register.
+ */
+import { sql, type SQL } from 'drizzle-orm';
+import { type AnyPgColumn, pgPolicy } from 'drizzle-orm/pg-core';
+import {
+  currentParticipantId,
+  currentPartyOrgId,
+} from '../../../../platform/database/schema/current-scope.js';
+import { activeContractorOf, activeReviewerOf, pmApp } from '../../../contracts/index.js';
+
+interface RegisterColumns {
+  readonly tenantId: AnyPgColumn;
+  readonly contractId: AnyPgColumn;
+  readonly raisedByOrgId: AnyPgColumn;
+  readonly raisedByParticipantId: AnyPgColumn;
+}
+
+export const ownNameOnDeviation = (table: RegisterColumns) =>
+  pgPolicy('deviation_own_name', {
+    as: 'restrictive',
+    for: 'insert',
+    to: pmApp,
+    withCheck: sql`${table.raisedByOrgId} = ${currentPartyOrgId} and ${table.raisedByParticipantId} = ${currentParticipantId}`,
+  });
+
+export const raiserOrPartyUpdates = (table: RegisterColumns) => {
+  // CASE, not a disjunction: policies never use OR (RULINGS R9).
+  // The contractor writes the flag that says a cost effect exists, on another's finding too.
+  const either = sql`case when ${table.raisedByOrgId} = ${currentPartyOrgId} then true when ${activeReviewerOf(table)} then true else ${activeContractorOf(table)} end`;
+  return pgPolicy('deviation_party_update', {
+    as: 'restrictive',
+    for: 'update',
+    to: pmApp,
+    using: either,
+    withCheck: either,
+  });
+};
+
+interface CostColumns {
+  readonly tenantId: AnyPgColumn;
+  readonly contractId: AnyPgColumn;
+  readonly deviationId: AnyPgColumn;
+}
+
+export const onVisibleDeviation = (table: CostColumns) =>
+  pgPolicy('deviation_visible', {
+    as: 'restrictive',
+    for: 'all',
+    to: pmApp,
+    using: sql`exists (select 1 from deviations d where d.tenant_id = ${table.tenantId} and d.id = ${table.deviationId})`,
+    withCheck: sql`exists (select 1 from deviations d where d.tenant_id = ${table.tenantId} and d.id = ${table.deviationId})`,
+  });
+
+/** The contractor states the cost, until the assessment starts. */
+const openToContractor = (table: CostColumns): SQL =>
+  sql`${activeContractorOf(table)} and exists (select 1 from deviations d where d.tenant_id = ${table.tenantId} and d.id = ${table.deviationId} and d.status = 'raised')`;
+
+export const contractorCostInsert = (table: CostColumns) =>
+  pgPolicy('deviation_cost_insert', {
+    as: 'restrictive',
+    for: 'insert',
+    to: pmApp,
+    withCheck: openToContractor(table),
+  });
+
+export const contractorCostUpdate = (table: CostColumns) =>
+  pgPolicy('deviation_cost_update', {
+    as: 'restrictive',
+    for: 'update',
+    to: pmApp,
+    using: openToContractor(table),
+    withCheck: openToContractor(table),
+  });
