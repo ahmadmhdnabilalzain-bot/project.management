@@ -212,7 +212,7 @@ W21 to W29: tender (M14); quality (M07); attendance (M10); search and the check 
 
 **W37, the tester of `main`** (`session_01VEtrwnvmpzwxHcTxhppMC9`, L-107): walks the whole product from an empty database as every party, keeps `docs/testing/proof-of-main.md` and corrects what it finds. It took the place of W29, whose session is archived: the bill of quantities stands on `claude/p5-boq-design` (#521, review says FIX) and `claude/p5-boq-structure`, and goes on when a place is free.
 
-**Found on 1 January:** Web e2e was red on `main` because a browser test typed the date 30 December 2026. Corrected in #520; W37 looks for more dates that expire. GitHub runs only about five of our jobs at once: W27 makes the browser checks run on pull requests that are ready, and splits them.
+**Found on 1 January:** Web e2e was red on `main` because a browser test typed the date 30 December 2026. Two API tests (`blocker-choices`, `blocker-files`) typed the same date. All are corrected in #520; W37 looks for more dates that expire. GitHub runs only about five of our jobs at once: W27 makes the browser checks run on pull requests that are ready, and splits them.
 
 **After those:** material samples (M16, after M02-6a), M04-8, P-GOV, M23-5a and after, the hints (M20), release 5.
 
