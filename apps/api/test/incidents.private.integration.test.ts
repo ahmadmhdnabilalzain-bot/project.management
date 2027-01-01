@@ -5,9 +5,12 @@
  */
 import { incidentDetailSchema } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { RequestScope } from '../src/platform/database/scope-transaction.js';
 import {
   adviser,
+  appDatabase,
   colleague,
   company,
   developer,
@@ -183,5 +186,128 @@ describe('what is stored', () => {
     for (const value of ['Qzx', 'Wvk', 'Nowhere', 'first_aid']) {
       expect(everything).not.toContain(value);
     }
+  });
+});
+
+describe('in the database, under the application’s login', () => {
+  /** The employer’s scope, with one thing changed at a time. */
+  const scope = (changes: Partial<RequestScope> = {}): RequestScope => ({
+    tenantId: TENANT,
+    projectId: PROJECT,
+    partyOrgId: employer.organisationId,
+    participantId: employer.participantId,
+    principalKeys: [`participant:${employer.participantId}`, `user:${employer.userId}`],
+    ...changes,
+  });
+  const withoutParticipant = (): RequestScope => {
+    const { participantId: _, ...rest } = scope();
+    return rest;
+  };
+  const TABLES = ['incident_persons', 'incident_medical', 'incident_private_access'] as const;
+  const rows = (as: RequestScope, caseId: string, table: (typeof TABLES)[number]) =>
+    appDatabase().withScope(as, async (tx) => {
+      const found = await tx.execute(
+        sql`select 1 from ${sql.identifier(table)} where case_id = ${caseId}::uuid`,
+      );
+      return found.rows.length;
+    });
+  /** Rows of each of the three tables, in the order above. */
+  const seen = (as: RequestScope, caseId: string) =>
+    Promise.all(TABLES.map((table) => rows(as, caseId, table)));
+  /** A case with both private records, so each table has something to hide. */
+  const recordedCase = async () => {
+    const at = await injured();
+    await recorded(employer, `${at}/person`, PERSON);
+    await recorded(employerManager, `${at}/medical`, MEDICAL);
+    return at;
+  };
+  const call = (as: RequestScope, caseId: string) =>
+    appDatabase().withScope(as, (tx) =>
+      tx.execute(
+        sql`select hse_record_incident_person(${caseId}::uuid, 'person',
+              ${JSON.stringify({ id: randomUUID(), fullName: 'eA==' })}::jsonb)`,
+      ),
+    );
+  const sqlState = async (work: Promise<unknown>) =>
+    work.then(
+      () => 'done',
+      (error: { cause?: { code?: string } }) => error.cause?.code,
+    );
+
+  const caseOf = (at: string) => at.split('/').at(-1) ?? '';
+
+  it('gives the rows to the holder’s named key and to nobody else', async () => {
+    const id = caseOf(await recordedCase());
+    expect(await seen(scope(), id)).toEqual([1, 1, 2]);
+    expect(await seen(scope({ principalKeys: [] }), id)).toEqual([0, 0, 0]);
+    // Another company that forges the employer’s key still reads nothing.
+    expect(await seen(scope({ partyOrgId: holder.organisationId }), id)).toEqual([0, 0, 0]);
+    expect(await seen(scope({ projectId: randomUUID() }), id)).toEqual([0, 0, 0]);
+  });
+
+  it('keeps another company out even if an access row names it', async () => {
+    const id = caseOf(await recordedCase());
+    // No code writes such a row: the owner policy is the layer behind the function.
+    for (const kind of ['identity', 'medical']) {
+      await run(
+        `insert into incident_private_access (tenant_id, project_id, incident_id, case_id,
+           owner_org_id, scope, principal_key, basis, granted_by)
+         select tenant_id, project_id, incident_id, case_id, $2, $3, $4, 'grant', $5
+           from incident_persons where case_id = $1`,
+        [id, bystander.organisationId, kind, `user:${bystander.userId}`, bystander.userId],
+      );
+    }
+    const theirs = scope({
+      partyOrgId: bystander.organisationId,
+      participantId: bystander.participantId,
+      principalKeys: [`user:${bystander.userId}`],
+    });
+    expect(await seen(theirs, id)).toEqual([0, 0, 2]);
+  });
+
+  it('refuses every write that does not come from the function', async () => {
+    const at = await injured();
+    const insert = appDatabase().withScope(scope(), (tx) =>
+      tx.execute(
+        sql`insert into incident_private_access (tenant_id, project_id, incident_id, case_id,
+              owner_org_id, scope, principal_key, basis, granted_by)
+            values (${TENANT}, ${PROJECT}, ${at.split('/')[2]}::uuid, ${caseOf(at)}::uuid,
+              ${employer.organisationId}, 'identity', ${`user:${employer.userId}`}, 'grant',
+              ${employer.userId})`,
+      ),
+    );
+    expect(await sqlState(insert)).toBe('42501');
+  });
+
+  it('runs the function with a pinned search path, for the application alone', async () => {
+    const { rows: found } = await run(
+      `select proconfig, has_function_privilege('public', oid, 'execute') as anyone
+         from pg_proc where proname = 'hse_record_incident_person'`,
+    );
+    expect(found).toEqual([{ proconfig: ['search_path=pg_catalog, pg_temp'], anyone: false }]);
+  });
+
+  it('lets the function write for the holder alone, reading the holder from the rows', async () => {
+    const at = await injured();
+    const asAnother = scope({
+      partyOrgId: holder.organisationId,
+      participantId: holder.participantId,
+      principalKeys: [`participant:${holder.participantId}`, `user:${holder.userId}`],
+    });
+    expect(await sqlState(call(asAnother, caseOf(at)))).toBe('PH404');
+    expect(await sqlState(call(scope({ participantId: holder.participantId }), caseOf(at)))).toBe(
+      'PH404',
+    );
+    // Each check alone: the company, then the caller’s own participant key.
+    expect(await sqlState(call(scope({ partyOrgId: holder.organisationId }), caseOf(at)))).toBe(
+      'PH404',
+    );
+    expect(
+      await sqlState(call(scope({ principalKeys: [`user:${employer.userId}`] }), caseOf(at))),
+    ).toBe('PH404');
+    expect(await sqlState(call(scope({ principalKeys: [] }), caseOf(at)))).toBe('PH404');
+    expect(await sqlState(call(withoutParticipant(), caseOf(at)))).toBe('PH403');
+    expect(await sqlState(call(scope(), randomUUID()))).toBe('PH404');
+    expect(await sqlState(call(scope(), caseOf(at)))).toBe('done');
   });
 });
