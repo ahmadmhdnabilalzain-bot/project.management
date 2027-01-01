@@ -46,6 +46,7 @@ describe('the list of record types without dimensions', () => {
       'schedule:import',
       'schedule:edit',
       'schedule:baseline',
+      'schedule:assign_owner',
       'baseline:approve',
       'baseline:acknowledge',
     ],

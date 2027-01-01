@@ -88,11 +88,13 @@ export async function stopProgrammeApp(): Promise<void> {
   await fixture.stop();
 }
 
-export async function signedIn(party: Party): Promise<Browser> {
+export async function signedInAs(person: Person): Promise<Browser> {
   const browser = new Browser(app);
-  await browser.signIn(people[party].subject);
+  await browser.signIn(person.subject);
   return browser;
 }
+
+export const signedIn = (party: Party): Promise<Browser> => signedInAs(people[party]);
 
 export const send = (
   browser: Browser,
