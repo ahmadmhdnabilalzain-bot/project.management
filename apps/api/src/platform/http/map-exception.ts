@@ -234,6 +234,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.programmeOutOfRange]: 'Dates Out Of Range',
   [PROBLEM_CODES.programmeTooLarge]: 'Programme Too Large',
   [PROBLEM_CODES.programmeFileCannotHold]: 'Programme File Cannot Hold',
+  [PROBLEM_CODES.programmeFileUnusable]: 'Programme File Unusable',
   [PROBLEM_CODES.baselineImportInvalid]: 'Programme File Has Faults',
   [PROBLEM_CODES.baselineImportFileUnusable]: 'Programme File Cannot Be Read',
   [PROBLEM_CODES.baselineImportCommitted]: 'Import Already Committed',

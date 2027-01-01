@@ -8,36 +8,21 @@ import {
   createProgrammeSchema,
   getProgrammeRoute,
   type Programme,
-  type ProgrammeReceipt,
-  type RouteContract,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import { Database } from '../../platform/database/database.js';
-import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
-import {
-  fingerprintRequest,
-  IDEMPOTENCY_KEY_HEADER,
-  IdempotencyService,
-  parseIdempotencyKey,
-} from '../../platform/idempotency/index.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { planResource } from '../progress/plan.resource.js';
 import { callerOf } from './programme.caller.js';
-import { type ProgrammeCaller, ProgrammeService } from './programme.service.js';
+import { runProgrammeCommand } from './programme.commands.js';
+import { ProgrammeService } from './programme.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
-
-interface Command {
-  readonly route: RouteContract;
-  readonly status: 200 | 201;
-  /** What makes two requests the same one: the body, and the version it was written against. */
-  readonly body: unknown;
-  readonly work: (tx: TenantTransaction, caller: ProgrammeCaller) => Promise<ProgrammeReceipt>;
-}
 
 /**
  * HTTP transport of the programme. It is the main contractor's, like the baseline: the same
@@ -74,11 +59,15 @@ export class ProgrammeController {
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(createProgrammeSchema)) body: CreateProgramme,
   ): Promise<unknown> {
-    return this.run(request, reply, projectId, {
+    return runProgrammeCommand(this.idempotency, request, reply, {
       route: createProgrammeRoute,
       status: 201,
+      params: { projectId },
       body,
-      work: (tx, caller) => this.service.create(tx, caller, projectId, body),
+      work: async (tx, caller) => {
+        const receipt = await this.service.create(tx, caller, projectId, body);
+        return { body: receipt, rowVersion: receipt.rowVersion };
+      },
     });
   }
 
@@ -92,52 +81,15 @@ export class ProgrammeController {
     @Body(new ZodValidationPipe(changeProgrammeSchema)) body: ChangeProgramme,
   ): Promise<unknown> {
     const version = parseIfMatch(ifMatch);
-    return this.run(request, reply, projectId, {
+    return runProgrammeCommand(this.idempotency, request, reply, {
       route: changeProgrammeRoute,
       status: 200,
+      params: { projectId },
       body: { version, change: body },
-      work: (tx, caller) => this.service.change(tx, caller, projectId, version, body),
+      work: async (tx, caller) => {
+        const receipt = await this.service.change(tx, caller, projectId, version, body);
+        return { body: receipt, rowVersion: receipt.rowVersion };
+      },
     });
-  }
-
-  /** One idempotent command: key, fingerprint, replay, and one transaction around the work. */
-  private async run(
-    request: FastifyRequest,
-    reply: FastifyReply,
-    projectId: string,
-    command: Command,
-  ): Promise<unknown> {
-    const caller = callerOf(request);
-    const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
-    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
-    const { response, replayed } = await this.idempotency.execute(
-      {
-        tenantId: caller.tenantId,
-        userId: caller.userId,
-        projectId,
-        key,
-        fingerprint: fingerprintRequest({
-          method: 'POST',
-          routeTemplate: command.route.path,
-          pathParams: { projectId },
-          body: command.body,
-        }),
-      },
-      async (tx) => {
-        const receipt = await command.work(tx, caller);
-        return {
-          status: command.status,
-          headers: {
-            'content-type': 'application/json',
-            etag: formatRowVersionEtag(receipt.rowVersion),
-          },
-          body: receipt,
-        };
-      },
-    );
-    reply.status(response.status);
-    reply.headers(response.headers);
-    if (replayed) reply.header('idempotent-replayed', 'true');
-    return response.body;
   }
 }

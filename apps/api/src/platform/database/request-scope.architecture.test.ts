@@ -137,6 +137,10 @@ const WITH_SCOPE_CALLERS = [
   // therefore checked that the organisation takes part before the read service runs.
   // The programme: one project's, opened by its controller for the read; the route has already
   // decided that the caller may see it.
+  // Reads one import and its file of one project, behind `schedule:import`.
+  'modules/programme/import.controller.ts',
+  // The same, to tell whose file it is before an attachment is taken or given.
+  'modules/programme/import.files.ts',
   'modules/programme/programme-export.controller.ts',
   'modules/programme/programme.controller.ts',
   'modules/progress/baseline/baseline.controller.ts',

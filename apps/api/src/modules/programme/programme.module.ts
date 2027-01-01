@@ -1,8 +1,15 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { ProjectCalendarRepository } from '../../platform/calendar/index.js';
+import { Database } from '../../platform/database/database.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { ProgressRepository } from '../progress/progress.repository.js';
+import { ProgrammeImportController } from './import.controller.js';
+import { programmeImportAttachments } from './import.files.js';
+import { ProgrammeImportRepository } from './import.repository.js';
+import { ProgrammeImportService } from './import.service.js';
 import { ProgrammeExportController } from './programme-export.controller.js';
 import { ProgrammeController } from './programme.controller.js';
 import { ProgrammeRepository } from './programme.repository.js';
@@ -10,9 +17,19 @@ import { ProgrammeService } from './programme.service.js';
 
 /** The programme written in the app (design programme.md). */
 @Module({
-  imports: [IdempotencyModule],
-  controllers: [ProgrammeController, ProgrammeExportController],
+  imports: [AttachmentsModule, IdempotencyModule],
+  controllers: [ProgrammeController, ProgrammeExportController, ProgrammeImportController],
   providers: [
+    ProgrammeImportRepository,
+    {
+      provide: ProgrammeImportService,
+      inject: [ProgrammeImportRepository, ProgrammeService, AuditWriter],
+      useFactory: (
+        imports: ProgrammeImportRepository,
+        programmes: ProgrammeService,
+        audit: AuditWriter,
+      ) => new ProgrammeImportService({ imports, programmes, audit }),
+    },
     {
       provide: ProgrammeService,
       inject: [AuditWriter],
@@ -26,4 +43,16 @@ import { ProgrammeService } from './programme.service.js';
     },
   ],
 })
-export class ProgrammeModule {}
+export class ProgrammeModule implements OnModuleInit {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(ProgrammeImportRepository) private readonly imports: ProgrammeImportRepository,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.attachable.register(
+      programmeImportAttachments(this.database, this.imports, new ProgressRepository()),
+    );
+  }
+}

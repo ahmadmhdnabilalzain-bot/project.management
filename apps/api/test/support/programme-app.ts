@@ -8,6 +8,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './auth-session-harness.js';
+import { ObjectStorage } from '../../src/platform/storage/object-storage.js';
 import { type MigratedPostgres, startMigratedPostgres } from './migrated-postgres.js';
 import { type Person, seatsOn } from './seats.js';
 
@@ -86,6 +87,9 @@ export async function stopProgrammeApp(): Promise<void> {
   await closeAuthApps();
   await fixture.stop();
 }
+
+/** The running application's object storage, for a test to stand in for its bytes. */
+export const storage = (): ObjectStorage => app.app.get(ObjectStorage);
 
 export async function signedIn(party: Party): Promise<Browser> {
   const browser = new Browser(app);

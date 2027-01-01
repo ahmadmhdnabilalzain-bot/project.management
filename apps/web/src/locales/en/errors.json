@@ -173,6 +173,7 @@
     "PROGRAMME_CALENDAR_IN_USE": "An activity still uses this calendar.",
     "PROGRAMME_OUT_OF_RANGE": "The dates run too far ahead. Check the durations, lags and calendars.",
     "PROGRAMME_TOO_LARGE": "The programme has too many activities or links.",
+    "PROGRAMME_FILE_UNUSABLE": "This file cannot be used. Attach a file that has passed the virus scan to a new import.",
     "PROGRAMME_FILE_CANNOT_HOLD": "This file format cannot hold the programme. Try the other format.",
     "BASELINE_IMPORT_INVALID": "The programme file has faults. Read the report, correct the file and upload it again.",
     "BASELINE_IMPORT_FILE_UNUSABLE": "The file cannot be read yet, or it is not the file that was checked. Upload it and check it again.",

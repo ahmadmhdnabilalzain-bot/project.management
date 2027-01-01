@@ -1,0 +1,110 @@
+/** Bringing a Primavera or Project file into the programme, and taking it out again. */
+import { z } from 'zod';
+import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
+import { defineRoute, type ResponseContract } from '../route-contract.js';
+
+export const PROGRAMME_FILE_FORMATS = ['xer', 'xml'] as const;
+
+export const createProgrammeImportSchema = z.strictObject({
+  format: z.enum(PROGRAMME_FILE_FORMATS),
+});
+
+export const applyProgrammeImportSchema = z.strictObject({
+  attachmentId: z.uuid(),
+  /** Where an activity goes whose breakdown in the file matches no node of the project. */
+  defaultWbsNodeId: z.uuid(),
+});
+
+/** Places and codes only: nothing read from the file is repeated, but an id or an activity code. */
+export const programmeImportReportSchema = z.object({
+  activities: z.int().min(0),
+  links: z.int().min(0),
+  /** Why the programme as a whole was refused, as a problem code. */
+  refusal: z.string().nullable(),
+  faults: z.array(z.object({ table: z.string(), ref: z.string(), field: z.string() })),
+  warnings: z.array(z.object({ code: z.string(), ref: z.string() })),
+});
+
+export const programmeImportSchema = z.object({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  format: z.enum(PROGRAMME_FILE_FORMATS),
+  /** `invalid`: nothing was changed; another file may be attached and applied. */
+  status: z.enum(['awaiting_file', 'invalid', 'applied']),
+  report: programmeImportReportSchema.nullable(),
+});
+
+export type CreateProgrammeImport = z.infer<typeof createProgrammeImportSchema>;
+export type ApplyProgrammeImport = z.infer<typeof applyProgrammeImportSchema>;
+export type ProgrammeImportReport = z.infer<typeof programmeImportReportSchema>;
+export type ProgrammeImport = z.infer<typeof programmeImportSchema>;
+
+const BASE = '/v1/projects/{projectId}/programme/imports';
+const problem = (description: string): ResponseContract => ({
+  description,
+  schema: problemDetailsSchema,
+  contentType: PROBLEM_CONTENT_TYPE,
+});
+const problems = {
+  401: problem('Authentication required.'),
+  403: problem('The caller may not do this.'),
+  404: problem('The project, its programme or the import does not exist for the caller.'),
+  422: problem('A rule refused the request; see `code`.'),
+};
+const stored = { description: 'The import.', schema: programmeImportSchema };
+
+export const createProgrammeImportRoute = defineRoute({
+  operationId: 'createProgrammeImport',
+  method: 'post',
+  path: BASE,
+  summary: 'Open an import; the file is then attached to it as `text/plain`',
+  tags: ['programme'],
+  responses: { 201: stored, ...problems },
+});
+
+export const getProgrammeImportRoute = defineRoute({
+  operationId: 'getProgrammeImport',
+  method: 'get',
+  path: `${BASE}/{importId}`,
+  summary: 'An import and its report',
+  tags: ['programme'],
+  responses: { 200: stored, ...problems },
+});
+
+export const applyProgrammeImportRoute = defineRoute({
+  operationId: 'applyProgrammeImport',
+  method: 'post',
+  path: `${BASE}/{importId}/apply`,
+  summary:
+    'Replace the programme with the attached file, or say why not (`If-Match`, `Idempotency-Key`)',
+  tags: ['programme'],
+  responses: {
+    200: stored,
+    ...problems,
+    409: problem('`STALE_VERSION`, or the same `Idempotency-Key` is in progress.'),
+    428: problem('`If-Match` is missing.'),
+  },
+});
+
+export const exportImportedProgrammeRoute = defineRoute({
+  operationId: 'exportImportedProgramme',
+  method: 'get',
+  path: `${BASE}/{importId}/export`,
+  summary: 'The imported file with the changes made since, everything else as it came',
+  tags: ['programme'],
+  responses: {
+    200: {
+      description: 'The file, in the format it was imported in.',
+      schema: z.string(),
+      contentType: 'application/octet-stream',
+    },
+    ...problems,
+  },
+});
+
+export const PROGRAMME_IMPORT_ROUTES = [
+  createProgrammeImportRoute,
+  getProgrammeImportRoute,
+  applyProgrammeImportRoute,
+  exportImportedProgrammeRoute,
+] as const;

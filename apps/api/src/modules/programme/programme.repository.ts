@@ -96,7 +96,7 @@ export class ProgrammeRepository {
         nameEn: wbsNodes.nameEn,
       })
       .from(wbsNodes)
-      .where(eq(wbsNodes.projectId, projectId))
+      .where(and(eq(wbsNodes.projectId, projectId), isNull(wbsNodes.deletedAt)))
       .orderBy(asc(wbsNodes.depth), asc(wbsNodes.sortOrder), asc(wbsNodes.code));
   }
 

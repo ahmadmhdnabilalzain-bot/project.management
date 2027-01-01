@@ -254,6 +254,7 @@ export const PROBLEM_CODES = {
   /** 422: more activities or links than a programme may hold. */
   programmeTooLarge: 'PROGRAMME_TOO_LARGE',
   programmeFileCannotHold: 'PROGRAMME_FILE_CANNOT_HOLD',
+  programmeFileUnusable: 'PROGRAMME_FILE_UNUSABLE',
   /** 422: the programme file has faults; the import report lists them. */
   baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
   /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */

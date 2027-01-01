@@ -53,6 +53,15 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'programme_activity.name_ar': { guardedBy: 'programmeActivityInputSchema.nameAr' },
   'programme_activity.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
   'programme_activity.status': { notFreeText: 'CHECK list' },
+  'programme_import.format': { notFreeText: 'CHECK list' },
+  'programme_import.status': { notFreeText: 'CHECK list' },
+  'programme_import.report': {
+    guardedBy:
+      'fromFileProgramme and shownRef: a file value is repeated only if it passes the code schema',
+  },
+  'programme_import.mapping': {
+    notFreeText: 'ids, file ids matching FILE_KEY and dates, written by the server',
+  },
   'programme_link.type': { notFreeText: 'CHECK list' },
   'progress_entry.correction_reason': {
     guardedBy: 'recordProgressEntrySchema.correctionReason',

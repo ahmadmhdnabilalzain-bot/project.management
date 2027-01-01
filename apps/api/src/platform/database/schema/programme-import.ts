@@ -1,0 +1,57 @@
+/** One uploaded programme file, what came of it, and what an export needs to write it back. */
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { projectScopePolicy } from './progress-scope.js';
+import { projects } from './projects.js';
+import { users } from './users.js';
+
+export const programmeImport = pgTable(
+  'programme_import',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    id: uuid('id').notNull().defaultRandom(),
+    format: text('format').notNull(),
+    status: text('status').notNull().default('awaiting_file'),
+    attachmentId: uuid('attachment_id'),
+    report: jsonb('report'),
+    /** The file's ids of what was imported, and the dates it had then. Written by the server. */
+    mapping: jsonb('mapping'),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    rowVersion: integer('row_version').notNull().default(1),
+  },
+  (table) => [
+    primaryKey({
+      name: 'programme_import_pk',
+      columns: [table.tenantId, table.projectId, table.id],
+    }),
+    foreignKey({
+      name: 'programme_import_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'programme_import_author_fk',
+      columns: [table.tenantId, table.createdBy],
+      foreignColumns: [users.tenantId, users.id],
+    }).onDelete('restrict'),
+    check('programme_import_format', sql`${table.format} in ('xer', 'xml')`),
+    check(
+      'programme_import_status',
+      sql`${table.status} in ('awaiting_file', 'invalid', 'applied')`,
+    ),
+    check('programme_import_report_size', sql`octet_length(${table.report}::text) <= 262144`),
+    projectScopePolicy(table),
+  ],
+).enableRLS();

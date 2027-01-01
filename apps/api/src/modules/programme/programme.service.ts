@@ -8,7 +8,9 @@ import type {
   CreateProgramme,
   Programme,
   ProgrammeActivity,
+  ProgrammeActivityInput,
   ProgrammeCalendar,
+  ProgrammeLink,
   ProgrammeReceipt,
 } from '@pm/contracts';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -32,6 +34,18 @@ export interface ProgrammeDeps {
   readonly calendars: ProjectCalendarRepository;
   readonly participants: Pick<ProgressRepository, 'participation'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+}
+
+interface Loaded {
+  readonly state: ProgrammeState;
+  readonly stored: ReadonlyMap<string, ProgrammeActivity>;
+}
+
+export interface ProgrammeContent {
+  readonly settings: ProgrammeState['settings'];
+  readonly calendars: ProgrammeCalendar[];
+  readonly activities: ProgrammeActivityInput[];
+  readonly links: ProgrammeLink[];
 }
 
 export class ProgrammeService {
@@ -100,9 +114,55 @@ export class ProgrammeService {
     await this.assertMayWrite(tx, caller, projectId);
     const row = await this.require(tx, projectId, true);
     assertRowVersionMatches(expectedVersion, row.rowVersion);
-    const { state, stored } = await this.load(tx, projectId, row);
     await this.assertReferences(tx, projectId, change);
-    const next = applyChange(state, change);
+    const loaded = await this.load(tx, projectId, row);
+    const next = applyChange(loaded.state, change);
+    const saved = await this.store(tx, caller, projectId, row, loaded, next);
+    return { projectId, rowVersion: saved.rowVersion, projectFinish: saved.projectFinish };
+  }
+
+  /** Everything the programme holds is replaced, by an import. */
+  async replace(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+    expectedVersion: number,
+    content: ProgrammeContent,
+  ) {
+    await this.assertMayWrite(tx, caller, projectId);
+    const row = await this.require(tx, projectId, true);
+    assertRowVersionMatches(expectedVersion, row.rowVersion);
+    const loaded = await this.load(tx, projectId, row);
+    const next = applyChange(loaded.state, {
+      removeActivityIds: [...loaded.state.activities.keys()],
+      removeCalendarIds: [...loaded.state.calendars.keys()],
+      upsertCalendars: content.calendars,
+      upsertActivities: content.activities,
+      upsertLinks: content.links,
+      settings: content.settings,
+    });
+    return this.store(tx, caller, projectId, row, loaded, next);
+  }
+
+  async nodes(tx: TenantTransaction, projectId: string) {
+    return this.deps.repository.nodeNames(tx, projectId);
+  }
+
+  async assertNode(tx: TenantTransaction, projectId: string, nodeId: string): Promise<void> {
+    if (!(await this.deps.repository.knownNodes(tx, projectId, [nodeId])).has(nodeId)) {
+      throw new ProgrammeError('referenceInvalid', 'Unknown WBS node.');
+    }
+  }
+
+  /** Calculates first: a refusal is thrown before anything is written. */
+  private async store(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+    row: ProgrammeRow,
+    { state, stored }: Loaded,
+    next: ProgrammeState,
+  ) {
     const calculated = calculate(next);
     const receipt = {
       projectId,
@@ -123,14 +183,10 @@ export class ProgrammeService {
       links: next.links.size,
       projectFinish: receipt.projectFinish,
     });
-    return receipt;
+    return { ...receipt, activities: calculated.activities };
   }
 
-  private async load(
-    tx: TenantTransaction,
-    projectId: string,
-    row: ProgrammeRow,
-  ): Promise<{ state: ProgrammeState; stored: ReadonlyMap<string, ProgrammeActivity> }> {
+  private async load(tx: TenantTransaction, projectId: string, row: ProgrammeRow): Promise<Loaded> {
     const { repository } = this.deps;
     const calendars = await this.calendarsOf(tx, projectId);
     const activities = await repository.activities(tx, projectId);
@@ -237,7 +293,7 @@ export class ProgrammeService {
   }
 
   /** RULINGS §15: a suspended party reads and does not write. */
-  private async assertMayWrite(
+  async assertMayWrite(
     tx: TenantTransaction,
     caller: ProgrammeCaller,
     projectId: string,
