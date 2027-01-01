@@ -154,6 +154,12 @@ const WITH_SCOPE_CALLERS = [
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
   'modules/signatures/services/step-challenge.commands.ts',
+  // Meeting actions (class GRT): each binds the route's project and the principal's company, or the
+  // seat built for a notification reader. The flag's recipients read as the company that flagged.
+  'modules/site/actions/action-attachments.ts',
+  'modules/site/actions/action.describe.ts',
+  'modules/site/actions/action.notifications.ts',
+  'modules/site/actions/actions.service.ts',
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
@@ -286,6 +292,10 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.service.ts',
   'modules/attachments/attachment.waiting.ts',
   'modules/attachments/parent-record-access.policy.ts',
+  // Meeting actions: the principal's company, or the acting company of the event.
+  'modules/site/actions/action-attachments.ts',
+  'modules/site/actions/action.notifications.ts',
+  'modules/site/actions/actions.service.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   // The nightly job binds each company of the installation in turn, from the participants table.
   'modules/site/meetings/meeting-generation.ts',
