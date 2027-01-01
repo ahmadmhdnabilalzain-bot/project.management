@@ -209,5 +209,6 @@ export {
   closeoutItemRoundFile,
   handoverAttestation,
   handoverSettings,
+  closeoutDueRequest,
   closeoutWaiver,
 } from '../../../modules/handover/persistence/schema.js';

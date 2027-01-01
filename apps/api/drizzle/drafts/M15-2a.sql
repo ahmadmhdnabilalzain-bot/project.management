@@ -83,3 +83,36 @@ CREATE TRIGGER "closeout_item_round_keep_decision" BEFORE UPDATE ON "closeout_it
 FOR EACH ROW WHEN (OLD.outcome <> 'pending') EXECUTE FUNCTION "closeout_keep_decision"();--> statement-breakpoint
 CREATE TRIGGER "closeout_waiver_keep_decision" BEFORE UPDATE ON "closeout_waiver"
 FOR EACH ROW WHEN (OLD.outcome <> 'pending') EXECUTE FUNCTION "closeout_keep_decision"();
+--> statement-breakpoint
+CREATE TABLE "closeout_due_request" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"item_id" uuid NOT NULL,
+	"due_on" date NOT NULL,
+	"reason" text NOT NULL,
+	"requested_by" uuid NOT NULL,
+	"requested_org_id" uuid NOT NULL,
+	"requested_at" timestamp with time zone NOT NULL,
+	"outcome" text DEFAULT 'pending' NOT NULL,
+	"decided_at" timestamp with time zone,
+	"review_instance_id" uuid,
+	CONSTRAINT "closeout_due_request_outcome_valid" CHECK ("closeout_due_request"."outcome" in ('pending', 'approved', 'rejected', 'withdrawn')),
+	CONSTRAINT "closeout_due_request_reason_present" CHECK (btrim("closeout_due_request"."reason") <> '')
+);
+--> statement-breakpoint
+ALTER TABLE "closeout_due_request" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "closeout_due_request" ADD CONSTRAINT "closeout_due_request_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "closeout_due_request" ADD CONSTRAINT "closeout_due_request_item_fk" FOREIGN KEY ("tenant_id","project_id","item_id") REFERENCES "public"."closeout_item"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "closeout_due_request" ADD CONSTRAINT "closeout_due_request_company_fk" FOREIGN KEY ("tenant_id","requested_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "closeout_due_request_item_idx" ON "closeout_due_request" USING btree ("tenant_id","project_id","item_id");--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "closeout_due_request" AS PERMISSIVE FOR ALL TO "pm_app" USING ("closeout_due_request"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "closeout_due_request"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("closeout_due_request"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "closeout_due_request"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "closeout_due_request" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "closeout_due_request" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "closeout_due_request" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+ALTER TABLE "closeout_due_request" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+GRANT SELECT, INSERT ON "closeout_due_request" TO "pm_app";--> statement-breakpoint
+CREATE UNIQUE INDEX "closeout_due_request_one_pending_uq" ON "closeout_due_request" USING btree ("tenant_id","item_id") WHERE "closeout_due_request"."outcome" = 'pending';--> statement-breakpoint
+GRANT UPDATE ("outcome", "decided_at", "review_instance_id") ON "closeout_due_request" TO "pm_app";--> statement-breakpoint
+CREATE TRIGGER "closeout_due_request_keep_decision" BEFORE UPDATE ON "closeout_due_request"
+FOR EACH ROW WHEN (OLD.outcome <> 'pending') EXECUTE FUNCTION "closeout_keep_decision"();

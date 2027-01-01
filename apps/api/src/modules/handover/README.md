@@ -19,6 +19,9 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 
 ## Rules that hold
 
+- A provider does not move its own due date: it asks (`due-date-requests`), and the item's
+  reviewer decides on the approval engine (`04.closeout_due_date`). A submission, a moved date, a
+  changed provider, an item set aside or a waiver request withdraws a request that waits.
 - Subcontractors and suppliers have no login (L-061). The main contractor provides their items and
   names them on the record.
 - A submission is history. The application login can write only its outcome, and cannot delete a

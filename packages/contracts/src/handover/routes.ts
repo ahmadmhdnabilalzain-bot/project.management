@@ -179,6 +179,15 @@ export const requestCloseoutWaiverRoute = defineRoute({
   responses: { 201: item, ...writeProblems },
 });
 
+export const requestCloseoutDueDateRoute = defineRoute({
+  operationId: 'requestCloseoutDueDate',
+  method: 'post',
+  path: `${ITEM}/due-date-requests`,
+  summary: 'The provider asks the reviewer for a new due date, with a reason',
+  tags,
+  responses: { 201: item, ...writeProblems },
+});
+
 export const reopenCloseoutItemRoute = defineRoute({
   operationId: 'reopenCloseoutItem',
   method: 'post',
