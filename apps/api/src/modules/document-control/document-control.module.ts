@@ -36,7 +36,12 @@ import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
 import { RfiRepository } from './rfis/rfi.repository.js';
 import { RfiService } from './rfis/rfi.service.js';
+import {
+  AsBuiltDrawings,
+  AsBuiltDrawingsModule,
+} from '../../platform/as-built/as-built-drawings.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { asBuiltDrawingSource } from './register/as-built.source.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
 import { pinHooks } from './pins/pin-hooks.js';
 import { PinController } from './pins/pins.controller.js';
@@ -102,6 +107,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     IdempotencyModule,
     MoneyGuardModule,
     ProjectStructureModule,
+    AsBuiltDrawingsModule,
     PinSourcesModule,
     SigningModule,
     WorkflowModule,
@@ -540,9 +546,11 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
   ) {}
 
   onModuleInit(): void {
+    this.asBuilt.provide(asBuiltDrawingSource);
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));

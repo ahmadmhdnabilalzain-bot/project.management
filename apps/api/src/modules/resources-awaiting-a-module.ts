@@ -27,7 +27,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   camp
   cashflow_forecast
   client_decision
-  closeout
   cobie
   code_basis
   commitment
@@ -123,7 +122,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   tc
   tender
   timesheet
-  toc
   tp
   trn
   user_session

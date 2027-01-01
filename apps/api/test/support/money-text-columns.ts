@@ -14,6 +14,35 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'closeout_item.category': { notFreeText: 'CHECK list' },
+  'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
+  'closeout_item.not_applicable_reason': {
+    guardedBy: 'CloseoutItemService.setApplicability: MoneyGuard.checkAll',
+  },
+  'closeout_item.ref': { notFreeText: 'issued by NumberingService' },
+  'closeout_item.standard_key': { notFreeText: 'a key of the standard list in code' },
+  'closeout_item.status': { notFreeText: 'CHECK list' },
+  'closeout_item.system_label': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_ar': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_en': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.manifest_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'closeout_item_round.note': {
+    guardedBy: 'CloseoutSubmissionService.submit: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.outcome': { notFreeText: 'CHECK list' },
+  'closeout_item_round_file.name': {
+    notFreeText: 'copied from a guarded file name, or a drawing number and revision',
+  },
+  'handover_attestation.kind': { notFreeText: 'CHECK list' },
+  'handover_attestation.reason': {
+    guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
+  },
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
