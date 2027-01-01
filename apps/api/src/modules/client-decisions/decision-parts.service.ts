@@ -10,6 +10,8 @@ import {
   type UpdateDecisionOptionRequest,
 } from '@pm/contracts';
 import { and, eq, ne } from 'drizzle-orm';
+import { retireUpload } from '../attachments/retire-upload.js';
+import type { UncheckedObject } from '../attachments/retired-objects.js';
 import {
   clientDecisionFiles,
   clientDecisionLinks,
@@ -165,16 +167,26 @@ export class DecisionPartsService {
     return this.decisions.touched(tx, target, 'client_decision.file_added', before);
   }
 
-  async removeFile(target: DecisionTarget, fileId: string): Promise<DecisionWithParts> {
-    return this.change(target, 'client_decision.file_removed', async (tx) => {
-      const removed = await tx
+  /**
+   * Takes a file off the decision and closes its upload: a file left without a role would hold the
+   * request back for good. Returns the stored objects to delete once this has committed.
+   */
+  async removeFile(
+    target: DecisionTarget,
+    fileId: string,
+  ): Promise<DecisionWithParts & { readonly retired: readonly UncheckedObject[] }> {
+    let retired: readonly UncheckedObject[] = [];
+    const result = await this.change(target, 'client_decision.file_removed', async (tx) => {
+      const [removed] = await tx
         .delete(clientDecisionFiles)
         .where(
           and(eq(clientDecisionFiles.decisionId, target.id), eq(clientDecisionFiles.id, fileId)),
         )
-        .returning({ id: clientDecisionFiles.id });
-      if (removed.length === 0) throw notFound();
+        .returning({ attachmentId: clientDecisionFiles.attachmentId });
+      if (removed === undefined) throw notFound();
+      retired = await retireUpload(tx, removed.attachmentId);
     });
+    return { ...result, retired };
   }
 
   private async change(

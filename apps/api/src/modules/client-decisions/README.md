@@ -14,11 +14,11 @@ their options, links and files, and their way to an answer through the approval 
 
 ## From a draft to an answer
 
-| Step | Who | File |
-| --- | --- | --- |
-| Send, send again, withdraw, replace | The company that asks | `decision-lifecycle.service.ts` |
-| Answer, ask for other options | The company asked | `decision-answering.service.ts` |
-| Who may answer, and what the answer writes | The engine | `decision.workflow.ts` |
+| Step                                       | Who                   | File                            |
+| ------------------------------------------ | --------------------- | ------------------------------- |
+| Send, send again, withdraw, replace        | The company that asks | `decision-lifecycle.service.ts` |
+| Answer, ask for other options              | The company asked     | `decision-answering.service.ts` |
+| Who may answer, and what the answer writes | The engine            | `decision.workflow.ts`          |
 
 - The approval chain is `02.client_decision`, one step (`decision-chain.ts`).
 - The engine's own decision route cannot name an option, so an approval through it
@@ -26,10 +26,10 @@ their options, links and files, and their way to an answer through the approval 
 - "Overdue" is not a state and not a stored mark: it is read from the due date.
 - Not built: the overdue blocker, reminders, and the pause for a question back.
 
-| Symptom | Where to look |
-| --- | --- |
-| `404` for a colleague of another company | Expected: they hold no grant on it. |
-| `422 DECISION_NOT_OPEN` | The decision is not in a state that allows this step. |
-| `422 DECISION_NO_ANSWERER` | Nobody of the company asked signs in with a role that decides. |
-| `409` on a step | The row version is old: read the decision again. |
-| `422 REFERENCE_INVALID` on a link | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |
+| Symptom                                  | Where to look                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `404` for a colleague of another company | Expected: they hold no grant on it.                                                                            |
+| `422 DECISION_NOT_OPEN`                  | The decision is not in a state that allows this step.                                                          |
+| `422 DECISION_NO_ANSWERER`               | Nobody of the company asked signs in with a role that decides.                                                 |
+| `409` on a step                          | The row version is old: read the decision again.                                                               |
+| `422 REFERENCE_INVALID` on a link        | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |

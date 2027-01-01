@@ -241,6 +241,35 @@ describe('what goes out with a decision', () => {
     await stepped('manager', id, 'submit');
   });
 
+  it('is not held back by a file that was taken off again', async () => {
+    const { id } = await ready();
+    const upload = await call('manager', 'POST', '/attachments', {
+      body: {
+        recordType: 'client_decision',
+        recordId: id,
+        filename: 'wrong-file.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 12,
+      },
+    });
+    const { attachment } = upload.json<{ attachment: { id: string } }>();
+    const placed = await call('manager', 'POST', `${BASE}/${id}/files`, {
+      body: { attachmentId: attachment.id, role: 'decision_support', containsPrices: false },
+    });
+    const [row] = placed.json<DecisionDetail>().files;
+
+    const removed = await call('manager', 'DELETE', `${BASE}/${id}/files/${row?.id}`);
+
+    expect(removed.statusCode, removed.body).toBe(200);
+    const listed = await call(
+      'manager',
+      'GET',
+      `/attachments?recordType=client_decision&recordId=${id}`,
+    );
+    expect(listed.json<{ items: unknown[] }>().items).toEqual([]);
+    await stepped('manager', id, 'submit');
+  });
+
   it('shows another company a file only once it has gone out with the decision', async () => {
     const { id } = await sent();
     await stepped('developer', id, 'return', { comment: 'Show a darker stone.' });

@@ -32,6 +32,7 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { RetiredObjects } from '../attachments/retired-objects.js';
 import { RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -77,6 +78,7 @@ export class DecisionController {
     @Inject(DecisionCommands) private readonly commands: DecisionCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(DECISION_CLOCK) private readonly clock: Clock,
+    @Inject(RetiredObjects) private readonly objects: RetiredObjects,
   ) {}
 
   @Route(createDecisionRoute)
@@ -258,7 +260,9 @@ export class DecisionController {
     @Param('fileId', idPipe) fileId: string,
   ): Promise<DecisionDetail> {
     const target = { ...scopeOf(request, projectId), id };
-    return this.detail(reply, target, await this.parts.removeFile(target, fileId));
+    const removed = await this.parts.removeFile(target, fileId);
+    await this.objects.discard(removed.retired);
+    return this.detail(reply, target, removed);
   }
 
   private detail(
