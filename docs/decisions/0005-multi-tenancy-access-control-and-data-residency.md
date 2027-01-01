@@ -1122,6 +1122,9 @@ Amendment 2 section 5), never to a `500`, and tests it with a suspended party.
   - The rule who may start a conversation with whom (L-055 j) is held in `@pm/policy` and again by a
     trigger on `chat_member`, which reads the caller from the settings. A test compares the two for
     every pair of party types.
+  - In a channel only its administrator adds another person, and only the founder or an
+    administrator makes an administrator. A direct message holds both its people from the start and
+    is not left. A new member row starts with nothing read, muted or left.
 - **Consequences:** an administrator with no seat in a conversation cannot read it. Support and
   legal access need their own reviewed route (retention and hold, a later slice). A person who
   moves to another company on the project loses their conversations, as the history was that

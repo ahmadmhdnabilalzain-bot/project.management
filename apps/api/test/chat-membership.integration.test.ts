@@ -126,7 +126,7 @@ async function outcome(work: Promise<unknown>): Promise<string> {
 }
 
 const REFUSED = 'chat_party_not_reachable';
-const RLS = '42501';
+const NOT_ADMIN = 'chat_member_not_admin';
 
 const visible = async (
   name: string,
@@ -237,19 +237,71 @@ describe('who may be admitted', () => {
     expect(found).toBe(expected);
   });
 
-  it('lets a contractor a consultant added reply, but not bring in the client', async () => {
+  it('lets a contractor a consultant added read, and shows both seats', async () => {
     const id = await channel('lead_consultant', ['main_contractor']);
 
     expect(await visible('main_contractor', id)).toEqual({ conversations: 1, members: 2 });
-    expect(
-      await outcome(
-        as('main_contractor', (tx) => insertMember(tx, 'main_contractor', id, 'developer')),
-      ),
-    ).toBe(REFUSED);
+  });
+
+  it('does not let a contractor who administers a channel bring in the client', async () => {
+    const id = await channel('main_contractor');
+
+    const add = as('main_contractor', (tx) => insertMember(tx, 'main_contractor', id, 'developer'));
+
+    expect(await outcome(add)).toBe(REFUSED);
+  });
+
+  it('does not let an ordinary member add anyone', async () => {
+    const id = await channel('lead_consultant', ['main_contractor']);
+
+    const add = as('main_contractor', (tx) =>
+      insertMember(tx, 'main_contractor', id, 'contractor_two'),
+    );
+
+    expect(await outcome(add)).toBe(NOT_ADMIN);
+  });
+
+  it('does not let anyone but a founder or an administrator make an administrator', async () => {
+    const id = await channel('lead_consultant', ['main_contractor']);
+    const asMember = as('main_contractor', (tx) =>
+      insertMember(tx, 'main_contractor', id, 'contractor_two', { role: 'admin' }),
+    );
+    const inDirect = as('pmc', async (tx) => {
+      const dm = randomUUID();
+      await insertConversation(tx, 'pmc', dm, pairOf('pmc', 'contractor_two'));
+      await insertMember(tx, 'pmc', dm, 'pmc', { role: 'admin' });
+      await insertMember(tx, 'pmc', dm, 'contractor_two');
+    });
+
+    expect(await outcome(asMember)).toBe(NOT_ADMIN);
+    expect(await outcome(inDirect)).toBe(NOT_ADMIN);
+  });
+
+  it.each([
+    ['as having left', sql`now(), 0, true, null`],
+    ['with messages marked read', sql`null, 9, true, null`],
+    ['with read receipts off', sql`null, 0, false, null`],
+    ['muted', sql`null, 0, true, now()`],
+  ])('refuses to add a person %s', async (_name, state) => {
+    const id = await channel('lead_consultant');
+
+    const add = as('lead_consultant', (tx) =>
+      tx.execute(sql`
+        insert into chat_member
+          (tenant_id, project_id, conversation_id, user_id, participant_id, added_by,
+           left_at, last_read_seq, receipts_visible, muted_until)
+        values (${TENANT}, ${PROJECT}, ${id}, ${who('main_contractor').userId},
+          ${who('main_contractor').participantId}, ${who('lead_consultant').userId}, ${state})`),
+    );
+
+    expect(await outcome(add)).toBe('chat_member_not_new');
   });
 
   it('does not let a contractor bring a client back who left', async () => {
-    const id = await channel('main_contractor', ['lead_consultant']);
+    const id = await channel('main_contractor');
+    await as('main_contractor', (tx) =>
+      insertMember(tx, 'main_contractor', id, 'lead_consultant', { role: 'admin' }),
+    );
     await as('lead_consultant', (tx) => insertMember(tx, 'lead_consultant', id, 'developer'));
     await as('developer', (tx) =>
       tx.execute(
@@ -273,7 +325,7 @@ describe('who may be admitted', () => {
       ['main_contractor', 'main_contractor'],
       ['main_contractor', 'contractor_two'],
     ] as const) {
-      expect(await outcome(as(by, (tx) => insertMember(tx, by, id, member)))).toBe(RLS);
+      expect(await outcome(as(by, (tx) => insertMember(tx, by, id, member)))).toBe(NOT_ADMIN);
     }
   });
 
@@ -284,7 +336,7 @@ describe('who may be admitted', () => {
       await insertMember(tx, 'lead_consultant', id, 'main_contractor');
     });
 
-    expect(await outcome(work)).toBe(RLS);
+    expect(await outcome(work)).toBe(NOT_ADMIN);
   });
 
   it('keeps a direct message to its two people', async () => {

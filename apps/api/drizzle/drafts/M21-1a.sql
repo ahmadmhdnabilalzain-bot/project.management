@@ -151,6 +151,9 @@ DECLARE
   caller_side text;
   admitted_side text;
   pair text;
+  conversation_kind text;
+  caller_administers boolean;
+  founding boolean;
 BEGIN
   SELECT public.chat_side_of(p.party_type) INTO caller_side
     FROM public.participants p
@@ -173,8 +176,40 @@ BEGIN
       USING ERRCODE = '42501', CONSTRAINT = 'chat_party_not_reachable';
   END IF;
 
-  SELECT c.dm_key INTO pair FROM public.chat_conversation c
+  SELECT c.dm_key, c.kind,
+         c.created_by = caller_user AND NEW.user_id = caller_user AND NOT EXISTS (
+           SELECT 1 FROM public.chat_member m
+            WHERE m.tenant_id = c.tenant_id AND m.conversation_id = c.id)
+    INTO pair, conversation_kind, founding
+    FROM public.chat_conversation c
    WHERE c.tenant_id = NEW.tenant_id AND c.project_id = NEW.project_id AND c.id = NEW.conversation_id;
+
+  -- A new row: who may write it, and what it may already say. A returning row keeps its own.
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.left_at IS NOT NULL OR NEW.last_read_seq <> 0 OR NOT NEW.receipts_visible
+       OR NEW.muted_until IS NOT NULL
+    THEN
+      RAISE EXCEPTION 'A new member starts with nothing read, muted or left'
+        USING ERRCODE = '23514', CONSTRAINT = 'chat_member_not_new';
+    END IF;
+    NEW.joined_at := now();
+    caller_administers := EXISTS (
+      SELECT 1 FROM public.chat_member m
+       WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
+         AND m.conversation_id = NEW.conversation_id AND m.user_id = caller_user
+         AND m.participant_id = caller_party AND m.role = 'admin' AND m.left_at IS NULL);
+    -- In a channel only its administrator adds; in a direct message the founder adds the other.
+    -- Only a channel has administrators.
+    IF (founding IS NOT TRUE AND conversation_kind IS DISTINCT FROM 'dm' AND NOT caller_administers)
+       OR (NEW.role = 'admin'
+           AND (conversation_kind IS DISTINCT FROM 'channel'
+                OR (founding IS NOT TRUE AND NOT caller_administers)))
+    THEN
+      RAISE EXCEPTION 'Only an administrator of the conversation does this'
+        USING ERRCODE = '42501', CONSTRAINT = 'chat_member_not_admin';
+    END IF;
+  END IF;
+
   IF pair IS NOT NULL AND NEW.user_id::text NOT IN (split_part(pair, ':', 1), split_part(pair, ':', 2))
   THEN
     RAISE EXCEPTION 'A direct message holds its two people only'
@@ -192,7 +227,7 @@ AS $$
 BEGIN
   IF (SELECT count(*) FROM public.chat_member m
        WHERE m.tenant_id = NEW.tenant_id AND m.project_id = NEW.project_id
-         AND m.conversation_id = NEW.id) <> 2
+         AND m.conversation_id = NEW.id AND m.left_at IS NULL) <> 2
   THEN
     RAISE EXCEPTION 'A direct message holds both its people'
       USING ERRCODE = '23514', CONSTRAINT = 'chat_dm_incomplete';
