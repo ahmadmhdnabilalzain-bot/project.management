@@ -173,6 +173,21 @@ describe('a question to the submitter', () => {
     await expect(answer(ids, 6)).rejects.toMatchObject({ status: 409 });
   });
 
+  it('refuses a question that carries an amount, and stores nothing', async () => {
+    const ids = await submitted();
+
+    await expect(
+      inScope(harness, actor.reviewer, (tx) =>
+        harness.engine.requestClarification(tx, {
+          ...ids,
+          actor: actor.reviewer,
+          comment: 'Is the extra AED 450 per square metre?',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'MONEY_IN_TEXT' });
+    expect(await openItems(ids)).toEqual([IDS.userReviewer]);
+  });
+
   it('refuses a second question past the limit and changes nothing', async () => {
     const ids = await submitted();
     await ask(ids, 1);

@@ -320,6 +320,13 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'workflow_step.reassignments': { guardedBy: 'WorkflowEngineService.reassign (moneyGuard)' },
   'grt_workflow_step.reassignments': { guardedBy: 'WorkflowEngineService.reassign (moneyGuard)' },
   'grt_workflow_decision.comment': { guardedBy: 'WorkflowEngineService.decide (moneyGuard)' },
+  // Holds the question a person typed; an answer is kept by the record's own module, by id.
+  'workflow_step.clarifications': {
+    guardedBy: 'WorkflowEngineService.requestClarification (moneyGuard)',
+  },
+  'grt_workflow_step.clarifications': {
+    guardedBy: 'WorkflowEngineService.requestClarification (moneyGuard)',
+  },
   'workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
