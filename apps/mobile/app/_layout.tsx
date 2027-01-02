@@ -24,24 +24,32 @@ function Screens() {
   useSync();
 
   // `/callback` too: Android opens it as a screen, and nothing else would leave it.
-  if ((phase === 'connect' || phase === 'sign-in') && path !== HOME_OF[phase]) {
-    return <Redirect href={HOME_OF[phase]} />;
-  }
-  if (phase === 'ready' && OUTSIDE.has(path)) return <Redirect href="/home" />;
+  const signedOut = phase === 'connect' || phase === 'sign-in' ? HOME_OF[phase] : null;
+  const away =
+    signedOut !== null && path !== signedOut
+      ? signedOut
+      : phase === 'ready' && OUTSIDE.has(path)
+        ? '/home'
+        : null;
+  // The redirect stands beside the navigator, never in its place: without its navigator the router
+  // rebuilds the layout, and with it the services, whose second sign-in can end the first one.
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: palette.canvas },
-        headerTintColor: palette.text,
-        headerTitleStyle: {
-          fontFamily: language === 'ar' ? 'Alexandria_500Medium' : 'Inter_500Medium',
-        },
-        headerShadowVisible: false,
-        headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: palette.canvas },
-        title: '',
-      }}
-    />
+    <>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: palette.canvas },
+          headerTintColor: palette.text,
+          headerTitleStyle: {
+            fontFamily: language === 'ar' ? 'Alexandria_500Medium' : 'Inter_500Medium',
+          },
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: palette.canvas },
+          title: '',
+        }}
+      />
+      {away === null ? null : <Redirect href={away} />}
+    </>
   );
 }
 
